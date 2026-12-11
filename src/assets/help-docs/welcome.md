@@ -53,7 +53,15 @@ KIP is now installed and available on your home screen.
 You can toggle fullscreen mode on and off, and disable the screen saver and computer sleep mode (if supported by the device/browser), by clicking the small Expand/Reduce button in the upper left corner of the Actions menu or using the keyboard hotkey. This button is not available on mobile devices.
 
 ## Night Mode
-Save your night vision by automatically switching KIP to day or night mode based on sunrise and sunset hours (the Signal K Derived Data plugin is required for automatic switching). This feature can be enabled in the **Settings > Display** page. You can also manually set the mode by clicking the small Moon/Sun button in the upper right corner of the Actions menu. Note that if automatic switching is enabled, brightness will reset to the Signal K mode value.
+Save your night vision by letting KIP follow the sun. Enable **Automatically activate day and night modes based on sun phases** in **Settings > Display** (requires the Signal K Derived Data plugin with its sun calculation enabled, and a GPS position on the server). KIP then switches in three steps:
+
+| Sun phase | KIP shows |
+|---|---|
+| Day | Your chosen theme |
+| Sunset, dusk, dawn | Dark, at full brightness |
+| Nautical dusk, night, nautical dawn | Night mode: Dark dimmed, or red-only if enabled |
+
+You can also switch manually with the small Moon/Sun button in the upper right corner of the Actions menu. Note that if automatic switching is enabled, brightness will reset to the Signal K mode value.
 
 ## Chartplotter Mode
 Keep a live Freeboard‑SK chart visible while switching dashboards for an MFD‑style workflow. The chart persists (no reload or flicker), you can choose its side, collapse it per‑dashboard for full data pages, and drag resize the split. Layout auto‑stacks in portrait / narrow screens. See the dedicated Chartplotter Mode help page for setup, performance tips, and troubleshooting.

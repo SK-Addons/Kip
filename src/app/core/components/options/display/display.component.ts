@@ -53,6 +53,7 @@ export class SettingsDisplayComponent implements OnInit {
     return version ? compare(version, '2.22.1', ">=") : false;
   });
   protected autoNightMode = model<boolean>(false);
+  protected hasDayNightSource = this.app.hasDayNightSource;
   protected isRedNightMode = model<boolean>(false);
   protected isLightTheme = model<boolean>(false);
   protected isRemoteControl = model<boolean>(false);
