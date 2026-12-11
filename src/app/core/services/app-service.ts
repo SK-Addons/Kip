@@ -125,12 +125,10 @@ export class AppService {
     );
 
     effect(() => {
-      if (this._theme() === 'light-theme') {
-        document.body.classList.toggle('light-theme', this._theme() === 'light-theme');
-      } else {
-        // Remove the light theme class if it exists
-        document.body.classList.remove('light-theme');
-      }
+      this._theme();
+      // Re-applies the theme classes and re-reads the colour roles so widgets drawing with
+      // ITheme values follow a live theme switch.
+      untracked(() => this.toggleDayNightMode());
     });
 
     effect(() => {
@@ -249,9 +247,7 @@ export class AppService {
 
     } else {
       document.body.classList.remove('night-theme');
-      if (this._theme() === 'light-theme') {
-        document.body.classList.toggle('light-theme', this._theme() === 'light-theme');
-      }
+      document.body.classList.toggle('light-theme', this._theme() === 'light-theme');
       this.setBrightness(1, false);
     }
     this.readThemeCssRoleVariables();
