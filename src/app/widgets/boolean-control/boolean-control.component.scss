@@ -1,3 +1,5 @@
+@use '../shared/panel-button' as *;
+
 // Sizes are in em so a row scales with the font size its panel sets (--row-font).
 :host {
   display: block;
@@ -77,8 +79,7 @@
   background: var(--kip-widget-card-background-color);
 }
 
-.toggle-row:focus-visible,
-.push:focus-visible {
+.toggle-row:focus-visible {
   outline: 2px solid var(--mat-sys-primary);
   outline-offset: 2px;
   border-radius: 0.5em;
@@ -116,21 +117,12 @@
 // Colours as in KIP: the control's dim shade at rest, its full colour while pressed.
 
 .push {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 0.6em;
+  @include panel-button;
   background: var(--ctrl-dim);
-  cursor: pointer;
-  transition: background 80ms ease-out, transform 80ms ease-out;
 }
 
 .push-label {
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  @include panel-button-label;
   color: var(--ctrl-color);
 }
 
@@ -140,5 +132,5 @@
 }
 
 .push.pressed .push-label {
-  color: var(--ctrl-pressed-label);
+  color: var(--ctrl-on-color);
 }

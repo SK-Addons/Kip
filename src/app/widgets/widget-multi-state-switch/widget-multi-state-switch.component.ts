@@ -5,10 +5,11 @@ import { ITheme } from '../../core/services/app-service';
 import { ToastService } from '../../core/services/toast.service';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ISkPossibleValue } from '../../core/interfaces/signalk-interfaces';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { controlColors } from '../shared/control-colors';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { MatIconModule } from '@angular/material/icon';
 import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
 import { WidgetMetadataDirective } from '../../core/directives/widget-metadata.directive';
 import { createSwipeGuard } from '../../core/utils/pointer-swipe-guard.util';
@@ -36,7 +37,7 @@ interface UiOption {
   selector: 'widget-multi-state-switch',
   templateUrl: './widget-multi-state-switch.component.html',
   styleUrl: './widget-multi-state-switch.component.scss',
-  imports: [WidgetTitleComponent]
+  imports: [WidgetTitleComponent, MatIconModule]
 })
 export class WidgetMultiStateSwitchComponent {
   public id = input.required<string>();
@@ -83,13 +84,8 @@ export class WidgetMultiStateSwitchComponent {
   protected readonly showLabel = computed(() => this.cfg().showLabel ?? true);
   private readonly controlPath = computed(() => this.getControlPath(this.cfg()));
 
-  protected readonly accentColor = signal<string>('');
-  protected readonly accentDim = signal<string>('');
-  protected readonly accentDimmer = signal<string>('');
-
-  protected readonly textColor = signal<string>('');
-  protected readonly textDim = signal<string>('');
-  protected readonly textDimmer = signal<string>('');
+  /** Widget colours from the KIP theme palette: title, selected state and off state. */
+  protected readonly colors = computed(() => controlColors(this.cfg().color, this.theme()));
 
   protected readonly currentValue = signal<unknown>(null);
 
@@ -115,67 +111,14 @@ export class WidgetMultiStateSwitchComponent {
     return mapped.map((opt, index) => ({ ...opt, index }));
   });
 
-  /**
-   * Fixed SVG coordinate system (viewBox units).
-   *
-   * The rendered SVG (CSS `width/height: 100%`) will scale uniformly to the
-   * available widget space (see template `preserveAspectRatio`), keeping
-   * item/text proportions consistent as the widget resizes.
-   */
-  protected readonly menuWidth = 220;
-  protected readonly itemHeight = 50;
-  protected readonly itemGap = 1;
-  // Internal padding in SVG viewBox units (proportional to item height).
-  protected readonly svgPadding = Math.max(1, Math.round(this.itemHeight * 0.2));
   protected readonly optionsCount = computed(() => this.sortedOptions().length);
-  protected readonly menuHeight = computed(() => {
-    const count = this.sortedOptions().length;
-    if (count <= 0) return 0;
-    return count * this.itemHeight + (count - 1) * this.itemGap;
-  });
   protected readonly hasOptions = computed(() => this.meta.possibleValues().length > 0);
   protected readonly selectedValue = computed(() => this.currentValue());
   protected readonly canPut = computed(() => this.meta.supportsPut());
   private readonly swipeGuard = createSwipeGuard();
 
-  // Render selected option last so its focus/outline is never covered by later rows in SVG paint order.
-  protected readonly unselectedOptions = computed(() => this.sortedOptions().filter(opt => !this.isSelected(opt.raw)));
-  protected readonly selectedOptions = computed(() => this.sortedOptions().filter(opt => this.isSelected(opt.raw)));
-
-  protected readonly fullRoundedItemPathD = computed(() =>
-    this.buildRoundedRectPath(this.menuWidth, this.itemHeight, this.cornerRadius, true, true)
-  );
-  protected readonly topRoundedItemPathD = computed(() =>
-    this.buildRoundedRectPath(this.menuWidth, this.itemHeight, this.cornerRadius, true, false)
-  );
-  protected readonly bottomRoundedItemPathD = computed(() =>
-    this.buildRoundedRectPath(this.menuWidth, this.itemHeight, this.cornerRadius, false, true)
-  );
-
-  protected readonly cornerRadius = 7;
 
   constructor() {
-    effect(() => {
-      const theme = this.theme();
-      const wdColor = this.cfg().color ?? 'contrast';
-      if (!theme || !wdColor) return;
-      untracked(() => {
-        //getColors(cfg.color ?? 'contrast', theme);
-        this.accentColor.set(getColors(wdColor, theme).color);
-        this.accentDim.set(getColors(wdColor, theme).dim);
-        this.accentDimmer.set(getColors(wdColor, theme).dimmer);
-        if (wdColor === 'contrast') {
-          this.textColor.set(theme.background);
-          this.textDim.set(theme.contrastDim);
-          this.textDimmer.set(theme.contrastDimmer);
-        } else {
-          this.textColor.set(theme.contrast);
-          this.textDim.set(getColors(wdColor, theme).dim);
-          this.textDimmer.set(getColors(wdColor, theme).dimmer);
-        }
-      });
-    });
-
     effect(() => {
       const path = this.controlPath();
       if (!path) {
@@ -253,56 +196,5 @@ export class WidgetMultiStateSwitchComponent {
     }
 
     return { kind: 'str', value: String(value) };
-  }
-
-  private buildRoundedRectPath(width: number, height: number, radius: number, roundTop: boolean, roundBottom: boolean): string {
-    const w = Math.max(0, width);
-    const h = Math.max(0, height);
-    const r = Math.max(0, Math.min(radius, w / 2, h / 2));
-
-    if (w === 0 || h === 0) return '';
-    if (r === 0) return `M0 0H${w}V${h}H0Z`;
-
-    if (roundTop && roundBottom) {
-      return [
-        `M${r} 0`,
-        `H${w - r}`,
-        `A${r} ${r} 0 0 1 ${w} ${r}`,
-        `V${h - r}`,
-        `A${r} ${r} 0 0 1 ${w - r} ${h}`,
-        `H${r}`,
-        `A${r} ${r} 0 0 1 0 ${h - r}`,
-        `V${r}`,
-        `A${r} ${r} 0 0 1 ${r} 0`,
-        'Z'
-      ].join('');
-    }
-
-    if (roundTop) {
-      return [
-        `M0 ${r}`,
-        `A${r} ${r} 0 0 1 ${r} 0`,
-        `H${w - r}`,
-        `A${r} ${r} 0 0 1 ${w} ${r}`,
-        `V${h}`,
-        `H0`,
-        'Z'
-      ].join('');
-    }
-
-    if (roundBottom) {
-      return [
-        'M0 0',
-        `H${w}`,
-        `V${h - r}`,
-        `A${r} ${r} 0 0 1 ${w - r} ${h}`,
-        `H${r}`,
-        `A${r} ${r} 0 0 1 0 ${h - r}`,
-        'V0',
-        'Z'
-      ].join('');
-    }
-
-    return `M0 0H${w}V${h}H0Z`;
   }
 }

@@ -14,7 +14,8 @@
   // No lower bounds: the panel keeps shrinking with the tile, as KIP's controls did.
   --pad-x: min(7cqmin, 22px);
   --pad-y: min(5.5cqmin, 18px);
-  // Space above the rows: the padding, or the title band.
+  --gap: min(2.5cqmin, 10px);
+  // Space above the rows: the padding, or the title band plus the gap between rows.
   --top: var(--pad-y);
   box-sizing: border-box;
   height: 100%;
@@ -23,7 +24,7 @@
   padding: var(--top) var(--pad-x) var(--pad-y);
 
   &.with-title {
-    --top: 15cqh;
+    --top: calc(15cqh + var(--gap));
   }
 }
 
@@ -42,7 +43,7 @@
   grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
   // One column as wide as the tile: long labels get an ellipsis instead of pushing the controls out.
   grid-template-columns: minmax(0, 1fr);
-  row-gap: min(2.5cqmin, 10px);
+  row-gap: var(--gap);
   // Row height drives the type size: ~40% of a row, capped by width.
   font-size: min(calc((100cqh - var(--top) - var(--pad-y)) / var(--rows) * 0.4), 9cqw, 28px);
 }

@@ -2,7 +2,7 @@ import { Component, OnDestroy, computed, input, output, signal } from '@angular/
 import type { IDynamicControl } from '../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../core/services/app-service';
 import { createSwipeGuard } from '../../core/utils/pointer-swipe-guard.util';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { controlColors } from '../shared/control-colors';
 
 /** Control types used by the switch panel configuration. */
 export const BOOLEAN_CONTROL_TOGGLE = '1';
@@ -38,20 +38,8 @@ export class BooleanControlComponent implements OnDestroy {
   protected readonly type = computed(() => this.control().type);
   protected readonly isOn = computed(() => Boolean(this.control().value));
 
-  /** Control colour from the KIP theme palette. */
-  protected readonly color = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.control().color ?? 'contrast', theme).color : 'var(--kip-contrast-color)';
-  });
-  /** Push button at rest: the control's dim shade, as in KIP. */
-  protected readonly dimColor = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.control().color ?? 'contrast', theme).dim : 'var(--kip-contrast-dim-color)';
-  });
-  /** Pressed button label, as in KIP: the card colour on 'contrast', the contrast colour on the other colours. */
-  protected readonly pressedLabelColor = computed(() => (this.control().color ?? 'contrast') === 'contrast'
-    ? 'var(--kip-widget-card-background-color)'
-    : 'var(--kip-contrast-color)');
+  /** Control colours from the KIP theme palette. */
+  protected readonly colors = computed(() => controlColors(this.control().color, this.theme()));
 
   // --- toggle: flips on a tap, ignores swipes ----------------------------
 

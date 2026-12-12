@@ -4,7 +4,7 @@
       type="button"
       class="push"
       [class.pressed]="pressed()"
-      [style.--ctrl-color]="color()" [style.--ctrl-dim]="dimColor()" [style.--ctrl-pressed-label]="pressedLabelColor()"
+      [style.--ctrl-color]="colors().color" [style.--ctrl-dim]="colors().dim" [style.--ctrl-on-color]="colors().onColor"
       [attr.aria-pressed]="pressed()"
       (pointerdown)="onButtonPointerDown($event)"
       (pointermove)="onButtonPointerMove($event)"
@@ -20,7 +20,7 @@
     </button>
   }
   @case ('3') {
-    <div class="row light-row" [class.on]="isOn()" [style.--ctrl-color]="color()" role="status"
+    <div class="row light-row" [class.on]="isOn()" [style.--ctrl-color]="colors().color" role="status"
       [attr.aria-label]="control().ctrlLabel + (isOn() ? ' on' : ' off')">
       <span class="label">{{ control().ctrlLabel }}</span>
       <span class="state">{{ isOn() ? 'On' : 'Off' }}</span>
@@ -33,7 +33,7 @@
       role="switch"
       class="row toggle-row"
       [class.on]="isOn()"
-      [style.--ctrl-color]="color()"
+      [style.--ctrl-color]="colors().color"
       [attr.aria-checked]="isOn()"
       (pointerdown)="onTogglePointerDown($event)"
       (pointermove)="onTogglePointerMove($event)"
