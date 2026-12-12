@@ -1,0 +1,144 @@
+// Sizes are in em so a row scales with the font size its panel sets (--row-font).
+:host {
+  display: block;
+  min-height: 0;
+}
+
+.row,
+.push {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-y;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0 0.15em;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.toggle-row {
+  cursor: pointer;
+}
+
+.label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--kip-contrast-dim-color);
+  transition: color 150ms ease-out;
+}
+
+.on .label {
+  color: var(--kip-contrast-color);
+}
+
+// --- Toggle switch ------------------------------------------------------
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 2.6em;
+  height: 1.5em;
+  border-radius: 999px;
+  background: var(--mat-sys-background);
+  transition: background 150ms ease-out;
+}
+
+.knob {
+  position: absolute;
+  top: 0.15em;
+  left: 0.15em;
+  width: 1.2em;
+  height: 1.2em;
+  border-radius: 50%;
+  background: var(--kip-contrast-dim-color);
+  transition: transform 150ms ease-out, background 150ms ease-out;
+}
+
+.on .switch {
+  background: var(--ctrl-color);
+}
+
+.on .knob {
+  transform: translateX(1.1em);
+  background: var(--kip-widget-card-background-color);
+}
+
+.toggle-row:focus-visible,
+.push:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+  border-radius: 0.5em;
+}
+
+// --- Indicator light ----------------------------------------------------
+
+.state {
+  flex: none;
+  font-size: 0.75em;
+  font-weight: 500;
+  color: var(--kip-contrast-dim-color);
+}
+
+.on .state {
+  color: var(--ctrl-color);
+}
+
+.led {
+  flex: none;
+  // As tall as the toggle switch, right edge aligned with it.
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+  background: var(--mat-sys-background);
+  transition: background 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+.on .led {
+  background: var(--ctrl-color);
+  box-shadow: 0 0 0 0.2em color-mix(in srgb, var(--ctrl-color) 25%, transparent), 0 0 0.8em var(--ctrl-color);
+}
+
+// --- Momentary push button ----------------------------------------------
+// Colours as in KIP: the control's dim shade at rest, its full colour while pressed.
+
+.push {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0.6em;
+  background: var(--ctrl-dim);
+  cursor: pointer;
+  transition: background 80ms ease-out, transform 80ms ease-out;
+}
+
+.push-label {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ctrl-color);
+}
+
+.push.pressed {
+  background: var(--ctrl-color);
+  transform: scale(0.98);
+}
+
+.push.pressed .push-label {
+  color: var(--ctrl-pressed-label);
+}

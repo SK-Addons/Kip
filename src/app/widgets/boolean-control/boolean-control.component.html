@@ -1,0 +1,48 @@
+@switch (type()) {
+  @case ('2') {
+    <button
+      type="button"
+      class="push"
+      [class.pressed]="pressed()"
+      [style.--ctrl-color]="color()" [style.--ctrl-dim]="dimColor()" [style.--ctrl-pressed-label]="pressedLabelColor()"
+      [attr.aria-pressed]="pressed()"
+      (pointerdown)="onButtonPointerDown($event)"
+      (pointermove)="onButtonPointerMove($event)"
+      (pointerup)="onButtonPointerEnd()"
+      (pointercancel)="onButtonPointerEnd()"
+      (lostpointercapture)="onButtonPointerEnd()"
+      (keydown.enter)="onButtonKeyDown($event)"
+      (keydown.space)="onButtonKeyDown($event)"
+      (keyup.enter)="onButtonKeyUp()"
+      (keyup.space)="onButtonKeyUp()"
+      (contextmenu)="$event.preventDefault()">
+      <span class="push-label">{{ control().ctrlLabel }}</span>
+    </button>
+  }
+  @case ('3') {
+    <div class="row light-row" [class.on]="isOn()" [style.--ctrl-color]="color()" role="status"
+      [attr.aria-label]="control().ctrlLabel + (isOn() ? ' on' : ' off')">
+      <span class="label">{{ control().ctrlLabel }}</span>
+      <span class="state">{{ isOn() ? 'On' : 'Off' }}</span>
+      <span class="led" aria-hidden="true"></span>
+    </div>
+  }
+  @default {
+    <button
+      type="button"
+      role="switch"
+      class="row toggle-row"
+      [class.on]="isOn()"
+      [style.--ctrl-color]="color()"
+      [attr.aria-checked]="isOn()"
+      (pointerdown)="onTogglePointerDown($event)"
+      (pointermove)="onTogglePointerMove($event)"
+      (pointerup)="onTogglePointerUp($event)"
+      (pointercancel)="onTogglePointerCancel($event)"
+      (keydown.enter)="onToggleKey($event)"
+      (keydown.space)="onToggleKey($event)">
+      <span class="label">{{ control().ctrlLabel }}</span>
+      <span class="switch" aria-hidden="true"><span class="knob"></span></span>
+    </button>
+  }
+}

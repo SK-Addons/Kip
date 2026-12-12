@@ -4,28 +4,18 @@ import { SignalkRequestsService } from '../../core/services/signalk-requests.ser
 import { ITheme } from '../../core/services/app-service';
 import { ToastService } from '../../core/services/toast.service';
 import { IWidgetSvcConfig, IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
-import { SvgBooleanLightComponent } from '../svg-boolean-light/svg-boolean-light.component';
-import { SvgBooleanButtonComponent } from '../svg-boolean-button/svg-boolean-button.component';
-import { SvgBooleanSwitchComponent } from '../svg-boolean-switch/svg-boolean-switch.component';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { BooleanControlComponent } from '../boolean-control/boolean-control.component';
 import { getColors } from '../../core/utils/themeColors.utils';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { KipResizeObserverDirective } from '../../core/directives/kip-resize-observer.directive';
-import { CanvasService } from '../../core/services/canvas.service';
-import { measureBooleanControlsHeight } from './boolean-control-layout.util';
-
-export interface IDimensions {
-  height: number,
-  width: number
-}
 
 @Component({
   selector: 'widget-boolean-switch',
   templateUrl: './widget-boolean-switch.component.html',
   styleUrls: ['./widget-boolean-switch.component.scss'],
-  imports: [KipResizeObserverDirective, SvgBooleanSwitchComponent, SvgBooleanButtonComponent, SvgBooleanLightComponent, WidgetTitleComponent]
+  imports: [BooleanControlComponent, WidgetTitleComponent]
 })
 export class WidgetBooleanSwitchComponent implements OnDestroy {
   // Host2 functional inputs (provided by widget-host2 wrapper)
@@ -56,22 +46,12 @@ export class WidgetBooleanSwitchComponent implements OnDestroy {
   protected dashboard = inject(DashboardService);
   private readonly signalkRequestsService = inject(SignalkRequestsService);
   private readonly toast = inject(ToastService);
-  private readonly canvas = inject(CanvasService);
 
   // Reactive state
   public switchControls = signal<IDynamicControl[]>([]);
   protected labelColor = signal<string>('');
-  protected noTitleClass = computed<string>(() => {
-    const cfg = this.runtime?.options();
-    return (cfg?.showLabel === false) ? 'widgets-container-no-title' : 'widgets-container';
-  });
-  private nbCtrl: number | null = null;
-  public ctrlDimensions: IDimensions = { width: 0, height: 0 };
-  private hostSize: IDimensions = { width: 0, height: 0 };
+  protected readonly showTitle = computed(() => this.runtime?.options()?.showLabel !== false);
   private skRequestSub = new Subscription();
-  private readonly measureCtx = typeof document !== 'undefined'
-    ? document.createElement('canvas').getContext('2d')
-    : null;
 
   constructor() {
     // Effect: theme / label color
@@ -89,10 +69,8 @@ export class WidgetBooleanSwitchComponent implements OnDestroy {
       const cfg = this.runtime?.options();
       if (!cfg) return;
       const controls = (cfg.multiChildCtrls || []).map(c => ({ ...c, isNumeric: c.isNumeric ?? false }));
-      this.nbCtrl = controls.length;
       untracked(() => {
         this.switchControls.set(controls);
-        this.updateCtrlDimensions();
         // Register path observers for each control (idempotent via directive)
         const streams = this.streams;
         if (!streams) return;
@@ -122,34 +100,6 @@ export class WidgetBooleanSwitchComponent implements OnDestroy {
         });
       });
     });
-  }
-
-  onResized(event: ResizeObserverEntry): void {
-    this.hostSize = {
-      width: event.contentRect.width,
-      height: event.contentRect.height,
-    };
-    this.updateCtrlDimensions();
-  }
-
-  private updateCtrlDimensions(): void {
-    const width = this.hostSize.width;
-    const height = this.hostSize.height;
-    const controls = this.switchControls();
-
-    if (!width || !height || !controls.length) {
-      this.ctrlDimensions = { width, height: 0 };
-      return;
-    }
-
-    const measuredHeight = this.measureCtx
-      ? measureBooleanControlsHeight(width, height, controls, (text, fontSize) => {
-        this.measureCtx!.font = `700 ${fontSize}px ${this.canvas.DEFAULT_FONT}`;
-        return this.measureCtx!.measureText(text).width;
-      })
-      : Math.max(1, Math.floor(height / controls.length));
-
-    this.ctrlDimensions = { width, height: measuredHeight };
   }
 
   public toggle(ctrl: IDynamicControl): void {

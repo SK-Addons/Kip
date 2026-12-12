@@ -1,0 +1,60 @@
+// Shared layout for row-based control panels (switch panel, zones panel):
+// optional widget-title, then rows sharing the height evenly under it (KIP's
+// standard: content from 15% of the height); text scales with row height and
+// tile width via container query units.
+:host {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+}
+
+.panel {
+  // No lower bounds: the panel keeps shrinking with the tile, as KIP's controls did.
+  --pad-x: min(7cqmin, 22px);
+  --pad-y: min(5.5cqmin, 18px);
+  // Space above the rows: the padding, or the title band.
+  --top: var(--pad-y);
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: var(--top) var(--pad-x) var(--pad-y);
+
+  &.with-title {
+    --top: 15cqh;
+  }
+}
+
+// widget-title fills its host and draws the title in the top band; it sits over
+// the rows, so it must let taps through to the controls.
+.panel-title {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.controls {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  // One column as wide as the tile: long labels get an ellipsis instead of pushing the controls out.
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: min(2.5cqmin, 10px);
+  // Row height drives the type size: ~40% of a row, capped by width.
+  font-size: min(calc((100cqh - var(--top) - var(--pad-y)) / var(--rows) * 0.4), 9cqw, 28px);
+}
+
+.control {
+  min-height: 0;
+  min-width: 0;
+}
+
+.widgetOverlay {
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  z-index: 21;
+}
