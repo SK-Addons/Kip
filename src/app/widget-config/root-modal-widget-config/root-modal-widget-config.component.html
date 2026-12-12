@@ -366,6 +366,16 @@
                   </mat-checkbox>
                 </div>
                 @if (widgetConfig?.gauge?.type === 'ngRadial') {
+                  <mat-form-field formGroupName="gauge">
+                    <mat-label>Needle Style</mat-label>
+                    <mat-select formControlName="needleStyle" name="needleStyle">
+                      <mat-option value="floating">Needle</mat-option>
+                      <mat-option value="cursor">Cursor</mat-option>
+                      <mat-option value="pointer">Pointer</mat-option>
+                    </mat-select>
+                  </mat-form-field>
+                }
+                @if (widgetConfig?.gauge?.type === 'ngRadial') {
                   <div formGroupName="gauge">
                     <mat-checkbox name="enableProgressbar" formControlName="enableProgressbar">
                       Show Progress Bar

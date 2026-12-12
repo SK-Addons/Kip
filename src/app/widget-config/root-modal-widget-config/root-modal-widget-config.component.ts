@@ -77,6 +77,7 @@ export class RootModalWidgetConfigComponent implements OnInit {
     this.unitList = this.units.getConversionsForPath(''); // array of Group or Groups: "angle", "speed", etc...
     this.formMaster = this.generateFormGroups(this.widgetConfig);
     this.setupWindsteerControlState();
+    this.setupNeedleStyleControlState();
     this.formMaster.statusChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.saveDisabled.set(this.formMaster.invalid));
@@ -110,6 +111,28 @@ export class RootModalWidgetConfigComponent implements OnInit {
     compassModeControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(value => syncCourseOverGroundDisabledState(value));
+  }
+
+  /** Needle Style stays visible, disabled while the needle is off (value kept in getRawValue()). */
+  private setupNeedleStyleControlState(): void {
+    const enableNeedleControl = this.formMaster.get('gauge.enableNeedle') as UntypedFormControl | null;
+    const needleStyleControl = this.formMaster.get('gauge.needleStyle') as UntypedFormControl | null;
+    if (!enableNeedleControl || !needleStyleControl) {
+      return;
+    }
+
+    const sync = (enabled: unknown): void => {
+      if (enabled === true) {
+        needleStyleControl.enable({ emitEvent: false });
+      } else {
+        needleStyleControl.disable({ emitEvent: false });
+      }
+    };
+
+    sync(enableNeedleControl.value);
+    enableNeedleControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(value => sync(value));
   }
 
   // Helper to ensure we only treat plain object literals as nested groups and not arrays, dates, etc.

@@ -3,9 +3,8 @@ import type { IWidgetPath, IWidgetSvcConfig, IDataHighlight } from '../../core/i
 import { adjustLinearScaleAndMajorTicks, IScale } from '../../core/utils/dataScales.util';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { getHighlights } from '../../core/utils/zones-highlight.utils';
-import { effectiveZoneState, getColors, zoneValueColor, zoneShapeColor } from '../../core/utils/themeColors.utils';
-import { barGaugeStatePill } from '../bar-gauge/bar-gauge-state.util';
-import { unitSymbol } from '../../core/utils/unit-symbol.util';
+import { getColors } from '../../core/utils/themeColors.utils';
+import { formatFixed } from '../../core/utils/number-format.util';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { WidgetMetadataDirective } from '../../core/directives/widget-metadata.directive';
@@ -67,9 +66,7 @@ export class WidgetGaugeNgRadialComponent {
     enableTimeout: false,
     color: 'contrast',
     dataTimeout: 5,
-    ignoreZones: false,
-    zoneColoring: 'jump',
-    zoneBlendDistance: null
+    ignoreZones: false
   };
 
   // Reactive state
@@ -109,44 +106,40 @@ export class WidgetGaugeNgRadialComponent {
 
   protected displayName = computed(() => this.normalizedConfig().displayName ?? 'Gauge Label');
 
-  protected unitLabel = computed(() => unitSymbol(this.gaugePathConfig()?.convertUnitTo));
+  protected unitLabel = computed(() => this.unitsService.getSymbol(this.gaugePathConfig()?.convertUnitTo));
 
   protected valueText = computed(() => {
     const v = this.value();
     if (v == null) return '--';
-    return v.toFixed(this.normalizedConfig().numDecimal ?? 0);
+    const cfg = this.normalizedConfig();
+    return formatFixed(v, cfg.numInt ?? 1, cfg.numDecimal ?? 0);
   });
 
-  /** Zone cue (pill + glow) while the value is in an alerting zone, whatever the zone colouring mode. */
-  private readonly statePill = computed(() => this.normalizedConfig().ignoreZones ? null
-    : barGaugeStatePill(effectiveZoneState(this.value(), this.pathDataState(), this.highlights(), this.theme()), this.theme()));
-  protected readonly stateLabel = computed(() => this.statePill()?.label ?? '');
-  protected readonly stateColor = computed(() => this.statePill()?.color ?? '');
-  /** Glow on the arc in the zone's shape shade. */
-  protected readonly glowColor = computed(() => this.statePill()?.fill ?? '');
-  /** Zone bands drawn on the track: shapes, so alert / warn use their shape shade. */
-  protected readonly zoneBands = computed(() => this.highlights().map(h => ({ ...h, color: zoneShapeColor(h.color, this.theme()) })));
-
-  /** Colour for a base widget colour, following the zone colouring mode (off / jump / blend). */
-  private zoneColorFor(base: string, shape = false): string {
-    const cfg = this.normalizedConfig();
-    return zoneValueColor({
-      value: this.value(),
-      state: this.pathDataState(),
-      highlights: this.highlights(),
-      base,
-      theme: this.theme(),
-      mode: cfg.ignoreZones ? 'off' : cfg.zoneColoring ?? 'jump',
-      blendDistance: cfg.zoneBlendDistance,
-      shape,
-    });
+  /** Zone colour for the current state (like KIP's canvas gauge), or the given colour. */
+  private zoneColorFor(base: string): string {
+    const theme = this.theme();
+    if (!theme || this.normalizedConfig().ignoreZones) return base;
+    switch (this.pathDataState()) {
+      case States.Emergency: return theme.zoneEmergency;
+      case States.Alarm: return theme.zoneAlarm;
+      case States.Warn: return theme.zoneWarn;
+      case States.Alert: return theme.zoneAlert;
+      default: return base;
+    }
   }
 
+  /** Bar and needle: the widget colour, dimmed for capacity rings. */
   protected barColor = computed(() => {
     const theme = this.theme();
     if (!theme) return '';
     const palette = getColors(this.normalizedConfig().color ?? 'contrast', theme);
-    return this.zoneColorFor(this.isCapacity() ? palette.dim : palette.fill, true);
+    return this.zoneColorFor(this.isCapacity() ? palette.dim : palette.color);
+  });
+
+  /** Ring around the dial face: dim shade of the widget colour. */
+  protected scaleColor = computed(() => {
+    const theme = this.theme();
+    return theme ? getColors(this.normalizedConfig().color ?? 'contrast', theme).dim : '';
   });
 
   protected valueColor = computed(() => {
