@@ -4,51 +4,103 @@ export interface IScale {
   min: number;
   max: number;
   majorTicks: number[];
+  /** Minor tick values between the major ticks (none when there are no major ticks). */
+  minorTicks?: number[];
+  /** Major tick values that get a printed number: a readable subset, always with both ends. */
+  labelTicks?: number[];
 }
 
+/** Options for adjustLinearScaleAndMajorTicks; every widget with ticks uses the defaults. */
+export interface IScaleOptions {
+  /** Most major ticks on the scale. */
+  maxMajorTicks?: number;
+  /** Minor ticks between two major ticks (KIP: one, halfway). */
+  minorPerMajor?: number;
+  /** Most printed numbers on the scale. */
+  maxLabels?: number;
+}
+
+const DEFAULT_SCALE_OPTIONS: Required<IScaleOptions> = { maxMajorTicks: 10, minorPerMajor: 1, maxLabels: 6 };
+/** A major tick this many steps or less from min or max is skipped (min and max are ticks). */
+const MIN_END_GAP = 1 / 3;
+/** A label this many label steps or less from min or max is skipped (min and max are labelled). */
+const MIN_LABEL_END_GAP = 1 / 2;
+
 /**
- * Returns an adjusted scale range, with major tick values that are well rounded ie. limiting
- * tick value factions as best as possible. Note that the min/max value are starting points.
- * The returned range may be different from the input range, as the min/max values *may
- * will be adjusted.
+ * Builds a linear scale that starts and ends exactly at the user's min and max, with ticks
+ * on round values in between:
+ * - major ticks: min, max and every multiple of a nice step (1, 2 or 5 x 10^n) between them,
+ *   sized for about maxMajorTicks; a multiple sitting a third of a step or less from min or max is skipped;
+ * - minor ticks: minorPerMajor evenly spaced ticks inside each step (KIP: one, halfway);
+ * - label ticks: min, max and the multiples of a wider nice step (1, 2, 2.5, 5, 10... steps)
+ *   chosen so there are at most maxLabels numbers; a label half a label step or less from
+ *   min or max is skipped.
+ * Values are snapped to the step's decimals, so there is no floating point noise (0.30000000004).
  *
- * @private
- * @param {number} minValue suggested range min value
- * @param {number} maxValue suggested range max value
- * @param {boolean} [invert=false] whether the resulting scale should be inverted. When true, min/max are swapped and ticks are reversed.
- * @return {*}  {[number, number, number[]]} array containing calculated rounded range minimal value, maximum value and the corresponding tick array values
+ * @param {number} minValue scale min value, kept as is
+ * @param {number} maxValue scale max value, kept as is
+ * @param {boolean} [invert=false] when true, every tick list is returned from max to min
+ * @param {IScaleOptions} [options] tick counts; defaults are KIP's
+ * @return {*}  {IScale} min, max, major, minor and labelled tick values
  */
-export function adjustLinearScaleAndMajorTicks(minValue: number, maxValue: number, invert = false): IScale {
-  const tickArray = [] as number[];
-  let niceRange = maxValue - minValue;
-  let majorTickSpacing = 0;
-  const maxNoOfMajorTicks = 10;
+export function adjustLinearScaleAndMajorTicks(minValue: number, maxValue: number, invert = false, options: IScaleOptions = {}): IScale {
+  const opts = { ...DEFAULT_SCALE_OPTIONS, ...options };
+  const lo = Math.min(minValue, maxValue);
+  const hi = Math.max(minValue, maxValue);
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi === lo) {
+    const only = Number.isFinite(lo) ? [lo] : [];
+    return { min: lo, max: hi, majorTicks: only, minorTicks: [], labelTicks: only };
+  }
 
+  // KIP's nice step: round the range, then round range / (maxMajorTicks - 1).
+  const step = calcNiceNumber(calcNiceNumber(hi - lo, false) / Math.max(1, opts.maxMajorTicks - 1), true);
+  const decimals = (s: number) => Math.max(0, -Math.floor(Math.log10(s) + 1e-9)) + 1;
+  const multiples = (s: number, gap: number): number[] => {
+    const out: number[] = [];
+    const d = decimals(s);
+    // Strictly more than gap away from both ends.
+    const tol = s * 1e-9;
+    for (let k = Math.floor((lo + gap + tol) / s) + 1; k * s < hi - gap - tol; k++) {
+      out.push(Number((k * s).toFixed(d)));
+    }
+    return out;
+  };
 
-  niceRange = calcNiceNumber(maxValue - minValue, false);
-  majorTickSpacing = calcNiceNumber(niceRange / (maxNoOfMajorTicks - 1), true);
-  const niceMinValue = Math.floor(minValue / majorTickSpacing) * majorTickSpacing;
-  const niceMaxValue = Math.ceil(maxValue / majorTickSpacing) * majorTickSpacing;
+  const majorTicks = [lo, ...multiples(step, step * MIN_END_GAP), hi];
 
-  tickArray.push(niceMinValue);
+  const minorStep = step / (Math.max(0, opts.minorPerMajor) + 1);
+  const minorTicks = opts.minorPerMajor < 1 ? [] : multiples(minorStep, 0)
+    .filter(v => Math.abs(v / step - Math.round(v / step)) > 1e-6);
 
-  const range: number = niceRange / majorTickSpacing;
-
-  for (let index = 0; index < range; index++) {
-    if (tickArray[index] < niceMaxValue) {
-      const tick = (Number(tickArray[index].toFixed(2)) * 100 + Number(majorTickSpacing.toFixed(2)) * 100) / 100;
-      tickArray.push(tick);
+  // Smallest label step that fits; a slightly wider one wins when it lands exactly on min and
+  // max (even spacing: -50 -25 0 25 50 rather than -50 -20 0 20 50).
+  let labelTicks: number[] | undefined;
+  let fallback = [lo, hi];
+  const onStep = (v: number, st: number) => Math.abs(v / st - Math.round(v / st)) < 1e-6;
+  for (const m of [1, 2, 2.5, 5, 10, 20, 25, 50, 100]) {
+    const labelStep = Number((step * m).toPrecision(12));
+    // 2.5 steps only where they stay round (10 -> 25, not 1 -> 2.5).
+    if (decimals(labelStep) > decimals(step)) continue;
+    const inner = multiples(labelStep, labelStep * MIN_LABEL_END_GAP);
+    if (inner.length + 2 > Math.max(2, opts.maxLabels)) continue;
+    if (fallback.length === 2 && inner.length) fallback = [lo, ...inner, hi];
+    if (inner.length >= 2 && onStep(lo, labelStep) && onStep(hi, labelStep)) {
+      labelTicks = [lo, ...inner, hi];
+      break;
     }
   }
-  // Ensure the last tick is the niceMaxValue
-  if (tickArray[tickArray.length - 1] !== niceMaxValue) {
-    tickArray.push(niceMaxValue);
-  }
+  labelTicks ??= fallback;
+
   if (invert) {
-    const invertedTicks = [...tickArray].reverse();
-    return { min: niceMinValue, max: niceMaxValue, majorTicks: invertedTicks };
+    return { min: lo, max: hi, majorTicks: majorTicks.reverse(), minorTicks: minorTicks.reverse(), labelTicks: labelTicks.reverse() };
   }
-  return { min: niceMinValue, max: niceMaxValue, majorTicks: tickArray };
+  return { min: lo, max: hi, majorTicks, minorTicks, labelTicks };
+}
+
+/** Compact tick numerals: 2500 -> "2.5k" on large scales, trims float noise elsewhere. */
+export function formatTick(v: number, span: number): string {
+  if (span >= 1000) return v === 0 ? '0' : `${Number((v / 1000).toFixed(1))}k`;
+  return `${Number(v.toFixed(2))}`;
 }
 
 function calcNiceNumber(range: number, round: boolean): number {

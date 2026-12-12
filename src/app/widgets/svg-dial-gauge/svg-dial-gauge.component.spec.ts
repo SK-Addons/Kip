@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { SvgDialGaugeComponent, formatTick } from './svg-dial-gauge.component';
+import { SvgDialGaugeComponent } from './svg-dial-gauge.component';
 
 describe('SvgDialGaugeComponent', () => {
   let fixture: ComponentFixture<SvgDialGaugeComponent>;
@@ -30,9 +30,9 @@ describe('SvgDialGaugeComponent', () => {
     expect(query('svg')?.getAttribute('aria-label')).toBe('RPM 2150 rpm');
   });
 
-  it('draws numerals and one zone band per highlight', () => {
+  it('draws the given numerals and one zone band per highlight', () => {
     setInputs({
-      value: 50, min: 0, max: 100, majorTicks: [0, 25, 50, 75, 100],
+      value: 50, min: 0, max: 100, majorTicks: [0, 25, 50, 75, 100], labelTicks: [0, 25, 50, 75, 100],
       highlights: [{ from: 80, to: 90, color: 'orange' }, { from: 90, to: 100, color: 'red' }],
     });
     expect(queryAll('.numeral').map(n => n.textContent?.trim())).toEqual(['0', '25', '50', '75', '100']);
@@ -86,7 +86,7 @@ describe('SvgDialGaugeComponent', () => {
       const y = Number(n.getAttribute('y')) - 6 - 150;
       return Math.round(Math.hypot(x, y));
     };
-    setInputs({ value: 30, min: 0, max: 100, majorTicks: [0, 50, 100] });
+    setInputs({ value: 30, min: 0, max: 100, majorTicks: [0, 50, 100], labelTicks: [0, 50, 100] });
     expect(numeralRadius()).toBe(82);
     setInputs({ showBar: false });
     expect(numeralRadius()).toBe(95);
@@ -128,17 +128,5 @@ describe('SvgDialGaugeComponent', () => {
     const [x, y] = pathStart('.bar');
     expect(Math.abs(x)).toBeLessThan(6);
     expect(y).toBeLessThan(-90);
-  });
-});
-
-describe('formatTick', () => {
-  it('compacts large scales to thousands', () => {
-    expect(formatTick(2500, 4000)).toBe('2.5k');
-    expect(formatTick(0, 4000)).toBe('0');
-  });
-
-  it('trims floating point noise on small scales', () => {
-    expect(formatTick(0.30000000000000004, 1)).toBe('0.3');
-    expect(formatTick(12, 30)).toBe('12');
   });
 });

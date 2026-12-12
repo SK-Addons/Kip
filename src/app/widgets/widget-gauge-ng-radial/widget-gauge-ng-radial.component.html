@@ -7,6 +7,8 @@
     [min]="scale().min"
     [max]="scale().max"
     [majorTicks]="scale().majorTicks"
+    [minorTicks]="scale().minorTicks ?? []"
+    [labelTicks]="scale().labelTicks ?? []"
     [highlights]="highlights()"
     [zoneWidth]="normalizedConfig().gauge?.highlightsWidth ?? 5"
     [color]="barColor()"

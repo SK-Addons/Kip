@@ -33,3 +33,4 @@ export function fitSvgText(el: SVGTextElement, text: string, maxWidth: number, m
   }
   el.textContent = '…';
 }
+

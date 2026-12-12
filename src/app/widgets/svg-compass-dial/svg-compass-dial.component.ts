@@ -1,7 +1,7 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, input, untracked, viewChild } from '@angular/core';
 import { DIAL_CX, DIAL_CY, R_BEZEL, R_FACE, R_TICK, polar, range, taper, ticks } from '../shared/dial-geometry';
-import { interpolateAngle, normalizeAngle, stopTween, tweenValue } from '../../core/utils/svg-tween.util';
-import { fitSvgText } from '../../core/utils/svg-text.util';
+import { interpolateAngle, normalizeAngle, stopTween, tweenValue } from '../../core/utils/widget-tween.util';
+import { fitSvgText } from '../../core/utils/widget-text.util';
 
 /** 'card' rotates the card under a fixed needle at the top, pointing down; 'needle' keeps the card fixed and swings the needle. */
 export type CompassDialMode = 'card' | 'needle';

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { interpolateAngle, interpolateValue, normalizeAngle, tweenValue } from './svg-tween.util';
+import { interpolateAngle, interpolateValue, normalizeAngle, tweenValue } from './widget-tween.util';
 
-describe('svg-tween.util', () => {
+describe('widget-tween.util', () => {
   it('normalizes angles to 0-360', () => {
     expect(normalizeAngle(-10)).toBe(350);
     expect(normalizeAngle(370)).toBe(10);

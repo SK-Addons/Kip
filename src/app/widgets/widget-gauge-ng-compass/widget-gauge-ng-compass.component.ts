@@ -1,7 +1,7 @@
 import { Component, effect, input, inject, untracked, computed, signal } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { ITheme } from '../../core/services/app-service';
@@ -110,13 +110,7 @@ export class WidgetGaugeNgCompassComponent {
   protected valueColor = computed(() => {
     const theme = this.theme();
     if (!theme) return '';
-    switch (this.currentState()) {
-      case States.Emergency: return theme.zoneEmergency;
-      case States.Alarm: return theme.zoneAlarm;
-      case States.Warn: return theme.zoneWarn;
-      case States.Alert: return theme.zoneAlert;
-      default: return getColors(this.cfg().color ?? 'contrast', theme).color;
-    }
+    return resolveZoneAwareColor(this.currentState(), getColors(this.cfg().color ?? 'contrast', theme).color, theme, false);
   });
 
   protected animationMs = computed(() => {

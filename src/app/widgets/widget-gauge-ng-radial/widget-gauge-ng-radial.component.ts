@@ -3,7 +3,7 @@ import type { IWidgetPath, IWidgetSvcConfig, IDataHighlight } from '../../core/i
 import { adjustLinearScaleAndMajorTicks, IScale } from '../../core/utils/dataScales.util';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { getHighlights } from '../../core/utils/zones-highlight.utils';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
@@ -117,15 +117,7 @@ export class WidgetGaugeNgRadialComponent {
 
   /** Zone colour for the current state (like KIP's canvas gauge), or the given colour. */
   private zoneColorFor(base: string): string {
-    const theme = this.theme();
-    if (!theme || this.normalizedConfig().ignoreZones) return base;
-    switch (this.pathDataState()) {
-      case States.Emergency: return theme.zoneEmergency;
-      case States.Alarm: return theme.zoneAlarm;
-      case States.Warn: return theme.zoneWarn;
-      case States.Alert: return theme.zoneAlert;
-      default: return base;
-    }
+    return resolveZoneAwareColor(this.pathDataState(), base, this.theme(), !!this.normalizedConfig().ignoreZones);
   }
 
   /** Bar and needle: the widget colour, dimmed for capacity rings. */

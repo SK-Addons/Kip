@@ -1,15 +1,15 @@
 /**
- * SVG Tween Utilities
+ * Widget Tween Utilities
  * -------------------------------------------------------------
- * Animation helpers for SVG widgets, built on d3-transition. Animated
- * attributes are written straight to the DOM each frame, so Angular change
- * detection doesn't run during an animation. Those attributes must not also be
- * bound in the component template.
+ * Animation helpers for SVG and HTML widgets, built on d3-transition. The
+ * render callback writes the animated attribute or transform straight to the
+ * DOM each frame, so Angular change detection doesn't run during an animation.
+ * Those attributes must not also be bound in the component template.
  *
  * Starting a tween with the same name on the same element interrupts the
  * previous one (d3-transition behaviour), so a new value can arrive mid-move.
  *
- * Frames are drawn at most SVG_TWEEN_MAX_FPS times per second: the browser
+ * Frames are drawn at most WIDGET_TWEEN_MAX_FPS times per second: the browser
  * calls animations at the screen rate (60 Hz or more), which a gauge needle
  * doesn't need. Skipped frames cost no script, layout or paint.
  */
@@ -18,10 +18,10 @@ import 'd3-transition';
 import { easeLinear } from 'd3-ease';
 import { interpolateNumber } from 'd3-interpolate';
 
-/** Highest animation frame rate for SVG widgets. 30 looks smooth for gauges; raise it for smoother motion. */
-export const SVG_TWEEN_MAX_FPS = 30;
+/** Highest animation frame rate for widgets. 30 looks smooth for gauges; raise it for smoother motion. */
+export const WIDGET_TWEEN_MAX_FPS = 30;
 // A few ms of slack so frame timing jitter doesn't skip one frame too many (30 fps dropping to 20).
-const MIN_FRAME_MS = 1000 / SVG_TWEEN_MAX_FPS - 4;
+const MIN_FRAME_MS = 1000 / WIDGET_TWEEN_MAX_FPS - 4;
 
 /** Normalizes an angle in degrees to 0-360. */
 export function normalizeAngle(deg: number): number {

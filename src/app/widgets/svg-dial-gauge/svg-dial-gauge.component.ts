@@ -1,8 +1,9 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, input, untracked, viewChild } from '@angular/core';
 import { IDataHighlight } from '../../core/interfaces/widgets-interface';
 import { DIAL_CX, DIAL_CY, R_BEZEL, R_FACE, R_TICK, polar, ringArc, taper, ticks } from '../shared/dial-geometry';
-import { interpolateValue, stopTween, tweenValue } from '../../core/utils/svg-tween.util';
-import { fitSvgText } from '../../core/utils/svg-text.util';
+import { interpolateValue, stopTween, tweenValue } from '../../core/utils/widget-tween.util';
+import { fitSvgText } from '../../core/utils/widget-text.util';
+import { formatTick } from '../../core/utils/dataScales.util';
 
 export type DialGaugeMode = 'measuring' | 'capacity';
 export type DialNeedleStyle = 'cursor' | 'floating' | 'pointer';
@@ -22,7 +23,6 @@ const R_NEEDLE_BASE = 58;
 const NEEDLE_HALF_WIDTH = 7;
 const SWEEP_START = -135;
 const SWEEP_END = 135;
-const MAX_LABELS = 7;
 /** Zone band width per unit of the highlightsWidth setting (canvas-gauges relative units). */
 const ZONE_WIDTH_SCALE = 1.4;
 /** Room for the title inside the numerals, and its font sizes (user units). */
@@ -58,7 +58,10 @@ export class SvgDialGaugeComponent implements OnDestroy {
   public readonly value = input<number>(0);
   public readonly min = input<number>(0);
   public readonly max = input<number>(100);
+  /** Tick values from adjustLinearScaleAndMajorTicks: marks, half-length marks and printed numbers. */
   public readonly majorTicks = input<number[]>([]);
+  public readonly minorTicks = input<number[]>([]);
+  public readonly labelTicks = input<number[]>([]);
   public readonly highlights = input<IDataHighlight[]>([]);
   /** Zone band width (the gauge highlightsWidth setting). */
   public readonly zoneWidth = input<number>(5);
@@ -117,26 +120,19 @@ export class SvgDialGaugeComponent implements OnDestroy {
     return ticks(R_TICK, 14, this.majorTicks().map(v => this.angleOf(v)));
   });
 
-  /** One minor tick between major ticks, like KIP's canvas gauges. */
   protected readonly minorTickPath = computed(() => {
-    const t = this.majorTicks();
-    if (this.isCapacity() || !this.showTicks() || t.length < 2) return '';
-    const half = Math.abs(t[1] - t[0]) / 2;
-    return ticks(R_TICK, 7, t.slice(0, -1).map(v => this.angleOf(v + half)));
+    if (this.isCapacity() || !this.showTicks()) return '';
+    return ticks(R_TICK, 7, this.minorTicks().map(v => this.angleOf(v)));
   });
 
   protected readonly labels = computed<IDialLabel[]>(() => {
     if (this.isCapacity() || !this.showTicks()) return [];
-    const all = this.majorTicks();
-    const every = Math.ceil(all.length / MAX_LABELS);
     const span = Math.max(Math.abs(this.max()), Math.abs(this.min()));
     const radius = this.showBar() ? R_LABEL : R_LABEL_NO_BAR;
-    return all
-      .filter((_, i) => i % every === 0 || i === all.length - 1)
-      .map(v => {
-        const [x, y] = polar(radius, this.angleOf(v));
-        return { x, y: y + 6, text: formatTick(v, span) };
-      });
+    return this.labelTicks().map(v => {
+      const [x, y] = polar(radius, this.angleOf(v));
+      return { x, y: y + 6, text: formatTick(v, span) };
+    });
   });
 
   protected readonly ariaLabel = computed(() => `${this.label()} ${this.valueText()} ${this.unit()}`.trim());
@@ -232,10 +228,4 @@ export class SvgDialGaugeComponent implements OnDestroy {
       ? SWEEP_END - (SWEEP_END - SWEEP_START) * f
       : SWEEP_START + (SWEEP_END - SWEEP_START) * f;
   }
-}
-
-/** Compact tick numerals: 2500 -> "2.5k" on large scales, trims float noise elsewhere. */
-export function formatTick(v: number, span: number): string {
-  if (span >= 1000) return v === 0 ? '0' : `${Number((v / 1000).toFixed(1))}k`;
-  return `${Number(v.toFixed(2))}`;
 }
