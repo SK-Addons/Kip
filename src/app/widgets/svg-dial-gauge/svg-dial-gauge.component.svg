@@ -1,0 +1,42 @@
+<svg #svg viewBox="0 0 300 300" preserveAspectRatio="xMidYMid meet" role="img" [attr.aria-label]="ariaLabel()">
+  <circle class="bezel" [attr.cx]="cx" [attr.cy]="cy" [attr.r]="rBezel" />
+  <circle class="face" [attr.cx]="cx" [attr.cy]="cy" [attr.r]="rFace" [attr.stroke]="scaleColor()" />
+
+  <g [attr.transform]="centre">
+    @for (zone of zones(); track $index) {
+      <path class="zone" [attr.d]="zone.d" [attr.fill]="zone.color" />
+    }
+    @if (showBar()) {
+      <path class="track" [attr.d]="trackPath()" />
+      <!-- Shape set by the tween -->
+      <path #bar class="bar" [attr.fill]="color()" />
+    }
+  </g>
+
+  @if (minorTickPath()) {
+    <path class="tick-minor" [attr.d]="minorTickPath()" />
+  }
+  @if (majorTickPath()) {
+    <path class="tick-major" [attr.d]="majorTickPath()" />
+  }
+  @for (l of labels(); track $index) {
+    <text class="numeral" [attr.x]="l.x" [attr.y]="l.y">{{ l.text }}</text>
+  }
+
+  <!-- Text and size set by fitSvgText -->
+  <text #labelEl class="label" [attr.x]="cx" [attr.y]="isCapacity() ? cy - 40 : cy - 36"></text>
+
+  <!-- The needle passes over the label, but under the value so the reading stays clear. Position set by the tween. -->
+  @if (showNeedle()) {
+    @if (needleStyle() === 'cursor') {
+      <line #needleLine class="needle" [attr.stroke]="color()" />
+    } @else {
+      <polygon #needleShape class="needle-shape" [attr.fill]="color()" />
+    }
+  }
+
+  <!-- Text and size set by fitSvgText -->
+  <text #valueEl class="value" [attr.x]="cx" [attr.y]="isCapacity() ? cy + 20 : cy + 16" [attr.fill]="valueColor()"></text>
+  <!-- x set after the digits are measured -->
+  <text #unitEl class="value-unit" [attr.x]="cx" [attr.y]="isCapacity() ? cy + 20 : cy + 16">{{ unit() }}</text>
+</svg>

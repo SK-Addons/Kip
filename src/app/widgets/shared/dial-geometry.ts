@@ -1,7 +1,8 @@
+import { arc } from 'd3-shape';
+
 /**
  * Shared geometry for SVG dial widgets. All values are viewBox units on a
  * 300 x 300 canvas. Angles: 0 = 12 o'clock, increasing clockwise.
- * Arcs (bars, zone bands) are drawn with d3-shape `arc()`.
  */
 export const DIAL_CX = 150;
 export const DIAL_CY = 150;
@@ -13,6 +14,19 @@ export const R_TICK = 126;
 export function polar(r: number, angle: number): [number, number] {
   const rad = angle * Math.PI / 180;
   return [DIAL_CX + r * Math.sin(rad), DIAL_CY - r * Math.cos(rad)];
+}
+
+const ringArcPath = arc();
+
+/**
+ * Filled ring segment between two angles (degrees, order-independent), drawn with d3-shape
+ * around (0, 0): place it in a group translated to the dial centre. `cornerRadius` rounds the ends.
+ */
+export function ringArc(innerRadius: number, outerRadius: number, a0: number, a1: number, cornerRadius = 0): string {
+  const start = Math.min(a0, a1) * Math.PI / 180;
+  const end = Math.max(a0, a1) * Math.PI / 180;
+  ringArcPath.cornerRadius(cornerRadius);
+  return ringArcPath({ innerRadius, outerRadius, startAngle: start, endAngle: end }) ?? '';
 }
 
 /** One path of radial tick marks running inward from r. */
