@@ -1,4 +1,4 @@
-import { Component, inject, effect, signal, computed, DestroyRef } from '@angular/core';
+import { Component, inject, effect, signal, computed, DestroyRef, ElementRef, viewChild } from '@angular/core';
 import { MarkdownComponent } from 'ngx-markdown';
 import { httpResource } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -118,6 +118,15 @@ export class AppHelpComponent {
 
   protected isGroup(item: HelpMenuNode): item is HelpMenuGroup {
     return 'items' in item;
+  }
+
+  /** The scrolling box the help page is shown in; it stays in place when the page changes. */
+  private readonly _content = viewChild<ElementRef<HTMLElement>>('content');
+
+  /** A newly loaded page starts at the top, not at the previous page's scroll position. */
+  protected onPageLoaded(): void {
+    const el = this._content()?.nativeElement;
+    if (el) el.scrollTop = 0;
   }
 
   protected selectFile(file: string): void {

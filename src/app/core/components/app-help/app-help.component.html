@@ -68,7 +68,7 @@
 } @else if (isLoading() && helpFiles().length === 0) {
   <div class="markdown-content">Loading help...</div>
 } @else if (selectedFile()) {
-  <div class="markdown-content">
-    <markdown clipboard ngPreserveWhitespaces [src]="`assets/help-docs/${selectedFile()}`"></markdown>
+  <div class="markdown-content" #content>
+    <markdown clipboard ngPreserveWhitespaces [src]="`assets/help-docs/${selectedFile()}`" (load)="onPageLoaded()"></markdown>
   </div>
 }
