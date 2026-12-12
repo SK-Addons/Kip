@@ -1,13 +1,15 @@
-  <svg-simple-linear-gauge class="simpleLinearGaugeContainer"
-    [displayName]="displayNameSafe()"
-    [displayNameColor]="$safeNavigationMigration(theme()?.contrastDim)"
-    [unitLabel]="unitsLabel()"
-    [dataValue]="dataValue()"
-    [dataValueLabel]="dataLabelValue()"
-    [barColor]="barColor()"
-    [barColorGradient]="barColorGradient()"
-    [barColorBackground]="barColorBackground()"
-    [gaugeMaxValue]="gaugeMaxValue()"
-    [gaugeMinValue]="gaugeMinValue()"
+<widget-title [text]="displayName()" [color]="labelColor()" />
+@if (shouldRenderGauge()) {
+  <bar-gauge class="gauge"
+    [valueText]="valueText()"
+    [unit]="unit()"
+    [value]="value() ?? min()"
+    [min]="min()"
+    [max]="max()"
     [highlights]="highlights()"
-  ></svg-simple-linear-gauge>
+    [color]="barColor()"
+    [valueColor]="barColor()"
+    orientation="horizontal"
+    [animationMs]="animationMs()"
+  />
+}
