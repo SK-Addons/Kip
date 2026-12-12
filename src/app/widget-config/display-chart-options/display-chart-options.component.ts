@@ -3,6 +3,7 @@ import { AppService } from '../../core/services/app-service';
 import { MatCardModule } from '@angular/material/card';
 import { MatOptionModule } from '@angular/material/core';
 import { MatSelectModule } from '@angular/material/select';
+import { ColorOptionComponent } from '../color-option/color-option.component';
 import { MatFormFieldModule, MatLabel } from '@angular/material/form-field';
 import { ReactiveFormsModule, UntypedFormControl } from '@angular/forms';
 import { MatInputModule } from '@angular/material/input';
@@ -14,7 +15,7 @@ import { MatRadioChange, MatRadioModule } from '@angular/material/radio';
   standalone: true,
   templateUrl: './display-chart-options.component.html',
   styleUrl: './display-chart-options.component.scss',
-  imports: [MatCardModule, MatFormFieldModule, MatCheckboxModule, MatSelectModule, MatOptionModule, MatLabel, MatInputModule, MatRadioModule, ReactiveFormsModule]
+  imports: [MatCardModule, MatFormFieldModule, MatCheckboxModule, MatSelectModule, MatOptionModule, MatLabel, MatInputModule, MatRadioModule, ReactiveFormsModule, ColorOptionComponent]
 })
 export class DisplayChartOptionsComponent implements OnInit {
   private app = inject(AppService);

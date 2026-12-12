@@ -1,0 +1,20 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  vertical-align: middle;
+}
+
+// In the closed select, keep the swatch clear of KIP's required-field marker (left border).
+:host-context(.mat-mdc-select-value) {
+  padding-left: 8px;
+}
+
+.swatch {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--mat-sys-corner-full);
+  // Keeps the swatch visible when it matches the surface (Contrast, Grey).
+  box-shadow: 0 0 0 1px var(--mat-sys-outline-variant);
+}
