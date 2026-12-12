@@ -15,9 +15,6 @@
     </g>
   </g>
 
-  <!-- Points set by the tween -->
-  <polygon #needle class="needle-shape" [attr.fill]="color()" />
-
   <!-- Text and size set by fitSvgText -->
   <text #labelEl class="label" [attr.x]="cx" [attr.y]="cy - 36"></text>
   @if (showValue()) {
@@ -26,4 +23,7 @@
     <text #unitEl class="value value-unit" [attr.x]="cx" [attr.y]="cy + 16" [attr.fill]="valueColor()">{{ unit() }}</text>
     <text class="unit" [attr.x]="cx" [attr.y]="cy + 46">{{ direction() }}</text>
   }
+
+  <!-- Drawn last so the needle stays on top of everything. Points set by the tween. -->
+  <polygon #needle class="needle-shape" [attr.fill]="color()" />
 </svg>

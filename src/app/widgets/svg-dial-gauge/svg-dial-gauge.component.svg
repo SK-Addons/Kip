@@ -26,7 +26,12 @@
   <!-- Text and size set by fitSvgText -->
   <text #labelEl class="label" [attr.x]="cx" [attr.y]="isCapacity() ? cy - 40 : cy - 36"></text>
 
-  <!-- The needle passes over the label, but under the value so the reading stays clear. Position set by the tween. -->
+  <!-- Text and size set by fitSvgText -->
+  <text #valueEl class="value" [attr.x]="cx" [attr.y]="isCapacity() ? cy + 20 : cy + 16" [attr.fill]="valueColor()"></text>
+  <!-- x set after the digits are measured -->
+  <text #unitEl class="value-unit" [attr.x]="cx" [attr.y]="isCapacity() ? cy + 20 : cy + 16">{{ unit() }}</text>
+
+  <!-- Drawn last so the needle stays on top of everything. Position set by the tween. -->
   @if (showNeedle()) {
     @if (needleStyle() === 'cursor') {
       <line #needleLine class="needle" [attr.stroke]="color()" />
@@ -34,9 +39,4 @@
       <polygon #needleShape class="needle-shape" [attr.fill]="color()" />
     }
   }
-
-  <!-- Text and size set by fitSvgText -->
-  <text #valueEl class="value" [attr.x]="cx" [attr.y]="isCapacity() ? cy + 20 : cy + 16" [attr.fill]="valueColor()"></text>
-  <!-- x set after the digits are measured -->
-  <text #unitEl class="value-unit" [attr.x]="cx" [attr.y]="isCapacity() ? cy + 20 : cy + 16">{{ unit() }}</text>
 </svg>
