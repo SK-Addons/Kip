@@ -68,6 +68,8 @@ export interface IUnitGroup {
 export interface IUnit {
   measure: string;
   description: string;
+  /** Short display symbol when the measure key isn't one already, e.g. 'knots' -> 'kn'. Empty: no unit shown. */
+  symbol?: string;
 }
 
 /**
@@ -112,11 +114,11 @@ export class UnitsService implements OnDestroy {
    */
   private readonly _conversionList: IUnitGroup[] = [
     { group: 'Unitless', units: [
-      { measure: 'unitless', description: "As-Is numeric value" },
-      { measure: ' ', description: "No unit label - As-Is numeric value" }
+      { measure: 'unitless', description: "As-Is numeric value", symbol: '' },
+      { measure: ' ', description: "No unit label - As-Is numeric value", symbol: '' }
     ] },
     { group: 'Speed', units: [
-      { measure: 'knots', description: "Knots - Nautical miles per hour"},
+      { measure: 'knots', description: "Knots - Nautical miles per hour", symbol: 'kn'},
       { measure: 'kph', description: "kph - Kilometers per hour"},
       { measure: 'mph', description: "mph - Miles per hour"},
       { measure: 'm/s', description: "m/s - Meters per second (base)"}
@@ -144,23 +146,23 @@ export class UnitsService implements OnDestroy {
     ] },
     { group: 'Temperature', units: [
       { measure: 'K', description: "Kelvin (base)"},
-      { measure: 'celsius', description: "Celsius"},
-      { measure: 'fahrenheit', description: "Fahrenheit"}
+      { measure: 'celsius', description: "Celsius", symbol: '°C'},
+      { measure: 'fahrenheit', description: "Fahrenheit", symbol: '°F'}
      ] },
     { group: 'Length', units: [
       { measure: 'm', description: "Meters (base)"},
       { measure: 'mm', description: "Millimeters"},
-      { measure: 'fathom', description: "Fathoms"},
+      { measure: 'fathom', description: "Fathoms", symbol: 'fm'},
       { measure: 'nm', description: "Nautical Miles"},
       { measure: 'km', description: "Kilometers"},
       { measure: 'mi', description: "Miles"},
-      { measure: 'feet', description: "Feet"},
-      { measure: 'inch', description: "Inches"},
+      { measure: 'feet', description: "Feet", symbol: 'ft'},
+      { measure: 'inch', description: "Inches", symbol: 'in'},
     ] },
     { group: 'Volume', units: [
-      { measure: 'liter', description: "Liters (base)"},
-      { measure: 'm3', description: "Cubic Meters"},
-      { measure: 'gallon', description: "Gallons"},
+      { measure: 'liter', description: "Liters (base)", symbol: 'L'},
+      { measure: 'm3', description: "Cubic Meters", symbol: 'm³'},
+      { measure: 'gallon', description: "Gallons", symbol: 'gal'},
      ] },
     { group: 'Current', units: [
       { measure: 'A', description: "Amperes (base)"},
@@ -183,8 +185,8 @@ export class UnitsService implements OnDestroy {
       { measure: 'kWh', description: "Kilowatt*Hours"},
     ] },
     { group: 'Resistance', units: [
-      { measure: 'ohm', description: "\u2126 (base)"},
-      { measure: 'kiloohm', description: "k\u2126"},
+      { measure: 'ohm', description: "\u2126 (base)", symbol: 'Ω'},
+      { measure: 'kiloohm', description: "k\u2126", symbol: 'kΩ'},
     ] },
     { group: 'Pressure', units: [
       { measure: 'Pa', description: "Pa (base)" },
@@ -199,10 +201,10 @@ export class UnitsService implements OnDestroy {
     { group: 'Density', units: [ { measure: 'kg/m3', description: "Air density - kg/cubic meter (base)"} ] },
     { group: 'Time', units: [
       { measure: 's', description: "Seconds (base)" },
-      { measure: 'Minutes', description: "Minutes" },
-      { measure: 'Hours', description: "Hours" },
-      { measure: 'Days', description: "Days" },
-      { measure: 'D HH:MM:SS', description: "Day Hour:Minute:sec"}
+      { measure: 'Minutes', description: "Minutes", symbol: 'min' },
+      { measure: 'Hours', description: "Hours", symbol: 'h' },
+      { measure: 'Days', description: "Days", symbol: 'd' },
+      { measure: 'D HH:MM:SS', description: "Day Hour:Minute:sec", symbol: ''}
     ] },
     { group: 'Angular Velocity', units: [
       { measure: 'rad/s', description: "Radians per second (base)" },
@@ -211,7 +213,7 @@ export class UnitsService implements OnDestroy {
     ] },
     { group: 'Angle', units: [
       { measure: 'rad', description: "Radians (base)" },
-      { measure: 'deg', description: "Degrees" },
+      { measure: 'deg', description: "Degrees", symbol: '°' },
       { measure: 'grad', description: "Gradians" },
     ] },
     { group: 'Frequency', units: [
@@ -222,16 +224,16 @@ export class UnitsService implements OnDestroy {
       { measure: 'GHz', description: "GHz - Gigahertz" },
     ] },
     { group: 'Ratio', units: [
-      { measure: 'percent', description: "As percentage value" },
-      { measure: 'percentraw', description: "As ratio 0-1 with % sign" },
-      { measure: 'ratio', description: "Ratio 0-1 (base)" }
+      { measure: 'percent', description: "As percentage value", symbol: '%' },
+      { measure: 'percentraw', description: "As ratio 0-1 with % sign", symbol: '%' },
+      { measure: 'ratio', description: "Ratio 0-1 (base)", symbol: '' }
     ] },
     { group: 'Position', units: [
-      { measure: 'pdeg', description: "Position Degrees" },
-      { measure: 'latitudeMin', description: "Latitude in minutes" },
-      { measure: 'latitudeSec', description: "Latitude in seconds" },
-      { measure: 'longitudeMin', description: "Longitude in minutes" },
-      { measure: 'longitudeSec', description: "Longitude in seconds" },
+      { measure: 'pdeg', description: "Position Degrees", symbol: '°' },
+      { measure: 'latitudeMin', description: "Latitude in minutes", symbol: '' },
+      { measure: 'latitudeSec', description: "Latitude in seconds", symbol: '' },
+      { measure: 'longitudeMin', description: "Longitude in minutes", symbol: '' },
+      { measure: 'longitudeSec', description: "Longitude in seconds", symbol: '' },
     ] },
   ];
 
@@ -661,6 +663,22 @@ export class UnitsService implements OnDestroy {
    */
   public getConversions(): IUnitGroup[] {
     return this._conversionList;
+  }
+
+  /**
+   * Short symbol to display next to a value converted to the given measure, e.g. 'knots' -> 'kn',
+   * 'celsius' -> '°C'. Measures whose key is already a symbol ('kph', 'V', 'kPa'...) are returned as is.
+   *
+   * @param measure KIP unit measure key (a widget path's `convertUnitTo`)
+   * @return the symbol, or '' for no unit
+   */
+  public getSymbol(measure: string | null | undefined): string {
+    if (!measure) return '';
+    for (const group of this._conversionList) {
+      const unit = group.units.find(u => u.measure === measure);
+      if (unit) return unit.symbol ?? unit.measure;
+    }
+    return measure;
   }
 
   /**

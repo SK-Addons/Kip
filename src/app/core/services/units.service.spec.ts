@@ -1,0 +1,40 @@
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { describe, expect, it } from 'vitest';
+import { UnitsService } from './units.service';
+import { SettingsService } from './settings.service';
+import { DataService } from './data.service';
+
+describe('UnitsService.getSymbol', () => {
+  const service = (): UnitsService => {
+    TestBed.configureTestingModule({
+      providers: [
+        UnitsService,
+        { provide: SettingsService, useValue: { getDefaultUnitsAsO: () => of({}) } },
+        { provide: DataService, useValue: {} }
+      ]
+    });
+    return TestBed.inject(UnitsService);
+  };
+
+  it('returns the short symbol of long measure names', () => {
+    const units = service();
+    expect(units.getSymbol('knots')).toBe('kn');
+    expect(units.getSymbol('celsius')).toBe('°C');
+    expect(units.getSymbol('deg')).toBe('°');
+    expect(units.getSymbol('m3')).toBe('m³');
+  });
+
+  it('returns measures that are already symbols as is', () => {
+    const units = service();
+    expect(units.getSymbol('kph')).toBe('kph');
+    expect(units.getSymbol('kPa')).toBe('kPa');
+  });
+
+  it('returns no unit for unitless measures and empty input', () => {
+    const units = service();
+    expect(units.getSymbol('unitless')).toBe('');
+    expect(units.getSymbol('ratio')).toBe('');
+    expect(units.getSymbol(null)).toBe('');
+  });
+});
