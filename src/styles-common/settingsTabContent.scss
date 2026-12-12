@@ -94,6 +94,26 @@
   grid-column: 1 / span 2;
 }
 
+// Group heading inside the widget options grid (e.g. Wind Steer).
+.options-section-title {
+  margin: 12px 0 0;
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+  color: var(--mat-sys-primary);
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+// Short explanation under a group heading.
+.options-section-hint {
+  margin: -6px 0 0;
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+  color: var(--mat-sys-on-surface-variant);
+}
+
 .radio-group {
   display: flex;
   flex-direction: column;

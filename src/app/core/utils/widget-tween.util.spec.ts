@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { interpolateAngle, interpolateValue, normalizeAngle, tweenValue } from './widget-tween.util';
+import { angleTurn, interpolateAngle, interpolateValue, normalizeAngle, tweenValue } from './widget-tween.util';
 
 describe('widget-tween.util', () => {
   it('normalizes angles to 0-360', () => {
@@ -27,5 +27,13 @@ describe('widget-tween.util', () => {
     tweenValue(el, 'value', interpolateValue(0, 10), 0, render);
     expect(render).toHaveBeenCalledOnce();
     expect(render).toHaveBeenCalledWith(10);
+  });
+});
+
+describe('angleTurn', () => {
+  it('turns the short way round', () => {
+    expect(angleTurn(350, 10)).toBe(20);
+    expect(angleTurn(10, 350)).toBe(-20);
+    expect(angleTurn(90, 90)).toBe(0);
   });
 });

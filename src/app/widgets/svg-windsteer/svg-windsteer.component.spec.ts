@@ -79,10 +79,11 @@ describe('SvgWindsteerComponent', () => {
         expect((component as unknown as {
             waypointActive: () => boolean;
         }).waypointActive()).toBe(true);
+        // Drawn relative to the heading (15° in these inputs) in the fixed indicator layer.
         expect((component as unknown as {
             wpt: {
                 newValue: number;
             };
-        }).wpt.newValue).toBe(0);
+        }).wpt.newValue).toBe(-15);
     });
 });
