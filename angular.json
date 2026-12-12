@@ -32,7 +32,6 @@
             ],
             "scripts": [],
             "allowedCommonJsDependencies": [
-              "@godind/canvas-gauges",
               "js-quantities",
               "prismjs",
               "clipboard"

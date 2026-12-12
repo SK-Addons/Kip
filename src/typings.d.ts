@@ -6,15 +6,6 @@ declare module '*.svg?raw' {
 	export default content;
 }
 
-declare module '@godind/canvas-gauges' {
-  export type BaseGauge = unknown;
-  export type GenericOptions = unknown;
-  export type LinearGauge = unknown;
-  export type LinearGaugeOptions = unknown;
-  export type RadialGauge = unknown;
-  export type RadialGaugeOptions = unknown;
-}
-
 declare module 'express' {
   export type IRouter = unknown;
 }

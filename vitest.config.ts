@@ -6,8 +6,6 @@ export default defineConfig({
     alias: {
       'gridstack/dist/angular': fileURLToPath(new URL('./src/test-shims/gridstack-angular-shim.ts', import.meta.url)),
       'gridstack': fileURLToPath(new URL('./src/test-shims/gridstack-shim.ts', import.meta.url)),
-      '@godind/canvas-gauges': fileURLToPath(new URL('./src/test-shims/canvas-gauges-shim.ts', import.meta.url)),
-      '@godind/ng-canvas-gauges': fileURLToPath(new URL('./src/test-shims/ng-canvas-gauges-shim.ts', import.meta.url)),
     },
   },
   test: {
