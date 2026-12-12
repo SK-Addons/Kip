@@ -78,6 +78,7 @@ export class RootModalWidgetConfigComponent implements OnInit {
     this.formMaster = this.generateFormGroups(this.widgetConfig);
     this.setupWindsteerControlState();
     this.setupNeedleStyleControlState();
+    this.setupSliderDecimalsControlState();
     this.formMaster.statusChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.saveDisabled.set(this.formMaster.invalid));
@@ -131,6 +132,28 @@ export class RootModalWidgetConfigComponent implements OnInit {
 
     sync(enableNeedleControl.value);
     enableNeedleControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(value => sync(value));
+  }
+
+  /** Slider: decimal places only apply when the value itself is shown; kept (disabled) for percentage or none. */
+  private setupSliderDecimalsControlState(): void {
+    const displayControl = this.formMaster.get('sliderValueDisplay') as UntypedFormControl | null;
+    const decimalsControl = this.formMaster.get('numDecimal') as UntypedFormControl | null;
+    if (!displayControl || !decimalsControl) {
+      return;
+    }
+
+    const sync = (display: unknown): void => {
+      if (display === 'value') {
+        decimalsControl.enable({ emitEvent: false });
+      } else {
+        decimalsControl.disable({ emitEvent: false });
+      }
+    };
+
+    sync(displayControl.value);
+    displayControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(value => sync(value));
   }

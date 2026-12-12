@@ -1,54 +1,31 @@
-<widget-title [text]="displayNameSafe()" [color]="labelColor()"/>
-<div class="widgets-container" kipResizeObserver (resizeChange)="onResized()">
-  <svg width="100%" height="100%" viewBox="0 40 200 40">
-      <rect
-        class="slider-bg-bar"
-        width="160"
-        height="8"
-        rx="4.5"
-        id="rect3"
-        x="20"
-        y="56"
-        style="display:inline;stroke-width:1.57144" />
-      <rect
-        [attr.width]="lineWidthView()"
-        [attr.fill]="barColor()"
-        height="8"
-        rx="4.5"
-        id="rect3"
-        x="20"
-        y="56"
-        style="display:inline;stroke-width:1.57144" />
-      <g
-        id="g22">
-        <circle
-          [attr.cx]="handlePositionView()"
-          cy="60"
-          fill="#ffffff"
-          id="circle3"
-          style="display:inline;fill:#4d4d4d;fill-opacity:1;stroke:#8c8c8c;stroke-width:0.9;stroke-dasharray:none;stroke-opacity:1"
-          r="19.549999" />
-        <circle
-          [attr.cx]="handlePositionView()"
-          cy="60"
-          fill="#ffffff"
-          id="circle3-3"
-          style="display:inline;fill:#ffffff;fill-opacity:1;stroke:#e6e6e6;stroke-width:1.8;stroke-dasharray:none;stroke-opacity:0.97"
-          r="17.950001" />
-      </g>
-      <rect #svgSlider
-        cursor="pointer"
-        (pointerdown)="onPointerDown($event)"
-        (pointerup)="onPointerUp()"
-        (pointermove)="onPointerMove($event)"
-        (pointerleave)="onPointerLeave()"
-        style="display:inline;fill:rgba(0, 0, 0, 0);stroke:none;stroke-width:0.3;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
-        width="200"
-        height="40"
-        x="0"
-        y="40" />
-  </svg>
-  @if (!dashboard.isDashboardStatic()) {
-    <div class="widgetOverlay"></div>
-  }
+<widget-title [text]="displayNameSafe()" [color]="labelColor()" />
+<div class="slider" [style.--pos]="fraction() * 100 + '%'" [style.--ctrl-color]="palette()?.color ?? 'var(--kip-contrast-color)'"
+  [style.--chars]="knobChars()">
+  <div
+    #track
+    class="track-area"
+    [class.locked]="!dashboard.isDashboardStatic()"
+    role="slider"
+    [attr.tabindex]="dashboard.isDashboardStatic() ? 0 : -1"
+    [attr.aria-label]="displayNameSafe()"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    [attr.aria-valuenow]="percent()"
+    [attr.aria-valuetext]="ariaValueText()"
+    (pointerdown)="onPointerDown($event)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerEnd()"
+    (pointercancel)="onPointerEnd()"
+    (lostpointercapture)="onPointerEnd()"
+    (keydown)="onKeyDown($event)">
+    <div class="track"><div class="fill"></div></div>
+    <div class="knob">
+      @if (knobText()) {
+        <span class="knob-text">{{ knobText() }}</span>
+      }
+    </div>
+  </div>
 </div>
+@if (!dashboard.isDashboardStatic()) {
+  <div class="widgetOverlay"></div>
+}

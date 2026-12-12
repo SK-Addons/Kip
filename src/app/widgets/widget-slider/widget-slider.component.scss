@@ -1,26 +1,97 @@
-.widgets-container {
+// Title band on top (widget-title), then a rounded track with a large knob that shows
+// the value. Sizes scale with the tile.
+:host {
   display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+}
+
+// Under the widget-title band, like the other widgets with a title.
+.slider {
+  --pad-x: min(7cqmin, 22px);
+  // Knob: half the space under the title, capped so the track stays usable in narrow tiles.
+  --knob: min(49cqh, 17.5cqw, 67px);
+  --track: calc(var(--knob) * 0.2);
   position: absolute;
   left: 0;
   right: 0;
   top: 15%;
-  height: 85%;
+  bottom: 0;
+  box-sizing: border-box;
+  display: flex;
+  padding: 0 var(--pad-x);
+}
+
+.track-area {
+  position: relative;
+  flex: 1 1 auto;
+  // Keep the knob inside the tile at both ends.
+  margin: 0 calc(var(--knob) / 2);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+
+  // Edit mode: the control takes no input; taps go to the widget (move, resize, options).
+  &.locked {
+    pointer-events: none;
+  }
+
+  &:focus-visible .knob {
+    box-shadow: 0 0 0 calc(var(--knob) * 0.06) var(--kip-widget-card-background-color), 0 0 0 calc(var(--knob) * 0.06 + 3px) var(--mat-sys-primary);
+  }
+}
+
+.track {
+  position: relative;
   width: 100%;
+  height: var(--track);
+  border-radius: var(--mat-sys-corner-full);
+  background: var(--mat-sys-background);
   overflow: hidden;
-  z-index: 20;
-  padding: 0px 20px 0px 20px;
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--pos);
+  background: var(--ctrl-color);
+}
+
+.knob {
+  position: absolute;
+  top: 50%;
+  left: var(--pos);
+  width: var(--knob);
+  height: var(--knob);
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--kip-widget-card-background-color);
+  border: calc(var(--knob) * 0.08) solid var(--ctrl-color);
+  // Outer ring in the card colour: separates the knob from the track and its fill.
+  box-shadow: 0 0 0 calc(var(--knob) * 0.06) var(--kip-widget-card-background-color);
+}
+
+// The value, as large as fits inside the ring for its number of characters.
+.knob-text {
+  font-size: min(calc(var(--knob) * 0.36), calc(var(--knob) * 1.25 / var(--chars)));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--kip-contrast-color);
 }
 
 .widgetOverlay {
   position: absolute;
-  width: 100%;
-  height: 100%;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   color: transparent;
   z-index: 21;
-}
-
-.slider-bg-bar {
-  fill: var(--mat-sys-inverse-on-surface);
 }
