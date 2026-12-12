@@ -1,0 +1,29 @@
+<svg #svg viewBox="0 0 300 300" preserveAspectRatio="xMidYMid meet" role="img" [attr.aria-label]="ariaLabel()">
+  <circle class="bezel" [attr.cx]="cx" [attr.cy]="cy" [attr.r]="rBezel" />
+  <circle class="face" [attr.cx]="cx" [attr.cy]="cy" [attr.r]="rFace" [attr.stroke]="scaleColor()" />
+
+  <!-- Rotation set by the tween -->
+  <g #card>
+    <path class="tick-mid" [attr.d]="midTickPath()" />
+    <path class="tick-major" [attr.d]="majorTickPath()" />
+    <path class="tick-north" [attr.d]="northTickPath" />
+    <!-- Turn with the card; each label's upright rotation is set by the tween -->
+    <g #labelGroup>
+      @for (l of labels(); track l.bearing) {
+        <text [class]="'card-label card-' + l.kind" [attr.x]="l.x" [attr.y]="l.y + 7" [attr.fill]="l.kind === 'point' ? scaleColor() : null">{{ l.text }}</text>
+      }
+    </g>
+  </g>
+
+  <!-- Points set by the tween -->
+  <polygon #needle class="needle-shape" [attr.fill]="color()" />
+
+  <!-- Text and size set by fitSvgText -->
+  <text #labelEl class="label" [attr.x]="cx" [attr.y]="cy - 36"></text>
+  @if (showValue()) {
+    <text #valueEl class="value" [attr.x]="cx" [attr.y]="cy + 16" [attr.fill]="valueColor()">{{ valueText() }}</text>
+    <!-- x set after the digits are measured -->
+    <text #unitEl class="value value-unit" [attr.x]="cx" [attr.y]="cy + 16" [attr.fill]="valueColor()">{{ unit() }}</text>
+    <text class="unit" [attr.x]="cx" [attr.y]="cy + 46">{{ direction() }}</text>
+  }
+</svg>

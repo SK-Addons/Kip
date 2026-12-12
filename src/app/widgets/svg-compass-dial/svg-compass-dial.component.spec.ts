@@ -1,0 +1,88 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { SvgCompassDialComponent } from './svg-compass-dial.component';
+
+describe('SvgCompassDialComponent', () => {
+  let fixture: ComponentFixture<SvgCompassDialComponent>;
+
+  const setInputs = (inputs: Record<string, unknown>): void => {
+    Object.entries(inputs).forEach(([key, value]) => fixture.componentRef.setInput(key, value));
+    fixture.detectChanges();
+  };
+  const query = (selector: string): Element | null => fixture.nativeElement.querySelector(selector);
+  const queryAll = (selector: string): Element[] => Array.from(fixture.nativeElement.querySelectorAll(selector));
+  const labelAt = (text: string): { x: number; y: number } => {
+    const el = queryAll('.card-label').find(l => l.textContent?.trim() === text);
+    return { x: Number(el?.getAttribute('x')), y: Number(el?.getAttribute('y')) };
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [SvgCompassDialComponent] }).compileComponents();
+    fixture = TestBed.createComponent(SvgCompassDialComponent);
+  });
+
+  it('shows label, value with degree sign and compass direction', () => {
+    setInputs({ label: 'HDG', value: 214, valueText: '214' });
+    expect(query('.label')?.textContent?.trim()).toBe('HDG');
+    expect(query('.value')?.textContent?.trim()).toBe('214');
+    expect(query('.value-unit')?.textContent?.trim()).toBe('°');
+    expect(query('.unit')?.textContent?.trim()).toBe('SW');
+  });
+
+  it('labels the card with 8 compass points, or every 30° with numbers', () => {
+    setInputs({ value: 0 });
+    expect(queryAll('.card-label').map(l => l.textContent?.trim())).toEqual(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']);
+    setInputs({ useNumbers: true });
+    expect(queryAll('.card-label').map(l => l.textContent?.trim()))
+      .toEqual(['N', '30', '60', 'E', '120', '150', 'S', '210', '240', 'W', '300', '330']);
+  });
+
+  it('card mode turns the card so the heading sits under the fixed needle, labels upright', () => {
+    setInputs({ mode: 'card', value: 90 });
+    expect(query('svg > g')?.getAttribute('transform')).toBe('rotate(-90.00 150 150)');
+    // East sits on the card at 90°, turned back upright around its own position.
+    expect(labelAt('E').x).toBeGreaterThan(150);
+    const east = queryAll('.card-label').find(l => l.textContent?.trim() === 'E');
+    expect(east?.getAttribute('transform')).toMatch(/^rotate\(90\.00 /);
+    // The needle stays at the top, base on the bezel, pointing down.
+    const points = (query('polygon')?.getAttribute('points') ?? '').split(' ').map(p => p.split(',').map(Number));
+    expect(points.every(([x]) => Math.abs(x - 150) <= 7.01)).toBe(true);
+    expect(Math.min(...points.map(([, y]) => y))).toBeCloseTo(6, 0);
+    expect(Math.max(...points.map(([, y]) => y))).toBeCloseTo(74, 0);
+  });
+
+  it('needle mode keeps north at the top and points the needle at the value', () => {
+    setInputs({ mode: 'needle', value: 90 });
+    expect(query('svg > g')?.getAttribute('transform')).toBe('rotate(0.00 150 150)');
+    expect(labelAt('N').x).toBeCloseTo(150, 0);
+    expect(labelAt('N').y).toBeLessThan(150);
+    const xs = (query('polygon')?.getAttribute('points') ?? '').split(' ').map(p => Number(p.split(',')[0]));
+    expect(Math.min(...xs)).toBeGreaterThan(150);
+  });
+
+  it('has one tick between compass points, and a tick every 10° between numerals', () => {
+    const count = (): number => (query('.tick-mid')?.getAttribute('d')?.match(/M/g) ?? []).length;
+    setInputs({ value: 0 });
+    expect(count()).toBe(8);
+    setInputs({ useNumbers: true });
+    expect(count()).toBe(24);
+  });
+
+  it('hides the readout when showValue is false', () => {
+    setInputs({ value: 10, showValue: false });
+    expect(query('.value')).toBeNull();
+    expect(query('.value-unit')).toBeNull();
+    expect(query('.unit')).toBeNull();
+  });
+
+  it('shows the unit symbol it is given', () => {
+    setInputs({ value: 10, valueText: '10', unit: 'deg' });
+    expect(query('.value')?.textContent?.trim()).toBe('10');
+    expect(query('.value-unit')?.textContent?.trim()).toBe('deg');
+  });
+
+  it('wraps directions around north', () => {
+    setInputs({ value: 355 });
+    expect(query('.unit')?.textContent?.trim()).toBe('N');
+  });
+});

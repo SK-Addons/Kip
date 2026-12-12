@@ -1,0 +1,61 @@
+// Shared look for SVG dial widgets: bezel ring, face, tick ring and the
+// centred label / value / unit stack. Colours follow KIP's canvas gauges:
+// the face is the widget card, the ring is the app background.
+
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bezel { fill: var(--mat-sys-background); }
+.face {
+  fill: var(--kip-widget-card-background-color);
+  stroke-width: 1.5;
+}
+
+.tick-minor {
+  fill: none;
+  stroke: var(--kip-contrast-dimmer-color);
+  stroke-width: 1.5;
+}
+
+.tick-major {
+  fill: none;
+  stroke: var(--kip-contrast-color);
+  stroke-width: 3;
+}
+
+text {
+  text-anchor: middle;
+}
+
+.label {
+  fill: var(--kip-contrast-dim-color);
+  font-size: 18px;
+}
+
+.value {
+  font-size: 52px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  fill: var(--kip-contrast-dim-color);
+  font-size: 16px;
+}
+
+.needle-shape {
+  stroke: var(--kip-widget-card-background-color);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  // The outline sits behind the fill, so it doesn't eat into the needle's point.
+  paint-order: stroke;
+}

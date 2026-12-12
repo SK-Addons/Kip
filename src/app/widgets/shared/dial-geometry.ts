@@ -1,0 +1,42 @@
+/**
+ * Shared geometry for SVG dial widgets. All values are viewBox units on a
+ * 300 x 300 canvas. Angles: 0 = 12 o'clock, increasing clockwise.
+ * Arcs (bars, zone bands) are drawn with d3-shape `arc()`.
+ */
+export const DIAL_CX = 150;
+export const DIAL_CY = 150;
+export const R_BEZEL = 146;
+export const R_FACE = 136;
+export const R_TICK = 126;
+
+/** Point at radius r and angle (degrees) around the dial centre. */
+export function polar(r: number, angle: number): [number, number] {
+  const rad = angle * Math.PI / 180;
+  return [DIAL_CX + r * Math.sin(rad), DIAL_CY - r * Math.cos(rad)];
+}
+
+/** One path of radial tick marks running inward from r. */
+export function ticks(r: number, length: number, angles: number[]): string {
+  return angles.map(a => {
+    const [x0, y0] = polar(r, a);
+    const [x1, y1] = polar(r - length, a);
+    return `M${x0.toFixed(2)} ${y0.toFixed(2)}L${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  }).join('');
+}
+
+/** Isosceles triangle along `angle`: base centred at rBase (half-width w), apex at rTip. */
+export function taper(rBase: number, halfWidth: number, rTip: number, angle: number): string {
+  const [bx, by] = polar(rBase, angle);
+  const [tx, ty] = polar(rTip, angle);
+  const rad = angle * Math.PI / 180;
+  const px = Math.cos(rad) * halfWidth;
+  const py = Math.sin(rad) * halfWidth;
+  return [[bx + px, by + py], [tx, ty], [bx - px, by - py]].map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+}
+
+/** Numbers from start (inclusive) to end (exclusive) by step. */
+export function range(start: number, end: number, step: number): number[] {
+  const out: number[] = [];
+  for (let v = start; v < end; v += step) out.push(v);
+  return out;
+}
