@@ -1,0 +1,93 @@
+@use '../../../styles-common/state-bar' as *;
+
+// Sizes are in em so a row scales with the font size its panel sets.
+:host {
+  display: block;
+  min-height: 0;
+  min-width: 0;
+}
+
+.row {
+  @include state-bar;
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.1em 0.6em 0.1em calc(#{$state-bar-width} + 0.6em);
+  border-radius: var(--mat-sys-corner-small);
+  background: var(--mat-sys-background);
+  color: var(--kip-contrast-color);
+
+  // Normal states (and no notification yet): a grey bar instead of the text colour.
+  &.state-normal,
+  &.state-nominal,
+  &.state-none {
+    --state-color: var(--kip-grey-dim-color);
+  }
+}
+
+.text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1em;
+}
+
+.label {
+  font-weight: 500;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ctrl-color);
+}
+
+// The message, wrapped over at most two lines, then cut with an ellipsis.
+.message {
+  font-size: 0.72em;
+  line-height: 1.2;
+  color: var(--kip-contrast-dim-color);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+// State name in the zone colour; normal states in the dim text grey.
+.state {
+  flex: none;
+  font-size: 0.8em;
+  font-weight: 700;
+  color: var(--state-color);
+
+  .state-normal &,
+  .state-nominal &,
+  .state-none & {
+    color: var(--kip-contrast-dim-color);
+  }
+}
+
+// Alarm and emergency blink the bar and the state name, as KIP's zone boxes did.
+@keyframes blink-slow {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.45; }
+}
+
+@keyframes blink-fast {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.15; }
+}
+
+.blink-slow::before,
+.blink-slow .state {
+  animation: blink-slow 1000ms step-end infinite;
+}
+
+.blink-fast::before,
+.blink-fast .state {
+  animation: blink-fast 300ms step-end infinite;
+}

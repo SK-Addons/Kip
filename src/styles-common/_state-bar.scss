@@ -1,0 +1,28 @@
+// Severity bar on the left edge of a card or row, in the zone colour of its state:
+// the notifications menu cards and the zones state panel rows share it.
+// Put a `state-<state>` class on the element (alert, warn, alarm, emergency; any other
+// state, like normal or nominal, uses the text colour).
+
+$state-bar-width: 7px;
+
+@mixin state-bar {
+  --state-color: currentColor;
+  position: relative;
+  overflow: hidden;
+
+  // Clipped by the element's rounded corners.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: $state-bar-width;
+    background: var(--state-color);
+  }
+
+  &.state-alert { --state-color: var(--kip-zone-alert-color); }
+  &.state-warn { --state-color: var(--kip-zone-warn-color); }
+  &.state-alarm { --state-color: var(--kip-zone-alarm-color); }
+  &.state-emergency { --state-color: var(--kip-zone-emergency-color); }
+}

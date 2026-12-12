@@ -5,21 +5,15 @@ import { DashboardService } from '../../core/services/dashboard.service';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 import { getColors } from '../../core/utils/themeColors.utils';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { KipResizeObserverDirective } from '../../core/directives/kip-resize-observer.directive';
-import { SvgZoneStatesComponent } from '../svg-zone-states/svg-zone-states.component';
+import { ZoneStateRowComponent } from '../zone-state-row/zone-state-row.component';
 import { INotification, NotificationsService } from '../../core/services/notifications.service';
 import { toSignal } from '@angular/core/rxjs-interop';
-
-export interface IDimensions {
-  height: number,
-  width: number
-}
 
 @Component({
   selector: 'widget-zones-state-panel',
   templateUrl: './widget-zones-state-panel.component.html',
   styleUrls: ['./widget-zones-state-panel.component.scss'],
-  imports: [KipResizeObserverDirective, SvgZoneStatesComponent, WidgetTitleComponent]
+  imports: [ZoneStateRowComponent, WidgetTitleComponent]
 })
 export class WidgetZonesStatePanelComponent {
   public id = input.required<string>();
@@ -50,23 +44,8 @@ export class WidgetZonesStatePanelComponent {
   protected notifications = toSignal<INotification[]>(this.notificationsService.observeNotifications());
   public zonesControls = signal<IDynamicControl[]>([]);
   protected labelColor = signal<string>('');
-  protected noTitleClass = computed<string>(() => {
-    const cfg = this.runtime?.options();
-    return (cfg?.showLabel === false) ? 'widgets-container-no-title' : 'widgets-container';
-  });
+  protected readonly showTitle = computed(() => this.runtime?.options()?.showLabel !== false);
   private pathIdToNotificationPath = new Map<string, string>();
-  private readonly hostSize = signal<IDimensions | null>(null);
-  public readonly ctrlDimensions = computed<IDimensions>(() => {
-    const size = this.hostSize();
-    if (!size) return { width: 0, height: 0 };
-
-    const nb = Math.max(1, this.zonesControls().length);
-    const calcH = size.height / nb;
-    const ctrlHeightProportion = (75 * size.width / 180);
-    const h = Math.min(ctrlHeightProportion, calcH);
-
-    return { width: size.width, height: h };
-  });
 
   constructor() {
     // Effect: theme / label color
@@ -151,7 +130,4 @@ export class WidgetZonesStatePanelComponent {
     });
   }
 
-  onResized(event: ResizeObserverEntry): void {
-    this.hostSize.set({ width: event.contentRect.width, height: event.contentRect.height });
-  }
 }
