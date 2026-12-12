@@ -1,22 +1,29 @@
-import { Component, OnDestroy, AfterViewInit, ElementRef, inject, signal, viewChild, effect, untracked, input, OnInit, computed } from '@angular/core';
+import { Component, OnDestroy, AfterViewInit, inject, signal, viewChild, effect, untracked, input, computed } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { MinichartComponent } from '../minichart/minichart.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { IPathUpdate } from '../../core/services/data.service';
-import { CanvasService } from '../../core/services/canvas.service';
 import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
 import { ITheme } from '../../core/services/app-service';
-import { getColors } from '../../core/utils/themeColors.utils';
-import { States } from '../../core/interfaces/signalk-interfaces';
+import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { TState } from '../../core/interfaces/signalk-interfaces';
+import { UnitsService } from '../../core/services/units.service';
+import { textWidthEm } from '../../core/utils/widget-text.util';
+import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+
+/** Units shown without a unit label (percent values carry their own '%'). */
+const NO_UNIT_LABEL = ['unitless', 'percent', 'percentraw', 'ratio', 'latitudeSec', 'latitudeMin', 'longitudeSec', 'longitudeMin'];
+/** Units whose value arrives already formatted as text. */
+const PREFORMATTED = ['latitudeSec', 'latitudeMin', 'longitudeSec', 'longitudeMin', 'D HH:MM:SS'];
 
 @Component({
   selector: 'widget-numeric',
   templateUrl: './widget-numeric.component.html',
   styleUrls: ['./widget-numeric.component.scss'],
-  imports: [MinichartComponent]
+  imports: [MinichartComponent, WidgetTitleComponent]
 })
-export class WidgetNumericComponent implements OnInit, AfterViewInit, OnDestroy {
+export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
@@ -53,32 +60,18 @@ export class WidgetNumericComponent implements OnInit, AfterViewInit, OnDestroy 
   };
   private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly stream = inject(WidgetStreamsDirective);
-
-  private readonly canvas = inject(CanvasService);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
+  private readonly unitsService = inject(UnitsService);
   protected miniChart = viewChild(MinichartComponent);
-  private canvasMainRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvasMainRef');
 
   protected showMiniChart = signal<boolean>(false);
-  protected labelColor = signal<string>('');
-  private canvasElement!: HTMLCanvasElement;
-  private canvasCtx: CanvasRenderingContext2D | null = null;
-  private cssWidth = 0;
-  private cssHeight = 0;
-  private backgroundBitmap: HTMLCanvasElement | null = null;
-  private backgroundBitmapText: string | null = null;
-
-  private dataValue: number | null = null;
-  private maxValue: number | null = null;
-  private minValue: number | null = null;
-  private valueColor = '';
-  private valueStateColor = '';
-  private maxValueTextWidth = 0;
-  private maxValueTextHeight = 0;
-  private maxMinMaxTextWidth = 0;
-  private maxMinMaxTextHeight = 0;
+  private readonly dataValue = signal<number | string | null>(null);
+  private readonly minValue = signal<number | null>(null);
+  private readonly maxValue = signal<number | null>(null);
+  private readonly pathDataState = signal<TState | null>(null);
+  /** Text widths are measured with Roboto: measure again once the web font is in. */
+  private readonly fontsReady = signal(false);
   private streamRegistered = false;
-  private pathDataState: States | null = null;
   private isDestroyed = false;
   private lastSubscriptionSignature: string | null = null;
   private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetNumericComponent.DEFAULT_CONFIG);
@@ -86,10 +79,40 @@ export class WidgetNumericComponent implements OnInit, AfterViewInit, OnDestroy 
     const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;
     return paths?.numericPath;
   });
+  private readonly unitKey = computed(() => this.numericPathConfig()?.convertUnitTo ?? '');
+
+  protected readonly displayName = computed(() => this.normalizedConfig().displayName ?? '');
+  protected readonly labelColor = computed(() => getColors(this.normalizedConfig().color ?? 'contrast', this.theme()).dim);
+  /** Widget colour: unit and min / max. */
+  protected readonly baseColor = computed(() => getColors(this.normalizedConfig().color ?? 'contrast', this.theme()).color);
+  /** Value: the widget colour, or the zone colour for the state Signal K sends. */
+  protected readonly valueColor = computed(() =>
+    resolveZoneAwareColor(this.pathDataState(), this.baseColor(), this.theme(), !!this.normalizedConfig().ignoreZones));
+
+  protected readonly unit = computed(() => NO_UNIT_LABEL.includes(this.unitKey()) ? '' : this.unitsService.getSymbol(this.unitKey()));
+
+  protected readonly valueText = computed(() => {
+    const v = this.dataValue();
+    if (v === null) return '--';
+    if (typeof v !== 'number' || PREFORMATTED.includes(this.unitKey())) return String(v);
+    return this.applyDecorations(v.toFixed(this.normalizedConfig().numDecimal ?? 1));
+  });
+
+  protected readonly minMaxText = computed(() => {
+    const cfg = this.normalizedConfig();
+    const decimals = cfg.numDecimal ?? 1;
+    const fmt = (v: number | null) => v == null ? '--' : this.applyDecorations(v.toFixed(decimals));
+    const parts: string[] = [];
+    if (cfg.showMin) parts.push(`Min: ${fmt(this.minValue())}`);
+    if (cfg.showMax) parts.push(`Max: ${fmt(this.maxValue())}`);
+    return parts.join(' ');
+  });
+
+  protected readonly valueWidth = computed(() => this.measure(this.valueText(), 'bold'));
+  protected readonly unitWidth = computed(() => this.measure(this.unit(), 'bold'));
+  protected readonly minMaxWidth = computed(() => this.measure(this.minMaxText(), 'normal'));
 
   private subscriptionSignature = computed(() => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const cfg = this.normalizedConfig();
     const pathCfg = this.numericPathConfig();
     if (!pathCfg?.path) return null;
     const src = (pathCfg.source?.trim() || 'default');
@@ -104,53 +127,27 @@ export class WidgetNumericComponent implements OnInit, AfterViewInit, OnDestroy 
   });
 
   private onNumericValue = (newValue: IPathUpdate) => {
-    this.dataValue = newValue.data.value as number;
-    if (this.minValue === null || this.dataValue < this.minValue) {
-      this.minValue = this.dataValue;
-    } else if (this.maxValue === null || this.dataValue > this.maxValue) {
-      this.maxValue = this.dataValue;
+    const value = newValue.data.value as number | string | null;
+    this.dataValue.set(value ?? null);
+    if (typeof value === 'number') {
+      const min = this.minValue();
+      const max = this.maxValue();
+      if (min === null || value < min) this.minValue.set(value);
+      if (max === null || value > max) this.maxValue.set(value);
     }
-
-    if (!this.normalizedConfig().ignoreZones) {
-      if (this.pathDataState !== newValue.state) {
-        this.pathDataState = newValue.state as States;
-        switch (newValue.state) {
-          case States.Alarm:
-            this.valueStateColor = this.theme().zoneAlarm;
-            break;
-          case States.Warn:
-            this.valueStateColor = this.theme().zoneWarn;
-            break;
-          case States.Alert:
-            this.valueStateColor = this.theme().zoneAlert;
-            break;
-          default:
-            this.valueStateColor = this.valueColor;
-            break;
-        }
-      }
+    if (newValue.state !== this.pathDataState()) {
+      this.pathDataState.set((newValue.state as TState) ?? null);
     }
-    this.drawWidget();
   };
 
   constructor() {
     this.showMiniChart.set(this.normalizedConfig().showMiniChart ?? false);
-    effect(() => {
-      const theme = this.theme();
-      const color = this.normalizedConfig().color;
-
-      untracked(() => {
-        if (theme && color !== undefined) {
-          this.setColors();
-          this.drawWidget();
-        }
-      });
-    });
+    document.fonts?.ready.then(() => this.fontsReady.set(true)).catch(() => this.fontsReady.set(true));
 
     effect(() => {
       const sig = this.subscriptionSignature();
       untracked(() => {
-        if (this.isDestroyed || !this.canvasCtx) return;
+        if (this.isDestroyed) return;
 
         // Guard: if subscription signature unchanged and already subscribed, skip
         if (sig === this.lastSubscriptionSignature && this.streamRegistered) {
@@ -158,10 +155,10 @@ export class WidgetNumericComponent implements OnInit, AfterViewInit, OnDestroy 
         }
 
         // Subscription changed: reset state and subscribe
-        this.minValue = null;
-        this.maxValue = null;
-        this.dataValue = null;
-        this.pathDataState = null;
+        this.minValue.set(null);
+        this.maxValue.set(null);
+        this.dataValue.set(null);
+        this.pathDataState.set(null);
         this.lastSubscriptionSignature = sig;
 
         if (sig) {
@@ -197,21 +194,6 @@ export class WidgetNumericComponent implements OnInit, AfterViewInit, OnDestroy 
     });
   }
 
-  ngOnInit(): void {
-    this.setColors();
-    this.canvasElement = this.canvasMainRef().nativeElement;
-    this.canvasCtx = this.canvasElement.getContext('2d');
-    this.canvas.registerCanvas(this.canvasElement, {
-      autoRelease: true,
-      onResize: (w, h) => {
-        this.cssWidth = w;
-        this.cssHeight = h;
-        this.calculateMaxMinTextDimensions();
-        this.drawWidget();
-      },
-    });
-  }
-
   ngAfterViewInit(): void {
     if (this.isDestroyed) return;
 
@@ -224,11 +206,10 @@ export class WidgetNumericComponent implements OnInit, AfterViewInit, OnDestroy 
     }
   }
 
-  private calculateMaxMinTextDimensions(): void {
-    this.maxValueTextWidth = Math.floor(this.cssWidth * 0.85);
-    this.maxValueTextHeight = Math.floor(this.cssHeight * 0.70);
-    this.maxMinMaxTextWidth = Math.floor(this.cssWidth * 0.57);
-    this.maxMinMaxTextHeight = Math.floor(this.cssHeight * 0.1);
+  /** Text width in em, for the fit-to-box font size (at least a small width to avoid huge text). */
+  private measure(text: string, weight: string): number {
+    this.fontsReady();
+    return Math.max(0.5, textWidthEm(text, weight));
   }
 
   private manageDatasetAndChart(): void {
@@ -263,130 +244,8 @@ export class WidgetNumericComponent implements OnInit, AfterViewInit, OnDestroy 
     chart.datasetUUID = this.id();
   }
 
-  private setColors(): void {
-    const cfg = this.normalizedConfig();
-    const theme = this.theme();
-    const color = cfg.color ?? 'contrast';
-    this.labelColor.set(getColors(color, theme).dim);
-    this.valueStateColor = this.valueColor = getColors(color, theme).color;
-    this.backgroundBitmap = null;
-    this.backgroundBitmapText = null;
-  }
-
-  private drawWidget(): void {
-    if (!this.canvasCtx) return;
-    const cfg = this.normalizedConfig();
-    const unit = this.numericPathConfig()?.convertUnitTo ?? '';
-    const marginX = 10 * this.canvas.scaleFactor;
-    const marginY = 5 * this.canvas.scaleFactor;
-    const bgText = (cfg.displayName ?? '') + '|' + unit;
-
-    if (!this.backgroundBitmap ||
-        this.backgroundBitmap.width !== this.canvasElement.width ||
-        this.backgroundBitmap.height !== this.canvasElement.height ||
-        this.backgroundBitmapText !== bgText) {
-      this.backgroundBitmap = this.canvas.renderStaticToBitmap(
-        this.canvasCtx,
-        this.cssWidth,
-        this.cssHeight,
-        (ctx) => {
-          this.canvas['drawTitleInternal'](
-            ctx,
-            cfg.displayName ?? '',
-            this.labelColor(),
-            'normal',
-            this.cssWidth,
-            this.cssHeight,
-            0.1
-          );
-          if (!['unitless', 'percent', 'ratio', 'latitudeSec', 'latitudeMin', 'longitudeSec', 'longitudeMin'].includes(unit)) {
-            this.canvas.drawText(
-              ctx,
-              unit,
-              this.cssWidth - marginX,
-              this.cssHeight - marginY,
-              Math.floor(this.cssWidth * 0.25),
-              Math.floor(this.cssHeight * 0.15),
-              'bold',
-              this.valueColor,
-              'end',
-              'bottom'
-            );
-          }
-        }
-      );
-      this.backgroundBitmapText = bgText;
-    }
-
-    this.canvas.clearCanvas(this.canvasCtx, this.cssWidth, this.cssHeight);
-    if (this.backgroundBitmap && this.backgroundBitmap.width > 0 && this.backgroundBitmap.height > 0) {
-      this.canvasCtx.drawImage(this.backgroundBitmap, 0, 0, this.cssWidth, this.cssHeight);
-    }
-
-    this.drawValue();
-    if (cfg.showMax || cfg.showMin) {
-      this.drawMinMax();
-    }
-  }
-
-  private drawValue(): void {
-    const valueText = this.getValueText();
-    const ctx = this.canvasCtx;
-    if (!ctx) return;
-    this.canvas.drawText(
-      ctx,
-      valueText,
-      Math.floor(this.cssWidth / 2),
-      Math.floor((this.cssHeight / 2) * 1.15),
-      this.maxValueTextWidth,
-      this.maxValueTextHeight,
-      'bold',
-      this.valueStateColor
-    );
-  }
-
-  private getValueText(): string {
-    if (this.dataValue === null) return "--";
-    const cfg = this.normalizedConfig();
-    const cUnit = this.numericPathConfig()?.convertUnitTo ?? '';
-    if (['latitudeSec', 'latitudeMin', 'longitudeSec', 'longitudeMin', 'D HH:MM:SS'].includes(cUnit)) {
-      return this.dataValue.toString();
-    }
-    return this.applyDecorations(this.dataValue.toFixed(cfg.numDecimal ?? 1));
-  }
-
-  private drawMinMax(): void {
-    const cfg = this.normalizedConfig();
-    if (!cfg.showMin && !cfg.showMax) return;
-    const decimals = cfg.numDecimal ?? 1;
-    let valueText = '';
-    if (cfg.showMin) {
-      valueText = this.minValue != null ? ` Min: ${this.applyDecorations(this.minValue.toFixed(decimals))}` : ' Min: --';
-    }
-    if (cfg.showMax) {
-      valueText += this.maxValue != null ? ` Max: ${this.applyDecorations(this.maxValue.toFixed(decimals))}` : ' Max: --';
-    }
-    valueText = valueText.trim();
-    const marginX = 10 * this.canvas.scaleFactor;
-    const marginY = 5 * this.canvas.scaleFactor;
-    const ctx = this.canvasCtx;
-    if (!ctx) return;
-    this.canvas.drawText(
-      ctx,
-      valueText,
-      marginX,
-      Math.floor(this.cssHeight - marginY),
-      this.maxMinMaxTextWidth,
-      this.maxMinMaxTextHeight,
-      'normal',
-      this.valueColor,
-      'start',
-      'bottom'
-    );
-  }
-
   private applyDecorations(txtValue: string): string {
-    switch (this.numericPathConfig()?.convertUnitTo ?? '') {
+    switch (this.unitKey()) {
       case 'percent':
       case 'percentraw':
         txtValue += '%';
@@ -398,6 +257,5 @@ export class WidgetNumericComponent implements OnInit, AfterViewInit, OnDestroy 
   ngOnDestroy(): void {
     this.isDestroyed = true;
     this.datasetLifecycle.removeDatasetIfExists(this.id(), false);
-    try { this.canvas.unregisterCanvas(this.canvasElement); } catch { /* ignore */ }
   }
 }

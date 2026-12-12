@@ -1,4 +1,11 @@
 @if (showMiniChart()) {
-  <minichart [theme]="this.theme()" />
+  <minichart [theme]="theme()" />
 }
-<canvas #canvasMainRef class="numeric-canvas"></canvas>
+<widget-title [text]="displayName()" [color]="labelColor()" />
+<span class="value" [style.color]="valueColor()" [style.--w]="valueWidth()">{{ valueText() }}</span>
+@if (unit()) {
+  <span class="unit" [style.color]="baseColor()" [style.--w]="unitWidth()">{{ unit() }}</span>
+}
+@if (minMaxText()) {
+  <span class="minmax" [style.color]="baseColor()" [style.--w]="minMaxWidth()">{{ minMaxText() }}</span>
+}

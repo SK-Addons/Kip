@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitSvgText } from './widget-text.util';
+import { fitSvgText, textWidthEm } from './widget-text.util';
 
 /** Text element whose measured width is 0.5 × font size per character. */
 function textElement(): SVGTextElement {
@@ -33,3 +33,10 @@ describe('fitSvgText', () => {
   });
 });
 
+
+describe('textWidthEm', () => {
+  it('is empty for no text and grows with the text', () => {
+    expect(textWidthEm('')).toBe(0);
+    expect(textWidthEm('10.0')).toBeGreaterThan(textWidthEm('1.0'));
+  });
+});
