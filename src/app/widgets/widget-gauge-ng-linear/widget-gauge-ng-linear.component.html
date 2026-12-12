@@ -1,11 +1,21 @@
+<widget-title [text]="displayName()" [color]="labelColor()" />
 @if (shouldRenderGauge()) {
-  <linear-gauge
-    class="linearGauge"
-    #linearGauge
-    kipResizeObserver
-    (resizeChange)="onResized($event)"
-    [options]="gaugeOptions"
-    [value]="displayValue()"
-    [attr.value-text]="textValue()"
-  ></linear-gauge>
+  <bar-gauge class="gauge"
+    [valueText]="valueText()"
+    [unit]="unit()"
+    [value]="value() ?? scale().min"
+    [min]="scale().min"
+    [max]="scale().max"
+    [majorTicks]="scale().majorTicks"
+    [minorTicks]="scale().minorTicks ?? []"
+    [labelTicks]="scale().labelTicks ?? []"
+    [highlights]="highlights()"
+    [zoneWidth]="normalizedConfig().gauge?.highlightsWidth ?? 5"
+    [color]="barColor()"
+    [valueColor]="barColor()"
+    [orientation]="normalizedConfig().gauge?.subType === 'horizontal' ? 'horizontal' : 'vertical'"
+    [showTicks]="normalizedConfig().gauge?.enableTicks ?? true"
+    [showNeedle]="normalizedConfig().gauge?.enableNeedle ?? false"
+    [animationMs]="animationMs()"
+  />
 }
