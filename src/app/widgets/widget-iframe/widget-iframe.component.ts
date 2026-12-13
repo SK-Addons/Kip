@@ -28,7 +28,8 @@ export class WidgetIframeComponent implements AfterViewInit, OnDestroy {
     allowInput: false
   };
 
-  protected iframe = viewChild.required<ElementRef<HTMLIFrameElement>>('plainIframe');
+  // Optional: the iframe only exists while a URL is set ("Empty or bad URL" otherwise).
+  protected iframe = viewChild<ElementRef<HTMLIFrameElement>>('plainIframe');
   protected widgetUrl = signal<SafeResourceUrl | null>(null);
   protected displayTransparentOverlay = signal<string>('block');
 
@@ -55,11 +56,12 @@ export class WidgetIframeComponent implements AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
-    if (!this.iframe()) return;
-    this.iframe().nativeElement.onload = () => this.injectSwipeScript();
+    const iframe = this.iframe();
+    if (!iframe) return;
+    iframe.nativeElement.onload = () => this.injectSwipeScript();
     // Attempt injection if iframe already loaded (cached load edge case)
     try {
-      const doc = this.iframe().nativeElement.contentDocument;
+      const doc = iframe.nativeElement.contentDocument;
       if (doc && (doc.readyState === 'complete' || doc.readyState === 'interactive')) this.injectSwipeScript();
     } catch { /* ignore */ }
   }
@@ -67,10 +69,11 @@ export class WidgetIframeComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     window.removeEventListener('message', this.handleIframeGesture);
     // Clear iframe onload to release closure references
-    if (this.iframe()) this.iframe().nativeElement.onload = null;
+    const iframe = this.iframe();
+    if (iframe) iframe.nativeElement.onload = null;
     // Remove injected script from iframe (if same-origin) to avoid lingering closures
     try {
-      const iframeDoc = this.iframe()?.nativeElement.contentDocument;
+      const iframeDoc = iframe?.nativeElement.contentDocument;
       if (iframeDoc) {
         const id = `kip-gesture-inject-${this.id()}`;
         const existing = iframeDoc.getElementById(id);
@@ -117,8 +120,10 @@ export class WidgetIframeComponent implements AfterViewInit, OnDestroy {
   };
 
   private injectSwipeScript() {
-    const iframeWindow = this.iframe().nativeElement.contentWindow;
-    const iframeDocument = this.iframe().nativeElement.contentDocument;
+    const iframe = this.iframe();
+    if (!iframe) return;
+    const iframeWindow = iframe.nativeElement.contentWindow;
+    const iframeDocument = iframe.nativeElement.contentDocument;
     if (!iframeDocument || !iframeWindow) {
       console.error('[WidgetIframe] Iframe contentDocument or contentWindow is undefined. Possible cross-origin issue or iframe not fully loaded.');
       return;
