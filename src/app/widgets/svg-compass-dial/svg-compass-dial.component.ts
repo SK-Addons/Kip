@@ -1,7 +1,7 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, input, untracked, viewChild } from '@angular/core';
 import { DIAL_CX, DIAL_CY, R_BEZEL, R_FACE, R_TICK, polar, range, taper, ticks } from '../shared/dial-geometry';
-import { interpolateAngle, normalizeAngle, stopTween, tweenValue } from '../../core/utils/widget-tween.util';
-import { fitSvgText } from '../../core/utils/widget-text.util';
+import { interpolateAngle, normalizeAngle, stopTween, tweenTo } from '../../core/utils/widget-tween.util';
+import { SvgValueLayout, fitSvgText } from '../../core/utils/widget-text.util';
 
 /** 'card' rotates the card under a fixed needle at the top, pointing down; 'needle' keeps the card fixed and swings the needle. */
 export type CompassDialMode = 'card' | 'needle';
@@ -17,6 +17,10 @@ const NEEDLE_LENGTH = R_TICK - R_NEEDLE_BASE;
 const LABEL_MAX_WIDTH = 130;
 const LABEL_MAX_SIZE = 18;
 const LABEL_MIN_SIZE = 12;
+/** Room for the value and its unit between the E and W labels, and the value's font sizes. */
+const VALUE_MAX_WIDTH = 140;
+const VALUE_SIZE = 52;
+const VALUE_MIN_SIZE = 20;
 const POINTS_8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const CARDINALS: Record<number, string> = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
 const TWEEN = 'heading';
@@ -27,7 +31,7 @@ const TWEEN = 'heading';
  * card, or turning over a fixed card. Card labels stay upright as the card turns.
  *
  * The card rotation, label rotations and needle are animated with
- * svg-tween (d3-transition) and are not bound in the template.
+ * widget-tween (d3-transition) and are not bound in the template.
  */
 @Component({
   selector: 'svg-compass-dial',
@@ -98,16 +102,14 @@ export class SvgCompassDialComponent implements OnDestroy {
     this.animate();
   }
 
-  /** The digits stay centred on the dial; the unit follows them on the right. */
+  /** The value shrinks if it and its unit don't fit between the card labels. */
   private placeValue(): void {
+    const layout = new SvgValueLayout({ centerX: DIAL_CX, maxWidth: VALUE_MAX_WIDTH, minSize: VALUE_MIN_SIZE, gap: 0 });
     afterRenderEffect(() => {
-      this.valueText();
-      this.unit();
       const value = this.valueEl()?.nativeElement;
       const unit = this.unitEl()?.nativeElement;
       if (!value || !unit) return;
-      const width = typeof value.getComputedTextLength === 'function' ? value.getComputedTextLength() : 0;
-      unit.setAttribute('x', (DIAL_CX + width / 2).toFixed(2));
+      layout.place(value, unit, this.valueText(), this.unit(), VALUE_SIZE);
     });
   }
 
@@ -115,14 +117,12 @@ export class SvgCompassDialComponent implements OnDestroy {
     afterRenderEffect(() => {
       const target = normalizeAngle(this.value());
       const duration = this.animationMs();
-      // Labels and mode change what is drawn: place everything again.
+      // Labels and mode change what is drawn: draw the fixed parts, then place the moving ones.
       this.labels();
       this.mode();
       untracked(() => {
-        const from = this.shown;
-        const animate = from != null && from !== target;
-        tweenValue(this.svg().nativeElement, TWEEN, animate ? interpolateAngle(from, target) : () => target,
-          animate ? duration : 0, v => this.render(v));
+        this.drawStatic();
+        tweenTo(this.svg().nativeElement, TWEEN, this.shown, target, duration, interpolateAngle, v => this.render(v));
       });
     });
   }
@@ -131,19 +131,33 @@ export class SvgCompassDialComponent implements OnDestroy {
     stopTween(this.svg().nativeElement, TWEEN);
   }
 
+  /** Draws what doesn't move in the current mode: the card (needle mode) or the needle (card mode). */
+  private drawStatic(): void {
+    if (this.mode() === 'card') {
+      // Fixed at the top, base on the bezel, pointing down at the heading.
+      this.needleShape().nativeElement.setAttribute('points', taper(R_BEZEL - 2, NEEDLE_HALF_WIDTH, R_BEZEL - 2 - NEEDLE_LENGTH, 0));
+    } else {
+      this.rotateCard(0);
+    }
+  }
+
+  /** Draws what moves: the card turns under the fixed needle, or the needle turns over the fixed card. */
   private render(angle: number): void {
     this.shown = angle;
-    const rotation = this.mode() === 'card' ? -angle : 0;
+    if (this.mode() === 'card') {
+      this.rotateCard(-angle);
+    } else {
+      // Reaches the outer end of the ticks.
+      this.needleShape().nativeElement.setAttribute('points', taper(R_NEEDLE_BASE, NEEDLE_HALF_WIDTH, R_TICK, angle));
+    }
+  }
+
+  private rotateCard(rotation: number): void {
     this.card().nativeElement.setAttribute('transform', `rotate(${rotation.toFixed(2)} ${DIAL_CX} ${DIAL_CY})`);
     // Labels turn with the card; turning each back around its own centre keeps it upright.
     const texts = this.labelGroup().nativeElement.children;
     this.labels().forEach((l, i) => {
       texts[i]?.setAttribute('transform', `rotate(${(-rotation).toFixed(2)} ${l.x.toFixed(2)} ${l.y.toFixed(2)})`);
     });
-    // Same needle in both modes. Over a fixed card it reaches the outer end of the ticks; over a turning
-    // card it sits at the top, base on the bezel, pointing down at the heading.
-    this.needleShape().nativeElement.setAttribute('points', this.mode() === 'needle'
-      ? taper(R_NEEDLE_BASE, NEEDLE_HALF_WIDTH, R_TICK, angle)
-      : taper(R_BEZEL - 2, NEEDLE_HALF_WIDTH, R_BEZEL - 2 - NEEDLE_LENGTH, 0));
   }
 }

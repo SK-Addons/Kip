@@ -10,17 +10,10 @@ export interface IScale {
   labelTicks?: number[];
 }
 
-/** Options for adjustLinearScaleAndMajorTicks; every widget with ticks uses the defaults. */
-export interface IScaleOptions {
-  /** Most major ticks on the scale. */
-  maxMajorTicks?: number;
-  /** Minor ticks between two major ticks (KIP: one, halfway). */
-  minorPerMajor?: number;
-  /** Most printed numbers on the scale. */
-  maxLabels?: number;
-}
-
-const DEFAULT_SCALE_OPTIONS: Required<IScaleOptions> = { maxMajorTicks: 10, minorPerMajor: 1, maxLabels: 6 };
+/** Most major ticks on the scale. */
+const MAX_MAJOR_TICKS = 10;
+/** Most printed numbers on the scale. */
+const MAX_LABELS = 6;
 /** A major tick this many steps or less from min or max is skipped (min and max are ticks). */
 const MIN_END_GAP = 1 / 3;
 /** A label this many label steps or less from min or max is skipped (min and max are labelled). */
@@ -30,21 +23,18 @@ const MIN_LABEL_END_GAP = 1 / 2;
  * Builds a linear scale that starts and ends exactly at the user's min and max, with ticks
  * on round values in between:
  * - major ticks: min, max and every multiple of a nice step (1, 2 or 5 x 10^n) between them,
- *   sized for about maxMajorTicks; a multiple sitting a third of a step or less from min or max is skipped;
- * - minor ticks: minorPerMajor evenly spaced ticks inside each step (KIP: one, halfway);
+ *   sized for about MAX_MAJOR_TICKS; a multiple sitting a third of a step or less from min or max is skipped;
+ * - minor ticks: one halfway inside each step, like KIP;
  * - label ticks: min, max and the multiples of a wider nice step (1, 2, 2.5, 5, 10... steps)
- *   chosen so there are at most maxLabels numbers; a label half a label step or less from
+ *   chosen so there are at most MAX_LABELS numbers; a label half a label step or less from
  *   min or max is skipped.
  * Values are snapped to the step's decimals, so there is no floating point noise (0.30000000004).
  *
  * @param {number} minValue scale min value, kept as is
  * @param {number} maxValue scale max value, kept as is
- * @param {boolean} [invert=false] when true, every tick list is returned from max to min
- * @param {IScaleOptions} [options] tick counts; defaults are KIP's
  * @return {*}  {IScale} min, max, major, minor and labelled tick values
  */
-export function adjustLinearScaleAndMajorTicks(minValue: number, maxValue: number, invert = false, options: IScaleOptions = {}): IScale {
-  const opts = { ...DEFAULT_SCALE_OPTIONS, ...options };
+export function adjustLinearScaleAndMajorTicks(minValue: number, maxValue: number): IScale {
   const lo = Math.min(minValue, maxValue);
   const hi = Math.max(minValue, maxValue);
   if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi === lo) {
@@ -53,7 +43,7 @@ export function adjustLinearScaleAndMajorTicks(minValue: number, maxValue: numbe
   }
 
   // KIP's nice step: round the range, then round range / (maxMajorTicks - 1).
-  const step = calcNiceNumber(calcNiceNumber(hi - lo, false) / Math.max(1, opts.maxMajorTicks - 1), true);
+  const step = calcNiceNumber(calcNiceNumber(hi - lo, false) / (MAX_MAJOR_TICKS - 1), true);
   const decimals = (s: number) => Math.max(0, -Math.floor(Math.log10(s) + 1e-9)) + 1;
   const multiples = (s: number, gap: number): number[] => {
     const out: number[] = [];
@@ -66,23 +56,20 @@ export function adjustLinearScaleAndMajorTicks(minValue: number, maxValue: numbe
     return out;
   };
 
+  const onStep = (v: number, st: number) => Math.abs(v / st - Math.round(v / st)) < 1e-6;
   const majorTicks = [lo, ...multiples(step, step * MIN_END_GAP), hi];
-
-  const minorStep = step / (Math.max(0, opts.minorPerMajor) + 1);
-  const minorTicks = opts.minorPerMajor < 1 ? [] : multiples(minorStep, 0)
-    .filter(v => Math.abs(v / step - Math.round(v / step)) > 1e-6);
+  const minorTicks = multiples(step / 2, 0).filter(v => !onStep(v, step));
 
   // Smallest label step that fits; a slightly wider one wins when it lands exactly on min and
   // max (even spacing: -50 -25 0 25 50 rather than -50 -20 0 20 50).
   let labelTicks: number[] | undefined;
   let fallback = [lo, hi];
-  const onStep = (v: number, st: number) => Math.abs(v / st - Math.round(v / st)) < 1e-6;
   for (const m of [1, 2, 2.5, 5, 10, 20, 25, 50, 100]) {
     const labelStep = Number((step * m).toPrecision(12));
     // 2.5 steps only where they stay round (10 -> 25, not 1 -> 2.5).
     if (fractionDigits(labelStep) > fractionDigits(step)) continue;
     const inner = multiples(labelStep, labelStep * MIN_LABEL_END_GAP);
-    if (inner.length + 2 > Math.max(2, opts.maxLabels)) continue;
+    if (inner.length + 2 > MAX_LABELS) continue;
     if (fallback.length === 2 && inner.length) fallback = [lo, ...inner, hi];
     if (inner.length >= 2 && onStep(lo, labelStep) && onStep(hi, labelStep)) {
       labelTicks = [lo, ...inner, hi];
@@ -90,10 +77,6 @@ export function adjustLinearScaleAndMajorTicks(minValue: number, maxValue: numbe
     }
   }
   labelTicks ??= fallback;
-
-  if (invert) {
-    return { min: lo, max: hi, majorTicks: majorTicks.reverse(), minorTicks: minorTicks.reverse(), labelTicks: labelTicks.reverse() };
-  }
   return { min: lo, max: hi, majorTicks, minorTicks, labelTicks };
 }
 

@@ -18,9 +18,8 @@ describe('BarGaugeComponent', () => {
     fixture = TestBed.createComponent(BarGaugeComponent);
   });
 
-  it('renders label, value and unit', () => {
-    setInputs({ label: 'Fuel', valueText: '62', unit: '%', value: 62 });
-    expect(query('.label')?.textContent?.trim()).toBe('Fuel');
+  it('renders value and unit', () => {
+    setInputs({ valueText: '62', unit: '%', value: 62 });
     expect(query('.value')?.textContent?.trim()).toBe('62');
     expect(query('.unit')?.textContent?.trim()).toBe('%');
   });

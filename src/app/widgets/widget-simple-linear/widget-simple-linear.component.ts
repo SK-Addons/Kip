@@ -9,6 +9,7 @@ import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.dir
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { WidgetMetadataDirective } from '../../core/directives/widget-metadata.directive';
 import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { getHighlights } from '../../core/utils/zones-highlight.utils';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { UnitsService } from '../../core/services/units.service';
@@ -63,8 +64,6 @@ export class WidgetSimpleLinearComponent {
   protected readonly value = signal<number | null | undefined>(undefined);
   protected readonly shouldRenderGauge = computed(() => this.value() !== undefined);
   private readonly currentState = signal<string>(States.Normal);
-  /** Animations start after the first value so the bar doesn't sweep in on load. */
-  private readonly hasFirstValue = signal(false);
 
   protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetSimpleLinearComponent.DEFAULT_CONFIG);
   protected readonly displayName = computed(() => this.cfg().displayName ?? 'Gauge Label');
@@ -113,9 +112,7 @@ export class WidgetSimpleLinearComponent {
     return theme ? getColors('contrast', theme).dim : '';
   });
 
-  protected readonly animationMs = computed(() => this.hasFirstValue()
-    ? Math.max(0, (this.gaugePathConfig()?.sampleTime ?? 500) - 25)
-    : 0);
+  protected readonly animationMs = computed(() => gaugeTweenMs(this.gaugePathConfig()?.sampleTime));
 
   constructor() {
     // Data stream registration
@@ -127,9 +124,6 @@ export class WidgetSimpleLinearComponent {
       untracked(() => this.streams.observe('gaugePath', pkt => {
         const raw = (pkt?.data?.value as number) ?? null;
         this.value.set(raw == null ? null : Math.min(Math.max(raw, lower), upper));
-        if (!this.hasFirstValue()) {
-          requestAnimationFrame(() => this.hasFirstValue.set(true));
-        }
         if (pkt.state !== this.currentState()) {
           this.currentState.set(pkt.state);
         }

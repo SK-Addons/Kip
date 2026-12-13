@@ -1,7 +1,7 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, input, untracked, viewChild } from '@angular/core';
 import { IDataHighlight } from '../../core/interfaces/widgets-interface';
 import { formatTicks } from '../../core/utils/dataScales.util';
-import { interpolateValue, stopTween, tweenValue } from '../../core/utils/widget-tween.util';
+import { interpolateValue, stopTween, tweenTo } from '../../core/utils/widget-tween.util';
 
 export type BarGaugeOrientation = 'horizontal' | 'vertical';
 
@@ -14,9 +14,8 @@ const ZONE_WIDTH_SCALE = 0.8;
 const TWEEN = 'value';
 
 /**
- * Presentational bar gauge: optional label (widgets with a widget-title leave it
- * empty), large value and unit, then a rounded bar
- * with a thin zone strip and optional scale labels. Horizontal or vertical.
+ * Presentational bar gauge: large value and unit (the widget shows its title with
+ * widget-title), then a rounded bar with a thin zone strip and optional scale labels. Horizontal or vertical.
  * Positions are percentages of the scale, so the bar scales with the tile;
  * text sizes use container query units.
  *
@@ -29,8 +28,6 @@ const TWEEN = 'value';
   styleUrl: './bar-gauge.component.scss',
 })
 export class BarGaugeComponent implements OnDestroy {
-  /** Row label; empty hides it (the widget then shows its title with widget-title). */
-  public readonly label = input<string>('');
   public readonly valueText = input<string>('--');
   public readonly unit = input<string>('');
   public readonly value = input<number>(0);
@@ -43,10 +40,8 @@ export class BarGaugeComponent implements OnDestroy {
   public readonly highlights = input<IDataHighlight[]>([]);
   /** Zone strip thickness (the gauge highlightsWidth setting). */
   public readonly zoneWidth = input<number>(5);
-  /** Fill / marker colour. */
+  /** Fill, marker and value colour. */
   public readonly color = input<string>('var(--kip-contrast-color)');
-  public readonly valueColor = input<string>('var(--kip-contrast-color)');
-  public readonly labelColor = input<string>('var(--kip-contrast-dim-color)');
   public readonly orientation = input<BarGaugeOrientation>('horizontal');
   public readonly showTicks = input<boolean>(false);
   /** Marker mode: draw a pointer at the value instead of filling the bar. */
@@ -113,12 +108,7 @@ export class BarGaugeComponent implements OnDestroy {
       // Shapes swap with these: place them again.
       this.orientation();
       this.showNeedle();
-      untracked(() => {
-        const from = this.shown;
-        const animate = from != null && from !== target;
-        tweenValue(this.tile().nativeElement, TWEEN, animate ? interpolateValue(from, target) : () => target,
-          animate ? duration : 0, p => this.render(p));
-      });
+      untracked(() => tweenTo(this.tile().nativeElement, TWEEN, this.shown, target, duration, interpolateValue, p => this.render(p)));
     });
   }
 

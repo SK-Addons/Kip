@@ -34,3 +34,32 @@ export function fitSvgText(el: SVGTextElement, text: string, maxWidth: number, m
   el.textContent = '…';
 }
 
+/**
+ * Lays out an SVG value with its unit: the digits stay centred on `centerX` and shrink to fit
+ * `maxWidth` with the unit, which follows them on the right.
+ *
+ * With tabular digits, a new value with the same digit pattern ('12.3' -> '45.6') has the same
+ * width, so only its text changes and nothing is measured: most updates cost no layout.
+ * Set the value and unit element texts here or in the template, not both: the value is set here.
+ */
+export class SvgValueLayout {
+  private lastKey = '';
+
+  constructor(private readonly opts: { centerX: number; maxWidth: number; minSize: number; gap: number }) {}
+
+  public place(valueEl: SVGTextElement, unitEl: SVGTextElement, text: string, unit: string, size: number): void {
+    const key = `${text.replace(/\d/g, '0')}|${unit}|${size}`;
+    if (key === this.lastKey) {
+      valueEl.textContent = text;
+      return;
+    }
+    const { centerX, maxWidth, minSize, gap } = this.opts;
+    const measurable = typeof unitEl.getComputedTextLength === 'function';
+    const unitWidth = measurable && unit ? unitEl.getComputedTextLength() + gap : 0;
+    fitSvgText(valueEl, text, maxWidth - unitWidth, size, minSize);
+    const width = measurable ? valueEl.getComputedTextLength() : 0;
+    unitEl.setAttribute('x', (centerX + width / 2 + gap).toFixed(2));
+    // Remeasure next time if the value was cut or not measured (hidden widget, fonts loading).
+    this.lastKey = width > 0 && valueEl.textContent === text ? key : '';
+  }
+}

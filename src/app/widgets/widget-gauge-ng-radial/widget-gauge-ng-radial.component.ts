@@ -4,6 +4,7 @@ import { adjustLinearScaleAndMajorTicks, IScale } from '../../core/utils/dataSca
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { getHighlights } from '../../core/utils/zones-highlight.utils';
 import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
@@ -74,8 +75,6 @@ export class WidgetGaugeNgRadialComponent {
   protected value = signal<number | null | undefined>(undefined);
   protected shouldRenderGauge = computed(() => this.value() !== undefined);
   private pathDataState = signal<States | null>(null);
-  /** Animations start after the first value so the dial doesn't sweep in on load. */
-  private hasFirstValue = signal(false);
 
   protected normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetGaugeNgRadialComponent.DEFAULT_CONFIG);
   private gaugePathConfig = computed<IWidgetPath | undefined>(() => {
@@ -90,7 +89,7 @@ export class WidgetGaugeNgRadialComponent {
     const lower = cfg.displayScale?.lower ?? 0;
     const upper = cfg.displayScale?.upper ?? 100;
     if (this.isCapacity()) return { min: lower, max: upper, majorTicks: [] };
-    return adjustLinearScaleAndMajorTicks(lower, upper, false);
+    return adjustLinearScaleAndMajorTicks(lower, upper);
   });
 
   protected highlights = computed<IDataHighlight[]>(() => {
@@ -120,29 +119,27 @@ export class WidgetGaugeNgRadialComponent {
     return resolveZoneAwareColor(this.pathDataState(), base, this.theme(), !!this.normalizedConfig().ignoreZones);
   }
 
+  /** Shades of the widget colour; null until the theme is known. */
+  private palette = computed(() => {
+    const theme = this.theme();
+    return theme ? getColors(this.normalizedConfig().color ?? 'contrast', theme) : null;
+  });
+
   /** Bar and needle: the widget colour, dimmed for capacity rings. */
   protected barColor = computed(() => {
-    const theme = this.theme();
-    if (!theme) return '';
-    const palette = getColors(this.normalizedConfig().color ?? 'contrast', theme);
-    return this.zoneColorFor(this.isCapacity() ? palette.dim : palette.color);
+    const palette = this.palette();
+    return palette ? this.zoneColorFor(this.isCapacity() ? palette.dim : palette.color) : '';
   });
 
   /** Ring around the dial face: dim shade of the widget colour. */
-  protected scaleColor = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.normalizedConfig().color ?? 'contrast', theme).dim : '';
-  });
+  protected scaleColor = computed(() => this.palette()?.dim ?? '');
 
   protected valueColor = computed(() => {
-    const theme = this.theme();
-    if (!theme) return '';
-    return this.zoneColorFor(getColors(this.normalizedConfig().color ?? 'contrast', theme).color);
+    const palette = this.palette();
+    return palette ? this.zoneColorFor(palette.color) : '';
   });
 
-  protected animationMs = computed(() => this.hasFirstValue()
-    ? Math.max(0, (this.gaugePathConfig()?.sampleTime ?? 500) - 25)
-    : 0);
+  protected animationMs = computed(() => gaugeTweenMs(this.gaugePathConfig()?.sampleTime));
 
   constructor() {
     // Data subscription effect
@@ -164,9 +161,6 @@ export class WidgetGaugeNgRadialComponent {
           const lower = cfg.displayScale?.lower ?? 0;
           const upper = cfg.displayScale?.upper ?? 100;
           this.value.set(Math.min(Math.max(raw, lower), upper));
-        }
-        if (!this.hasFirstValue()) {
-          requestAnimationFrame(() => this.hasFirstValue.set(true));
         }
       }));
     });

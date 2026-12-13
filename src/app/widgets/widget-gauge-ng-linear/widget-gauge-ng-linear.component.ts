@@ -9,6 +9,7 @@ import type { IWidgetPath, IWidgetSvcConfig, IDataHighlight } from '../../core/i
 import { adjustLinearScaleAndMajorTicks, IScale } from '../../core/utils/dataScales.util';
 import { getHighlights } from '../../core/utils/zones-highlight.utils';
 import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
@@ -77,42 +78,24 @@ export class WidgetGaugeNgLinearComponent {
   protected value = signal<number | null | undefined>(undefined);
   protected shouldRenderGauge = computed(() => this.value() !== undefined);
   private currentState = signal<string>(States.Normal);
-  /** Animations start after the first value so the bar doesn't sweep in on load. */
-  private hasFirstValue = signal(false);
 
   protected normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetGaugeNgLinearComponent.DEFAULT_CONFIG);
   private gaugePathConfig = computed<IWidgetPath | undefined>(() => {
     const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;
     return paths?.gaugePath;
   });
-  private normalizedScale = computed(() => {
-    const displayScale = this.normalizedConfig().displayScale ?? WidgetGaugeNgLinearComponent.DEFAULT_CONFIG.displayScale!;
-    return {
-      ...displayScale,
-      lower: displayScale.lower ?? 0,
-      upper: displayScale.upper ?? 100,
-    };
-  });
+  private lower = computed(() => this.normalizedConfig().displayScale?.lower ?? 0);
+  private upper = computed(() => this.normalizedConfig().displayScale?.upper ?? 100);
 
-  protected scale = computed<IScale>(() => {
-    const cfg = this.normalizedConfig();
-    const displayScale = this.normalizedScale();
-    if (cfg.gauge?.enableTicks) {
-      return adjustLinearScaleAndMajorTicks(displayScale.lower, displayScale.upper);
-    }
-    return { min: displayScale.lower, max: displayScale.upper, majorTicks: [] };
-  });
+  /** Tick values; bar-gauge shows them only when ticks are enabled. */
+  protected scale = computed<IScale>(() => adjustLinearScaleAndMajorTicks(this.lower(), this.upper()));
   protected highlights = computed<IDataHighlight[]>(() => {
     const zones = this.metadata.zones();
     const cfg = this.normalizedConfig();
     const theme = this.theme();
     const gaugePathCfg = this.gaugePathConfig();
 
-    if (!zones?.length) return [];
-    if (!theme) return [];
-    if (cfg.ignoreZones) return [];
-
-    if (!gaugePathCfg) return [];
+    if (!zones?.length || !theme || cfg.ignoreZones || !gaugePathCfg) return [];
     return getHighlights(zones, theme, gaugePathCfg.convertUnitTo ?? '', this.unitsService, this.scale().min, this.scale().max);
   });
   protected displayName = computed(() => this.normalizedConfig().displayName || 'Gauge Label');
@@ -137,16 +120,15 @@ export class WidgetGaugeNgLinearComponent {
     return theme ? getColors('contrast', theme).dim : '';
   });
 
-  protected animationMs = computed(() => this.hasFirstValue()
-    ? Math.max(0, (this.gaugePathConfig()?.sampleTime ?? 500) - 25)
-    : 0);
+  protected animationMs = computed(() => gaugeTweenMs(this.gaugePathConfig()?.sampleTime));
 
   constructor() {
     // Observe data stream reactively
     effect(() => {
       const theme = this.theme();
       const gaugePathCfg = this.gaugePathConfig();
-      const displayScale = this.normalizedScale();
+      const lower = this.lower();
+      const upper = this.upper();
       if (!theme || !gaugePathCfg?.path) return;
 
       untracked(() => this.streams.observe('gaugePath', path => {
@@ -154,10 +136,7 @@ export class WidgetGaugeNgLinearComponent {
         if (raw == null) {
           this.value.set(null);
         } else {
-          this.value.set(Math.min(Math.max(raw, displayScale.lower), displayScale.upper));
-        }
-        if (!this.hasFirstValue()) {
-          requestAnimationFrame(() => this.hasFirstValue.set(true));
+          this.value.set(Math.min(Math.max(raw, lower), upper));
         }
         if (path.state !== this.currentState()) {
           this.currentState.set(path.state);

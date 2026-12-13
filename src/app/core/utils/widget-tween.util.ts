@@ -77,6 +77,28 @@ export function tweenValue(
     });
 }
 
+/**
+ * Moves a drawn value to `to`: animated from `from`, or drawn at once when nothing is drawn yet
+ * (`from` is null, so a gauge doesn't sweep in on load) or the value is unchanged.
+ */
+export function tweenTo(
+  element: Element,
+  name: string,
+  from: number | null,
+  to: number,
+  durationMs: number,
+  interpolate: (from: number, to: number) => (t: number) => number,
+  render: (value: number) => void
+): void {
+  const animate = from != null && from !== to;
+  tweenValue(element, name, animate ? interpolate(from, to) : () => to, animate ? durationMs : 0, render);
+}
+
+/** Animation length for a gauge fed every `sampleTime` ms: a bit shorter, so each move ends before the next value. */
+export function gaugeTweenMs(sampleTime: number | undefined, slackMs = 25): number {
+  return Math.max(0, (sampleTime ?? 500) - slackMs);
+}
+
 /** Stops a running tween, e.g. when the widget is destroyed. */
 export function stopTween(element: Element, name: string): void {
   select(element).interrupt(name);

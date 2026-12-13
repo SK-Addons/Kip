@@ -1,8 +1,8 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, input, untracked, viewChild } from '@angular/core';
 import { IDataHighlight } from '../../core/interfaces/widgets-interface';
 import { DIAL_CX, DIAL_CY, R_BEZEL, R_FACE, R_TICK, polar, ringArc, taper, ticks } from '../shared/dial-geometry';
-import { interpolateValue, stopTween, tweenValue } from '../../core/utils/widget-tween.util';
-import { fitSvgText } from '../../core/utils/widget-text.util';
+import { interpolateValue, stopTween, tweenTo } from '../../core/utils/widget-tween.util';
+import { SvgValueLayout, fitSvgText } from '../../core/utils/widget-text.util';
 import { formatTicks } from '../../core/utils/dataScales.util';
 
 export type DialGaugeMode = 'measuring' | 'capacity';
@@ -16,6 +16,8 @@ interface IDialZone { d: string; color: string; }
 const R_ZONE_OUTER = R_FACE - 2;
 const R_BAR = 100;
 const BAR_WIDTH = 8;
+const R_BAR_IN = R_BAR - BAR_WIDTH / 2;
+const R_BAR_OUT = R_BAR + BAR_WIDTH / 2;
 const R_LABEL = 82;
 /** With the bar hidden, numerals move out to sit just inside the tick ring. */
 const R_LABEL_NO_BAR = 95;
@@ -23,7 +25,7 @@ const R_NEEDLE_BASE = 58;
 const NEEDLE_HALF_WIDTH = 7;
 const SWEEP_START = -135;
 const SWEEP_END = 135;
-/** Zone band width per unit of the highlightsWidth setting (canvas-gauges relative units). */
+/** Zone band width per unit of the highlightsWidth setting. */
 const ZONE_WIDTH_SCALE = 1.4;
 /** Room for the title inside the numerals, and its font sizes (user units). */
 const LABEL_MAX_WIDTH = 120;
@@ -42,7 +44,7 @@ const TWEEN = 'value';
  * zone bands on the outer edge, a value bar and/or needle, and a centred
  * label / value / unit. The host widget passes zone-aware colours.
  *
- * The value bar and needle are animated with svg-tween (d3-transition) and are
+ * The value bar and needle are animated with widget-tween (d3-transition) and are
  * not bound in the template.
  */
 @Component({
@@ -102,10 +104,11 @@ export class SvgDialGaugeComponent implements OnDestroy {
   private shown: number | null = null;
 
   protected readonly isCapacity = computed(() => this.mode() === 'capacity');
+  protected readonly valueY = computed(() => this.isCapacity() ? DIAL_CY + 20 : DIAL_CY + 16);
 
   protected readonly trackPath = computed(() => this.isCapacity()
-    ? ringArc(R_BAR - BAR_WIDTH / 2, R_BAR + BAR_WIDTH / 2, 0, 360)
-    : ringArc(R_BAR - BAR_WIDTH / 2, R_BAR + BAR_WIDTH / 2, SWEEP_START, SWEEP_END, BAR_WIDTH / 2));
+    ? ringArc(R_BAR_IN, R_BAR_OUT, 0, 360)
+    : ringArc(R_BAR_IN, R_BAR_OUT, SWEEP_START, SWEEP_END, BAR_WIDTH / 2));
 
   protected readonly zones = computed<IDialZone[]>(() => {
     if (this.isCapacity()) return [];
@@ -148,23 +151,14 @@ export class SvgDialGaugeComponent implements OnDestroy {
     stopTween(this.svg().nativeElement, TWEEN);
   }
 
-  /**
-   * The value shrinks if it and its unit don't fit between the numerals. The digits stay
-   * centred on the dial; the unit follows them on the right.
-   */
+  /** The value shrinks if it and its unit don't fit between the numerals. */
   private placeValue(): void {
+    const layout = new SvgValueLayout({ centerX: DIAL_CX, maxWidth: VALUE_MAX_WIDTH, minSize: VALUE_MIN_SIZE, gap: UNIT_GAP });
     afterRenderEffect(() => {
-      const text = this.valueText();
-      const size = this.isCapacity() ? VALUE_CAPACITY_SIZE : VALUE_SIZE;
-      this.unit();
       const value = this.valueEl()?.nativeElement;
       const unit = this.unitEl()?.nativeElement;
       if (!value || !unit) return;
-      const measurable = typeof unit.getComputedTextLength === 'function';
-      const unitWidth = measurable && unit.textContent ? unit.getComputedTextLength() + UNIT_GAP : 0;
-      fitSvgText(value, text, VALUE_MAX_WIDTH - unitWidth, size, VALUE_MIN_SIZE);
-      const width = measurable ? value.getComputedTextLength() : 0;
-      unit.setAttribute('x', (DIAL_CX + width / 2 + UNIT_GAP).toFixed(2));
+      layout.place(value, unit, this.valueText(), this.unit(), this.isCapacity() ? VALUE_CAPACITY_SIZE : VALUE_SIZE);
     });
   }
 
@@ -175,12 +169,7 @@ export class SvgDialGaugeComponent implements OnDestroy {
       // Anything that changes the shapes: draw them again.
       this.min(); this.max(); this.mode(); this.barStart(); this.scaleStart();
       this.showBar(); this.showNeedle(); this.needleStyle();
-      untracked(() => {
-        const from = this.shown;
-        const animate = from != null && from !== target;
-        tweenValue(this.svg().nativeElement, TWEEN, animate ? interpolateValue(from, target) : () => target,
-          animate ? duration : 0, v => this.render(v));
-      });
+      untracked(() => tweenTo(this.svg().nativeElement, TWEEN, this.shown, target, duration, interpolateValue, v => this.render(v)));
     });
   }
 
@@ -193,7 +182,7 @@ export class SvgDialGaugeComponent implements OnDestroy {
       const from = this.angleOf(origin);
       const to = this.angleOf(v);
       bar.setAttribute('d', Math.abs(to - from) < 0.5 ? ''
-        : ringArc(R_BAR - BAR_WIDTH / 2, R_BAR + BAR_WIDTH / 2, from, to, BAR_WIDTH / 2));
+        : ringArc(R_BAR_IN, R_BAR_OUT, from, to, BAR_WIDTH / 2));
     }
 
     const a = this.angleOf(v);

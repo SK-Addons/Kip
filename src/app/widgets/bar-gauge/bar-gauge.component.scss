@@ -9,19 +9,16 @@
 .tile {
   --pad-x: clamp(8px, 7cqmin, 22px);
   --pad-y: clamp(6px, 5.5cqmin, 18px);
-  --head-size: clamp(11px, 8.5cqmin, 20px);
   --gap: clamp(4px, 3cqmin, 12px);
   --track: clamp(8px, 9cqh, 22px);
   --tick-size: clamp(10px, 6.5cqmin, 15px);
   // Major tick mark length; minor marks are half as long (same ratio as the SVG dial gauge).
   --mark-len: calc(0.6 * var(--tick-size));
-  // Height of the label row; none without a label.
-  --head-h: calc(1.2 * var(--head-size) + var(--gap));
   // Height of the bar block: track, zone strip, tick marks and tick labels, with their 4px gaps.
   --scale-h: calc(var(--track) + 4px + var(--zone-size) + 4px + var(--mark-len) + 4px + 1.3 * var(--tick-size));
-  // The number gets the height left once the padding, label row and bar are taken out.
+  // The number gets the height left once the padding and bar are taken out.
   // Roboto digits are 0.71em; with line-height 0.82 they fill the line box.
-  --value-height: calc((100cqh - 2 * var(--pad-y) - var(--head-h) - var(--scale-h) - 4px) / 0.82);
+  --value-height: calc((100cqh - 2 * var(--pad-y) - var(--scale-h) - 4px) / 0.82);
   // Width the reading may use; the vertical bar takes some of it.
   --value-width: calc(100cqw - 2 * var(--pad-x));
   box-sizing: border-box;
@@ -39,27 +36,6 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  font-size: var(--head-size);
-  line-height: 1.2;
-}
-
-.label {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tile.no-label {
-  --head-h: 0px;
 }
 
 .reading {
@@ -191,7 +167,7 @@
   --track: clamp(8px, 10cqw, 26px);
   // The bar is beside the reading here: the full height is free, the width loses the bar block
   // (track, zone strip and tick labels about 2.2 tick-widths, with their gaps).
-  --value-height: calc((100cqh - 2 * var(--pad-y) - var(--head-h) - 4px) / 0.82);
+  --value-height: calc((100cqh - 2 * var(--pad-y) - 4px) / 0.82);
   --value-width: calc(100cqw - 2 * var(--pad-x) - var(--gap) - var(--track) - var(--zone-size) - var(--mark-len) - 18px - 2.2 * var(--tick-size));
   flex-direction: row;
 

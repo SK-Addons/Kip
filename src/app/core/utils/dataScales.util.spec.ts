@@ -36,20 +36,6 @@ describe('adjustLinearScaleAndMajorTicks', () => {
     expect(adjustLinearScaleAndMajorTicks(0.01, 0.07).majorTicks).toEqual([0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07]);
   });
 
-  it('takes options for the tick counts', () => {
-    const s = adjustLinearScaleAndMajorTicks(0, 10, false, { minorPerMajor: 4, maxLabels: 3 });
-    expect(s.majorTicks).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(s.minorTicks?.slice(0, 4)).toEqual([0.2, 0.4, 0.6, 0.8]);
-    expect(s.labelTicks).toEqual([0, 5, 10]);
-  });
-
-  it('reverses every tick list when inverted', () => {
-    const s = adjustLinearScaleAndMajorTicks(0, 30, true);
-    expect(s.majorTicks[0]).toBe(30);
-    expect(s.minorTicks?.[0]).toBe(27.5);
-    expect(s.labelTicks).toEqual([30, 20, 10, 0]);
-  });
-
   it('handles an empty or reversed range', () => {
     expect(adjustLinearScaleAndMajorTicks(5, 5).majorTicks).toEqual([5]);
     const s = adjustLinearScaleAndMajorTicks(30, 0);
