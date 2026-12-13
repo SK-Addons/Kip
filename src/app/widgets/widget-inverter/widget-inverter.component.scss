@@ -1,36 +1,216 @@
+@use '../shared/electrical-modern';
+
+// Inverters: the shared electrical rows, with a battery -> power -> AC out flow (like the solar
+// charger's) or a compact row, then the output current against the inverter's rating.
+
 :host {
   display: block;
   height: 100%;
   width: 100%;
   position: relative;
   overflow: hidden;
+  container-type: size;
 }
 
-.inverter-svg {
-  display: block;
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 15%;
-  height: 85%;
-  width: 100%;
-  overflow: hidden;
-  z-index: 20;
-  padding: 0 var(--kip-widget-card-padding) var(--kip-widget-card-padding) var(--kip-widget-card-padding);
-}
-
-.inverter-empty {
+// Title canvas over the whole tile, as in other KIP widgets; content sits under its band.
+widget-title {
   position: absolute;
   inset: 0;
-  margin: 10px;
+  pointer-events: none;
+}
+
+// Type scales so every row fits: the height left under the title band (.elec: 90% of the tile
+// less three paddings) and between the rows, divided by the ems a row needs (--row-em per
+// layout), capped by the tile width.
+.elec-rows {
+  --row-gaps: calc((var(--items) - 1) * var(--kip-widget-card-gap));
+  font-size: min(calc((90cqh - 3 * var(--kip-widget-card-padding) - var(--row-gaps)) / (var(--items) * var(--row-em))), 5.5cqw, 22px);
+}
+
+.layout-flow { --row-em: 9.4; }
+.layout-rows { --row-em: 7.6; }
+// Each extra bar (Shore, AC PV) adds a line.
+.layout-flow:has(.bars > :nth-child(4)) { --row-em: 10.8; }
+.layout-rows:has(.bars > :nth-child(4)) { --row-em: 9; }
+.layout-flow:has(.bars > :nth-child(7)) { --row-em: 12.2; }
+.layout-rows:has(.bars > :nth-child(7)) { --row-em: 10.4; }
+
+// Content sits at the top of each row, under the title. In a tall tile the type is capped by the
+// width, so centring would leave a gap between the title and the inverter.
+.erow {
+  justify-content: flex-start;
+}
+
+// Rows: space between the battery voltage and its details on the same line.
+.erow-main .side .muted {
+  margin-left: 0.6em;
+}
+
+// ---- Flow ---------------------------------------------------------------------
+
+.flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.2em auto 1.2em minmax(0, 1fr);
+  align-items: center;
+  gap: 0.3em;
+}
+
+.node {
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 0.15em;
+  padding: 0.5em 0.7em;
+  border-radius: 0.6em;
+  background: var(--mat-sys-background);
+  // Tracks inside a grey box use the card colour, so they stay visible.
+  --elec-track: var(--kip-widget-card-background-color);
+
+  .muted {
+    white-space: normal;
+  }
+
+  // Battery details: each reading stays whole; a narrow box puts them on separate lines.
+  .parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5em;
+
+    > span {
+      white-space: nowrap;
+    }
+  }
+}
+
+.node-label {
+  font-size: 0.7em;
+  font-weight: 600;
+  color: var(--kip-contrast-dim-color);
+}
+
+.node-power {
+  align-items: center;
+  background: transparent;
+  padding: 0;
+}
+
+.flow-arrow {
+  position: relative;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--kip-contrast-dim-color) 0 4px, transparent 4px 8px);
+
+  &::after {
+    content: '';
+    position: absolute;
+    right: -2px;
+    top: -4px;
+    border: 5px solid transparent;
+    border-left-color: var(--kip-contrast-dim-color);
+  }
+
+  // Off: no energy moving.
+  &.idle {
+    opacity: 0.35;
+  }
+
+  // Charging: energy flows into the battery, so the arrow points back at it.
+  &.reverse {
+    transform: scaleX(-1);
+  }
+}
+
+// Narrow tiles: the power on top, then Battery -> AC out side by side.
+// DOM order is battery, arrow, power, arrow, AC out.
+@container (width < 300px) {
+  .flow {
+    grid-template-columns: minmax(0, 1fr) 1.2em minmax(0, 1fr);
+    grid-template-areas:
+      'power power power'
+      'battery arrow acout';
+    row-gap: 0.5em;
+
+    > :nth-child(1) { grid-area: battery; }
+    > :nth-child(2) { grid-area: arrow; }
+    > :nth-child(3) { grid-area: power; }
+    > :nth-child(4) { display: none; }
+    > :nth-child(5) { grid-area: acout; }
+  }
+}
+
+// ---- Output current against the rating ---------------------------------------
+
+// Output and Shore bars: label, bar, reading.
+.bars {
+  display: grid;
+  grid-template-columns: auto minmax(2em, 1fr) auto;
+  align-items: center;
+  gap: 0.35em 0.6em;
+}
+
+.bar-label {
+  font-size: 0.7em;
+  font-weight: 600;
+  color: var(--kip-contrast-dim-color);
+}
+
+.dim {
+  color: var(--kip-contrast-dim-color);
+}
+
+.load-text {
+  font-size: 0.85em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+// Zone bands sit on the track under the fill, like the engine's rev bar.
+.bar {
+  position: relative;
+  height: 0.55em;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--elec-track);
+
+  b {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    opacity: 0.55;
+  }
+
+  i {
+    position: relative;
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    transition: width 600ms ease-out;
+  }
+}
+
+// Shore not connected: an empty, greyed track.
+.bar.idle {
+  opacity: 0.4;
+}
+
+.off .name {
+  color: var(--kip-contrast-dim-color);
+}
+
+// Very short rows keep the name and power, and drop the detail lines rather than overlap.
+@container erow (height < 60px) {
+  .bars,
+  .details {
+    display: none;
+  }
+}
+
+// ---- Empty state --------------------------------------------------------------
+
+.inverter-empty {
   align-items: center;
   justify-content: center;
-  gap: 8px;
   text-align: center;
-  color: var(--mat-sys-on-surface);
-  background: color-mix(in srgb, var(--kip-widget-card-background-color) 92%, transparent);
 }
 
 .inverter-empty-title {
@@ -38,7 +218,7 @@
   font-weight: 600;
 }
 
-.inverter-empty-sub {
-  font-size: 14px;
-  opacity: 0.8;
+.inverter-empty-text {
+  font-size: 13px;
+  color: var(--kip-contrast-dim-color);
 }

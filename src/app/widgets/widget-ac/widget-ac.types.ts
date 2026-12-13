@@ -1,47 +1,77 @@
 import type { TState } from '../../core/interfaces/signalk-interfaces';
-import type { IElectricalTopologySnapshotCore } from '../../core/contracts/electrical-topology-card.contract';
-export type {
-  ElectricalFamilyConfig as AcWidgetConfig,
-  ElectricalGroupConfig,
-  ElectricalCardModeConfig
-} from '../../core/interfaces/widgets-interface';
 
-export interface AcSnapshot extends IElectricalTopologySnapshotCore {
-  line1Voltage?: number | null;
-  line1VoltageState?: TState | null;
-  line1Current?: number | null;
-  line1CurrentState?: TState | null;
-  line1Frequency?: number | null;
-  line1FrequencyState?: TState | null;
+export type AcLine = 'line1' | 'line2' | 'line3';
 
-  line2Voltage?: number | null;
-  line2VoltageState?: TState | null;
-  line2Current?: number | null;
-  line2CurrentState?: TState | null;
-  line2Frequency?: number | null;
-  line2FrequencyState?: TState | null;
-
-  line3Voltage?: number | null;
-  line3VoltageState?: TState | null;
-  line3Current?: number | null;
-  line3CurrentState?: TState | null;
-  line3Frequency?: number | null;
-  line3FrequencyState?: TState | null;
-
-  mode?: string | null;
-  modeState?: TState | null;
+/** One line (phase) of an AC source, in SI units. */
+export interface AcLineSnapshot {
+  /** V */
+  voltage?: number | null;
+  voltageState?: TState | null;
+  /** A */
+  current?: number | null;
+  currentState?: TState | null;
+  /** Hz */
+  frequency?: number | null;
+  frequencyState?: TState | null;
+  /** W */
+  realPower?: number | null;
+  /** Full Signal K path of this line's current, for its display range and zones. */
+  currentPath?: string;
 }
 
-export interface AcDisplayModel {
+/** Raw values for one AC source (Signal K `electrical.ac.<id>`): shore, generator, inverter output. */
+export interface AcSnapshot {
   id: string;
-  titleText: string;
-  modeText: string;
-  busText: string;
-  metricsLineOne: string;
-  metricsLineTwo: string;
-  stateBarColor: string;
-  titleTextColor: string;
-  metaTextColor: string;
-  primaryMetricsTextColor: string;
-  secondaryMetricsTextColor: string;
+  name?: string | null;
+  mode?: string | null;
+  /** W, from `total.realPower` when the device publishes it. */
+  totalPower?: number | null;
+  lines: Partial<Record<AcLine, AcLineSnapshot>>;
+}
+
+/** A zone band on a current bar, in percent of its length. */
+export interface AcBand {
+  left: number;
+  width: number;
+  color: string;
+}
+
+/** One line as displayed (three-phase sources show L1, L2, L3). */
+export interface AcLineView {
+  label: string;
+  voltageText: string;
+  currentText: string;
+  /** Current against the line's limit, 0-1. */
+  fraction: number;
+  barColor: string;
+  bands: AcBand[];
+}
+
+/** One AC source as displayed. */
+export interface AcView {
+  id: string;
+  name: string;
+  /** No supply: voltage reported but below 50 V. */
+  off: boolean;
+  powerText: string;
+  powerUnit: string;
+  /** Current of the single line, or of the busiest line on a multi-phase source. */
+  currentText: string;
+  /** "16 A" when Signal K gives the current a display range, else empty. */
+  limitText: string;
+  voltageText: string;
+  frequencyText: string;
+  multiPhase: boolean;
+  lines: AcLineView[];
+  /** The busiest line's bar: fraction, colour and zone bands. */
+  fraction: number;
+  barColor: string;
+  bands: AcBand[];
+  /** Power / current colour: the zone colour while a reading is in a zone, dim when off. */
+  valueColor: string;
+  /** Units, one tone below the value. */
+  unitColor: string;
+  inZone: boolean;
+  /** Status text: 'Off' with no supply, else the mode Signal K reports (Charging, Inverting...). */
+  stateText: string;
 }

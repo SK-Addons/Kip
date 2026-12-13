@@ -1,8 +1,78 @@
-<widget-title [text]="displayLabel()" [color]="labelColor()" />
-<svg #inverterSvg class="inverter-svg" aria-hidden="false"></svg>
-@if (!hasInverters()) {
-<div class="inverter-empty">
-  <div class="inverter-empty-title">No inverters detected</div>
-  <div class="inverter-empty-sub">Check Signal K inverter paths or select inverters in widget settings.</div>
-</div>
+<widget-title text="Inverter" [color]="labelColor()" />
+@if (hasInverters()) {
+  <div [class]="'elec inverter layout-' + layout()" [style.--items]="views().length || 1">
+    <div class="elec-rows">
+      @for (v of views(); track v.id) {
+        <div class="erow" [class.off]="v.off">
+          <div class="erow-head">
+            <span class="name">{{ v.name }}</span>
+            @if (v.stateText) { <span class="chip" [style.--chip-color]="v.stateColor">{{ v.stateText }}</span> }
+          </div>
+
+          @if (layout() === 'rows') {
+            <!-- Rows: AC power with the battery side beside it -->
+            <div class="erow-main">
+              <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="unit" [style.color]="v.unitColor">{{ v.powerUnit }}</span></span>
+              <span class="side"><span class="side-strong" [style.color]="v.dcColor">{{ v.dcMain }}</span>
+                @if (v.dcSub) { <span class="muted">{{ v.dcSub }}</span> }
+              </span>
+            </div>
+          } @else {
+            <!-- Flow: battery -> inverter power -> AC out -->
+            <div class="flow" aria-hidden="true">
+              <div class="node"><span class="node-label">Battery</span><span class="side-strong" [style.color]="v.dcColor">{{ v.dcMain }}</span>
+                @if (v.dcParts.length) { <span class="muted parts">@for (p of v.dcParts; track $index) { <span>{{ p }}</span> }</span> }
+              </div>
+              <span class="flow-arrow" [class.idle]="v.off && !v.charging" [class.reverse]="v.charging"></span>
+              <div class="node node-power">
+                <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="unit" [style.color]="v.unitColor">{{ v.powerUnit }}</span></span>
+                @if (v.feedingIn) { <span class="muted">Feeding in</span> }
+              </div>
+              <span class="flow-arrow" [class.idle]="v.off && !v.feedingIn" [class.reverse]="v.feedingIn"></span>
+              <div class="node"><span class="node-label">AC out</span><span class="side-strong">{{ v.acMain }}</span><span class="muted">{{ v.acSub }}</span></div>
+            </div>
+          }
+
+          @if (v.loadText || v.shore || v.pv) {
+            <!-- Output load against the rating, then the shore input against its current limit -->
+            <div class="bars">
+              @if (v.loadText) {
+                <span class="bar-label">Output</span>
+                <div class="bar">
+                  @for (b of v.bands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }
+                  <i [style.width.%]="v.fraction * 100" [style.background]="v.barColor"></i>
+                </div>
+                <span class="load-text">{{ v.loadText }}</span>
+              }
+              @if (v.shore; as shore) {
+                <span class="bar-label" [class.dim]="!shore.connected">Shore</span>
+                <div class="bar" [class.idle]="!shore.connected">
+                  <i [style.width.%]="shore.fraction * 100" [style.background]="shore.barColor"></i>
+                </div>
+                <span class="load-text" [class.dim]="!shore.connected">{{ shore.text }}</span>
+              }
+              @if (v.pv; as pv) {
+                <span class="bar-label" [class.dim]="!pv.producing">AC PV</span>
+                <div class="bar" [class.idle]="!pv.producing">
+                  <i [style.width.%]="pv.fraction * 100" [style.background]="pv.barColor"></i>
+                </div>
+                <span class="load-text" [class.dim]="!pv.producing">{{ pv.text }}</span>
+              }
+            </div>
+          }
+          @if (layout() === 'rows' || v.temperatureText) {
+            <span class="details">
+              @if (layout() === 'rows') { @if (v.feedingIn) { Feeding in · }{{ v.acMain }}@if (v.acSub) { · {{ v.acSub }} } }
+              @if (v.temperatureText) { @if (layout() === 'rows') { · }<span [style.color]="v.temperatureColor">{{ v.temperatureText }}</span> }
+            </span>
+          }
+        </div>
+      }
+    </div>
+  </div>
+} @else {
+  <div class="elec inverter-empty">
+    <div class="inverter-empty-title">No inverters detected</div>
+    <div class="inverter-empty-text">Inverters appear here when Signal K publishes electrical.inverters data, or choose inverters in the widget settings.</div>
+  </div>
 }
