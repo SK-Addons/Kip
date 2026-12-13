@@ -1,1 +1,4 @@
-<canvas class="text-canvas" #canvasMainRef></canvas>
+<widget-title [text]="displayName()" [color]="labelColor()" />
+<div #area class="area">
+  <span class="value" [class.multi]="lines() > 1" [style.color]="valueColor()" [style.font-size.px]="fontSize()">{{ valueText() }}</span>
+</div>
