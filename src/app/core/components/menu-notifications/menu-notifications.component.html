@@ -1,15 +1,9 @@
 <div class="notif-list">
   @for (menuItem of menuNotifications(); track menuItem.path) {
     @let state = menuItem.value?.state ?? 'normal';
-    <div class="notif-card" [class]="'notif-card state-' + state">
+    <div [class]="'notif-card state-' + state">
       <div class="notif-head">
-        @switch (state) {
-          @case ("alert") { <mat-icon>report</mat-icon> }
-          @case ("warn") { <mat-icon>warning</mat-icon> }
-          @case ("alarm") { <mat-icon>error</mat-icon> }
-          @case ("emergency") { <mat-icon>emergency_home</mat-icon> }
-          @default { <mat-icon>info</mat-icon> }
-        }
+        <mat-icon>{{ stateIcons[state] ?? 'info' }}</mat-icon>
         <span class="notif-state">{{ state }}</span>
       </div>
       @if (menuItem.value?.message) {

@@ -112,7 +112,7 @@ export class AppService {
   private readonly _sanitizer = inject(DomSanitizer);
   public isNightMode = signal<boolean>(false);
   /** Auto mode between day and night (sunset, dusk, dawn): the Dark theme without the night tint. */
-  public isTwilight = signal<boolean>(false);
+  private readonly isTwilight = signal<boolean>(false);
   private _useAutoNightMode = toSignal(this._settings.getAutoNightModeAsO(), { requireSync: true });
   private _theme = toSignal(this._settings.getThemeNameAsO(), { requireSync: true });
   private _redNightMode = toSignal(this._settings.getRedNightModeAsO(), { requireSync: true });
@@ -123,7 +123,7 @@ export class AppService {
   public readonly hasDayNightSource = computed(() =>
     this._environmentSun()?.data?.value != null || this._environmentMode()?.data?.value != null);
 
-  private previousEnvironmentMode: string | null = null;
+  private lastAutoPhase: string | null = null;
 
   public readonly appVersion = signal<string>(packageInfo.version);
   public readonly browserVersion = signal<string>('Unknown');
@@ -135,10 +135,13 @@ export class AppService {
       this._sanitizer.bypassSecurityTrustResourceUrl('assets/svg/icons.svg')
     );
 
+    // Applies the theme classes and re-reads the colour roles whenever the theme, night mode,
+    // twilight or red night mode changes, so widgets drawing with ITheme values follow along.
     effect(() => {
       this._theme();
-      // Re-applies the theme classes and re-reads the colour roles so widgets drawing with
-      // ITheme values follow a live theme switch.
+      this._redNightMode();
+      this.isNightMode();
+      this.isTwilight();
       untracked(() => this.toggleDayNightMode());
     });
 
@@ -150,6 +153,13 @@ export class AppService {
       const auto = this._useAutoNightMode();
 
       untracked(() => {
+        if (!auto) {
+          // Twilight only exists in auto mode. Forget the last phase so switching auto mode back
+          // on applies the current one straight away.
+          this.lastAutoPhase = null;
+          this.isTwilight.set(false);
+          return;
+        }
         let phase: string | null = null;
         if (typeof sun === 'string') {
           phase = AppService.NIGHT_SUN_PHASES.includes(sun) ? 'night'
@@ -157,36 +167,10 @@ export class AppService {
         } else if (typeof mode === 'string') {
           phase = mode === 'night' ? 'night' : 'day';
         }
-        if (!auto || phase === null || this.previousEnvironmentMode === phase) return; // No change
-        this.previousEnvironmentMode = phase;
+        if (phase === null || this.lastAutoPhase === phase) return; // No change
+        this.lastAutoPhase = phase;
         this.isNightMode.set(phase === 'night');
         this.isTwilight.set(phase === 'twilight');
-        this.toggleDayNightMode();
-      });
-    });
-
-    // Twilight only exists in auto mode: drop it when auto mode is switched off, and forget the
-    // last phase so switching it back on applies the current one straight away.
-    effect(() => {
-      if (this._useAutoNightMode()) return;
-      untracked(() => {
-        this.previousEnvironmentMode = null;
-        if (this.isTwilight()) {
-          this.isTwilight.set(false);
-          this.toggleDayNightMode();
-        }
-      });
-    });
-
-    effect(() => {
-      const redNightMode = this._redNightMode();
-
-      untracked(() => {
-        if (redNightMode) {
-          this.toggleDayNightMode();
-        } else {
-          this.toggleDayNightMode();
-        }
       });
     });
 
@@ -264,7 +248,7 @@ export class AppService {
    * and at night so a bright Light theme is never shown after sunset. Night mode also dims, or
    * uses the red-only theme.
    */
-  public toggleDayNightMode(): void {
+  private toggleDayNightMode(): void {
     const night = this.isNightMode();
     const redNight = night && this._redNightMode();
     const afterDark = night || this.isTwilight();

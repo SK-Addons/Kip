@@ -48,6 +48,13 @@ export class MenuNotificationsComponent {
     ),
     { requireSync: true, equal: isEqual }
   ) as Signal<INotification[]>;
+  /** Material icon shown on each notification card, by state; other states show 'info'. */
+  protected readonly stateIcons: Record<string, string> = {
+    alert: 'report',
+    warn: 'warning',
+    alarm: 'error',
+    emergency: 'emergency_home'
+  };
   protected isMuted = false;
 
   protected mutePlayer(state: boolean): void {
