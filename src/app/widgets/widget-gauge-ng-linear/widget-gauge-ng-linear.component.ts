@@ -8,7 +8,7 @@ import { Component, effect, input, inject, untracked, computed, signal } from '@
 import type { IWidgetPath, IWidgetSvcConfig, IDataHighlight } from '../../core/interfaces/widgets-interface';
 import { adjustLinearScaleAndMajorTicks, IScale } from '../../core/utils/dataScales.util';
 import { getHighlights } from '../../core/utils/zones-highlight.utils';
-import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { dimColor, getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
@@ -108,6 +108,9 @@ export class WidgetGaugeNgLinearComponent {
   });
 
   /** Bar, marker and value: the widget colour, or the zone colour for the state Signal K sends. */
+  /** Unit: one tone lower than the value, following its colour (zones included). */
+  protected readonly unitColor = computed(() => dimColor(this.barColor(), this.theme()));
+
   protected barColor = computed(() => {
     const theme = this.theme();
     if (!theme) return '';

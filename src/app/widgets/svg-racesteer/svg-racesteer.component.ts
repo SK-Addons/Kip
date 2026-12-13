@@ -5,6 +5,7 @@ import { textWidthEm, widgetCardPadding } from '../../core/utils/widget-text.uti
 import { angleTurn, interpolateAngle, interpolateValue, normalizeAngle, stopTween, tweenTo, tweenValue } from '../../core/utils/widget-tween.util';
 import { ringArc, rotate } from '../shared/dial-geometry';
 import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../shared/corner-readout';
+import { dimColor } from '../../core/utils/themeColors.utils';
 
 /** Wind sector edges and middle, in degrees. */
 interface ISectorAngles { min: number; mid: number; max: number; }
@@ -146,6 +147,8 @@ export class SvgRacesteerComponent implements OnDestroy {
   });
   /** Boat speed readout colour: the polar ratio's, as the speed line's. */
   protected readonly polarColor = computed(() => this.ratioColor(this.polarSpeedRatio()));
+  /** Speed unit: one tone lower than the speed, following its colour. */
+  protected readonly polarUnitColor = computed(() => dimColor(this.polarColor(), null));
   protected readonly waypointActive = computed(() => this.waypointEnabled() && Number.isFinite(this.waypointBearing()));
 
   // Laylines, wind sectors and the speed line: written to the DOM by the tweens (widget-tween),

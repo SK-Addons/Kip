@@ -96,3 +96,22 @@ export function resolveZoneAwareColor(state: TState | null | undefined, defaultC
       return defaultColor;
   }
 }
+
+/**
+ * The KIP "one tone lower" shade of a colour, for units and symbols next to a value: the theme's
+ * dim shade when the colour is a palette colour, otherwise the colour at the same opacity as
+ * KIP's dim shades (about 71%), e.g. for zone or state colours.
+ *
+ * @param color The value's colour (a palette colour, a zone colour or any CSS colour).
+ * @param theme The current theme, to find the palette's dim shade.
+ */
+export function dimColor(color: string, theme: ITheme | null): string {
+  if (!color) return color;
+  if (theme) {
+    for (const name of ['contrast', 'blue', 'green', 'pink', 'orange', 'purple', 'yellow', 'grey']) {
+      const palette = getColors(name, theme);
+      if (palette.color && palette.color.toLowerCase() === color.toLowerCase()) return palette.dim;
+    }
+  }
+  return `color-mix(in srgb, ${color} 71%, transparent)`;
+}

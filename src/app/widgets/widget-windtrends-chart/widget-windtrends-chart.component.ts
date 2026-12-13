@@ -13,7 +13,7 @@ import { WidgetDatasetOrchestratorService, windTrendsPaths } from '../../core/se
 
 import { Chart, ChartConfiguration, ChartData, ChartArea, Scale } from 'chart.js';
 import 'chartjs-adapter-date-fns';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { dimColor, getColors } from '../../core/utils/themeColors.utils';
 import { textWidthEm } from '../../core/utils/widget-text.util';
 
 interface IChartColors {
@@ -183,6 +183,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     return theme ? getColors(this.runtime?.options()?.color ?? 'contrast', theme).dim : 'var(--kip-contrast-dim-color)';
   });
   protected readonly valueColor = computed(() => this.getThemeColors().chartValue);
+  /** Unit and degree sign: one tone lower than the value. */
+  protected readonly unitColor = computed(() => dimColor(this.valueColor(), this.theme()));
   private readonly isPortrait = (): boolean => this.isPhonePortrait()?.matches === true;
 
   // Paint background under grid lines (chartArea only) so it appears beneath grids

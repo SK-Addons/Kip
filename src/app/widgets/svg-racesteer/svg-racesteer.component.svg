@@ -450,7 +450,7 @@
   @if (speedEnabled()) {
     <div class="corner top right speed" [style.font-size.px]="cornerSize()">
       <span class="c-label">Speed</span>
-      <span class="c-reading"><span class="c-value" [style.color]="polarColor()">{{ boatSpeed() == null ? '--' : (boatSpeed() | number:'1.1-1') }}</span><span class="c-unit">{{ boatSpeedUnit() }}</span></span>
+      <span class="c-reading"><span class="c-value" [style.color]="polarColor()">{{ boatSpeed() == null ? '--' : (boatSpeed() | number:'1.1-1') }}</span><span class="c-unit" [style.color]="polarUnitColor()">{{ boatSpeedUnit() }}</span></span>
     </div>
   }
   @if (tackEnabled()) {

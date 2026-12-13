@@ -8,7 +8,7 @@ import { ITheme } from '../../core/services/app-service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { WidgetMetadataDirective } from '../../core/directives/widget-metadata.directive';
-import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { dimColor, getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { getHighlights } from '../../core/utils/zones-highlight.utils';
 import { formatFixed } from '../../core/utils/number-format.util';
@@ -100,6 +100,9 @@ export class WidgetSimpleLinearComponent {
   });
 
   /** Bar and value: the widget colour, or the zone colour for the state Signal K sends. */
+  /** Unit: one tone lower than the value, following its colour (zones included). */
+  protected readonly unitColor = computed(() => dimColor(this.barColor(), this.theme()));
+
   protected readonly barColor = computed(() => {
     const theme = this.theme();
     if (!theme) return '';
