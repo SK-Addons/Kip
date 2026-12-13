@@ -5,13 +5,13 @@
     @if (overLine()) {
       <span class="mark-ocs">OCS</span>
     }
-    @if (currentLineName()) {
-      <span class="mark-line">{{ currentLineName() }}</span>
+    @if (startLineName()) {
+      <span class="mark-line">{{ startLineName() }}</span>
     }
   </span>
 
   <div class="reading">
-    <span class="fit"><span class="value">{{ dtsText() }}</span><span class="unit">{{ dtsUnit() }}</span></span>
+    <span class="fit"><span class="value">{{ dtsText() }}</span><span class="unit" [style.color]="dtsUnitColor()">{{ dtsUnit() }}</span></span>
   </div>
 
   <div class="times">

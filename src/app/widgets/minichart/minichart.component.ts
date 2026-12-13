@@ -13,7 +13,6 @@ interface IChartColors {
   valueLine: string,
   valueFill: string,
   averageLine: string,
-  averageFill: string,
   averageChartLine: string,
   chartLabel: string,
   chartValue: string
@@ -341,43 +340,67 @@ export class MinichartComponent implements OnDestroy {
   }
 
   private setDatasetsColors(): void {
+    const fillColor = this.getThemeColors().chartValue;
     this.lineChartData.datasets.forEach((dataset) => {
       dataset.borderColor = this.getThemeColors().averageLine;
       // Fill from the widget colour itself (the dim fill shade is too dark to fade from).
-      dataset.backgroundColor = this.gradientFill(this.getThemeColors().chartValue);
+      dataset.backgroundColor = this.gradientFill(fillColor);
+      // Points are hidden: a static colour keeps their options shared, instead of resolving the
+      // scriptable fill (point colours default to the dataset's backgroundColor) for every point.
+      dataset.pointBackgroundColor = fillColor;
     });
   }
 
   /**
    * Area fill that fades out away from the line: the colour at 35% at the curve's furthest point
    * from the fill edge, fading to transparent at that edge (the bottom of a horizontal chart, the
-   * scale's minimum side of a vertical one). Chart.js' scriptable colour: one canvas gradient per draw.
+   * scale's minimum side of a vertical one). Chart.js' scriptable colour: the gradient is built once
+   * per update and reused while the chart area, the value scale and the data stay the same.
    */
   private gradientFill(color: string): (ctx: ScriptableContext<'line'>) => CanvasGradient | string {
     const channels = colorChannels(color);
+    let cacheKey = '';
+    let cached: CanvasGradient | string = color;
     return (ctx: ScriptableContext<'line'>) => {
       const chart = ctx.chart;
       const vertical = chart.options.indexAxis === 'y';
       const scale = chart.scales[vertical ? 'x' : 'y'];
-      if (!chart.chartArea || !scale || !channels) return color;
+      const area = chart.chartArea;
+      if (!area || !scale || !channels) return color;
+      const rows = (ctx.dataset?.data ?? []) as unknown as IDataSetRow[];
+      const first = rows[0];
+      const last = rows[rows.length - 1];
+      const key = [area.left, area.top, area.right, area.bottom, scale.min, scale.max, vertical ? 1 : 0,
+        rows.length, vertical ? first?.y : first?.x, vertical ? last?.y : last?.x].join('|');
+      if (key === cacheKey) return cached;
+      cacheKey = key;
+      cached = color;
+
       // From the curve's furthest point from the fill edge to that edge, so the fade spans the
       // filled area whatever its height. The fill ends at the bottom of a horizontal chart (also
       // with an inverted scale), and at the scale's minimum side of a vertical one.
-      const to = vertical ? scale.getPixelForValue(scale.min) : chart.chartArea.bottom;
-      const rows = (ctx.dataset?.data ?? []) as unknown as IDataSetRow[];
-      let from = Number.NaN;
+      const to = vertical ? scale.getPixelForValue(scale.min) : area.bottom;
+      // Pixels follow values monotonically: the furthest point is the lowest or the highest value.
+      let min = Number.POSITIVE_INFINITY;
+      let max = Number.NEGATIVE_INFINITY;
       for (const row of rows) {
         const v = vertical ? row?.x : row?.y;
-        const px = Number.isFinite(v) ? scale.getPixelForValue(v) : Number.NaN;
-        if (Number.isFinite(px) && !(Math.abs(px - to) <= Math.abs(from - to))) from = px;
+        if (!Number.isFinite(v)) continue;
+        if (v < min) min = v;
+        if (v > max) max = v;
       }
-      if (!Number.isFinite(to) || !Number.isFinite(from) || from === to) return color;
+      if (!Number.isFinite(to) || min > max) return cached;
+      const pxMin = scale.getPixelForValue(min);
+      const pxMax = scale.getPixelForValue(max);
+      const from = Math.abs(pxMax - to) >= Math.abs(pxMin - to) ? pxMax : pxMin;
+      if (!Number.isFinite(from) || from === to) return cached;
       const [r, g, b] = channels;
       const gradient = vertical
         ? chart.ctx.createLinearGradient(from, 0, to, 0)
         : chart.ctx.createLinearGradient(0, from, 0, to);
       gradient.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.35)`);
       gradient.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      cached = gradient;
       return gradient;
     };
   }
@@ -388,7 +411,6 @@ export class MinichartComponent implements OnDestroy {
       valueLine: '',
       valueFill: '',
       averageLine: '',
-      averageFill: '',
       averageChartLine: '',
       chartLabel: '',
       chartValue: ''
@@ -400,13 +422,11 @@ export class MinichartComponent implements OnDestroy {
           colors.valueLine = this.theme().contrastDimmer;
           colors.valueFill = this.theme().contrastDimmer;
           colors.averageLine = this.theme().contrast;
-          colors.averageFill = this.theme().contrast;
           colors.chartValue = colors.averageLine;
         } else {
           colors.valueLine = this.theme().contrast;
           colors.valueFill = this.theme().contrast;
           colors.averageLine = this.theme().contrastDimmer;
-          colors.averageFill = this.theme().contrastDimmer;
           colors.chartValue = this.theme().contrast;
         }
         colors.averageChartLine = this.theme().contrastDim;
@@ -418,13 +438,11 @@ export class MinichartComponent implements OnDestroy {
           colors.valueLine = this.theme().blueDimmer;
           colors.valueFill = this.theme().blueDimmer;
           colors.averageLine = this.theme().blue;
-          colors.averageFill = this.theme().blue;
           colors.chartValue = colors.averageLine;
         } else {
           colors.valueLine = this.theme().blue;
           colors.valueFill = this.theme().blue;
           colors.averageLine = this.theme().blueDimmer;
-          colors.averageFill = this.theme().blueDimmer;
           colors.chartValue = colors.valueFill;
         }
         colors.averageChartLine = this.theme().blueDim;
@@ -436,13 +454,11 @@ export class MinichartComponent implements OnDestroy {
           colors.valueLine = this.theme().greenDimmer;
           colors.valueFill = this.theme().greenDimmer;
           colors.averageLine = this.theme().green;
-          colors.averageFill = this.theme().green;
           colors.chartValue = colors.averageLine;
         } else {
           colors.valueLine = this.theme().green;
           colors.valueFill = this.theme().green;
           colors.averageLine = this.theme().greenDimmer;
-          colors.averageFill = this.theme().greenDimmer;
           colors.chartValue = colors.valueFill;
         }
         colors.averageChartLine = this.theme().greenDim;
@@ -454,13 +470,11 @@ export class MinichartComponent implements OnDestroy {
           colors.valueLine = this.theme().pinkDimmer;
           colors.valueFill = this.theme().pinkDimmer;
           colors.averageLine = this.theme().pink;
-          colors.averageFill = this.theme().pink;
           colors.chartValue = colors.averageLine;
         } else {
           colors.valueLine = this.theme().pink;
           colors.valueFill = this.theme().pink;
           colors.averageLine = this.theme().pinkDimmer;
-          colors.averageFill = this.theme().pinkDimmer;
           colors.chartValue = colors.valueFill;
         }
         colors.averageChartLine = this.theme().pinkDim;
@@ -472,13 +486,11 @@ export class MinichartComponent implements OnDestroy {
           colors.valueLine = this.theme().orangeDimmer;
           colors.valueFill = this.theme().orangeDimmer;
           colors.averageLine = this.theme().orange;
-          colors.averageFill = this.theme().orange;
           colors.chartValue = colors.averageLine;
         } else {
           colors.valueLine = this.theme().orange;
           colors.valueFill = this.theme().orange;
           colors.averageLine = this.theme().orangeDimmer;
-          colors.averageFill = this.theme().orangeDimmer;
           colors.chartValue = colors.valueFill;
         }
         colors.averageChartLine = this.theme().orangeDim;
@@ -490,13 +502,11 @@ export class MinichartComponent implements OnDestroy {
           colors.valueLine = this.theme().purpleDimmer;
           colors.valueFill = this.theme().purpleDimmer;
           colors.averageLine = this.theme().purple;
-          colors.averageFill = this.theme().purple;
           colors.chartValue = colors.averageLine;
         } else {
           colors.valueLine = this.theme().purple;
           colors.valueFill = this.theme().purple;
           colors.averageLine = this.theme().purpleDimmer;
-          colors.averageFill = this.theme().purpleDimmer;
           colors.chartValue = colors.valueFill;
         }
         colors.averageChartLine = this.theme().purpleDim;
@@ -508,13 +518,11 @@ export class MinichartComponent implements OnDestroy {
           colors.valueLine = this.theme().greyDimmer;
           colors.valueFill = this.theme().greyDimmer;
           colors.averageLine = this.theme().grey;
-          colors.averageFill = this.theme().grey;
           colors.chartValue = colors.averageLine;
         } else {
           colors.valueLine = this.theme().grey;
           colors.valueFill = this.theme().grey;
           colors.averageLine = this.theme().greyDimmer;
-          colors.averageFill = this.theme().greyDimmer;
           colors.chartValue = colors.valueFill;
         }
         colors.averageChartLine = this.theme().greyDim;
@@ -526,13 +534,11 @@ export class MinichartComponent implements OnDestroy {
           colors.valueLine = this.theme().yellowDimmer;
           colors.valueFill = this.theme().yellowDimmer;
           colors.averageLine = this.theme().yellow;
-          colors.averageFill = this.theme().yellow;
           colors.chartValue = colors.averageLine;
         } else {
           colors.valueLine = this.theme().yellow;
           colors.valueFill = this.theme().yellow;
           colors.averageLine = this.theme().yellowDimmer;
-          colors.averageFill = this.theme().yellowDimmer;
           colors.chartValue = colors.valueFill;
         }
         colors.averageChartLine = this.theme().yellowDim;

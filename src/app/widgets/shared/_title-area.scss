@@ -1,0 +1,13 @@
+// Content area under the KIP title band (widget-title: 10% of the tile plus the padding), inside
+// the standard padding, its content centred. For HTML widgets with a title over one reading.
+@mixin area-under-title {
+  position: absolute;
+  top: calc(10% + 2 * var(--kip-widget-card-padding));
+  right: var(--kip-widget-card-padding);
+  bottom: var(--kip-widget-card-padding);
+  left: var(--kip-widget-card-padding);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}

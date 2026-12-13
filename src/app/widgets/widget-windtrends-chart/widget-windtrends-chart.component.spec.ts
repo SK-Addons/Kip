@@ -5,8 +5,6 @@ import { DatasetStreamService } from '../../core/services/dataset-stream.service
 import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
 import { CanvasService } from '../../core/services/canvas.service';
 import { UnitsService } from '../../core/services/units.service';
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { of } from 'rxjs';
 
 describe('WidgetWindTrendsChartComponent', () => {
   let component: WidgetWindTrendsChartComponent;
@@ -36,11 +34,6 @@ describe('WidgetWindTrendsChartComponent', () => {
       convertToUnit: (_unit: string, value: number) => value,
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const mockBreakpointObserver: any = {
-      observe: () => of({}),
-    };
-
     await TestBed.configureTestingModule({
       imports: [WidgetWindTrendsChartComponent],
       providers: [
@@ -48,7 +41,6 @@ describe('WidgetWindTrendsChartComponent', () => {
         { provide: WidgetDatasetOrchestratorService, useValue: mockDatasetLifecycle },
         { provide: CanvasService, useValue: mockCanvasService },
         { provide: UnitsService, useValue: mockUnitsService },
-        { provide: BreakpointObserver, useValue: mockBreakpointObserver },
       ]
     }).compileComponents();
   });
@@ -62,7 +54,7 @@ describe('WidgetWindTrendsChartComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should initialize empty annotation options for chart plugin safety', () => {
+  it('should set only the legend plugin options (header values are HTML)', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const testComponent = component as any;
 
@@ -78,7 +70,7 @@ describe('WidgetWindTrendsChartComponent', () => {
 
     testComponent.setChartOptions();
 
-    expect(testComponent.lineChartOptions.plugins?.annotation).toEqual({ annotations: {} });
+    expect(testComponent.lineChartOptions.plugins).toEqual({ legend: { display: false } });
   });
 
   describe('dataset guards - prevents annotation plugin errors', () => {

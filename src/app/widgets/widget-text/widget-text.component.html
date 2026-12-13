@@ -1,4 +1,4 @@
 <widget-title [text]="displayName()" [color]="labelColor()" />
-<div #area class="area">
-  <span class="value" [class.multi]="lines() > 1" [style.color]="valueColor()" [style.font-size.px]="fontSize()">{{ valueText() }}</span>
+<div class="area" kipResizeObserver (kipResize)="areaSize.set({ width: $event.width, height: $event.height })">
+  <span class="value" [class.multi]="layout().lines > 1" [style.color]="valueColor()" [style.font-size.px]="layout().size">{{ valueText() }}</span>
 </div>

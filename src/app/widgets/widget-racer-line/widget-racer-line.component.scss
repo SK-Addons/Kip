@@ -1,34 +1,21 @@
-@use '../shared/panel-button' as *;
+@use '../shared/racing-tile' as *;
 
 // Racer start line: KIP title band (widget-title) with OCS / line marks, a large distance to the
 // line, time to the line and time to burn, then a row of keys (control mode key first). Keys use
 // the panel button shared with the control widgets, in KIP's colours, as on the Racer timer.
 :host {
-  display: block;
-  position: relative;
-  width: 100%;
-  height: 100%;
-  container-type: size;
+  @include racing-host;
 }
 
-// widget-title fills the host and draws the title in its top band; taps go through to the keys.
 .tile-title {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+  @include racing-title;
 }
 
 .tile {
-  --pad-x: var(--kip-widget-card-padding);
-  --pad-y: var(--kip-widget-card-padding);
-  --gap: var(--kip-widget-card-gap);
+  @include racing-tile;
   --accent: var(--kip-contrast-color);
   position: relative;
-  box-sizing: border-box;
-  height: 100%;
-  display: grid;
   grid-template-rows: minmax(0, 1fr) auto minmax(0, 0.4fr);
-  gap: var(--gap);
   // Under the title band, like the other widgets with a title.
   padding: calc(15cqh + var(--gap)) var(--pad-x) var(--pad-y);
 }
@@ -66,24 +53,12 @@
 // tall), or the distance and its unit fill the width. Raised a little, as on the Racer timer:
 // the title text sits high in its band, so true centring looks low.
 .reading {
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  container-type: size;
-  color: var(--accent);
+  @include racing-reading;
 
   .fit {
-    font-size: min(calc(100cqh * 0.85 / 0.71), calc(100cqw * 0.98 / var(--reading-em)));
-    line-height: 0.72;
+    @include racing-reading-fit(0.85);
     white-space: nowrap;
     translate: 0 -4cqh;
-    // Trim the line box to the digits (cap height to baseline), so the digits themselves are
-    // centred. Browsers without text-box keep the line-height approximation above.
-    @supports (text-box: trim-both cap alphabetic) {
-      line-height: normal;
-      text-box: trim-both cap alphabetic;
-    }
   }
 }
 
@@ -96,6 +71,7 @@
   margin-left: 0.25em; // 0.08 em of the value
   font-size: 0.32em;
   font-weight: 500;
+  // One tone lower than the value (set inline); this until the theme is in.
   color: var(--kip-contrast-dim-color);
 }
 
@@ -139,13 +115,9 @@
 // KIP's colours: blue mode and line keys, red port (pin) end, green starboard (boat) end, the
 // line in use in orange.
 .key {
-  @include panel-button;
-  @include panel-button-label;
+  @include racing-key;
   flex: 1 1 0;
   gap: 0.3em;
-  padding: 0 0.3em;
-  font-weight: 600;
-  color: var(--kip-contrast-color);
 
   &:active {
     transform: scale(0.98);
@@ -154,21 +126,11 @@
 
 .key-mode,
 .key-blue {
-  background: var(--kip-blue-dim-color);
-
-  &:active {
-    background: var(--kip-blue-color);
-  }
+  @include racing-key-blue;
 }
 
 .key-mode {
-  flex: 0 0 auto;
-  width: 2.4em;
-
-  svg {
-    height: 1.1em;
-    fill: currentColor;
-  }
+  @include racing-key-mode;
 }
 
 .key-port { background: var(--kip-port-color); }

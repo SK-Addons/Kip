@@ -11,8 +11,8 @@ import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dat
 
 import { Chart, ChartConfiguration, ChartData, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';
-import { getColors } from '../../core/utils/themeColors.utils';
-import { textWidthEm } from '../../core/utils/widget-text.util';
+import { readingWidthEm, textWidthEm } from '../../core/utils/widget-text.util';
+import { controlColors } from '../shared/control-colors';
 
 interface AnnPlugin {
   annotation?: {
@@ -100,17 +100,15 @@ export class WidgetDataChartComponent implements OnDestroy {
   protected readonly displayName = computed(() => this.runtime.options()?.displayName ?? '');
   protected readonly showLabel = computed(() => this.runtime.options()?.showLabel ?? true);
   protected readonly unitText = computed(() => this.unitsService.getSymbol(this.runtime.options()?.convertUnitTo));
-  protected readonly valueColor = computed(() => this.getThemeColors().chartValue);
-  /** Label in the widget colour's dim tone, as on the other tiles. */
-  protected readonly labelColor = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.runtime.options()?.color ?? 'contrast', theme).dim : 'var(--kip-contrast-dim-color)';
-  });
+  /** Header colours: the value in the widget colour, the label in its dim tone, as on the other tiles. */
+  private readonly palette = computed(() => controlColors(this.runtime.options()?.color, this.theme()));
+  protected readonly valueColor = computed(() => this.palette().color);
+  protected readonly labelColor = computed(() => this.palette().dim);
   /** Reading width in em (digits as 8; the unit at 0.36 em, a degree sign at 0.6 em), for its fit-to-width size. */
   protected readonly readingEm = computed(() => {
     const unit = this.unitText();
     const unitEm = !unit ? 0 : unit === '°' ? textWidthEm(unit) * 0.6 : 0.12 + textWidthEm(unit) * 0.36;
-    return Math.max(1, textWidthEm(this.valueText().replace(/\d/g, '8'), '600') + unitEm);
+    return Math.max(1, readingWidthEm(this.valueText(), '600') + unitEm);
   });
 
   protected hasPath = computed<boolean>(() => {
@@ -354,33 +352,6 @@ export class WidgetDataChartComponent implements OnDestroy {
     }
     this.lineChartOptions.plugins = {
       // The label and current value are in the HTML header (see the template).
-      title: {
-        display: false,
-        align: "end",
-        padding: {
-          top: 3,
-          bottom: 0
-        },
-        text: "",
-        font: {
-          size: 32,
-
-        },
-        color: this.getThemeColors().chartValue
-      },
-      subtitle: {
-        display: false,
-        align: "start",
-        padding: {
-          top: -35,
-          bottom: 20
-        },
-        text: `  ${cfg.displayName}`,
-        font: {
-          size: 22,
-        },
-        color: this.getThemeColors().chartLabel
-      },
       annotation: {
         annotations: {
           minimumLine: {

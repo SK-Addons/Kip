@@ -112,6 +112,43 @@ export function textWidthEm(text: string, fontWeight = 'normal'): number {
 }
 
 /**
+ * Width in em of a reading as shown, with every digit measured as 8 ('12.3' -> '88.8'): Roboto
+ * digits share one width, so the size only changes with the digit pattern, not with each value.
+ *
+ * @param text Reading text, e.g. '-4:05' or '12.3'.
+ * @param fontWeight CSS font weight, e.g. 'normal' or 'bold'.
+ */
+export function readingWidthEm(text: string, fontWeight = 'normal'): number {
+  return textWidthEm(text.replace(/\d/g, '8'), fontWeight);
+}
+
+/** Line height, in em, of the HTML text widgets that fit lines to a box (their CSS line-height). */
+export const FIT_LINE_HEIGHT = 1.15;
+
+/**
+ * Largest font size (px) for `lineCount` lines, the widest `lineEm` em wide, in a box: the lines
+ * fill the height at FIT_LINE_HEIGHT, or the widest line fills the width.
+ */
+export function fitSize(lineCount: number, lineEm: number, width: number, height: number): number {
+  return Math.min(height / (lineCount * FIT_LINE_HEIGHT), width / lineEm);
+}
+
+/**
+ * Largest font size (px) at which the given lines fit a box: see fitSize. The lines are measured
+ * with textWidthEm; `widthMargin` widens them (e.g. 1.02 keeps a 2% margin on the width).
+ *
+ * @param lines Lines as shown, one per row.
+ * @param width Box width in px.
+ * @param height Box height in px.
+ * @param fontWeight CSS font weight of the text.
+ * @param widthMargin Factor applied to the widest line's width.
+ */
+export function fitLines(lines: string[], width: number, height: number, fontWeight = 'normal', widthMargin = 1): number {
+  const lineEm = Math.max(...lines.map(line => textWidthEm(line, fontWeight))) * widthMargin;
+  return fitSize(lines.length, lineEm, width, height);
+}
+
+/**
  * The standard padding inside a widget tile, in px: the --kip-widget-card-padding token
  * (styles.scss), for widgets that lay out their readouts in code. 10 px where CSS isn't available.
  */

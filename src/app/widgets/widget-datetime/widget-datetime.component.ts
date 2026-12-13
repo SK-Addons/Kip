@@ -1,4 +1,4 @@
-import { Component, OnDestroy, ElementRef, AfterViewInit, effect, inject, viewChild, signal, input, computed, untracked } from '@angular/core';
+import { Component, effect, inject, signal, input, computed, untracked } from '@angular/core';
 import { formatDate } from '@angular/common';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { getColors } from '../../core/utils/themeColors.utils';
@@ -6,15 +6,16 @@ import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.dir
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
-import { textWidthEm } from '../../core/utils/widget-text.util';
+import { fitLines, textWidthEm } from '../../core/utils/widget-text.util';
+import { KipResizeObserverDirective } from '../../core/directives/kip-resize-observer.directive';
 
 @Component({
   selector: 'widget-datetime',
   templateUrl: './widget-datetime.component.html',
   styleUrls: ['./widget-datetime.component.scss'],
-  imports: [WidgetTitleComponent]
+  imports: [WidgetTitleComponent, KipResizeObserverDirective]
 })
-export class WidgetDatetimeComponent implements AfterViewInit, OnDestroy {
+export class WidgetDatetimeComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
@@ -43,16 +44,15 @@ export class WidgetDatetimeComponent implements AfterViewInit, OnDestroy {
     dataTimeout: 5
   };
 
-  private readonly area = viewChild.required<ElementRef<HTMLElement>>('area');
   /** Size of the text area under the title, in px. */
-  private readonly areaSize = signal({ width: 0, height: 0 });
-  private resizeObserver: ResizeObserver | null = null;
+  protected readonly areaSize = signal({ width: 0, height: 0 });
   protected dataValue = signal<string | null>(null);
-  private readonly timeZoneGMT = signal('');
 
   protected displayName = computed(() => this.runtime.options()?.displayName ?? 'Time Label');
   protected dateFormat = computed(() => this.runtime.options()?.dateFormat ?? 'dd/MM/yyyy HH:mm:ss');
   protected dateTimezone = computed(() => this.runtime.options()?.dateTimezone ?? 'System Timezone -');
+  /** Timezone for formatDate: the configured zone's abbreviation or GMT offset ('' for the system zone). */
+  private readonly timeZoneGMT = computed(() => this.getGMTOffset(this.dateTimezone()));
   private readonly palette = computed(() => getColors(this.runtime.options()?.color ?? 'contrast', this.theme()));
   protected readonly labelColor = computed(() => this.palette().dim);
   protected readonly valueColor = computed(() => this.palette().color);
@@ -76,8 +76,7 @@ export class WidgetDatetimeComponent implements AfterViewInit, OnDestroy {
   protected readonly layout = computed(() => {
     const { width, height } = this.areaSize();
     const text = this.valueText();
-    const fit = (lines: string[]) => Math.min(height / (lines.length * 1.15),
-      width / Math.max(...lines.map(line => textWidthEm(line, 'bold'))));
+    const fit = (lines: string[]) => fitLines(lines, width, height, 'bold');
     // Break before the time (the first word with a colon), so the date sits over the time;
     // without one, at the space that best balances the two lines.
     const words = text.split(' ');
@@ -104,20 +103,10 @@ export class WidgetDatetimeComponent implements AfterViewInit, OnDestroy {
       untracked(() => {
         const pathCfg = (cfg.paths as Record<string, IWidgetPath> | undefined)?.['gaugePath'];
         if (!pathCfg?.path) return; // wait for path
-        this.timeZoneGMT.set(this.getGMTOffset(this.dateTimezone()));
         // Subscribe once per config change
         this.streams.observe('gaugePath', pkt => this.dataValue.set(pkt?.data?.value as string ?? null));
       });
     });
-  }
-
-  ngAfterViewInit(): void {
-    if (typeof ResizeObserver === 'undefined') return;
-    this.resizeObserver = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      this.areaSize.set({ width, height });
-    });
-    this.resizeObserver.observe(this.area().nativeElement);
   }
 
   private getGMTOffset(timeZone: string): string {
@@ -134,9 +123,5 @@ export class WidgetDatetimeComponent implements AfterViewInit, OnDestroy {
       console.error(`Error getting GMT offset for timezone "${timeZone}":`, error);
       return 'GMT';
     }
-  }
-
-  ngOnDestroy(): void {
-    this.resizeObserver?.disconnect();
   }
 }

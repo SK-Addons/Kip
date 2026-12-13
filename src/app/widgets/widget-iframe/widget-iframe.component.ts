@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, effect, ElementRef, inject, OnDestroy, signal, viewChild, input, untracked } from '@angular/core';
+import { Component, effect, ElementRef, inject, OnDestroy, signal, viewChild, input, untracked } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { generateSwipeScript } from '../../core/utils/iframe-inputs-inject.utils';
@@ -11,7 +11,7 @@ import { ITheme } from '../../core/services/app-service';
   templateUrl: './widget-iframe.component.html',
   styleUrls: ['./widget-iframe.component.scss']
 })
-export class WidgetIframeComponent implements AfterViewInit, OnDestroy {
+export class WidgetIframeComponent implements OnDestroy {
   // Functional Host2 inputs
   public id = input.required<string>();
   public type = input.required<string>();
@@ -55,22 +55,9 @@ export class WidgetIframeComponent implements AfterViewInit, OnDestroy {
     window.addEventListener('message', this.handleIframeGesture);
   }
 
-  ngAfterViewInit(): void {
-    const iframe = this.iframe();
-    if (!iframe) return;
-    iframe.nativeElement.onload = () => this.injectSwipeScript();
-    // Attempt injection if iframe already loaded (cached load edge case)
-    try {
-      const doc = iframe.nativeElement.contentDocument;
-      if (doc && (doc.readyState === 'complete' || doc.readyState === 'interactive')) this.injectSwipeScript();
-    } catch { /* ignore */ }
-  }
-
   ngOnDestroy(): void {
     window.removeEventListener('message', this.handleIframeGesture);
-    // Clear iframe onload to release closure references
     const iframe = this.iframe();
-    if (iframe) iframe.nativeElement.onload = null;
     // Remove injected script from iframe (if same-origin) to avoid lingering closures
     try {
       const iframeDoc = iframe?.nativeElement.contentDocument;
@@ -119,7 +106,8 @@ export class WidgetIframeComponent implements AfterViewInit, OnDestroy {
     }
   };
 
-  private injectSwipeScript() {
+  /** Injects the gesture script on each page load of the iframe (bound to its (load) event). */
+  protected injectSwipeScript() {
     const iframe = this.iframe();
     if (!iframe) return;
     const iframeWindow = iframe.nativeElement.contentWindow;

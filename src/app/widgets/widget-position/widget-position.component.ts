@@ -5,7 +5,7 @@ import { WidgetStreamsDirective } from '../../core/directives/widget-streams.dir
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
-import { textWidthEm } from '../../core/utils/widget-text.util';
+import { readingWidthEm } from '../../core/utils/widget-text.util';
 
 @Component({
   selector: 'widget-position',
@@ -69,7 +69,7 @@ export class WidgetPositionComponent {
   protected readonly valueColor = computed(() => this.palette().color);
   /** Widest line in em (digits measured as 8, so the size doesn't jump), for the fit-to-width size. */
   protected readonly valueEm = computed(() => Math.max(1,
-    ...[this.latPos() || '--', this.longPos() || '--'].map(text => textWidthEm(text.replace(/\d/g, '8'), 'bold'))));
+    ...[this.latPos() || '--', this.longPos() || '--'].map(text => readingWidthEm(text, 'bold'))));
 
   constructor() {
     // Observe longitude path

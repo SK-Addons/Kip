@@ -1,4 +1,4 @@
-import { Component, OnDestroy, ElementRef, AfterViewInit, effect, inject, viewChild, signal, input, untracked, computed } from '@angular/core';
+import { Component, effect, inject, signal, input, untracked, computed } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { getColors } from '../../core/utils/themeColors.utils';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
@@ -6,16 +6,17 @@ import { WidgetStreamsDirective } from '../../core/directives/widget-streams.dir
 import { IPathUpdate } from '../../core/services/data.service';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
-import { textWidthEm } from '../../core/utils/widget-text.util';
+import { fitSize, textWidthEm } from '../../core/utils/widget-text.util';
+import { KipResizeObserverDirective } from '../../core/directives/kip-resize-observer.directive';
 
 
 @Component({
   selector: 'widget-text',
   templateUrl: './widget-text.component.html',
   styleUrls: ['./widget-text.component.scss'],
-  imports: [WidgetTitleComponent]
+  imports: [WidgetTitleComponent, KipResizeObserverDirective]
 })
-export class WidgetTextComponent implements AfterViewInit, OnDestroy {
+export class WidgetTextComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
@@ -44,10 +45,8 @@ export class WidgetTextComponent implements AfterViewInit, OnDestroy {
     return paths?.stringPath;
   });
 
-  private readonly area = viewChild.required<ElementRef<HTMLElement>>('area');
   /** Size of the text area under the title, in px. */
-  private readonly areaSize = signal({ width: 0, height: 0 });
-  private resizeObserver: ResizeObserver | null = null;
+  protected readonly areaSize = signal({ width: 0, height: 0 });
   private readonly dataValue = signal<string | null>(null);
   private streamRegistered = false;
 
@@ -62,7 +61,7 @@ export class WidgetTextComponent implements AfterViewInit, OnDestroy {
    * onto two or three lines when that makes it larger (long texts). Each line holds about
    * an equal share of the text.
    */
-  private readonly layout = computed(() => {
+  protected readonly layout = computed(() => {
     const { width, height } = this.areaSize();
     const text = this.valueText();
     const em = textWidthEm(text, 'bold');
@@ -74,13 +73,11 @@ export class WidgetTextComponent implements AfterViewInit, OnDestroy {
     for (let lines = 1; lines <= Math.min(3, words.length); lines++) {
       // Wrapped lines are uneven: allow 15% more width than an equal share.
       const lineEm = Math.max(longestEm, em / lines * (lines > 1 ? 1.15 : 1));
-      const size = Math.min(height / (lines * 1.15), width / lineEm);
+      const size = fitSize(lines, lineEm, width, height);
       if (size > best.size * 1.05) best = { lines, size };
     }
     return { lines: best.lines, size: Math.floor(best.size) };
   });
-  protected readonly lines = computed(() => this.layout().lines);
-  protected readonly fontSize = computed(() => this.layout().size);
 
   constructor() {
     effect(() => {
@@ -95,18 +92,5 @@ export class WidgetTextComponent implements AfterViewInit, OnDestroy {
         this.streamRegistered = true;
       });
     });
-  }
-
-  ngAfterViewInit(): void {
-    if (typeof ResizeObserver === 'undefined') return;
-    this.resizeObserver = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      this.areaSize.set({ width, height });
-    });
-    this.resizeObserver.observe(this.area().nativeElement);
-  }
-
-  ngOnDestroy(): void {
-    this.resizeObserver?.disconnect();
   }
 }

@@ -16,9 +16,10 @@ import {ITheme} from '../../core/services/app-service';
 import {SignalkRequestsService} from '../../core/services/signalk-requests.service';
 import {DashboardService} from '../../core/services/dashboard.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {getColors} from '../../core/utils/themeColors.utils';
 import {FormsModule} from '@angular/forms';
-import { textWidthEm } from '../../core/utils/widget-text.util';
+import { readingWidthEm } from '../../core/utils/widget-text.util';
+import { controlColors } from '../shared/control-colors';
+import { formatClock, playBeep } from '../shared/racing';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 
 @Component({
@@ -59,36 +60,40 @@ export class WidgetRacerTimerComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   // Signals
-  protected labelColor = signal<string>('');
   protected mode = signal<number>(1); // mimic legacy mode state machine
   private readonly tts = signal<number | null>(null);
-  private dtsValue: number | null = null;
-  private valueColor = '';
-  /** Reading colour: widget colour, then Alert under 60 s, Warn under 10 s, Alarm when over the line. */
-  protected readonly valueStateColor = signal('');
-  /** Over the start line (distance to the line negative) in the final seconds or at the start. */
-  protected readonly ocs = signal(false);
+  /** Distance to the start line, used for OCS. */
+  private readonly dtsValue = signal<number | null>(null);
+  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetRacerTimerComponent.DEFAULT_CONFIG);
+  private readonly palette = computed(() => controlColors(this.normalizedConfig().color, this.theme()));
+  protected readonly labelColor = computed(() => this.palette().dim);
+  /**
+   * Reading colour: widget colour, then Alert under 60 s, Warn under 10 s, Alarm when over the
+   * line; and OCS: over the start line (distance to the line negative) in the final seconds or at the start.
+   */
+  private readonly readingState = computed(() => {
+    const theme = this.theme();
+    const color = this.palette().color;
+    if (!theme) return { color, ocs: false };
+    const tts = this.tts();
+    const overLine = (this.dtsValue() ?? 0) < 0;
+    if (tts === 0 && overLine) return { color: theme.zoneAlarm, ocs: true };
+    if (this.normalizedConfig().ignoreZones && tts) {
+      if (tts < 10) return { color: overLine ? theme.zoneAlarm : theme.zoneWarn, ocs: overLine };
+      if (tts < 60) return { color: theme.zoneAlert, ocs: false };
+    }
+    return { color, ocs: false };
+  });
+  protected readonly valueStateColor = computed(() => this.readingState().color);
+  protected readonly ocs = computed(() => this.readingState().ocs);
   protected readonly displayName = computed(() => this.normalizedConfig().displayName || 'TTS');
-  protected readonly valueText = computed(() => this.toHHMMSS(this.tts() ?? 0));
+  protected readonly valueText = computed(() => formatClock(this.tts() ?? 0));
   /** Countdown width in em (digits measured as 8, so the size doesn't jump), for the fit-to-width size. */
-  protected readonly readingEm = computed(() => textWidthEm(this.valueText().replace(/\d/g, '8'), 'bold'));
+  protected readonly readingEm = computed(() => readingWidthEm(this.valueText(), 'bold'));
   protected startAtTime = signal<string>('00:00:00');
   protected startAtTimeEdit = model<string>('');
-  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetRacerTimerComponent.DEFAULT_CONFIG);
 
   constructor() {
-    // Theme / palette effect
-    effect(() => {
-      const cfg = this.normalizedConfig();
-      const theme = this.theme();
-      if (!theme) return;
-      untracked(() => {
-        const palette = getColors(cfg.color ?? 'contrast', theme);
-        this.labelColor.set(palette.dim);
-        this.valueColor = palette.color;
-        this.updateValueColor();
-      });
-    });
 
     // Stream: TTS
     effect(() => {
@@ -99,13 +104,9 @@ export class WidgetRacerTimerComponent {
       untracked(() => this.streams.observe('ttsPath', pkt => {
         const lastTts = this.tts();
         this.tts.set(pkt?.data?.value ?? null);
-        this.updateValueColor();
         this.updateMode();
         const current = this.tts();
         if (this.shouldBeep(lastTts, current)) this.beepForValue(current!);
-        if ((cfg.nextDashboard ?? -1) >= 0 && lastTts === 1 && current === 0 && (!this.dtsValue || this.dtsValue >= 0)) {
-          // Navigation handled externally (legacy used router) – could inject Router if needed
-        }
       }));
     });
 
@@ -136,8 +137,7 @@ export class WidgetRacerTimerComponent {
       const path = paths?.['dtsPath']?.path;
       if (!path) return;
       untracked(() => this.streams.observe('dtsPath', pkt => {
-        this.dtsValue = pkt?.data?.value ?? null;
-        this.updateValueColor();
+        this.dtsValue.set(pkt?.data?.value ?? null);
       }));
     });
 
@@ -198,23 +198,6 @@ export class WidgetRacerTimerComponent {
     else if (v % 60 === 0) this.beep(350, 200);
   }
 
-  private updateValueColor() {
-    const theme = this.theme(); const cfg = this.normalizedConfig();
-    if (!theme) return;
-    const tts = this.tts();
-    const overLine = (this.dtsValue ?? 0) < 0;
-    let color = this.valueColor;
-    let ocs = false;
-    if (cfg.ignoreZones) {
-      if (!tts) color = this.valueColor;
-      else if (tts < 10) { color = overLine ? theme.zoneAlarm : theme.zoneWarn; ocs = overLine; }
-      else if (tts < 60) color = theme.zoneAlert;
-    }
-    if (tts === 0 && overLine) { color = theme.zoneAlarm; ocs = true; }
-    this.valueStateColor.set(color);
-    this.ocs.set(ocs);
-  }
-
   /** Shows the running-timer keys when the countdown ends or runs; only on TTS updates, so other
    *  updates (distance to line, theme) never pull the user out of the view they are using. */
   private updateMode() {
@@ -222,27 +205,7 @@ export class WidgetRacerTimerComponent {
     else if (this.mode() === 1 && this.isStartTimerRunning()) this.mode.set(2);
   }
 
-  private toHHMMSS(totalSeconds: number): string {
-    if (totalSeconds == null || isNaN(totalSeconds)) return '-:--';
-    const negative = totalSeconds < 0;
-    if (negative) totalSeconds = -totalSeconds;
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = Math.floor(totalSeconds % 60);
-    const sign = negative ? '-' : '';
-    if (hours === 0)
-      return `${sign}${minutes.toString().padStart(1, '0')}:${seconds.toString().padStart(2, '0')}`;
-    return `${sign}${hours.toString().padStart(1, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-  }
-
   private beep(frequency = 440, duration = 100) {
-    if (!this.runtime.options()?.playBeeps) return;
-    const AudioCtx = (window.AudioContext || (window as typeof window & { webkitAudioContext: typeof AudioContext }).webkitAudioContext);
-    const audioCtx = new AudioCtx();
-    const oscillator = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain();
-    oscillator.connect(gainNode); gainNode.connect(audioCtx.destination);
-    oscillator.type = 'sine'; oscillator.frequency.value = frequency; gainNode.gain.value = 0.1;
-    oscillator.start(); oscillator.stop(audioCtx.currentTime + duration / 1000);
+    if (this.runtime.options()?.playBeeps) playBeep(frequency, duration);
   }
 }

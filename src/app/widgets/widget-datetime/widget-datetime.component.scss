@@ -1,3 +1,5 @@
+@use '../shared/title-area' as *;
+
 // KIP layout: title band at the top (widget-title), the date / time centred in the space below,
 // as large as it fits. A date and time go on two lines when that makes them larger.
 :host {
@@ -8,17 +10,9 @@
   overflow: hidden;
 }
 
-// Space under the title band (10% of the tile plus the padding), inside the standard padding.
+// Space under the title band.
 .area {
-  position: absolute;
-  top: calc(10% + 2 * var(--kip-widget-card-padding));
-  right: var(--kip-widget-card-padding);
-  bottom: var(--kip-widget-card-padding);
-  left: var(--kip-widget-card-padding);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
+  @include area-under-title;
 }
 
 .value {

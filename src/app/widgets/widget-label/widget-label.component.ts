@@ -1,16 +1,18 @@
-import { AfterViewInit, Component, computed, ElementRef, inject, input, OnDestroy, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/services/app-service';
 import { getColors } from '../../core/utils/themeColors.utils';
-import { textWidthEm } from '../../core/utils/widget-text.util';
+import { fitLines, textWidthEm } from '../../core/utils/widget-text.util';
+import { KipResizeObserverDirective } from '../../core/directives/kip-resize-observer.directive';
 
 @Component({
   selector: 'widget-label',
   templateUrl: './widget-label.component.html',
-  styleUrl: './widget-label.component.scss'
+  styleUrl: './widget-label.component.scss',
+  imports: [KipResizeObserverDirective]
 })
-export class WidgetLabelComponent implements AfterViewInit, OnDestroy {
+export class WidgetLabelComponent {
   // Functional inputs
   public id = input.required<string>();
   public type = input.required<string>();
@@ -29,10 +31,8 @@ export class WidgetLabelComponent implements AfterViewInit, OnDestroy {
     wordWrap: false
   };
 
-  private readonly area = viewChild.required<ElementRef<HTMLElement>>('area');
   /** Size of the text area, in px. */
-  private readonly areaSize = signal({ width: 0, height: 0 });
-  private resizeObserver: ResizeObserver | null = null;
+  protected readonly areaSize = signal({ width: 0, height: 0 });
 
   // Text and colours follow the configuration and the theme as they change.
   protected readonly text = computed(() => this.runtime.options()?.displayName || '');
@@ -47,7 +47,7 @@ export class WidgetLabelComponent implements AfterViewInit, OnDestroy {
    * words split into the number of lines that gives the largest text. The lines are built here
    * (not left to the browser's wrapping), so a given tile size always gives the same layout.
    */
-  private readonly layout = computed(() => {
+  protected readonly layout = computed(() => {
     const { width, height } = this.areaSize();
     const text = this.text().trim();
     if (!width || !height || !text) return { lines: [text], size: 0 };
@@ -76,25 +76,9 @@ export class WidgetLabelComponent implements AfterViewInit, OnDestroy {
     for (let count = 1; count <= maxLines; count++) {
       const lines = split(count);
       // 2% margin so the measured width never exceeds the area.
-      const lineEm = Math.max(...lines.map(line => textWidthEm(line, 'bold'))) * 1.02;
-      const size = Math.min(height / (lines.length * 1.15), width / lineEm);
+      const size = fitLines(lines, width, height, 'bold', 1.02);
       if (size > best.size) best = { lines, size };
     }
     return { lines: best.lines, size: Math.floor(best.size) };
   });
-  protected readonly lines = computed(() => this.layout().lines);
-  protected readonly fontSize = computed(() => this.layout().size);
-
-  ngAfterViewInit(): void {
-    if (typeof ResizeObserver === 'undefined') return;
-    this.resizeObserver = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      this.areaSize.set({ width, height });
-    });
-    this.resizeObserver.observe(this.area().nativeElement);
-  }
-
-  ngOnDestroy(): void {
-    this.resizeObserver?.disconnect();
-  }
 }
