@@ -1,13 +1,35 @@
+// KIP layout: title band at the top (widget-title), latitude over longitude centred below, at one
+// size, as large as the space allows (CSS only: always two lines).
 :host {
   display: block;
   width: 100%;
   height: 100%;
+  position: relative;
   overflow: hidden;
 }
 
-.position-canvas {
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 1px;
+// Space under the title band (10% of the tile plus the padding), inside the standard padding.
+.area {
+  position: absolute;
+  top: calc(10% + 2 * var(--kip-widget-card-padding));
+  right: var(--kip-widget-card-padding);
+  bottom: var(--kip-widget-card-padding);
+  left: var(--kip-widget-card-padding);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  pointer-events: none;
+}
+
+// Two lines of 1.15 em in the height, or the widest line in the width.
+.value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: min(calc(100cqh / 2.3), calc(100cqw / var(--value-em, 6)));
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  white-space: nowrap;
 }
