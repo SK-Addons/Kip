@@ -516,6 +516,15 @@
                   </mat-select>
                 </mat-form-field>
               }
+              @if (widgetConfig?.windTrendsSource) {
+                <mat-form-field class="options-grid-span2">
+                  <mat-label>Wind</mat-label>
+                  <mat-select formControlName="windTrendsSource" name="windTrendsSource">
+                    <mat-option value="true">True (TWD / TWS)</mat-option>
+                    <mat-option value="apparent">Apparent (AWA / AWS)</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              }
               @if (($safeNavigationMigration(widgetConfig?.timeScale) !== undefined)) {
                 <mat-form-field class="options-grid-span2">
                   <mat-label>Scale Span</mat-label>
