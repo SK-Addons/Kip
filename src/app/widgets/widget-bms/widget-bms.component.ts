@@ -7,7 +7,7 @@ import { BmsBankConfig, BmsBankConnectionMode, BmsWidgetConfig, ElectricalTracke
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
 import { UnitsService } from '../../core/services/units.service';
-import { TState } from '../../core/interfaces/signalk-interfaces';
+import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
 import type { BmsBankSummary, BmsBatterySnapshot } from './widget.bms.types';
 import type { ITheme } from '../../core/services/app-service';
@@ -115,12 +115,24 @@ export class WidgetBmsComponent implements OnDestroy {
       // A bank's reading takes the most severe state of its member batteries' same reading.
       const members = bank.batteryIds.map(id => batteries[id]).filter((b): b is BmsBatterySnapshot => !!b);
       const worst = (pick: (b: BmsBatterySnapshot) => TState | null | undefined) => mostSevereState(members.map(pick));
-      items.push(this.toModernItem(`bank:${bank.id}`, bank.name, true, bank.avgSoc, bank.totalCurrent, null, bank.totalPower, null, bank.timeRemaining, {
-        soc: worst(b => b.stateOfChargeState),
-        volts: null,
-        amps: worst(b => b.currentState),
-        temperature: null
-      }));
+      // A member's voltage or temperature alarm must still show on its bank's row: the temperature is
+      // the member with the most severe state (else the first with a value); a voltage is only shown
+      // while a member is in a zone, since series banks have no single member voltage.
+      const pickMember = (value: (b: BmsBatterySnapshot) => unknown, state: (b: BmsBatterySnapshot) => TState | null | undefined) => {
+        const withValue = members.filter(b => value(b) != null);
+        const worstState = mostSevereState(withValue.map(state));
+        return { member: withValue.find(b => state(b) === worstState) ?? withValue[0], inZone: !!worstState && !NORMAL_STATES.includes(worstState) };
+      };
+      const volts = pickMember(b => b.voltage, b => b.voltageState);
+      const voltsMember = volts.inZone ? volts.member : undefined;
+      const tempMember = pickMember(b => b.temperature, b => b.temperatureState).member;
+      items.push(this.toModernItem(`bank:${bank.id}`, bank.name || `Bank ${bank.id}`, true, bank.avgSoc, bank.totalCurrent,
+        voltsMember?.voltage ?? null, bank.totalPower, tempMember?.temperature ?? null, bank.timeRemaining, {
+          soc: worst(b => b.stateOfChargeState),
+          volts: worst(b => b.voltageState),
+          amps: worst(b => b.currentState),
+          temperature: worst(b => b.temperatureState)
+        }, bank.remainingCapacity));
     }
     for (const b of this.visibleBatteries()) {
       if (banked.has(b.id)) continue;
@@ -129,7 +141,7 @@ export class WidgetBmsComponent implements OnDestroy {
         volts: b.voltageState,
         amps: b.currentState,
         temperature: b.temperatureState
-      }));
+      }, b.capacityActual ? b.capacityRemaining ?? null : null));
     }
     return items;
   });
@@ -504,7 +516,8 @@ export class WidgetBmsComponent implements OnDestroy {
 
   private toModernItem(
     id: string, name: string, isBank: boolean, soc: number | null, current: number | null, voltage: number | null,
-    power: number | null, temperature: unknown, timeRemaining: number | null, states: BatteryReadingStates
+    power: number | null, temperature: unknown, timeRemaining: number | null, states: BatteryReadingStates,
+    remainingCapacity: number | null = null
   ): ModernBatteryItem {
     const theme = this.theme();
     const ignoreZones = this.ignoreZones();
@@ -525,6 +538,7 @@ export class WidgetBmsComponent implements OnDestroy {
     const details = [
       power != null ? `${power.toFixed(0)} W` : '',
       this.formatTemperature(temperature),
+      this.formatEnergy(remainingCapacity),
     ].filter(Boolean).join(' · ');
     const pct = soc == null ? null : Math.round(soc * 100);
     return {
@@ -542,6 +556,13 @@ export class WidgetBmsComponent implements OnDestroy {
 
   private resolveBatteryTitleText(battery: Pick<BmsBatterySnapshot, 'id' | 'name'>): string {
     return battery.name || `Battery ${battery.id}`;
+  }
+
+  /** Remaining capacity in kWh (Signal K sends joules), as KIP showed it. */
+  private formatEnergy(value: number | null): string {
+    if (value == null || !Number.isFinite(value) || value <= 0) return '';
+    const kwh = this.units.convertToUnit('kWh', value);
+    return kwh == null ? '' : `${kwh.toFixed(1)} kWh`;
   }
 
   private formatTemperature(value: unknown): string {
@@ -613,9 +634,14 @@ interface ModernBatteryItem {
 }
 
 /** '5 h 12 m left' / '1 h 05 m to full' from seconds; empty when unknown. */
+/** States that are not a zone alert. */
+const NORMAL_STATES: TState[] = [States.Normal, States.Nominal];
+
 function formatHoursMinutes(seconds: number | null, charging: boolean): string {
   if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return '';
-  const h = Math.floor(seconds / 3600);
-  const m = Math.round((seconds % 3600) / 60);
+  // Round the total minutes first, so 59.98 min reads 1 h 00 m, never 0 h 60 m.
+  const total = Math.round(seconds / 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
   return `${h} h ${String(m).padStart(2, '0')} m ${charging ? 'to full' : 'left'}`;
 }

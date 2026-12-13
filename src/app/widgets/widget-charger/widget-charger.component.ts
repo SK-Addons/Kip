@@ -12,6 +12,7 @@ import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electr
 import type { ElectricalTrackedDevice, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../core/services/app-service';
 import type { ChargerSnapshot } from './widget-charger.types';
+import { chargeStageStep } from '../shared/charge-stage';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -110,7 +111,9 @@ export class WidgetChargerComponent implements OnDestroy {
     return this.visibleChargers().map(c => {
       const key = c.deviceKey ?? c.id;
       const stageText = this.resolveStageText(c);
-      const stageIndex = stageStep(stageText);
+      const stageIndex = chargeStageStep(stageText);
+      // A fault LED (overload, low battery, temperature) shows the stage chip in the alarm colour.
+      const fault = !!(c.ledsOverload || c.ledsLowBattery || c.ledsTemperature);
       const voltage = c.outputVoltage ?? c.voltage;
       // Readings take their zone colour while in a zone, as in KIP; stages use the widget colour
       // (dim when off / inverting).
@@ -121,7 +124,7 @@ export class WidgetChargerComponent implements OnDestroy {
         name: titles[key] ?? c.name ?? c.id,
         stageText,
         stageIndex,
-        stageColor: stageIndex >= 0 ? widgetColor : 'var(--kip-contrast-dim-color)',
+        stageColor: fault ? resolveZoneAwareColor(States.Alarm, widgetColor, theme, false) : stageIndex >= 0 ? widgetColor : 'var(--kip-contrast-dim-color)',
         voltageColor,
         voltageUnitColor: dimColor(voltageColor, theme),
         currentColor,
@@ -536,11 +539,16 @@ export class WidgetChargerComponent implements OnDestroy {
     return `${baseTitle} [${charger.source}]`;
   }
 
-  /** Stage / mode for the modern layouts: charging mode, else mode, else the lit stage LED. */
+  /** Stage / mode for the modern layouts: charging mode, else mode, else every lit LED, as KIP showed them. */
   private resolveStageText(charger: ChargerSnapshot): string {
-    const text = charger.chargingMode ?? charger.mode
-      ?? (charger.ledsBulk ? 'bulk' : charger.ledsAbsorption ? 'absorption' : charger.ledsFloat ? 'float' : '');
-    return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
+    const text = charger.chargingMode ?? charger.mode;
+    if (text) return text.charAt(0).toUpperCase() + text.slice(1);
+    const leds: [boolean | null | undefined, string][] = [
+      [charger.ledsAbsorption, 'Absorption'], [charger.ledsBulk, 'Bulk'], [charger.ledsFloat, 'Float'],
+      [charger.ledsInverter, 'Inverter'], [charger.ledsLowBattery, 'Low Battery'], [charger.ledsMains, 'Mains'],
+      [charger.ledsOverload, 'Overload'], [charger.ledsTemperature, 'Temperature'],
+    ];
+    return leds.filter(([on]) => on === true).map(([, label]) => label).join(' / ');
   }
 
   private formatTemperature(value: number | null | undefined): string {
@@ -599,32 +607,12 @@ export class WidgetChargerComponent implements OnDestroy {
 
 const CHARGE_STAGES = ['Bulk', 'Absorption', 'Float'];
 
-/**
- * Charging stage name (lower case) to its step on the Bulk / Absorption / Float strip.
- * 'acceptance' and 'overcharge' are the Signal K names for the absorption phase. Stages after
- * float (storage, equalize) sit past the end, so every step shows as done and the chip names
- * the stage. Anything else (off, fault, inverting, ...) has no step.
- */
-const STAGE_STEPS: Record<string, number> = {
-  bulk: 0,
-  absorption: 1,
-  acceptance: 1,
-  overcharge: 1,
-  float: 2,
-  storage: 3,
-  equalize: 3,
-};
-
-function stageStep(stageText: string): number {
-  return STAGE_STEPS[stageText.toLowerCase()] ?? -1;
-}
-
 /** View model for the rows / cards layouts. */
 interface ModernChargerItem {
   key: string;
   name: string;
   stageText: string;
-  /** Step on the strip (see STAGE_STEPS): 0-2, 3 for stages after float, -1 for off / inverting / ... */
+  /** Step on the strip (see chargeStageStep): 0-2, 3 for stages after float, -1 for off / inverting / ... */
   stageIndex: number;
   stageColor: string;
   /** Zone-aware colours of the readings (and the dim tone for the voltage unit). */

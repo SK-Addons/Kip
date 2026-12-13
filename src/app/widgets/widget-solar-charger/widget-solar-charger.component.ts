@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { chargeStageStep } from '../shared/charge-stage';
 import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { dimColor, getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
@@ -118,17 +119,20 @@ export class WidgetSolarChargerComponent implements OnDestroy {
     return this.visibleSolarUnits().map(s => {
       const key = s.deviceKey ?? s.id;
       const mode = s.chargingMode ?? s.controllerMode ?? '';
-      const modeLower = mode.toLowerCase();
       // State in the widget colour while charging (dim otherwise).
-      const charging = ['bulk', 'absorption', 'acceptance', 'overcharge', 'float', 'storage', 'equalize'].includes(modeLower);
-      const powerColor = zoneColor(s.panelPowerState, widgetColor);
-      const power = s.panelPower ?? s.rawPanelPower ?? s.power ?? s.rawBatteryPower ?? null;
+      const charging = chargeStageStep(mode) >= 0;
+      // The big reading is panel power, else battery power; it takes the zone colour of what it shows
+      // (panel current when panel power is derived from V x I, as KIP did).
+      const panelPower = s.panelPower ?? s.rawPanelPower ?? null;
+      const power = panelPower ?? s.power ?? s.rawBatteryPower ?? null;
+      const powerColor = zoneColor(panelPower != null ? s.panelPowerState ?? s.panelCurrentState : s.currentState, widgetColor);
       const today = s.yieldToday ?? null;
       const yesterday = s.yieldYesterday ?? null;
       const yieldMax = Math.max(today ?? 0, yesterday ?? 0) || 1;
       // Arc scale: the array's rated power when set, else today's peak so far.
       const rated = options[s.id]?.arrayRatedPowerW ?? null;
-      const scale = rated && rated > 0 ? rated : peaks[key]?.watts ?? 0;
+      const peak = peaks[key]?.day === new Date().toDateString() ? peaks[key].watts : 0;
+      const scale = rated && rated > 0 ? rated : peak;
       const join = (...parts: string[]) => parts.filter(Boolean).join(' · ');
       return {
         key,
