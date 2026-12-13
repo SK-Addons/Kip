@@ -423,8 +423,10 @@
   <!-- Drift on top of everything: the current arrow, then its speed -->
   <g id="layerDrift" transform="translate(0, 20)"
      [style.display]="driftEnabled() ? 'inline' : 'none'">
-    <path #setIndicator id="setArrow" class="drift-arrow"
-      style="fill:url(#rs-drift-gradient);stroke:none"
+    <!-- Outlined in the card colour (black on dark themes), tail included, so it stays apart from
+         the blue speed line under it -->
+    <path #setIndicator id="setArrow" class="drift-arrow drift-arrow-outline"
+      style="fill:url(#rs-drift-gradient)"
       d="m 663.93337,580.60403 -64.4901,-94.9673 -63.37665,95.71396 58.48691,-30.71299 0.77713,133.08346 c 0.0992,16.99331 2.52916,30.65913 5.44822,30.64209 2.91911,-0.0171 5.18926,-13.71032 5.09001,-30.70362 l -0.77782,-133.20444 z" />
     <text id="text11" class="contrast-text drift-value" x="600" y="623.55145"
       >{{ (driftFlow() | number:'1.1-1') ?? '--' }}<tspan class="drift-unit" dx="6">{{ driftUnit() }}</tspan></text>

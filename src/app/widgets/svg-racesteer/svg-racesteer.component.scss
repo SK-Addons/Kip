@@ -209,3 +209,11 @@ svg {
 .tack .c-value {
   color: var(--kip-yellow-color);
 }
+
+// Drift arrow outline: drawn under the fill (paint-order), so about 3 units show around the whole arrow.
+.drift-arrow-outline {
+  stroke: var(--kip-widget-card-background-color);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}

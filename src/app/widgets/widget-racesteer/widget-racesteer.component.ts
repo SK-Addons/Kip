@@ -80,9 +80,12 @@ export class WidgetRacesteerComponent implements OnDestroy {
   protected readonly optimalWindAngle = signal(0);
   protected readonly targetVMG = signal(0);
   protected readonly VMG = signal(0);
-  protected readonly trueWindMinHistoric = signal<number>(0);
-  protected readonly trueWindMidHistoric = signal<number>(0);
-  protected readonly trueWindMaxHistoric = signal<number>(0);
+  /** Wind sector bounds over the window; undefined (sectors hidden) until wind samples arrive. */
+  protected readonly trueWindMinHistoric = signal<number | undefined>(undefined);
+  protected readonly trueWindMidHistoric = signal<number | undefined>(undefined);
+  protected readonly trueWindMaxHistoric = signal<number | undefined>(undefined);
+  /** Wind directions are AWA + heading: no sample is kept before the heading is known. */
+  private headingReceived = false;
   protected readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetRacesteerComponent.DEFAULT_CONFIG);
   protected readonly driftEnabledValue = computed<boolean>(() => this.normalizedConfig().driftEnable ?? false);
   protected readonly waypointEnabledValue = computed<boolean>(() => this.normalizedConfig().waypointEnable ?? false);
@@ -111,14 +114,21 @@ export class WidgetRacesteerComponent implements OnDestroy {
   private historicalWindDirection: IWindDirSample[] = [];
 
   constructor() {
-    this.bind('headingPath', () => true, v => this.currentHeading.set(v ?? 0), this.normalizedConfig);
+    this.bind('headingPath', () => true, v => {
+      if (v != null) this.headingReceived = true;
+      this.currentHeading.set(v ?? 0);
+    }, this.normalizedConfig);
     this.bind('drift', cfg => !!cfg.driftEnable, v => this.driftFlow.set(v ?? 0));
     this.bind('set', cfg => !!cfg.driftEnable, v => this.driftSet.set(this.addHeading(-this.currentHeading(), v ?? 0)));
     this.bind('nextWaypointBearing', cfg => !!cfg.waypointEnable,
       v => this.waypointBearing.set(v == null ? null : Math.round(v < 0 ? 360 + v : v) % 360));
     // Apparent Wind Angle: feeds the wind sectors, its only use
-    this.bind('appWindAngle', cfg => !!cfg.windSectorEnable, (v, cfg) =>
-      this.addHistoricalWindDirection(this.addHeading(this.currentHeading(), v ?? 0), cfg.windSectorWindowSeconds ?? 5));
+    // Samples start once both the heading and the wind angle are known, so the first sector isn't
+    // stretched between a heading of 0 and the real one.
+    this.bind('appWindAngle', cfg => !!cfg.windSectorEnable, (v, cfg) => {
+      if (v == null || !this.headingReceived) return;
+      this.addHistoricalWindDirection(this.addHeading(this.currentHeading(), v), cfg.windSectorWindowSeconds ?? 5);
+    });
     this.bind('tackTrue', () => true, v => this.tackTrue.set(v == null ? 0 : Math.round(v)));
     this.bind('polarSpeedRatio', () => true, v => this.polarSpeedRatio.set(v ?? 0));
     // Boat speed (top-right readout)
@@ -181,11 +191,6 @@ export class WidgetRacesteerComponent implements OnDestroy {
 
   private addHistoricalWindDirection(windDirection: number, windowSeconds: number) {
     this.historicalWindDirection.push({ timestamp: Date.now(), windDirection });
-    // reduce
-    const arc = this.arcForAngles(this.historicalWindDirection.map(d => d.windDirection));
-    this.trueWindMinHistoric.set(arc.min);
-    this.trueWindMaxHistoric.set(arc.max);
-    this.trueWindMidHistoric.set(arc.mid);
     this.historicalCleanup(windowSeconds);
   }
 
@@ -206,9 +211,20 @@ export class WidgetRacesteerComponent implements OnDestroy {
     return result;
   }
 
+  /** Drops samples older than the window and updates the sector; no samples hides it. */
   private historicalCleanup(windowSeconds: number) {
     const n = Date.now() - (windowSeconds * 1000);
     this.historicalWindDirection = this.historicalWindDirection.filter(d => d.timestamp >= n);
+    if (!this.historicalWindDirection.length) {
+      this.trueWindMinHistoric.set(undefined);
+      this.trueWindMidHistoric.set(undefined);
+      this.trueWindMaxHistoric.set(undefined);
+      return;
+    }
+    const arc = this.arcForAngles(this.historicalWindDirection.map(d => d.windDirection));
+    this.trueWindMinHistoric.set(arc.min);
+    this.trueWindMaxHistoric.set(arc.max);
+    this.trueWindMidHistoric.set(arc.mid);
   }
 
   private addHeading(h1: number, h2: number) {
