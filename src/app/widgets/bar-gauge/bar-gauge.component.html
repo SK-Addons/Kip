@@ -1,0 +1,50 @@
+<div #tile class="tile" [class.vertical]="isVertical()" [style.--reading-chars]="readingChars()" [style.--zone-size]="zoneSize()"
+  role="meter" [attr.aria-valuemin]="min()" [attr.aria-valuemax]="max()" [attr.aria-valuenow]="value()"
+  [attr.aria-valuetext]="valueText() + ' ' + unit()">
+  <div class="info">
+    <div class="reading">
+      <span class="value" [style.color]="color()">{{ valueText() }}</span>
+      @if (unit()) {
+        <span class="unit">{{ unit() }}</span>
+      }
+    </div>
+  </div>
+
+  <div class="scale" [class.with-ticks]="ticks().length > 0">
+    <div class="rail">
+      <div class="track">
+        @if (!showNeedle()) {
+          <!-- Position set by the tween -->
+          <div #fill class="fill" [style.background]="color()"></div>
+        }
+      </div>
+      @if (showNeedle()) {
+        <!-- Position set by the tween -->
+        <div #markerLayer class="marker-layer">
+          <div class="marker" [style.background]="color()"></div>
+        </div>
+      }
+    </div>
+    @if (zones().length) {
+      <div class="zones">
+        @for (z of zones(); track $index) {
+          <span class="zone" [style.--start]="z.start + '%'" [style.--size]="z.size + '%'" [style.background]="z.color"></span>
+        }
+      </div>
+    }
+    @if (marks().length) {
+      <div class="marks">
+        @for (m of marks(); track $index) {
+          <span class="mark" [class.minor]="m.minor" [style.--pos]="m.pos + '%'"></span>
+        }
+      </div>
+    }
+    @if (ticks().length) {
+      <div class="ticks">
+        @for (t of ticks(); track $index) {
+          <span class="tick" [style.--pos]="t.pos + '%'">{{ t.text }}</span>
+        }
+      </div>
+    }
+  </div>
+</div>

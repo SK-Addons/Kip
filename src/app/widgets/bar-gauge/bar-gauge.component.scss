@@ -1,0 +1,252 @@
+// Text and bar sizes scale with the tile via container query units.
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+}
+
+.tile {
+  --pad-x: clamp(8px, 7cqmin, 22px);
+  --pad-y: clamp(6px, 5.5cqmin, 18px);
+  --gap: clamp(4px, 3cqmin, 12px);
+  --track: clamp(8px, 9cqh, 22px);
+  --tick-size: clamp(10px, 6.5cqmin, 15px);
+  // Major tick mark length; minor marks are half as long (same ratio as the SVG dial gauge).
+  --mark-len: calc(0.6 * var(--tick-size));
+  // Height of the bar block: track, zone strip, tick marks and tick labels, with their 4px gaps.
+  --scale-h: calc(var(--track) + 4px + var(--zone-size) + 4px + var(--mark-len) + 4px + 1.3 * var(--tick-size));
+  // The number gets the height left once the padding and bar are taken out.
+  // Roboto digits are 0.71em; with line-height 0.82 they fill the line box.
+  --value-height: calc((100cqh - 2 * var(--pad-y) - var(--scale-h) - 4px) / 0.82);
+  // Width the reading may use; the vertical bar takes some of it.
+  --value-width: calc(100cqw - 2 * var(--pad-x));
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: var(--pad-y) var(--pad-x);
+  overflow: hidden;
+}
+
+.info {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.reading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.12em;
+  margin-block: auto;
+  white-space: nowrap;
+  // Fit to whichever runs out first: the free height, or the width for the reading's width in
+  // digits (a Roboto tabular digit is 0.56em, so 1.7 / digits keeps a little to spare).
+  font-size: max(12px, min(var(--value-height), calc(var(--value-width) * 1.7 / var(--reading-chars))));
+  line-height: 0.82;
+  margin-top: 4px;
+}
+
+.value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  color: var(--kip-contrast-dim-color);
+  font-size: 0.36em;
+  font-weight: 500;
+}
+
+// ---- Bar --------------------------------------------------------------
+
+.scale {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rail {
+  position: relative;
+}
+
+.track {
+  position: relative;
+  height: var(--track);
+  border-radius: var(--mat-sys-corner-full);
+  background: var(--mat-sys-background);
+  overflow: hidden;
+}
+
+// Full-length fill slid along the track by the tween; starts empty.
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform: translateX(-100%);
+}
+
+// Marker mode: a layer the size of the rail, slid by the tween; the marker sits on its start edge.
+.marker-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.marker {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  left: 0;
+  width: 5px;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--kip-widget-card-background-color);
+}
+
+.zones {
+  position: relative;
+  height: var(--zone-size);
+}
+
+.zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--start);
+  width: var(--size);
+  border-radius: 2px;
+}
+
+// Tick marks in the dim contrast colour, major 2px and minor 1px wide (the dial's 3 / 1.5 ratio).
+.marks {
+  position: relative;
+  height: var(--mark-len);
+}
+
+.mark {
+  position: absolute;
+  top: 0;
+  left: var(--pos);
+  width: 2px;
+  height: 100%;
+  transform: translateX(-50%);
+  background: var(--kip-contrast-dim-color);
+
+  &.minor {
+    width: 1px;
+    height: 50%;
+  }
+}
+
+.ticks {
+  position: relative;
+  height: 1.3em;
+  font-size: var(--tick-size);
+  color: var(--kip-contrast-dim-color);
+  font-variant-numeric: tabular-nums;
+}
+
+// translate(-pos) left-aligns the first label, right-aligns the last and centres the rest.
+.tick {
+  position: absolute;
+  top: 0;
+  left: var(--pos);
+  transform: translateX(calc(var(--pos) * -1));
+  white-space: nowrap;
+}
+
+// ---- Vertical ---------------------------------------------------------
+
+.tile.vertical {
+  --track: clamp(8px, 10cqw, 26px);
+  // The bar is beside the reading here: the full height is free, the width loses the bar block
+  // (track, zone strip and tick labels about 2.2 tick-widths, with their gaps).
+  --value-height: calc((100cqh - 2 * var(--pad-y) - 4px) / 0.82);
+  --value-width: calc(100cqw - 2 * var(--pad-x) - var(--gap) - var(--track) - var(--zone-size) - var(--mark-len) - 18px - 2.2 * var(--tick-size));
+  flex-direction: row;
+
+  .scale {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    height: 100%;
+    gap: 6px;
+  }
+
+  // DOM order is rail, zones, marks, ticks; row-reverse puts ticks left, then marks, zones and the rail on the right.
+  .rail,
+  .track {
+    height: 100%;
+    width: var(--track);
+  }
+
+  .fill {
+    transform: translateY(100%);
+  }
+
+  .marker {
+    top: auto;
+    bottom: 0;
+    left: -5px;
+    right: -5px;
+    width: auto;
+    height: 5px;
+    transform: translateY(50%);
+  }
+
+  .zones {
+    height: 100%;
+    width: var(--zone-size);
+  }
+
+  .zone {
+    top: auto;
+    left: 0;
+    right: 0;
+    width: auto;
+    bottom: var(--start);
+    height: var(--size);
+  }
+
+  .marks {
+    height: 100%;
+    width: var(--mark-len);
+  }
+
+  // Marks start at the zone side, like the horizontal ones start under the zones.
+  .mark {
+    top: auto;
+    left: auto;
+    right: 0;
+    bottom: var(--pos);
+    width: 100%;
+    height: 2px;
+    transform: translateY(50%);
+
+    &.minor {
+      width: 50%;
+      height: 1px;
+    }
+  }
+
+  .ticks {
+    height: 100%;
+    width: auto;
+    min-width: 2.2em;
+    text-align: right;
+  }
+
+  // Bottom-anchored: translate(+pos) bottom-aligns 0, top-aligns 100 and centres the rest.
+  .tick {
+    top: auto;
+    left: auto;
+    right: 0;
+    bottom: var(--pos);
+    transform: translateY(var(--pos));
+  }
+}

@@ -90,6 +90,8 @@ export function resolveZoneAwareColor(state: TState | null | undefined, defaultC
       return theme.zoneWarn;
     case States.Alert:
       return theme.zoneAlert;
+    case States.Emergency:
+      return theme.zoneEmergency;
     default:
       return defaultColor;
   }

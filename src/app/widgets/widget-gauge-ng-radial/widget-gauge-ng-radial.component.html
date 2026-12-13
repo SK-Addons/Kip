@@ -1,10 +1,26 @@
 @if (shouldRenderGauge()) {
-  <radial-gauge
-    #radialGauge
-    kipResizeObserver
-    [options]="gaugeOptions"
-    [value]="displayValue()"
-    [attr.value-text]="textValue()"
-    (resizeChange)="onResized($event)"
-  ></radial-gauge>
+  <svg-dial-gauge
+    [label]="displayName()"
+    [valueText]="valueText()"
+    [unit]="unitLabel()"
+    [value]="value() ?? scale().min"
+    [min]="scale().min"
+    [max]="scale().max"
+    [majorTicks]="scale().majorTicks"
+    [minorTicks]="scale().minorTicks ?? []"
+    [labelTicks]="scale().labelTicks ?? []"
+    [highlights]="highlights()"
+    [zoneWidth]="normalizedConfig().gauge?.highlightsWidth ?? 5"
+    [color]="barColor()"
+    [scaleColor]="scaleColor()"
+    [valueColor]="valueColor()"
+    [mode]="isCapacity() ? 'capacity' : 'measuring'"
+    [barStart]="normalizedConfig().gauge?.barStartPosition ?? 'left'"
+    [scaleStart]="normalizedConfig().gauge?.scaleStart ?? 180"
+    [showTicks]="normalizedConfig().gauge?.enableTicks ?? true"
+    [showBar]="normalizedConfig().gauge?.enableProgressbar ?? true"
+    [showNeedle]="normalizedConfig().gauge?.enableNeedle ?? false"
+    [needleStyle]="normalizedConfig().gauge?.needleStyle ?? 'floating'"
+    [animationMs]="animationMs()"
+  />
 }

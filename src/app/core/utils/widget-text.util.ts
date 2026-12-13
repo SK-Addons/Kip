@@ -1,0 +1,65 @@
+/**
+ * Fits a text into a width on an SVG drawing: the font shrinks until the text fits,
+ * down to `minSize`, then the text is cut with an ellipsis. Sizes and widths are in
+ * the drawing's user units (viewBox), so the result doesn't depend on the widget size
+ * and only needs refitting when the text changes.
+ *
+ * The element's text content is set here; don't also bind it in the template.
+ *
+ * @param el Text element to fill.
+ * @param text Full text.
+ * @param maxWidth Width available, in user units.
+ * @param maxSize Font size used when the text fits.
+ * @param minSize Smallest font size before the text is cut.
+ */
+export function fitSvgText(el: SVGTextElement, text: string, maxWidth: number, maxSize: number, minSize: number): void {
+  el.textContent = text;
+  el.style.fontSize = `${maxSize}px`;
+  if (typeof el.getComputedTextLength !== 'function') return;
+
+  const width = el.getComputedTextLength();
+  if (width <= maxWidth) return;
+
+  const size = Math.max(minSize, Math.floor(maxSize * maxWidth / width));
+  el.style.fontSize = `${size}px`;
+  if (el.getComputedTextLength() <= maxWidth) return;
+
+  // Still too wide at the smallest size: keep as many characters as fit, then '…'.
+  let keep = text.length - 1;
+  while (keep > 0) {
+    el.textContent = text.slice(0, keep).trimEnd() + '…';
+    if (el.getComputedTextLength() <= maxWidth) return;
+    keep--;
+  }
+  el.textContent = '…';
+}
+
+/**
+ * Lays out an SVG value with its unit: the digits stay centred on `centerX` and shrink to fit
+ * `maxWidth` with the unit, which follows them on the right.
+ *
+ * With tabular digits, a new value with the same digit pattern ('12.3' -> '45.6') has the same
+ * width, so only its text changes and nothing is measured: most updates cost no layout.
+ * Set the value and unit element texts here or in the template, not both: the value is set here.
+ */
+export class SvgValueLayout {
+  private lastKey = '';
+
+  constructor(private readonly opts: { centerX: number; maxWidth: number; minSize: number; gap: number }) {}
+
+  public place(valueEl: SVGTextElement, unitEl: SVGTextElement, text: string, unit: string, size: number): void {
+    const key = `${text.replace(/\d/g, '0')}|${unit}|${size}`;
+    if (key === this.lastKey) {
+      valueEl.textContent = text;
+      return;
+    }
+    const { centerX, maxWidth, minSize, gap } = this.opts;
+    const measurable = typeof unitEl.getComputedTextLength === 'function';
+    const unitWidth = measurable && unit ? unitEl.getComputedTextLength() + gap : 0;
+    fitSvgText(valueEl, text, maxWidth - unitWidth, size, minSize);
+    const width = measurable ? valueEl.getComputedTextLength() : 0;
+    unitEl.setAttribute('x', (centerX + width / 2 + gap).toFixed(2));
+    // Remeasure next time if the value was cut or not measured (hidden widget, fonts loading).
+    this.lastKey = width > 0 && valueEl.textContent === text ? key : '';
+  }
+}

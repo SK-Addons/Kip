@@ -242,6 +242,8 @@ export interface IWidgetSvcConfig {
     enableProgressbar?: boolean;
     /** Optional. Should gauge show a needle indicator */
     enableNeedle?: boolean;
+    /** Optional. Used by ngRadial to pick the needle indicator style */
+    needleStyle?: 'cursor' | 'floating' | 'pointer';
     /** Optional. Units formatting rule name */
     unitLabelFormat?: string;
     /** Optional. Used ny ngGauge when in compass mode */

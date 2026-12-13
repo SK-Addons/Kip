@@ -1,11 +1,15 @@
 @if (shouldRenderGauge()) {
-  <radial-gauge
-    #compassGauge
-    kipResizeObserver
-    (resizeChange)="onResized($event)"
-    [options]="gaugeOptions"
-    [value]="displayValue()"
-    [attr.value-text]="textValue()"
-    [attr.color-stroke-ticks]="colorStrokeTicks"
-  ></radial-gauge>
+  <svg-compass-dial
+    [label]="displayName()"
+    [value]="value() ?? 0"
+    [valueText]="valueText()"
+    [unit]="unit()"
+    [mode]="mode()"
+    [useNumbers]="cfg().gauge?.compassUseNumbers ?? false"
+    [showValue]="cfg().gauge?.showValueBox ?? false"
+    [color]="needleColor()"
+    [scaleColor]="scaleColor()"
+    [valueColor]="valueColor()"
+    [animationMs]="animationMs()"
+  />
 }

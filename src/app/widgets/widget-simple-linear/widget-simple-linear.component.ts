@@ -1,20 +1,27 @@
+/**
+ * Compact Linear: a large value over a thin horizontal bar, drawn with the bar gauge
+ * (no ticks, no needle). Zones under the bar; bar and value take the zone colour.
+ */
 import { Component, effect, signal, inject, input, untracked, computed } from '@angular/core';
-import { SvgSimpleLinearGaugeComponent } from '../svg-simple-linear-gauge/svg-simple-linear-gauge.component';
 import type { IDataHighlight, IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { WidgetMetadataDirective } from '../../core/directives/widget-metadata.directive';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { getHighlights } from '../../core/utils/zones-highlight.utils';
+import { formatFixed } from '../../core/utils/number-format.util';
 import { UnitsService } from '../../core/services/units.service';
-import { States } from '../../core/interfaces/signalk-interfaces';
+import { States, TState } from '../../core/interfaces/signalk-interfaces';
+import { BarGaugeComponent } from '../bar-gauge/bar-gauge.component';
+import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 
 @Component({
   selector: 'widget-simple-linear',
   templateUrl: './widget-simple-linear.component.html',
   styleUrls: ['./widget-simple-linear.component.scss'],
-  imports: [ SvgSimpleLinearGaugeComponent ]
+  imports: [BarGaugeComponent, WidgetTitleComponent]
 })
 export class WidgetSimpleLinearComponent {
   public id = input.required<string>();
@@ -48,29 +55,40 @@ export class WidgetSimpleLinearComponent {
   };
 
   // Inject directives/services
-  protected readonly runtime = inject(WidgetRuntimeDirective); // expose in template if needed later
+  protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetStreamsDirective);
   private readonly metadata = inject(WidgetMetadataDirective, { optional: true }); // Only used when ignoreZones=false
   private readonly unitsService = inject(UnitsService);
 
-  // Signals (presentation state)
-  protected readonly unitsLabel = signal<string>('');
-  protected readonly dataLabelValue = signal<string>('0');
-  protected readonly dataValue = signal<number>(0);
-  protected readonly barColor = signal<string>('');
-  protected readonly barColorGradient = signal<string>('');
-  protected readonly barColorBackground = signal<string>('');
+  /** Clamped value; undefined until the first datapoint arrives, null when the path has no value. */
+  protected readonly value = signal<number | null | undefined>(undefined);
+  protected readonly shouldRenderGauge = computed(() => this.value() !== undefined);
+  private readonly currentState = signal<string>(States.Normal);
+
   protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetSimpleLinearComponent.DEFAULT_CONFIG);
-  protected readonly displayNameSafe = computed(() => this.cfg().displayName ?? 'Gauge Label');
-  protected readonly gaugeMaxValue = computed(() => this.cfg().displayScale?.upper ?? 15);
-  protected readonly gaugeMinValue = computed(() => this.cfg().displayScale?.lower ?? 0);
+  protected readonly displayName = computed(() => this.cfg().displayName ?? 'Gauge Label');
+  protected readonly min = computed(() => this.cfg().displayScale?.lower ?? 0);
+  protected readonly max = computed(() => this.cfg().displayScale?.upper ?? 15);
   private readonly gaugePathConfig = computed<IWidgetPath | undefined>(() => {
     const paths = this.cfg().paths as Record<string, IWidgetPath> | undefined;
     return paths?.gaugePath;
   });
 
+  /** Unit symbol, or its first letter with 'First Letter Only' ('°C' -> 'C'; '%' stays '%'). */
+  protected readonly unit = computed(() => {
+    const symbol = this.unitsService.getSymbol(this.gaugePathConfig()?.convertUnitTo);
+    if (this.cfg().gauge?.unitLabelFormat !== 'abr') return symbol;
+    return symbol.match(/\p{L}/u)?.[0] ?? symbol;
+  });
+
+  protected readonly valueText = computed(() => {
+    const v = this.value();
+    const cfg = this.cfg();
+    return v == null ? '--' : formatFixed(v, cfg.numInt ?? 1, cfg.numDecimal ?? 2);
+  });
+
   // Computed signal for highlights (zones)
-  protected highlights = computed<IDataHighlight[]>(() => {
+  protected readonly highlights = computed<IDataHighlight[]>(() => {
     const cfg = this.cfg();
     const theme = this.theme();
     const gaugePath = this.gaugePathConfig();
@@ -78,82 +96,38 @@ export class WidgetSimpleLinearComponent {
     if (cfg.ignoreZones || !this.metadata) return [];
     const zones = this.metadata.zones();
     if (!zones?.length) return [];
-
-    const unit = gaugePath?.convertUnitTo ?? '';
-    const min = cfg.displayScale?.lower ?? 0;
-    const max = cfg.displayScale?.upper ?? 15;
-    return getHighlights(zones, theme, unit, this.unitsService, min, max);
+    return getHighlights(zones, theme, gaugePath?.convertUnitTo ?? '', this.unitsService, this.min(), this.max());
   });
-  private lastState: States | null = null; // simple cache to avoid redundant color sets
+
+  /** Bar and value: the widget colour, or the zone colour for the state Signal K sends. */
+  protected readonly barColor = computed(() => {
+    const theme = this.theme();
+    if (!theme) return '';
+    const cfg = this.cfg();
+    return resolveZoneAwareColor(this.currentState() as TState, getColors(cfg.color ?? 'contrast', theme).color, theme, !!cfg.ignoreZones);
+  });
+
+  protected readonly labelColor = computed(() => {
+    const theme = this.theme();
+    return theme ? getColors('contrast', theme).dim : '';
+  });
+
+  protected readonly animationMs = computed(() => gaugeTweenMs(this.gaugePathConfig()?.sampleTime));
 
   constructor() {
     // Data stream registration
     effect(() => {
-      const cfg = this.cfg();
       const gaugePath = this.gaugePathConfig();
+      const lower = this.min();
+      const upper = this.max();
       if (!gaugePath?.path) return;
-      untracked(() => {
-        this.streams.observe('gaugePath', pkt => {
-          const theme = this.theme();
-          if (!theme) return;
-          const raw = pkt?.data?.value as number | null;
-            // Clamp & label formatting
-          if (raw == null) {
-            this.dataValue.set(cfg.displayScale?.lower ?? 0);
-            this.dataLabelValue.set('--');
-          } else {
-            const clamped = Math.min(Math.max(raw, cfg.displayScale?.lower ?? 0), cfg.displayScale?.upper ?? 15);
-            this.dataValue.set(clamped);
-            this.dataLabelValue.set(clamped.toFixed(cfg.numDecimal ?? 2));
-          }
-
-          if (!cfg.ignoreZones) {
-            const s = pkt?.state as States | undefined;
-            if (s && s !== this.lastState) {
-              this.lastState = s;
-              switch (s) {
-                case States.Alarm: this.barColor.set(theme.zoneAlarm); break;
-                case States.Warn: this.barColor.set(theme.zoneWarn); break;
-                case States.Alert: this.barColor.set(theme.zoneAlert); break;
-                case States.Nominal: this.barColor.set(theme.zoneNominal); break;
-                default: this.barColor.set(getColors(cfg.color ?? 'contrast', theme).color); break;
-              }
-            }
-          }
-        });
-
-        // Unit label (abr|full)
-        const unit = gaugePath.convertUnitTo ?? '';
-        this.unitsLabel.set(cfg.gauge?.unitLabelFormat === 'abr' ? unit.substring(0,1) : unit);
-      });
-    });
-
-    // Theme + base colors + unit label
-    effect(() => {
-      const cfg = this.cfg();
-      const theme = this.theme();
-      if (!theme) return;
-      untracked(() => {
-        this.barColorBackground.set(theme.background);
-        const palette = getColors(cfg.color ?? 'contrast', theme);
-        // Set baseline colors (and recompute any zone-derived color on theme changes)
-        if (cfg.ignoreZones) {
-          this.barColor.set(palette.color);
-        } else if (this.lastState) {
-          switch (this.lastState) {
-            case States.Alarm: this.barColor.set(theme.zoneAlarm); break;
-            case States.Warn: this.barColor.set(theme.zoneWarn); break;
-            case States.Alert: this.barColor.set(theme.zoneAlert); break;
-            case States.Nominal: this.barColor.set(theme.zoneNominal); break;
-            default: this.barColor.set(palette.color); break;
-          }
-        } else {
-          // no state yet
-          this.barColor.set(palette.color);
+      untracked(() => this.streams.observe('gaugePath', pkt => {
+        const raw = (pkt?.data?.value as number) ?? null;
+        this.value.set(raw == null ? null : Math.min(Math.max(raw, lower), upper));
+        if (pkt.state !== this.currentState()) {
+          this.currentState.set(pkt.state);
         }
-        // Gradient: choose a dimmer role when available; fallback to same color
-        this.barColorGradient.set(palette.dimmer || palette.dim || palette.color);
-      });
+      }));
     });
 
     // Zones metadata observation (only when needed)

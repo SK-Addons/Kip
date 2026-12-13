@@ -3,7 +3,7 @@ import { Type } from '@angular/core';
 import { PluginConfigClientService } from './plugin-config-client.service';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 // Widget view components are NOT imported statically. They are loaded on demand through the lazy
-// loader map below so each widget's code (and its heavy vendor deps: chart.js, d3, canvas-gauges,
+// loader map below so each widget's code (and its heavy vendor deps: chart.js, d3,
 // etc.) ships in its own chunk and is only downloaded when that widget type is actually placed on a
 // dashboard. See `_componentTypeMap` and `getComponentType()`.
 
