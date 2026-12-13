@@ -215,21 +215,22 @@ export class WidgetWindComponent implements OnDestroy {
   protected courseOverGroundAngle = signal(0);
   protected appWindAngle = signal(0);
   protected appWindSpeed = signal(0);
-  protected appWindSpeedUnit = signal('');
   protected trueWindAngle = signal(0);
   protected trueWindSpeed = signal(0);
-  protected trueWindSpeedUnit = signal('');
   protected driftFlow = signal(0);
   protected driftSet = signal(0);
   protected waypointAngle = signal(0);
-  protected driftUnit = signal('');
   protected depth = signal(0);
-  protected depthUnit = signal('');
   protected speed = signal(0);
-  protected speedUnit = signal('');
+  /** Short unit symbols of the paths, e.g. 'kn'. */
+  private readonly paths = computed(() => this.cfg().paths as IPathArray | undefined);
+  protected readonly appWindSpeedUnit = computed(() => this.symbol('appWindSpeed'));
+  protected readonly trueWindSpeedUnit = computed(() => this.symbol('trueWindSpeed'));
+  protected readonly driftUnit = computed(() => this.symbol('drift'));
+  protected readonly depthUnit = computed(() => this.symbol('depthPath'));
+  protected readonly speedUnit = computed(() => this.symbol('speedPath'));
   /** 'SOG' when the speed path is speed over ground, else 'STW'. */
-  protected speedLabel = signal('STW');
-  protected historicalWindDirection: { timestamp: number; windDirection: number; }[] = [];
+  protected readonly speedLabel = computed(() => /speedOverGround/i.test(this.paths()?.['speedPath']?.path ?? '') ? 'SOG' : 'STW');
   protected trueWindMinHistoric = signal<number | undefined>(undefined);
   protected trueWindMidHistoric = signal<number | undefined>(undefined);
   protected trueWindMaxHistoric = signal<number | undefined>(undefined);
@@ -243,38 +244,14 @@ export class WidgetWindComponent implements OnDestroy {
   private lastUnwrapped: number | null = null;
   private lastSector: { min?: number; mid?: number; max?: number } = {};
 
-  /** Path keys and the flag that shows each element. */
-  private readonly pathFlags: [string, WritableSignal<boolean>][] = [
-    ['headingPath', this.hasHeading], ['courseOverGround', this.hasCOG], ['appWindAngle', this.hasAWA],
-    ['appWindSpeed', this.hasAWS], ['trueWindAngle', this.hasTWA], ['trueWindSpeed', this.hasTWS], ['set', this.hasSet],
-    ['drift', this.hasDrift], ['nextWaypointBearing', this.hasWPT], ['depthPath', this.hasDepth], ['speedPath', this.hasSpeed],
-  ];
-  private readonly pathSignatures = new Map<string, string>();
-
   private readonly DEG_EPSILON = 1;      // degrees
   private readonly SPEED_EPSILON = 0.1;  // knots
 
   constructor() {
     // Stable stream callbacks registered via effect; directive handles diffing
     effect(() => {
-      const cfg = this.cfg();
-      const paths = cfg.paths as IPathArray | undefined;
+      this.cfg();
       untracked(() => {
-        const symbol = (key: string) => this.unitsService.getSymbol(paths?.[key]?.convertUnitTo);
-        this.appWindSpeedUnit.set(symbol('appWindSpeed'));
-        this.trueWindSpeedUnit.set(symbol('trueWindSpeed'));
-        this.driftUnit.set(symbol('drift'));
-        this.depthUnit.set(symbol('depthPath'));
-        this.speedUnit.set(symbol('speedPath'));
-        this.speedLabel.set(/speedOverGround/i.test(paths?.['speedPath']?.path ?? '') ? 'SOG' : 'STW');
-        // Hide an element only when its path or source changed: unchanged streams keep their
-        // subscription and send nothing new, so their last value must stay shown.
-        for (const [key, flag] of this.pathFlags) {
-          const pathCfg = paths?.[key];
-          const signature = `${pathCfg?.path ?? ''}|${pathCfg?.source ?? ''}|${pathCfg?.convertUnitTo ?? ''}`;
-          if (this.pathSignatures.get(key) !== signature) flag.set(false);
-          this.pathSignatures.set(key, signature);
-        }
         this.registerStreams();
         this.stopWindSectors();
         this.startWindSectors();
@@ -282,63 +259,65 @@ export class WidgetWindComponent implements OnDestroy {
     });
   }
 
+  private symbol(key: string): string {
+    return this.unitsService.getSymbol(this.paths()?.[key]?.convertUnitTo);
+  }
+
   // Stable callbacks -------------------------------------------------
   private onHeadingUpdate = (u: IPathUpdate) => {
     if (this.noData(u, this.hasHeading)) return;
-    const next = normalizeAngle(this.getPathValueOrZero(u));
+    const next = normalizeAngle(u.data.value);
     if (!this.hasHeading() || this.angleDelta(this.currentHeading(), next) >= this.DEG_EPSILON) {
       this.currentHeading.set(next); this.hasHeading.set(true);
     }
   };
   private onCOGUpdate = (u: IPathUpdate) => {
     if (this.noData(u, this.hasCOG)) return;
-    const next = normalizeAngle(this.getPathValueOrZero(u));
+    const next = normalizeAngle(u.data.value);
     if (!this.hasCOG() || this.angleDelta(this.courseOverGroundAngle(), next) >= this.DEG_EPSILON) {
       this.courseOverGroundAngle.set(next); this.hasCOG.set(true);
     }
   };
   private onDriftUpdate = (u: IPathUpdate) => {
     if (this.noData(u, this.hasDrift)) return;
-    const next = this.getPathValueOrZero(u);
+    const next = u.data.value;
     if (!this.hasDrift() || Math.abs(this.driftFlow() - next) >= this.SPEED_EPSILON) {
       this.driftFlow.set(next); this.hasDrift.set(true);
     }
   };
   private onSetUpdate = (u: IPathUpdate) => {
     if (this.noData(u, this.hasSet)) return;
-    const next = normalizeAngle(this.getPathValueOrZero(u));
+    const next = normalizeAngle(u.data.value);
     if (!this.hasSet() || this.angleDelta(this.driftSet(), next) >= this.DEG_EPSILON) {
       this.driftSet.set(next); this.hasSet.set(true);
     }
   };
   private onWaypointUpdate = (u: IPathUpdate) => {
     if (this.noData(u, this.hasWPT)) return;
-    const raw = u.data.value;
-    const next = normalizeAngle(raw);
+    const next = normalizeAngle(u.data.value);
     if (!this.hasWPT() || this.angleDelta(this.waypointAngle(), next) >= this.DEG_EPSILON) {
       this.waypointAngle.set(next); this.hasWPT.set(true);
     }
   };
   private onAppWindAngle = (u: IPathUpdate) => {
     if (this.noData(u, this.hasAWA)) return;
-    const raw = this.getPathValueOrZero(u);
-    const next = normalizeAngle(raw);
+    const next = normalizeAngle(u.data.value);
     if (!this.hasAWA() || this.angleDelta(this.appWindAngle(), next) >= this.DEG_EPSILON) {
       this.appWindAngle.set(next); this.hasAWA.set(true);
       const cfg = this.runtime.options();
-      if (cfg?.windSectorEnable) this.addHistoricalWindDirection(normalizeAngle(raw));
+      if (cfg?.windSectorEnable) this.addHistoricalWindDirection(next);
     }
   };
   private onAppWindSpeed = (u: IPathUpdate) => {
     if (this.noData(u, this.hasAWS)) return;
-    const next = this.getPathValueOrZero(u);
+    const next = u.data.value;
     if (!this.hasAWS() || Math.abs(this.appWindSpeed() - next) >= this.SPEED_EPSILON) {
       this.appWindSpeed.set(next); this.hasAWS.set(true);
     }
   };
   private onTrueWindSpeed = (u: IPathUpdate) => {
     if (this.noData(u, this.hasTWS)) return;
-    const next = this.getPathValueOrZero(u);
+    const next = u.data.value;
     if (!this.hasTWS() || Math.abs(this.trueWindSpeed() - next) >= this.SPEED_EPSILON) {
       this.trueWindSpeed.set(next); this.hasTWS.set(true);
     }
@@ -347,7 +326,7 @@ export class WidgetWindComponent implements OnDestroy {
     if (this.noData(u, this.hasTWA)) return;
     const cfg = this.cfg();
     const path = ((cfg.paths as IPathArray | undefined)?.['trueWindAngle']?.path) || '';
-    const base = computeTrueWindBaseAngle(path, this.getPathValueOrZero(u), this.currentHeading(), !!cfg?.compassModeEnabled);
+    const base = computeTrueWindBaseAngle(path, u.data.value, this.currentHeading(), !!cfg?.compassModeEnabled);
     const next = normalizeAngle(base);
     if (!this.hasTWA() || this.angleDelta(this.trueWindAngle(), next) >= this.DEG_EPSILON) {
       this.trueWindAngle.set(next); this.hasTWA.set(true);
@@ -356,11 +335,17 @@ export class WidgetWindComponent implements OnDestroy {
 
   private onDepth = (u: IPathUpdate) => {
     if (this.noData(u, this.hasDepth)) return;
-    this.depth.set(u.data.value as number); this.hasDepth.set(true);
+    const next = u.data.value as number;
+    if (!this.hasDepth() || Math.abs(this.depth() - next) >= this.SPEED_EPSILON) {
+      this.depth.set(next); this.hasDepth.set(true);
+    }
   };
   private onSpeed = (u: IPathUpdate) => {
     if (this.noData(u, this.hasSpeed)) return;
-    this.speed.set(u.data.value as number); this.hasSpeed.set(true);
+    const next = u.data.value as number;
+    if (!this.hasSpeed() || Math.abs(this.speed() - next) >= this.SPEED_EPSILON) {
+      this.speed.set(next); this.hasSpeed.set(true);
+    }
   };
 
   private registerStreams() {
@@ -395,7 +380,6 @@ export class WidgetWindComponent implements OnDestroy {
       this.trueWindMinHistoric.set(undefined);
       this.trueWindMidHistoric.set(undefined);
       this.trueWindMaxHistoric.set(undefined);
-      this.lastSector = {};
       return;
     }
 
@@ -460,10 +444,6 @@ export class WidgetWindComponent implements OnDestroy {
     }
   }
 
-  private getPathValueOrZero(update: IPathUpdate): number {
-    return update.data.value == null ? 0 : update.data.value;
-  }
-
   /** A null value means the source stopped publishing: hide that element until data returns. */
   private noData(update: IPathUpdate, available: WritableSignal<boolean>): boolean {
     if (update.data.value != null) return false;
@@ -493,12 +473,6 @@ export class WidgetWindComponent implements OnDestroy {
 
 }
 
-function addHeadingDeg(h1: number, h2: number): number {
-  let h3 = (h1 + h2) % 360;
-  if (h3 < 0) h3 += 360;
-  return h3;
-}
-
 /**
  * Resolves the base angle to display for the configured true-wind path.
  *
@@ -510,5 +484,5 @@ function addHeadingDeg(h1: number, h2: number): number {
  */
 export function computeTrueWindBaseAngle(path: string, value: number, heading: number, compassModeEnabled: boolean): number {
   const isBoatRelativeTrueWind = path.includes('angleTrueWater') || path.includes('angleTrueGround');
-  return isBoatRelativeTrueWind && compassModeEnabled ? addHeadingDeg(heading, value) : value;
+  return isBoatRelativeTrueWind && compassModeEnabled ? normalizeAngle(heading + value) : value;
 }

@@ -1,24 +1,21 @@
 import { Component, ElementRef, input, viewChild, signal, effect, untracked, OnDestroy, afterRenderEffect, computed, inject } from '@angular/core';
-import { textWidthEm } from '../../core/utils/widget-text.util';
-import { angleTurn, interpolateAngle, normalizeAngle, stopTween, tweenValue } from '../../core/utils/widget-tween.util';
-import { ringArc } from '../shared/dial-geometry';
+import { SvgValueLayout } from '../../core/utils/widget-text.util';
+import { angleTurn, interpolateAngle, normalizeAngle, stopTween, tweenTo, tweenValue } from '../../core/utils/widget-tween.util';
+import { ringArc, rotate } from '../shared/dial-geometry';
+import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../shared/corner-readout';
 import { DecimalPipe } from '@angular/common';
-
-interface ISVGRotationObject {
-  oldValue: number,
-  newValue: number,
-}
 
 /** Wind sector edges and middle, in degrees. */
 interface ISectorAngles { min: number; mid: number; max: number; }
 
-/** Tween names: one per animated element. */
+/** Elements turned about the dial centre. */
+type TurningElement = 'dial' | 'cog' | 'wpt' | 'awa' | 'twa' | 'set';
+
+/** Tween name, the same for every animated element. */
 const TWEEN = 'windsteer';
 
 /** Dial radius as a share of the tile's shorter side (bezel r 499 in the 1028 viewBox). */
 const DIAL_RADIUS_SHARE = 499 / 1028;
-/** Corner readout height in value font sizes: label 0.42, then the value line, with a 0.07 gap. */
-const CORNER_HEIGHT_EM = 0.42 + 1 + 0.07;
 /** Corner readout font sizes (px) by corner. */
 interface ICornerSizes { aws: number; tws: number; depth: number; speed: number; }
 
@@ -75,7 +72,6 @@ export class SvgWindsteerComponent implements OnDestroy {
   protected readonly speedEnabled = input<boolean>(false);
   protected readonly laylineAngle = input<number | undefined>(undefined);
   protected readonly closeHauledLineEnabled = input.required<boolean>();
-  protected readonly sailSetupEnabled = input.required<boolean>();
   protected readonly windSectorEnabled = input.required<boolean>();
   protected readonly driftEnabled = input.required<boolean>();
   protected readonly driftSet = input<number | undefined>(undefined);
@@ -91,6 +87,13 @@ export class SvgWindsteerComponent implements OnDestroy {
   /** Gap between the corner readouts and the tile edge, the dial and each other. */
   protected readonly cornerPad = computed(() => Math.round(Math.min(this.tileSize().width, this.tileSize().height) * 0.026));
 
+  // Corner values with every digit as 8: the sizing below reads these, so it only reruns when a
+  // value's digit pattern changes, not on every value.
+  private readonly awsMask = computed(() => digitMask(this.appWindSpeed(), 1));
+  private readonly twsMask = computed(() => digitMask(this.trueWindSpeed(), 1));
+  private readonly depthMask = computed(() => digitMask(this.depth(), 1));
+  private readonly speedMask = computed(() => digitMask(this.speed(), 1));
+
   /**
    * Corner readout sizes: each as large as fits in its corner of the tile, without reaching the
    * dial (which keeps its size) or the middle of the tile (so readouts never overlap). Widths are
@@ -99,52 +102,45 @@ export class SvgWindsteerComponent implements OnDestroy {
   protected readonly cornerSizes = computed<ICornerSizes>(() => {
     const { width, height } = this.tileSize();
     const pad = this.cornerPad();
-    const fit = (label: string, value: number, unit: string) => this.fitCorner(width, height, pad,
-      Math.max(textWidthEm(label, 'bold') * 0.42,
-        textWidthEm(value.toFixed(1).replace(/\d/g, '8'), 'bold') + (unit ? 0.12 + textWidthEm(unit) * 0.4 : 0)));
+    const fit = (label: string, mask: string, unit: string) => this.fitCorner(width, height, pad, cornerWidthEm(label, mask, unit));
     return {
-      aws: fit('AWS', this.appWindSpeed(), this.appWindSpeedUnit()),
-      tws: fit('TWS', this.trueWindSpeed(), this.trueWindSpeedUnit()),
-      depth: fit('Depth', this.depth(), this.depthUnit()),
-      speed: fit(this.speedLabel(), this.speed(), this.speedUnit()),
+      aws: fit('AWS', this.awsMask(), this.appWindSpeedUnit()),
+      tws: fit('TWS', this.twsMask(), this.trueWindSpeedUnit()),
+      depth: fit('Depth', this.depthMask(), this.depthUnit()),
+      speed: fit(this.speedLabel(), this.speedMask(), this.speedUnit()),
     };
   });
 
-  protected compass: ISVGRotationObject = { oldValue: 0, newValue: 0 };
-  protected twa: ISVGRotationObject = { oldValue: 0, newValue: 0 };
-  protected awa: ISVGRotationObject = { oldValue: 0, newValue: 0 };
-  protected wpt: ISVGRotationObject = { oldValue: 0, newValue: 0 };
-  protected cog: ISVGRotationObject = { oldValue: 0, newValue: 0 };
-  protected set: ISVGRotationObject = { oldValue: 0, newValue: 0 };
-  private compassInitialized = false;
-  private twaInitialized = false;
-  private awaInitialized = false;
-  private wptInitialized = false;
-  private cogInitialized = false;
-  private setInitialized = false;
+  protected readonly headingValue = signal<string>('--');
+  protected readonly waypointActive = computed(() => this.waypointEnabled() && Number.isFinite(this.waypointAngle()));
+  protected readonly sectorsVisible = signal(false);
 
-  protected headingValue = signal<string>("--");
-  private trueWindHeading = 0;
-  protected waypointActive = signal<boolean>(false);
+  /** Angle each element is drawn at now; null until drawn, so the next value is drawn at once. */
+  private readonly shown: Record<TurningElement, number | null> = { dial: null, cog: null, wpt: null, awa: null, twa: null, set: null };
+  /** Latest dial heading (0 when compass mode is off) and apparent wind angle: laylines and sectors are drawn from them. */
+  private dialHeading = 0;
+  private awaAngle = 0;
+  /** Compass mode at the last heading, to redraw laylines and sectors when it changes. */
+  private lastModeEnabled: boolean | null = null;
 
   // Laylines (close-hauled lines) and wind sectors: their paths are written to the DOM by the
-  // tweens (widget-tween), not bound in the template.
-  private portLaylinePrev = 0;
-  private stbdLaylinePrev = 0;
-  private portSectorPrev: ISectorAngles = { min: 0, mid: 0, max: 0 };
-  private stbdSectorPrev: ISectorAngles = { min: 0, mid: 0, max: 0 };
-  protected readonly sectorsVisible = signal(false);
+  // tweens (widget-tween), not bound in the template. Null when not drawn.
+  private readonly laylineShown: { port: number | null; stbd: number | null } = { port: null, stbd: null };
+  private sectorShown: ISectorAngles | null = null;
 
   private readonly CENTER = 500;
   private readonly RADIUS = 350;
   private readonly ANIMATION_DURATION = 900;
   private readonly EPS_ANGLE = 1.0; // degrees, gate tiny animations
+  /** Heading digits centred on the dial, the degree sign after them; measured only when the digit pattern changes. */
+  private readonly headingLayout = new SvgValueLayout({ centerX: this.CENTER, maxWidth: 2 * this.CENTER, minSize: 132, gap: 8 });
 
-  /** Turns an element about the dial centre, animated (shortest way round) or at once. */
-  private rotate(element: SVGGElement, from: number, to: number, animate = true): void {
-    tweenValue(element, TWEEN, animate ? interpolateAngle(from, to) : () => to,
-      animate ? this.ANIMATION_DURATION : 0,
-      a => element.setAttribute('transform', `rotate(${a} ${this.CENTER} ${this.CENTER})`));
+  /** Turns an element about the dial centre to `angle`, animated from where it is drawn (shortest way round). */
+  private turn(key: TurningElement, element: Element, angle: number): void {
+    tweenTo(element, TWEEN, this.shown[key], normalizeAngle(angle), this.ANIMATION_DURATION, interpolateAngle, a => {
+      this.shown[key] = a;
+      rotate(element, a, this.CENTER, this.CENTER);
+    });
   }
 
   constructor() {
@@ -158,187 +154,108 @@ export class SvgWindsteerComponent implements OnDestroy {
 
     // Heading: the digits stay centred; the degree sign goes right after them, as on the compass dial.
     afterRenderEffect(() => {
-      this.headingValue();
-      const text = this.headingText().nativeElement;
-      const width = typeof text.getComputedTextLength === 'function' ? text.getComputedTextLength() : 0;
-      this.headingDegree().nativeElement.setAttribute('x', (this.CENTER + width / 2 + 8).toFixed(1));
-    });
-
-    effect(() => {
-      const waypoint = this.waypointEnabled();
-
-      untracked(() => {
-        this.waypointActive.set(waypoint);
-      });
+      this.headingLayout.place(this.headingText().nativeElement, this.headingDegree().nativeElement, this.headingValue(), '°', 132);
     });
 
     effect(() => {
       const modeEnabled = this.compassModeEnabled();
       const rawHeading = this.compassHeading();
-      const heading = Number.isFinite(rawHeading) ? Math.round(rawHeading as number) : null;
-      if (heading == null) return;
+      if (!Number.isFinite(rawHeading)) return;
+      const heading = Math.round(rawHeading);
 
       untracked(() => {
-        const dialHeading = modeEnabled ? heading : 0;
-        const isFirstCompass = !this.compassInitialized;
-        if (isFirstCompass) {
-          this.compass.oldValue = dialHeading;
-          this.compass.newValue = dialHeading;
-          this.compassInitialized = true;
-        } else {
-          this.compass.oldValue = this.compass.newValue;
-          this.compass.newValue = dialHeading;
-        }
+        this.dialHeading = modeEnabled ? heading : 0;
         this.headingValue.set(heading.toString());
-        if (this.rotatingDial()?.nativeElement) {
-          this.rotate(this.rotatingDial().nativeElement, -this.compass.oldValue, -this.compass.newValue, !isFirstCompass && this.compass.oldValue !== this.compass.newValue);
-          // Heading affects dial-local geometry for laylines and sectors; refresh without animation
+        this.turn('dial', this.rotatingDial().nativeElement, -this.dialHeading);
+        // Laylines and sectors are drawn in dial-local angles that include the heading in compass
+        // mode: redraw them at once when it moves, or when the mode changes.
+        if (modeEnabled || modeEnabled !== this.lastModeEnabled) {
           this.updateCloseHauledLines(false);
           this.updateWindSectors(false);
         }
+        this.lastModeEnabled = modeEnabled;
       });
     });
 
     effect(() => {
       const raw = this.courseOverGroundAngle();
-      const cogAngle = Number.isFinite(raw as number) ? Math.round(raw as number) : null;
       const modeEnabled = this.compassModeEnabled();
-      if (cogAngle == null) return;
+      if (raw == null || !Number.isFinite(raw)) return;
+      const cogAngle = Math.round(raw);
 
-      untracked(() => {
-        const headingOffset = modeEnabled ? this.compass.newValue : 0;
-        const nextCog = cogAngle - headingOffset;
-        const isFirstCog = !this.cogInitialized;
-        if (isFirstCog) {
-          this.cog.oldValue = nextCog;
-          this.cog.newValue = nextCog;
-          this.cogInitialized = true;
-        } else {
-          this.cog.oldValue = this.cog.newValue;
-          this.cog.newValue = nextCog;
-        }
-        if (this.cogIndicator()?.nativeElement) {
-          this.rotate(this.cogIndicator().nativeElement, this.cog.oldValue, this.cog.newValue, !isFirstCog && this.cog.oldValue !== this.cog.newValue);
-        }
-      });
+      untracked(() => this.turn('cog', this.cogIndicator().nativeElement, cogAngle - (modeEnabled ? this.dialHeading : 0)));
     });
 
     effect(() => {
       const bearing = this.waypointAngle();
       // Tracked too, so the marker appears as soon as waypoint data starts (not on the next bearing change).
-      const wptEnabled = this.waypointEnabled();
+      const active = this.waypointActive();
       // The marker sits in the fixed indicator layer (above the wind markers), so like COG it is
       // drawn relative to the heading, and follows heading changes as well as bearing changes.
       const heading = this.compassModeEnabled() ? this.compassHeading() : 0;
 
       untracked(() => {
-        if (bearing == null || !Number.isFinite(bearing)) {
-          this.waypointActive.set(false);
+        const el = this.wptIndicator().nativeElement;
+        if (!active || bearing == null) {
+          // Hidden: shown again later, it is drawn at once at the new bearing.
+          stopTween(el, TWEEN);
+          this.shown.wpt = null;
           return;
         }
-        const wptAngle = Math.round(bearing - (Number.isFinite(heading) ? heading : 0));
-
-        if (wptEnabled) {
-          this.waypointActive.set(true);
-        } else {
-          this.waypointActive.set(false);
-        }
-        const isFirstWaypoint = !this.wptInitialized;
-        if (isFirstWaypoint) {
-          this.wpt.oldValue = wptAngle;
-          this.wpt.newValue = wptAngle;
-          this.wptInitialized = true;
-        } else {
-          this.wpt.oldValue = this.wpt.newValue;
-          this.wpt.newValue = wptAngle;
-        }
-        if (this.wptIndicator()?.nativeElement) {
-          this.rotate(this.wptIndicator().nativeElement, this.wpt.oldValue, this.wpt.newValue, !isFirstWaypoint && this.wpt.oldValue !== this.wpt.newValue);
-        }
+        this.turn('wpt', el, Math.round(bearing - (Number.isFinite(heading) ? heading : 0)));
       });
     });
 
     effect(() => {
       const raw = this.appWindAngle();
-      const appWindAngle = Number.isFinite(raw as number) ? Math.round(raw as number) : null;
-      if (appWindAngle == null) return;
+      if (!Number.isFinite(raw)) return;
+      const appWindAngle = Math.round(raw);
 
       untracked(() => {
-        const isFirstAwa = !this.awaInitialized;
-        if (isFirstAwa) {
-          this.awa.oldValue = appWindAngle;
-          this.awa.newValue = appWindAngle;
-          this.awaInitialized = true;
-        } else {
-          this.awa.oldValue = this.awa.newValue;
-          this.awa.newValue = appWindAngle;
-        }
-        if (this.awaIndicator()?.nativeElement) {
-          this.rotate(this.awaIndicator().nativeElement, this.awa.oldValue, this.awa.newValue, !isFirstAwa && this.awa.oldValue !== this.awa.newValue);
-        }
+        const first = this.shown.awa == null;
+        this.awaAngle = appWindAngle;
+        this.turn('awa', this.awaIndicator().nativeElement, appWindAngle);
         // Laylines align to apparent wind; recompute on AWA
-        this.updateCloseHauledLines(!isFirstAwa);
+        this.updateCloseHauledLines(!first);
       });
     });
 
     effect(() => {
       const raw = this.trueWindAngle();
-      const trueWindAngle = Number.isFinite(raw as number) ? Math.round(raw as number) : null;
       const modeEnabled = this.compassModeEnabled();
-      if (trueWindAngle == null) return;
+      if (!Number.isFinite(raw)) return;
+      const trueWindAngle = Math.round(raw);
 
+      untracked(() => this.turn('twa', this.twaIndicator().nativeElement, trueWindAngle - (modeEnabled ? this.dialHeading : 0)));
+    });
+
+    // Laylines follow the layline angle; hidden, they are drawn at once when shown again.
+    effect(() => {
+      void this.laylineAngle();
+      const enabled = this.closeHauledLineEnabled();
       untracked(() => {
-        this.trueWindHeading = trueWindAngle;
-        const headingOffset = modeEnabled ? (this.compass.newValue * -1) : 0;
-        const nextTwa = this.addAngles(this.trueWindHeading, headingOffset);
-        if (!this.twaInitialized) {
-          this.twa.oldValue = nextTwa;
-          this.twa.newValue = nextTwa;
-          this.twaInitialized = true;
-        } else {
-          this.twa.oldValue = this.twa.newValue;
-          this.twa.newValue = nextTwa;
+        if (enabled) {
+          this.updateCloseHauledLines();
+          return;
         }
-        if (this.twaIndicator()?.nativeElement) {
-          this.rotate(this.twaIndicator().nativeElement, this.twa.oldValue, this.twa.newValue, this.twaInitialized && this.twa.oldValue !== this.twa.newValue);
-        }
+        stopTween(this.portLayline().nativeElement, TWEEN);
+        stopTween(this.stbdLayline().nativeElement, TWEEN);
+        this.laylineShown.port = null;
+        this.laylineShown.stbd = null;
       });
     });
-
-    // Recompute laylines when laylineAngle changes
-    effect(() => {
-      // read to establish dependency
-      void this.laylineAngle();
-      if (!this.closeHauledLineEnabled()) return;
-      untracked(() => this.updateCloseHauledLines());
-    });
-
-  // Recompute laylines when AWA changes (already handled in AWA effect) and when laylineAngle changes (below)
 
     effect(() => {
       const raw = this.driftSet();
-      const driftSet = Number.isFinite(raw as number) ? Math.round(raw as number) : null;
-      if (driftSet == null) return;
+      if (raw == null || !Number.isFinite(raw)) return;
+      const driftSet = Math.round(raw);
 
-      untracked(() => {
-        if (!this.setInitialized) {
-          this.set.oldValue = driftSet;
-          this.set.newValue = driftSet;
-          this.setInitialized = true;
-        } else {
-          this.set.oldValue = this.set.newValue;
-          this.set.newValue = driftSet;
-        }
-        if (this.setIndicator()?.nativeElement) {
-          this.rotate(this.setIndicator().nativeElement, this.set.oldValue, this.set.newValue, this.setInitialized && this.set.oldValue !== this.set.newValue);
-        }
-      });
+      untracked(() => this.turn('set', this.setIndicator().nativeElement, driftSet));
     });
 
     // Ensure wind sectors update on min/mid/max or layline changes, and clear when disabled
     effect(() => {
       const enabled = this.windSectorEnabled();
-      // establish dependencies without unused vars warnings
       void this.trueWindMinHistoric();
       void this.trueWindMidHistoric();
       void this.trueWindMaxHistoric();
@@ -348,10 +265,9 @@ export class SvgWindsteerComponent implements OnDestroy {
         if (!enabled) {
           // Stop any running sector animation and hide the sectors.
           stopTween(this.portSector().nativeElement, TWEEN);
-          stopTween(this.stbdSector().nativeElement, TWEEN);
           this.sectorsVisible.set(false);
           // Shown again later: draw at the new wind at once, not sweeping from the old one.
-          this.windSectorsInitialized = false;
+          this.sectorShown = null;
           return;
         }
         this.updateWindSectors(true);
@@ -364,29 +280,22 @@ export class SvgWindsteerComponent implements OnDestroy {
 
     // Dial-local angle must include heading so that dial rotation (-heading) yields boat-relative result
     const modeEnabled = this.compassModeEnabled();
-    const heading = modeEnabled ? (Number(this.compass.newValue) || 0) : 0;
-    const boatBase = modeEnabled ? (Number(this.awa.newValue) || 0) : 0;
+    const heading = modeEnabled ? this.dialHeading : 0;
+    const boatBase = modeEnabled ? this.awaAngle : 0;
     const lay = Number(this.laylineAngle()) || 0;
-    const portLaylineRotate = modeEnabled
-      ? this.addAngles(heading, this.addAngles(boatBase, lay * -1))
-      : this.addAngles(boatBase, lay * -1);
-    this.animateLayline(this.portLaylinePrev, portLaylineRotate, true, animate);
-    this.portLaylinePrev = portLaylineRotate;
-
-    // Animate Starboard Layline
-    const stbdLaylineRotate = modeEnabled
-      ? this.addAngles(heading, this.addAngles(boatBase, lay))
-      : this.addAngles(boatBase, lay);
-    this.animateLayline(this.stbdLaylinePrev, stbdLaylineRotate, false, animate);
-    this.stbdLaylinePrev = stbdLaylineRotate;
+    this.animateLayline('port', normalizeAngle(heading + boatBase - lay), animate);
+    this.animateLayline('stbd', normalizeAngle(heading + boatBase + lay), animate);
   }
 
-  /** Animates a layline from one dial angle to another (shortest way round), or draws it at once. */
-  private animateLayline(from: number, to: number, isPort: boolean, withAnim = true) {
-    const el = (isPort ? this.portLayline() : this.stbdLayline()).nativeElement;
-    const animate = withAnim && this.angleGap(from, to) >= this.EPS_ANGLE;
-    tweenValue(el, TWEEN, animate ? interpolateAngle(from, to) : () => to, animate ? this.ANIMATION_DURATION : 0,
-      a => el.setAttribute('d', this.laylinePath(a)));
+  /** Animates a layline to a dial angle (shortest way round), or draws it at once. */
+  private animateLayline(side: 'port' | 'stbd', to: number, withAnim: boolean): void {
+    const el = (side === 'port' ? this.portLayline() : this.stbdLayline()).nativeElement;
+    const from = this.laylineShown[side];
+    const animate = withAnim && from != null && this.angleGap(from, to) >= this.EPS_ANGLE;
+    tweenTo(el, TWEEN, from, to, animate ? this.ANIMATION_DURATION : 0, interpolateAngle, a => {
+      this.laylineShown[side] = a;
+      el.setAttribute('d', this.laylinePath(a));
+    });
   }
 
   /** Straight line from the dial centre out to the layline radius, at a dial angle. */
@@ -397,49 +306,37 @@ export class SvgWindsteerComponent implements OnDestroy {
     return `M ${this.CENTER},${this.CENTER} L ${x},${y}`;
   }
 
-  private windSectorsInitialized = false;
+  /** Draws the wind sectors at the historic wind, animated from where they are drawn or at once. */
+  private updateWindSectors(animate = true): void {
+    const min = this.trueWindMinHistoric();
+    const mid = this.trueWindMidHistoric();
+    const max = this.trueWindMaxHistoric();
+    if (!this.windSectorEnabled() || min == null || mid == null || max == null) return;
 
-  private updateWindSectors(animate = true) {
-    if (
-      !this.windSectorEnabled() ||
-      this.trueWindMinHistoric() == null ||
-      this.trueWindMidHistoric() == null ||
-      this.trueWindMaxHistoric() == null
-    ) {
-      return;
-    }
-
-    const next: ISectorAngles = {
-      min: this.trueWindMinHistoric() ?? 0,
-      mid: this.trueWindMidHistoric() ?? 0,
-      max: this.trueWindMaxHistoric() ?? 0
-    };
-    const first = !this.windSectorsInitialized;
-    this.windSectorsInitialized = true;
+    const to: ISectorAngles = { min, mid, max };
+    const from = this.sectorShown;
     this.sectorsVisible.set(true);
-    this.animateWindSector(first ? next : this.portSectorPrev, next, true, animate && !first);
-    this.animateWindSector(first ? next : this.stbdSectorPrev, next, false, animate && !first);
-    this.portSectorPrev = next;
-    this.stbdSectorPrev = next;
-  }
-
-  /** Animates a wind sector between two sets of angles, or draws it at once. */
-  private animateWindSector(from: ISectorAngles, to: ISectorAngles, isPort: boolean, withAnim = true) {
-    const el = (isPort ? this.portSector() : this.stbdSector()).nativeElement;
-    const smallMove =
+    const smallMove = from == null || (
       this.angleGap(from.min, to.min) < this.EPS_ANGLE &&
       this.angleGap(from.mid, to.mid) < this.EPS_ANGLE &&
-      this.angleGap(from.max, to.max) < this.EPS_ANGLE;
-    const animate = withAnim && !smallMove;
+      this.angleGap(from.max, to.max) < this.EPS_ANGLE);
+    const run = animate && !smallMove;
     // Each angle moves the short way round (359 -> 1 turns +2, not -358), so a sector crossing
     // north never sweeps the whole dial while it animates.
-    const lerp = (t: number): ISectorAngles => ({
+    const at = (t: number): ISectorAngles => from == null || t >= 1 ? to : {
       min: from.min + angleTurn(from.min, to.min) * t,
       mid: from.mid + angleTurn(from.mid, to.mid) * t,
       max: from.max + angleTurn(from.max, to.max) * t,
+    };
+    const port = this.portSector().nativeElement;
+    const stbd = this.stbdSector().nativeElement;
+    // One tween draws both sectors: they share the same angles.
+    tweenValue(port, TWEEN, run ? (t => t) : () => 1, run ? this.ANIMATION_DURATION : 0, t => {
+      const state = at(t);
+      this.sectorShown = state;
+      port.setAttribute('d', this.computeSectorPath(state, true));
+      stbd.setAttribute('d', this.computeSectorPath(state, false));
     });
-    tweenValue(el, TWEEN, animate ? (t => t) : () => 1, animate ? this.ANIMATION_DURATION : 0,
-      t => el.setAttribute('d', this.computeSectorPath(lerp(t), isPort)));
   }
 
   /**
@@ -451,32 +348,21 @@ export class SvgWindsteerComponent implements OnDestroy {
     if (!width || !height) return 0;
     const cx = width / 2, cy = height / 2;
     const r = Math.min(width, height) * DIAL_RADIUS_SHARE + pad;
-    const fits = (size: number): boolean => {
+    return largestFit(height, size => {
       const x2 = pad + widthEm * size, y2 = pad + CORNER_HEIGHT_EM * size;
       if (x2 > cx - pad / 2 || y2 > cy - pad / 2) return false;
       // Nearest point of the box to the dial centre must be outside the dial.
       const nx = Math.min(Math.max(cx, pad), x2), ny = Math.min(Math.max(cy, pad), y2);
       return Math.hypot(cx - nx, cy - ny) >= r;
-    };
-    let lo = 0, hi = height;
-    for (let i = 0; i < 20; i++) {
-      const mid = (lo + hi) / 2;
-      if (fits(mid)) lo = mid; else hi = mid;
-    }
-    return Math.floor(lo);
+    });
   }
 
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
     for (const ref of [this.rotatingDial(), this.awaIndicator(), this.twaIndicator(), this.wptIndicator(), this.setIndicator(),
-      this.cogIndicator(), this.portLayline(), this.stbdLayline(), this.portSector(), this.stbdSector()]) {
-      if (ref?.nativeElement) stopTween(ref.nativeElement, TWEEN);
+      this.cogIndicator(), this.portLayline(), this.stbdLayline(), this.portSector()]) {
+      stopTween(ref.nativeElement, TWEEN);
     }
-  }
-
-  /** Sum of two angles, 0-360. */
-  private addAngles(a = 0, b = 0): number {
-    return normalizeAngle(a + b);
   }
 
   /** Size of the shortest turn between two angles, 0-180. */
@@ -493,13 +379,12 @@ export class SvgWindsteerComponent implements OnDestroy {
     const lay = Number(this.laylineAngle()) || 0;
     const offset = lay * (isPort ? -1 : 1);
     const modeEnabled = this.compassModeEnabled();
-    const heading = modeEnabled ? (Number(this.compass.newValue) || 0) : 0;
-    const awaBase = Number(this.awa.newValue) || 0;
+    const heading = modeEnabled ? this.dialHeading : 0;
     // Dial-local = heading + boat-relative (AWA min/mid/max + lay offset)
     // When compass mode is off, position sectors relative to laylines (remove AWA base)
     const toDial = (a: number) => modeEnabled
-      ? this.addAngles(heading, this.addAngles(a, offset))
-      : this.addAngles(offset, this.addAngles(a, awaBase * -1));
+      ? normalizeAngle(heading + a + offset)
+      : normalizeAngle(offset + a - this.awaAngle);
     const mid = toDial(state.mid);
     const signed = (a: number) => angleTurn(mid, toDial(a));
     return ringArc(0, this.RADIUS, mid + signed(state.min), mid + signed(state.max));

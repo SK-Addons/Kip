@@ -2,6 +2,7 @@ import { Directive, DestroyRef, inject, OnDestroy, signal } from '@angular/core'
 import { DataService, IPathUpdate } from '../services/data.service';
 import { UnitsService } from '../services/units.service';
 import { IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import { States } from '../interfaces/signalk-interfaces';
 import { Observable, Observer, Subject, delayWhen, filter, map, retryWhen, sampleTime, tap, throwError, timeout, timer, takeUntil, take, merge, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -324,7 +325,11 @@ export class WidgetStreamsDirective implements OnDestroy {
       const normalizedPath = this.normalizePath(pathCfg?.path);
       if (!normalizedPath) {
         const existing = this.subscriptions.get(p);
-        if (existing) existing.sub.unsubscribe();
+        if (existing) {
+          existing.sub.unsubscribe();
+          // The path was cleared: tell the widget there is no data, so it doesn't keep the last value.
+          this.registrations.find(r => r.pathName === p)?.next({ data: { value: null, timestamp: null }, state: States.Normal });
+        }
         this.subscriptions.delete(p);
         this.streams?.delete(p);
         this.baseSignatures.delete(p);

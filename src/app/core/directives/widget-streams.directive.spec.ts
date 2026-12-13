@@ -203,7 +203,7 @@ describe('WidgetStreamsDirective', () => {
         subj.next({ data: { value: 'X3', timestamp: new Date() }, state: 'normal' } as IPathUpdate);
     });
 
-    it('cleans up subscription when path becomes empty', () => {
+    it('cleans up subscription when path becomes empty and reports no data once', () => {
         const cfg1 = makeCfg({ path: 'env.clean', source: null });
         directive.setStreamsConfig(cfg1);
 
@@ -217,8 +217,9 @@ describe('WidgetStreamsDirective', () => {
         const cfg2 = makeCfg({ path: '' as string, source: null });
         directive.applyStreamsConfigDiff(cfg2);
 
+        // The cleared path sends one null so the widget stops showing 'C1'; later values don't arrive.
         subj.next({ data: { value: 'C2', timestamp: new Date() }, state: 'normal' } as IPathUpdate);
-        expect(received).toEqual(['C1']);
+        expect(received).toEqual(['C1', null]);
     });
 
     it('does nothing when observing the same signature twice', async () => {

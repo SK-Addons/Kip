@@ -667,8 +667,8 @@
        pointer and close-hauled bands stay clear. An outline in the card colour knocks out anything
        rotating behind it so it stays legible. -->
   <g id="layerHeading" [style.display]="headingEnabled() ? 'inline' : 'none'">
-    <!-- Digits centred on the dial; the degree sign follows them (placed after measuring the digits) -->
-    <text #headingText class="heading-value" x="500" y="160">{{ headingValue() }}</text>
+    <!-- Digits centred on the dial; the degree sign follows them (placed by SvgValueLayout) -->
+    <text #headingText class="heading-value" x="500" y="160"></text>
     <text #headingDegree class="heading-value heading-degree" x="500" y="160">°</text>
   </g>
 </svg>

@@ -279,8 +279,9 @@
                   Drift
                 </mat-checkbox>
               }
-              @if (($safeNavigationMigration(widgetConfig?.awsEnable) !== undefined)) {
+              @if (raceSteerOptions || ($safeNavigationMigration(widgetConfig?.awsEnable) !== undefined)) {
                 <h3 class="options-section-title options-grid-span2">Corner Readouts</h3>
+                <!-- Racesteer has no AWS readout; older saved Racesteer configs may still hold the key -->
                 @if (!raceSteerOptions) {
                   <mat-checkbox name="awsEnable" formControlName="awsEnable">
                     Apparent Wind Speed (top left)

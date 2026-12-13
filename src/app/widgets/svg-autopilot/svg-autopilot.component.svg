@@ -363,16 +363,16 @@
       [class]="apMode() == 'wind' ? 'awa-text' : 'contrast-text'"
       style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:73.3333px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none"
       x="907.84814"
-      y="160.33212">{{ apModeValue() ?? '--' }}@if (apMode() === 'wind') {<tspan class="corner-degree" dy="-23">°</tspan>}<tspan
+      y="160.33212">{{ apModeReadout().value }}@if (apMode() === 'wind') {<tspan class="corner-degree" dy="-23">°</tspan>}<tspan
         [attr.dy]="apMode() === 'wind' ? 23 : null"
         style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:34.6667px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal"
-        >{{ apModeValueAnnotation() }}</tspan></text>
+        >{{ apModeReadout().annotation }}</tspan></text>
     <text xml:space="preserve"
         [attr.display]="apMode() == 'route' ? 'inline' : 'none'"
         class="contrast-text"
         style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:34.6667px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none"
         x="910.14893"
-        y="200">{{ apModeValueDirection() }}</text>
+        y="200">{{ apModeReadout().direction }}</text>
     <text xml:space="preserve"
       class="contrast-text-dim"
       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:34.6667px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none"

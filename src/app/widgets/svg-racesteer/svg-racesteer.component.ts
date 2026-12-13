@@ -2,18 +2,20 @@ import { Component, ElementRef, input, viewChild, signal, effect, computed, untr
 import { DecimalPipe } from '@angular/common';
 import { interpolateRgb } from 'd3-interpolate';
 import { textWidthEm } from '../../core/utils/widget-text.util';
-import { angleTurn, interpolateAngle, interpolateValue, normalizeAngle, stopTween, tweenValue } from '../../core/utils/widget-tween.util';
-import { ringArc } from '../shared/dial-geometry';
-
-interface ISVGRotationObject {
-  oldValue: number,
-  newValue: number,
-}
+import { angleTurn, interpolateAngle, interpolateValue, normalizeAngle, stopTween, tweenTo, tweenValue } from '../../core/utils/widget-tween.util';
+import { ringArc, rotate } from '../shared/dial-geometry';
+import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../shared/corner-readout';
 
 /** Wind sector edges and middle, in degrees. */
 interface ISectorAngles { min: number; mid: number; max: number; }
 
-/** Tween name: one tween per animated element. */
+/** Elements turned about the dial centre. */
+type TurningElement = 'dial' | 'twa' | 'wpt' | 'tack' | 'set';
+
+/** Corner readout widths in value font sizes, by corner. */
+interface ICornerWidths { speed: number; tack: number; tws: number; wpt: number; }
+
+/** Tween name, the same for every animated element. */
 const TWEEN = 'racesteer';
 
 /** Drawing: dial centre, bezel radius and viewBox size (see the template). */
@@ -24,8 +26,6 @@ const VIEWBOX_SIZE = 1126;
 /** Polar speed line: from the centre (ratio 0) up to this y (ratio 1). */
 const SPEED_LINE_TOP = 166;
 
-/** Corner readout height in value font sizes: label 0.42, then the value line, with a 0.07 gap. */
-const CORNER_HEIGHT_EM = 0.42 + 1 + 0.07;
 /** Sub line under the value (WPT VMG heading): font size, and the extra height it adds. */
 const CORNER_SUB_SIZE_EM = 0.32;
 const CORNER_SUB_EM = CORNER_SUB_SIZE_EM + 0.07;
@@ -95,13 +95,11 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly optimalWindAngle = input.required<number>();
   protected readonly targetVMG = input.required<number>();
   protected readonly VMG = input.required<number>();
-  protected readonly sailSetupEnabled = input.required<boolean>();
   protected readonly driftEnabled = input.required<boolean>();
   protected readonly driftSet = input<number | undefined>();
   protected readonly driftFlow = input<number | undefined>();
   protected readonly waypointEnabled = input.required<boolean>();
-  /** Waypoint bearing relative to the bow (marker), and true (readout); null without a waypoint. */
-  protected readonly waypointAngle = input<number | null>(null);
+  /** True waypoint bearing (readout; the marker is drawn relative to the heading); null without a waypoint. */
   protected readonly waypointBearing = input<number | null>(null);
   protected readonly vmgToWaypoint = input<number | null>(null);
   protected readonly trueWindMinHistoric = input<number | undefined>();
@@ -109,18 +107,17 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly trueWindMaxHistoric = input<number | undefined>();
   protected readonly gradianColor = input.required<{ start: string; stop: string }>();
 
-  protected compass: ISVGRotationObject = { oldValue: 0, newValue: 0 };
-  protected twa: ISVGRotationObject = { oldValue: 0, newValue: 0 };
-  protected wpt: ISVGRotationObject = { oldValue: 0, newValue: 0 };
-  protected tack: ISVGRotationObject = { oldValue: 0, newValue: 0 };
-  protected set: ISVGRotationObject = { oldValue: 0, newValue: 0 };
-  private compassInitialized = false;
-  private twaInitialized = false;
-  private wptInitialized = false;
-  private tackInitialized = false;
-  private setInitialized = false;
+  /** Angle each element is drawn at now; null until drawn, so the next value is drawn at once. */
+  private readonly shown: Record<TurningElement, number | null> = { dial: null, twa: null, wpt: null, tack: null, set: null };
+  /** Latest true wind marker angle (relative to the heading): the laylines are drawn either side of it. */
+  private twaAngle: number | null = null;
 
   protected headingValue = signal<string>("--");
+  /** Colour scale from the theme's start (ratio 0) to stop (ratio 1) colours. */
+  private readonly colorScale = computed(() => {
+    const { start, stop } = this.gradianColor();
+    return interpolateRgb(start, stop);
+  });
 
   protected nextTargetDirection = computed(() => {
     const hdg = this.compassHeading();
@@ -149,18 +146,18 @@ export class SvgRacesteerComponent implements OnDestroy {
   });
   /** Boat speed readout colour: the polar ratio's, as the speed line's. */
   protected readonly polarColor = computed(() => this.ratioColor(this.polarSpeedRatio()));
-  protected waypointActive = signal<boolean>(false);
+  protected readonly waypointActive = computed(() => this.waypointEnabled() && Number.isFinite(this.waypointBearing()));
 
   // Laylines, wind sectors and the speed line: written to the DOM by the tweens (widget-tween),
-  // not bound in the template.
-  private portLaylinePrev = 0;
-  private stbdLaylinePrev = 0;
-  private laylinesInitialized = false;
-  private sectorPrev: ISectorAngles = { min: 0, mid: 0, max: 0 };
-  private windSectorsInitialized = false;
+  // not bound in the template. Shown values are null when not drawn.
+  private readonly laylineShown: { port: number | null; stbd: number | null } = { port: null, stbd: null };
+  /** Layline angles last asked for, to skip unchanged updates. */
+  private laylineTarget: { port: number; stbd: number } | null = null;
+  private sectorShown: ISectorAngles | null = null;
+  /** Sector angles last asked for: a target angle change alone redraws them at once. */
+  private sectorTarget: ISectorAngles | null = null;
   protected readonly sectorsVisible = signal(false);
-  private speedRatioShown = 0;
-  private speedLineInitialized = false;
+  private speedRatioShown: number | null = null;
 
   private readonly RADIUS = 540;
   private readonly ANIMATION_DURATION = 1000;
@@ -173,9 +170,12 @@ export class SvgRacesteerComponent implements OnDestroy {
   private readonly sizing = computed<{ layout: ILayout; corner: number }>(() => {
     const { width, height } = this.tileSize();
     const min = Math.min(width, height);
+    const widths = this.cornerWidths();
+    // Heading half width in heading ems: digits centred, then the degree sign and T on one side.
+    const headingHalfEm = textWidthEm('888', 'bold') / 2 + textWidthEm('°T', 'bold');
     const sizeFor = (headingSize: number) => {
       const layout = this.layoutFor(width, height, headingSize);
-      return { layout, corner: this.cornerSizeFor(layout) };
+      return { layout, corner: this.cornerSizeFor(layout, widths, headingHalfEm) };
     };
     let lo = min * HEADING_MIN_SHARE, hi = min * HEADING_MAX_SHARE;
     // No corner readouts: nothing to keep the ratio with, the heading takes its largest size.
@@ -209,40 +209,43 @@ export class SvgRacesteerComponent implements OnDestroy {
     return { width, height, pad, headingSize, band, dialTop, headingTop };
   }
 
+  // Corner values with every digit as 8: the widths below read these, so they only rerun when a
+  // value's digit pattern changes, not on every value.
+  private readonly boatSpeedMask = computed(() => digitMask(this.boatSpeed(), 1));
+  private readonly trueWindSpeedMask = computed(() => digitMask(this.trueWindSpeed(), 1));
+  private readonly vmgToWaypointMask = computed(() => digitMask(this.vmgToWaypoint(), 1));
+
+  /** Corner readout widths (value ems), measured once per digit pattern; the sizing searches reuse them. */
+  private readonly cornerWidths = computed<ICornerWidths>(() => ({
+    speed: cornerWidthEm('Speed', this.boatSpeedMask(), this.boatSpeedUnit()),
+    tack: cornerWidthEm('Tack / Gybe', '888°', ''),
+    tws: cornerWidthEm('TWS', this.trueWindSpeedMask(), this.trueWindSpeedUnit()),
+    wpt: Math.max(cornerWidthEm('WPT VMG', this.vmgToWaypointMask(), this.vmgToWaypointUnit()),
+      textWidthEm('BRG 888°T') * CORNER_SUB_SIZE_EM),
+  }));
+
   /**
    * Corner readout size for a layout: the largest that fits in every shown corner of the tile,
    * without reaching the dial, the heading or the middle of the tile (so readouts never overlap).
    * Widths are measured on the text with every digit as 8, so the size doesn't jump as values change.
    */
-  private cornerSizeFor(layout: ILayout): number {
-    const value = (v: number | null, decimals: number) => (v ?? 0).toFixed(decimals).replace(/\d/g, '8');
-    const width = (label: string, reading: string, unit: string) =>
-      Math.max(textWidthEm(label, 'bold') * 0.42,
-        textWidthEm(reading, 'bold') + (unit ? 0.12 + textWidthEm(unit) * 0.4 : 0));
+  private cornerSizeFor(layout: ILayout, widths: ICornerWidths, headingHalfEm: number): number {
     // Tack / Gybe takes the WPT VMG corner's height, so their titles and values line up.
     const bottomHeight = CORNER_HEIGHT_EM + (this.waypointVmgShown() ? CORNER_SUB_EM : 0);
     const sizes: number[] = [];
-    if (this.speedEnabled()) {
-      sizes.push(this.fitCorner(layout, true, width('Speed', value(this.boatSpeed(), 1), this.boatSpeedUnit()), CORNER_HEIGHT_EM));
-    }
-    if (this.tackEnabled()) {
-      sizes.push(this.fitCorner(layout, false, width('Tack / Gybe', '888°', ''), bottomHeight));
-    }
-    if (this.twsEnabled()) {
-      sizes.push(this.fitCorner(layout, true, width('TWS', value(this.trueWindSpeed(), 1), this.trueWindSpeedUnit()), CORNER_HEIGHT_EM));
-    }
-    if (this.waypointVmgShown()) {
-      sizes.push(this.fitCorner(layout, false, Math.max(width('WPT VMG', value(this.vmgToWaypoint(), 1), this.vmgToWaypointUnit()),
-        textWidthEm('BRG 888°T') * CORNER_SUB_SIZE_EM), bottomHeight));
-    }
+    if (this.speedEnabled()) sizes.push(this.fitCorner(layout, true, widths.speed, CORNER_HEIGHT_EM, headingHalfEm));
+    if (this.tackEnabled()) sizes.push(this.fitCorner(layout, false, widths.tack, bottomHeight, headingHalfEm));
+    if (this.twsEnabled()) sizes.push(this.fitCorner(layout, true, widths.tws, CORNER_HEIGHT_EM, headingHalfEm));
+    if (this.waypointVmgShown()) sizes.push(this.fitCorner(layout, false, widths.wpt, bottomHeight, headingHalfEm));
     return sizes.length ? Math.min(...sizes) : 0;
   }
 
-  /** Turns an element about the dial centre, animated (shortest way round) or at once. */
-  private rotate(element: Element, from: number, to: number, animate = true): void {
-    tweenValue(element, TWEEN, animate ? interpolateAngle(from, to) : () => to,
-      animate ? this.ANIMATION_DURATION : 0,
-      a => element.setAttribute('transform', `rotate(${a} ${CENTER_X} ${CENTER_Y})`));
+  /** Turns an element about the dial centre to `angle`, animated from where it is drawn (shortest way round). */
+  private turn(key: TurningElement, element: Element, angle: number): void {
+    tweenTo(element, TWEEN, this.shown[key], normalizeAngle(angle), this.ANIMATION_DURATION, interpolateAngle, a => {
+      this.shown[key] = a;
+      rotate(element, a, CENTER_X, CENTER_Y);
+    });
   }
 
   constructor() {
@@ -255,79 +258,56 @@ export class SvgRacesteerComponent implements OnDestroy {
     }
 
     effect(() => {
-      const waypoint = this.waypointEnabled();
-
-      untracked(() => {
-        this.waypointActive.set(waypoint);
-      });
-    });
-
-    effect(() => {
       const raw = this.compassHeading();
-      const heading = Number.isFinite(raw) ? Math.round(raw as number) : null;
-      if (heading == null) return;
+      if (!Number.isFinite(raw)) return;
+      const heading = Math.round(raw);
 
       untracked(() => {
-        const first = !this.compassInitialized;
-        this.compassInitialized = true;
-        this.compass.oldValue = first ? heading : this.compass.newValue;
-        this.compass.newValue = heading;
         this.headingValue.set(heading.toString());
-        this.rotate(this.rotatingDial().nativeElement, -this.compass.oldValue, -this.compass.newValue,
-          !first && this.compass.oldValue !== this.compass.newValue);
+        this.turn('dial', this.rotatingDial().nativeElement, -heading);
       });
     });
 
     effect(() => {
-      const raw = this.targetAngle();
       // target angle path automatically switches between tack and Gybe angles calculations. No need to use dedicated beat and gybe angle paths
-      const targetAngle = Number.isFinite(raw) ? Math.round(raw as number) : null;
-      if (targetAngle == null) return;
+      const raw = this.targetAngle();
+      if (!Number.isFinite(raw)) return;
+      const targetAngle = Math.round(raw);
 
       untracked(() => {
-        const first = !this.tackInitialized;
-        this.tackInitialized = true;
-        this.tack.oldValue = first ? targetAngle : this.tack.newValue;
-        this.tack.newValue = targetAngle;
-        this.rotate(this.tackIndicator().nativeElement, this.tack.oldValue, this.tack.newValue,
-          !first && this.tack.oldValue !== this.tack.newValue);
+        this.turn('tack', this.tackIndicator().nativeElement, targetAngle);
         this.updateLaylines();
       });
     });
 
+    // Waypoint marker: in the fixed indicator layer, so drawn relative to the heading; it follows
+    // heading changes as well as bearing changes.
     effect(() => {
-      const wptAngle = this.waypointAngle();
+      const bearing = this.waypointBearing();
+      const active = this.waypointActive();
+      const heading = this.compassHeading();
 
       untracked(() => {
-        if (wptAngle == null) {
-          this.waypointActive.set(false);
+        const el = this.wptIndicator().nativeElement;
+        if (!active || bearing == null) {
+          // Hidden: shown again later, it is drawn at once at the new bearing.
+          stopTween(el, TWEEN);
+          this.shown.wpt = null;
           return;
         }
-        this.waypointActive.set(this.waypointEnabled());
-        const first = !this.wptInitialized;
-        this.wptInitialized = true;
-        this.wpt.oldValue = first ? wptAngle : this.wpt.newValue;
-        this.wpt.newValue = wptAngle;
-        this.rotate(this.wptIndicator().nativeElement, this.wpt.oldValue, this.wpt.newValue,
-          !first && this.wpt.oldValue !== this.wpt.newValue);
+        this.turn('wpt', el, Math.round(bearing - (Number.isFinite(heading) ? heading : 0)));
       });
     });
 
     effect(() => {
       const raw = this.trueWindAngle();
-      const trueWindAngle = Number.isFinite(raw) ? Math.round(raw as number) : null;
       const compassRaw = this.compassHeading();
-      const compassHeading = Number.isFinite(compassRaw) ? Math.round(compassRaw as number) : null;
-      if (trueWindAngle == null || compassHeading == null) return;
+      if (!Number.isFinite(raw) || !Number.isFinite(compassRaw)) return;
+      const nextTwa = normalizeAngle(Math.round(raw) - Math.round(compassRaw));
 
       untracked(() => {
-        const nextTwa = normalizeAngle(trueWindAngle - compassHeading);
-        const first = !this.twaInitialized;
-        this.twaInitialized = true;
-        this.twa.oldValue = first ? nextTwa : this.twa.newValue;
-        this.twa.newValue = nextTwa;
-        this.rotate(this.twaIndicator().nativeElement, this.twa.oldValue, this.twa.newValue,
-          !first && this.twa.oldValue !== this.twa.newValue);
+        this.twaAngle = nextTwa;
+        this.turn('twa', this.twaIndicator().nativeElement, nextTwa);
         this.updateLaylines();
       });
     });
@@ -335,29 +315,18 @@ export class SvgRacesteerComponent implements OnDestroy {
     // Polar speed line: its length and colour follow the ratio; a theme change recolours it at once.
     effect(() => {
       const ratio = this.clampRatio(this.polarSpeedRatio());
-      this.gradianColor();
+      this.colorScale();
 
-      untracked(() => {
-        const animate = this.speedLineInitialized && ratio !== this.speedRatioShown;
-        this.speedLineInitialized = true;
-        tweenValue(this.speedLine().nativeElement, TWEEN, interpolateValue(this.speedRatioShown, ratio),
-          animate ? this.ANIMATION_DURATION : 0, r => this.drawSpeedLine(r));
-      });
+      untracked(() => tweenTo(this.speedLine().nativeElement, TWEEN, this.speedRatioShown, ratio, this.ANIMATION_DURATION,
+        interpolateValue, r => this.drawSpeedLine(r)));
     });
 
     effect(() => {
       const raw = this.driftSet();
-      const driftSet = Number.isFinite(raw as number) ? Math.round(raw as number) : null;
-      if (driftSet == null) return;
+      if (raw == null || !Number.isFinite(raw)) return;
+      const driftSet = Math.round(raw);
 
-      untracked(() => {
-        const first = !this.setInitialized;
-        this.setInitialized = true;
-        this.set.oldValue = first ? driftSet : this.set.newValue;
-        this.set.newValue = driftSet;
-        this.rotate(this.setIndicator().nativeElement, this.set.oldValue, this.set.newValue,
-          !first && this.set.oldValue !== this.set.newValue);
-      });
+      untracked(() => this.turn('set', this.setIndicator().nativeElement, driftSet));
     });
 
     // Wind sectors follow the historic wind and the target angle; they sit on the compass card, so
@@ -372,46 +341,39 @@ export class SvgRacesteerComponent implements OnDestroy {
       untracked(() => {
         if (!enabled || min == null || mid == null || max == null) {
           stopTween(this.portSector().nativeElement, TWEEN);
-          stopTween(this.stbdSector().nativeElement, TWEEN);
           this.sectorsVisible.set(false);
           // Shown again later: draw at the new wind at once, not sweeping from the old one.
-          this.windSectorsInitialized = false;
+          this.sectorShown = null;
+          this.sectorTarget = null;
           return;
         }
-        const next: ISectorAngles = { min, mid, max };
-        const first = !this.windSectorsInitialized;
-        this.windSectorsInitialized = true;
         this.sectorsVisible.set(true);
-        this.animateWindSector(first ? next : this.sectorPrev, next, true, !first);
-        this.animateWindSector(first ? next : this.sectorPrev, next, false, !first);
-        this.sectorPrev = next;
+        this.drawWindSectors({ min, mid, max });
       });
     });
   }
 
   /** Laylines: either side of the true wind, half the target angle away. */
   private updateLaylines(): void {
-    if (!this.twaInitialized) return;
-
     const raw = this.targetAngle();
-    const targetAngle = Number.isFinite(raw) ? Math.round(raw as number) / 2 : null;
-    if (targetAngle == null) return;
-    const base = Number(this.twa.newValue);
-    const port = normalizeAngle(base - targetAngle);
-    const stbd = normalizeAngle(base + targetAngle);
-    const animate = this.laylinesInitialized;
-    this.laylinesInitialized = true;
+    if (this.twaAngle == null || !Number.isFinite(raw)) return;
+    const half = Math.round(raw) / 2;
+    const port = normalizeAngle(this.twaAngle - half);
+    const stbd = normalizeAngle(this.twaAngle + half);
+    if (this.laylineTarget?.port === port && this.laylineTarget.stbd === stbd) return;
+    this.laylineTarget = { port, stbd };
 
-    this.animateLayline(this.portLayline().nativeElement, this.portLaylinePrev, port, animate);
-    this.portLaylinePrev = port;
-    this.animateLayline(this.stbdLayline().nativeElement, this.stbdLaylinePrev, stbd, animate);
-    this.stbdLaylinePrev = stbd;
+    this.animateLayline('port', port);
+    this.animateLayline('stbd', stbd);
   }
 
-  /** Animates a layline from one angle to another (shortest way round), or draws it at once. */
-  private animateLayline(el: SVGPathElement, from: number, to: number, animate: boolean): void {
-    tweenValue(el, TWEEN, animate ? interpolateAngle(from, to) : () => to, animate ? this.ANIMATION_DURATION : 0,
-      a => el.setAttribute('d', this.laylinePath(a)));
+  /** Animates a layline to an angle from where it is drawn (shortest way round), or draws it at once the first time. */
+  private animateLayline(side: 'port' | 'stbd', to: number): void {
+    const el = (side === 'port' ? this.portLayline() : this.stbdLayline()).nativeElement;
+    tweenTo(el, TWEEN, this.laylineShown[side], to, this.ANIMATION_DURATION, interpolateAngle, a => {
+      this.laylineShown[side] = a;
+      el.setAttribute('d', this.laylinePath(a));
+    });
   }
 
   /** Straight line from the dial centre out to the layline radius, at an angle. */
@@ -422,18 +384,32 @@ export class SvgRacesteerComponent implements OnDestroy {
     return `M ${CENTER_X},${CENTER_Y} L ${x},${y}`;
   }
 
-  /** Animates a wind sector between two sets of angles, or draws it at once. */
-  private animateWindSector(from: ISectorAngles, to: ISectorAngles, isPort: boolean, animate: boolean): void {
-    const el = (isPort ? this.portSector() : this.stbdSector()).nativeElement;
+  /**
+   * Draws both wind sectors (they share their angles) at the historic wind: animated from where they
+   * are drawn when the wind moved, at once when drawn the first time or when only the target angle
+   * (their offset) changed.
+   */
+  private drawWindSectors(to: ISectorAngles): void {
+    const prev = this.sectorTarget;
+    const windMoved = prev == null || prev.min !== to.min || prev.mid !== to.mid || prev.max !== to.max;
+    this.sectorTarget = to;
+    const from = this.sectorShown;
+    const animate = windMoved && from != null;
     // Each angle moves the short way round (359 -> 1 turns +2, not -358), so a sector crossing
     // north never sweeps the whole dial while it animates.
-    const lerp = (t: number): ISectorAngles => ({
+    const at = (t: number): ISectorAngles => from == null || t >= 1 ? to : {
       min: from.min + angleTurn(from.min, to.min) * t,
       mid: from.mid + angleTurn(from.mid, to.mid) * t,
       max: from.max + angleTurn(from.max, to.max) * t,
+    };
+    const port = this.portSector().nativeElement;
+    const stbd = this.stbdSector().nativeElement;
+    tweenValue(port, TWEEN, animate ? (t => t) : () => 1, animate ? this.ANIMATION_DURATION : 0, t => {
+      const state = at(t);
+      this.sectorShown = state;
+      port.setAttribute('d', this.sectorPath(state, true));
+      stbd.setAttribute('d', this.sectorPath(state, false));
     });
-    tweenValue(el, TWEEN, animate ? (t => t) : () => 1, animate ? this.ANIMATION_DURATION : 0,
-      t => el.setAttribute('d', this.sectorPath(lerp(t), isPort)));
   }
 
   /**
@@ -465,8 +441,7 @@ export class SvgRacesteerComponent implements OnDestroy {
 
   /** Colour between the theme's start (ratio 0) and stop (ratio 1) colours. */
   private ratioColor(ratio: number): string {
-    const { start, stop } = this.gradianColor();
-    return interpolateRgb(start, stop)(this.clampRatio(ratio));
+    return this.colorScale()(this.clampRatio(ratio));
   }
 
   /** Ratio clamped to 0-1; a missing or non-finite ratio (e.g. from a zero target) is 0. */
@@ -479,7 +454,7 @@ export class SvgRacesteerComponent implements OnDestroy {
    * box, set `pad` in from the corner, must stay `pad` clear of the dial circle, of the heading
    * (top corners) and of the tile's middle lines. Left and right corners have the same room.
    */
-  private fitCorner(layout: ILayout, top: boolean, widthEm: number, heightEm: number): number {
+  private fitCorner(layout: ILayout, top: boolean, widthEm: number, heightEm: number, headingHalfEm: number): number {
     const { width, height, pad, headingSize, band, headingTop } = layout;
     if (!width || !height) return 0;
     const dialHeight = height - band;
@@ -487,29 +462,22 @@ export class SvgRacesteerComponent implements OnDestroy {
     // Dial centre measured from the corner's own edge (top or bottom).
     const cy = top ? band + dialHeight / 2 : dialHeight / 2;
     const r = Math.min(width, dialHeight) * BEZEL_RADIUS / VIEWBOX_SIZE + pad;
-    // Heading half width: digits centred, then the degree sign and T on one side.
-    const headingHalf = (textWidthEm('888', 'bold') / 2 + textWidthEm('°T', 'bold')) * headingSize;
-    const fits = (size: number): boolean => {
+    const headingHalf = headingHalfEm * headingSize;
+    return largestFit(height, size => {
       const x2 = pad + widthEm * size, y2 = pad + heightEm * size;
       if (x2 > cx - pad / 2 || y2 > height / 2 - pad / 2) return false;
       if (top && y2 > headingTop + headingSize * HEADING_DIGIT_TOP_EM - pad && x2 > cx - headingHalf - pad) return false;
       // Nearest point of the box to the dial centre must be outside the dial.
       const nx = Math.min(Math.max(cx, pad), x2), ny = Math.min(Math.max(cy, pad), y2);
       return Math.hypot(cx - nx, cy - ny) >= r;
-    };
-    let lo = 0, hi = height;
-    for (let i = 0; i < 20; i++) {
-      const mid = (lo + hi) / 2;
-      if (fits(mid)) lo = mid; else hi = mid;
-    }
-    return Math.floor(lo);
+    });
   }
 
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
     for (const ref of [this.rotatingDial(), this.twaIndicator(), this.wptIndicator(), this.setIndicator(), this.tackIndicator(),
-      this.portLayline(), this.stbdLayline(), this.portSector(), this.stbdSector(), this.speedLine()]) {
-      if (ref?.nativeElement) stopTween(ref.nativeElement, TWEEN);
+      this.portLayline(), this.stbdLayline(), this.portSector(), this.speedLine()]) {
+      stopTween(ref.nativeElement, TWEEN);
     }
   }
 }
