@@ -110,3 +110,13 @@ export function textWidthEm(text: string, fontWeight = 'normal'): number {
   }
   return [...text].reduce((w, ch) => w + (/\d/.test(ch) ? 0.56 : /[.,: ]/.test(ch) ? 0.26 : 0.6), 0);
 }
+
+/**
+ * The standard padding inside a widget tile, in px: the --kip-widget-card-padding token
+ * (styles.scss), for widgets that lay out their readouts in code. 10 px where CSS isn't available.
+ */
+export function widgetCardPadding(): number {
+  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return 10;
+  const value = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kip-widget-card-padding'));
+  return Number.isFinite(value) ? value : 10;
+}

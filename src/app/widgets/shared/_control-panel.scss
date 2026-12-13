@@ -12,9 +12,9 @@
 
 .panel {
   // No lower bounds: the panel keeps shrinking with the tile, as KIP's controls did.
-  --pad-x: min(7cqmin, 22px);
-  --pad-y: min(5.5cqmin, 18px);
-  --gap: min(2.5cqmin, 10px);
+  --pad-x: var(--kip-widget-card-padding);
+  --pad-y: var(--kip-widget-card-padding);
+  --gap: var(--kip-widget-card-gap);
   // Space above the rows: the padding, or the title band plus the gap between rows.
   --top: var(--pad-y);
   box-sizing: border-box;

@@ -15,7 +15,7 @@
   height: 85%;
   width: 100%;
   overflow: hidden;
-  padding: 0 10px 10px 10px;
+  padding: 0 var(--kip-widget-card-padding) var(--kip-widget-card-padding) var(--kip-widget-card-padding);
 
   &.bms-svg--full {
     top: 0;

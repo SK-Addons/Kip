@@ -10,9 +10,9 @@
 }
 
 .tile {
-  --pad-x: min(7cqmin, 22px);
-  --pad-y: min(5.5cqmin, 18px);
-  --gap: min(2.5cqmin, 10px);
+  --pad-x: var(--kip-widget-card-padding);
+  --pad-y: var(--kip-widget-card-padding);
+  --gap: var(--kip-widget-card-gap);
   --accent: var(--kip-contrast-color);
   box-sizing: border-box;
   height: 100%;
