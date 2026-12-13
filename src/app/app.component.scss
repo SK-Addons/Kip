@@ -19,6 +19,10 @@ mat-sidenav {
 
 mat-sidenav.sidenav-notifications {
   width: 230px;
+  // Same black as the widget cards; the notification cards use the zones panel rows' colour.
+  @include mat.sidenav-overrides((
+    container-background-color: var(--kip-widget-card-background-color),
+  ));
   z-index: 1200; // ensure sidenav sits above the notification overlay panel
 }
 

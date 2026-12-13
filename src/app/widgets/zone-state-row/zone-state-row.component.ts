@@ -1,6 +1,5 @@
 import { Component, computed, input } from '@angular/core';
 import type { IDynamicControl } from '../../core/interfaces/widgets-interface';
-import { States } from '../../core/interfaces/signalk-interfaces';
 import type { ITheme } from '../../core/services/app-service';
 import { controlColors } from '../shared/control-colors';
 
@@ -27,11 +26,6 @@ export class ZoneStateRowComponent {
   protected readonly label = computed(() => {
     const s = this.state();
     return s ? s.charAt(0).toUpperCase() + s.slice(1) : '--';
-  });
-
-  protected readonly blink = computed(() => {
-    const s = this.state();
-    return s === States.Emergency ? 'blink-fast' : s === States.Alarm ? 'blink-slow' : '';
   });
 
   protected readonly ariaLabel = computed(() => {

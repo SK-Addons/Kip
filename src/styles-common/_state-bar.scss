@@ -26,3 +26,27 @@ $state-bar-width: 7px;
   &.state-alarm { --state-color: var(--kip-zone-alarm-color); }
   &.state-emergency { --state-color: var(--kip-zone-emergency-color); }
 }
+
+// Alarm blinks slowly and Emergency quickly, as KIP's zone boxes did: the bar and the given
+// parts (e.g. the state name). Include in the same rule as `state-bar`.
+@mixin state-bar-blink($parts) {
+  @keyframes state-blink-slow {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0.45; }
+  }
+
+  @keyframes state-blink-fast {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0.15; }
+  }
+
+  &.state-alarm::before,
+  &.state-alarm #{$parts} {
+    animation: state-blink-slow 1000ms step-end infinite;
+  }
+
+  &.state-emergency::before,
+  &.state-emergency #{$parts} {
+    animation: state-blink-fast 300ms step-end infinite;
+  }
+}
