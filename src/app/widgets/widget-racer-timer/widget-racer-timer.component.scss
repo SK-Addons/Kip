@@ -1,167 +1,202 @@
-@use '@angular/material' as mat;
+@use '../shared/panel-button' as *;
+
+// Racer time to start: KIP title band (widget-title), a large reading centred in the space
+// between the title and the keys, and a row of keys (control mode key first). Keys use the panel
+// button shared with the control widgets, in KIP's colours, as on the Countdown Timer.
 :host {
-  overflow: clip;
   display: block;
-  height: 100%;
-  width: 100%;
-}
-
-.timer-wrapper {
-  width: 100%;
-  height: 100%;
-  min-height: 1px;
-}
-
-.timer-canvas {
-  width: 100% !important;
-  height: 100% !important;
-  display: block;
-}
-
-.filler {
-  width: 100%;
-  height: 76%;
-}
-
-.buttons-container {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: space-between;
-  column-gap: 2%;
   position: relative;
-  height: 24%;
   width: 100%;
-  padding: 0px 10px 14px 10px;
-  z-index: 20;
-  pointer-events: auto;
-  align-items: center;
+  height: 100%;
+  container-type: size;
 }
 
-.button {
-  min-width: 0px;
-  width: 100%;
-  border-radius: 12px;
+// widget-title fills the host and draws the title in its top band; taps go through to the keys.
+.tile-title {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tile {
+  --pad-x: min(7cqmin, 22px);
+  --pad-y: min(5.5cqmin, 18px);
+  --gap: min(2.5cqmin, 10px);
+  --accent: var(--kip-contrast-color);
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 0.45fr);
+  gap: var(--gap);
+  // Under the title band, like the other widgets with a title.
+  padding: calc(15cqh + var(--gap)) var(--pad-x) var(--pad-y);
+}
+
+// OCS: in the title band, right corner.
+.pill-ocs {
+  position: absolute;
+  top: 0;
+  right: var(--pad-x);
+  height: 15cqh;
+  display: flex;
+  align-items: center;
+  font-size: 7cqh;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--kip-zone-alarm-color);
+}
+
+// Largest that fits: the digits fill about 96% of the row's height (bold digits are ~0.76 em
+// tall), or the text fills its width (measured width in em). The digits are centred in the row:
+// between the top of the tile (or the title) and the keys.
+.reading {
+  min-height: 0;
+  display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  @include mat.button-overrides((
-    filled-container-height: 100%,
-    filled-horizontal-padding: 0px,
-    filled-icon-spacing: 0px,
-  ));
-}
+  container-type: size;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
 
-.select-button {
-  flex: none;
-  width: 18%;
-  @include mat.button-overrides((
-    filled-container-color: var(--kip-blue-color),
-    filled-label-text-color: var(--kip-contrast-color)
-  ));
-}
-
-.main-button {
-  flex: 1 1 auto;
-  @include mat.button-overrides((
-    filled-container-color: var(--kip-port-color),
-    filled-label-text-color: var(--kip-contrast-color)
-  ));
-}
-
-.other-button {
-  flex: 1 1 auto;
-  @include mat.button-overrides((
-    filled-container-color: var(--kip-blue-color),
-    filled-label-text-color: var(--kip-contrast-color)
-  ));
-}
-
-.main-small-button {
-  flex: 1 1 auto;
-  @include mat.button-overrides((
-    filled-container-color: var(--kip-port-color),
-    filled-label-text-color: var(--kip-contrast-color)
-  ));
-}
-
-.other-small-button {
-  flex: 1 1 auto;
-  @include mat.button-overrides((
-    filled-container-color: var(--kip-blue-color),
-    filled-label-text-color: var(--kip-contrast-color)
-  ));
-}
-
-.set-start-at {
-  flex: 1 1 auto;
-  background-color: var(--kip-contrast-color);
-}
-
-.start-at {
-  height: 100%;
-  width: 100%;
-  flex: 1 1 auto;
-  svg {
-    fill: var(--kip-contrast-color);
-    text {
-      font-family: Roboto;
-      font-size: 9px;
-      font-weight: normal;
-      text-align: center;
-      text-anchor: middle;
-      font-style: normal;
-      font-variant: normal;
-      font-stretch: normal;
-      font-variant-ligatures: normal;
-      font-variant-caps: normal;
-      font-variant-numeric: normal;
-      font-variant-east-asian: normal;
-      stroke: none;
+  .fit {
+    font-size: min(calc(100cqh * 0.85 / 0.71), calc(100cqw * 0.98 / var(--reading-em)));
+    // Raised a little: the title text sits high in its band, so true centring looks low.
+    translate: 0 -4cqh;
+    line-height: 0.72;
+    // Trim the line box to the digits (cap height to baseline), so flex centring centres the
+    // digits themselves. Browsers without text-box keep the line-height approximation above.
+    @supports (text-box: trim-both cap alphabetic) {
+      line-height: normal;
+      text-box: trim-both cap alphabetic;
     }
   }
 }
 
-.buttons-svg-icon {
-  width: 100%;
-  height: 100%;
-  margin: 0px;
-  padding: 0px;
+.keys {
+  min-height: 0;
+  display: flex;
+  gap: var(--gap);
+  font-size: min(8cqh, 5.5cqw, 24px);
 }
 
-.svg-content {
-  width: 100%;
-  height: 100%;
-  padding: 0em;
-  margin: 0em;
-  text {
-    font-family: Roboto;
-    font-size: 15px;
-    font-weight: bold;
-    text-align: center;
-    text-anchor:middle;
-    font-style: normal;
-    font-variant: normal;
-    font-stretch: normal;
-    font-variant-ligatures: normal;
-    font-variant-caps: normal;
-    font-variant-numeric: normal;
-    font-variant-east-asian: normal;
-    stroke: none;
+// Keys in the KIP blue (dim at rest, full when pressed), with the main actions in red as in KIP.
+.key {
+  @include panel-button;
+  @include panel-button-label;
+  flex: 1 1 0;
+  padding: 0 0.3em;
+  font-weight: 600;
+  background: var(--kip-blue-dim-color);
+  color: var(--kip-contrast-color);
+
+  &:active {
+    background: var(--kip-blue-color);
   }
 }
 
-.svg-start-at {
-  text {
-    fill: var(--kip-contrast-dim-color);
+.key.key-main {
+  background: var(--kip-port-color);
+  color: var(--kip-contrast-color);
+  font-weight: 700;
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.key-wide {
+  flex-grow: 1.4;
+}
+
+.key-mode {
+  flex: 0 0 auto;
+  width: 2.4em;
+
+  svg {
+    height: 1.1em;
+    fill: currentColor;
+  }
+}
+
+// Mode 0: the start time, read-only. Caption and time share a baseline; the pair is centred
+// vertically and against the right edge, like the start time field of mode 4.
+.start-at {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.start-at-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+
+.start-at-time {
+  font-size: 1.2em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--kip-contrast-color);
+}
+
+// Mode 4: set an absolute start time. The label sits right against the field, which is only as
+// wide as the time and its clock icon.
+.set-start {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 0.4em;
+}
+
+.set-start-label {
+  @include panel-button-label;
+  align-self: center;
+}
+
+// Captions of modes 0 and 4 ("Start time", "Set start time"): same font and size.
+.start-at-caption,
+.set-start-label {
+  font-size: 0.8em;
+  font-weight: 500;
+  color: var(--kip-contrast-dim-color);
+}
+
+// On a lighter surface so it stands out.
+.time-input {
+  flex: 0 0 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 0.6em;
+  border: 0;
+  border-radius: 0.6em;
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--kip-contrast-color);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  // The browser's clock icon is black: draw it as a mask in the dim contrast colour instead.
+  &::-webkit-calendar-picker-indicator {
+    background: var(--kip-contrast-dim-color);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16a8 8 0 0 1 0-16zm-1 3v6l5 3 1-1.7-4-2.4V7z'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16a8 8 0 0 1 0-16zm-1 3v6l5 3 1-1.7-4-2.4V7z'/%3E%3C/svg%3E") center / contain no-repeat;
+    cursor: pointer;
   }
 }
 
 .widgetOverlay {
   position: absolute;
-  width: 100%;
-  height: 100%;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   color: transparent;
   z-index: 21;
 }

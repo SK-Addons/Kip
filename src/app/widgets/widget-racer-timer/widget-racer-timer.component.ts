@@ -1,17 +1,13 @@
 import {
-  AfterViewInit,
   Component,
   DestroyRef,
   computed,
   effect,
-  ElementRef,
   inject,
   input,
   model,
-  OnDestroy,
   signal,
-  untracked,
-  viewChild
+  untracked
 } from '@angular/core';
 import {WidgetRuntimeDirective} from '../../core/directives/widget-runtime.directive';
 import {WidgetStreamsDirective} from '../../core/directives/widget-streams.directive';
@@ -19,22 +15,19 @@ import type {IPathArray, IWidgetSvcConfig} from '../../core/interfaces/widgets-i
 import {ITheme} from '../../core/services/app-service';
 import {SignalkRequestsService} from '../../core/services/signalk-requests.service';
 import {DashboardService} from '../../core/services/dashboard.service';
-import {CanvasService} from '../../core/services/canvas.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {getColors} from '../../core/utils/themeColors.utils';
 import {FormsModule} from '@angular/forms';
-import {MatButtonModule} from '@angular/material/button';
-import {MatIconModule} from '@angular/material/icon';
-import {MatTooltipModule} from '@angular/material/tooltip';
-import {MatInput} from '@angular/material/input';
+import { textWidthEm } from '../../core/utils/widget-text.util';
+import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 
 @Component({
   selector: 'widget-racer-timer',
   templateUrl: './widget-racer-timer.component.html',
   styleUrls: ['./widget-racer-timer.component.scss'],
-  imports: [FormsModule, MatButtonModule, MatIconModule, MatTooltipModule, MatInput]
+  imports: [FormsModule, WidgetTitleComponent]
 })
-export class WidgetRacerTimerComponent implements AfterViewInit, OnDestroy {
+export class WidgetRacerTimerComponent {
   // Functional inputs
   public id = input.required<string>();
   public type = input.required<string>();
@@ -63,26 +56,22 @@ export class WidgetRacerTimerComponent implements AfterViewInit, OnDestroy {
   private readonly streams = inject(WidgetStreamsDirective);
   private readonly signalk = inject(SignalkRequestsService);
   protected readonly dashboard = inject(DashboardService);
-  private readonly canvas = inject(CanvasService);
   private readonly destroyRef = inject(DestroyRef);
-
-  // Canvas refs
-  private canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvasMainRef');
-  private canvasElement: HTMLCanvasElement | null = null;
-  private ctx: CanvasRenderingContext2D | null = null;
-  private cssWidth = 0;
-  private cssHeight = 0;
-  private titleBitmap: HTMLCanvasElement | null = null;
-  private titleBitmapText: string | null = null;
-  private titleBitmapColor: string | null = null;
 
   // Signals
   protected labelColor = signal<string>('');
   protected mode = signal<number>(1); // mimic legacy mode state machine
-  private ttsValue: number | null = null;
+  private readonly tts = signal<number | null>(null);
   private dtsValue: number | null = null;
   private valueColor = '';
-  private valueStateColor = '';
+  /** Reading colour: widget colour, then Alert under 60 s, Warn under 10 s, Alarm when over the line. */
+  protected readonly valueStateColor = signal('');
+  /** Over the start line (distance to the line negative) in the final seconds or at the start. */
+  protected readonly ocs = signal(false);
+  protected readonly displayName = computed(() => this.normalizedConfig().displayName || 'TTS');
+  protected readonly valueText = computed(() => this.toHHMMSS(this.tts() ?? 0));
+  /** Countdown width in em (digits measured as 8, so the size doesn't jump), for the fit-to-width size. */
+  protected readonly readingEm = computed(() => textWidthEm(this.valueText().replace(/\d/g, '8'), 'bold'));
   protected startAtTime = signal<string>('00:00:00');
   protected startAtTimeEdit = model<string>('');
   private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetRacerTimerComponent.DEFAULT_CONFIG);
@@ -97,8 +86,7 @@ export class WidgetRacerTimerComponent implements AfterViewInit, OnDestroy {
         const palette = getColors(cfg.color ?? 'contrast', theme);
         this.labelColor.set(palette.dim);
         this.valueColor = palette.color;
-        this.valueStateColor = palette.color;
-        this.draw();
+        this.updateValueColor();
       });
     });
 
@@ -109,12 +97,12 @@ export class WidgetRacerTimerComponent implements AfterViewInit, OnDestroy {
       const path = paths?.['ttsPath']?.path;
       if (!path) return;
       untracked(() => this.streams.observe('ttsPath', pkt => {
-        const lastTts = this.ttsValue;
-        this.ttsValue = pkt?.data?.value ?? null;
+        const lastTts = this.tts();
+        this.tts.set(pkt?.data?.value ?? null);
         this.updateValueColor();
-        this.draw();
-        if (this.shouldBeep(lastTts, this.ttsValue)) this.beepForValue(this.ttsValue!);
-        if ((cfg.nextDashboard ?? -1) >= 0 && lastTts === 1 && this.ttsValue === 0 && (!this.dtsValue || this.dtsValue >= 0)) {
+        const current = this.tts();
+        if (this.shouldBeep(lastTts, current)) this.beepForValue(current!);
+        if ((cfg.nextDashboard ?? -1) >= 0 && lastTts === 1 && current === 0 && (!this.dtsValue || this.dtsValue >= 0)) {
           // Navigation handled externally (legacy used router) – could inject Router if needed
         }
       }));
@@ -137,7 +125,6 @@ export class WidgetRacerTimerComponent implements AfterViewInit, OnDestroy {
           this.startAtTimeEdit.set(iso.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
           this.startAtTime.set(this.startAtTimeEdit());
         }
-        this.draw();
       }));
     });
 
@@ -149,6 +136,7 @@ export class WidgetRacerTimerComponent implements AfterViewInit, OnDestroy {
       if (!path) return;
       untracked(() => this.streams.observe('dtsPath', pkt => {
         this.dtsValue = pkt?.data?.value ?? null;
+        this.updateValueColor();
       }));
     });
 
@@ -160,34 +148,12 @@ export class WidgetRacerTimerComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  // Canvas lifecycle
-  ngAfterViewInit() {
-    this.canvasElement = this.canvasRef().nativeElement;
-    this.ctx = this.canvasElement.getContext('2d');
-    this.canvas.registerCanvas(this.canvasElement, {
-      autoRelease: true, onResize: (w, h) => {
-        this.cssWidth = w;
-        this.cssHeight = h;
-        this.draw();
-      }
-    });
-    // initial dims
-    this.cssHeight = Math.round(this.canvasElement.getBoundingClientRect().height);
-    this.cssWidth = Math.round(this.canvasElement.getBoundingClientRect().width);
-    this.draw();
-  }
-
-  ngOnDestroy() {
-    try { if (this.canvasElement) this.canvas.unregisterCanvas(this.canvasElement); } catch { /* ignore */ }
-  }
-
   // Interaction methods (mapped from legacy)
   public toggleMode(): void {
     this.mode.update(v => (v + 1) % 5);
-    const tts = this.ttsValue;
+    const tts = this.tts();
     if (this.mode() === 1 && this.isStartTimerRunning()) this.mode.set(2);
     if (this.mode() === 2 && tts !== 0 && !this.isStartTimerRunning()) this.mode.set(3);
-    this.draw();
   }
 
   public sendStartTimerCommand(command: string): void {
@@ -211,7 +177,7 @@ export class WidgetRacerTimerComponent implements AfterViewInit, OnDestroy {
 
   // Helpers
   private isStartTimerRunning(): boolean {
-    return (this.ttsValue ?? 0) > 0 && this.startAtTime() !== null && this.startAtTime() !== 'HH:MM:SS';
+    return (this.tts() ?? 0) > 0 && this.startAtTime() !== null && this.startAtTime() !== 'HH:MM:SS';
   }
 
   private shouldBeep(lastVal: number | null, current: number | null): boolean {
@@ -234,19 +200,21 @@ export class WidgetRacerTimerComponent implements AfterViewInit, OnDestroy {
   private updateValueColor() {
     const theme = this.theme(); const cfg = this.normalizedConfig();
     if (!theme) return;
+    const tts = this.tts();
+    const overLine = (this.dtsValue ?? 0) < 0;
+    let color = this.valueColor;
+    let ocs = false;
     if (cfg.ignoreZones) {
-      if (!this.ttsValue) this.valueStateColor = this.valueColor;
-      else if (this.ttsValue === 0) this.valueStateColor = this.valueColor;
-      else if (this.ttsValue < 10) this.valueStateColor = (this.dtsValue ?? 0) < 0 ? theme.zoneAlarm : theme.zoneWarn;
-      else if (this.ttsValue < 60) this.valueStateColor = theme.zoneAlert;
-      else this.valueStateColor = this.valueColor;
-    } else {
-      this.valueStateColor = this.valueColor; // states path not used; kept for future
+      if (!tts) color = this.valueColor;
+      else if (tts < 10) { color = overLine ? theme.zoneAlarm : theme.zoneWarn; ocs = overLine; }
+      else if (tts < 60) color = theme.zoneAlert;
     }
-    if (this.ttsValue === 0) {
+    if (tts === 0) {
       this.mode.set(2);
-      if ((this.dtsValue ?? 0) < 0) this.valueStateColor = theme.zoneAlarm;
+      if (overLine) { color = theme.zoneAlarm; ocs = true; }
     } else if (this.mode() === 1 && this.isStartTimerRunning()) this.mode.set(2);
+    this.valueStateColor.set(color);
+    this.ocs.set(ocs);
   }
 
   private toHHMMSS(totalSeconds: number): string {
@@ -260,36 +228,6 @@ export class WidgetRacerTimerComponent implements AfterViewInit, OnDestroy {
     if (hours === 0)
       return `${sign}${minutes.toString().padStart(1, '0')}:${seconds.toString().padStart(2, '0')}`;
     return `${sign}${hours.toString().padStart(1, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-  }
-
-  private getValueText(): string {
-    return this.toHHMMSS(this.ttsValue ?? 0);
-  }
-
-  private draw() {
-    if (!this.ctx || !this.canvasElement) return;
-    const cfg = this.runtime.options();
-    const name = cfg?.displayName || 'TTS';
-    const titleColor = this.labelColor();
-    if (!this.titleBitmap || this.titleBitmap.width !== this.canvasElement.width || this.titleBitmap.height !== this.canvasElement.height || this.titleBitmapText !== name || this.titleBitmapColor !== titleColor) {
-      this.titleBitmap = this.canvas.createTitleBitmap(name, titleColor, 'normal', this.cssWidth, this.cssHeight);
-      this.titleBitmapText = name;
-      this.titleBitmapColor = titleColor;
-    }
-    this.canvas.clearCanvas(this.ctx, this.cssWidth, this.cssHeight);
-    if (this.titleBitmap) this.ctx.drawImage(this.titleBitmap, 0, 0, this.cssWidth, this.cssHeight);
-    this.canvas.drawText(
-      this.ctx,
-      this.getValueText(),
-      Math.floor(this.cssWidth * 0.5),
-      Math.floor(this.cssHeight * 0.55),
-      Math.floor(this.cssWidth * 0.95),
-      Math.floor(this.cssHeight * 0.90),
-      'bold',
-      this.valueStateColor,
-      'center',
-      'middle'
-    );
   }
 
   private beep(frequency = 440, duration = 100) {
