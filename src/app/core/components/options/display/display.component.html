@@ -17,8 +17,14 @@
           (change)="isAutoNightModeSupported($event)"
           name="autoNightMode"
           [(ngModel)]="autoNightMode">
-          Automatically activate day and night modes based on sun phases.
+          Follow the sun: your theme by day, Dark at sunset and dawn, night mode when it's dark.
         </mat-slide-toggle>
+        @if (autoNightMode() && !hasDayNightSource()) {
+          <p class="night-source-hint mat-body-small">
+            No sun data from Signal K yet, so KIP won't switch automatically. The Derived Data plugin
+            needs a GPS position on the server to calculate the sun phases.
+          </p>
+        }
         <mat-slide-toggle
           #redNightModeToggle
           class="full-width sliders"
@@ -45,15 +51,18 @@
           </mat-panel-title>
           @if (!isPhonePortrait().matches) {
             <mat-panel-description>
-              Choose your preferred high-contrast theme.
+              Choose the daytime theme.
             </mat-panel-description>
           }
         </mat-expansion-panel-header>
         <mat-slide-toggle class="full-width"
           [(ngModel)]="isLightTheme"
           name="isLightTheme">
-            Enable light theme for brighter display settings.
+            Use the Light theme in daytime, for bright conditions.
         </mat-slide-toggle>
+        <p class="dev-option-helper mat-body-small" role="note">
+          Night mode and the automatic sunset switch always use Dark.
+        </p>
       </mat-expansion-panel>
       <mat-expansion-panel>
         <mat-expansion-panel-header>

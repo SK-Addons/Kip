@@ -120,6 +120,7 @@ export class AppHelpComponent {
     return 'items' in item;
   }
 
+
   protected selectFile(file: string): void {
     this.selectedFile.set(file);
     this._router.navigate(['/help', this.toPageSegment(file)]);

@@ -4,9 +4,7 @@ import { Methods, States } from '../../interfaces/signalk-interfaces';
 import { INotificationConfig } from '../../interfaces/app-settings.interfaces';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatBadgeModule } from '@angular/material/badge';
-import { SlicePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
-import { MatListModule } from '@angular/material/list';
 import { MatIconModule } from '@angular/material/icon';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map, combineLatest } from 'rxjs';
@@ -17,7 +15,7 @@ import { INotification } from '../../services/notifications.service';
   selector: 'menu-notifications',
   templateUrl: './menu-notifications.component.html',
   styleUrls: ['./menu-notifications.component.scss'],
-  imports: [MatListModule, MatButtonModule, MatBadgeModule, MatTooltipModule, MatIconModule, SlicePipe],
+  imports: [MatButtonModule, MatBadgeModule, MatTooltipModule, MatIconModule],
 })
 export class MenuNotificationsComponent {
   private readonly _notificationsService = inject(NotificationsService);
@@ -50,6 +48,13 @@ export class MenuNotificationsComponent {
     ),
     { requireSync: true, equal: isEqual }
   ) as Signal<INotification[]>;
+  /** Material icon shown on each notification card, by state; other states show 'info'. */
+  protected readonly stateIcons: Record<string, string> = {
+    alert: 'report',
+    warn: 'warning',
+    alarm: 'error',
+    emergency: 'emergency_home'
+  };
   protected isMuted = false;
 
   protected mutePlayer(state: boolean): void {

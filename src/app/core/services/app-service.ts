@@ -1,4 +1,4 @@
-import { effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { MatIconRegistry } from '@angular/material/icon';
 import { DomSanitizer } from '@angular/platform-browser';
 import { BehaviorSubject } from 'rxjs';
@@ -90,6 +90,10 @@ export class AppService {
   };
 
   private readonly MODE_PATH: string = 'self.environment.mode';
+  /** Sun phase from the Derived Data plugin: nauticalDawn, dawn, sunrise, day, sunset, dusk, nauticalDusk or night. */
+  private readonly SUN_PATH: string = 'self.environment.sun';
+  private static readonly TWILIGHT_SUN_PHASES = ['sunset', 'dusk', 'dawn'];
+  private static readonly NIGHT_SUN_PHASES = ['nauticalDusk', 'nauticalDawn', 'night'];
   public readonly configurableThemeColors: {label: string, value: string}[] = [
     {label: "Contrast", value: "contrast"},
     {label: "Blue", value: "blue"},
@@ -107,12 +111,19 @@ export class AppService {
   private readonly _iconRegistry = inject(MatIconRegistry);
   private readonly _sanitizer = inject(DomSanitizer);
   public isNightMode = signal<boolean>(false);
+  /** Auto mode between day and night (sunset, dusk, dawn): the Dark theme without the night tint. */
+  private readonly isTwilight = signal<boolean>(false);
   private _useAutoNightMode = toSignal(this._settings.getAutoNightModeAsO(), { requireSync: true });
   private _theme = toSignal(this._settings.getThemeNameAsO(), { requireSync: true });
   private _redNightMode = toSignal(this._settings.getRedNightModeAsO(), { requireSync: true });
   private _environmentMode = toSignal(this._data.subscribePath(this.MODE_PATH, 'default'));
+  private _environmentSun = toSignal(this._data.subscribePath(this.SUN_PATH, 'default'));
 
-  private previousEnvironmentMode: string | null = null;
+  /** True once Signal K publishes a sun phase or day/night mode, which automatic night mode needs. */
+  public readonly hasDayNightSource = computed(() =>
+    this._environmentSun()?.data?.value != null || this._environmentMode()?.data?.value != null);
+
+  private lastAutoPhase: string | null = null;
 
   public readonly appVersion = signal<string>(packageInfo.version);
   public readonly browserVersion = signal<string>('Unknown');
@@ -124,42 +135,42 @@ export class AppService {
       this._sanitizer.bypassSecurityTrustResourceUrl('assets/svg/icons.svg')
     );
 
+    // Applies the theme classes and re-reads the colour roles whenever the theme, night mode,
+    // twilight or red night mode changes, so widgets drawing with ITheme values follow along.
     effect(() => {
-      if (this._theme() === 'light-theme') {
-        document.body.classList.toggle('light-theme', this._theme() === 'light-theme');
-      } else {
-        // Remove the light theme class if it exists
-        document.body.classList.remove('light-theme');
-      }
+      this._theme();
+      this._redNightMode();
+      this.isNightMode();
+      this.isTwilight();
+      untracked(() => this.toggleDayNightMode());
     });
 
+    // Auto mode: the sun phase (when published) gives three steps, day -> twilight -> night;
+    // otherwise environment.mode gives day / night.
     effect(() => {
+      const sun = this._environmentSun()?.data?.value;
       const mode = this._environmentMode()?.data?.value;
+      const auto = this._useAutoNightMode();
 
       untracked(() => {
-        if (typeof mode !== 'string') {
+        if (!auto) {
+          // Twilight only exists in auto mode. Forget the last phase so switching auto mode back
+          // on applies the current one straight away.
+          this.lastAutoPhase = null;
+          this.isTwilight.set(false);
           return;
         }
-        if (this.previousEnvironmentMode === mode) return; // No change in mode
-
-        this.previousEnvironmentMode = mode;
-
-        if (this._useAutoNightMode()) {
-          this.isNightMode.set(mode === "night");
-          this.toggleDayNightMode();
+        let phase: string | null = null;
+        if (typeof sun === 'string') {
+          phase = AppService.NIGHT_SUN_PHASES.includes(sun) ? 'night'
+            : AppService.TWILIGHT_SUN_PHASES.includes(sun) ? 'twilight' : 'day';
+        } else if (typeof mode === 'string') {
+          phase = mode === 'night' ? 'night' : 'day';
         }
-      });
-    });
-
-    effect(() => {
-      const redNightMode = this._redNightMode();
-
-      untracked(() => {
-        if (redNightMode) {
-          this.toggleDayNightMode();
-        } else {
-          this.toggleDayNightMode();
-        }
+        if (phase === null || this.lastAutoPhase === phase) return; // No change
+        this.lastAutoPhase = phase;
+        this.isNightMode.set(phase === 'night');
+        this.isTwilight.set(phase === 'twilight');
       });
     });
 
@@ -232,26 +243,22 @@ export class AppService {
     appFilterWrapper.style.setProperty('--kip-nightModeFilters', additionalFilters);
   }
 
-  public toggleDayNightMode(): void {
-    if (this.isNightMode()) {
-      if (this._redNightMode()) {
-        document.body.classList.toggle('night-theme', true);
-        this.setBrightness(1, false);
-      } else {
-        this.setBrightness(this._settings.getNightModeBrightness(), true);
-        document.body.classList.remove('night-theme');
-        if (this._theme() === 'light-theme') {
-          document.body.classList.toggle('light-theme', this._theme() === 'light-theme');
-        } else {
-          document.body.classList.remove('light-theme');
-        }
-      }
+  /**
+   * Applies the theme classes for the current state: the chosen theme by day, Dark at twilight
+   * and at night so a bright Light theme is never shown after sunset. Night mode also dims, or
+   * uses the red-only theme.
+   */
+  private toggleDayNightMode(): void {
+    const night = this.isNightMode();
+    const redNight = night && this._redNightMode();
+    const afterDark = night || this.isTwilight();
 
+    document.body.classList.toggle('night-theme', redNight);
+    document.body.classList.toggle('light-theme', !afterDark && this._theme() === 'light-theme');
+
+    if (night && !redNight) {
+      this.setBrightness(this._settings.getNightModeBrightness(), true);
     } else {
-      document.body.classList.remove('night-theme');
-      if (this._theme() === 'light-theme') {
-        document.body.classList.toggle('light-theme', this._theme() === 'light-theme');
-      }
       this.setBrightness(1, false);
     }
     this.readThemeCssRoleVariables();

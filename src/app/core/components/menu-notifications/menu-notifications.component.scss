@@ -1,73 +1,108 @@
-.notification-container {
+// Notifications menu: one card per notification on the widget card colour, with a severity
+// bar in the zone colour on its left edge. Spacing and the bar width follow the actions menu tiles.
+:host {
+  display: block;
+  height: 100%;
+}
+
+.notif-list {
+  box-sizing: border-box;
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: space-evenly;
-  padding: 2px 10px 7px 10px ;
-  scroll-behavior: smooth;
-}
-
-mat-icon {
-  margin-right: 10px;
-}
-
-.scrollable-text {
-  overflow: hidden; /* Hide overflowing content */
-  white-space: nowrap; /* Prevent text from wrapping */
-  text-overflow: ellipsis; /* Add ellipsis (...) for overflow */
-}
-
-.scrollable-text:hover {
-  overflow: auto; /* Allow scrolling on hover */
-  white-space: normal; /* Allow text to wrap */
-  word-wrap: break-word; /* Break long words if necessary */
-}
-
-.notification-title {
-  text-transform: capitalize;
-  font-size: var(--mat-sys-headline-small-size);
-  width: calc(100% - 34px);
-}
-
-.notification-path {
-  font-size: var(--mat-sys-body-small-size);
-  word-break: break-all;
-  width: 100%;
-}
-
-.notification-text {
-  font-size: var(--mat-sys-body-small-line-height);
-  font-style: italic;
-  width: 100%;
-  overflow: auto; /* Allow scrolling on hover */
-  white-space: normal; /* Allow text to wrap */
-  word-wrap: break-word; /* Break long words if necessary */
-}
-
-.notification-action-btn {
-  background-color: var(--mat-sys-surface-container);
-}
-
-.notification-btn-container {
-  display: inline-block;
-  width: 50%;
-  height: 48px;
-  text-align: center;
-}
-
-.menu-item-container {
+  flex-direction: column;
+  gap: 5px;
   width: 230px;
+  height: calc(100% - 48px);
+  padding: 3px 1px;
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  height: calc(100% - 48px);
 }
 
-.notification-bottom-container {
-  position: absolute;
-  bottom: 0px;
-  width: 100%;
-  background-color: var(--mat-sys-surface-container);
+.notif-card {
+  // Normal and nominal notifications use the default text colour, like the original info icon.
+  --state-color: currentColor;
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 10px 19px;
+  border-radius: var(--mat-sys-corner-small);
+  overflow: hidden;
+  background: var(--kip-widget-card-background-color);
+
+  // Severity bar, clipped by the card corners like the active tile's accent bar in the actions menu.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 7px;
+    background: var(--state-color);
+  }
+
+  &.state-alert { --state-color: var(--kip-zone-alert-color); }
+  &.state-warn { --state-color: var(--kip-zone-warn-color); }
+  &.state-alarm { --state-color: var(--kip-zone-alarm-color); }
+  &.state-emergency { --state-color: var(--kip-zone-emergency-color); }
+}
+
+.notif-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  // Only the icon takes the zone colour; the state text keeps the default text colour.
+  mat-icon {
+    color: var(--state-color);
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.notif-state {
+  font: var(--mat-sys-label-large);
+  letter-spacing: var(--mat-sys-label-large-tracking);
+  text-transform: uppercase;
+}
+
+.notif-text {
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+  overflow-wrap: anywhere;
+}
+
+.notif-keys {
+  display: flex;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.notif-key {
+  flex: 1 1 0;
+  min-width: 0;
+
+  // Icon-only button: drop Material's leading-icon offset so the icon is centred.
+  .mat-icon {
+    margin: 0;
+  }
+}
+
+.notif-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 8px;
+  text-align: center;
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+}
+
+.notif-empty-title {
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
 }
 
 .actions-container {
@@ -88,38 +123,3 @@ mat-icon {
   border-bottom-right-radius: var(--mat-sidenav-container-shape, var(--mat-sys-corner-large));
 }
 
-.icon-alert-color {
-  color: var(--kip-zone-alert-color);
-}
-
-.icon-warn-color {
-  color: var(--kip-zone-warn-color);
-}
-
-.icon-alarm-color {
-  color: var(--kip-zone-alarm-color);
-}
-
-.icon-emergency-color {
-  color: var(--kip-zone-emergency-color);
-}
-
- // Blink button on Alarm or Emergency state
- .alarm-emergency-blink {
-  animation: blinking-emergency 1.5s infinite;
-}
-
-@keyframes blinking-emergency {
-  0%{		background-color: var(--kip-zone-alarm-color);	}
-  50%{	background-color: transparent;	}
-  100%{	background-color: var(--kip-zone-alarm-color);	}
-}
-
-// Change icon color based on warn state
-.warn {
-  color: var(--kip-zone-warn-color);
-}
-
-.notification-divider {
-  padding-top: 10px;
-}

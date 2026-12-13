@@ -9,6 +9,12 @@
   margin: 5px 0px 5px 0px;
 }
 
+// Shown under the automatic night mode switch while Signal K sends no sun phase or mode.
+.night-source-hint {
+  margin: 0 0 10px 55px;
+  color: var(--kip-orange-color);
+}
+
 .disable-color {
   color: var(--mat-sys-outline);
 }
