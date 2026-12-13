@@ -26,7 +26,7 @@ describe('WidgetInverterComponent', () => {
     inverter: { trackedDevices: [] as { id: string; source: string; key: string }[], optionsById: {} }
   };
   const meta: Record<string, unknown> = {};
-  const data = { subscribePathTreeWithInitial: vi.fn(), getPathObject: vi.fn((path: string) => meta[path] ? { meta: meta[path] } : null) };
+  const data = { subscribePathTreeWithInitial: vi.fn(), getPathMeta: vi.fn((path: string) => meta[path] ?? null) };
   const units = {
     convertToUnit: (unit: string, v: number) => unit === 'celsius' ? v - 273.15 : v,
     getDefaults: () => ({ Temperature: 'celsius' }),
@@ -106,10 +106,10 @@ describe('WidgetInverterComponent', () => {
     const v = view();
     expect([v.powerText, v.powerUnit]).toEqual(['710', 'W']);
     expect(v.dcMain).toBe(`${n(12.8, 1)} V`);
-    expect(v.dcSub).toBe(`${n(-58, 1)} A · ${n(742, 0)} W`);
+    expect(v.dcParts.join(' · ')).toBe(`${n(-58, 1)} A · ${n(742, 0)} W`);
     expect([v.acMain, v.acSub]).toEqual(['230 V', `${n(50, 1)} Hz`]);
     expect(v.stateText).toBe('Inverting');
-    expect(v.temperatureText).toBe('38°C');
+    expect(v.temperatureText).toBe('38 °C');
   });
 
   it('fills the output current against the rating set in Signal K, with its zones', async () => {
@@ -342,7 +342,7 @@ describe('WidgetInverterComponent', () => {
     fixture.detectChanges();
     const v = view('276');
     expect(v.dcMain).toBe(`${n(13.25, 1)} V`);
-    expect(v.dcSub).toBe(`52% · ${n(8.1, 1)} A · ${n(107, 0)} W`);
+    expect(v.dcParts.join(' · ')).toBe(`52% · ${n(8.1, 1)} A · ${n(107, 0)} W`);
     expect(v.dcParts).toEqual(['52%', `${n(8.1, 1)} A`, `${n(107, 0)} W`]);
     expect(v.charging).toBe(true);
     // Negative output power (AC-coupled PV pushing back) keeps its sign; the AC arrow reverses.
@@ -375,6 +375,19 @@ describe('WidgetInverterComponent', () => {
     await create([...boat, update(`${MULTI}.acin.voltage`, 229), update(`${MULTI}.acin.current`, 6.2),
       update(`${MULTI}.acin.1.currentLimit`, 30), update(`${MULTI}.acin.currentLimit`, 16)]);
     expect(view().shore!.text).toBe(`${n(6.2, 1)} / 30 A`);
+  });
+
+  it('prefers inverterMode over mode', async () => {
+    await create([...boat, update(`${MULTI}.mode`, 'charging')]);
+    expect(view().stateText).toBe('Inverting');
+  });
+
+  it('ignores chargers that are not inverters', async () => {
+    await create(boat);
+    const before = views();
+    live.next(update('self.electrical.chargers.solo.voltage', 13.1));
+    await new Promise(r => setTimeout(r, 600));
+    expect(views()).toBe(before);
   });
 
   it('shows only the tracked inverters', async () => {

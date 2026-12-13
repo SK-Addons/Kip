@@ -21,7 +21,7 @@ describe('WidgetAcComponent', () => {
     ac: { trackedDevices: [] as { id: string; source: string; key: string }[], optionsById: {} }
   };
   const meta: Record<string, unknown> = {};
-  const data = { subscribePathTreeWithInitial: vi.fn(), getPathObject: vi.fn((path: string) => meta[path] ? { meta: meta[path] } : null) };
+  const data = { subscribePathTreeWithInitial: vi.fn(), getPathMeta: vi.fn((path: string) => meta[path] ?? null) };
   const units = { convertToUnit: (_unit: string, v: number) => v };
   const theme = {
     contrast: '#fff', contrastDim: '#aaa', contrastDimmer: '#555',
@@ -180,6 +180,24 @@ describe('WidgetAcComponent', () => {
     await create([update(`${id}.phase.1.lineNeutralVoltage`, 229), update(`${id}.phase.2.lineNeutralVoltage`, 230),
       update(`${id}.phase.0.lineNeutralVoltage`, 231)]);
     expect(view('gen').lines.map(l => [l.label, l.voltageText])).toEqual([['L1', '231'], ['L2', '229'], ['L3', '230']]);
+  });
+
+  it('keeps phases numbered 1/2/3 on L1-L3, and 2/3 alone on L2/L3', async () => {
+    const id = 'self.electrical.ac.gen';
+    await create([update(`${id}.phase.3.lineNeutralVoltage`, 230), update(`${id}.phase.2.lineNeutralVoltage`, 229)]);
+    expect(view('gen').lines.map(l => [l.label, l.voltageText])).toEqual([['L2', '229'], ['L3', '230']]);
+  });
+
+  it('prefers lineNeutralVoltage over voltage and realPower over power, whatever order they arrive in', async () => {
+    const id = 'self.electrical.ac.shore';
+    await create([update(`${id}.phase.A.lineNeutralVoltage`, 230), update(`${id}.phase.A.voltage`, 400),
+      update(`${id}.phase.A.realPower`, 500), update(`${id}.phase.A.power`, 900)]);
+    expect(view('shore').voltageText).toBe('230');
+    live.next(update(`${id}.phase.A.voltage`, 401));
+    live.next(update(`${id}.phase.A.power`, 901));
+    await new Promise(r => setTimeout(r, 600));
+    expect(view('shore').voltageText).toBe('230');
+    expect(view('shore').powerText).toBe('500');
   });
 
   it('takes the name from a fixed line, not the busiest one', async () => {

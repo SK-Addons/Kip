@@ -1,17 +1,28 @@
 import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
 import { UnitsService } from '../../core/services/units.service';
 import { InverterLayout, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { ISkZone, TState } from '../../core/interfaces/signalk-interfaces';
-import { dimColor, getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { States, TState } from '../../core/interfaces/signalk-interfaces';
+import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
-import { getHighlights } from '../../core/utils/zones-highlight.utils';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 import type { ITheme } from '../../core/services/app-service';
-import type { InverterBand, InverterPvView, InverterShoreView, InverterSnapshot, InverterView } from './widget-inverter.types';
+import { controlColors } from '../shared/control-colors';
+import { chargeStageStep } from '../shared/charge-stage';
+import { autoScale, clamp01, formatNumber, formatPower, formatTemperature, positiveOrNull, ratingOf, titleCase, unitColor } from '../shared/electrical-format';
+import { ElectricalMeta, ValueAliases } from '../shared/electrical-meta';
+import type { InverterPvView, InverterShoreView, InverterSnapshot, InverterView } from './widget-inverter.types';
+
+/** A Signal K update waiting for the next batch: an inverter reading, the battery side from its charger, or AC PV. */
+type PendingUpdate =
+  | { kind: 'inverter'; id: string; key: string; path: string; value: unknown; state: TState | null }
+  | { kind: 'charger'; id: string; key: string; value: unknown }
+  | { kind: 'pv'; id: string; line: string | null; path: string; value: unknown };
 
 /**
  * Inverters and inverter/chargers (Signal K `electrical.inverters.<id>`): battery DC in, AC power
@@ -22,7 +33,7 @@ import type { InverterBand, InverterPvView, InverterShoreView, InverterSnapshot,
   selector: 'widget-inverter',
   templateUrl: './widget-inverter.component.html',
   styleUrl: './widget-inverter.component.scss',
-  imports: [WidgetTitleComponent]
+  imports: [NgTemplateOutlet, WidgetTitleComponent]
 })
 export class WidgetInverterComponent implements OnDestroy {
   public id = input.required<string>();
@@ -81,12 +92,19 @@ export class WidgetInverterComponent implements OnDestroy {
   private readonly data = inject(DataService);
   private readonly units = inject(UnitsService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly meta = new ElectricalMeta(this.data, this.units);
 
   private pathBatchTimerId: number | null = null;
   private initialPathPaintDone = false;
-  private readonly pendingPathUpdates = new Map<string, { id: string; key: string; path: string; value: unknown; state: TState | null; charger?: boolean }>();
+  private readonly pendingPathUpdates = new Map<string, PendingUpdate>();
+  /** Every inverter id seen under electrical.inverters (discoveredIds, as a set). */
+  private readonly inverterIds = new Set<string>();
+  /** Latest charger readings for ids not (yet) seen as inverters: plain chargers, or an inverter/charger not discovered yet. */
+  private readonly parkedChargerUpdates = new Map<string, PendingUpdate>();
   /** Highest output current seen per inverter: the bar's scale when Signal K sets no rating. It never shrinks. */
   private readonly maxCurrentSeen = new Map<string, number>();
+  /** Highest AC PV power seen: its bar's scale without a rating. It never shrinks. */
+  private maxPvSeen = 0;
 
   protected readonly discoveredIds = signal<string[]>([]);
   protected readonly trackedIds = signal<string[]>([]);
@@ -102,7 +120,6 @@ export class WidgetInverterComponent implements OnDestroy {
     const path = paths && !Array.isArray(paths) ? (paths as Record<string, { path?: unknown } | undefined>)['acPvPower']?.path : undefined;
     return typeof path === 'string' && path.trim() ? path.trim() : null;
   });
-  private readonly maxPvSeen = { value: 0 };
   /** Power path(s) of each PV inverter found, for their display ranges: the total, else per line. */
   private readonly pvPaths = new Map<string, { total?: string; lines: Record<string, string> }>();
 
@@ -112,12 +129,9 @@ export class WidgetInverterComponent implements OnDestroy {
   });
   protected readonly layout = computed<InverterLayout>(() => this.runtime.options()?.inverterLayout === 'rows' ? 'rows' : 'flow');
   protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
-  protected readonly palette = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.runtime.options()?.color ?? 'blue', theme) : null;
-  });
-  /** Title in the widget colour's dim tone, as other KIP widgets. */
-  protected readonly labelColor = computed(() => this.palette()?.dim ?? 'var(--kip-contrast-dim-color)');
+  /** Widget colour (readings, bars) and its dim tone (title, units), from the KIP palette. */
+  protected readonly colors = computed(() => controlColors(this.runtime.options()?.color ?? 'blue', this.theme()));
+  protected readonly labelColor = computed(() => this.colors().dim);
 
   protected readonly views = computed<InverterView[]>(() => {
     const theme = this.theme();
@@ -129,7 +143,7 @@ export class WidgetInverterComponent implements OnDestroy {
     return this.visibleIds()
       .map(id => map[id])
       .filter((s): s is InverterSnapshot => !!s && WidgetInverterComponent.hasReadings(s))
-      .map((s, index) => this.buildView(WidgetInverterComponent.resolveOutput(s), theme, index === 0 ? pvW : null));
+      .map((s, index) => this.buildView(s, theme, index === 0 ? pvW : null));
   });
   protected readonly hasInverters = computed(() => this.views().length > 0);
 
@@ -149,16 +163,31 @@ export class WidgetInverterComponent implements OnDestroy {
     tree.live$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update => this.enqueuePathUpdate(update));
 
     const chargers = this.data.subscribePathTreeWithInitial(WidgetInverterComponent.CHARGER_PATTERN);
-    for (const update of chargers.initial) this.enqueueChargerUpdate(update);
-    if (chargers.initial.length) this.flushPendingPathUpdates();
+    for (const update of chargers.initial) this.enqueueChargerUpdate(update, true);
+    this.flushPendingPathUpdates();
     chargers.live$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update => this.enqueueChargerUpdate(update));
 
-    // Found automatically: Victron-style electrical.pvinverter(s).<id>.
-    for (const pattern of WidgetInverterComponent.PV_PATTERNS) {
-      const pv = this.data.subscribePathTreeWithInitial(pattern);
-      for (const update of pv.initial) this.applyPvUpdate(update);
-      pv.live$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update => this.applyPvUpdate(update));
-    }
+    // Found automatically: Victron-style electrical.pvinverter(s).<id>, observed only while AC PV is shown.
+    effect(onCleanup => {
+      if (!this.showAcPv()) return;
+      const subscriptions = new Subscription();
+      untracked(() => {
+        for (const pattern of WidgetInverterComponent.PV_PATTERNS) {
+          const pv = this.data.subscribePathTreeWithInitial(pattern);
+          for (const update of pv.initial) this.enqueuePvUpdate(update, true);
+          subscriptions.add(pv.live$.subscribe(update => this.enqueuePvUpdate(update)));
+        }
+        this.flushPendingPathUpdates();
+      });
+      onCleanup(() => {
+        subscriptions.unsubscribe();
+        for (const [key, update] of this.pendingPathUpdates) {
+          if (update.kind === 'pv') this.pendingPathUpdates.delete(key);
+        }
+        this.pvPaths.clear();
+        this.pvPower.set({});
+      });
+    });
 
     // Set by hand: the AC PV power path in the widget options (any path, in W). Observed again whenever
     // the path changes: the streams helper drops the registration while the path is empty.
@@ -172,23 +201,6 @@ export class WidgetInverterComponent implements OnDestroy {
           this.pvManual.set(typeof value === 'number' && Number.isFinite(value) ? value : null);
         });
       });
-    });
-  }
-
-  /** AC PV power per PV inverter: a total `power`, or `l1/l2/l3.power` per line (three-phase). */
-  private applyPvUpdate(update: IPathUpdateWithPath): void {
-    const match = /^self\.electrical\.pvinverters?\.([^.]+)\.(?:(l[123])\.)?power$/.exec(update.path);
-    if (!match) return;
-    const [, id, line] = match;
-    const known = this.pvPaths.get(id) ?? { lines: {} };
-    if (line) known.lines[line] = update.path; else known.total = update.path;
-    this.pvPaths.set(id, known);
-    const value = update.update?.data?.value;
-    const watts = typeof value === 'number' && Number.isFinite(value) ? value : null;
-    this.pvPower.update(current => {
-      const prev = current[id] ?? {};
-      const next = line ? { ...prev, lines: { ...prev.lines, [line]: watts } } : { ...prev, total: watts };
-      return { ...current, [id]: next };
     });
   }
 
@@ -216,33 +228,47 @@ export class WidgetInverterComponent implements OnDestroy {
   }
 
   /** An inverter shows once it reports something to draw: DC, AC out or AC in. */
-  public static hasReadings(raw: InverterSnapshot): boolean {
-    const s = WidgetInverterComponent.resolveOutput(raw);
+  public static hasReadings(s: InverterSnapshot): boolean {
     return s.dcVoltage != null || s.acOutVoltage != null || s.acOutCurrent != null || s.acOutPower != null || s.acInVoltage != null;
-  }
-
-  /** Battery readings from the charger half of an inverter/charger; never adds an inverter of its own. */
-  private enqueueChargerUpdate(update: IPathUpdateWithPath): void {
-    const match = /^self\.electrical\.chargers\.([^.]+)\.(voltage|current|power|capacity\.stateOfCharge)$/.exec(update.path);
-    if (!match) return;
-    const [, id, key] = match;
-    this.pendingPathUpdates.set(`${id}::charger.${key}`, { id, key, path: update.path, value: update.update?.data?.value ?? null, state: null, charger: true });
-    if (this.initialPathPaintDone && this.pathBatchTimerId === null) {
-      this.pathBatchTimerId = window.setTimeout(() => {
-        this.pathBatchTimerId = null;
-        this.flushPendingPathUpdates();
-      }, WidgetInverterComponent.PATH_BATCH_WINDOW_MS);
-    }
   }
 
   private enqueuePathUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
     const match = WidgetInverterComponent.parsePath(update.path);
     if (!match) return;
-    const value = update.update?.data?.value ?? null;
-    const state = update.update?.state ?? null;
-    this.pendingPathUpdates.set(`${match.id}::${match.key}`, { ...match, path: update.path, value, state });
+    this.enqueue(`${match.id}::${match.key}`, {
+      kind: 'inverter', ...match, path: update.path, value: update.update?.data?.value ?? null, state: update.update?.state ?? null
+    }, fromInitial);
+  }
 
-    if (fromInitial) return;
+  /**
+   * Battery readings from the charger half of an inverter/charger; never adds an inverter of its own.
+   * Readings of chargers that are not inverters are parked, so plain chargers don't rebuild the view.
+   */
+  private enqueueChargerUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
+    const match = /^self\.electrical\.chargers\.([^.]+)\.(voltage|current|power|capacity\.stateOfCharge)$/.exec(update.path);
+    if (!match) return;
+    const [, id, key] = match;
+    const pending: PendingUpdate = { kind: 'charger', id, key, value: update.update?.data?.value ?? null };
+    const pendingKey = `${id}::charger.${key}`;
+    if (this.inverterIds.has(id)) this.enqueue(pendingKey, pending, fromInitial);
+    else this.parkedChargerUpdates.set(pendingKey, pending);
+  }
+
+  /** AC PV power per PV inverter: a total `power`, or `l1/l2/l3.power` per line (three-phase). */
+  private enqueuePvUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
+    const match = /^self\.electrical\.pvinverters?\.([^.]+)\.(?:(l[123])\.)?power$/.exec(update.path);
+    if (!match) return;
+    const [, id, line] = match;
+    this.enqueue(`pv::${update.path}`, { kind: 'pv', id, line: line ?? null, path: update.path, value: update.update?.data?.value ?? null }, fromInitial);
+  }
+
+  private enqueue(key: string, update: PendingUpdate, fromInitial: boolean): void {
+    this.pendingPathUpdates.set(key, update);
+    if (!fromInitial) this.scheduleFlush();
+  }
+
+  /** The first live update paints at once (when nothing came with the initial values); later ones in batches. */
+  private scheduleFlush(): void {
     if (!this.initialPathPaintDone) {
       this.initialPathPaintDone = true;
       this.flushPendingPathUpdates();
@@ -260,73 +286,87 @@ export class WidgetInverterComponent implements OnDestroy {
     const updates = [...this.pendingPathUpdates.values()];
     this.pendingPathUpdates.clear();
 
-    const known = new Set(this.discoveredIds());
+    // New inverters, then the charger readings parked until their inverter showed up.
     let discovered = false;
     for (const u of updates) {
-      if (!u.charger && !known.has(u.id)) { known.add(u.id); discovered = true; }
+      if (u.kind === 'inverter' && !this.inverterIds.has(u.id)) { this.inverterIds.add(u.id); discovered = true; }
     }
-    if (discovered) this.discoveredIds.set([...known].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
-
-    this.inverters.update(current => {
-      let next = current;
-      let changed = false;
-      for (const u of updates) {
-        const inverter: InverterSnapshot = { ...(next[u.id] ?? { id: u.id }) };
-        const applied = u.charger
-          ? WidgetInverterComponent.applyChargerValue(inverter, u.key, u.value)
-          : WidgetInverterComponent.applyValue(inverter, u.key, u.value, u.state, u.path);
-        if (!applied) continue;
-        if (!changed) { next = { ...next }; changed = true; }
-        next[u.id] = inverter;
+    if (discovered) {
+      this.discoveredIds.set([...this.inverterIds].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
+      for (const [key, u] of this.parkedChargerUpdates) {
+        if (!this.inverterIds.has(u.id)) continue;
+        updates.push(u);
+        this.parkedChargerUpdates.delete(key);
       }
-      return changed ? next : current;
+    }
+
+    this.applyInverterUpdates(updates);
+    this.applyPvUpdates(updates);
+  }
+
+  /** Applies inverter and charger readings, copying each inverter's snapshot once per batch. */
+  private applyInverterUpdates(updates: PendingUpdate[]): void {
+    const current = this.inverters();
+    const drafts = new Map<string, InverterSnapshot>();
+    const changed = new Set<string>();
+    for (const u of updates) {
+      if (u.kind === 'pv') continue;
+      let draft = drafts.get(u.id);
+      if (!draft) {
+        const prev = current[u.id];
+        draft = prev ? { ...prev, readings: { ...prev.readings } } : { id: u.id, readings: {} };
+        drafts.set(u.id, draft);
+      }
+      const applied = u.kind === 'charger'
+        ? WidgetInverterComponent.applyChargerValue(draft, u.key, u.value)
+        : WidgetInverterComponent.applyValue(draft, u.key, u.value, u.state, u.path);
+      if (applied) changed.add(u.id);
+    }
+    if (!changed.size) return;
+    const next = { ...current };
+    for (const id of changed) next[id] = drafts.get(id)!;
+    this.inverters.set(next);
+  }
+
+  /** Applies AC PV readings; the PV state stays the same object when no value changed. */
+  private applyPvUpdates(updates: PendingUpdate[]): void {
+    const pv = updates.filter((u): u is Extract<PendingUpdate, { kind: 'pv' }> => u.kind === 'pv');
+    if (!pv.length) return;
+    this.pvPower.update(current => {
+      let next = current;
+      for (const u of pv) {
+        const known = this.pvPaths.get(u.id) ?? { lines: {} };
+        if (u.line) known.lines[u.line] = u.path; else known.total = u.path;
+        this.pvPaths.set(u.id, known);
+
+        const watts = typeof u.value === 'number' && Number.isFinite(u.value) ? u.value : null;
+        const prev = next[u.id] ?? {};
+        if (Object.is(u.line ? prev.lines?.[u.line] : prev.total, watts)) continue;
+        if (next === current) next = { ...current };
+        next[u.id] = u.line ? { ...prev, lines: { ...prev.lines, [u.line]: watts } } : { ...prev, total: watts };
+      }
+      return next;
     });
   }
 
   /** Applies one Signal K value; false when nothing changed or the key is not used. */
   public static applyValue(s: InverterSnapshot, key: string, value: unknown, state: TState | null, path = ''): boolean {
-    const field = KEY_FIELDS[key];
+    const field = INVERTER_FIELDS.fieldOf(key);
     if (!field) return false;
-    const [name, stateName] = field;
-    const next = name === 'name' || name === 'mode' ? (typeof value === 'string' && value.trim() ? value.trim() : null)
-      : name === 'acInAvailable' || name === 'acInIgnored' ? (typeof value === 'boolean' ? value : typeof value === 'number' ? value !== 0 : null)
+    const stateField = STATE_FIELDS[field];
+    const next = field === 'name' || field === 'mode' ? (typeof value === 'string' && value.trim() ? value.trim() : null)
+      : field === 'acInAvailable' || field === 'acInIgnored' ? (typeof value === 'boolean' ? value : typeof value === 'number' ? value !== 0 : null)
       : (typeof value === 'number' && Number.isFinite(value) ? value : null);
+    if (!INVERTER_FIELDS.store(s.readings, key, { value: next, state: stateField ? state ?? null : null, path })) return false;
 
+    // The field reads from its preferred key with a value (acout.* before ac.*, and so on).
+    const reading = INVERTER_FIELDS.resolve(s.readings, field);
     const record = s as unknown as Record<string, unknown>;
-    if (Object.is(record[name], next) && (!stateName || Object.is(record[stateName] ?? null, state ?? null))) return false;
-    record[name] = next;
-    if (stateName) record[stateName] = state;
-    if (name === 'acOutCurrent' && path) s.acOutCurrentPath = path;
-    if (name === 'acOutPower' && path) s.acOutPowerPath = path;
-    if (name === 'acCurrent' && path) s.acCurrentPath = path;
-    if (name === 'acPower' && path) s.acPowerPath = path;
+    record[field] = reading?.value ?? null;
+    if (stateField) record[stateField] = reading?.state ?? null;
+    const pathField = PATH_FIELDS[field];
+    if (pathField) record[pathField] = reading?.path || undefined;
     return true;
-  }
-
-  /**
-   * The snapshot as read for display: each output reading from `acout.*`, else from the plain `ac.*`
-   * when the acout value is absent (with its zone state and path); the shore limit from
-   * `acin.1.currentLimit`, else `acin.currentLimit`. Both are stored apart so updates never overwrite each other.
-   */
-  public static resolveOutput(s: InverterSnapshot): InverterSnapshot {
-    const out: InverterSnapshot = { ...s };
-    if (s.acOutVoltage == null && s.acVoltage != null) {
-      out.acOutVoltage = s.acVoltage;
-      out.acOutVoltageState = s.acVoltageState;
-    }
-    if (s.acOutCurrent == null && s.acCurrent != null) {
-      out.acOutCurrent = s.acCurrent;
-      out.acOutCurrentState = s.acCurrentState;
-      out.acOutCurrentPath = s.acCurrentPath;
-    }
-    if (s.acOutFrequency == null && s.acFrequency != null) out.acOutFrequency = s.acFrequency;
-    if (s.acOutPower == null && s.acPower != null) {
-      out.acOutPower = s.acPower;
-      out.acOutPowerState = s.acPowerState;
-      out.acOutPowerPath = s.acPowerPath;
-    }
-    out.acInCurrentLimit = s.acIn1CurrentLimit ?? s.acInCurrentLimit ?? null;
-    return out;
   }
 
   /** Applies a battery reading from `electrical.chargers.<id>`; false when nothing changed. */
@@ -341,10 +381,11 @@ export class WidgetInverterComponent implements OnDestroy {
 
   // ---- Display model ------------------------------------------------------------
 
-  /** `s` is already resolved (see resolveOutput); `pvW` is the AC PV shown on this inverter, or null. */
+  /** `pvW` is the AC PV shown on this inverter, or null. */
   private buildView(s: InverterSnapshot, theme: ITheme | null, pvW: number | null): InverterView {
     const ignoreZones = this.ignoreZones();
-    const color = this.palette()?.color ?? 'var(--kip-contrast-color)';
+    const colors = this.colors();
+    const color = colors.color;
     const mode = (s.mode ?? '').toLowerCase();
     const off = /^(off|standby)/.test(mode)
       || (s.acOutVoltage != null && s.acOutVoltage < WidgetInverterComponent.OFF_VOLTS);
@@ -367,13 +408,13 @@ export class WidgetInverterComponent implements OnDestroy {
       ? power < -WidgetInverterComponent.FEED_IN_NO_PV_W || (pvProducing && power < -WidgetInverterComponent.FEED_IN_W)
       : current != null && current < -WidgetInverterComponent.FEED_IN_A;
 
-    // Output load. With a rating in W (a display range on acout.power in Signal K, else set in the widget):
-    // power against it. Otherwise: current against the display range on acout.current in Signal K (with
-    // its zones as bands), else the highest current seen.
-    const ratedW = this.ratedPowerW(s);
+    // Output load. With a rating in W (a display range on the output power in Signal K, else set in the
+    // widget): power against it. Otherwise: current against the display range on the output current in
+    // Signal K (with its zones as bands), else the highest current seen.
+    const ratedW = ratingOf(this.meta.scaleUpper(s.acOutPowerPath), this.runtime.options()?.inverterRatedPowerW);
     let fraction = 0;
     let loadText = '';
-    let bands: InverterBand[] = [];
+    let bands: InverterView['bands'] = [];
     if (ratedW != null) {
       fraction = off || power == null ? 0 : clamp01(power / ratedW);
       // The bar's reading is load, so like the bar it never goes below zero (and reads 0 while off);
@@ -384,12 +425,7 @@ export class WidgetInverterComponent implements OnDestroy {
       const range = this.currentRange(s);
       fraction = off ? 0 : clamp01(current / range.max);
       loadText = `${formatNumber(off ? 0 : Math.max(0, current), 1)}${range.fromSignalK ? ` / ${formatNumber(range.max, range.max < 10 ? 1 : 0)}` : ''} A`;
-      const pct = (v: number) => Math.min(100, Math.max(0, v / range.max * 100));
-      bands = theme && !ignoreZones && s.acOutCurrentPath
-        ? this.zones(s.acOutCurrentPath, range.max, theme)
-          .map(h => ({ left: pct(h.from), width: pct(h.to) - pct(h.from), color: h.color }))
-          .filter(b => b.width > 0)
-        : [];
+      bands = this.meta.zoneBands(s.acOutCurrentPath, range.max, theme, ignoreZones);
     }
     const [powerText, powerUnit] = off ? ['0', 'W'] : formatPower(power);
     // Battery: dc.* when the inverter publishes it, else the charger half of the same unit.
@@ -399,18 +435,17 @@ export class WidgetInverterComponent implements OnDestroy {
     const modeLabel = titleCase(s.mode ?? '');
     const offColor = 'var(--kip-contrast-dim-color)';
     const valueColor = off ? offColor : zone(outputState, color);
-    const dcParts = [s.soc != null ? `${Math.round(s.soc * 100)}%` : '', batteryA != null ? `${formatNumber(batteryA, 1)} A` : '',
-      dcPower != null ? formatPower(dcPower).join(' ') : ''].filter(Boolean);
+    const temperature = s.temperature == null ? null : this.units.convertToUnit(this.units.getDefaults().Temperature, s.temperature);
 
     return {
       id: s.id,
-      name: this.resolveName(s),
+      name: this.meta.deviceName(s.acOutCurrentPath, s.name, s.id),
       off,
       powerText,
       powerUnit,
       dcMain: batteryV != null ? `${formatNumber(batteryV, 1)} V` : '--',
-      dcSub: dcParts.join(' · '),
-      dcParts,
+      dcParts: [s.soc != null ? `${Math.round(s.soc * 100)}%` : '', batteryA != null ? `${formatNumber(batteryA, 1)} A` : '',
+        dcPower != null ? formatPower(dcPower).join(' ') : ''].filter(Boolean),
       charging: batteryA != null && batteryA > 0.2,
       feedingIn,
       acMain: s.acOutVoltage != null ? `${formatNumber(s.acOutVoltage, 0)} V` : '--',
@@ -420,22 +455,22 @@ export class WidgetInverterComponent implements OnDestroy {
       barColor: zone(s.acOutCurrentState, color),
       bands,
       shore: this.shoreView(s, theme, ignoreZones, color),
-      pv: this.pvView(pvW, color),
-      temperatureText: this.temperatureText(s.temperature),
+      pv: this.pvView(pvW),
+      temperatureText: formatTemperature(this.units, temperature, 0),
       temperatureColor: zone(s.temperatureState, offColor),
       dcColor: zone(mostSevereState([s.dcVoltageState, s.dcCurrentState]), 'var(--kip-contrast-color)'),
       valueColor,
-      unitColor: dimColor(valueColor, theme),
+      unitColor: unitColor(valueColor, colors, theme),
       stateText: modeLabel || (off ? 'Off' : ''),
-      stateColor: modeLabel ? this.modeColor(mode, theme) : offColor,
+      stateColor: modeLabel ? this.modeColor(mode, theme, color) : offColor,
     };
   }
 
-  /** Mode chip colour: faults in the alarm colour, charging in green, everything else muted. */
-  private modeColor(mode: string, theme: ITheme | null): string {
+  /** Mode chip colour: faults in the alarm colour (as the charger's), charging in green, everything else muted. */
+  private modeColor(mode: string, theme: ITheme | null, color: string): string {
     if (!theme) return '';
-    if (/fault|error|alarm|overload/.test(mode)) return theme.zoneAlarm;
-    if (/charg|bulk|absorption|float/.test(mode)) return theme.green;
+    if (/fault|error|alarm|overload/.test(mode)) return resolveZoneAwareColor(States.Alarm, color, theme, false);
+    if (chargeStageStep(mode) >= 0 || /charg/i.test(mode)) return theme.green;
     return 'var(--kip-contrast-dim-color)';
   }
 
@@ -451,11 +486,11 @@ export class WidgetInverterComponent implements OnDestroy {
     if (!connected) return { connected, text: 'Not connected', fraction: 0, barColor: color };
 
     const current = s.acInCurrent ?? 0;
-    const limit = s.acInCurrentLimit != null && s.acInCurrentLimit > 0 ? s.acInCurrentLimit : null;
+    const limit = positiveOrNull(s.acInCurrentLimit);
     const key = `${s.id}.in`;
     const seen = Math.max(this.maxCurrentSeen.get(key) ?? 0, current);
     this.maxCurrentSeen.set(key, seen);
-    const max = limit ?? Math.max(5, Math.ceil((seen * 1.1) / 5) * 5);
+    const max = limit ?? autoScale(seen, 5);
     return {
       connected,
       text: s.acInCurrent == null ? '--' : `${formatNumber(current, 1)}${limit != null ? ` / ${formatNumber(limit, limit < 10 ? 1 : 0)}` : ''} A`,
@@ -481,32 +516,19 @@ export class WidgetInverterComponent implements OnDestroy {
   }
 
   /**
-   * AC PV as a bar against its rating: the AC PV rating set in the widget, else the display range set
-   * in Signal K on the PV power path(s), else the highest output seen. Greyed out at 0 W.
+   * AC PV as a bar against its rating: the display range set in Signal K on the PV power path(s), else
+   * the AC PV rating set in the widget, else the highest output seen. Greyed out at 0 W.
    */
-  private pvView(watts: number | null, color: string): InverterPvView | null {
+  private pvView(watts: number | null): InverterPvView | null {
     if (watts == null) return null;
-    const rated = this.runtime.options()?.inverterPvRatedPowerW;
-    const rating = (typeof rated === 'number' && Number.isFinite(rated) && rated > 0 ? rated : null) ?? this.pvScaleW();
-    this.maxPvSeen.value = Math.max(this.maxPvSeen.value, watts);
-    const max = rating ?? Math.max(100, Math.ceil((this.maxPvSeen.value * 1.1) / 100) * 100);
+    const rating = ratingOf(this.pvScaleW(), this.runtime.options()?.inverterPvRatedPowerW);
+    this.maxPvSeen = Math.max(this.maxPvSeen, watts);
+    const max = rating ?? autoScale(this.maxPvSeen, 100);
     return {
       producing: watts > WidgetInverterComponent.PV_PRODUCING_W,
       text: `${formatNumber(watts, 0)}${rating != null ? ` / ${formatNumber(rating, 0)}` : ''} W`,
       fraction: clamp01(watts / max),
-      barColor: color,
     };
-  }
-
-  /**
-   * The inverter's rated output in W: the display range set in Signal K on its own acout.power, else
-   * the single rating set in the widget options (for devices without one); null when neither is set.
-   */
-  private ratedPowerW(s: InverterSnapshot): number | null {
-    const own = this.scaleUpper(s.acOutPowerPath);
-    if (own != null) return own;
-    const rated = this.runtime.options()?.inverterRatedPowerW;
-    return typeof rated === 'number' && Number.isFinite(rated) && rated > 0 ? rated : null;
   }
 
   /**
@@ -515,94 +537,59 @@ export class WidgetInverterComponent implements OnDestroy {
    */
   private pvScaleW(): number | null {
     const manual = this.pvManualPath();
-    if (manual) return this.scaleUpper(manual);
+    if (manual) return this.meta.scaleUpper(manual);
     let sum = 0;
     let any = false;
     for (const known of this.pvPaths.values()) {
-      const total = this.scaleUpper(known.total);
-      const lines = Object.values(known.lines).map(p => this.scaleUpper(p)).filter((v): v is number => v != null);
+      const total = this.meta.scaleUpper(known.total);
+      const lines = Object.values(known.lines).map(p => this.meta.scaleUpper(p)).filter((v): v is number => v != null);
       const upper = total ?? (lines.length ? lines.reduce((a, b) => a + b, 0) : null);
       if (upper != null) { sum += upper; any = true; }
     }
     return any ? sum : null;
   }
 
-  /** Upper end of the display range set in Signal K on a path; null when none is set. */
-  private scaleUpper(path: string | null | undefined): number | null {
-    if (!path) return null;
-    const upper = this.data.getPathObject(path)?.meta?.displayScale?.upper;
-    return typeof upper === 'number' && Number.isFinite(upper) && upper > 0 ? upper : null;
-  }
-
-  private temperatureText(kelvin: number | null | undefined): string {
-    if (kelvin == null) return '';
-    const unit = this.units.getDefaults()?.['Temperature'] ?? 'celsius';
-    const value = this.units.convertToUnit(unit, kelvin);
-    return value == null ? '' : `${formatNumber(value, 0)}${this.units.getSymbol(unit)}`;
-  }
-
   /** The output current's scale: the inverter's rating as its display range in Signal K, else the highest current seen. */
   private currentRange(s: InverterSnapshot): { max: number; fromSignalK: boolean } {
-    const scale = s.acOutCurrentPath ? this.data.getPathObject(s.acOutCurrentPath)?.meta?.displayScale : null;
-    if (scale?.upper != null && scale.upper > 0) return { max: scale.upper, fromSignalK: true };
+    const upper = this.meta.scaleUpper(s.acOutCurrentPath);
+    if (upper != null) return { max: upper, fromSignalK: true };
     const seen = Math.max(this.maxCurrentSeen.get(s.id) ?? 0, s.acOutCurrent ?? 0);
     this.maxCurrentSeen.set(s.id, seen);
-    return { max: Math.max(5, Math.ceil((seen * 1.1) / 5) * 5), fromSignalK: false };
-  }
-
-  private zones(path: string, max: number, theme: ITheme) {
-    const zones = this.data.getPathObject(path)?.meta?.zones as ISkZone[] | undefined;
-    if (!Array.isArray(zones) || !zones.length) return [];
-    return getHighlights(zones, theme, 'A', this.units, 0, max);
-  }
-
-  /** Names live in Signal K: the display name set on the output current, then the device's name, then the id. */
-  private resolveName(s: InverterSnapshot): string {
-    const displayName = s.acOutCurrentPath ? this.data.getPathObject(s.acOutCurrentPath)?.meta?.displayName?.trim() : '';
-    return displayName || s.name || titleCase(s.id);
+    return { max: autoScale(seen, 5), fromSignalK: false };
   }
 }
 
-/** Signal K keys under `electrical.inverters.<id>` and the snapshot field (and zone state field) each fills. */
-const KEY_FIELDS: Record<string, [keyof InverterSnapshot, keyof InverterSnapshot | null] | undefined> = {
-  'name': ['name', null],
-  'inverterMode': ['mode', 'modeState'],
-  'mode': ['mode', 'modeState'],
-  'dc.voltage': ['dcVoltage', 'dcVoltageState'],
-  'dc.current': ['dcCurrent', 'dcCurrentState'],
-  'acout.voltage': ['acOutVoltage', 'acOutVoltageState'],
-  'acout.current': ['acOutCurrent', 'acOutCurrentState'],
-  'acout.frequency': ['acOutFrequency', null],
-  'acout.power': ['acOutPower', 'acOutPowerState'],
-  // Devices that publish only ac.* report their output there; used only where acout.* is absent.
-  'ac.voltage': ['acVoltage', 'acVoltageState'],
-  'ac.current': ['acCurrent', 'acCurrentState'],
-  'ac.frequency': ['acFrequency', null],
-  'ac.power': ['acPower', 'acPowerState'],
-  'acin.voltage': ['acInVoltage', null],
-  'acin.current': ['acInCurrent', 'acInCurrentState'],
-  'acin.power': ['acInPower', null],
-  'acin.currentLimit': ['acInCurrentLimit', null],
-  'acin.1.currentLimit': ['acIn1CurrentLimit', null],
-  'acState.acIn1Available': ['acInAvailable', null],
-  'acState.ignoreAcIn1.state': ['acInIgnored', null],
-  'temperature': ['temperature', 'temperatureState'],
+type InverterField = 'name' | 'mode' | 'dcVoltage' | 'dcCurrent' | 'acOutVoltage' | 'acOutCurrent' | 'acOutFrequency' | 'acOutPower'
+  | 'acInVoltage' | 'acInCurrent' | 'acInCurrentLimit' | 'acInAvailable' | 'acInIgnored' | 'temperature';
+
+/**
+ * Signal K keys under `electrical.inverters.<id>` for each snapshot field, preferred first. Devices
+ * that publish only `ac.*` report their output there, so `ac.*` is read only where `acout.*` has no value.
+ */
+const INVERTER_FIELDS = new ValueAliases<InverterField>({
+  name: ['name'],
+  mode: ['inverterMode', 'mode'],
+  dcVoltage: ['dc.voltage'],
+  dcCurrent: ['dc.current'],
+  acOutVoltage: ['acout.voltage', 'ac.voltage'],
+  acOutCurrent: ['acout.current', 'ac.current'],
+  acOutFrequency: ['acout.frequency', 'ac.frequency'],
+  acOutPower: ['acout.power', 'ac.power'],
+  acInVoltage: ['acin.voltage'],
+  acInCurrent: ['acin.current'],
+  acInCurrentLimit: ['acin.1.currentLimit', 'acin.currentLimit'],
+  acInAvailable: ['acState.acIn1Available'],
+  acInIgnored: ['acState.ignoreAcIn1.state'],
+  temperature: ['temperature'],
+});
+
+/** The zone state kept beside a field. */
+const STATE_FIELDS: Partial<Record<InverterField, keyof InverterSnapshot>> = {
+  mode: 'modeState', dcVoltage: 'dcVoltageState', dcCurrent: 'dcCurrentState', acOutVoltage: 'acOutVoltageState',
+  acOutCurrent: 'acOutCurrentState', acOutPower: 'acOutPowerState', acInCurrent: 'acInCurrentState', temperature: 'temperatureState',
 };
 
-/** "3.24" kW from 1 kW up, whole watts below. */
-function formatPower(watts: number | null): [string, string] {
-  if (watts == null) return ['--', 'W'];
-  return Math.abs(watts) >= 1000 ? [formatNumber(watts / 1000, 2), 'kW'] : [formatNumber(watts, 0), 'W'];
-}
-
-function clamp01(v: number): number {
-  return Math.min(1, Math.max(0, v));
-}
-
-function formatNumber(value: number, decimals: number): string {
-  return value.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-}
-
-function titleCase(text: string): string {
-  return text.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^./, c => c.toUpperCase());
-}
+/** The full path kept beside a field, for its display range, zones and display name. */
+const PATH_FIELDS: Partial<Record<InverterField, keyof InverterSnapshot>> = {
+  acOutCurrent: 'acOutCurrentPath', acOutPower: 'acOutPowerPath',
+};

@@ -299,24 +299,16 @@ export class ElectricalFamilySetupComponent implements OnInit, OnDestroy {
 
     const devices = new Map<string, ElectricalTrackedDevice>();
     value.forEach(item => {
-      if (typeof item === 'string') {
-        const id = item.trim();
-        if (!id) {
-          return;
-        }
-        const key = `${id}||default`;
-        devices.set(key, { id, source: 'default', key });
+      if (typeof item !== 'string' && (!item || typeof item !== 'object')) {
         return;
       }
 
-      if (!item || typeof item !== 'object') {
-        return;
-      }
-
-      const candidate = item as { id?: unknown; source?: unknown; key?: unknown };
-      const id = typeof candidate.id === 'string' ? candidate.id.trim() : '';
-      // Families tracked by id only keep one entry per id, so older picks with a source still match.
-      if (!this.isSourceAwareFamily()) {
+      const candidate = typeof item === 'string' ? null : item as { id?: unknown; source?: unknown; key?: unknown };
+      const rawId = candidate ? candidate.id : item;
+      const id = typeof rawId === 'string' ? rawId.trim() : '';
+      // Plain id strings, and every entry of a family tracked by id only, keep one default entry per
+      // id, so older picks with a source still match.
+      if (!candidate || !this.isSourceAwareFamily()) {
         if (id) devices.set(`${id}||default`, { id, source: 'default', key: `${id}||default` });
         return;
       }

@@ -1,6 +1,6 @@
 <widget-title text="AC Power" [color]="labelColor()" />
 @if (hasSources()) {
-  <div [class]="'elec ac layout-' + layout()" [style.--items]="views().length || 1">
+  <div class="elec" [style.--items]="views().length">
     @switch (layout()) {
 
       <!-- Cards: an arc of current (or the busiest phase) against its limit -->
@@ -95,9 +95,9 @@
     }
   </div>
 } @else {
-  <div class="elec ac-empty">
-    <div class="ac-empty-title">No AC sources detected</div>
-    <div class="ac-empty-text">Shore power, generator and inverter output appear here when Signal K publishes electrical.ac data, or choose sources in the widget settings.</div>
+  <div class="elec elec-empty">
+    <div class="elec-empty-title">No AC sources detected</div>
+    <div class="elec-empty-sub">Shore power, generator and inverter output appear here when Signal K publishes electrical.ac data, or choose sources in the widget settings.</div>
   </div>
 }
 

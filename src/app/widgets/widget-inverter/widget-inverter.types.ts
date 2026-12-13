@@ -1,10 +1,14 @@
 import type { TState } from '../../core/interfaces/signalk-interfaces';
+import type { ElectricalBand } from '../shared/electrical-format';
+import type { RawReadings } from '../shared/electrical-meta';
 
 /** Raw values for one inverter or inverter/charger (Signal K `electrical.inverters.<id>`), in SI units. */
 export interface InverterSnapshot {
   id: string;
+  /** Every Signal K reading as received, per key; the fields below read from them (see ValueAliases). */
+  readings: RawReadings;
   name?: string | null;
-  /** inverterMode, e.g. "inverting", "charging", "passthrough", "off" */
+  /** inverterMode, else mode, e.g. "inverting", "charging", "passthrough", "off" */
   mode?: string | null;
   modeState?: TState | null;
 
@@ -15,7 +19,7 @@ export interface InverterSnapshot {
   dcCurrent?: number | null;
   dcCurrentState?: TState | null;
 
-  // AC output: `acout.*`, else the plain `ac.*` some devices publish
+  // AC output: each reading from `acout.*`, else from the plain `ac.*` some devices publish
   acOutVoltage?: number | null;
   acOutVoltageState?: TState | null;
   acOutCurrent?: number | null;
@@ -25,29 +29,15 @@ export interface InverterSnapshot {
   acOutPowerState?: TState | null;
   /** Full path of the output current, for its display range (the inverter's rating) and zones. */
   acOutCurrentPath?: string;
-  /** Path of acout.power, for its display range (the inverter's rating in W). */
+  /** Full path of the output power, for its display range (the inverter's rating in W). */
   acOutPowerPath?: string;
-
-  // Plain `ac.*` output, kept apart from `acout.*`: each value is used only when its acout value is absent.
-  acVoltage?: number | null;
-  acVoltageState?: TState | null;
-  acCurrent?: number | null;
-  acCurrentState?: TState | null;
-  acFrequency?: number | null;
-  acPower?: number | null;
-  acPowerState?: TState | null;
-  acCurrentPath?: string;
-  acPowerPath?: string;
 
   // AC input (shore or generator through an inverter/charger)
   acInVoltage?: number | null;
   acInCurrent?: number | null;
   acInCurrentState?: TState | null;
-  acInPower?: number | null;
-  /** A; the shore current limit set on the inverter/charger (`acin.currentLimit`) */
+  /** A; the shore current limit set on the inverter/charger: `acin.1.currentLimit`, else `acin.currentLimit` */
   acInCurrentLimit?: number | null;
-  /** A; the same limit as `acin.1.currentLimit`, preferred over `acin.currentLimit` when present */
-  acIn1CurrentLimit?: number | null;
   acInAvailable?: boolean | null;
   /** acState.ignoreAcIn1.state: the inverter is set to ignore AC input 1. */
   acInIgnored?: boolean | null;
@@ -67,13 +57,6 @@ export interface InverterSnapshot {
   soc?: number | null;
 }
 
-/** A zone band on a bar, in percent of its length. */
-export interface InverterBand {
-  left: number;
-  width: number;
-  color: string;
-}
-
 /** One inverter as displayed. */
 export interface InverterView {
   id: string;
@@ -82,10 +65,9 @@ export interface InverterView {
   off: boolean;
   powerText: string;
   powerUnit: string;
-  /** Battery side: "12.8 V" and "52% · −58 A · 742 W" */
+  /** Battery side: "12.8 V" */
   dcMain: string;
-  dcSub: string;
-  /** The same battery details as separate readings, so the flow wraps between them, never inside one. */
+  /** Battery details as separate readings ("52%", "−58 A", "742 W"), so the flow wraps between them, never inside one. */
   dcParts: string[];
   /** The battery is taking current: the flow arrow points into the battery. */
   charging: boolean;
@@ -100,7 +82,7 @@ export interface InverterView {
   loadText: string;
   fraction: number;
   barColor: string;
-  bands: InverterBand[];
+  bands: ElectricalBand[];
   /** Shore input bar, when the unit has one. */
   shore: InverterShoreView | null;
   /** AC-coupled PV bar, when Signal K publishes a PV inverter; on the first inverter only. */
@@ -134,5 +116,4 @@ export interface InverterPvView {
   /** "320 / 600 W", or "320 W" with no rating */
   text: string;
   fraction: number;
-  barColor: string;
 }

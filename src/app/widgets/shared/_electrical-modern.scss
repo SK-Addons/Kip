@@ -173,6 +173,38 @@ widget-title {
   text-overflow: ellipsis;
 }
 
+// Horizontal bar (AC current, inverter load): zone bands sit on the track under the fill, like the
+// engine's rev bar.
+.bar {
+  position: relative;
+  flex: none;
+  height: 0.55em;
+  min-width: 2em;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--elec-track);
+
+  b {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    opacity: 0.55;
+  }
+
+  i {
+    position: relative;
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    transition: width 600ms ease-out;
+  }
+}
+
+// A device that is off (no supply, no output): its name dims.
+.off .name {
+  color: var(--kip-contrast-dim-color);
+}
+
 // 10-segment level bar (state of charge).
 .seg {
   display: grid;

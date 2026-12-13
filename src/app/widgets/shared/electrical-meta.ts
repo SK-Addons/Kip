@@ -1,0 +1,98 @@
+import type { DataService } from '../../core/services/data.service';
+import type { UnitsService } from '../../core/services/units.service';
+import type { ITheme } from '../../core/services/app-service';
+import type { ISkZone, TState } from '../../core/interfaces/signalk-interfaces';
+import { getHighlights } from '../../core/utils/zones-highlight.utils';
+import { type ElectricalBand, positiveOrNull, titleCase } from './electrical-format';
+
+/**
+ * Signal K metadata for the electrical widgets: display ranges (ratings and limits), display names
+ * and zone bands. Reads the metadata in place (no copy); Signal K replaces a path's metadata object
+ * when it changes, so the zone bands are cached until the zones, the scale, the theme or the
+ * zone setting change.
+ */
+export class ElectricalMeta {
+  private readonly bandCache = new Map<string, { zones: ISkZone[]; max: number; theme: ITheme; bands: ElectricalBand[] }>();
+
+  constructor(private readonly data: DataService, private readonly units: UnitsService) {}
+
+  /** Upper end of the display range set in Signal K on a path; null when none is set. */
+  public scaleUpper(path: string | null | undefined): number | null {
+    return path ? positiveOrNull(this.data.getPathMeta(path)?.displayScale?.upper) : null;
+  }
+
+  /** A device's name: the display name set in Signal K on `path`, then the name it publishes, then its id. */
+  public deviceName(path: string | null | undefined, name: string | null | undefined, id: string): string {
+    const displayName = path ? this.data.getPathMeta(path)?.displayName?.trim() : '';
+    return displayName || name || titleCase(id);
+  }
+
+  /** The zones set in Signal K on a current path (in A), as bands on a bar from 0 to `max`. */
+  public zoneBands(path: string | null | undefined, max: number, theme: ITheme | null, ignoreZones: boolean): ElectricalBand[] {
+    if (!path || !theme || ignoreZones) return [];
+    const zones = this.data.getPathMeta(path)?.zones;
+    if (!Array.isArray(zones) || !zones.length) return [];
+    const cached = this.bandCache.get(path);
+    if (cached && cached.zones === zones && cached.max === max && cached.theme === theme) return cached.bands;
+
+    const pct = (v: number) => Math.min(100, Math.max(0, v / max * 100));
+    const bands = getHighlights(zones, theme, 'A', this.units, 0, max)
+      .map(h => ({ left: pct(h.from), width: pct(h.to) - pct(h.from), color: h.color }))
+      .filter(b => b.width > 0);
+    this.bandCache.set(path, { zones, max, theme, bands });
+    return bands;
+  }
+}
+
+/** One Signal K reading as received, kept under its own key. */
+export interface RawReading {
+  value: number | string | boolean | null;
+  state: TState | null;
+  path: string;
+}
+
+export type RawReadings = Record<string, RawReading | undefined>;
+
+/**
+ * Display fields that Signal K may publish under several keys (an inverter's output as `acout.*` or
+ * `ac.*`, an AC line's voltage as `lineNeutralVoltage` or `voltage`). Each field lists its keys in
+ * order of preference; readings are kept per key, so one key never overwrites another whatever order
+ * they arrive in, and the field reads from the first key that has a value.
+ */
+export class ValueAliases<F extends string> {
+  private readonly fieldByKey = new Map<string, F>();
+
+  constructor(private readonly keysByField: Record<F, readonly string[]>) {
+    for (const field of Object.keys(keysByField) as F[]) {
+      for (const key of keysByField[field]) this.fieldByKey.set(key, field);
+    }
+  }
+
+  /** The display field a Signal K key fills; undefined when the key is not used. */
+  public fieldOf(key: string): F | undefined {
+    return this.fieldByKey.get(key);
+  }
+
+  /** Stores a reading under its key; false when it is the same as the one stored. */
+  public store(readings: RawReadings, key: string, reading: RawReading): boolean {
+    const prev = readings[key];
+    if (prev && Object.is(prev.value, reading.value) && Object.is(prev.state, reading.state) && prev.path === reading.path) return false;
+    readings[key] = reading;
+    return true;
+  }
+
+  /**
+   * The field's reading: from the first of its keys that has a value, else the first key received
+   * (without a value, but with its path); null when none of its keys was received.
+   */
+  public resolve(readings: RawReadings, field: F): RawReading | null {
+    let fallback: RawReading | null = null;
+    for (const key of this.keysByField[field]) {
+      const reading = readings[key];
+      if (!reading) continue;
+      if (reading.value != null) return reading;
+      fallback ??= reading;
+    }
+    return fallback;
+  }
+}
