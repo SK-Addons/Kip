@@ -3,7 +3,7 @@ import { IDataHighlight } from '../../core/interfaces/widgets-interface';
 import { DIAL_CX, DIAL_CY, R_BEZEL, R_FACE, R_TICK, polar, ringArc, taper, ticks } from '../shared/dial-geometry';
 import { interpolateValue, stopTween, tweenValue } from '../../core/utils/widget-tween.util';
 import { fitSvgText } from '../../core/utils/widget-text.util';
-import { formatTick } from '../../core/utils/dataScales.util';
+import { formatTicks } from '../../core/utils/dataScales.util';
 
 export type DialGaugeMode = 'measuring' | 'capacity';
 export type DialNeedleStyle = 'cursor' | 'floating' | 'pointer';
@@ -127,11 +127,12 @@ export class SvgDialGaugeComponent implements OnDestroy {
 
   protected readonly labels = computed<IDialLabel[]>(() => {
     if (this.isCapacity() || !this.showTicks()) return [];
-    const span = Math.max(Math.abs(this.max()), Math.abs(this.min()));
     const radius = this.showBar() ? R_LABEL : R_LABEL_NO_BAR;
-    return this.labelTicks().map(v => {
+    const values = this.labelTicks();
+    const texts = formatTicks(values);
+    return values.map((v, i) => {
       const [x, y] = polar(radius, this.angleOf(v));
-      return { x, y: y + 6, text: formatTick(v, span) };
+      return { x, y: y + 6, text: texts[i] };
     });
   });
 

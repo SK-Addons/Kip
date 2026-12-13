@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, input, untracked, viewChild } from '@angular/core';
 import { IDataHighlight } from '../../core/interfaces/widgets-interface';
-import { formatTick } from '../../core/utils/dataScales.util';
+import { formatTicks } from '../../core/utils/dataScales.util';
 import { interpolateValue, stopTween, tweenValue } from '../../core/utils/widget-tween.util';
 
 export type BarGaugeOrientation = 'horizontal' | 'vertical';
@@ -73,8 +73,9 @@ export class BarGaugeComponent implements OnDestroy {
 
   protected readonly ticks = computed<IBarTick[]>(() => {
     if (!this.showTicks()) return [];
-    const span = Math.max(Math.abs(this.max()), Math.abs(this.min()));
-    return this.labelTicks().map(v => ({ pos: this.toPercent(v), text: formatTick(v, span) }));
+    const values = this.labelTicks();
+    const texts = formatTicks(values);
+    return values.map((v, i) => ({ pos: this.toPercent(v), text: texts[i] }));
   });
 
   /** Tick marks, like the SVG dial gauge: full-length major marks and half-length minor marks. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adjustLinearScaleAndMajorTicks, formatTick } from './dataScales.util';
+import { adjustLinearScaleAndMajorTicks, formatTicks } from './dataScales.util';
 
 describe('adjustLinearScaleAndMajorTicks', () => {
   it('keeps the user min and max as the scale ends', () => {
@@ -57,14 +57,24 @@ describe('adjustLinearScaleAndMajorTicks', () => {
   });
 });
 
-describe('formatTick', () => {
-  it('compacts large scales to thousands', () => {
-    expect(formatTick(2500, 4000)).toBe('2.5k');
-    expect(formatTick(0, 4000)).toBe('0');
+describe('formatTicks', () => {
+  it('compacts large scales to thousands when every label stays exact', () => {
+    expect(formatTicks([0, 2500, 5000])).toEqual(['0', '2.5k', '5k']);
   });
 
-  it('trims floating point noise on small scales', () => {
-    expect(formatTick(0.30000000000000004, 1)).toBe('0.3');
-    expect(formatTick(12, 30)).toBe('12');
+  it('keeps full numbers when thousands would repeat a label', () => {
+    expect(formatTicks([950, 975, 1000, 1025, 1050])).toEqual(['950', '975', '1000', '1025', '1050']);
+  });
+
+  it('gives small scales the decimals they need and trims float noise', () => {
+    expect(formatTicks([0, 0.002, 0.004])).toEqual(['0', '0.002', '0.004']);
+    expect(formatTicks([0.30000000000000004, 12])).toEqual(['0.3', '12']);
+  });
+});
+
+describe('label step', () => {
+  it('does not use 2.5 steps that add fractions to a whole-number scale', () => {
+    const s = adjustLinearScaleAndMajorTicks(-5, 5);
+    expect(s.labelTicks?.every(v => Number.isInteger(v))).toBe(true);
   });
 });

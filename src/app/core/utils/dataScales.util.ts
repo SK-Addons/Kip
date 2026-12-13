@@ -80,7 +80,7 @@ export function adjustLinearScaleAndMajorTicks(minValue: number, maxValue: numbe
   for (const m of [1, 2, 2.5, 5, 10, 20, 25, 50, 100]) {
     const labelStep = Number((step * m).toPrecision(12));
     // 2.5 steps only where they stay round (10 -> 25, not 1 -> 2.5).
-    if (decimals(labelStep) > decimals(step)) continue;
+    if (fractionDigits(labelStep) > fractionDigits(step)) continue;
     const inner = multiples(labelStep, labelStep * MIN_LABEL_END_GAP);
     if (inner.length + 2 > Math.max(2, opts.maxLabels)) continue;
     if (fallback.length === 2 && inner.length) fallback = [lo, ...inner, hi];
@@ -97,10 +97,27 @@ export function adjustLinearScaleAndMajorTicks(minValue: number, maxValue: numbe
   return { min: lo, max: hi, majorTicks, minorTicks, labelTicks };
 }
 
-/** Compact tick numerals: 2500 -> "2.5k" on large scales, trims float noise elsewhere. */
-export function formatTick(v: number, span: number): string {
-  if (span >= 1000) return v === 0 ? '0' : `${Number((v / 1000).toFixed(1))}k`;
-  return `${Number(v.toFixed(2))}`;
+const MAX_TICK_DECIMALS = 4;
+
+/** Number of decimals written in a value, after trimming float noise (0.25 -> 2, 10 -> 0). */
+function fractionDigits(v: number): number {
+  const text = String(Number(v.toPrecision(12)));
+  if (text.includes('e-')) return MAX_TICK_DECIMALS;
+  return text.split('.')[1]?.length ?? 0;
+}
+
+/**
+ * Tick numerals for a set of labels. Scales reaching 1000 or more use thousands ("2.5k") when
+ * every label stays exact that way; otherwise all labels get the decimals the finest one needs.
+ */
+export function formatTicks(values: number[]): string[] {
+  const clean = values.map(v => Number(v.toPrecision(12)));
+  const big = clean.some(v => Math.abs(v) >= 1000);
+  if (big && clean.every(v => Number.isInteger(v / 100))) {
+    return clean.map(v => v === 0 ? '0' : `${v / 1000}k`);
+  }
+  const dec = Math.min(MAX_TICK_DECIMALS, Math.max(0, ...clean.map(fractionDigits)));
+  return clean.map(v => `${Number(v.toFixed(dec))}`);
 }
 
 function calcNiceNumber(range: number, round: boolean): number {
