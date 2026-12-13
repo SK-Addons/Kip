@@ -1,36 +1,25 @@
+@use '../shared/electrical-modern';
+
 :host {
   display: block;
   height: 100%;
   width: 100%;
   position: relative;
   overflow: hidden;
+  container-type: size;
 }
 
-.charger-svg {
-  display: block;
+// Title canvas over the whole tile, as in other KIP widgets; content sits under its band.
+widget-title {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 15%;
-  height: 85%;
-  width: 100%;
-  overflow: hidden;
-  z-index: 20;
-  padding: 0 var(--kip-widget-card-padding) var(--kip-widget-card-padding) var(--kip-widget-card-padding);
+  inset: 0;
+  pointer-events: none;
 }
 
 .charger-empty {
-  position: absolute;
-  inset: 0;
-  margin: 10px;
-  display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
   text-align: center;
-  color: var(--mat-sys-on-surface);
-  background: color-mix(in srgb, var(--kip-widget-card-background-color) 92%, transparent);
 }
 
 .charger-empty-title {
@@ -40,5 +29,11 @@
 
 .charger-empty-sub {
   font-size: 14px;
-  opacity: 0.8;
+  color: var(--kip-contrast-dim-color);
+}
+
+// Charge current: the reading people watch while charging, a step up from the other side text.
+.side-strong.amps {
+  font-size: 1.5em;
+  line-height: 1.1;
 }

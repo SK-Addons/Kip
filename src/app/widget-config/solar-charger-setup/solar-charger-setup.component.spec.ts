@@ -80,7 +80,7 @@ describe('SolarChargerSetupComponent', () => {
     expect(optionIds).toEqual(['sc1']);
   });
 
-  it('requires only visible option controls when tracked devices are selected', () => {
+  it('validates only visible option controls when tracked devices are selected', () => {
     const optionsGroup = formGroup.get('solarCharger.optionsById') as UntypedFormGroup;
     const trackedControl = formGroup.get('solarCharger.trackedDevices') as UntypedFormControl;
 
@@ -91,8 +91,11 @@ describe('SolarChargerSetupComponent', () => {
     const sc2Control = optionsGroup.get('sc2.arrayRatedPowerW') as UntypedFormControl;
 
     expect(sc1Control.enabled).toBe(true);
-    expect(sc1Control.hasError('required')).toBe(true);
     expect(sc2Control.disabled).toBe(true);
+
+    sc1Control.setValue(-5);
+    fixture.detectChanges();
+    expect(sc1Control.hasError('min')).toBe(true);
 
     sc1Control.setValue(800);
     fixture.detectChanges();
@@ -100,7 +103,7 @@ describe('SolarChargerSetupComponent', () => {
     expect((formGroup.get('solarCharger') as UntypedFormGroup).valid).toBe(true);
   });
 
-  it('requires all discovered option controls when no tracked devices are selected', () => {
+  it('leaves the rating optional for all discovered chargers when no tracked devices are selected', () => {
     const optionsGroup = formGroup.get('solarCharger.optionsById') as UntypedFormGroup;
 
     fixture.detectChanges();
@@ -110,11 +113,10 @@ describe('SolarChargerSetupComponent', () => {
 
     expect(sc1Control.enabled).toBe(true);
     expect(sc2Control.enabled).toBe(true);
-    expect(sc1Control.hasError('required')).toBe(true);
-    expect(sc2Control.hasError('required')).toBe(true);
+    // Empty ratings are valid (the Arc layout then scales to today's peak).
+    expect((formGroup.get('solarCharger') as UntypedFormGroup).valid).toBe(true);
 
     sc1Control.setValue(800);
-    sc2Control.setValue(900);
     fixture.detectChanges();
 
     expect((formGroup.get('solarCharger') as UntypedFormGroup).valid).toBe(true);

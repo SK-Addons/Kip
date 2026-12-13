@@ -1,0 +1,305 @@
+// Shared look for the modern electrical layouts (battery monitor, charger, solar, AC, inverter):
+// KIP's widget title (<widget-title>) in the top band, then rows or cards under it whose text
+// scales with the tile via container query units. The host sets --items to the number of
+// rows / cards. Sizes are capped but have no floor, so the widgets keep shrinking with the tile.
+
+// Space under the title band (10% of the tile plus the padding), inside the standard padding.
+.elec {
+  --items: 1;
+  // Unfilled part of bars, segments and rings: the same grey as the boxes.
+  --elec-track: var(--mat-sys-background);
+  position: absolute;
+  top: calc(10% + 2 * var(--kip-widget-card-padding));
+  right: var(--kip-widget-card-padding);
+  bottom: var(--kip-widget-card-padding);
+  left: var(--kip-widget-card-padding);
+  display: flex;
+  flex-direction: column;
+  gap: var(--kip-widget-card-gap);
+  color: var(--kip-contrast-color);
+  overflow: hidden;
+}
+
+// Rows share the remaining height; type scales with row height and tile width.
+.elec-rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--items), minmax(0, 1fr));
+  row-gap: var(--kip-widget-card-gap);
+  font-size: min(calc(100cqh / var(--items) * 0.13), 4.6cqw, 22px);
+}
+
+.erow {
+  container: erow / size;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35em;
+  padding-top: 0.5em;
+  border-top: 1px solid var(--kip-contrast-dimmer-color);
+
+  // Same padding on every row so they measure alike for the container queries.
+  &:first-child {
+    border-top-color: transparent;
+  }
+}
+
+.erow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+  min-width: 0;
+}
+
+.name {
+  font-size: 1.1em;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag {
+  margin-left: 0.4em;
+  font-size: 0.7em;
+  font-weight: 500;
+  color: var(--kip-contrast-dim-color);
+}
+
+// Informative status text (Charging, charger stage, ...): a tinted chip in the status colour.
+// Zone states are not shown here: they colour the readings themselves.
+.chip {
+  flex: none;
+  padding: 0.2em 0.7em;
+  border-radius: 999px;
+  font-size: 0.72em;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--chip-color, var(--kip-contrast-dim-color));
+  background: color-mix(in srgb, var(--chip-color, var(--kip-contrast-dim-color)) 18%, transparent);
+}
+
+.chips {
+  flex: none;
+  display: flex;
+  gap: 0.35em;
+}
+
+.erow-main {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.6em;
+  min-width: 0;
+}
+
+.big {
+  font-size: 2.6em;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+// Units one tone below their value; templates bind the dim shade of the value's colour.
+.unit {
+  margin-left: 0.15em;
+  font-size: 0.4em;
+  font-weight: 500;
+  color: var(--kip-contrast-dim-color);
+}
+
+// Small text stacked beside a big reading.
+.meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+}
+
+.side {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.side-strong {
+  font-size: 1.2em;
+  font-weight: 600;
+}
+
+.details,
+.muted {
+  font-size: 0.85em;
+  color: var(--kip-contrast-dim-color);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// 10-segment level bar (state of charge).
+.seg {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 0.25em;
+  height: 0.6em;
+
+  span {
+    border-radius: 0.2em;
+    background: var(--elec-track);
+
+    &.lit {
+      background: var(--seg-color, var(--kip-contrast-color));
+    }
+  }
+}
+
+// Bulk -> Absorption -> Float progress strip.
+.stages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.3em;
+  font-size: 0.72em;
+
+  span {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3em;
+    color: var(--kip-contrast-dim-color);
+
+    &::before {
+      content: '';
+      height: 0.55em;
+      border-radius: 999px;
+      background: var(--elec-track);
+    }
+
+    &.done::before {
+      background: color-mix(in srgb, var(--stage-color) 45%, var(--elec-track));
+    }
+
+    &.active {
+      color: var(--stage-color);
+      font-weight: 600;
+
+      &::before {
+        background: var(--stage-color);
+      }
+    }
+  }
+}
+
+// Cards / rings laid out side by side.
+.elec-cards {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--items), minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--kip-widget-card-gap);
+  font-size: min(calc(100cqw / var(--items) * 0.08), 5.5cqh, 22px);
+}
+
+.ecard {
+  container: ecard / size;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35em;
+  padding: 0.8em;
+  border-radius: 0.8em;
+  background: var(--mat-sys-background);
+  // Tracks inside a grey box use the card colour, so they stay visible.
+  --elec-track: var(--kip-widget-card-background-color);
+  overflow: hidden;
+
+  // Narrow cards: let detail lines wrap rather than truncate.
+  .details,
+  .muted {
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+
+.ring {
+  position: relative;
+  // Fill the height the text lines leave, keeping it square and within the card.
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 12em;
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  container-type: size;
+
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  circle {
+    fill: none;
+    stroke-width: 9;
+  }
+
+  .ring-track {
+    stroke: var(--elec-track);
+  }
+
+  .ring-value {
+    stroke: var(--seg-color, var(--kip-contrast-color));
+    stroke-linecap: round;
+    transition: stroke-dasharray 600ms ease-out;
+  }
+}
+
+.ring-text {
+  position: absolute;
+  inset: 0;
+  font-size: min(10cqw, 20px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15em;
+
+  // The percentage is the reading that matters: as large as fits inside the ring with
+  // the chip below it ("100%" over "Discharging" keeps ~4 units clear of the ring).
+  .big {
+    // From the ring's own width only, so a large ring gets a large reading.
+    font-size: 30cqw;
+    // Hug the digits, so the space is real space inside the ring.
+    line-height: 0.8;
+  }
+}
+
+.center {
+  text-align: center;
+}
+
+// Cards name the active stage above the strip, so the strip drops its labels.
+.ecard .stages span {
+  font-size: 0;
+
+  &::before {
+    height: 0.4rem;
+  }
+}
+
+// Very short rows / cards drop their least important lines rather than clip.
+@container erow (height < 62px) {
+  .meta .details { display: none; }
+}
+
+@container ecard (height < 150px) {
+  .ecard-time { display: none; }
+}

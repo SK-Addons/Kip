@@ -1,37 +1,25 @@
+@use '../shared/electrical-modern';
+
 :host {
   display: block;
   height: 100%;
   width: 100%;
   position: relative;
   overflow: hidden;
+  container-type: size;
 }
 
-.solar-svg {
-  display: block;
+// Title canvas over the whole tile, as in other KIP widgets; content sits under its band.
+widget-title {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 15%;
-  height: 85%;
-  width: 100%;
-  overflow: hidden;
-  z-index: 20;
-  padding: 0 var(--kip-widget-card-padding) var(--kip-widget-card-padding) var(--kip-widget-card-padding);
+  inset: 0;
+  pointer-events: none;
 }
 
 .solar-empty {
-  position: absolute;
-  top: 0px;
-  inset: 0;
-  margin: 10px;
-  display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
   text-align: center;
-  color: var(--mat-sys-on-surface);
-  background: color-mix(in srgb, var(--kip-widget-card-background-color) 92%, transparent);
 }
 
 .solar-empty-title {
@@ -41,5 +29,243 @@
 
 .solar-empty-sub {
   font-size: 14px;
-  opacity: 0.8;
+  color: var(--kip-contrast-dim-color);
+}
+
+// --- Modern solar layouts -------------------------------------------------
+
+// A single unit has much more room: scale type up from the shared row size.
+.elec-rows:has(.solar:only-child) {
+  font-size: min(5.2cqh, 5cqw, 24px);
+}
+
+.node-label {
+  font-size: 0.7em;
+  font-weight: 500;
+  color: var(--kip-contrast-dim-color);
+}
+
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6em;
+}
+
+.box,
+.node {
+  min-width: 0;
+
+  .muted {
+    white-space: normal;
+  }
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+  padding: 0.5em 0.7em;
+  border-radius: 0.6em;
+  background: var(--mat-sys-background);
+  // Tracks inside a grey box use the card colour, so they stay visible.
+  --elec-track: var(--kip-widget-card-background-color);
+}
+
+.yield {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.6em;
+  row-gap: 0.3em;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ybar {
+  height: 0.55em;
+  border-radius: 999px;
+  background: var(--elec-track);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width 600ms ease-out;
+  }
+
+  &.dim span {
+    background: color-mix(in srgb, var(--accent) 45%, var(--elec-track));
+  }
+}
+
+.yval {
+  text-align: right;
+}
+
+.flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.2em auto 1.2em minmax(0, 1fr);
+  align-items: center;
+  gap: 0.3em;
+}
+
+// Narrow tiles: the watts on top, then Panel -> Battery side by side.
+// DOM order is panel, arrow, power, arrow, battery.
+@container (width < 300px) {
+  .flow {
+    grid-template-columns: minmax(0, 1fr) 1.2em minmax(0, 1fr);
+    grid-template-areas:
+      'power power power'
+      'panel arrow battery';
+    row-gap: 0.5em;
+
+    > :nth-child(1) { grid-area: panel; }
+    > :nth-child(2) { grid-area: arrow; }
+    > :nth-child(3) { grid-area: power; }
+    > :nth-child(4) { display: none; }
+    > :nth-child(5) { grid-area: battery; }
+  }
+
+  .node-power {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+  }
+}
+
+.node-power {
+  align-items: center;
+  gap: 0.4em;
+  background: transparent;
+  padding: 0;
+}
+
+.flow-arrow {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--accent) 0 4px, transparent 4px 8px);
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    right: -2px;
+    top: -4px;
+    border: 5px solid transparent;
+    border-left-color: var(--accent);
+  }
+}
+
+// ---- Arc layout -------------------------------------------------------
+// One card per unit: a half-dial of panel power against the array rating (or today's peak),
+// filling the height the boxes and yield bars leave; reading and state chip inside the arc.
+
+.arc-card {
+  gap: 0.6em;
+}
+
+.arc {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 14em;
+  aspect-ratio: 200 / 108;
+  align-self: center;
+  container-type: size;
+
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  path {
+    fill: none;
+    stroke-width: 14;
+    stroke-linecap: round;
+  }
+}
+
+.arc-track {
+  stroke: var(--elec-track);
+}
+
+.arc-value {
+  stroke: var(--accent);
+  transition: stroke-dasharray 600ms ease-out;
+}
+
+.arc-text {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1em;
+  // Sized from the drawn arc: its width, or its height when the box is wider than the arc.
+  // The number's top corners stay ~6 units (of 200) inside the arc's inner edge.
+  font-size: min(7cqw, 13cqh, 21px);
+
+  .big {
+    font-size: 3em;
+    // Hug the digits, so the space above them is real space below the arc.
+    line-height: 0.8;
+
+    // Four digits and up ("1,240") are wider, so their corners would reach the arc.
+    &.long {
+      font-size: 2.6em;
+    }
+  }
+
+  .chips {
+    margin-top: 0.15em;
+  }
+}
+
+// ---- Flow rows: fit any number of chargers -----------------------------------
+// Each row is a size container (shared .erow), so its contents take their type from the row's
+// own height: the row's height divided by the ems its content needs (--row-em), capped by the
+// row width. Short rows drop detail rather than overlap the next charger: first the yield bars
+// and load line, then the small sub-lines, leaving name, state and Panel -> power -> Battery.
+.erow.solar > * {
+  --row-em: 10.9;
+  font-size: min(calc(100cqh / var(--row-em)), 4.6cqw, 22px);
+}
+
+// A single charger has no name row.
+.elec-rows:has(.solar:only-child) .erow.solar > * {
+  --row-em: 9.3;
+}
+
+// Narrow rows stack the power above Panel -> Battery, which needs more height.
+@container erow (width < 300px) {
+  .erow.solar > * { --row-em: 13.6; }
+}
+
+// Short rows: the yield bars and load line go, and the flow stays on one line (Panel -> power ->
+// Battery) even on narrow tiles, since stacking the power above would double the height.
+@container erow (height < 120px) {
+  .erow.solar > * { --row-em: 6.6; }
+  .erow.solar .yield,
+  .erow.solar .details { display: none; }
+  .erow.solar .flow {
+    grid-template-columns: minmax(0, 1fr) 1.2em auto 1.2em minmax(0, 1fr);
+    grid-template-areas: none;
+    row-gap: 0;
+
+    > * { grid-area: auto; }
+    > :nth-child(4) { display: block; }
+  }
+}
+
+// Very short rows: just the main figures, a smaller power figure and tighter boxes.
+@container erow (height < 64px) {
+  .erow.solar > * { --row-em: 3.9; }
+  .erow.solar .node .muted,
+  .erow.solar .node .node-label,
+  .erow.solar .node-power .muted { display: none; }
+  .erow.solar .node { padding-block: 0.15em; }
+  .erow.solar .node-power .big { font-size: 1.6em; }
 }

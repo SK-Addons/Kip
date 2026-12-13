@@ -1,8 +1,95 @@
 <widget-title [text]="displayLabel()" [color]="labelColor()" />
-<svg #solarSvg class="solar-svg" aria-hidden="false"></svg>
-@if (!hasChargers()) {
-  <div class="solar-empty">
+@if (hasChargers()) {
+  <div class="elec" [style.--items]="modernItems().length || 1" [style.--accent]="accentColor()">
+    @if (layout() === 'arc') {
+      <div class="elec-cards" role="list">
+        @for (item of modernItems(); track item.key) {
+          <div class="ecard arc-card" role="listitem">
+            @if (modernItems().length > 1) {
+              <div class="name">{{ item.name }}</div>
+            }
+            <div class="arc">
+              <svg viewBox="0 0 200 108" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+                <path class="arc-track" d="M 14 100 A 86 86 0 0 1 186 100" pathLength="100" />
+                <path class="arc-value" d="M 14 100 A 86 86 0 0 1 186 100" pathLength="100" [style.stroke]="item.powerColor" [attr.stroke-dasharray]="item.arcPct + ' 100'" />
+              </svg>
+              <div class="arc-text">
+                <span class="big" [class.long]="item.powerText.length > 3" [style.color]="item.powerColor">{{ item.powerText }}<span class="unit" [style.color]="item.powerUnitColor">W</span></span>
+                @if (item.scaleText) {
+                  <span class="muted">{{ item.scaleText }}</span>
+                }
+                <ng-container *ngTemplateOutlet="chips; context: { $implicit: item }" />
+              </div>
+            </div>
+            <div class="boxes">
+              <ng-container *ngTemplateOutlet="panel; context: { $implicit: item, cls: 'box' }" />
+              <ng-container *ngTemplateOutlet="battery; context: { $implicit: item, cls: 'box' }" />
+            </div>
+            <ng-container *ngTemplateOutlet="yields; context: { $implicit: item }" />
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="elec-rows" role="list">
+        @for (item of modernItems(); track item.key) {
+          <div class="erow solar" role="listitem" [style.--stage-color]="item.stateColor">
+            @if (modernItems().length > 1) {
+              <div class="erow-head">
+                <span class="name">{{ item.name }}</span>
+                <ng-container *ngTemplateOutlet="chips; context: { $implicit: item }" />
+              </div>
+            }
+            <div class="flow" aria-hidden="true">
+              <ng-container *ngTemplateOutlet="panel; context: { $implicit: item, cls: 'node' }" />
+              <span class="flow-arrow"></span>
+              <div class="node node-power">
+                <span class="big" [style.color]="item.powerColor">{{ item.powerText }}<span class="unit" [style.color]="item.powerUnitColor">W</span></span>
+                @if (item.ratedText) {
+                  <span class="muted">{{ item.ratedText }}</span>
+                }
+                @if (modernItems().length === 1) {
+                  <ng-container *ngTemplateOutlet="chips; context: { $implicit: item }" />
+                }
+              </div>
+              <span class="flow-arrow"></span>
+              <ng-container *ngTemplateOutlet="battery; context: { $implicit: item, cls: 'node' }" />
+            </div>
+            <ng-container *ngTemplateOutlet="yields; context: { $implicit: item }" />
+          </div>
+        }
+      </div>
+    }
+  </div>
+} @else {
+  <div class="elec solar-empty">
     <div class="solar-empty-title">No solar chargers detected</div>
     <div class="solar-empty-sub">Check Signal K solar paths or select chargers in widget settings.</div>
   </div>
 }
+
+<!-- Charging state -->
+<ng-template #chips let-item>
+  @if (item.stateText) {
+    <span class="chips">
+      <span class="chip" [style.--chip-color]="item.stateColor">{{ item.stateText }}</span>
+    </span>
+  }
+</ng-template>
+
+<ng-template #panel let-item let-cls="cls">
+  <div [class]="cls"><span class="node-label">Panel</span><span class="side-strong" [style.color]="item.panelMainColor">{{ item.panelMain }}</span><span class="muted" [style.color]="item.panelSubColor">{{ item.panelSub }}</span></div>
+</ng-template>
+
+<ng-template #battery let-item let-cls="cls">
+  <div [class]="cls"><span class="node-label">Battery</span><span class="side-strong" [style.color]="item.batteryMainColor">{{ item.batteryMain }}</span><span class="muted" [style.color]="item.batterySubColor">{{ item.batterySub }}</span></div>
+</ng-template>
+
+<ng-template #yields let-item>
+  <div class="yield">
+    <span class="muted">Today</span><span class="ybar"><span [style.width.%]="item.todayPct"></span></span><span class="yval">{{ item.todayText }}</span>
+    <span class="muted">Yesterday</span><span class="ybar dim"><span [style.width.%]="item.yesterdayPct"></span></span><span class="yval muted">{{ item.yesterdayText }}</span>
+  </div>
+  @if (item.loadText) {
+    <div class="details" [style.color]="item.loadColor">{{ item.loadText }}</div>
+  }
+</ng-template>

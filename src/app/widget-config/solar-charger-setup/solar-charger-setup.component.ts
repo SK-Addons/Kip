@@ -273,7 +273,8 @@ export class SolarChargerSetupComponent implements OnInit, OnDestroy {
       }
 
       if (visibleIds.has(id)) {
-        powerControl.setValidators([Validators.required, Validators.min(0)]);
+        // Optional: the Arc layout fills against it, falling back to today's peak when empty.
+        powerControl.setValidators([Validators.min(0)]);
         powerControl.enable({ emitEvent: false });
       } else {
         powerControl.clearValidators();

@@ -86,56 +86,6 @@ describe('WidgetChargerComponent', () => {
     expect(dataServiceMock.subscribePathTreeWithInitial).toHaveBeenCalledTimes(1);
   });
 
-  it('uses compact mode metrics when display mode is compact', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.chargers.c1.voltage', 27.5),
-        makeUpdate('self.electrical.chargers.c1.current', 10),
-        makeUpdate('self.electrical.chargers.c1.power', 275)
-      ],
-      {
-        charger: {
-          trackedDevices: [{ id: 'c1', source: 'default', key: 'c1||default' }],
-          cardMode: {
-            displayMode: 'compact',
-            metrics: ['voltage', 'power']
-          }
-        }
-      }
-    );
-
-    const models = (component as unknown as { displayModels: () => Record<string, { voltageText: string; powerText: string; currentText: string }> }).displayModels();
-    expect(models['c1||default']?.voltageText).toBeTruthy();
-    expect(models['c1||default']?.powerText).toBeTruthy();
-    expect(models['c1||default']?.voltageText).toContain('27.5');
-  });
-
-  it('prefers host renderMode input over config displayMode', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.chargers.c1.voltage', 27.5),
-        makeUpdate('self.electrical.chargers.c1.current', 10),
-        makeUpdate('self.electrical.chargers.c1.power', 275)
-      ],
-      {
-        charger: {
-          trackedDevices: [{ id: 'c1', source: 'default', key: 'c1||default' }],
-          cardMode: {
-            displayMode: 'full',
-            metrics: ['current']
-          }
-        }
-      }
-    );
-
-    fixture.componentRef.setInput('renderMode', 'compact');
-    fixture.detectChanges();
-
-    const models = (component as unknown as { displayModels: () => Record<string, { currentText: string; voltageText: string }> }).displayModels();
-    expect(models['c1||default']?.currentText).toBeTruthy();
-    expect(models['c1||default']?.currentText).toContain('10');
-  });
-
   it('filters visible chargers by trackedDevices', async () => {
     await setup(
       [
@@ -201,9 +151,9 @@ describe('WidgetChargerComponent', () => {
     expect(visible.find(v => v.deviceKey === 'c1||sourceA')).toBeDefined();
     expect(visible.find(v => v.deviceKey === 'c1||sourceB')).toBeDefined();
 
-    const models = (component as unknown as { displayModels: () => Record<string, { source: string | null; deviceKey?: string }> }).displayModels();
-    expect(models['c1||sourceA']?.source).toBe('sourceA');
-    expect(models['c1||sourceB']?.source).toBe('sourceB');
+    const titles = (component as unknown as { titles: () => Record<string, string> }).titles();
+    expect(titles['c1||sourceA']).toBe('Charger c1 [sourceA]');
+    expect(titles['c1||sourceB']).toBe('Charger c1 [sourceB]');
   });
 
   it('applies source-qualified updates only to the matching tracked device key', async () => {
@@ -286,7 +236,7 @@ describe('WidgetChargerComponent', () => {
     expect(visible[0]).toMatchObject({ id: 'c1', voltage: 28, current: 5, power: 140 });
   });
 
-  it('renders after live data arrives once svg is initialized', async () => {
+  it('shows chargers once live data arrives', async () => {
     vi.useFakeTimers();
     await setup();
 
@@ -303,24 +253,53 @@ describe('WidgetChargerComponent', () => {
     expect(visible[0]).toMatchObject({ id: 'c1', name: 'Main Charger' });
   });
 
-  it('derives display colors from per-metric states', async () => {
+  it('builds layout items with the stage in the widget colour and readings in their zone colour', async () => {
     await setup([
-      makeUpdate('self.electrical.chargers.c1.voltage', 28, States.Warn),
+      makeUpdate('self.electrical.chargers.c1.output.voltage', 28.24),
       makeUpdate('self.electrical.chargers.c1.current', 5, States.Alarm),
-      makeUpdate('self.electrical.chargers.c1.temperature', 30, States.Normal)
+      makeUpdate('self.electrical.chargers.c1.power', 141),
+      makeUpdate('self.electrical.chargers.c1.chargingMode', 'absorption'),
+      makeUpdate('self.electrical.chargers.c2.leds.float', true)
     ]);
 
-    const models = (component as unknown as {
-      displayModels: () => Record<string, {
-        voltageText: string;
-        currentText: string;
-        titleText: string;
-      }>;
-    }).displayModels();
+    const items = (component as unknown as {
+      modernItems: () => { name: string; stageText: string; stageIndex: number; stageColor: string; voltageColor: string; currentColor: string; voltageText: string; currentText: string; extraText: string }[];
+    }).modernItems();
 
-    expect(models['c1']?.voltageText).toBeTruthy();
-    expect(models['c1']?.currentText).toBeTruthy();
-    expect(models['c1']?.titleText).toBeTruthy();
+    expect(items[0]).toMatchObject({
+      name: 'Charger c1', stageText: 'Absorption', stageIndex: 1, stageColor: '#fff', voltageColor: '#fff', currentColor: '#ff0000',
+      voltageText: '28.2', currentText: '5.0 A', extraText: '141 W'
+    });
+    expect(items[1]).toMatchObject({ stageText: 'Float', stageIndex: 2, voltageText: '--', currentColor: '#fff' });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.pill, .zone-cue')).toBeNull();
+  });
+
+  it('maps Signal K and after-float stages onto the strip', async () => {
+    await setup([
+      makeUpdate('self.electrical.chargers.a.chargingMode', 'acceptance'),
+      makeUpdate('self.electrical.chargers.b.chargingMode', 'storage'),
+      makeUpdate('self.electrical.chargers.c.chargingMode', 'off')
+    ]);
+    const items = (component as unknown as { modernItems: () => { key: string; stageText: string; stageIndex: number; stageColor: string }[] }).modernItems();
+    const byKey = (k: string) => items.find(i => i.key === k);
+
+    expect(byKey('a')).toMatchObject({ stageText: 'Acceptance', stageIndex: 1, stageColor: '#fff' });
+    expect(byKey('b')).toMatchObject({ stageText: 'Storage', stageIndex: 3, stageColor: '#fff' });
+    expect(byKey('c')).toMatchObject({ stageText: 'Off', stageIndex: -1, stageColor: 'var(--kip-contrast-dim-color)' });
+
+    fixture.detectChanges();
+    const strips = (fixture.nativeElement as HTMLElement).querySelectorAll('.stages');
+    expect(strips).toHaveLength(2);
+    expect(strips[1].querySelectorAll('span.done')).toHaveLength(3);
+    expect(strips[1].querySelector('span.active')).toBeNull();
+  });
+
+  it('renders cards when the cards layout is selected', async () => {
+    await setup([makeUpdate('self.electrical.chargers.c1.voltage', 28)], { chargerLayout: 'cards' });
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.ecard')).toHaveLength(1);
+    expect(host.querySelector('.erow')).toBeNull();
   });
 
   it('maps extended charger key paths including nested output/input and mode/error/state fields', async () => {
