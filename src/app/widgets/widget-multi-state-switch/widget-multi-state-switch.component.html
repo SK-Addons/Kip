@@ -18,8 +18,8 @@
           (pointermove)="onPointerMove($event)"
           (pointerup)="onPointerUp($event, opt)"
           (pointercancel)="onPointerCancel($event)"
-          (keydown.enter)="$event.preventDefault(); canPut() && selectUi(opt)"
-          (keydown.space)="$event.preventDefault(); canPut() && selectUi(opt)">
+          (keydown.enter)="onOptionKey($event, opt)"
+          (keydown.space)="onOptionKey($event, opt)">
           @if (opt.raw.isOn === false) {
             <!-- Power symbol: this state turns the device off -->
             <mat-icon class="state-icon" aria-hidden="true">power_settings_new</mat-icon>

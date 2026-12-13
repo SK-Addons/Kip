@@ -7,7 +7,7 @@ import { IPathUpdate } from '../../core/services/data.service';
 import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
 import { ITheme } from '../../core/services/app-service';
 import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
-import { TState } from '../../core/interfaces/signalk-interfaces';
+import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { UnitsService } from '../../core/services/units.service';
 import { textWidthEm } from '../../core/utils/widget-text.util';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
@@ -86,8 +86,11 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   /** Widget colour: unit and min / max. */
   protected readonly baseColor = computed(() => getColors(this.normalizedConfig().color ?? 'contrast', this.theme()).color);
   /** Value: the widget colour, or the zone colour for the state Signal K sends. */
-  protected readonly valueColor = computed(() =>
-    resolveZoneAwareColor(this.pathDataState(), this.baseColor(), this.theme(), !!this.normalizedConfig().ignoreZones));
+  /** Zone colour for alert states; nominal keeps the widget colour, as in KIP. */
+  protected readonly valueColor = computed(() => {
+    const state = this.pathDataState();
+    return resolveZoneAwareColor(state === States.Nominal ? null : state, this.baseColor(), this.theme(), !!this.normalizedConfig().ignoreZones);
+  });
 
   protected readonly unit = computed(() => NO_UNIT_LABEL.includes(this.unitKey()) ? '' : this.unitsService.getSymbol(this.unitKey()));
 

@@ -15,6 +15,7 @@
       (keydown.space)="onButtonKeyDown($event)"
       (keyup.enter)="onButtonKeyUp()"
       (keyup.space)="onButtonKeyUp()"
+      (blur)="onButtonPointerEnd()"
       (contextmenu)="$event.preventDefault()">
       <span class="push-label">{{ control().ctrlLabel }}</span>
     </button>

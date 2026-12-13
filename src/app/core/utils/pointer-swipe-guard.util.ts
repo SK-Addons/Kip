@@ -10,7 +10,8 @@ export interface SwipeGuard {
   onPointerDown(event: PointerEvent): void;
   onPointerMove(event: PointerEvent): void;
   /**
-   * Returns true when the gesture should be treated as a click/tap.
+   * Returns true when the gesture should be treated as a click/tap: it started with a
+   * pointerdown on this control and didn't move past the threshold.
    * Always resets the internal swipe state.
    */
   onPointerUp(event?: PointerEvent): boolean;
@@ -24,6 +25,8 @@ export interface SwipeGuard {
 export function createSwipeGuard(options: SwipeGuardOptions = {}): SwipeGuard {
   const threshold = options.threshold ?? 30;
   let isSwiping = false;
+  // A pointerdown was seen on this control: a pointerup alone (a drag ending here) is no tap.
+  let isPressed = false;
   let startX = 0;
   let startY = 0;
   let captureTarget: Element | null = null;
@@ -31,6 +34,7 @@ export function createSwipeGuard(options: SwipeGuardOptions = {}): SwipeGuard {
 
   const reset = () => {
     isSwiping = false;
+    isPressed = false;
     startX = 0;
     startY = 0;
     captureTarget = null;
@@ -40,6 +44,7 @@ export function createSwipeGuard(options: SwipeGuardOptions = {}): SwipeGuard {
   return {
     onPointerDown(event: PointerEvent): void {
       isSwiping = false;
+      isPressed = true;
       startX = event.clientX;
       startY = event.clientY;
       const target = event.currentTarget as Element | null;
@@ -73,7 +78,7 @@ export function createSwipeGuard(options: SwipeGuardOptions = {}): SwipeGuard {
           }
         }
       }
-      const shouldFire = !isSwiping;
+      const shouldFire = isPressed && !isSwiping;
       reset();
       return shouldFire;
     },

@@ -142,7 +142,16 @@ export class WidgetMultiStateSwitchComponent {
   }
 
   protected selectUi(option: UiOption): void {
+    // Edit mode: options can still get keyboard focus; they must not operate devices.
+    if (!this.dashboard.isDashboardStatic()) return;
     this.select(option.raw);
+  }
+
+  protected onOptionKey(event: Event, option: UiOption): void {
+    event.preventDefault();
+    // A held key repeats: select once per press.
+    if ((event as KeyboardEvent).repeat || !this.canPut()) return;
+    this.selectUi(option);
   }
 
   protected onPointerDown(event: PointerEvent): void {

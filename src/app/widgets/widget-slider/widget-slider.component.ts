@@ -12,6 +12,8 @@ import { WidgetTitleComponent } from '../../core/components/widget-title/widget-
 
 /** Keyboard step as a share of the range. */
 const KEY_STEP = 0.01;
+/** After a user change, server values are ignored this long so the knob doesn't jump back before the PUT lands. */
+const USER_HOLD_MS = 1500;
 const KEY_PAGE_STEP = 0.1;
 
 @Component({
@@ -103,6 +105,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
   protected readonly labelColor = computed(() => this.palette()?.dim ?? '');
 
   private isDragging = false;
+  private userHoldUntil = 0;
   private valueChange$ = new Subject<number>();
 
   constructor() {
@@ -114,8 +117,8 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
 
       untracked(() => {
         this.streams.observe('gaugePath', (newValue) => {
-          // While dragging, the user's position wins over echoed server values.
-          if (this.isDragging) return;
+          // While dragging, and shortly after a change, the user's position wins over server values.
+          if (this.isDragging || performance.now() < this.userHoldUntil) return;
           const v = newValue?.data?.value as number | null | undefined;
           this.fraction.set(this.toFraction(v ?? this.displayScale().lower));
         });
@@ -134,7 +137,8 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
           } else if (this.isWithinMargin(value, scale.upper)) {
             return scale.upper;
           }
-          return parseFloat(value.toFixed(2)); // Round to 2 decimal places
+          // Round like the knob shows it (at least 2 decimals).
+          return parseFloat(value.toFixed(Math.max(2, this.cfg().numDecimal ?? 2)));
         }),
         debounceTime(200),
         distinctUntilChanged()
@@ -176,7 +180,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
   protected onPointerEnd(): void {
     if (!this.isDragging) return;
     this.isDragging = false;
-    this.valueChange$.next(this.value());
+    this.userChange();
   }
 
   // --- keyboard -----------------------------------------------------------
@@ -194,6 +198,12 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     if (next === null) return;
     e.preventDefault();
     this.fraction.set(clamp01(next));
+    this.userChange();
+  }
+
+  /** Queues the user's value for the debounced PUT and holds it against server values meanwhile. */
+  private userChange(): void {
+    this.userHoldUntil = performance.now() + USER_HOLD_MS;
     this.valueChange$.next(this.value());
   }
 

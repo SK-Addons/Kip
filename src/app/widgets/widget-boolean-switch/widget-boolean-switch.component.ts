@@ -103,6 +103,8 @@ export class WidgetBooleanSwitchComponent implements OnDestroy {
   }
 
   public toggle(ctrl: IDynamicControl): void {
+    // Edit mode: controls can still get keyboard focus; they must not operate devices.
+    if (!this.dashboard.isDashboardStatic()) return;
     const cfg = this.runtime?.options();
     if (!cfg?.putEnable) return;
     const paths = cfg.paths as IWidgetPath[] | undefined;

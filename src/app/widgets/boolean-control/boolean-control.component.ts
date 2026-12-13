@@ -62,6 +62,8 @@ export class BooleanControlComponent implements OnDestroy {
 
   protected onToggleKey(event: Event): void {
     event.preventDefault();
+    // A held key repeats: flip once per press.
+    if ((event as KeyboardEvent).repeat) return;
     this.emit(!this.isOn());
   }
 
