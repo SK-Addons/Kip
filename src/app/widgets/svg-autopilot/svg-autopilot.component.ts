@@ -1,6 +1,9 @@
-import { Component, ElementRef, input, viewChild, effect, computed, untracked, signal, NgZone, inject, OnDestroy } from '@angular/core';
-import { animateRotation, animateRudderWidth } from '../../core/utils/svg-animate.util';
+import { Component, ElementRef, input, viewChild, effect, computed, untracked, signal, OnDestroy } from '@angular/core';
+import { interpolateAngle, interpolateValue, normalizeAngle, stopTween, tweenValue } from '../../core/utils/widget-tween.util';
 import { TApMode } from '../../core/interfaces/signalk-autopilot-interfaces';
+
+/** Tween name: one tween per animated element. */
+const TWEEN = 'autopilot';
 
 
 @Component({
@@ -72,23 +75,26 @@ export class SvgAutopilotComponent implements OnDestroy {
   protected hdgDirectionTrue = computed(() => {
     return this.headingDirectionTrue() ? 'T' : 'M';
   });
-  private animationFrames = new WeakMap<Element, number>();
   private readonly ANIMATION_DURATION = 1000; // unified animation duration (ms)
   private readonly DEG_TO_PX = 16.66666667; // 30° maps to 500px, so 1° = 500/30 = 16.6667px
   private readonly ROT_CENTER: [number, number] = [500, 560.061];
-  private readonly ngZone = inject(NgZone);
   // Integer degree rounding (changes <1° are ignored elsewhere)
   private roundDeg(v: number): number { return Math.round(v); }
 
-  private setRotationImmediate(element: SVGGElement, angle: number): void {
-    element.setAttribute('transform', `rotate(${angle} ${this.ROT_CENTER[0]} ${this.ROT_CENTER[1]})`);
+  /** Turns an element about the dial centre, animated (shortest way round) or at once. */
+  private rotate(element: Element, from: number, to: number, animate: boolean): void {
+    tweenValue(element, TWEEN, animate ? interpolateAngle(from, to) : () => to, animate ? this.ANIMATION_DURATION : 0,
+      a => element.setAttribute('transform', `rotate(${a} ${this.ROT_CENTER[0]} ${this.ROT_CENTER[1]})`));
   }
 
-  private setRudderWidthImmediate(element: SVGRectElement, width: number): void {
-    element.setAttribute('width', `${Math.max(0, width)}`);
+  /** Sets a rudder bar's width, animated or at once. */
+  private rudderWidth(element: SVGRectElement, from: number, to: number, animate: boolean): void {
+    tweenValue(element, TWEEN, interpolateValue(from, to), animate ? this.ANIMATION_DURATION : 0,
+      w => element.setAttribute('width', `${Math.max(0, w)}`));
   }
 
   constructor() {
+
     effect(() => {
       const heading = this.compassHeading();
       if (!Number.isFinite(heading as number)) return;
@@ -107,11 +113,7 @@ export class SvgAutopilotComponent implements OnDestroy {
         this.compassAngle.set(next);
         const dial = this.rotatingDial()?.nativeElement;
         if (!dial) return;
-        if (isFirst || prev === next) {
-          this.setRotationImmediate(dial, -next);
-        } else {
-          animateRotation(dial, -prev, -next, this.ANIMATION_DURATION, undefined, this.animationFrames, this.ROT_CENTER, this.ngZone);
-        }
+        this.rotate(dial, -prev, -next, !isFirst && prev !== next);
       });
     });
 
@@ -119,7 +121,7 @@ export class SvgAutopilotComponent implements OnDestroy {
       const aWA = this.appWindAngle();
       if (!Number.isFinite(aWA as number)) return;
       const nextRaw = this.roundDeg(aWA);
-      const next = (nextRaw + 360) % 360;
+      const next = normalizeAngle(nextRaw);
       untracked(() => {
         const prev = this.prevAwaAngle;
         const isFirst = !this.awaInitialized;
@@ -134,11 +136,7 @@ export class SvgAutopilotComponent implements OnDestroy {
         this.awaAngle.set(next);
         const awaEl = this.awaIndicator()?.nativeElement;
         if (!awaEl) return;
-        if (isFirst || prev === next) {
-          this.setRotationImmediate(awaEl, next);
-        } else {
-          animateRotation(awaEl, prev, next, this.ANIMATION_DURATION, undefined, this.animationFrames, this.ROT_CENTER, this.ngZone);
-        }
+        this.rotate(awaEl, prev, next, !isFirst && prev !== next);
       });
     });
 
@@ -193,7 +191,8 @@ export class SvgAutopilotComponent implements OnDestroy {
             break;
           case "wind":
             this.apModeValueAnnotation.set(awa ? awa > 0 ? 'S' : 'P' : '');
-            this.apModeValue.set(Math.abs(awa) + '°');
+            // The degree sign is drawn after the value, smaller (see the template).
+            this.apModeValue.set(String(Math.abs(awa)));
             this.apModeValueDirection.set('');
             break;
           default:
@@ -216,76 +215,19 @@ export class SvgAutopilotComponent implements OnDestroy {
     const starboardEl = this.rudderStarboardRect().nativeElement;
     const portEl = this.rudderPortRect().nativeElement;
 
-    if (!this.rudderInitialized) {
-      this.rudderInitialized = true;
-      if (rounded <= 0) {
-        this.setRudderWidthImmediate(starboardEl, capped);
-        this.setRudderWidthImmediate(portEl, 0);
-        this.oldRudderStbAngle = capped;
-        this.oldRudderPrtAngle = 0;
-      } else {
-        this.setRudderWidthImmediate(portEl, capped);
-        this.setRudderWidthImmediate(starboardEl, 0);
-        this.oldRudderPrtAngle = capped;
-        this.oldRudderStbAngle = 0;
-      }
-      return;
-    }
-
-    if (rounded <= 0) {
-      animateRudderWidth(
-        starboardEl,
-        this.oldRudderStbAngle,
-        capped,
-        this.ANIMATION_DURATION,
-        undefined,
-        this.animationFrames,
-        this.ngZone
-      );
-      animateRudderWidth(
-        portEl,
-        this.oldRudderPrtAngle,
-        0,
-        this.ANIMATION_DURATION,
-        undefined,
-        this.animationFrames,
-        this.ngZone
-      );
-      this.oldRudderStbAngle = capped;
-      this.oldRudderPrtAngle = 0;
-    } else {
-      animateRudderWidth(
-        portEl,
-        this.oldRudderPrtAngle,
-        capped,
-        this.ANIMATION_DURATION,
-        undefined,
-        this.animationFrames,
-        this.ngZone
-      );
-      animateRudderWidth(
-        starboardEl,
-        this.oldRudderStbAngle,
-        0,
-        this.ANIMATION_DURATION,
-        undefined,
-        this.animationFrames,
-        this.ngZone
-      );
-      this.oldRudderPrtAngle = capped;
-      this.oldRudderStbAngle = 0;
-    }
+    const animate = this.rudderInitialized;
+    this.rudderInitialized = true;
+    const stb = rounded <= 0 ? capped : 0;
+    const prt = rounded <= 0 ? 0 : capped;
+    this.rudderWidth(starboardEl, this.oldRudderStbAngle, stb, animate);
+    this.rudderWidth(portEl, this.oldRudderPrtAngle, prt, animate);
+    this.oldRudderStbAngle = stb;
+    this.oldRudderPrtAngle = prt;
   }
 
   ngOnDestroy(): void {
-    // Cancel rotation frames
-    const rotatingEls: (ElementRef<SVGGElement> | undefined)[] = [this.rotatingDial(), this.awaIndicator(), this.rudderPortRect(), this.rudderStarboardRect()];
-    for (const ref of rotatingEls) {
-      const el = ref?.nativeElement;
-      if (!el) continue;
-      const id = this.animationFrames.get(el);
-      if (id) cancelAnimationFrame(id);
-      this.animationFrames.delete(el);
+    for (const ref of [this.rotatingDial(), this.awaIndicator(), this.rudderPortRect(), this.rudderStarboardRect()]) {
+      if (ref?.nativeElement) stopTween(ref.nativeElement, TWEEN);
     }
   }
 }

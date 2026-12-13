@@ -363,8 +363,9 @@
       [class]="apMode() == 'wind' ? 'awa-text' : 'contrast-text'"
       style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:73.3333px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none"
       x="907.84814"
-      y="160.33212">{{ apModeValue() ?? '--' }}<tspan
-        style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:33.3333px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal"
+      y="160.33212">{{ apModeValue() ?? '--' }}@if (apMode() === 'wind') {<tspan class="corner-degree" dy="-23">°</tspan>}<tspan
+        [attr.dy]="apMode() === 'wind' ? 23 : null"
+        style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:34.6667px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal"
         >{{ apModeValueAnnotation() }}</tspan></text>
     <text xml:space="preserve"
         [attr.display]="apMode() == 'route' ? 'inline' : 'none'"
@@ -374,15 +375,16 @@
         y="200">{{ apModeValueDirection() }}</text>
     <text xml:space="preserve"
       class="contrast-text-dim"
-      style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:33.3333px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none"
+      style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:34.6667px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none"
       x="97"
       y="90.47614">HDG</text>
     <text xml:space="preserve"
       class="contrast-text"
       style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:73.3333px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none"
       x="109.25"
-      y="160.33212">{{ compassAngle() ?? '--' }}°<tspan
-        style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:33.3333px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal"
+      y="160.33212">{{ compassAngle() ?? '--' }}<tspan class="corner-degree" dy="-23">°</tspan><tspan
+        dy="23"
+        style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:34.6667px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal"
         >{{ hdgDirectionTrue() }}</tspan></text>
   </g>
   <g id="displayArea" style="display:inline">
@@ -394,13 +396,13 @@
     <text
        xml:space="preserve"
        class="contrast-text-dim"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:33.3333px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;fill-opacity:1;stroke:none"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:46px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;fill-opacity:1;stroke:none"
        x="730"
        y="484">{{ lockedHdgAnnotation() }}</text>
     <text
       xml:space="preserve"
       class="contrast-text-dim"
-      style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:45px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none"
+      style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:56px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none"
       x="500"
       y="280">{{ lockedMode() }}</text>
   </g>
@@ -442,34 +444,9 @@
       x="-500"
       y="0"
       transform="scale(-1,1)" />
-    <rect
-      class="boxes"
-      style="display:inline;opacity:1;fill:none;stroke-width:2;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-      width="331.54941"
-      height="33.216152"
-      x="167.55841"
-      y="0.89179999" />
-    <rect
-      class="boxes"
-      style="display:inline;opacity:1;fill:none;stroke-width:2;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-      width="331.54941"
-      height="33.216152"
-      x="500.89182"
-      y="0.89179999" />
-    <rect
-      class="boxes"
-      style="display:inline;opacity:1;fill:none;stroke-width:2;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-      width="331.54941"
-      height="33.216152"
-      x="334.22531"
-      y="0.89179999" />
-    <rect
-      class="boxes"
-        style="display:inline;opacity:1;fill:none;stroke-width:2;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-        id="rect12"
-        width="998.26178"
-        height="33.261108"
-        x="0.86909997"
-        y="0.86909997" />
+    <!-- Frame and 10° divisions in one path, so every line is drawn the same (overlapping
+         outlines looked brighter in places) -->
+    <path class="boxes"
+      d="M 1 1 H 999 V 34 H 1 Z M 167 1 V 34 M 334 1 V 34 M 500 1 V 34 M 666 1 V 34 M 833 1 V 34" />
   </g>
 </svg>

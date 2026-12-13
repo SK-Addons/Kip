@@ -1,9 +1,11 @@
 :host {
   display: block;
   width: 100%;
-  font-family: Roboto;
+  font-family: Roboto, sans-serif;
   overflow: hidden;
-  aspect-ratio: 2 / 1; // width:height = 2:1, so height is half the width
+  // Same shape as the drawing (viewBox 1000 x 500), as in KIP: in a tall tile the SVG would
+  // otherwise draw the compass card below its viewBox, in the extra height.
+  aspect-ratio: 2 / 1;
   max-width: 100%;
   max-height: 100%;
 }
@@ -48,7 +50,7 @@ svg {
 }
 
 .fixed-dial-background {
-  fill: var(--kip-grey-color);
+  fill: var(--mat-sys-background);
 }
 
 .rotating-dial-Backplate {
@@ -63,7 +65,18 @@ svg {
   fill: var(--kip-starboard-color);
 }
 
+// Rudder bar frame and its divisions: one device pixel wide whatever the scale, on whole pixels,
+// so every line has the same weight.
 .boxes {
-  stroke: var(--kip-grey-color);
-  fill: var(--kip-grey-color);
+  fill: none;
+  stroke: var(--kip-grey-dim-color);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  shape-rendering: crispEdges;
+}
+
+// Degree sign on the HDG / AWA readouts: smaller than the number, top aligned with it.
+.corner-degree {
+  font-size: 38px;
+  font-weight: 400;
 }
