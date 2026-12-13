@@ -106,6 +106,7 @@ describe('WidgetDataChartComponent', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const unitsServiceStub: any = {
       convertToUnit: (_unit: string, value: number) => value,
+      getSymbol: (unit: string | null | undefined) => unit ?? '',
     };
 
     await TestBed.configureTestingModule({

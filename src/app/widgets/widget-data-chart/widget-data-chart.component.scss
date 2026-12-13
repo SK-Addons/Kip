@@ -1,7 +1,75 @@
+// Header with the label and the current reading, the chart filling the space below. Text scales
+// with the tile; padding and spacing are the standard tile tokens.
 :host {
   display: block;
   width: 100%;
   height: 100%;
+  container-type: size;
+}
+
+.tile {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kip-widget-card-gap);
+  padding: var(--kip-widget-card-padding);
+}
+
+.head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6em;
+  min-width: 0;
+}
+
+.label {
+  min-width: 0;
+  font-size: min(8.5cqmin, 20px);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// Up to about a fifth of the tile height (the chart keeps most of it), and 60% of the width so
+// the label keeps room.
+.reading {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 0.12em;
+  white-space: nowrap;
+  line-height: 1;
+  font-size: min(22cqh, calc(60cqw / var(--reading-em)), 56px);
+}
+
+.value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  font-size: 0.36em;
+  font-weight: 500;
+  // Colour set in the template: the widget colour's dim tone, like the label.
+
+  // A degree sign belongs to the number: larger, raised, in the value's colour.
+  &.degree {
+    font-size: 0.6em;
+    align-self: flex-start;
+  }
+}
+
+// Chart.js sizes the canvas to this box (responsive, no fixed aspect ratio).
+.chart {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .empty-state {
