@@ -1,4 +1,4 @@
-<mat-card kipGestures mode="press" appearance="raised" class="widget-container kip-widget-card-colors" [style.border]="dashboardStaticView() ? '1px dashed transparent' : '1px dashed var(--mat-sys-outline)'"
+<mat-card kipGestures mode="press" appearance="raised" class="widget-container kip-widget-card-colors" [style.outline]="dashboardStaticView() ? 'none' : '1px dashed var(--mat-sys-outline)'"
   twoFingerTap
   [twoFingerTapEnabled]="dashboardStaticView()"
   (twoFingerTap)="onHistoryTwoFingerTap($event)"

@@ -6,7 +6,7 @@ import { CanvasService } from '../../core/services/canvas.service';
 import { ITheme } from '../../core/services/app-service';
 import { UnitsService } from '../../core/services/units.service';
 
-import { Chart, ChartConfiguration, ChartData, TimeUnit } from 'chart.js';
+import { Chart, ChartConfiguration, ChartData, ScriptableContext, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';
 
 interface IChartColors {
@@ -155,6 +155,9 @@ export class MinichartComponent implements OnDestroy {
 
     this.lineChartOptions.maintainAspectRatio = false;
     this.lineChartOptions.animation = false;
+    // Flush with the tile's edges: no padding around the chart area (Chart.js adds some for the
+    // line width by default).
+    this.lineChartOptions.layout = { padding: 0, autoPadding: false };
 
     this.lineChartOptions.indexAxis = this.verticalChart ? 'y' : 'x';
 
@@ -340,8 +343,48 @@ export class MinichartComponent implements OnDestroy {
   private setDatasetsColors(): void {
     this.lineChartData.datasets.forEach((dataset) => {
       dataset.borderColor = this.getThemeColors().averageLine;
-      dataset.backgroundColor = this.getThemeColors().averageFill;
+      // Fill from the widget colour itself (the dim fill shade is too dark to fade from).
+      dataset.backgroundColor = this.gradientFill(this.getThemeColors().chartValue);
     });
+  }
+
+  /**
+   * Area fill that fades out away from the line: the colour at 35% at the curve's furthest point
+   * from the fill edge, fading to transparent at that edge (the bottom of a horizontal chart, the
+   * scale's minimum side of a vertical one). Chart.js' scriptable colour: one canvas gradient per draw.
+   */
+  private gradientFill(color: string): (ctx: ScriptableContext<'line'>) => CanvasGradient | string {
+    return (ctx: ScriptableContext<'line'>) => {
+      const chart = ctx.chart;
+      const vertical = chart.options.indexAxis === 'y';
+      const scale = chart.scales[vertical ? 'x' : 'y'];
+      // The canvas normalises any CSS colour to '#rrggbb' or 'rgba(r, g, b, a)'.
+      chart.ctx.fillStyle = color;
+      const normal = String(chart.ctx.fillStyle);
+      const channels = normal.startsWith('#')
+        ? [1, 3, 5].map(i => parseInt(normal.slice(i, i + 2), 16))
+        : (normal.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+      if (!chart.chartArea || !scale || channels.length < 3) return color;
+      // From the curve's furthest point from the fill edge to that edge, so the fade spans the
+      // filled area whatever its height. The fill ends at the bottom of a horizontal chart (also
+      // with an inverted scale), and at the scale's minimum side of a vertical one.
+      const to = vertical ? scale.getPixelForValue(scale.min) : chart.chartArea.bottom;
+      const rows = (ctx.dataset?.data ?? []) as unknown as IDataSetRow[];
+      let from = Number.NaN;
+      for (const row of rows) {
+        const v = vertical ? row?.x : row?.y;
+        const px = Number.isFinite(v) ? scale.getPixelForValue(v) : Number.NaN;
+        if (Number.isFinite(px) && !(Math.abs(px - to) <= Math.abs(from - to))) from = px;
+      }
+      if (!Number.isFinite(to) || !Number.isFinite(from) || from === to) return color;
+      const [r, g, b] = channels;
+      const gradient = vertical
+        ? chart.ctx.createLinearGradient(from, 0, to, 0)
+        : chart.ctx.createLinearGradient(0, from, 0, to);
+      gradient.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.35)`);
+      gradient.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      return gradient;
+    };
   }
 
   private getThemeColors(): IChartColors {
