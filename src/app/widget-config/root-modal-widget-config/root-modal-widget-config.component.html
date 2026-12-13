@@ -590,6 +590,11 @@
                   Vertical Data Graph
                 </mat-checkbox>
               }
+              @if (($safeNavigationMigration(widgetConfig?.wordWrap) !== undefined)) {
+                <mat-checkbox name="wordWrap" formControlName="wordWrap">
+                  Word wrap
+                </mat-checkbox>
+              }
               @if (($safeNavigationMigration(widgetConfig?.noBgColor) !== undefined)) {
                 <mat-checkbox name="noBgColor" formControlName="noBgColor">
                   Disable background color

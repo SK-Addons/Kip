@@ -1,1 +1,9 @@
-<canvas class="label-canvas" #canvasMainRef></canvas>
+<div class="label" [style.background-color]="showBackground() ? bgColor() : null">
+  <div #area class="area">
+    <span class="text" [style.color]="fgColor()" [style.font-size.px]="fontSize()">
+      @for (line of lines(); track $index) {
+        <span class="line">{{ line }}</span>
+      }
+    </span>
+  </div>
+</div>
