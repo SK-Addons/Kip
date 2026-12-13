@@ -1,13 +1,32 @@
+// KIP layout: title band at the top (widget-title), the date / time centred in the space below,
+// as large as it fits. A date and time go on two lines when that makes them larger.
 :host {
   display: block;
   width: 100%;
   height: 100%;
+  position: relative;
   overflow: hidden;
 }
 
-.date-canvas {
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 1px;
-  display: block;
+// Space under the title band (10% of the tile plus the padding), inside the standard padding.
+.area {
+  position: absolute;
+  top: calc(10% + 2 * var(--kip-widget-card-padding));
+  right: var(--kip-widget-card-padding);
+  bottom: var(--kip-widget-card-padding);
+  left: var(--kip-widget-card-padding);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  white-space: nowrap;
 }
