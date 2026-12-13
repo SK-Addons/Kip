@@ -1,36 +1,27 @@
+@use '../shared/corner-readout';
+
 :host {
   display: block;
+  position: relative;
   width: 100%;
   height: 100%;
 }
 
+// The dial starts below the band that holds the heading (sized by the component), so it never
+// covers it.
 svg {
   position: absolute;
-  height: 100%;
-  width: 100%;
+  top: var(--heading-band, 0);
   left: 0;
-  top: 0;
+  width: 100%;
+  height: calc(100% - var(--heading-band, 0px));
 }
 
-.fixed-dial-background {
-  fill: none;
-  stroke: var(--kip-grey-color);
-}
-
-.rotating-dial-Backplate {
+.dial-bezel {
   fill: var(--mat-sys-background);
 }
 
-.starboard  {
-  stroke: var(--kip-starboard-color);
-}
-
-.port {
-  stroke: var(--kip-port-color);
-}
-
-.heading-box {
-  stroke: var(--kip-grey-color);
+.dial-face {
   fill: var(--kip-widget-card-background-color);
 }
 
@@ -50,104 +41,27 @@ svg {
   fill: var(--kip-widget-card-background-color);
 }
 
-.tack-box {
-  stroke: var(--kip-yellow-dim-color);
-  fill: var(--kip-widget-card-background-color);
-  stroke-width: 5;
-}
-
-.tack-value {
-  fill: var(--kip-contrast-color);
-  font-family: Roboto;
-  font-size: 80px;
-  font-style: normal;
-  font-weight: bold;
-  text-align: center;
-  text-anchor: middle;
-  stroke: none;
-}
-
-.tack-label {
-  fill: var(--kip-contrast-dim-color);
-  font-family:Roboto;
-  font-size:35px;
-  font-style: normal;
-  font-weight: bold;
-  text-align: center;
-  text-anchor: middle;
-  stroke: none;
-}
-
-.waypoint-box {
-  stroke: var(--kip-orange-dim-color);
-  fill: var(--kip-widget-card-background-color);
-  stroke-width: 5;
-}
-
-.waypoint-value {
-  fill: var(--kip-contrast-color);
-  font-family: Roboto;
-  font-size: 50px;
-  font-style: normal;
-  font-weight: bold;
-  text-align: center;
-  text-anchor: middle;
-  stroke: none;
-}
-
-.wind-vmg-value {
-  fill: var(--kip-contrast-color);
-  font-family: Roboto;
-  font-size: 80px;
-  font-style: normal;
-  font-weight: bold;
-  text-align: center;
-  text-anchor: middle;
-  stroke: none;
-}
-
-.wind-vmg-offset {
-  fill: var(--kip-contrast-color);
-  font-family: Roboto;
-  font-size: 35px;
-  font-style: normal;
-  font-weight: bold;
-  text-align: center;
-  text-anchor: middle;
-  stroke: none;
-}
-
 .true-wind {
-    fill: var(--kip-blue-color);
-}
-
-.app-wind-label {
-    fill: var(--kip-orange-dim-color);
+  fill: var(--kip-blue-color);
 }
 
 .tack-angle {
   fill: var(--kip-yellow-color);
-  stroke-width: 15;
-  stroke-linecap: square;
 }
 
 .next-waypoint {
   stroke: var(--kip-orange-color);
-  stroke-width:20;
+  stroke-width: 20;
   fill: none;
 }
 
-.next-waypoint-bar {
-  stroke: var(--kip-grey-color);
-}
-
 .portLayline {
-  stroke:  var(--kip-port-color);
+  stroke: var(--kip-port-color);
   stroke-width: 5;
 }
 
 .stbdLayline {
-  stroke:  var(--kip-starboard-color);
+  stroke: var(--kip-starboard-color);
   stroke-width: 5;
 }
 
@@ -162,6 +76,12 @@ svg {
   fill: var(--kip-blue-color);
 }
 
+.wind-sector-port,
+.wind-sector-stbd {
+  fill-opacity: 0.4;
+  stroke: none;
+}
+
 .wind-sector-port {
   fill: var(--kip-port-color);
 }
@@ -170,8 +90,130 @@ svg {
   fill: var(--kip-starboard-color);
 }
 
+// Current arrow colour (gradient stops), as on Wind Steer.
 .drift-arrow {
   stop-color: var(--kip-blue-color);
+}
+
+// Drift speed sits on the current arrow (which always crosses the centre): a knock-out outline in
+// the face colour keeps it readable over the arrow, as on Wind Steer.
+.drift-value {
+  font-size: 66.67px;
+  text-anchor: middle;
   stroke: var(--kip-widget-card-background-color);
-  stroke-width: 3;
+  stroke-width: 10px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+// Unit after the drift speed, smaller, in the same colour as the number.
+.drift-unit {
+  font-size: 0.5em;
+}
+
+// ---- Wind VMG (centre of the dial) -------------------------------------------
+
+.center-readout text {
+  text-anchor: middle;
+  // Knock-out outline in the face colour, so it reads over the current arrow and speed line.
+  stroke: var(--kip-widget-card-background-color);
+  stroke-width: 12px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.center-label {
+  font-size: 34px;
+  font-weight: 500;
+  fill: var(--kip-contrast-color);
+}
+
+.center-value {
+  font-size: 96px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.center-unit {
+  font-size: 0.4em;
+  font-weight: 500;
+}
+
+.center-offset {
+  font-size: 38px;
+  font-weight: 500;
+}
+
+// ---- Heading and corner readouts (HTML layer over the tile) ------------------
+// The component sets the heading's and the corners' font size (one size for the four corners);
+// labels and units are sized from it.
+
+.readouts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.heading {
+  position: absolute;
+  left: 50%;
+  line-height: 1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--kip-contrast-color);
+}
+
+// Digits centred on the tile; the degree sign and T hang after them.
+.heading-digits {
+  position: relative;
+  display: inline-block;
+  transform: translateX(-50%);
+}
+
+.heading-suffix {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  white-space: nowrap;
+}
+
+.heading-ref {
+  margin-left: 0.05em;
+  font-size: 0.4em;
+  font-weight: 500;
+}
+
+// Corner layout in _corner-readout.scss; labels and units in the shared grey.
+.c-label,
+.c-unit,
+.c-sub {
+  color: var(--kip-contrast-dim-color);
+}
+
+.c-value {
+  color: var(--kip-contrast-color);
+}
+
+// Smaller than the units, so the WPT VMG corner stays compact (CORNER_SUB_SIZE_EM in the component).
+.c-sub {
+  font-size: 0.32em;
+  font-weight: 500;
+}
+
+// Degree sign after the tack value: full size, in the units' grey.
+.c-deg {
+  color: var(--kip-contrast-dim-color);
+}
+
+// Labels and units stay in the shared grey; values are white except the tack value (and speed, by polar ratio).
+.tack .c-value {
+  color: var(--kip-yellow-color);
+}
+
+// Drift arrow outline: drawn under the fill (paint-order), so about 3 units show around the whole arrow.
+.drift-arrow-outline {
+  stroke: var(--kip-widget-card-background-color);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
 }

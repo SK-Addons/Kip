@@ -320,6 +320,14 @@ export interface IWidgetSvcConfig {
   awsEnable?: boolean;
   /** Used by wind Widget: enable/disable True Wind Speed UI feature */
   twsEnable?: boolean;
+  /** Wind Steer: show the depth readout (bottom-left corner) */
+  depthEnable?: boolean;
+  /** Wind Steer: show the boat speed readout, STW or SOG (bottom-right corner). Racesteer: top-right corner */
+  speedEnable?: boolean;
+  /** Racesteer: show the Tack / Gybe readout (bottom-left corner) */
+  tackEnable?: boolean;
+  /** Racesteer: show the waypoint VMG readout (bottom-right corner, needs Next Waypoint) */
+  waypointVmgEnable?: boolean;
   /** Used by wind Widget: enable/disable True Wind Angle UI indicator feature */
   twaEnable?: boolean;
   /** Used by wind Widget: enable/disable sailSetup UI feature */

@@ -24,10 +24,7 @@
  */
 import { Component, OnInit, OnDestroy, inject, signal, untracked, DestroyRef, computed, linkedSignal, input, effect } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { TitleCasePipe } from '@angular/common';
-import { MatBadgeModule } from '@angular/material/badge';
 import { IWidget, IWidgetSvcConfig, IPathArray } from '../../core/interfaces/widgets-interface';
 import { SvgAutopilotComponent } from '../svg-autopilot/svg-autopilot.component';
 import { DashboardService } from '../../core/services/dashboard.service';
@@ -116,7 +113,7 @@ const V2_MODE_LABELS: Record<string, string> = {
     selector: 'widget-autopilot',
     templateUrl: './widget-autopilot.component.html',
     styleUrls: ['./widget-autopilot.component.scss'],
-    imports: [SvgAutopilotComponent, MatButtonModule, TitleCasePipe, MatIconModule, MatBadgeModule, WidgetEmbeddedComponent],
+    imports: [SvgAutopilotComponent, TitleCasePipe, WidgetEmbeddedComponent],
 })
 export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   // Host2 functional inputs (provided by widget-host2 wrapper)
@@ -332,15 +329,15 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
 
   // Keypad buttons & layout
   protected apGrid = computed(() => this.apMode() ? 'grid' : 'none');
-  protected readonly standbyButtonLabel = computed(() => {
-    const apiVersion = this.autopilotConfig().apiVersion;
-
-    if (apiVersion === "v2" && this.apEngaged() === false) {
-      return "Engage";
-    }
-
-    return "Disengage";
+  /** Whether the pilot is steering: V2 reports it; V1 has no engaged path, so any mode but standby. */
+  protected readonly isEngaged = computed<boolean>(() => {
+    if (this.autopilotConfig().apiVersion === 'v2') return this.apEngaged() === true;
+    const mode = this.apMode();
+    return !!mode && mode !== 'standby' && mode !== 'off-line';
   });
+  /** V2 engages and disengages with this key, so its label follows the button style; V1 only disengages. */
+  protected readonly standbyButtonLabel = computed(() =>
+    this.autopilotConfig().apiVersion === 'v2' && !this.isEngaged() ? 'Engage' : 'Disengage');
   protected readonly apEngageBtnDisabled = computed(() => {
     const state = this.apState();
     // eslint-disable-next-line @typescript-eslint/no-unused-vars

@@ -54,3 +54,8 @@ export function range(start: number, end: number, step: number): number[] {
   for (let v = start; v < end; v += step) out.push(v);
   return out;
 }
+
+/** Turns an SVG element by `angle` degrees about (cx, cy). */
+export function rotate(element: Element, angle: number, cx: number, cy: number): void {
+  element.setAttribute('transform', `rotate(${angle} ${cx} ${cy})`);
+}

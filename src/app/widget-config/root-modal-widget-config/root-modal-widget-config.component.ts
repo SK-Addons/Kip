@@ -50,6 +50,11 @@ export class RootModalWidgetConfigComponent implements OnInit {
   private app = inject(AppService);
   private readonly destroyRef = inject(DestroyRef);
   protected widgetConfig = inject<IWidgetSvcConfig>(MAT_DIALOG_DATA);
+  /**
+   * Racesteer shares the Wind Steer options but has no compass mode: its laylines follow the
+   * polar target angle, it has no course over ground marker, and its only optional corner is TWS.
+   */
+  protected readonly raceSteerOptions = this.widgetConfig?.laylineEnable !== undefined && this.widgetConfig?.compassModeEnabled === undefined;
 
   public titleDialog = "Widget Options";
   public formMaster!: UntypedFormGroup;
@@ -77,6 +82,7 @@ export class RootModalWidgetConfigComponent implements OnInit {
     this.unitList = this.units.getConversionsForPath(''); // array of Group or Groups: "angle", "speed", etc...
     this.formMaster = this.generateFormGroups(this.widgetConfig);
     this.setupWindsteerControlState();
+    this.setupWaypointVmgControlState();
     this.setupNeedleStyleControlState();
     this.setupSliderDecimalsControlState();
     this.formMaster.statusChanges
@@ -84,6 +90,26 @@ export class RootModalWidgetConfigComponent implements OnInit {
       .subscribe(() => this.saveDisabled.set(this.formMaster.invalid));
     queueMicrotask(() => this.saveDisabled.set(this.formMaster.invalid));
     this.colors = this.app.configurableThemeColors;
+  }
+
+  /** Racesteer: the waypoint VMG readout needs Next Waypoint. */
+  private setupWaypointVmgControlState(): void {
+    const waypointEnableControl = this.formMaster.get('waypointEnable') as UntypedFormControl | null;
+    const waypointVmgControl = this.formMaster.get('waypointVmgEnable') as UntypedFormControl | null;
+    if (!waypointEnableControl || !waypointVmgControl) {
+      return;
+    }
+    const sync = (waypointEnabled: unknown): void => {
+      if (waypointEnabled === true) {
+        waypointVmgControl.enable({ emitEvent: false });
+      } else {
+        waypointVmgControl.disable({ emitEvent: false });
+      }
+    };
+    sync(waypointEnableControl.value);
+    waypointEnableControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(value => sync(value));
   }
 
   private setupWindsteerControlState(): void {

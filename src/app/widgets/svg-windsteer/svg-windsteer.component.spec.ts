@@ -21,7 +21,6 @@ describe('SvgWindsteerComponent', () => {
             appWindSpeed: 10,
             appWindSpeedUnit: 'knots',
             closeHauledLineEnabled: false,
-            sailSetupEnabled: false,
             windSectorEnabled: false,
             driftEnabled: true,
             waypointEnabled: true,
@@ -54,8 +53,8 @@ describe('SvgWindsteerComponent', () => {
         const cogElement = component['cogIndicator']()?.nativeElement;
 
         // On first render, the transform should be set immediately (not animated)
-        // Dial should be at -15 degrees (compass heading 15), COG should be at 1 degree (16 - 15)
-        expect(dialElement?.getAttribute('transform')).toMatch(/rotate\(-15 /);
+        // Dial should be at -15 degrees (compass heading 15, drawn as 345), COG should be at 1 degree (16 - 15)
+        expect(dialElement?.getAttribute('transform')).toMatch(/rotate\(345 /);
         expect(cogElement?.getAttribute('transform')).toMatch(/rotate\(1 /);
     });
 
@@ -79,10 +78,8 @@ describe('SvgWindsteerComponent', () => {
         expect((component as unknown as {
             waypointActive: () => boolean;
         }).waypointActive()).toBe(true);
-        expect((component as unknown as {
-            wpt: {
-                newValue: number;
-            };
-        }).wpt.newValue).toBe(0);
+        // Drawn relative to the heading (15° in these inputs) in the fixed indicator layer: -15, drawn as 345.
+        const wptElement = component['wptIndicator']().nativeElement;
+        expect(wptElement.getAttribute('transform')).toMatch(/rotate\(345 /);
     });
 });

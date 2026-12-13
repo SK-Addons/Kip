@@ -1,7 +1,11 @@
+@use '../shared/corner-readout';
+
 :host {
   display: block;
+  position: relative;
   width: 100%;
   height: 100%;
+  container-type: size;
 }
 
 svg {
@@ -13,12 +17,12 @@ svg {
 }
 
 .fixed-dial-background {
-  fill: var(--kip-grey-color);
+  fill: var(--kip-widget-card-background-color);
 }
 
 .rotating-dial-Backplate {
-  stroke: var(--mat-sys-background);
-  fill: none;
+  stroke: var(--kip-widget-card-background-color);
+  fill: var(--kip-widget-card-background-color);
   stroke-width: 95;
 }
 
@@ -30,9 +34,40 @@ svg {
   stroke: var(--kip-port-color);
 }
 
-.heading-background {
-  stroke: var(--kip-grey-color);
-  fill: var(--kip-widget-card-background-color);
+// Degree sign a step smaller than the heading digits, raised to sit at cap height.
+// Its own outline is thinner and it sits a little apart: the outline is painted after the
+// digit beside it, so a full-width one would eat into digits like 3 and 7.
+.heading-value.heading-degree {
+  font-size: 90px;
+  text-anchor: start;
+  baseline-shift: 38px;
+  stroke-width: 6px;
+}
+
+// Drift speed sits on the current arrow (which always crosses the centre): a knock-out
+// outline in the face colour keeps it readable over the arrow.
+.drift-value {
+  stroke: var(--kip-widget-card-background-color) !important;
+  stroke-width: 10px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+// Unit after the drift speed, smaller, in the same white as the number.
+.drift-unit {
+  font-size: 0.5em;
+  fill: var(--kip-contrast-color);
+}
+
+.heading-value {
+  font-size: 132px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--kip-contrast-color);
+  stroke: var(--kip-widget-card-background-color);
+  stroke-width: 18px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 .boat {
@@ -55,20 +90,44 @@ svg {
   fill: var(--kip-yellow-color);
 }
 
-.true-wind-label {
-  fill: var(--kip-yellow-dim-color);
-}
-
 .app-wind {
     fill: var(--kip-orange-color);
 }
 
-.app-wind-label {
-    fill: var(--kip-orange-dim-color);
+// ---- Corner readouts (HTML layer over the tile; layout in _corner-readout.scss) ----
+
+.corners {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.aws {
+  .c-value { color: var(--kip-orange-color); }
+  .c-label, .c-unit { color: var(--kip-orange-dim-color); }
+}
+
+.tws {
+  .c-value { color: var(--kip-yellow-color); }
+  .c-label, .c-unit { color: var(--kip-yellow-dim-color); }
+}
+
+.depth {
+  .c-value { color: var(--kip-blue-color); }
+  .c-label, .c-unit { color: var(--kip-blue-dim-color); }
+}
+
+.speed {
+  .c-value { color: var(--kip-contrast-color); }
+  .c-label, .c-unit { color: var(--kip-contrast-dim-color); }
 }
 
 .course-over-ground {
   fill: var(--kip-pink-color);
+  // Dark edge so it reads over the red / green close-hauled bands.
+  stroke: var(--kip-widget-card-background-color);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 
 .next-waypoint {
@@ -94,3 +153,7 @@ svg {
 .drift-arrow {
   stop-color: var(--kip-blue-color);
 }
+
+// Dial surfaces shared with the gauge dials (bezel, face).
+.bezel-top,
+.bezel-bottom { stop-color: var(--mat-sys-background); }

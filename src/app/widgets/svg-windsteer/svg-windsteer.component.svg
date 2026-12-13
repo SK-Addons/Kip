@@ -1,6 +1,11 @@
-<svg viewBox="0 0 1000 1000">
+<!-- Viewbox margin (~1.4% each side) keeps the dial off the tile edges, like the gauge dials -->
+<svg viewBox="-14 -14 1028 1028">
   <defs
      id="defs1">
+    <linearGradient id="ws-bezel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" class="bezel-top" />
+      <stop offset="1" class="bezel-bottom" />
+    </linearGradient>
     <linearGradient id="linearGradient18">
       <stop
          class="boat"
@@ -32,18 +37,10 @@
         style="stop-opacity:0;"
         offset="1" />
     </linearGradient>
-    <linearGradient
-       id="swatch4">
-      <stop
-         style="stop-color:#000000;stop-opacity:1;"
-         offset="0"
-         id="stop4" />
-    </linearGradient>
     <clipPath
        clipPathUnits="userSpaceOnUse"
        id="clipPath16">
       <ellipse
-         style="display:inline;fill:#9a9300;fill-opacity:1;stroke:none;stroke-width:55;stroke-miterlimit:0;stroke-dasharray:none;stroke-opacity:1"
          id="ellipse16"
          cx="311.24539"
          cy="-1516.3778"
@@ -77,6 +74,14 @@
        y2="439.35551"
        gradientUnits="userSpaceOnUse"
        gradientTransform="translate(0,49.000266)" />
+    <!-- Soft-edged hole behind the heading readout (see layerHeading) -->
+    <filter id="ws-heading-mask-blur" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+    <mask id="ws-heading-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
+      <rect width="1000" height="1000" fill="white" />
+      <rect x="365" y="52" width="270" height="122" rx="40" fill="black" filter="url(#ws-heading-mask-blur)" />
+    </mask>
   </defs>
   <g id="layerBackground"
      style="display:inline">
@@ -93,6 +98,7 @@
   </g>
   <g id="layerCompass">
     <g id="fixedDial">
+      <circle class="dial-bezel" cx="500" cy="500" r="499" fill="url(#ws-bezel)" />
       <path id="portStarboardBackground"
         class="fixed-dial-background"
         style="display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
@@ -106,6 +112,11 @@
         style="display:inline;fill:none;stroke-width:39.6875;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:0"
         d="M 660.62476,58.687069 A 469.63541,469.63541 0 0 1 906.71619,265.18228" />
     </g>
+    <!-- Fixed copy of the card's backplate: the mask below fades only the card's ticks and
+         numerals, not its background -->
+    <circle class="rotating-dial-Backplate" cx="500" cy="500" r="404" />
+    <!-- Not rotated, so its mask stays put: the compass card fades out behind the heading -->
+    <g [attr.mask]="headingEnabled() ? 'url(#ws-heading-mask)' : null">
     <g #rotatingDial>
       <g id="barsAndText"
         class="contrast-stroke"
@@ -264,144 +275,144 @@
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="181.91386"
             y="284.25186"
             id="text3"
             transform="rotate(-30)"><tspan
               id="tspan3"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="181.91386"
               y="284.25186">330</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="-183.53558"
             y="283.74811"
             id="text14"
             transform="rotate(-60)"><tspan
               id="tspan14"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="-183.53558"
               y="283.74811">300</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="-499.70761"
             y="100.95312"
             id="text15"
             transform="rotate(-90)"><tspan
               id="tspan15"
-              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="-499.70761"
               y="100.95312">W</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="-681.66119"
             y="-216.36243"
             id="text16"
             transform="rotate(-120)"><tspan
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="-681.66119"
               y="-216.36243"
               id="tspan25">240</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="-681.06616"
             y="-581.71271"
             id="text17"
             transform="rotate(-150)"><tspan
               id="tspan17"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="-681.06616"
               y="-581.71271">210</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="-498.3313"
             y="-897.40875"
             id="text18"
             transform="scale(-1)"><tspan
               id="tspan18"
-              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="-498.3313"
               y="-897.40875">S</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="-184.41313"
             y="-1080.8452"
             id="text19"
             transform="rotate(150)"><tspan
               id="tspan19"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="-184.41313"
               y="-1080.8452">150</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="181.57225"
             y="-1080.8853"
             id="text20"
             transform="rotate(120)"><tspan
               id="tspan20"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="181.57225"
               y="-1080.8853">120</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="501.42661"
             y="-896.93701"
             id="text21"
             transform="rotate(90)"><tspan
               id="tspan21"
-              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="501.42661"
               y="-896.93701">E</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="682.35815"
             y="-579.63336"
             id="text22"
             transform="rotate(60)"><tspan
               id="tspan22"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="682.35815"
               y="-579.63336">60</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="681.81525"
             y="-214.27321"
             id="text23"
             transform="rotate(30)"><tspan
               id="tspan23"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="681.81525"
               y="-214.27321">30</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="500.15503"
             y="101.96342"
             id="text24"><tspan
               id="tspan24"
-              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="500.15503"
               y="101.96342">N</tspan></text>
         </g>
@@ -410,176 +421,202 @@
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="181.91386"
             y="284.25186"
             id="text3"
             transform="rotate(-30)"><tspan
               id="tspan3"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="181.91386"
               y="284.25186">30</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="-183.53558"
             y="283.74811"
             id="text14"
             transform="rotate(-60)"><tspan
               id="tspan14"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="-183.53558"
               y="283.74811">60</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="-499.70761"
             y="100.95312"
             id="text15"
             transform="rotate(-90)"><tspan
               id="tspan15"
-              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="-499.70761"
               y="100.95312">90</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="-681.66119"
             y="-216.36243"
             id="text16"
             transform="rotate(-120)"><tspan
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="-681.66119"
               y="-216.36243"
               id="tspan25">120</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="-681.06616"
             y="-581.71271"
             id="text17"
             transform="rotate(-150)"><tspan
               id="tspan17"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="-681.06616"
               y="-581.71271">150</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="-498.3313"
             y="-897.40875"
             id="text18"
             transform="scale(-1)"><tspan
               id="tspan18"
-              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="-498.3313"
               y="-897.40875">180</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="-184.41313"
             y="-1080.8452"
             id="text19"
             transform="rotate(150)"><tspan
               id="tspan19"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="-184.41313"
               y="-1080.8452">150</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="181.57225"
             y="-1080.8853"
             id="text20"
             transform="rotate(120)"><tspan
               id="tspan20"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="181.57225"
               y="-1080.8853">120</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="501.42661"
             y="-896.93701"
             id="text21"
             transform="rotate(90)"><tspan
               id="tspan21"
-              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="501.42661"
               y="-896.93701">90</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="682.35815"
             y="-579.63336"
             id="text22"
             transform="rotate(60)"><tspan
               id="tspan22"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="682.35815"
               y="-579.63336">60</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="681.81525"
             y="-214.27321"
             id="text23"
             transform="rotate(30)"><tspan
               id="tspan23"
-              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:44.0972px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="681.81525"
               y="-214.27321">30</tspan></text>
           <text
             xml:space="preserve"
             class="contrast-text"
-            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
+            style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
             x="500.15503"
             y="101.96342"
             id="text24"><tspan
               id="tspan24"
-              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
+              style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:52.9167px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke-width:0.47625"
               x="500.15503"
               y="101.96342">0</tspan></text>
         </g>
         }
       </g>
       <!-- Moved inside rotating dial so they rotate passively with the boat -->
-      <g id="LayerLayline" [style.display]="closeHauledLineEnabled() ? 'inline' : 'none'">
-        <path id="PortLayline"
+      <g id="LayerLayline" [style.display]="closeHauledLineEnabled() && awaEnabled() ? 'inline' : 'none'">
+        <!-- Path data written by the layline tween (widget-tween) -->
+        <path id="PortLayline" #stbdLayline
           [style.display]="appWindAngle() != null ? 'inline' : 'none'"
-          [attr.d]="closeHauledLineStbdPath()"
           style="fill:none;stroke-width:5;stroke-dasharray:40, 20;stroke-dashoffset:0;stroke-opacity:0.6"
           class="laylines" />
-        <path id="StbdLayline"
+        <path id="StbdLayline" #portLayline
           [style.display]="appWindAngle() != null ? 'inline' : 'none'"
-          [attr.d]="closeHauledLinePortPath()"
           class="laylines"
           style="fill:none;stroke-width:5;stroke-dasharray:40, 20;stroke-dashoffset:0;stroke-opacity:0.6" />
       </g>
-      <g id="LayerWindShift" [style.display]="windSectorEnabled() ? 'inline' : 'none'">
-        <path id="portSectorShift"
-          [style.display]="portWindSectorPath() ? 'inline' : 'none'"
-          [attr.d]="portWindSectorPath() || null"
+      <!-- Sectors drawn around (0, 0) by ringArc; path data written by the sector tween -->
+      <g id="LayerWindShift" transform="translate(500 500)" [style.display]="windSectorEnabled() && sectorsVisible() ? 'inline' : 'none'">
+        <path id="portSectorShift" #portSector
           class="wind-sector-port"
           style="fill-opacity:0.5;stroke:none" />
-        <path id="StbdSectorShift"
-          [style.display]="stbdWindSectorPath() ? 'inline' : 'none'"
-          [attr.d]="stbdWindSectorPath() || null"
+        <path id="StbdSectorShift" #stbdSector
           class="wind-sector-stbd"
           style="fill-opacity:0.5;stroke:none" />
      </g>
-      <g #wptIndicator
-        [attr.display]="waypointActive() && compassModeEnabled() ? 'inline' : 'none'">
+      <g #setIndicator
+        [style.display]="driftEnabled() && compassModeEnabled() ? 'inline' : 'none'">
+        <path id="setArrow"
+          style="fill:url(#linearGradient14);stroke:none;stroke-width:1.18648"
+          d="m 563.93337,480.60403 -64.4901,-94.9673 -63.37665,95.71396 58.48691,-30.71299 0.77713,133.08346 c 0.0992,16.99331 2.52916,30.65913 5.44822,30.64209 2.91911,-0.0171 5.18926,-13.71032 5.09001,-30.70362 l -0.77782,-133.20444 z" />
+      </g>
+    </g>
+    </g>
+  </g>
+  <g id="layerCurrent"
+     [style.display]="driftEnabled() && compassModeEnabled() ? 'inline' : 'none'">
+    <text id="text11"
+       xml:space="preserve"
+       class="contrast-text drift-value"
+       style="font-style:normal;font-variant:normal;font-stretch:normal;font-size:66.6667px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none"
+       x="499.78842"
+       y="523.55145"
+      >{{ (driftFlow() | number:'1.1-1') ?? '--' }}<tspan class="drift-unit" dx="6">{{ driftUnit() }}</tspan></text>
+  </g>
+  <g id="layerIndicators"
+    style="display:inline">
+    <g #cogIndicator
+      [attr.display]="courseOverGroundEnabled() && compassModeEnabled() ? 'inline' : 'none'">
+      <!-- COG: a pink pointer on the outer edge of the dial, pointing in at the course -->
+      <path class="course-over-ground" d="M 500 93 L 452 1 L 548 1 Z" />
+    </g>
+    <!-- Next waypoint above the course over ground, under the wind markers -->
+    <g #wptIndicator
+      [attr.display]="waypointActive() && compassModeEnabled() ? 'inline' : 'none'">
+      <!-- Pulled ~22 units towards the centre (scaled about it, so the arc stays concentric)
+           so the marker sits just under the heading when the waypoint is dead ahead -->
+      <g transform="matrix(0.932,0,0,0.932,34,34)">
         <path
           clip-path="url(#clipPath16)"
           class="next-waypoint-bar"
@@ -595,84 +632,9 @@
           rx="17.361122"
           ry="17.361118" />
       </g>
-      <g #setIndicator
-        [style.display]="driftEnabled() && compassModeEnabled() ? 'inline' : 'none'">
-        <path id="setArrow"
-          style="fill:url(#linearGradient14);stroke:none;stroke-width:1.18648"
-          d="m 563.93337,480.60403 -64.4901,-94.9673 -63.37665,95.71396 58.48691,-30.71299 0.77713,133.08346 c 0.0992,16.99331 2.52916,30.65913 5.44822,30.64209 2.91911,-0.0171 5.18926,-13.71032 5.09001,-30.70362 l -0.77782,-133.20444 z" />
-      </g>
     </g>
-  </g>
-  <g id="layerCounter">
-    <g id="twsCounter"
-      [style.display]="twsEnabled() ? 'inline' : 'none'">
-      <text
-        xml:space="preserve"
-        class="true-wind-label"
-        style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:34.6667px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none;stroke-width:14.5521;stroke-miterlimit:0"
-        x="904.27722"
-        y="150.88913"
-        id="text43">{{ trueWindSpeedUnit() }}</text>
-      <text
-        xml:space="preserve"
-        class="true-wind"
-        style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:66.6667px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none;stroke-width:14.5521;stroke-miterlimit:0"
-        x="903.84814"
-        y="114.73512"
-        id="text42">{{ (trueWindSpeed() | number:'1.1-1') ?? '--' }}</text>
-      <text
-        xml:space="preserve"
-        class="true-wind-label"
-        style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:34.6667px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none;stroke-width:14.5521;stroke-miterlimit:0"
-        x="905.25897"
-        y="52.894646"
-        id="text41">TWS</text>
-    </g>
-    <g id="awsCounter"
-      [style.display]="awsEnabled() ? 'inline' : 'none'">
-      <text
-        xml:space="preserve"
-        class="app-wind-label"
-        style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:34.6667px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none;stroke-width:14.5521;stroke-miterlimit:0"
-        x="94.554222"
-        y="150.88913"
-        id="text39">{{ appWindSpeedUnit() }}</text>
-      <text
-        xml:space="preserve"
-        class="app-wind"
-        style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:66.6667px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none;stroke-width:14.5521;stroke-miterlimit:0"
-        x="94.580925"
-        y="114.63747"
-        id="text40">{{ (appWindSpeed() | number:'1.1-1') ?? '--' }}</text>
-      <text
-       xml:space="preserve"
-       class="app-wind-label"
-       style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:34.6667px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none;stroke-width:14.5521;stroke-miterlimit:0"
-       x="95.967644"
-       y="52.894646"
-       id="text39-7">AWS</text>
-    </g>
-  </g>
-  <g id="layerCurrent"
-     [style.display]="driftEnabled() && compassModeEnabled() ? 'inline' : 'none'">
-    <text id="text11"
-       xml:space="preserve"
-       class="contrast-text"
-       style="font-style:normal;font-variant:normal;font-stretch:normal;font-size:66.6667px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none"
-       x="499.78842"
-       y="523.55145"
-      >{{ (driftFlow() | number:'1.1-1') ?? '--' }}</text>
-  </g>
-  <g id="layerIndicators"
-    style="display:inline">
-    <g #cogIndicator
-      [attr.display]="courseOverGroundEnabled() && compassModeEnabled() ? 'inline' : 'none'">
-      <path
-        class="course-over-ground"
-        style="stroke-width:14.7329;stroke-linecap:square"
-        d="m 506.20767,172.99458 a 6.3888631,8.8250643 0 0 1 -6.38888,8.82508 6.3888631,8.8250643 0 0 1 -6.38888,-8.82508 6.3888631,8.8250643 0 0 1 6.38888,-8.82509 6.3888631,8.8250643 0 0 1 6.38888,8.82509 z M 476.25472,30.811298 493.47058,13.265068 c 3.6173,-3.6867571 9.44162,-3.6867571 13.05892,0 l 17.21586,17.546106 c 3.6173,3.686743 3.6173,9.622786 0,13.309544 l -17.21595,17.54623 c -3.61721,3.686757 -9.44153,3.686757 -13.05893,0 L 476.25472,44.120841 c -3.6174,-3.686743 -3.6174,-9.622924 0,-13.309543 z m 17.20533,-16.510116 h 12.77766 V 173.26408 h -12.77766 z" />
-    </g>
-    <g #awaIndicator>
+    <!-- Apparent wind above the waypoint -->
+    <g #awaIndicator [style.display]="awaEnabled() ? 'inline' : 'none'">
       <path
          class="app-wind"
          d="m 451.77021,55.078207 42.08541,-33.202814 a 12.555638,12.555638 0.26446337 0 1 15.64423,0.07221 l 42.20046,33.930296 a 15.557694,15.557694 71.53185 0 1 5.32954,15.957795 L 504.17034,279.76529 a 2.5373267,2.5373267 0.02614114 0 1 -4.91879,-0.002 L 446.37431,70.966036 a 15.416336,15.416336 108.75875 0 1 5.3959,-15.887829 z"
@@ -681,10 +643,11 @@
       <text
          xml:space="preserve"
          class="card-color"
-         style="font-weight:bold;font-size:70px;font-family:Roboto;text-align:center;text-anchor:middle;display:inline;stroke:none"
+         style="font-weight:bold;font-size:70px;font-family:Roboto, sans-serif;text-align:center;text-anchor:middle;display:inline;stroke:none"
          x="500"
          y="110">A</text>
     </g>
+    <!-- True wind above apparent wind; the heading readout stays on top of everything -->
     <g #twaIndicator [style.display]="twaEnabled() ? 'inline' : 'none'">
       <path
         class="true-wind"
@@ -694,30 +657,47 @@
       <text
          xml:space="preserve"
          class="card-color"
-         style="font-weight:bold;font-size:60px;font-family:Roboto;text-align:center;text-anchor:middle;display:inline;stroke:none"
+         style="font-weight:bold;font-size:60px;font-family:Roboto, sans-serif;text-align:center;text-anchor:middle;display:inline;stroke:none"
          x="500"
          y="110"
          id="text10">T</text>
     </g>
   </g>
-  <g id="layerHeading"
-     style="display:inline">
-    <rect
-      class="heading-background"
-       style="stroke-width:4.43107;stroke-linejoin:bevel;stroke-miterlimit:0;stroke-dasharray:none;stroke-opacity:0.509946"
-       id="rect1"
-       width="256.47919"
-       height="108.5428"
-       x="371.76041"
-       y="10.805443"
-       rx="23.757372" />
-    <text
-      class="contrast-text"
-      style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:106.667px;font-family:Roboto;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke: none;stroke-width:5;stroke-linejoin:bevel;stroke-miterlimit:0;stroke-dasharray:none;stroke-opacity:1"
-      x="511.29395"
-      y="102.86786">
-      <tspan>{{ headingValue() }}<tspan>°</tspan>
-      </tspan>
-    </text>
+  <!-- Heading: large and boxless, over the compass card's N, just below the rim so the COG
+       pointer and close-hauled bands stay clear. An outline in the card colour knocks out anything
+       rotating behind it so it stays legible. -->
+  <g id="layerHeading" [style.display]="headingEnabled() ? 'inline' : 'none'">
+    <!-- Digits centred on the dial; the degree sign follows them (placed by SvgValueLayout) -->
+    <text #headingText class="heading-value" x="500" y="160"></text>
+    <text #headingDegree class="heading-value heading-degree" x="500" y="160">°</text>
   </g>
 </svg>
+
+<!-- Corner readouts: pinned to the tile's corners (not the dial's), each as large as fits in its
+     corner without touching the dial or the other readouts. Top: wind speeds. Bottom: depth and boat speed. -->
+<div class="corners" [style.--corner-pad.px]="cornerPad()">
+  @if (awsEnabled()) {
+    <div class="corner top left aws" [style.font-size.px]="cornerSizes().aws">
+      <span class="c-label">AWS</span>
+      <span class="c-reading"><span class="c-value">{{ appWindSpeed() | number:'1.1-1' }}</span><span class="c-unit">{{ appWindSpeedUnit() }}</span></span>
+    </div>
+  }
+  @if (twsEnabled()) {
+    <div class="corner top right tws" [style.font-size.px]="cornerSizes().tws">
+      <span class="c-label">TWS</span>
+      <span class="c-reading"><span class="c-value">{{ trueWindSpeed() | number:'1.1-1' }}</span><span class="c-unit">{{ trueWindSpeedUnit() }}</span></span>
+    </div>
+  }
+  @if (depthEnabled()) {
+    <div class="corner bottom left depth" [style.font-size.px]="cornerSizes().depth">
+      <span class="c-label">Depth</span>
+      <span class="c-reading"><span class="c-value">{{ depth() | number:'1.1-1' }}</span><span class="c-unit">{{ depthUnit() }}</span></span>
+    </div>
+  }
+  @if (speedEnabled()) {
+    <div class="corner bottom right speed" [style.font-size.px]="cornerSizes().speed">
+      <span class="c-label">{{ speedLabel() }}</span>
+      <span class="c-reading"><span class="c-value">{{ speed() | number:'1.1-1' }}</span><span class="c-unit">{{ speedUnit() }}</span></span>
+    </div>
+  }
+</div>
