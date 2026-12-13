@@ -1,36 +1,32 @@
 import {
-  AfterViewInit,
   Component,
   DestroyRef,
+  computed,
   effect,
-  ElementRef,
   inject,
   input,
-  OnDestroy,
   signal,
-  untracked,
-  viewChild
+  untracked
 } from '@angular/core';
 import {WidgetRuntimeDirective} from '../../core/directives/widget-runtime.directive';
 import {WidgetStreamsDirective} from '../../core/directives/widget-streams.directive';
 import type {IWidgetPath, IWidgetSvcConfig} from '../../core/interfaces/widgets-interface';
-import {CanvasService} from '../../core/services/canvas.service';
 import {getColors} from '../../core/utils/themeColors.utils';
 import {DashboardService} from '../../core/services/dashboard.service';
 import {SignalkRequestsService} from '../../core/services/signalk-requests.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {MatButtonModule} from '@angular/material/button';
-import {MatIconModule} from '@angular/material/icon';
 import {ITheme} from '../../core/services/app-service';
-import {MatTooltipModule} from '@angular/material/tooltip';
+import { textWidthEm } from '../../core/utils/widget-text.util';
+import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { UnitsService } from '../../core/services/units.service';
 
 @Component({
   selector: 'widget-racer-line',
   templateUrl: './widget-racer-line.component.html',
   styleUrls: ['./widget-racer-line.component.scss'],
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule]
+  imports: [WidgetTitleComponent]
 })
-export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
+export class WidgetRacerLineComponent {
   // Functional inputs (Host2 contract)
   public id = input.required<string>();
   public type = input.required<string>();
@@ -39,10 +35,10 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
   // Host2 directives/services
   protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetStreamsDirective);
-  private readonly canvas = inject(CanvasService);
   protected readonly dashboard = inject(DashboardService);
   private readonly signalk = inject(SignalkRequestsService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly units = inject(UnitsService);
 
   // Static config from legacy defaultConfig
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
@@ -147,30 +143,37 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
     }
   };
 
-  // Canvas refs
-  private canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvasMainRef');
-  private canvasElement: HTMLCanvasElement | null = null;
-  private ctx: CanvasRenderingContext2D | null = null;
-  private cssWidth = 0;
-  private cssHeight = 0;
-  private titleBitmap: HTMLCanvasElement | null = null;
-  private titleBitmapText: string | null = null;
-  private titleBitmapColor: string | null = null;
-
   // State
-  private dtsValue: number | null = null;
+  private readonly dts = signal<number | null>(null);
   private lengthValue: number | null = null;
   private biasValue: number | null = null;
-  private ttlValue: number | null = null;
-  private ttbValue: number | null = null;
+  private readonly ttl = signal<number | null>(null);
+  private readonly ttb = signal<number | null>(null);
   protected labelColor = signal<string>('');
   private valueColor = '';
-  private dtsColor = '';
-  private maxValueTextWidth = 0;
-  private maxValueTextHeight = 0;
-  private displayLineIndex = 0;
-  private lines: string[] = [];
-  private startLineName: string | null = null;
+  /** Reading colour: widget colour, then Alert under 20, Warn under 10, Alarm when over the line. */
+  protected readonly dtsColor = signal('');
+  private readonly displayLineIndex = signal(0);
+  private readonly lines = signal<string[]>([]);
+  private readonly startLineName = signal<string | null>(null);
+
+  protected readonly displayName = computed(() => (this.runtime.options() ?? WidgetRacerLineComponent.DEFAULT_CONFIG).displayName || 'DTS');
+  protected readonly dtsText = computed(() => {
+    const value = this.dts();
+    return value === null ? '--' : value.toFixed((this.runtime.options() ?? WidgetRacerLineComponent.DEFAULT_CONFIG).numDecimal ?? 0);
+  });
+  protected readonly dtsUnit = computed(() => this.units.getSymbol(this.pathsRecord['dtsPath']?.convertUnitTo || 'm'));
+  /** Distance and unit width in em (digits measured as 8; the unit at 0.32 em after a 0.08 em gap), for the fit-to-width size. */
+  protected readonly readingEm = computed(() => textWidthEm(this.dtsText().replace(/\d/g, '8'), 'bold') + 0.08 + textWidthEm(this.dtsUnit()) * 0.32);
+  protected readonly ttlText = computed(() => this.toHHMMSS(this.ttl() ?? 0));
+  protected readonly ttbText = computed(() => this.toHHMMSS(this.ttb() ?? 0));
+  /** Widest time line (caption at 0.6 em, a 0.4 em gap, the time; digits as 8) in em, for the fit-to-width size. */
+  protected readonly timesEm = computed(() => 0.6 * textWidthEm('TTL') + 0.4 +
+    Math.max(textWidthEm(this.ttlText().replace(/\d/g, '8'), 'bold'), textWidthEm(this.ttbText().replace(/\d/g, '8'), 'bold')));
+  /** Over the start line: distance to the line is negative. */
+  protected readonly overLine = computed(() => (this.dts() ?? 0) < 0);
+  /** Named line in use, shown as a pill (not for the default line). */
+  protected readonly currentLineName = computed(() => this.startLineName() ?? '');
   protected portBiasValue = signal<string>('');
   protected lineLengthValue = signal<string>('');
   protected stbBiasValue = signal<string>('');
@@ -190,7 +193,7 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
         const palette = getColors(cfg.color ?? 'contrast', theme);
         this.labelColor.set(palette.dim);
         this.valueColor = palette.color;
-        this.draw();
+        this.updateDtsColor();
       });
     });
 
@@ -199,9 +202,8 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
       const pathCfg = this.pathsRecord['dtsPath'];
       if (!pathCfg?.path) return;
       untracked(() => this.streams.observe('dtsPath', pkt => {
-        this.dtsValue = pkt?.data?.value ?? null;
+        this.dts.set(pkt?.data?.value ?? null);
         this.updateDtsColor();
-        this.draw();
       }));
     });
 
@@ -212,7 +214,6 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
       untracked(() => this.streams.observe('lineLengthPath', pkt => {
         this.lengthValue = pkt?.data?.value ?? null;
         this.setLenBias();
-        this.draw();
       }));
     });
 
@@ -231,16 +232,9 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
       const pathCfg = this.pathsRecord['startLineNamePath'];
       if (!pathCfg?.path) return;
       untracked(() => this.streams.observe('startLineNamePath', pkt => {
-        console.log('startLineName: ' + JSON.stringify(pkt ?? 'no data'));
-        this.startLineName = pkt?.data?.value ?? null;
-        this.displayLineIndex = 0;
-        for (let i = 0; i < this.lines.length; i++) {
-          if (this.lines[i] === this.startLineName) {
-            this.displayLineIndex = i;
-            break;
-          }
-        }
-        this.draw();
+        this.startLineName.set(pkt?.data?.value ?? null);
+        const index = this.lines().indexOf(this.startLineName() ?? '');
+        this.displayLineIndex.set(index >= 0 ? index : 0);
       }));
     });
 
@@ -249,18 +243,18 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
       const pathCfg = this.pathsRecord['linesPath'];
       if (!pathCfg?.path) return;
       untracked(() => this.streams.observe('linesPath', pkt => {
-        console.log('lines: ' + JSON.stringify(pkt ?? 'no data'));
-        this.lines = ['Default'];
-        this.displayLineIndex = 0;
+        const lines = ['Default'];
+        let index = 0;
         if (pkt?.data?.value && Array.isArray(pkt.data.value)) {
           for (const line of pkt.data.value) {
             if (line.startLineName) {
-              if (line.startLineName === this.startLineName)
-                this.displayLineIndex = this.lines.length;
-              this.lines.push(line.startLineName);
+              if (line.startLineName === this.startLineName()) index = lines.length;
+              lines.push(line.startLineName);
             }
           }
         }
+        this.lines.set(lines);
+        this.displayLineIndex.set(index);
       }));
     });
 
@@ -271,8 +265,7 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
         return;
       }
       untracked(() => this.streams.observe('ttlPath', pkt => {
-        this.ttlValue = pkt?.data?.value ?? null;
-        this.draw();
+        this.ttl.set(pkt?.data?.value ?? null);
       }));
     });
 
@@ -283,8 +276,7 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
         return;
       }
       untracked(() => this.streams.observe('ttbPath', pkt => {
-        this.ttbValue = pkt?.data?.value ?? null;
-        this.draw();
+        this.ttb.set(pkt?.data?.value ?? null);
       }));
     });
 
@@ -296,30 +288,9 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  // Canvas lifecycle
-  ngAfterViewInit(): void {
-    this.canvasElement = this.canvasRef().nativeElement;
-    this.ctx = this.canvasElement.getContext('2d');
-    this.canvas.registerCanvas(this.canvasElement, {
-      autoRelease: true,
-      onResize: (w, h) => {
-        this.cssWidth = w; this.cssHeight = h;
-        this.maxValueTextWidth = Math.floor(this.cssWidth * 0.95);
-        this.maxValueTextHeight = Math.floor(this.cssHeight * 0.95);
-        this.draw();
-      }
-    });
-    this.cssHeight = Math.round(this.canvasElement.getBoundingClientRect().height);
-    this.cssWidth = Math.round(this.canvasElement.getBoundingClientRect().width);
-    this.maxValueTextWidth = Math.floor(this.cssWidth * 0.95);
-    this.maxValueTextHeight = Math.floor(this.cssHeight * 0.95);
-    this.draw();
-  }
-
   // Interaction methods
   public toggleMode(): void {
     this.mode.update(v => (v + 1) % 5);
-    this.draw();
   }
 
   public setLineEnd(end: string): string {
@@ -331,16 +302,15 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
   }
 
   public nextDisplayLineName() {
-    if (++this.displayLineIndex >= this.lines.length)
-      this.displayLineIndex = 0;
+    this.displayLineIndex.update(i => (i + 1 >= this.lines().length ? 0 : i + 1));
   }
 
   public getDisplayLineName(): string {
-    return this.lines[this.displayLineIndex] || 'Default';
+    return this.lines()[this.displayLineIndex()] || 'Default';
   }
 
   public isDisplayLineCurrent(): boolean {
-    return this.getDisplayLineName() === (this.startLineName || 'Default');
+    return this.getDisplayLineName() === (this.startLineName() || 'Default');
   }
 
   public setStartLine(name: string) {
@@ -351,112 +321,11 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
       this.id()
     );
     this.mode.set(0);
-    this.draw();
   }
 
   public toRadians(deg: number): number {
     return deg * (Math.PI / 180);
   }
-  private draw(): void {
-    if (!this.ctx || !this.canvasElement) return;
-    const cfg = this.runtime.options() ?? WidgetRacerLineComponent.DEFAULT_CONFIG;
-    const name = cfg?.displayName || 'DTS';
-    const titleColor = this.labelColor();
-    if (!this.titleBitmap || !cfg || this.titleBitmap.width !== this.canvasElement.width || this.titleBitmap.height !== this.canvasElement.height || this.titleBitmapText !== name || this.titleBitmapColor !== titleColor) {
-      this.titleBitmap = this.canvas.createTitleBitmap(name, titleColor, 'normal', this.cssWidth, this.cssHeight);
-      this.titleBitmapText = name;
-      this.titleBitmapColor = titleColor;
-    }
-    this.canvas.clearCanvas(this.ctx, this.cssWidth, this.cssHeight);
-    if (this.titleBitmap) this.ctx.drawImage(this.titleBitmap, 0, 0, this.cssWidth, this.cssHeight);
-
-    this.canvas.drawText(
-      this.ctx,
-      this.getValueText(),
-      Math.floor(this.cssWidth * 0.5),
-      Math.floor(this.cssHeight * 0.325),
-      Math.floor(this.cssWidth * 0.95),
-      Math.floor(this.cssHeight * 0.55),
-      'bold',
-      this.dtsColor,
-      'center',
-      'middle'
-    );
-
-    this.canvas.drawText(
-      this.ctx,
-      this.pathsRecord['dtsPath']?.convertUnitTo || 'm',
-      Math.floor(this.cssWidth * 0.975),
-      Math.floor(this.cssHeight * 0.60),
-      Math.floor(this.cssWidth * 0.95),
-      Math.floor(this.cssHeight * 0.15),
-      'normal',
-      this.dtsColor,
-      'right',
-      'bottom'
-    );
-
-    this.canvas.drawText(
-      this.ctx,
-      'TTL',
-      Math.floor(this.cssWidth * 0.025),
-      Math.floor(this.cssHeight * 0.7),
-      Math.floor(this.cssWidth * 0.10),
-      Math.floor(this.cssHeight * 0.15),
-      'normal',
-      this.dtsColor,
-      'left',
-      'middle'
-    );
-
-    this.canvas.drawText(
-      this.ctx,
-      this.getTimeToLineText(),
-      Math.floor(this.cssWidth * 0.15),
-      Math.floor(this.cssHeight - 0.80),
-      Math.floor(this.cssWidth * 0.35),
-      Math.floor(this.cssHeight * 0.35),
-      'bold',
-      this.dtsColor,
-      'left',
-      'bottom'
-    );
-
-    this.canvas.drawText(
-      this.ctx,
-      'TTB',
-      Math.floor(this.cssWidth * 0.525),
-      Math.floor(this.cssHeight * 0.7),
-      Math.floor(this.cssWidth * 0.10),
-      Math.floor(this.cssHeight * 0.15),
-      'normal',
-      this.dtsColor,
-      'left',
-      'middle'
-    );
-
-    this.canvas.drawText(
-      this.ctx,
-      this.getTimeToBurnText(),
-      Math.floor(this.cssWidth * 0.65),
-      Math.floor(this.cssHeight - 0.80),
-      Math.floor(this.cssWidth * 0.35),
-      Math.floor(this.cssHeight * 0.35),
-      'bold',
-      this.dtsColor,
-      'left',
-      'bottom'
-    );
-
-    this.setLenBias();
-  }
-
-  private getValueText(): string {
-    if (this.dtsValue === null) return '--';
-    const cfg = this.runtime.options() ?? WidgetRacerLineComponent.DEFAULT_CONFIG;
-    return this.dtsValue.toFixed(cfg?.numDecimal ?? 0);
-  }
-
   private toHHMMSS(totalSeconds: number): string {
     if (totalSeconds == null || isNaN(totalSeconds)) return '-:--';
     const negative = totalSeconds < 0;
@@ -470,13 +339,6 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
     return `${sign}${hours.toString().padStart(1, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
   }
 
-  private getTimeToLineText(): string {
-    return this.toHHMMSS(this.ttlValue ?? 0);
-  }
-
-  private getTimeToBurnText(): string {
-    return this.toHHMMSS(this.ttbValue ?? 0);
-  }
   private setLenBias(): void {
     const cfg = this.runtime.options() ?? WidgetRacerLineComponent.DEFAULT_CONFIG;
     const lineLengthCfg = this.pathsRecord['lineLengthPath'];
@@ -484,7 +346,7 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
     if (lineLengthCfg?.path && this.lengthValue != null) {
       let unit = lineLengthCfg.convertUnitTo;
       if (unit === 'feet') unit = '′';
-      this.lineLengthValue.set(`―${this.applyDecorations(this.lengthValue.toFixed(cfg.numDecimal ?? 0))}${unit ?? ''}―`);
+      this.lineLengthValue.set(`${this.applyDecorations(this.lengthValue.toFixed(cfg.numDecimal ?? 0))}${unit ?? ''}`);
     }
     if (lineBiasCfg?.path && this.biasValue != null) {
       let unit = lineBiasCfg.convertUnitTo;
@@ -493,8 +355,8 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
         this.portBiasValue.set('+' + (-this.biasValue).toFixed(cfg.numDecimal ?? 0) + (unit ?? ''));
         this.stbBiasValue.set(this.biasValue.toFixed(cfg.numDecimal ?? 0) + (unit ?? ''));
       } else {
-        this.portBiasValue.set(' ' + (-this.biasValue).toFixed(cfg.numDecimal ?? 0) + (unit ?? ''));
-        this.stbBiasValue.set(' +' + this.biasValue.toFixed(cfg.numDecimal ?? 0) + (unit ?? ''));
+        this.portBiasValue.set((-this.biasValue).toFixed(cfg.numDecimal ?? 0) + (unit ?? ''));
+        this.stbBiasValue.set('+' + this.biasValue.toFixed(cfg.numDecimal ?? 0) + (unit ?? ''));
       }
     }
   }
@@ -512,15 +374,16 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
   private updateDtsColor(): void {
     const theme = this.theme(); const cfg = this.runtime.options() ?? WidgetRacerLineComponent.DEFAULT_CONFIG;
     if (!theme) return;
+    const dts = this.dts();
     if (cfg.ignoreZones) {
-      if (!this.dtsValue) this.dtsColor = this.valueColor;
-      else if (this.dtsValue < 0) this.dtsColor = theme.zoneAlarm;
-      else if (this.dtsValue < 10) this.dtsColor = theme.zoneWarn;
-      else if (this.dtsValue < 20) this.dtsColor = theme.zoneAlert;
-      else this.dtsColor = this.valueColor;
+      if (!dts) this.dtsColor.set(this.valueColor);
+      else if (dts < 0) this.dtsColor.set(theme.zoneAlarm);
+      else if (dts < 10) this.dtsColor.set(theme.zoneWarn);
+      else if (dts < 20) this.dtsColor.set(theme.zoneAlert);
+      else this.dtsColor.set(this.valueColor);
     } else {
       // Placeholder for potential state-driven colors (legacy used path states)
-      this.dtsColor = this.valueColor;
+      this.dtsColor.set(this.valueColor);
     }
   }
 
@@ -537,11 +400,5 @@ export class WidgetRacerLineComponent implements AfterViewInit, OnDestroy {
     gainNode.gain.value = 0.1;
     oscillator.start();
     oscillator.stop(audioCtx.currentTime + duration / 1000);
-  }
-
-  ngOnDestroy(): void {
-    try {
-      if (this.canvasElement) this.canvas.unregisterCanvas(this.canvasElement);
-    } catch { /* ignore */ }
   }
 }
