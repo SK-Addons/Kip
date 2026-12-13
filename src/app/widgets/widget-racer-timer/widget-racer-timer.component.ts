@@ -100,6 +100,7 @@ export class WidgetRacerTimerComponent {
         const lastTts = this.tts();
         this.tts.set(pkt?.data?.value ?? null);
         this.updateValueColor();
+        this.updateMode();
         const current = this.tts();
         if (this.shouldBeep(lastTts, current)) this.beepForValue(current!);
         if ((cfg.nextDashboard ?? -1) >= 0 && lastTts === 1 && current === 0 && (!this.dtsValue || this.dtsValue >= 0)) {
@@ -209,12 +210,16 @@ export class WidgetRacerTimerComponent {
       else if (tts < 10) { color = overLine ? theme.zoneAlarm : theme.zoneWarn; ocs = overLine; }
       else if (tts < 60) color = theme.zoneAlert;
     }
-    if (tts === 0) {
-      this.mode.set(2);
-      if (overLine) { color = theme.zoneAlarm; ocs = true; }
-    } else if (this.mode() === 1 && this.isStartTimerRunning()) this.mode.set(2);
+    if (tts === 0 && overLine) { color = theme.zoneAlarm; ocs = true; }
     this.valueStateColor.set(color);
     this.ocs.set(ocs);
+  }
+
+  /** Shows the running-timer keys when the countdown ends or runs; only on TTS updates, so other
+   *  updates (distance to line, theme) never pull the user out of the view they are using. */
+  private updateMode() {
+    if (this.tts() === 0) this.mode.set(2);
+    else if (this.mode() === 1 && this.isStartTimerRunning()) this.mode.set(2);
   }
 
   private toHHMMSS(totalSeconds: number): string {

@@ -194,6 +194,8 @@ export class WidgetRacerLineComponent {
         this.labelColor.set(palette.dim);
         this.valueColor = palette.color;
         this.updateDtsColor();
+        // Length and bias texts follow config changes (e.g. decimals) without waiting for new data.
+        this.setLenBias();
       });
     });
 

@@ -107,10 +107,10 @@ export class WidgetGaugeNgLinearComponent {
     return v == null ? '--' : formatFixed(v, cfg.numInt ?? 1, cfg.numDecimal ?? 0);
   });
 
-  /** Bar, marker and value: the widget colour, or the zone colour for the state Signal K sends. */
   /** Unit: one tone lower than the value, following its colour (zones included). */
   protected readonly unitColor = computed(() => dimColor(this.barColor(), this.theme()));
 
+  /** Bar, marker and value: the widget colour, or the zone colour for the state Signal K sends. */
   protected barColor = computed(() => {
     const theme = this.theme();
     if (!theme) return '';

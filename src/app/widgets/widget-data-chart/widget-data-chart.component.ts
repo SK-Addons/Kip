@@ -751,6 +751,8 @@ export class WidgetDataChartComponent implements OnDestroy {
     const cfg = this.runtime.options();
     if (!cfg?.datachartPath) return;
     this.dsServiceSub?.unsubscribe();
+    // A new stream (path, unit or decimals changed) starts without a reading until its first point.
+    this.valueText.set('--');
     const batchThenLive$ = this.dsService.getDatasetBatchThenLiveObservable(this.id());
     if (!batchThenLive$) {
       return;

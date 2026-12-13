@@ -99,10 +99,10 @@ export class WidgetSimpleLinearComponent {
     return getHighlights(zones, theme, gaugePath?.convertUnitTo ?? '', this.unitsService, this.min(), this.max());
   });
 
-  /** Bar and value: the widget colour, or the zone colour for the state Signal K sends. */
   /** Unit: one tone lower than the value, following its colour (zones included). */
   protected readonly unitColor = computed(() => dimColor(this.barColor(), this.theme()));
 
+  /** Bar and value: the widget colour, or the zone colour for the state Signal K sends. */
   protected readonly barColor = computed(() => {
     const theme = this.theme();
     if (!theme) return '';

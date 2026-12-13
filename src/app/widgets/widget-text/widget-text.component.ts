@@ -87,7 +87,11 @@ export class WidgetTextComponent implements AfterViewInit, OnDestroy {
       const pathCfg = this.stringPathConfig();
       untracked(() => {
         if (this.streamRegistered || !pathCfg?.path) return;
-        this.stream.observe('stringPath', (newValue: IPathUpdate) => this.dataValue.set(newValue.data.value as string));
+        // Any value type is shown as text (numbers and booleans too), as the canvas version did.
+        this.stream.observe('stringPath', (newValue: IPathUpdate) => {
+          const v = newValue.data.value;
+          this.dataValue.set(v == null ? null : String(v));
+        });
         this.streamRegistered = true;
       });
     });

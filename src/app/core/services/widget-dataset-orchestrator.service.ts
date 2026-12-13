@@ -87,14 +87,14 @@ export class WidgetDatasetOrchestratorService {
    * @example
    * lifecycle.syncWindTrendsDatasets('widget-wind-1', 'Last 30 Minutes');
    */
-  public syncWindTrendsDatasets(widgetUuid: string, timeScale: TimeScaleFormat, source: 'true' | 'apparent' = 'true'): void {
+  public syncWindTrendsDatasets(widgetUuid: string, timeScale: TimeScaleFormat): void {
     if (!timeScale || String(timeScale).trim().length === 0) {
       return;
     }
 
     this.upsertDataset({
       uuid: `${widgetUuid}-twd`,
-      path: windTrendsPaths(source).direction,
+      path: 'self.environment.wind.directionTrue',
       source: 'default',
       timeScale,
       period: 30,
@@ -105,7 +105,7 @@ export class WidgetDatasetOrchestratorService {
 
     this.upsertDataset({
       uuid: `${widgetUuid}-tws`,
-      path: windTrendsPaths(source).speed,
+      path: 'self.environment.wind.speedTrue',
       source: 'default',
       timeScale,
       period: 30,
@@ -208,14 +208,4 @@ export class WidgetDatasetOrchestratorService {
 
     this.dataset.edit(nextConfig, input.serialize);
   }
-}
-
-/**
- * Wind Trends paths: true wind (direction as a compass bearing) or apparent wind (angle off
- * the bow, port negative).
- */
-export function windTrendsPaths(source: 'true' | 'apparent'): { direction: string; speed: string } {
-  return source === 'apparent'
-    ? { direction: 'self.environment.wind.angleApparent', speed: 'self.environment.wind.speedApparent' }
-    : { direction: 'self.environment.wind.directionTrue', speed: 'self.environment.wind.speedTrue' };
 }

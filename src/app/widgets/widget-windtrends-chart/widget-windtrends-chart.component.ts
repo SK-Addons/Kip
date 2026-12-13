@@ -9,7 +9,7 @@ import { UnitsService } from '../../core/services/units.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { ITheme } from '../../core/services/app-service';
 import { IDatasetServiceDatasetConfig, TimeScaleFormat } from '../../core/services/dataset-stream.service';
-import { WidgetDatasetOrchestratorService, windTrendsPaths } from '../../core/services/widget-dataset-orchestrator.service';
+import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
 
 import { Chart, ChartConfiguration, ChartData, ChartArea, Scale } from 'chart.js';
 import 'chartjs-adapter-date-fns';
@@ -47,8 +47,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
     filterSelfPaths: true,
     color: 'contrast',
-    timeScale: 'Last 30 Minutes',
-    windTrendsSource: 'true'
+    timeScale: 'Last 30 Minutes'
   };
   private readonly ngZone = inject(NgZone);
   private readonly _dataset = inject(DatasetStreamService);
@@ -163,20 +162,12 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   // Header: current true wind speed and direction (HTML, so it scales with the tile).
   protected readonly speedText = signal('--');
   protected readonly dirText = signal('--');
-  /** Apparent mode: 'P' / 'S' after the angle, coloured by side. */
-  protected readonly dirSide = signal<'' | 'P' | 'S'>('');
-  protected readonly isApparent = computed(() => this.runtime?.options()?.windTrendsSource === 'apparent');
-  protected readonly speedLabel = computed(() => this.isApparent() ? 'AWS' : 'TWS');
-  protected readonly dirLabel = computed(() => this.isApparent() ? 'AWA' : 'TWD');
   /** Speed unit symbol (the datasets are in knots). */
   protected readonly speedUnit = computed(() => this.unitsService.getSymbol('knots'));
 
-  /** Angle as shown: a compass bearing (true wind) or degrees off the bow with P / S (apparent). */
+  /** Direction as shown: a true compass bearing. */
   private formatDir(degrees: number): string {
-    if (!this.isApparent()) return `${this.normalizeAngle(degrees).toFixed(0)}°`;
-    const off = ((degrees % 360) + 540) % 360 - 180;
-    const side = off < -0.5 ? 'P' : off > 0.5 ? 'S' : '';
-    return `${Math.abs(off).toFixed(0)}°${side}`;
+    return `${this.normalizeAngle(degrees).toFixed(0)}°`;
   }
   protected readonly labelColor = computed(() => {
     const theme = this.theme();
@@ -275,14 +266,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
       this.speedText.set(typeof lastSpeed === 'number' && isFinite(lastSpeed) ? lastSpeed.toFixed(1) : '--');
       const dirVal = ds?.[0]?.data; // first direction dataset index
       const lastDir = dirVal?.length ? dirVal[dirVal.length - 1]?.x : undefined;
-      if (typeof lastDir === 'number' && isFinite(lastDir)) {
-        const off = ((lastDir % 360) + 540) % 360 - 180;
-        this.dirText.set(this.isApparent() ? Math.abs(off).toFixed(0) : this.normalizeAngle(lastDir).toFixed(0));
-        this.dirSide.set(this.isApparent() ? (off < -0.5 ? 'P' : off > 0.5 ? 'S' : '') : '');
-      } else {
-        this.dirText.set('--');
-        this.dirSide.set('');
-      }
+      this.dirText.set(typeof lastDir === 'number' && isFinite(lastDir) ? this.normalizeAngle(lastDir).toFixed(0) : '--');
 
       // Draw loading overlay box/text visible above background; keep lines visible via semi-transparent fill
       if (!ready) {
@@ -334,9 +318,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     effect(() => {
       const cfg = this.runtime?.options();
       if (!cfg) return;
-      const expectedPath = windTrendsPaths(cfg.windTrendsSource === 'apparent' ? 'apparent' : 'true').direction;
-      const needsDataset = !this.datasetConfig || this.datasetConfig.timeScaleFormat !== cfg.timeScale
-        || this.datasetConfig.path !== expectedPath;
+      const needsDataset = !this.datasetConfig || this.datasetConfig.timeScaleFormat !== cfg.timeScale;
       if (needsDataset) {
         this.syncServiceDatasets();
         this.startWidget();
@@ -374,7 +356,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   private syncServiceDatasets(): void {
     const cfg = this.runtime?.options();
     if (!cfg || cfg.timeScale === '') return;
-    this.datasetLifecycle.syncWindTrendsDatasets(this.id(), cfg.timeScale as TimeScaleFormat, cfg.windTrendsSource === 'apparent' ? 'apparent' : 'true');
+    this.datasetLifecycle.syncWindTrendsDatasets(this.id(), cfg.timeScale as TimeScaleFormat);
   }
 
   private setChartOptions() {
@@ -803,27 +785,19 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     });
   }
 
-  private unwrapAngles(degrees: (number | null)[]): (number | null)[] {
-    if (degrees.length === 0) return [];
-    const unwrapped: (number | null)[] = [];
-    let prev = null;
-    for (const val of degrees) {
-      if (val == null) {
-        unwrapped.push(null);
-        continue;
-      }
-      if (prev == null) {
-        unwrapped.push(val);
-        prev = val;
-        continue;
-      }
-      let delta = val - prev;
-      if (delta > 180) delta -= 360;
-      if (delta < -180) delta += 360;
-      unwrapped.push(unwrapped[unwrapped.length - 1]! + delta);
-      prev = val;
-    }
-    return unwrapped;
+  /**
+   * Unwraps directions into a continuous line: each value moves by whole turns to within 180° of
+   * the previous one (358 then 1 becomes 358, 361), starting from `from` (the series' last drawn
+   * point) so live points continue the line. The axis is continuous too; its labels show 0-360.
+   */
+  private unwrapAngles(degrees: (number | null)[], from: number | null = null): (number | null)[] {
+    let prev = from;
+    return degrees.map(val => {
+      if (val == null) return null;
+      const x = prev == null ? val : prev + ((((val - prev) % 360) + 540) % 360 - 180);
+      prev = x;
+      return x;
+    });
   }
 
   private pushRowsToDatasets(rows: IDatasetServiceDatapoint[]): void {
@@ -848,13 +822,13 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   }
 
   // Generic transform for degree/knots series
-  private transformRows(rows: IDatasetServiceDatapoint[], datasetType: 'value' | 'sma' | 'ema' | 'dema' | 'avg' | 'min' | 'max', toUnit: 'deg' | 'knots', unwrap: boolean): IDataSetRow[] {
+  private transformRows(rows: IDatasetServiceDatapoint[], datasetType: 'value' | 'sma' | 'ema' | 'dema' | 'avg' | 'min' | 'max', toUnit: 'deg' | 'knots', unwrap: boolean, unwrapFrom: number | null = null): IDataSetRow[] {
     const vals = rows.map(row => {
       const raw = this.getRowValue(row, datasetType);
       return raw == null ? null : this.unitsService.convertToUnit(toUnit, raw);
     });
 
-    const xs = unwrap ? this.unwrapAngles(vals) : vals;
+    const xs = unwrap ? this.unwrapAngles(vals, unwrapFrom) : vals;
 
     return rows.map((row, idx) => ({
       x: xs[idx] as number,
@@ -868,11 +842,19 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     const chart = this.chart;
     if (!chart) return;
     const types: ('value' | 'sma' | 'avg' | 'min' | 'max')[] = ['value', 'sma', 'avg', 'min', 'max'];
-    types.forEach((type, i) => {
+    const lastX = (data: IDataSetRow[] | undefined) => {
+      const x = data?.length ? data[data.length - 1].x : null;
+      return typeof x === 'number' && isFinite(x) ? x : null;
+    };
+    const AVG = 2;
+    // The average goes first: an empty series starts on the same turn as the average, so the five
+    // direction lines stay together across north; a series with points continues from its last one.
+    [AVG, 0, 1, 3, 4].forEach(i => {
       const dataset = chart.data.datasets[baseIndex + i];
       if (!dataset || !Array.isArray(dataset.data)) return;
-      (dataset.data as IDataSetRow[])
-        .push(...this.transformRows(rows, type, toUnit, unwrap));
+      const data = dataset.data as IDataSetRow[];
+      const from = unwrap ? lastX(data) ?? (i === AVG ? null : lastX(chart.data.datasets[baseIndex + AVG]?.data as IDataSetRow[] | undefined)) : null;
+      data.push(...this.transformRows(rows, types[i], toUnit, unwrap, from));
     });
   }
 

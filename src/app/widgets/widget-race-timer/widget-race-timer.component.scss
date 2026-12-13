@@ -13,7 +13,8 @@
   --pad-x: var(--kip-widget-card-padding);
   --pad-y: var(--kip-widget-card-padding);
   --gap: var(--kip-widget-card-gap);
-  --accent: var(--kip-contrast-color);
+  // The widget colour (set inline); the Warn and Alarm rules below override it.
+  --accent: var(--widget-color, var(--kip-contrast-color));
   box-sizing: border-box;
   height: 100%;
   display: grid;

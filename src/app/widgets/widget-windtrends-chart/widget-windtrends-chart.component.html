@@ -1,12 +1,12 @@
 <div class="tile">
   <div class="head">
     <div class="readout">
-      <span class="label" [style.color]="labelColor()">{{ speedLabel() }}</span>
+      <span class="label" [style.color]="labelColor()">TWS</span>
       <span class="reading" [style.color]="valueColor()">{{ speedText() }}<span class="unit" [style.color]="unitColor()">{{ speedUnit() }}</span></span>
     </div>
     <div class="readout readout-right">
-      <span class="label" [style.color]="labelColor()">{{ dirLabel() }}</span>
-      <span class="reading" [style.color]="valueColor()">{{ dirText() }}<span class="degree" [style.color]="unitColor()">°</span>@if (dirSide()) {<span class="side" [class.port]="dirSide() === 'P'" [class.stbd]="dirSide() === 'S'">{{ dirSide() }}</span>}</span>
+      <span class="label" [style.color]="labelColor()">TWD</span>
+      <span class="reading" [style.color]="valueColor()">{{ dirText() }}<span class="degree" [style.color]="unitColor()">°</span></span>
     </div>
   </div>
   <div class="chart">

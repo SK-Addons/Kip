@@ -354,17 +354,12 @@ export class MinichartComponent implements OnDestroy {
    * scale's minimum side of a vertical one). Chart.js' scriptable colour: one canvas gradient per draw.
    */
   private gradientFill(color: string): (ctx: ScriptableContext<'line'>) => CanvasGradient | string {
+    const channels = colorChannels(color);
     return (ctx: ScriptableContext<'line'>) => {
       const chart = ctx.chart;
       const vertical = chart.options.indexAxis === 'y';
       const scale = chart.scales[vertical ? 'x' : 'y'];
-      // The canvas normalises any CSS colour to '#rrggbb' or 'rgba(r, g, b, a)'.
-      chart.ctx.fillStyle = color;
-      const normal = String(chart.ctx.fillStyle);
-      const channels = normal.startsWith('#')
-        ? [1, 3, 5].map(i => parseInt(normal.slice(i, i + 2), 16))
-        : (normal.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
-      if (!chart.chartArea || !scale || channels.length < 3) return color;
+      if (!chart.chartArea || !scale || !channels) return color;
       // From the curve's furthest point from the fill edge to that edge, so the fade spans the
       // filled area whatever its height. The fill ends at the bottom of a horizontal chart (also
       // with an inverted scale), and at the scale's minimum side of a vertical one.
@@ -648,4 +643,31 @@ export class MinichartComponent implements OnDestroy {
     const canvas = this.widgetDataChart?.()?.nativeElement as HTMLCanvasElement | undefined;
     this.canvasService.releaseCanvas(canvas, { clear: true, removeFromDom: true });
   }
+}
+
+let probeCtx: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * RGB channels of a CSS colour, parsed once on a private 1x1 canvas (the canvas normalises any colour
+ * to '#rrggbb' or 'rgba(r, g, b, a)'). Null when the colour can't be parsed (empty, var(...)).
+ */
+function colorChannels(color: string): number[] | null {
+  if (!color) return null;
+  if (probeCtx === undefined) {
+    try {
+      probeCtx = document.createElement('canvas').getContext('2d');
+    } catch {
+      probeCtx = null;
+    }
+  }
+  if (!probeCtx) return null;
+  // An invalid colour leaves fillStyle unchanged: reset it to a sentinel and check it moved.
+  probeCtx.fillStyle = '#010203';
+  probeCtx.fillStyle = color;
+  const normal = String(probeCtx.fillStyle);
+  if (normal === '#010203' && color.trim().toLowerCase() !== '#010203') return null;
+  const channels = normal.startsWith('#')
+    ? [1, 3, 5].map(i => parseInt(normal.slice(i, i + 2), 16))
+    : (normal.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+  return channels.length === 3 ? channels : null;
 }

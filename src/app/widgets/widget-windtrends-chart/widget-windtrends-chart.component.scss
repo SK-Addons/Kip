@@ -64,16 +64,6 @@
   align-self: flex-start;
 }
 
-// Apparent wind: P / S after the angle, in the port / starboard colour.
-.side {
-  margin-left: 0.08em;
-  font-size: 0.45em;
-  font-weight: 700;
-
-  &.port { color: var(--kip-port-color); }
-  &.stbd { color: var(--kip-starboard-color); }
-}
-
 // Chart.js sizes the canvas to this box.
 .chart {
   position: relative;

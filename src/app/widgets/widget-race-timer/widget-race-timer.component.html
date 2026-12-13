@@ -1,5 +1,5 @@
 <div class="tile" [class.warn]="isWarn()" [class.alarm]="isAlarm()" [class.flash]="isAlarm() && !flashOn()"
-  [style.--accent]="accentColor()" [style.--reading-em]="readingEm()">
+  [style.--widget-color]="accentColor()" [style.--reading-em]="readingEm()">
 
   <div class="reading" role="timer" aria-live="off"><span class="fit">{{ valueText() }}</span></div>
 
