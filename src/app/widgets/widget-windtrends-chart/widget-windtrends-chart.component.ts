@@ -91,15 +91,15 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   // Visual constants
   private readonly CENTER_LINE_WIDTH = 4;
   private readonly GRID_LINE_WIDTH = 1;
-  private readonly EDGE_EXTEND_UP_PX = 42; // extension height above top scale
-  private readonly EDGE_SPEED_LABEL_OFFSET = 5; // px left shift for rightmost speed label
-  private readonly EDGE_DIR_LABEL_OFFSET = 5;   // px right shift for leftmost direction label
   /** Text on the canvas uses the app font. */
   private readonly fontFamily = 'Roboto, sans-serif';
-  /** Font size for a full-width chart (about 500 px), scaled down with narrower charts (no minimum). */
+  /**
+   * Font size for a full-width chart (about 500 px), scaled down with narrower charts, gently
+   * (square root of the width ratio) so labels stay readable in small tiles. No minimum.
+   */
   private fontPx(full: number): number {
     const width = this.chart?.width ?? 500;
-    return Math.max(1, Math.round(Math.min(full, full * width / 500)));
+    return Math.max(1, Math.round(Math.min(full, full * Math.sqrt(width / 500))));
   }
 
   /**
@@ -113,10 +113,20 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     scale.ticks = [0, 1, 2, 3, 4].map(i => ({ value: min + (max - min) * i / 4 }));
   }
 
-  /** Time axis labels: as for fontPx, and small enough that the six labels fit the chart height. */
+  /**
+   * Time axis: when the six labels would have to shrink below 80% of their size to fit the chart
+   * height, only the first and last are shown (the grid lines stay).
+   */
+  private ySparse(): boolean {
+    const height = this.chart?.chartArea?.height ?? 500;
+    return height / 5 * 0.6 < this.fontPx(15) * 0.8;
+  }
+
+  /** Time axis labels: as for fontPx, and small enough that the labels shown fit the chart height. */
   private yTickFontPx(): number {
     const height = this.chart?.chartArea?.height ?? 500;
-    return Math.max(1, Math.min(this.fontPx(15), Math.round(height / 5 * 0.6)));
+    const room = this.ySparse() ? height * 0.3 : height / 5 * 0.6;
+    return Math.max(1, Math.min(this.fontPx(15), Math.round(room)));
   }
 
   /** Time axis title (drawn vertically): as for fontPx, and no longer than the chart height. */
@@ -131,9 +141,23 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
    * with a gap of about 0.4 label width between them.
    */
   private axisFontPx(full: number): number {
-    const spacing = ((this.chart?.chartArea?.width ?? 500) / 2) / 4;
-    const fit = (spacing - 5) / (1.9 * textWidthEm('888°', 'bold'));
+    const fit = this.axisLabelFit(this.xSparse() ? 2 : 4);
     return Math.max(1, Math.min(this.fontPx(full), Math.round(fit * full / 18)));
+  }
+
+  /** Largest label size (for a full size of 18) that fits labels `intervals` per half of the chart. */
+  private axisLabelFit(intervals: number): number {
+    const spacing = ((this.chart?.chartArea?.width ?? 500) / 2) / intervals;
+    return (spacing - 5) / (1.9 * textWidthEm('888°', 'bold'));
+  }
+
+  /**
+   * Top axes: when the five labels of each half would have to shrink below 80% of their size,
+   * only the edges and the centre are labelled (the grid lines stay), so the labels keep a
+   * readable size in small tiles.
+   */
+  private xSparse(): boolean {
+    return this.axisLabelFit(4) < this.fontPx(18) * 0.8;
   }
 
   // Header: current true wind speed and direction (HTML, so it scales with the tile).
@@ -211,18 +235,14 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         ctx.lineTo(px, area.bottom);
         ctx.stroke();
         ctx.restore();
-        ctx.save();
-        ctx.fillStyle = theme.contrastDim;
-        ctx.font = `bold ${this.axisFontPx(20)}px ${this.fontFamily}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        const y = this.axisTopLabelY(scale);
-        ctx.fillText(format(center), px, y);
-        ctx.restore();
+        this.drawTopAxisLabels(chart, scale, min, max, format, axisKey === 'xSpeed' ? 'left' : 'right');
       };
 
       drawForAxis('x', (v) => this.formatDir(v));
-      drawForAxis('xSpeed', (v) => `${v.toFixed(1)}`);
+      drawForAxis('xSpeed', (v) => {
+        const step = this.xStepSpeed ?? 1;
+        return v.toFixed(Math.max(0, Math.min(3, Math.ceil(-Math.log10(step)))));
+      });
 
       // Draw xSpeed rightmost tick label shifted slightly left (custom label)
       const xSpeedScale = (scaleMap?.['xSpeed'] as (Scale | undefined));
@@ -232,17 +252,6 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         const xmax = (scales?.['xSpeed']?.max as number | undefined) ?? sAny.max;
         if (typeof xmax === 'number' && isFinite(xmax)) {
           const px = xSpeedScale.getPixelForValue(xmax);
-          ctx.save();
-          // Match tick label color for xSpeed axis
-          ctx.fillStyle = this.resolveTickColor(chart, xSpeedScale, xmax);
-          ctx.font = `normal ${this.axisFontPx(18)}px ${this.fontFamily}`;
-          ctx.textAlign = 'right';
-          ctx.textBaseline = 'top';
-          const y = this.axisTopLabelY(xSpeedScale);
-          const step = this.xStepSpeed ?? 1;
-          const dp = Math.max(0, Math.min(3, Math.ceil(-Math.log10(step))));
-          ctx.fillText(`${xmax.toFixed(dp)}`, px - this.EDGE_SPEED_LABEL_OFFSET, y);
-          ctx.restore();
 
           // Extend the rightmost xSpeed tick vertical line 10px above the top time scale line
           ctx.save();
@@ -251,28 +260,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
           ctx.beginPath();
           const xLine = Math.round(px) + 0.5;
           ctx.moveTo(xLine, area.bottom);
-          ctx.lineTo(xLine, area.top - this.EDGE_EXTEND_UP_PX);
+          ctx.lineTo(xLine, area.top - this.topAxisHeight());
           ctx.stroke();
-          ctx.restore();
-        }
-      }
-
-      // Draw x leftmost tick label shifted slightly right (custom label)
-      const xScale = (scaleMap?.['x'] as (Scale | undefined));
-      if (xScale) {
-        const scales = optScales;
-        const sAny = xScale as unknown as { min?: number; max?: number };
-        const xmin = (scales?.['x']?.min as number | undefined) ?? sAny.min;
-        if (typeof xmin === 'number' && isFinite(xmin)) {
-          const px = xScale.getPixelForValue(xmin);
-          ctx.save();
-          // Match tick label color for x axis
-          ctx.fillStyle = this.resolveTickColor(chart, xScale, xmin);
-          ctx.font = `normal ${this.axisFontPx(18)}px ${this.fontFamily}`;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'top';
-          const y = this.axisTopLabelY(xScale);
-          ctx.fillText(this.formatDir(xmin), px + this.EDGE_DIR_LABEL_OFFSET, y);
           ctx.restore();
         }
       }
@@ -417,6 +406,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
           display: true,
           text: `${datasetConfig.timeScaleFormat}`,
           align: "center",
+          // Flush with the tile padding on the right, a small gap to the time labels.
+          padding: { top: 2, bottom: 0 },
           font: () => ({ family: this.fontFamily, size: this.yTitleFontPx(`${datasetConfig.timeScaleFormat}`) })
         },
         ticks: {
@@ -426,7 +417,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
           align: 'inner',
           major: { enabled: true },
           font: () => ({ family: this.fontFamily, size: this.yTickFontPx() }),
-          callback: (value: string | number) => {
+          callback: (value: string | number, index: number, ticks: unknown[]) => {
+            if (this.ySparse() && index !== 0 && index !== ticks.length - 1) return '';
             const ms = Number(value);
             const fmt = datasetConfig.timeScaleFormat;
             const windowMs = this.getWindowMs(fmt);
@@ -460,7 +452,10 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         // min/max will be set dynamically in updateChartAfterDataChange
         title: { display: false },
         afterBuildTicks: (scale: Scale) => this.fiveTicks(scale),
+        // Labels are drawn by the centerTickStyle plugin, all on one line; this keeps their room.
+        afterFit: (scale: Scale) => { scale.height = this.topAxisHeight(); },
         ticks: {
+          display: false,
           count: 5,
           align: 'inner',
           autoSkip: false,
@@ -468,7 +463,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
           stepSize: xDefaultStep,
           minRotation: 0,
           maxRotation: 0,
-          callback: (value: string | number) => {
+          callback: (value: string | number, index: number) => {
+            if (this.xSparse() && (index === 1 || index === 3)) return '';
             const numericValue = Number(value);
             // Hide the default center tick label; plugin will draw a bold themed label there
             const center = this.xCenter ?? Number.NaN;
@@ -517,7 +513,10 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         max: xsDefaultMax,
         title: { display: false },
         afterBuildTicks: (scale: Scale) => this.fiveTicks(scale),
+        // Labels are drawn by the centerTickStyle plugin, all on one line; this keeps their room.
+        afterFit: (scale: Scale) => { scale.height = this.topAxisHeight(); },
         ticks: {
+          display: false,
           count: 5,
           align: 'inner',
           autoSkip: false,
@@ -525,7 +524,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
           stepSize: xsDefaultStep,
           minRotation: 0,
           maxRotation: 0,
-          callback: (value: string | number) => {
+          callback: (value: string | number, index: number) => {
+            if (this.xSparse() && (index === 1 || index === 3)) return '';
             const center = this.xCenterSpeed ?? Number.NaN;
             if (this.nearlyEqual(value as number, center)) return '';
             // Hide rightmost label (at max) to avoid overlap with custom shifted label
@@ -1217,10 +1217,37 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     return typeof col === 'string' ? col : (Chart.defaults.color as string);
   }
 
-  // Helper: y position for top scale labels relative to an axis scale
-  private axisTopLabelY(scale: Scale): number {
-    const pos = (scale.options as { position?: string })?.position;
-    return pos === 'top' ? (scale.top + 4) : (scale.bottom + 2);
+  /** Height kept for the top axis labels: one line of the bold centre label, plus a small gap. */
+  private topAxisHeight(): number {
+    return Math.round(this.axisFontPx(20) * 1.2) + 4;
+  }
+
+  /**
+   * Top axis labels, all on one baseline at the top of the axis: the edges aligned inward, the
+   * others centred, the centre bold. The outer edge label (`outer`: the chart's left or right
+   * edge) sits flush with the edge; the one at the middle divider 5 px in. In sparse mode only
+   * the edges and the centre.
+   */
+  private drawTopAxisLabels(chart: Chart, scale: Scale, min: number, max: number, format: (v: number) => string,
+    outer: 'left' | 'right'): void {
+    const inset = (side: 'left' | 'right') => side === outer ? 0 : 5;
+    const ctx = chart.ctx as CanvasRenderingContext2D;
+    // Shared baseline, under the (larger) bold centre label.
+    const y = scale.top + 2 + Math.round(this.axisFontPx(20) * 0.95);
+    const sparse = this.xSparse();
+    ctx.save();
+    ctx.textBaseline = 'alphabetic';
+    for (let i = 0; i <= 4; i++) {
+      if (sparse && (i === 1 || i === 3)) continue;
+      const value = min + (max - min) * i / 4;
+      const px = scale.getPixelForValue(value);
+      const centre = i === 2;
+      ctx.font = `${centre ? 'bold' : 'normal'} ${this.axisFontPx(centre ? 20 : 18)}px ${this.fontFamily}`;
+      ctx.fillStyle = centre ? this.theme().contrastDim : this.resolveTickColor(chart, scale, value);
+      ctx.textAlign = i === 0 ? 'left' : i === 4 ? 'right' : 'center';
+      ctx.fillText(format(value), px + (i === 0 ? inset('left') : i === 4 ? -inset('right') : 0), y);
+    }
+    ctx.restore();
   }
 
   ngOnDestroy(): void {
