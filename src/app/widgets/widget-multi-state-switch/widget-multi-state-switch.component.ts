@@ -1,8 +1,6 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { DashboardService } from './../../core/services/dashboard.service';
 import { ITheme } from '../../core/services/app-service';
-import { ToastService } from '../../core/services/toast.service';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ISkPossibleValue } from '../../core/interfaces/signalk-interfaces';
 import { controlColors } from '../shared/control-colors';
@@ -30,7 +28,6 @@ interface UiOption {
   raw: ISkPossibleValue;
   label: string;
   comparable: Comparable;
-  index: number;
 }
 
 @Component({
@@ -75,10 +72,6 @@ export class WidgetMultiStateSwitchComponent {
 
   private readonly signalkRequestsService = inject(SignalkRequestsService);
   protected readonly dashboard = inject(DashboardService);
-  private readonly toast = inject(ToastService);
-
-  private readonly skRequest = toSignal(this.signalkRequestsService.subscribeRequest(), { initialValue: null });
-
   protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetMultiStateSwitchComponent.DEFAULT_CONFIG);
   protected readonly displayName = computed(() => this.cfg().displayName ?? 'Switch Label');
   protected readonly showLabel = computed(() => this.cfg().showLabel ?? true);
@@ -108,12 +101,14 @@ export class WidgetMultiStateSwitchComponent {
       return av.kind === 'num' ? -1 : 1;
     });
 
-    return mapped.map((opt, index) => ({ ...opt, index }));
+    return mapped;
   });
 
+  /** The option matching the current value, worked out once per value change. */
+  protected readonly selectedOption = computed(() => this.sortedOptions().find(o => this.matches(o.raw, this.currentValue())) ?? null);
+
   protected readonly optionsCount = computed(() => this.sortedOptions().length);
-  protected readonly hasOptions = computed(() => this.meta.possibleValues().length > 0);
-  protected readonly selectedValue = computed(() => this.currentValue());
+  protected readonly hasOptions = computed(() => this.optionsCount() > 0);
   protected readonly canPut = computed(() => this.meta.supportsPut());
   private readonly swipeGuard = createSwipeGuard();
 
@@ -180,8 +175,7 @@ export class WidgetMultiStateSwitchComponent {
     return paths.controlPath?.path ?? null;
   }
 
-  protected isSelected(option: ISkPossibleValue): boolean {
-    const current = this.selectedValue();
+  private matches(option: ISkPossibleValue, current: unknown): boolean {
     if (typeof option.value === 'number' && typeof current === 'string') {
       return option.value === Number(current);
     }

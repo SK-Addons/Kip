@@ -1,5 +1,5 @@
 <widget-title [text]="displayNameSafe()" [color]="labelColor()" />
-<div class="slider" [style.--pos]="fraction() * 100 + '%'" [style.--ctrl-color]="palette()?.color ?? 'var(--kip-contrast-color)'"
+<div class="slider" [style.--pos]="fraction() * 100 + '%'" [style.--ctrl-color]="colors().color"
   [style.--chars]="knobChars()">
   <div
     #track

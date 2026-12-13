@@ -116,44 +116,28 @@ export class RootModalWidgetConfigComponent implements OnInit {
 
   /** Needle Style stays visible, disabled while the needle is off (value kept in getRawValue()). */
   private setupNeedleStyleControlState(): void {
-    const enableNeedleControl = this.formMaster.get('gauge.enableNeedle') as UntypedFormControl | null;
-    const needleStyleControl = this.formMaster.get('gauge.needleStyle') as UntypedFormControl | null;
-    if (!enableNeedleControl || !needleStyleControl) {
-      return;
-    }
-
-    const sync = (enabled: unknown): void => {
-      if (enabled === true) {
-        needleStyleControl.enable({ emitEvent: false });
-      } else {
-        needleStyleControl.disable({ emitEvent: false });
-      }
-    };
-
-    sync(enableNeedleControl.value);
-    enableNeedleControl.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(value => sync(value));
+    this.linkEnabled('gauge.enableNeedle', 'gauge.needleStyle', v => v === true);
   }
 
   /** Slider: decimal places only apply when the value itself is shown; kept (disabled) for percentage or none. */
   private setupSliderDecimalsControlState(): void {
-    const displayControl = this.formMaster.get('sliderValueDisplay') as UntypedFormControl | null;
-    const decimalsControl = this.formMaster.get('numDecimal') as UntypedFormControl | null;
-    if (!displayControl || !decimalsControl) {
-      return;
-    }
+    this.linkEnabled('sliderValueDisplay', 'numDecimal', v => v === 'value');
+  }
 
-    const sync = (display: unknown): void => {
-      if (display === 'value') {
-        decimalsControl.enable({ emitEvent: false });
+  /** Enables `targetPath` while `isEnabled` holds for the value of `sourcePath`, and disables it otherwise. */
+  private linkEnabled(sourcePath: string, targetPath: string, isEnabled: (value: unknown) => boolean): void {
+    const source = this.formMaster.get(sourcePath) as UntypedFormControl | null;
+    const target = this.formMaster.get(targetPath) as UntypedFormControl | null;
+    if (!source || !target) return;
+    const sync = (value: unknown): void => {
+      if (isEnabled(value)) {
+        target.enable({ emitEvent: false });
       } else {
-        decimalsControl.disable({ emitEvent: false });
+        target.disable({ emitEvent: false });
       }
     };
-
-    sync(displayControl.value);
-    displayControl.valueChanges
+    sync(source.value);
+    source.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(value => sync(value));
   }

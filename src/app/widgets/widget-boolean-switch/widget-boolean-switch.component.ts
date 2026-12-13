@@ -1,8 +1,6 @@
-import { Component, effect, inject, input, signal, untracked, OnDestroy, computed } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Component, effect, inject, input, signal, untracked, computed } from '@angular/core';
 import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
 import { ITheme } from '../../core/services/app-service';
-import { ToastService } from '../../core/services/toast.service';
 import { IWidgetSvcConfig, IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
@@ -17,7 +15,7 @@ import { WidgetStreamsDirective } from '../../core/directives/widget-streams.dir
   styleUrls: ['./widget-boolean-switch.component.scss'],
   imports: [BooleanControlComponent, WidgetTitleComponent]
 })
-export class WidgetBooleanSwitchComponent implements OnDestroy {
+export class WidgetBooleanSwitchComponent {
   // Host2 functional inputs (provided by widget-host2 wrapper)
   public id = input.required<string>();
   public type = input.required<string>();
@@ -45,25 +43,16 @@ export class WidgetBooleanSwitchComponent implements OnDestroy {
   // Services / directives
   protected dashboard = inject(DashboardService);
   private readonly signalkRequestsService = inject(SignalkRequestsService);
-  private readonly toast = inject(ToastService);
 
   // Reactive state
   public switchControls = signal<IDynamicControl[]>([]);
-  protected labelColor = signal<string>('');
+  protected readonly labelColor = computed(() => {
+    const theme = this.theme();
+    return theme ? getColors(this.runtime?.options()?.color ?? 'contrast', theme).dim : '';
+  });
   protected readonly showTitle = computed(() => this.runtime?.options()?.showLabel !== false);
-  private skRequestSub = new Subscription();
 
   constructor() {
-    // Effect: theme / label color
-    effect(() => {
-      const theme = this.theme();
-      const cfg = this.runtime?.options();
-      if (!theme || !cfg) return;
-      untracked(() => {
-        this.labelColor.set(getColors(cfg.color ?? 'contrast', theme).dim);
-      });
-    });
-
     // Effect: rebuild controls & register streams when config changes
     effect(() => {
       const cfg = this.runtime?.options();
@@ -92,7 +81,7 @@ export class WidgetBooleanSwitchComponent implements OnDestroy {
 
             this.switchControls.update(list => {
               const i = list.findIndex(c => c.pathID === ctrl.pathID);
-              if (i === -1) return list;
+              if (i === -1 || list[i].value === nextVal) return list;
               const updated = { ...list[i], value: nextVal };
               return [...list.slice(0, i), updated, ...list.slice(i + 1)];
             });
@@ -118,9 +107,5 @@ export class WidgetBooleanSwitchComponent implements OnDestroy {
     } else {
       this.signalkRequestsService.putRequest(targetPath, ctrl.value, this.id());
     }
-  }
-
-  ngOnDestroy(): void {
-    this.skRequestSub?.unsubscribe();
   }
 }

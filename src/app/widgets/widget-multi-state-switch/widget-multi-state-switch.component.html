@@ -9,10 +9,10 @@
           type="button"
           role="radio"
           class="option control"
-          [class.selected]="isSelected(opt.raw)"
+          [class.selected]="opt === selectedOption()"
           [class.off]="opt.raw.isOn === false"
           [class.locked]="!canPut()"
-          [attr.aria-checked]="isSelected(opt.raw)"
+          [attr.aria-checked]="opt === selectedOption()"
           [attr.aria-disabled]="!canPut()"
           (pointerdown)="onPointerDown($event)"
           (pointermove)="onPointerMove($event)"
@@ -23,7 +23,7 @@
           @if (opt.raw.isOn === false) {
             <!-- Power symbol: this state turns the device off -->
             <mat-icon class="state-icon" aria-hidden="true">power_settings_new</mat-icon>
-          } @else if (isSelected(opt.raw)) {
+          } @else if (opt === selectedOption()) {
             <mat-icon class="state-icon" aria-hidden="true">check</mat-icon>
           }
           <span class="option-label">{{ opt.label }}</span>

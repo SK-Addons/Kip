@@ -8,7 +8,8 @@ export interface SwipeGuardOptions {
 
 export interface SwipeGuard {
   onPointerDown(event: PointerEvent): void;
-  onPointerMove(event: PointerEvent): void;
+  /** Returns true once the gesture has moved past the threshold (a swipe). */
+  onPointerMove(event: PointerEvent): boolean;
   /**
    * Returns true when the gesture should be treated as a click/tap: it started with a
    * pointerdown on this control and didn't move past the threshold.
@@ -58,12 +59,13 @@ export function createSwipeGuard(options: SwipeGuardOptions = {}): SwipeGuard {
         }
       }
     },
-    onPointerMove(event: PointerEvent): void {
+    onPointerMove(event: PointerEvent): boolean {
       const deltaX = Math.abs(event.clientX - startX);
       const deltaY = Math.abs(event.clientY - startY);
-      if (deltaX > threshold || deltaY > threshold) {
+      if (isPressed && (deltaX > threshold || deltaY > threshold)) {
         isSwiping = true;
       }
+      return isSwiping;
     },
     onPointerUp(event?: PointerEvent): boolean {
       if (captureTarget && capturePointerId !== null) {

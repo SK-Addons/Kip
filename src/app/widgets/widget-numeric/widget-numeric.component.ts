@@ -82,11 +82,11 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   private readonly unitKey = computed(() => this.numericPathConfig()?.convertUnitTo ?? '');
 
   protected readonly displayName = computed(() => this.normalizedConfig().displayName ?? '');
-  protected readonly labelColor = computed(() => getColors(this.normalizedConfig().color ?? 'contrast', this.theme()).dim);
+  private readonly palette = computed(() => getColors(this.normalizedConfig().color ?? 'contrast', this.theme()));
+  protected readonly labelColor = computed(() => this.palette().dim);
   /** Widget colour: unit and min / max. */
-  protected readonly baseColor = computed(() => getColors(this.normalizedConfig().color ?? 'contrast', this.theme()).color);
-  /** Value: the widget colour, or the zone colour for the state Signal K sends. */
-  /** Zone colour for alert states; nominal keeps the widget colour, as in KIP. */
+  protected readonly baseColor = computed(() => this.palette().color);
+  /** Value: zone colour for alert states; nominal keeps the widget colour, as in KIP. */
   protected readonly valueColor = computed(() => {
     const state = this.pathDataState();
     return resolveZoneAwareColor(state === States.Nominal ? null : state, this.baseColor(), this.theme(), !!this.normalizedConfig().ignoreZones);

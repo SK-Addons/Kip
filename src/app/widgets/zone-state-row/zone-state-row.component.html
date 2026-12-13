@@ -1,4 +1,4 @@
-<div class="row" [class]="'row state-' + (state() || 'none') + ' ' + blink()"
+<div [class]="'row state-' + (state() || 'none') + ' ' + blink()"
   [style.--ctrl-color]="colors().color" role="status" [attr.aria-label]="ariaLabel()">
   <span class="text">
     <span class="label">{{ control().ctrlLabel }}</span>

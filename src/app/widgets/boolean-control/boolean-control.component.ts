@@ -4,11 +4,6 @@ import type { ITheme } from '../../core/services/app-service';
 import { createSwipeGuard } from '../../core/utils/pointer-swipe-guard.util';
 import { controlColors } from '../shared/control-colors';
 
-/** Control types used by the switch panel configuration. */
-export const BOOLEAN_CONTROL_TOGGLE = '1';
-export const BOOLEAN_CONTROL_BUTTON = '2';
-export const BOOLEAN_CONTROL_LIGHT = '3';
-
 /** Momentary buttons re-send "pressed" at this interval while held. */
 const MOMENTARY_REPEAT_MS = 100;
 /** Movement (px) after which a press is treated as a swipe. */
@@ -33,7 +28,6 @@ export class BooleanControlComponent implements OnDestroy {
   protected readonly pressed = signal(false);
   private readonly swipeGuard = createSwipeGuard({ threshold: SWIPE_THRESHOLD });
   private repeatTimer: ReturnType<typeof setInterval> | null = null;
-  private pressStart: { x: number; y: number } | null = null;
 
   protected readonly type = computed(() => this.control().type);
   protected readonly isOn = computed(() => Boolean(this.control().value));
@@ -70,15 +64,13 @@ export class BooleanControlComponent implements OnDestroy {
   // --- momentary button: "pressed" while held, repeated -----------------
 
   protected onButtonPointerDown(event: PointerEvent): void {
-    this.pressStart = { x: event.clientX, y: event.clientY };
-    (event.currentTarget as Element | null)?.setPointerCapture?.(event.pointerId);
+    this.swipeGuard.onPointerDown(event);
     this.press();
   }
 
+  /** A swipe lets go of the button at once, so dashboard gestures never hold it pressed. */
   protected onButtonPointerMove(event: PointerEvent): void {
-    if (!this.pressed() || !this.pressStart) return;
-    const moved = Math.max(Math.abs(event.clientX - this.pressStart.x), Math.abs(event.clientY - this.pressStart.y));
-    if (moved > SWIPE_THRESHOLD) this.release();
+    if (this.pressed() && this.swipeGuard.onPointerMove(event)) this.release();
   }
 
   protected onButtonPointerEnd(): void {
@@ -107,7 +99,7 @@ export class BooleanControlComponent implements OnDestroy {
 
   private release(): void {
     this.pressed.set(false);
-    this.pressStart = null;
+    this.swipeGuard.onPointerCancel();
     this.clearRepeat();
   }
 

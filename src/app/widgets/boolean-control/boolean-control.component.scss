@@ -3,7 +3,6 @@
 // Sizes are in em so a row scales with the font size its panel sets (--row-font).
 :host {
   display: block;
-  min-height: 0;
 }
 
 .row,
@@ -54,7 +53,7 @@
   flex: none;
   width: 2.6em;
   height: 1.5em;
-  border-radius: 999px;
+  border-radius: var(--mat-sys-corner-full);
   background: var(--mat-sys-background);
   transition: background 150ms ease-out;
 }

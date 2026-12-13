@@ -1,19 +1,20 @@
 import { Component, effect, ElementRef, inject, OnDestroy, OnInit, signal, viewChild, input, untracked, computed } from '@angular/core';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { Subject } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime, distinctUntilChanged, map } from 'rxjs/operators';
 import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { ITheme } from '../../core/services/app-service';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { controlColors } from '../shared/control-colors';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 
 /** Keyboard step as a share of the range. */
 const KEY_STEP = 0.01;
-/** After a user change, server values are ignored this long so the knob doesn't jump back before the PUT lands. */
-const USER_HOLD_MS = 1500;
+/** Longest wait for a PUT answer before server values move the knob again. */
+const PUT_TIMEOUT_MS = 5000;
 const KEY_PAGE_STEP = 0.1;
 
 @Component({
@@ -68,14 +69,10 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     return paths?.gaugePath;
   });
   protected readonly displayNameSafe = computed(() => this.cfg().displayName ?? 'Slider Label');
-  private readonly displayScale = computed(() => {
-    const scale = this.cfg().displayScale ?? WidgetSliderComponent.DEFAULT_CONFIG.displayScale!;
-    return {
-      ...scale,
-      lower: scale.lower ?? 0,
-      upper: scale.upper ?? 1,
-    };
-  });
+  private readonly displayScale = computed(() => ({
+    lower: this.cfg().displayScale?.lower ?? 0,
+    upper: this.cfg().displayScale?.upper ?? 1,
+  }));
 
   /** Handle position as a fraction of the track (0-1). */
   protected readonly fraction = signal(0);
@@ -98,27 +95,29 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     return s.lower + (s.upper - s.lower) * this.fraction();
   });
 
-  protected readonly palette = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.cfg().color ?? 'contrast', theme) : null;
-  });
-  protected readonly labelColor = computed(() => this.palette()?.dim ?? '');
+  protected readonly colors = computed(() => controlColors(this.cfg().color, this.theme()));
+  protected readonly labelColor = computed(() => this.colors().dim);
 
   private isDragging = false;
-  private userHoldUntil = 0;
+  /** The user's value wins over server values from the change until its PUT is answered (or times out). */
+  private holdUntil = 0;
+  private pendingRequestId: string | null = null;
   private valueChange$ = new Subject<number>();
 
   constructor() {
+    this.signalkRequestsService.subscribeRequest()
+      .pipe(takeUntilDestroyed())
+      .subscribe(request => {
+        if (request.requestId === this.pendingRequestId && request.state !== 'PENDING') this.releaseHold();
+      });
+
     effect(() => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const cfg = this.cfg();
       const gaugePath = this.gaugePathConfig();
       if (!gaugePath?.path) return; // nothing to observe yet
 
       untracked(() => {
         this.streams.observe('gaugePath', (newValue) => {
-          // While dragging, and shortly after a change, the user's position wins over server values.
-          if (this.isDragging || performance.now() < this.userHoldUntil) return;
+          if (this.isDragging || performance.now() < this.holdUntil) return;
           const v = newValue?.data?.value as number | null | undefined;
           this.fraction.set(this.toFraction(v ?? this.displayScale().lower));
         });
@@ -153,11 +152,8 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     if (!path) {
       return;
     }
-    this.signalkRequestsService.putRequest(
-      path,
-      value,
-      this.id()
-    );
+    this.pendingRequestId = this.signalkRequestsService.putRequest(path, value, this.id());
+    if (!this.pendingRequestId) this.releaseHold();
   }
 
   // --- pointer ------------------------------------------------------------
@@ -203,8 +199,14 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
 
   /** Queues the user's value for the debounced PUT and holds it against server values meanwhile. */
   private userChange(): void {
-    this.userHoldUntil = performance.now() + USER_HOLD_MS;
+    this.pendingRequestId = null;
+    this.holdUntil = performance.now() + PUT_TIMEOUT_MS;
     this.valueChange$.next(this.value());
+  }
+
+  private releaseHold(): void {
+    this.pendingRequestId = null;
+    this.holdUntil = 0;
   }
 
   ngOnDestroy(): void {

@@ -44,8 +44,8 @@
   // One column as wide as the tile: long labels get an ellipsis instead of pushing the controls out.
   grid-template-columns: minmax(0, 1fr);
   row-gap: var(--gap);
-  // Row height drives the type size: ~40% of a row, capped by width.
-  font-size: min(calc((100cqh - var(--top) - var(--pad-y)) / var(--rows) * 0.4), 9cqw, 28px);
+  // Row height drives the type size: a share of a row (--row-font-ratio, 40% by default), capped by width.
+  font-size: min(calc((100cqh - var(--top) - var(--pad-y)) / var(--rows) * var(--row-font-ratio, 0.4)), 9cqw, 28px);
 }
 
 .control {

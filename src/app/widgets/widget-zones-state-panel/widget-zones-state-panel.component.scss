@@ -1,8 +1,7 @@
 @use '../shared/control-panel';
 
-
 // Rows hold a label and up to two message lines: a smaller type size than the one-line
 // panels (30% of a row instead of 40%) so the three lines fit in the row.
 .controls {
-  font-size: min(calc((100cqh - var(--top) - var(--pad-y)) / var(--rows) * 0.3), 9cqw, 28px);
+  --row-font-ratio: 0.3;
 }
