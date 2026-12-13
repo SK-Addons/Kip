@@ -28,14 +28,29 @@ export interface InverterSnapshot {
   /** Path of acout.power, for its display range (the inverter's rating in W). */
   acOutPowerPath?: string;
 
+  // Plain `ac.*` output, kept apart from `acout.*`: each value is used only when its acout value is absent.
+  acVoltage?: number | null;
+  acVoltageState?: TState | null;
+  acCurrent?: number | null;
+  acCurrentState?: TState | null;
+  acFrequency?: number | null;
+  acPower?: number | null;
+  acPowerState?: TState | null;
+  acCurrentPath?: string;
+  acPowerPath?: string;
+
   // AC input (shore or generator through an inverter/charger)
   acInVoltage?: number | null;
   acInCurrent?: number | null;
   acInCurrentState?: TState | null;
   acInPower?: number | null;
-  /** A; the shore current limit set on the inverter/charger */
+  /** A; the shore current limit set on the inverter/charger (`acin.currentLimit`) */
   acInCurrentLimit?: number | null;
+  /** A; the same limit as `acin.1.currentLimit`, preferred over `acin.currentLimit` when present */
+  acIn1CurrentLimit?: number | null;
   acInAvailable?: boolean | null;
+  /** acState.ignoreAcIn1.state: the inverter is set to ignore AC input 1. */
+  acInIgnored?: boolean | null;
 
   /** K */
   temperature?: number | null;
@@ -79,15 +94,16 @@ export interface InverterView {
   /** Output side: "230 V" and "50.0 Hz" */
   acMain: string;
   acSub: string;
-  /** Output load: power against the rating set in the widget ("710 / 3,000 W"), else current against
-   *  the rating in Signal K ("3.1 / 13 A"), else power alone. */
+  /** Output load: power against the rating in W (Signal K's range on acout.power, else the widget's)
+   *  ("710 / 3,000 W", "-- / 3,000 W" without a power reading), else current against the rating in
+   *  Signal K ("3.1 / 13 A"), else current alone. Reads 0 while the inverter is off, like the bar. */
   loadText: string;
   fraction: number;
   barColor: string;
   bands: InverterBand[];
   /** Shore input bar, when the unit has one. */
   shore: InverterShoreView | null;
-  /** AC-coupled PV bar, when Signal K publishes a PV inverter. */
+  /** AC-coupled PV bar, when Signal K publishes a PV inverter; on the first inverter only. */
   pv: InverterPvView | null;
   temperatureText: string;
   /** Temperature colour: the zone colour while in a zone, else dim. */

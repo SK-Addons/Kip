@@ -40,7 +40,8 @@ export class ElectricalFamilySetupComponent implements OnInit, OnDestroy {
   private readonly data = inject(DataService);
   private readonly destroyRef = inject(DestroyRef);
 
-  private static readonly SOURCE_AWARE_FAMILIES = new Set(['charger', 'inverter', 'alternator', 'ac']);
+  // AC and Inverter track devices by id only (one entry per device, whatever its source).
+  private static readonly SOURCE_AWARE_FAMILIES = new Set(['charger', 'alternator']);
 
   protected familyFormGroup!: UntypedFormGroup;
   protected trackedDevicesControl!: UntypedFormControl;
@@ -314,6 +315,11 @@ export class ElectricalFamilySetupComponent implements OnInit, OnDestroy {
 
       const candidate = item as { id?: unknown; source?: unknown; key?: unknown };
       const id = typeof candidate.id === 'string' ? candidate.id.trim() : '';
+      // Families tracked by id only keep one entry per id, so older picks with a source still match.
+      if (!this.isSourceAwareFamily()) {
+        if (id) devices.set(`${id}||default`, { id, source: 'default', key: `${id}||default` });
+        return;
+      }
       const source = typeof candidate.source === 'string' ? candidate.source.trim() : 'default';
       if (!id || !source) {
         return;

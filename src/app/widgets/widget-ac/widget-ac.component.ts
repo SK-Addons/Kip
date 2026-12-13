@@ -85,7 +85,7 @@ export class WidgetAcComponent implements OnDestroy {
     const map = this.sources();
     return this.visibleIds()
       .map(id => map[id])
-      .filter((s): s is AcSnapshot => !!s && WidgetAcComponent.activeLines(s).length > 0)
+      .filter((s): s is AcSnapshot => !!s && WidgetAcComponent.hasReadings(s))
       .map(s => this.buildView(s, theme));
   });
   protected readonly hasSources = computed(() => this.views().length > 0);
@@ -138,7 +138,10 @@ export class WidgetAcComponent implements OnDestroy {
     return match ? { id: match[1], key: match[2] } : null;
   }
 
-  /** Phase names Signal K and devices use (A/B/C, 1/2/3, L1/L2/L3) mapped to the three lines. */
+  /**
+   * Phase names Signal K and devices use (A/B/C, 1/2/3, L1/L2/L3) mapped to the three lines. Sources
+   * numbering phases 0/1/2 are mapped in applyValue (see zeroBasedPhases).
+   */
   public static lineOf(phase: string): AcLine | null {
     const p = phase.trim().toLowerCase();
     if (['a', '1', 'l1', 'line1', 'phase1', '0'].includes(p)) return 'line1';
@@ -147,9 +150,17 @@ export class WidgetAcComponent implements OnDestroy {
     return null;
   }
 
-  /** Lines that report a voltage or current, in L1-L3 order. */
+  /** Lines that report a reading (voltage, current, power or frequency), in L1-L3 order. */
   public static activeLines(s: AcSnapshot): AcLine[] {
-    return WidgetAcComponent.LINES.filter(l => s.lines[l] && (s.lines[l]!.voltage != null || s.lines[l]!.current != null));
+    return WidgetAcComponent.LINES.filter(l => {
+      const line = s.lines[l];
+      return !!line && (line.voltage != null || line.current != null || line.realPower != null || line.frequency != null);
+    });
+  }
+
+  /** A source shows once it has a line reading or a total power. */
+  public static hasReadings(s: AcSnapshot): boolean {
+    return s.totalPower != null || WidgetAcComponent.activeLines(s).length > 0;
   }
 
   private enqueuePathUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
@@ -209,8 +220,9 @@ export class WidgetAcComponent implements OnDestroy {
         s.name = text;
         return true;
       case 'mode':
-        if (s.mode === text) return false;
+        if (s.mode === text && Object.is(s.modeState ?? null, state ?? null)) return false;
         s.mode = text;
+        s.modeState = state;
         return true;
       case 'total.realPower':
         if (Object.is(s.totalPower, num)) return false;
@@ -223,7 +235,16 @@ export class WidgetAcComponent implements OnDestroy {
     let metric = key;
     const phase = /^phase\.([^.]+)\.([^.]+)$/.exec(key);
     if (phase) {
-      line = WidgetAcComponent.lineOf(phase[1]);
+      const name = phase[1].trim();
+      if (name === '0' && !s.zeroBasedPhases) {
+        // Phases numbered 0/1/2: move what "1" and "2" filled (as lines 1 and 2) up one line.
+        s.zeroBasedPhases = true;
+        const { line1, line2 } = s.lines;
+        s.lines = { ...(line1 ? { line2: line1 } : {}), ...(line2 ? { line3: line2 } : {}) };
+      }
+      line = s.zeroBasedPhases && /^[0-2]$/.test(name)
+        ? WidgetAcComponent.LINES[Number(name)]
+        : WidgetAcComponent.lineOf(name);
       metric = phase[2];
     }
     if (!line) return false;
@@ -246,8 +267,10 @@ export class WidgetAcComponent implements OnDestroy {
   private buildView(s: AcSnapshot, theme: ITheme | null): AcView {
     const ignoreZones = this.ignoreZones();
     const color = this.palette()?.color ?? 'var(--kip-contrast-color)';
-    const lines = WidgetAcComponent.activeLines(s);
-    const snapshots = lines.map(l => s.lines[l]!);
+    // A source with only a total power still shows, as one line without readings.
+    const active = WidgetAcComponent.activeLines(s);
+    const lines: AcLine[] = active.length ? active : ['line1'];
+    const snapshots = lines.map(l => s.lines[l] ?? {});
 
     // Off: the device reports its voltage, and none of its lines have a supply.
     const volts = snapshots.map(l => l.voltage).filter((v): v is number => v != null);
@@ -255,11 +278,11 @@ export class WidgetAcComponent implements OnDestroy {
 
     // The source's readings take the colour of its most severe zone, as KIP colours a value in a zone.
     const zoneState = mostSevereState(
-      snapshots.flatMap(l => [l.voltageState ?? null, l.currentState ?? null, l.frequencyState ?? null]));
+      [s.modeState ?? null, ...snapshots.flatMap(l => [l.voltageState ?? null, l.currentState ?? null, l.frequencyState ?? null])]);
 
-    const lineViews = lines.map(l => this.buildLine(s.id, l, s.lines[l]!, theme, ignoreZones, color));
+    const lineViews = lines.map((l, i) => this.buildLine(s.id, l, snapshots[i], theme, ignoreZones, color));
     const busiest = lineViews.reduce((a, b) => (b.fraction > a.fraction ? b : a), lineViews[0]);
-    const busiestSnap = s.lines[lines[lineViews.indexOf(busiest)]]!;
+    const busiestSnap = snapshots[lineViews.indexOf(busiest)];
     const range = this.currentRange(s.id, lines[lineViews.indexOf(busiest)], busiestSnap);
 
     const power = s.totalPower ?? (snapshots.some(l => l.realPower != null)
@@ -272,7 +295,8 @@ export class WidgetAcComponent implements OnDestroy {
     const valueColor = off ? offColor : resolveZoneAwareColor(zoneState, color, theme, ignoreZones);
     return {
       id: s.id,
-      name: this.resolveName(s, busiestSnap),
+      // The name comes from a fixed line, the first with a current path, so it doesn't follow the load.
+      name: this.resolveName(s, snapshots.find(l => l.currentPath) ?? snapshots[0]),
       off,
       powerText: off ? '0' : powerText,
       powerUnit: off ? 'W' : powerUnit,

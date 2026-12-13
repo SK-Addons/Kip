@@ -166,6 +166,34 @@ describe('WidgetAcComponent', () => {
     expect(views().map(v => v.id)).toEqual(['shore']);
   });
 
+  it('shows a source that publishes only power and frequency, or only a total power', async () => {
+    await create([update('self.electrical.ac.pv.phase.A.realPower', 640), update('self.electrical.ac.pv.phase.A.frequency', 50),
+      update('self.electrical.ac.grid.total.realPower', 1200)]);
+    expect(views().map(v => v.id)).toEqual(['grid', 'pv']);
+    expect([view('pv').powerText, view('pv').powerUnit]).toEqual(['640', 'W']);
+    expect(view('pv').currentText).toBe('--');
+    expect([view('grid').powerText, view('grid').powerUnit]).toEqual([(1.2).toLocaleString(undefined, { minimumFractionDigits: 2 }), 'kW']);
+  });
+
+  it('maps phases numbered 0/1/2 to L1-L3, whatever order they arrive in', async () => {
+    const id = 'self.electrical.ac.gen';
+    await create([update(`${id}.phase.1.lineNeutralVoltage`, 229), update(`${id}.phase.2.lineNeutralVoltage`, 230),
+      update(`${id}.phase.0.lineNeutralVoltage`, 231)]);
+    expect(view('gen').lines.map(l => [l.label, l.voltageText])).toEqual([['L1', '231'], ['L2', '229'], ['L3', '230']]);
+  });
+
+  it('takes the name from a fixed line, not the busiest one', async () => {
+    meta[`${GEN}.phase.A.current`] = { displayName: 'Genset' };
+    meta[`${GEN}.phase.C.current`] = { displayName: 'Other' };
+    await create(boat);
+    expect(view('generator').name).toBe('Genset');
+  });
+
+  it('counts a mode in an alarm zone in the source colour', async () => {
+    await create([...boat, update(`${SHORE}.mode`, 'fault', States.Alarm)]);
+    expect(view('shore').valueColor).toBe(theme.zoneAlarm);
+  });
+
   it('maps phase names and parses paths', () => {
     expect(['A', 'b', 'L3', '1'].map(WidgetAcComponent.lineOf)).toEqual(['line1', 'line2', 'line3', 'line1']);
     expect(WidgetAcComponent.parsePath('self.electrical.ac.shore.phase.A.current')).toEqual({ id: 'shore', key: 'phase.A.current' });

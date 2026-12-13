@@ -180,7 +180,35 @@ describe('ElectricalFamilySetupComponent', () => {
     fixture.detectChanges();
   };
 
-  familyCases.forEach(familyCase => {
+  // AC and Inverter track devices by id only; the other families list one entry per source.
+  const sourceAwareCases = familyCases.filter(c => c.formGroupName !== 'ac' && c.formGroupName !== 'inverter');
+  const idOnlyCases = familyCases.filter(c => c.formGroupName === 'ac' || c.formGroupName === 'inverter');
+
+  idOnlyCases.forEach(familyCase => {
+    it(`lists ${familyCase.formGroupName} devices once per id, whatever their sources`, () => {
+      configureFamily(familyCase);
+      pathObject.sources = {
+        [familyCase.firstSource]: { sourceTimestamp: '2026-04-02T00:00:00.000Z', sourceValue: 48 },
+        [familyCase.secondSource]: { sourceTimestamp: '2026-04-02T00:00:01.000Z', sourceValue: 49 }
+      };
+      updates$.next({
+        fullPath: familyCase.path,
+        kind: 'data',
+        update: {
+          context: 'self',
+          path: familyCase.path.replace(/^self\./, ''),
+          source: familyCase.secondSource,
+          timestamp: '2026-04-02T00:00:01.000Z',
+          value: 49
+        }
+      });
+
+      const devices = (component as unknown as { discoveredTrackedDevices: () => { key: string }[] }).discoveredTrackedDevices();
+      expect(devices.map(device => device.key)).toEqual([`${familyCase.deviceId}||default`]);
+    });
+  });
+
+  sourceAwareCases.forEach(familyCase => {
     it(`refreshes ${familyCase.formGroupName} tracked options when a second source updates an existing path`, () => {
       configureFamily(familyCase);
 

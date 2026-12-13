@@ -24,6 +24,10 @@ export interface AcSnapshot {
   id: string;
   name?: string | null;
   mode?: string | null;
+  /** Zone state Signal K sets on the mode (e.g. a fault), counted with the readings' states. */
+  modeState?: TState | null;
+  /** The source numbers its phases from 0 (phase.0/1/2): set once a phase "0" is seen. */
+  zeroBasedPhases?: boolean;
   /** W, from `total.realPower` when the device publishes it. */
   totalPower?: number | null;
   lines: Partial<Record<AcLine, AcLineSnapshot>>;

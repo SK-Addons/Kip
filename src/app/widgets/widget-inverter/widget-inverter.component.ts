@@ -122,10 +122,14 @@ export class WidgetInverterComponent implements OnDestroy {
   protected readonly views = computed<InverterView[]>(() => {
     const theme = this.theme();
     const map = this.inverters();
+    // AC PV can't be tied to a given inverter (neither the PV inverters found nor the path set in the
+    // options name one), so it shows once, on the first inverter, and only feeds that inverter's
+    // feed-in check. With a single inverter this is the system total, as before.
+    const pvW = this.totalPvPower();
     return this.visibleIds()
       .map(id => map[id])
       .filter((s): s is InverterSnapshot => !!s && WidgetInverterComponent.hasReadings(s))
-      .map(s => this.buildView(s, theme));
+      .map((s, index) => this.buildView(WidgetInverterComponent.resolveOutput(s), theme, index === 0 ? pvW : null));
   });
   protected readonly hasInverters = computed(() => this.views().length > 0);
 
@@ -212,7 +216,8 @@ export class WidgetInverterComponent implements OnDestroy {
   }
 
   /** An inverter shows once it reports something to draw: DC, AC out or AC in. */
-  public static hasReadings(s: InverterSnapshot): boolean {
+  public static hasReadings(raw: InverterSnapshot): boolean {
+    const s = WidgetInverterComponent.resolveOutput(raw);
     return s.dcVoltage != null || s.acOutVoltage != null || s.acOutCurrent != null || s.acOutPower != null || s.acInVoltage != null;
   }
 
@@ -284,7 +289,7 @@ export class WidgetInverterComponent implements OnDestroy {
     if (!field) return false;
     const [name, stateName] = field;
     const next = name === 'name' || name === 'mode' ? (typeof value === 'string' && value.trim() ? value.trim() : null)
-      : name === 'acInAvailable' ? (typeof value === 'boolean' ? value : typeof value === 'number' ? value !== 0 : null)
+      : name === 'acInAvailable' || name === 'acInIgnored' ? (typeof value === 'boolean' ? value : typeof value === 'number' ? value !== 0 : null)
       : (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
     const record = s as unknown as Record<string, unknown>;
@@ -293,7 +298,35 @@ export class WidgetInverterComponent implements OnDestroy {
     if (stateName) record[stateName] = state;
     if (name === 'acOutCurrent' && path) s.acOutCurrentPath = path;
     if (name === 'acOutPower' && path) s.acOutPowerPath = path;
+    if (name === 'acCurrent' && path) s.acCurrentPath = path;
+    if (name === 'acPower' && path) s.acPowerPath = path;
     return true;
+  }
+
+  /**
+   * The snapshot as read for display: each output reading from `acout.*`, else from the plain `ac.*`
+   * when the acout value is absent (with its zone state and path); the shore limit from
+   * `acin.1.currentLimit`, else `acin.currentLimit`. Both are stored apart so updates never overwrite each other.
+   */
+  public static resolveOutput(s: InverterSnapshot): InverterSnapshot {
+    const out: InverterSnapshot = { ...s };
+    if (s.acOutVoltage == null && s.acVoltage != null) {
+      out.acOutVoltage = s.acVoltage;
+      out.acOutVoltageState = s.acVoltageState;
+    }
+    if (s.acOutCurrent == null && s.acCurrent != null) {
+      out.acOutCurrent = s.acCurrent;
+      out.acOutCurrentState = s.acCurrentState;
+      out.acOutCurrentPath = s.acCurrentPath;
+    }
+    if (s.acOutFrequency == null && s.acFrequency != null) out.acOutFrequency = s.acFrequency;
+    if (s.acOutPower == null && s.acPower != null) {
+      out.acOutPower = s.acPower;
+      out.acOutPowerState = s.acPowerState;
+      out.acOutPowerPath = s.acPowerPath;
+    }
+    out.acInCurrentLimit = s.acIn1CurrentLimit ?? s.acInCurrentLimit ?? null;
+    return out;
   }
 
   /** Applies a battery reading from `electrical.chargers.<id>`; false when nothing changed. */
@@ -308,7 +341,8 @@ export class WidgetInverterComponent implements OnDestroy {
 
   // ---- Display model ------------------------------------------------------------
 
-  private buildView(s: InverterSnapshot, theme: ITheme | null): InverterView {
+  /** `s` is already resolved (see resolveOutput); `pvW` is the AC PV shown on this inverter, or null. */
+  private buildView(s: InverterSnapshot, theme: ITheme | null, pvW: number | null): InverterView {
     const ignoreZones = this.ignoreZones();
     const color = this.palette()?.color ?? 'var(--kip-contrast-color)';
     const mode = (s.mode ?? '').toLowerCase();
@@ -328,13 +362,12 @@ export class WidgetInverterComponent implements OnDestroy {
     // counts. A smaller reverse reading counts only while the PV inverter shows it is producing, so the
     // few tens of watts either side of zero an inverter/charger reads at idle don't flip the arrow.
     // PV data can confirm feed-in but never hide it (a PV meter may not be reporting correctly).
-    const pvW = this.totalPvPower();
     const pvProducing = pvW != null && pvW > WidgetInverterComponent.PV_PRODUCING_W;
     const feedingIn = power != null
       ? power < -WidgetInverterComponent.FEED_IN_NO_PV_W || (pvProducing && power < -WidgetInverterComponent.FEED_IN_W)
       : current != null && current < -WidgetInverterComponent.FEED_IN_A;
 
-    // Output load. With a rating in W (set in the widget, else a display range on acout.power in Signal K):
+    // Output load. With a rating in W (a display range on acout.power in Signal K, else set in the widget):
     // power against it. Otherwise: current against the display range on acout.current in Signal K (with
     // its zones as bands), else the highest current seen.
     const ratedW = this.ratedPowerW(s);
@@ -343,12 +376,14 @@ export class WidgetInverterComponent implements OnDestroy {
     let bands: InverterBand[] = [];
     if (ratedW != null) {
       fraction = off || power == null ? 0 : clamp01(power / ratedW);
-      // The bar's reading is load, so like the bar it never goes below zero; the power figure keeps its sign.
-      loadText = `${formatNumber(Math.max(0, power ?? 0), 0)} / ${formatNumber(ratedW, 0)} W`;
+      // The bar's reading is load, so like the bar it never goes below zero (and reads 0 while off);
+      // the power figure keeps its sign.
+      const load = power == null ? '--' : formatNumber(off ? 0 : Math.max(0, power), 0);
+      loadText = `${load} / ${formatNumber(ratedW, 0)} W`;
     } else if (current != null) {
       const range = this.currentRange(s);
       fraction = off ? 0 : clamp01(current / range.max);
-      loadText = `${formatNumber(Math.max(0, current), 1)}${range.fromSignalK ? ` / ${formatNumber(range.max, range.max < 10 ? 1 : 0)}` : ''} A`;
+      loadText = `${formatNumber(off ? 0 : Math.max(0, current), 1)}${range.fromSignalK ? ` / ${formatNumber(range.max, range.max < 10 ? 1 : 0)}` : ''} A`;
       const pct = (v: number) => Math.min(100, Math.max(0, v / range.max * 100));
       bands = theme && !ignoreZones && s.acOutCurrentPath
         ? this.zones(s.acOutCurrentPath, range.max, theme)
@@ -410,7 +445,9 @@ export class WidgetInverterComponent implements OnDestroy {
    */
   private shoreView(s: InverterSnapshot, theme: ITheme | null, ignoreZones: boolean, color: string): InverterShoreView | null {
     if (s.acInVoltage == null && s.acInCurrent == null && s.acInAvailable == null) return null;
-    const connected = s.acInAvailable !== false && !(s.acInVoltage != null && s.acInVoltage < WidgetInverterComponent.OFF_VOLTS);
+    // An input the inverter is set to ignore counts as not connected: the inverter runs from the battery.
+    const connected = s.acInAvailable !== false && s.acInIgnored !== true
+      && !(s.acInVoltage != null && s.acInVoltage < WidgetInverterComponent.OFF_VOLTS);
     if (!connected) return { connected, text: 'Not connected', fraction: 0, barColor: color };
 
     const current = s.acInCurrent ?? 0;
@@ -462,13 +499,14 @@ export class WidgetInverterComponent implements OnDestroy {
   }
 
   /**
-   * The inverter's rated output in W: the rating set in the widget options, else the display range
-   * set in Signal K on its acout.power; null when neither is set.
+   * The inverter's rated output in W: the display range set in Signal K on its own acout.power, else
+   * the single rating set in the widget options (for devices without one); null when neither is set.
    */
   private ratedPowerW(s: InverterSnapshot): number | null {
+    const own = this.scaleUpper(s.acOutPowerPath);
+    if (own != null) return own;
     const rated = this.runtime.options()?.inverterRatedPowerW;
-    if (typeof rated === 'number' && Number.isFinite(rated) && rated > 0) return rated;
-    return this.scaleUpper(s.acOutPowerPath);
+    return typeof rated === 'number' && Number.isFinite(rated) && rated > 0 ? rated : null;
   }
 
   /**
@@ -536,17 +574,18 @@ const KEY_FIELDS: Record<string, [keyof InverterSnapshot, keyof InverterSnapshot
   'acout.current': ['acOutCurrent', 'acOutCurrentState'],
   'acout.frequency': ['acOutFrequency', null],
   'acout.power': ['acOutPower', 'acOutPowerState'],
-  // Devices that publish only ac.* report their output there.
-  'ac.voltage': ['acOutVoltage', 'acOutVoltageState'],
-  'ac.current': ['acOutCurrent', 'acOutCurrentState'],
-  'ac.frequency': ['acOutFrequency', null],
-  'ac.power': ['acOutPower', 'acOutPowerState'],
+  // Devices that publish only ac.* report their output there; used only where acout.* is absent.
+  'ac.voltage': ['acVoltage', 'acVoltageState'],
+  'ac.current': ['acCurrent', 'acCurrentState'],
+  'ac.frequency': ['acFrequency', null],
+  'ac.power': ['acPower', 'acPowerState'],
   'acin.voltage': ['acInVoltage', null],
   'acin.current': ['acInCurrent', 'acInCurrentState'],
   'acin.power': ['acInPower', null],
   'acin.currentLimit': ['acInCurrentLimit', null],
-  'acin.1.currentLimit': ['acInCurrentLimit', null],
+  'acin.1.currentLimit': ['acIn1CurrentLimit', null],
   'acState.acIn1Available': ['acInAvailable', null],
+  'acState.ignoreAcIn1.state': ['acInIgnored', null],
   'temperature': ['temperature', 'temperatureState'],
 };
 

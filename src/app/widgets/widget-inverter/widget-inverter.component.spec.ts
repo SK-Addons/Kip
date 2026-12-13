@@ -172,11 +172,36 @@ describe('WidgetInverterComponent', () => {
     expect(view().loadText).toBe(`710 / ${n(3000, 0)} W`);
   });
 
-  it('prefers the rating set in the widget over the one in Signal K', async () => {
+  it('prefers each inverter\'s own range in Signal K over the rating set in the widget', async () => {
     meta[`${MULTI}.acout.power`] = { displayScale: { lower: 0, upper: 3000 } };
     options.inverterRatedPowerW = 5000;
-    await create(boat);
-    expect(view().loadText).toBe(`710 / ${n(5000, 0)} W`);
+    await create([...boat, update('self.electrical.inverters.0.acout.voltage', 230), update('self.electrical.inverters.0.acout.power', 500)]);
+    expect(view().loadText).toBe(`710 / ${n(3000, 0)} W`);
+    // The widget rating stays the fallback for an inverter without a range of its own.
+    expect(view('0').loadText).toBe(`500 / ${n(5000, 0)} W`);
+  });
+
+  it('shows -- for the load without a power reading, and 0 while off', async () => {
+    options.inverterRatedPowerW = 3000;
+    await create(boat.filter(u => !u.path.endsWith('acout.power') && !u.path.endsWith('acout.current')));
+    expect(view().loadText).toBe(`-- / ${n(3000, 0)} W`);
+    TestBed.resetTestingModule();
+    await create([...boat.filter(u => !u.path.endsWith('inverterMode')), update(`${MULTI}.inverterMode`, 'off')]);
+    expect(view().loadText).toBe(`0 / ${n(3000, 0)} W`);
+    expect(view().fraction).toBe(0);
+  });
+
+  it('shows AC PV once, on the first inverter, and only uses it for that inverter\'s feed-in', async () => {
+    options.inverterShowAcPv = true;
+    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 320)];
+    const second = 'self.electrical.inverters.zz';
+    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -50),
+      update(`${second}.acout.voltage`, 230), update(`${second}.acout.power`, -50)]);
+    expect(views().map(v => v.id)).toEqual(['multi', 'zz']);
+    expect(view().pv!.text).toBe('320 W');
+    expect(view().feedingIn).toBe(true);
+    expect(view('zz').pv).toBeNull();
+    expect(view('zz').feedingIn).toBe(false);
   });
 
   it('takes the AC PV rating from a display range on the PV power path in Signal K', async () => {
@@ -282,6 +307,11 @@ describe('WidgetInverterComponent', () => {
     expect(view().shore).toEqual(expect.objectContaining({ connected: false, text: 'Not connected', fraction: 0 }));
   });
 
+  it('shows the shore input as not connected while the inverter ignores it', async () => {
+    await create([...boat, update(`${MULTI}.acin.voltage`, 229), update(`${MULTI}.acin.current`, 0), update(`${MULTI}.acState.ignoreAcIn1.state`, 1)]);
+    expect(view().shore).toEqual(expect.objectContaining({ connected: false, text: 'Not connected', fraction: 0 }));
+  });
+
   it('has no shore bar on an inverter without an input', async () => {
     await create(boat);
     expect(view().shore).toBeNull();
@@ -328,6 +358,23 @@ describe('WidgetInverterComponent', () => {
     const v = view('0');
     expect(v.acMain).toBe('120 V');
     expect([v.powerText, v.powerUnit]).toEqual([n(960, 0), 'W']);
+  });
+
+  it('prefers acout.* over ac.* whatever order they arrive in', async () => {
+    const id = 'self.electrical.inverters.0';
+    await create([update(`${id}.acout.voltage`, 230), update(`${id}.ac.voltage`, 120), update(`${id}.ac.current`, 8)]);
+    expect(view('0').acMain).toBe('230 V');
+    live.next(update(`${id}.ac.voltage`, 118));
+    live.next(update(`${id}.acout.current`, 2));
+    await new Promise(r => setTimeout(r, 600));
+    expect(view('0').acMain).toBe('230 V');
+    expect([view('0').powerText, view('0').powerUnit]).toEqual(['460', 'W']);
+  });
+
+  it('prefers acin.1.currentLimit over acin.currentLimit', async () => {
+    await create([...boat, update(`${MULTI}.acin.voltage`, 229), update(`${MULTI}.acin.current`, 6.2),
+      update(`${MULTI}.acin.1.currentLimit`, 30), update(`${MULTI}.acin.currentLimit`, 16)]);
+    expect(view().shore!.text).toBe(`${n(6.2, 1)} / 30 A`);
   });
 
   it('shows only the tracked inverters', async () => {
