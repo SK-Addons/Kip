@@ -1,0 +1,35 @@
+<widget-title text="Tanks" [color]="labelColor()" />
+@if (hasTanks()) {
+  <div [class]="'elec tanks layout-' + layout()" [style.--items]="views().length || 1">
+    @if (layout() === 'rows') {
+      <div class="tank-rows" role="list">
+        @for (t of views(); track t.id) {
+          <div class="tank-row" role="listitem" [attr.aria-label]="t.name + ' ' + t.percentText + ' percent'">
+            <div class="tank-row-head">
+              <span class="name">{{ t.name }}</span>
+              <span class="volume">{{ t.volumeText }}</span>
+              <span class="pct" [style.color]="t.valueColor">{{ t.percentText }}<span class="unit" [style.color]="t.unitColor">{{ t.percentUnit }}</span></span>
+            </div>
+            <div class="bar"><i [style.width.%]="t.fraction * 100" [style.background]="t.shapeColor"></i></div>
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="tank-cols" role="list">
+        @for (t of views(); track t.id) {
+          <div class="tank-col" role="listitem" [attr.aria-label]="t.name + ' ' + t.percentText + ' percent'">
+            <div class="column"><i [style.height.%]="t.fraction * 100" [style.background]="t.shapeColor"></i></div>
+            <div class="pct" [style.color]="t.valueColor">{{ t.percentText }}<span class="unit" [style.color]="t.unitColor">{{ t.percentUnit }}</span></div>
+            <div class="name">{{ t.name }}</div>
+            <div class="volume">{{ t.volumeText || ' ' }}</div>
+          </div>
+        }
+      </div>
+    }
+  </div>
+} @else {
+  <div class="elec tanks-empty">
+    <div class="tanks-empty-title">No tanks detected</div>
+    <div class="tanks-empty-text">Tank levels appear here when Signal K publishes tank data, or choose tanks in the widget settings.</div>
+  </div>
+}

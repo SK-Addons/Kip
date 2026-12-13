@@ -84,6 +84,18 @@ export class ElectricalFamilySetupComponent implements OnInit, OnDestroy {
       patterns: ['self.electrical.ac*'],
       pathPrefixes: ['electrical.ac.'],
       idRegex: /self\.electrical\.ac\.([^.]+)(?:\.|$)/
+    },
+    // Engine and tank widgets reuse this picker.
+    engine: {
+      patterns: ['self.propulsion*'],
+      pathPrefixes: ['propulsion.'],
+      idRegex: /self\.propulsion\.([^.]+)(?:\.|$)/
+    },
+    // Tank ids are "<type>.<id>", e.g. "fuel.0".
+    tank: {
+      patterns: ['self.tanks*'],
+      pathPrefixes: ['tanks.'],
+      idRegex: /self\.tanks\.([^.]+\.[^.]+)(?:\.|$)/
     }
   };
 

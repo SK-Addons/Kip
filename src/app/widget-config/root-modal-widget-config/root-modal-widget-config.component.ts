@@ -484,7 +484,7 @@ export class RootModalWidgetConfigComponent implements OnInit {
   }
 
   private normalizeElectricalTrackedDevices(cfg: IWidgetSvcConfig): void {
-    const families = [cfg.charger, cfg.inverter, cfg.alternator, cfg.ac, cfg.solarCharger, cfg.bms];
+    const families = [cfg.charger, cfg.inverter, cfg.alternator, cfg.ac, cfg.solarCharger, cfg.bms, cfg.engine, cfg.tank];
 
     families.forEach(family => {
       if (!family) {

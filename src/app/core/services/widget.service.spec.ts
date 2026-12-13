@@ -18,12 +18,12 @@ describe('WidgetService', () => {
     const selectors = service.kipWidgets.map(widget => widget.selector);
 
     expect(selectors).toContain('widget-charger');
-    // The Alternator, Inverter and AC Monitor widget definitions are currently commented out in
-    // widget.service.ts (see the /* ... */ block around the electrical family entries), so they are
-    // not registered yet. Re-enable these assertions when those definitions are uncommented.
-    // expect(selectors).toContain('widget-inverter');
-    // expect(selectors).toContain('widget-alternator');
-    // expect(selectors).toContain('widget-ac');
+    expect(selectors).toContain('widget-inverter');
+    expect(selectors).toContain('widget-ac');
+    expect(selectors).toContain('widget-engine');
+    expect(selectors).toContain('widget-tanks');
+    // The Alternator definition is still commented out in widget.service.ts.
+    expect(selectors).not.toContain('widget-alternator');
   });
 
   it('lazily resolves a component type as a promise and dedupes concurrent lookups', async () => {

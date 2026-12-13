@@ -149,6 +149,8 @@ export class WidgetService {
     WidgetBmsComponent: () => import('../../widgets/widget-bms/widget-bms.component').then(m => m.WidgetBmsComponent),
     WidgetSolarChargerComponent: () => import('../../widgets/widget-solar-charger/widget-solar-charger.component').then(m => m.WidgetSolarChargerComponent),
     WidgetChargerComponent: () => import('../../widgets/widget-charger/widget-charger.component').then(m => m.WidgetChargerComponent),
+    WidgetEngineComponent: () => import('../../widgets/widget-engine/widget-engine.component').then(m => m.WidgetEngineComponent),
+    WidgetTanksComponent: () => import('../../widgets/widget-tanks/widget-tanks.component').then(m => m.WidgetTanksComponent),
     WidgetInverterComponent: () => import('../../widgets/widget-inverter/widget-inverter.component').then(m => m.WidgetInverterComponent),
     WidgetAlternatorComponent: () => import('../../widgets/widget-alternator/widget-alternator.component').then(m => m.WidgetAlternatorComponent),
     WidgetAcComponent: () => import('../../widgets/widget-ac/widget-ac.component').then(m => m.WidgetAcComponent)
@@ -298,6 +300,19 @@ export class WidgetService {
       componentClassName: 'WidgetGaugeNgLinearComponent'
     },
     {
+      name: 'Tank Levels',
+      description: 'Monitor the levels of your tanks for different types of fluids, with volume and capacity, as gauges or bars. Tanks are found automatically.',
+      icon: 'tanksWidget',
+      minWidth: 2,
+      minHeight: 2,
+      defaultWidth: 6,
+      defaultHeight: 5,
+      category: 'Gauge',
+      requiredPlugins: [],
+      selector: 'widget-tanks',
+      componentClassName: 'WidgetTanksComponent'
+    },
+    {
       name: 'Radial',
       description: 'A radial gauge with configurable capacity and measurement dials plus zone highlighting.',
       icon: 'radialGauge',
@@ -361,6 +376,19 @@ export class WidgetService {
       requiredPlugins: [],
       selector: 'widget-gauge-steel',
       componentClassName: 'WidgetSteelGaugeComponent'
+    },
+    {
+      name: 'Engine Monitor',
+      description: 'Monitor one or more engines with their key readings and alarms. Choose from several layouts. Engines are found automatically.',
+      icon: 'engineWidget',
+      minWidth: 2,
+      minHeight: 2,
+      defaultWidth: 6,
+      defaultHeight: 6,
+      category: 'Gauge',
+      requiredPlugins: [],
+      selector: 'widget-engine',
+      componentClassName: 'WidgetEngineComponent'
     },
     {
       name: 'Battery Monitor',

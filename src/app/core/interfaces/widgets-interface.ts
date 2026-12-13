@@ -107,6 +107,15 @@ export interface ElectricalFamilyConfig<TOptions = Record<string, never>> {
   cardMode?: ElectricalCardModeConfig;
 }
 
+/** Device selection for the engine and tank widgets: empty shows everything discovered. */
+export interface DeviceSelectionConfig {
+  trackedDevices?: ElectricalTrackedDevice[];
+}
+
+/** Engine widget layouts: dial (rev arc + readings), columns, compact strip, classic dial cluster. */
+export type EngineLayout = 'dial' | 'columns' | 'compact' | 'classic';
+/** Tank widget layouts: vertical tank columns or horizontal rows. */
+export type TankLayout = 'columns' | 'rows';
 /** AC widget layouts: a row per source, cards side by side, or a compact strip. */
 export type AcLayout = 'rows' | 'cards' | 'compact';
 /** Inverter widget layouts: battery -> power -> AC out flow, or compact rows. */
@@ -192,6 +201,24 @@ export interface IWidgetSvcConfig {
   inverterPvRatedPowerW?: number | null;
   /** Inverter widget: show the AC PV bar (AC-coupled PV). Off by default. */
   inverterShowAcPv?: boolean;
+
+  /** Engine widget: which engines to show (propulsion ids) */
+  engine?: DeviceSelectionConfig;
+  /** Engine widget layout */
+  engineLayout?: EngineLayout;
+  /** Engine widget: top of the tachometer scale, in rpm */
+  engineMaxRpm?: number;
+  /** Engine widget, classic dials: show the value arc on the tachometer and small dials */
+  engineShowBar?: boolean;
+  /** Engine widget, classic dials: show a needle on the tachometer and small dials */
+  engineShowNeedle?: boolean;
+  /** Engine widget, classic dials: needle shape for the whole set */
+  engineNeedleStyle?: 'cursor' | 'floating' | 'pointer';
+
+  /** Tank widget: which tanks to show (ids as "<type>.<id>", e.g. "fuel.0") */
+  tank?: DeviceSelectionConfig;
+  /** Tank widget layout */
+  tankLayout?: TankLayout;
 
   /** Color from KIP selection tool to use as main display color */
   color?: string;

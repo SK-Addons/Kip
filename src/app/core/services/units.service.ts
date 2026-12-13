@@ -125,10 +125,10 @@ export class UnitsService implements OnDestroy {
     ] },
     { group: 'Flow', units: [
       { measure: 'm3/s', description: "Cubic meters per second (base)"},
-      { measure: 'l/min', description: "Liters per minute"},
-      { measure: 'l/h', description: "Liters per hour"},
-      { measure: 'g/min', description: "Gallons per minute"},
-      { measure: 'g/h', description: "Gallons per hour"}
+      { measure: 'l/min', description: "Liters per minute", symbol: 'L/min'},
+      { measure: 'l/h', description: "Liters per hour", symbol: 'L/h'},
+      { measure: 'g/min', description: "Gallons per minute", symbol: 'gal/min'},
+      { measure: 'g/h', description: "Gallons per hour", symbol: 'gal/h'}
     ] },
     { group: 'Fuel Distance', units: [
       { measure: 'm/m3', description: "Meters per cubic meter (base)"},
