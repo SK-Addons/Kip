@@ -1,13 +1,26 @@
+@use '../shared/title-area' as *;
+
+// KIP layout: title band at the top (widget-title), the date / time centred in the space below,
+// as large as it fits. A date and time go on two lines when that makes them larger.
 :host {
   display: block;
   width: 100%;
   height: 100%;
+  position: relative;
   overflow: hidden;
 }
 
-.date-canvas {
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 1px;
-  display: block;
+// Space under the title band.
+.area {
+  @include area-under-title;
+}
+
+.value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  white-space: nowrap;
 }

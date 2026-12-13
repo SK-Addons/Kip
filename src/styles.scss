@@ -22,6 +22,12 @@
   --kip-widget-card-border-color: #{dark.$kip-widget-card-border-color};
   --kip-widget-card-border-style: solid;
   --kip-widget-card-border-width: 2px;
+  // Padding inside a widget tile, the same on every side and at every tile size. Matches
+  // CanvasService.EDGE_BUFFER, the margin of the canvas-drawn titles and text.
+  --kip-widget-card-padding: 10px;
+  // Space between the rows and keys inside a widget tile, fixed at every tile size: the same as
+  // the gap between tiles on the dashboard (Gridstack margin 4 px on each side).
+  --kip-widget-card-gap: 8px;
 
   --kip-blue-color: #{dark.$blue};
   --kip-blue-dim-color: #{dark.$blueDim};

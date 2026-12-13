@@ -5,7 +5,7 @@
     <div class="reading">
       <span class="value" [style.color]="color()">{{ valueText() }}</span>
       @if (unit()) {
-        <span class="unit">{{ unit() }}</span>
+        <span class="unit" [style.color]="unitColor()">{{ unit() }}</span>
       }
     </div>
   </div>

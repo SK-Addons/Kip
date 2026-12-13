@@ -10,7 +10,7 @@
 
 // Under the widget-title band, like the other widgets with a title.
 .slider {
-  --pad-x: min(7cqmin, 22px);
+  --pad-x: var(--kip-widget-card-padding);
   // Knob: half the space under the title, capped so the track stays usable in narrow tiles.
   --knob: min(49cqh, 17.5cqw, 67px);
   --track: calc(var(--knob) * 0.2);

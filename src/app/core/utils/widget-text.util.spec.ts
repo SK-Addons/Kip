@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitSvgText, textWidthEm } from './widget-text.util';
+import { fitSvgText, textWidthEm, widgetCardPadding } from './widget-text.util';
 
 /** Text element whose measured width is 0.5 × font size per character. */
 function textElement(): SVGTextElement {
@@ -38,5 +38,14 @@ describe('textWidthEm', () => {
   it('is empty for no text and grows with the text', () => {
     expect(textWidthEm('')).toBe(0);
     expect(textWidthEm('10.0')).toBeGreaterThan(textWidthEm('1.0'));
+  });
+});
+
+describe('widgetCardPadding', () => {
+  it('reads the --kip-widget-card-padding token, 10 px by default', () => {
+    expect(widgetCardPadding()).toBe(10);
+    document.documentElement.style.setProperty('--kip-widget-card-padding', '12px');
+    expect(widgetCardPadding()).toBe(12);
+    document.documentElement.style.removeProperty('--kip-widget-card-padding');
   });
 });

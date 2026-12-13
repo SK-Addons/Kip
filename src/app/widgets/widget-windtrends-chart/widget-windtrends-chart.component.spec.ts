@@ -5,8 +5,6 @@ import { DatasetStreamService } from '../../core/services/dataset-stream.service
 import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
 import { CanvasService } from '../../core/services/canvas.service';
 import { UnitsService } from '../../core/services/units.service';
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { of } from 'rxjs';
 
 describe('WidgetWindTrendsChartComponent', () => {
   let component: WidgetWindTrendsChartComponent;
@@ -36,11 +34,6 @@ describe('WidgetWindTrendsChartComponent', () => {
       convertToUnit: (_unit: string, value: number) => value,
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const mockBreakpointObserver: any = {
-      observe: () => of({}),
-    };
-
     await TestBed.configureTestingModule({
       imports: [WidgetWindTrendsChartComponent],
       providers: [
@@ -48,7 +41,6 @@ describe('WidgetWindTrendsChartComponent', () => {
         { provide: WidgetDatasetOrchestratorService, useValue: mockDatasetLifecycle },
         { provide: CanvasService, useValue: mockCanvasService },
         { provide: UnitsService, useValue: mockUnitsService },
-        { provide: BreakpointObserver, useValue: mockBreakpointObserver },
       ]
     }).compileComponents();
   });
@@ -62,7 +54,7 @@ describe('WidgetWindTrendsChartComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should initialize empty annotation options for chart plugin safety', () => {
+  it('should set only the legend plugin options (header values are HTML)', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const testComponent = component as any;
 
@@ -78,7 +70,7 @@ describe('WidgetWindTrendsChartComponent', () => {
 
     testComponent.setChartOptions();
 
-    expect(testComponent.lineChartOptions.plugins?.annotation).toEqual({ annotations: {} });
+    expect(testComponent.lineChartOptions.plugins).toEqual({ legend: { display: false } });
   });
 
   describe('dataset guards - prevents annotation plugin errors', () => {
@@ -199,6 +191,40 @@ describe('WidgetWindTrendsChartComponent', () => {
       expect(() => {
         testComponent.pushRowsGeneric([], 0, 'deg', false);
       }).not.toThrow();
+    });
+  });
+
+  describe('direction unwrapping across north', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const row = (deg: number, ts: number): any => ({
+      timestamp: ts,
+      data: { value: deg, sma: deg, lastAverage: deg, lastMinimum: deg, lastMaximum: deg }
+    });
+
+    it('continues live points from the last drawn point, one point at a time', () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const testComponent = component as any;
+      testComponent.chart = { data: { datasets: Array.from({ length: 10 }, () => ({ data: [] })) }, destroy: () => {} };
+
+      for (const [i, deg] of [355, 359, 2, 358, 4].entries()) {
+        testComponent.pushRowsGeneric([row(deg, i)], 0, 'deg', true);
+      }
+
+      const xs = (i: number) => testComponent.chart.data.datasets[i].data.map((p: { x: number }) => p.x);
+      expect(xs(0)).toEqual([355, 359, 362, 358, 364]);
+      expect(xs(2)).toEqual([355, 359, 362, 358, 364]);
+    });
+
+    it('starts an empty series on the same turn as the average', () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const testComponent = component as any;
+      testComponent.chart = { data: { datasets: Array.from({ length: 10 }, () => ({ data: [] })) }, destroy: () => {} };
+      testComponent.chart.data.datasets[2].data = [{ x: 361, y: 0 }];
+
+      testComponent.pushRowsGeneric([row(3, 1)], 0, 'deg', true);
+
+      expect(testComponent.chart.data.datasets[0].data[0].x).toBe(363);
+      expect(testComponent.chart.data.datasets[2].data[1].x).toBe(363);
     });
   });
 });

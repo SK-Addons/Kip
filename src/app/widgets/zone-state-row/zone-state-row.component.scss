@@ -7,6 +7,7 @@
 
 .row {
   @include state-bar;
+  @include state-bar-blink('.state');
   box-sizing: border-box;
   height: 100%;
   display: flex;
@@ -69,23 +70,3 @@
   }
 }
 
-// Alarm and emergency blink the bar and the state name, as KIP's zone boxes did.
-@keyframes blink-slow {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0.45; }
-}
-
-@keyframes blink-fast {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0.15; }
-}
-
-.blink-slow::before,
-.blink-slow .state {
-  animation: blink-slow 1000ms step-end infinite;
-}
-
-.blink-fast::before,
-.blink-fast .state {
-  animation: blink-fast 300ms step-end infinite;
-}

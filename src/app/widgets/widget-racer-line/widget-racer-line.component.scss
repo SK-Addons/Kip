@@ -1,186 +1,207 @@
-@use '@angular/material' as mat;
+@use '../shared/racing-tile' as *;
+
+// Racer start line: KIP title band (widget-title) with OCS / line marks, a large distance to the
+// line, time to the line and time to burn, then a row of keys (control mode key first). Keys use
+// the panel button shared with the control widgets, in KIP's colours, as on the Racer timer.
 :host {
-  overflow: clip;
-  display: block;
-  height: 100%;
-  width: 100%;
+  @include racing-host;
 }
 
-.line-wrapper {
-  width: 100%;
-  height: 100%;
-  min-height: 1px;
+.tile-title {
+  @include racing-title;
 }
 
-.line-canvas {
-  position: absolute;
-  width: 100% !important;
-  height: 76% !important;
-  display: block;
-  top: 0;
-  left: 0;
-}
-
-.filler {
-  width: 100%;
-  height: 76%;
-}
-
-.buttons-container {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: space-between;
-  column-gap: 2%;
+.tile {
+  @include racing-tile;
+  --accent: var(--kip-contrast-color);
   position: relative;
-  height: 24%;
-  width: 100%;
-  padding: 0px 10px 14px 10px;
-  z-index: 20;
-  pointer-events: auto;
-  align-items: center;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 0.4fr);
+  // Under the title band, like the other widgets with a title.
+  padding: calc(15cqh + var(--gap)) var(--pad-x) var(--pad-y);
 }
 
-.button {
-  min-width: 0px;
-  width: 100%;
-  border-radius: 12px;
+// Title band, right corner: OCS (alarm colour) and the named line in use.
+.marks {
+  position: absolute;
+  top: 0;
+  right: var(--pad-x);
+  max-width: 50%;
+  height: 15cqh;
+  display: flex;
   align-items: center;
+  gap: 0.5em;
+  font-size: 7cqh;
+  line-height: 1;
+}
+
+.mark-ocs {
+  flex: none;
+  font-weight: 700;
+  color: var(--kip-zone-alarm-color);
+}
+
+.mark-line {
+  min-width: 0;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--kip-contrast-dim-color);
+}
+
+// Distance to the line: the digits fill about 91% of the row's height (bold digits are ~0.76 em
+// tall), or the distance and its unit fill the width. Raised a little, as on the Racer timer:
+// the title text sits high in its band, so true centring looks low.
+.reading {
+  @include racing-reading;
+
+  .fit {
+    @include racing-reading-fit(0.85);
+    white-space: nowrap;
+    translate: 0 -4cqh;
+  }
+}
+
+.value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  margin-left: 0.25em; // 0.08 em of the value
+  font-size: 0.32em;
+  font-weight: 500;
+  // One tone lower than the value (set inline); this until the theme is in.
+  color: var(--kip-contrast-dim-color);
+}
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  // From the height, or so the longer time line fits its half of the width.
+  font-size: min(8cqh, 30px, calc((100cqw - 2 * var(--pad-x) - var(--gap)) / 2 * 0.95 / var(--times-em)));
+}
+
+.time {
+  display: flex;
+  align-items: baseline;
   justify-content: center;
-  cursor: pointer;
-  @include mat.button-overrides((
-    filled-container-height: 100%,
-    filled-horizontal-padding: 0px,
-    filled-icon-spacing: 0px,
-  ));
+  gap: 0.4em;
+  min-width: 0;
 }
 
-.select-button {
+.caption {
+  font-size: 0.6em;
+  font-weight: 500;
+  color: var(--kip-contrast-dim-color);
+}
+
+.time-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+// ---- Keys -----------------------------------------------------------------
+
+.keys {
+  min-height: 0;
+  display: flex;
+  gap: var(--gap);
+  font-size: min(7cqh, 5cqw, 24px);
+}
+
+// KIP's colours: blue mode and line keys, red port (pin) end, green starboard (boat) end, the
+// line in use in orange.
+.key {
+  @include racing-key;
+  flex: 1 1 0;
+  gap: 0.3em;
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.key-mode,
+.key-blue {
+  @include racing-key-blue;
+}
+
+.key-mode {
+  @include racing-key-mode;
+}
+
+.key-port { background: var(--kip-port-color); }
+.key-stbd { background: var(--kip-starboard-color); }
+.key-line { background: var(--mat-sys-surface-container-highest); }
+.key.key-current { background: var(--kip-orange-color); }
+
+.key-narrow { flex-grow: 0.6; }
+.key-wide { flex-grow: 2; }
+
+.check {
   flex: none;
-  width: 18%;
-  @include mat.button-overrides((
-    filled-container-color: var(--kip-blue-color),
-    filled-label-text-color: var(--kip-contrast-color)
-  ));
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.line-button {
+// Mode 0: pin bias | ⚑ — length — ⚑ | boat bias
+.line-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.bias {
   flex: none;
-  width: 58%;
-  @include mat.button-overrides((
-    filled-container-color: var(--kip-grey-color),
-    filled-label-text-color: var(--kip-contrast-color)
-  ));
+  font-size: 1.15em;
+  font-weight: 700;
+
+  &.port { color: var(--kip-port-color); }
+  &.stbd { color: var(--kip-starboard-color); }
 }
 
-.line-button-current {
+.length {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  color: var(--kip-contrast-color);
+}
+
+.flag {
   flex: none;
-  width: 58%;
-  @include mat.button-overrides((
-    filled-container-color: var(--kip-orange-color),
-    filled-label-text-color: var(--kip-contrast-color)
-  ));
+
+  &.port { color: var(--kip-port-color); }
+  &.stbd { color: var(--kip-starboard-color); }
 }
 
-.port-button {
+.length-line {
   flex: 1 1 auto;
-  @include mat.button-overrides((
-    filled-container-color: var(--kip-port-color),
-    filled-label-text-color: var(--kip-contrast-color)
-  ));
+  min-width: 0.4em;
+  height: 2px;
+  background: var(--kip-contrast-dim-color);
 }
 
-.starboard-button {
-  flex: 1 1 auto;
-  @include mat.button-overrides((
-    filled-container-color: var(--kip-starboard-color),
-    filled-label-text-color: var(--kip-contrast-color)
-  ));
-}
-
-.port-small-button {
-  flex: 1 1 auto;
-  @include mat.button-overrides((
-    filled-container-color: var(--kip-port-color),
-    filled-label-text-color: var(--kip-contrast-color)
-  ));
-}
-
-.starboard-small-button {
-  flex: 1 1 auto;
-  @include mat.button-overrides((
-    filled-container-color: var(--kip-starboard-color),
-    filled-label-text-color: var(--kip-contrast-color)
-  ));
-}
-
-.buttons-svg-icon {
-  width: 100%;
-  height: 100%;
-  margin: 0px;
-  padding: 0px;
-}
-
-.svg-content {
-  width: 100%;
-  height: 100%;
-  padding: 0em;
-  margin: 0em;
-  text {
-    font-family: Roboto;
-    font-size: 15px;
-    font-weight: bold;
-    text-align: center;
-    text-anchor:middle;
-    font-style: normal;
-    font-variant: normal;
-    font-stretch: normal;
-    font-variant-ligatures: normal;
-    font-variant-caps: normal;
-    font-variant-numeric: normal;
-    font-variant-east-asian: normal;
-    stroke: none;
-  }
-}
-
-.pin-container {
-  flex-basis: 18%;
-}
-
-.pin {
-  fill: var(--kip-port-color);
-  text {
-    font-size: 19px;
-  }
-}
-
-.len-bias-container {
-  flex-basis: 35%;
-}
-
-.len-bias {
-  fill: var(--kip-contrast-color);
-  text {
-    font-size: 12px;
-  }
-}
-
-.boat-container {
-  flex-basis: 18%;
-}
-
-.boat {
-  fill: var(--kip-starboard-color);
-  text {
-    font-size: 19px;
-  }
+.length-value {
+  flex: none;
+  font-weight: 600;
 }
 
 .widgetOverlay {
   position: absolute;
-  width: 100%;
-  height: 100%;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   color: transparent;
   z-index: 21;
 }

@@ -7,9 +7,9 @@
 }
 
 .tile {
-  --pad-x: clamp(8px, 7cqmin, 22px);
-  --pad-y: clamp(6px, 5.5cqmin, 18px);
-  --gap: clamp(4px, 3cqmin, 12px);
+  --pad-x: var(--kip-widget-card-padding);
+  --pad-y: var(--kip-widget-card-padding);
+  --gap: var(--kip-widget-card-gap);
   --track: clamp(8px, 9cqh, 22px);
   --tick-size: clamp(10px, 6.5cqmin, 15px);
   // Major tick mark length; minor marks are half as long (same ratio as the SVG dial gauge).
@@ -57,7 +57,6 @@
 }
 
 .unit {
-  color: var(--kip-contrast-dim-color);
   font-size: 0.36em;
   font-weight: 500;
 }

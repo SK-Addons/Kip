@@ -1,15 +1,18 @@
-import { AfterViewInit, Component, effect, ElementRef, inject, OnDestroy, viewChild, signal, untracked, input } from '@angular/core';
-import { CanvasService } from '../../core/services/canvas.service';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/services/app-service';
+import { getColors } from '../../core/utils/themeColors.utils';
+import { fitLines, textWidthEm } from '../../core/utils/widget-text.util';
+import { KipResizeObserverDirective } from '../../core/directives/kip-resize-observer.directive';
 
 @Component({
   selector: 'widget-label',
   templateUrl: './widget-label.component.html',
-  styleUrl: './widget-label.component.scss'
+  styleUrl: './widget-label.component.scss',
+  imports: [KipResizeObserverDirective]
 })
-export class WidgetLabelComponent implements AfterViewInit, OnDestroy {
+export class WidgetLabelComponent {
   // Functional inputs
   public id = input.required<string>();
   public type = input.required<string>();
@@ -17,7 +20,6 @@ export class WidgetLabelComponent implements AfterViewInit, OnDestroy {
 
   // Runtime directive
   protected readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly canvas = inject(CanvasService);
 
   // Static default config (legacy parity)
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
@@ -25,102 +27,58 @@ export class WidgetLabelComponent implements AfterViewInit, OnDestroy {
     color: 'green',
     bgColor: 'grey',
     noColor: false,
-    noBgColor: true
+    noBgColor: true,
+    wordWrap: false
   };
 
-  // Canvas refs/state
-  private canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvasMainRef');
-  private canvasElement: HTMLCanvasElement | null = null;
-  private ctx: CanvasRenderingContext2D | null = null;
-  private cssWidth = 0;
-  private cssHeight = 0;
-  private maxTextWidth = 0;
-  private maxTextHeight = 0;
-  private disposed = false;
+  /** Size of the text area, in px. */
+  protected readonly areaSize = signal({ width: 0, height: 0 });
 
-  // Palette colors
-  protected fgColor = signal<string>('');
-  protected bgColor = signal<string>('');
+  // Text and colours follow the configuration and the theme as they change.
+  protected readonly text = computed(() => this.runtime.options()?.displayName || '');
+  protected readonly fgColor = computed(() => getColors(this.runtime.options()?.color ?? 'contrast', this.theme()).color);
+  protected readonly bgColor = computed(() => getColors(this.runtime.options()?.bgColor ?? 'grey', this.theme()).color);
+  protected readonly showBackground = computed(() => !this.runtime.options()?.noBgColor);
 
-  constructor() {
-    // Theme & config effect
-    effect(() => {
-      const cfg = this.runtime.options();
-      const theme = this.theme();
-      if (!cfg || !theme) return;
-      untracked(() => {
-        this.fgColor.set(this.mapColor(cfg.color ?? 'contrast', theme));
-        this.bgColor.set(this.mapColor(cfg.bgColor ?? 'grey', theme));
-        this.draw();
+  protected readonly wordWrap = computed(() => !!this.runtime.options()?.wordWrap);
+
+  /**
+   * Lines and font size: the largest text that fits the area. One line, or with Word wrap, the
+   * words split into the number of lines that gives the largest text. The lines are built here
+   * (not left to the browser's wrapping), so a given tile size always gives the same layout.
+   */
+  protected readonly layout = computed(() => {
+    const { width, height } = this.areaSize();
+    const text = this.text().trim();
+    if (!width || !height || !text) return { lines: [text], size: 0 };
+    const words = text.split(/\s+/);
+    const space = textWidthEm(' ', 'bold');
+    const widths = words.map(w => textWidthEm(w, 'bold'));
+    const total = widths.reduce((a, b) => a + b, 0) + space * (words.length - 1);
+    // Split into about `count` lines of equal width, filling each line up to its share.
+    const split = (count: number): string[] => {
+      const target = total / count;
+      const lines: string[][] = [[]];
+      let lineEm = 0;
+      words.forEach((word, i) => {
+        const add = (lines[lines.length - 1].length ? space : 0) + widths[i];
+        if (lines[lines.length - 1].length && lineEm + add / 2 > target && lines.length < count) {
+          lines.push([]);
+          lineEm = 0;
+        }
+        lineEm += (lines[lines.length - 1].length ? space : 0) + widths[i];
+        lines[lines.length - 1].push(word);
       });
-    });
-
-    // React to displayName changes specifically
-    effect(() => {
-      const name = this.runtime.options()?.displayName;
-      untracked(() => {
-        if (name !== undefined) this.draw();
-      });
-    });
-  }
-
-  private mapColor(colorName: string | undefined, theme: ITheme): string {
-    switch (colorName) {
-      case 'contrast': return theme.contrast;
-      case 'blue': return theme.blue;
-      case 'green': return theme.green;
-      case 'pink': return theme.pink;
-      case 'orange': return theme.orange;
-      case 'purple': return theme.purple;
-      case 'grey': return theme.grey;
-      case 'yellow': return theme.yellow;
-      default: return theme.contrast;
+      return lines.map(line => line.join(' '));
+    };
+    let best = { lines: [text], size: 0 };
+    const maxLines = this.wordWrap() ? words.length : 1;
+    for (let count = 1; count <= maxLines; count++) {
+      const lines = split(count);
+      // 2% margin so the measured width never exceeds the area.
+      const size = fitLines(lines, width, height, 'bold', 1.02);
+      if (size > best.size) best = { lines, size };
     }
-  }
-
-  ngAfterViewInit(): void {
-    this.canvasElement = this.canvasRef().nativeElement;
-    this.ctx = this.canvasElement.getContext('2d');
-    this.canvas.registerCanvas(this.canvasElement, {
-      autoRelease: true,
-      onResize: (w, h) => {
-        this.cssWidth = w;
-        this.cssHeight = h;
-        this.draw();
-      }
-    });
-    this.cssHeight = Math.round(this.canvasElement.getBoundingClientRect().height);
-    this.cssWidth = Math.round(this.canvasElement.getBoundingClientRect().width);
-    this.draw();
-  }
-
-  private draw(): void {
-    if (!this.ctx || !this.canvasElement) return;
-    const cfg = this.runtime.options();
-    if (!cfg) return;
-    this.canvas.clearCanvas(this.ctx, this.cssWidth, this.cssHeight);
-    if (!cfg.noBgColor) {
-      this.canvas.drawRectangle(this.ctx, 0, 0, this.canvasElement.width, this.canvasElement.height, this.bgColor());
-    }
-    const name = cfg.displayName || '';
-    this.canvas.drawText(
-      this.ctx,
-      name,
-      Math.floor(this.cssWidth / 2),
-      Math.floor(this.cssHeight / 2 + 10),
-      this.cssWidth - 40,
-      this.cssHeight - 40,
-      'bold',
-      this.fgColor()
-    );
-  }
-
-  ngOnDestroy(): void {
-    this.disposed = true;
-    try {
-      if (this.canvasElement) this.canvas.unregisterCanvas(this.canvasElement);
-    } catch {
-      /* ignore */
-    }
-  }
+    return { lines: best.lines, size: Math.floor(best.size) };
+  });
 }

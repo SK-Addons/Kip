@@ -1,5 +1,5 @@
 import { IDatasetServiceDatasetConfig } from '../../core/services/dataset-stream.service';
-import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, input, untracked, computed } from '@angular/core';
+import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, input, untracked, computed, signal } from '@angular/core';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/services/dataset-stream.service';
 import { Subscription } from 'rxjs';
@@ -11,6 +11,8 @@ import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dat
 
 import { Chart, ChartConfiguration, ChartData, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';
+import { readingWidthEm, textWidthEm } from '../../core/utils/widget-text.util';
+import { controlColors } from '../shared/control-colors';
 
 interface AnnPlugin {
   annotation?: {
@@ -93,6 +95,22 @@ export class WidgetDataChartComponent implements OnDestroy {
   private lastAverageValue: number | null = null;
   private lastMinimumValue: number | null = null;
   private lastMaximumValue: number | null = null;
+  // Header (label, current value, unit) is HTML so it scales with the tile like the other widgets.
+  protected readonly valueText = signal('--');
+  protected readonly displayName = computed(() => this.runtime.options()?.displayName ?? '');
+  protected readonly showLabel = computed(() => this.runtime.options()?.showLabel ?? true);
+  protected readonly unitText = computed(() => this.unitsService.getSymbol(this.runtime.options()?.convertUnitTo));
+  /** Header colours: the value in the widget colour, the label in its dim tone, as on the other tiles. */
+  private readonly palette = computed(() => controlColors(this.runtime.options()?.color, this.theme()));
+  protected readonly valueColor = computed(() => this.palette().color);
+  protected readonly labelColor = computed(() => this.palette().dim);
+  /** Reading width in em (digits as 8; the unit at 0.36 em, a degree sign at 0.6 em), for its fit-to-width size. */
+  protected readonly readingEm = computed(() => {
+    const unit = this.unitText();
+    const unitEm = !unit ? 0 : unit === '°' ? textWidthEm(unit) * 0.6 : 0.12 + textWidthEm(unit) * 0.36;
+    return Math.max(1, readingWidthEm(this.valueText(), '600') + unitEm);
+  });
+
   protected hasPath = computed<boolean>(() => {
     const cfg = this.runtime.options();
     return !!cfg?.datachartPath;
@@ -333,33 +351,7 @@ export class WidgetDataChartComponent implements OnDestroy {
       }
     }
     this.lineChartOptions.plugins = {
-      title: {
-        display: true,
-        align: "end",
-        padding: {
-          top: 3,
-          bottom: 0
-        },
-        text: "",
-        font: {
-          size: 32,
-
-        },
-        color: this.getThemeColors().chartValue
-      },
-      subtitle: {
-        display: cfg.showLabel,
-        align: "start",
-        padding: {
-          top: -35,
-          bottom: 20
-        },
-        text: `  ${cfg.displayName}`,
-        font: {
-          size: 22,
-        },
-        color: this.getThemeColors().chartLabel
-      },
+      // The label and current value are in the HTML header (see the template).
       annotation: {
         annotations: {
           minimumLine: {
@@ -726,44 +718,12 @@ export class WidgetDataChartComponent implements OnDestroy {
     return colors;
   }
 
-  private getUnitsLabel(): string {
-    let label = '';
-    const unit = this.runtime.options()?.convertUnitTo ?? '';
-    switch (unit) {
-
-      case "percent":
-      case "percentraw":
-        label = "%";
-        break;
-
-      case "latitudeMin":
-        label = "latitude in minutes";
-        break;
-
-      case "latitudeSec":
-        label = "latitude in secondes";
-        break;
-
-      case "longitudeMin":
-        label = "longitude in minutes";
-        break;
-
-      case "longitudeSec":
-        label = "longitude in secondes";
-        break;
-
-      default:
-        label = unit;
-        break;
-    }
-
-    return label;
-  }
-
   private startStreaming(): void {
     const cfg = this.runtime.options();
     if (!cfg?.datachartPath) return;
     this.dsServiceSub?.unsubscribe();
+    // A new stream (path, unit or decimals changed) starts without a reading until its first point.
+    this.valueText.set('--');
     const batchThenLive$ = this.dsService.getDatasetBatchThenLiveObservable(this.id());
     if (!batchThenLive$) {
       return;
@@ -814,10 +774,7 @@ export class WidgetDataChartComponent implements OnDestroy {
     const trackValue: number = cfg.trackAgainstAverage ? (point.data.sma ?? point.data.value) : point.data.value;
     const convertedTrack = this.unitsService.convertToUnit(convertUnitTo, trackValue);
     if (convertedTrack != null && Number.isFinite(convertedTrack)) {
-      const plugins = this.chart.options.plugins as ({ title?: { text?: string } } & AnnPlugin) | undefined;
-      if (plugins?.title) {
-        plugins.title.text = `${convertedTrack.toFixed(decimals)} ${this.getUnitsLabel()} `;
-      }
+      this.valueText.set(convertedTrack.toFixed(decimals));
     }
 
     const lastAverage = point.data.lastAverage != null

@@ -1,3 +1,6 @@
+// Corner radius of the panel buttons, used by the other KIP buttons that should match them.
+$panel-button-radius: 0.6em;
+
 // Button shared by the panel controls (switch panel push button, multi-state switch
 // states): sizes in em so it scales with the panel's row font size.
 @mixin panel-button {
@@ -11,7 +14,7 @@
   margin: 0;
   padding: 0 0.6em;
   border: 0;
-  border-radius: 0.6em;
+  border-radius: $panel-button-radius;
   font: inherit;
   font-weight: 700;
   cursor: pointer;

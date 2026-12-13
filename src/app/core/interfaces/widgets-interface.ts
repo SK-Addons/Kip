@@ -184,6 +184,8 @@ export interface IWidgetSvcConfig {
   bgColor?: string;
   /** Don't apply any display color */
   noColor?: boolean;
+  /** Static Label: wrap the text onto several lines, between words, inside the tile. Off: one line. */
+  wordWrap?: boolean;
   /** Don't apply any background color */
   noBgColor?: boolean;
 

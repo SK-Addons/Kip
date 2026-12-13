@@ -1,13 +1,35 @@
+@use '../shared/title-area' as *;
+
+// KIP layout: title band at the top (widget-title), the text centred in the space below, as
+// large as it fits. Short texts stay on one line; long ones wrap onto up to three lines.
 :host {
   display: block;
   width: 100%;
   height: 100%;
+  position: relative;
   overflow: hidden;
 }
 
-.text-canvas {
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 1px;
+// Space under the title band.
+.area {
+  @include area-under-title;
+}
+
+.value {
+  max-width: 100%;
+  font-weight: bold;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+
+  // Wrapped text: up to three lines, cut with an ellipsis.
+  &.multi {
+    white-space: normal;
+    overflow-wrap: break-word;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+  }
 }

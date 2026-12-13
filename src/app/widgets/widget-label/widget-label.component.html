@@ -1,1 +1,9 @@
-<canvas class="label-canvas" #canvasMainRef></canvas>
+<div class="label" [style.background-color]="showBackground() ? bgColor() : null">
+  <div class="area" kipResizeObserver (kipResize)="areaSize.set({ width: $event.width, height: $event.height })">
+    <span class="text" [style.color]="fgColor()" [style.font-size.px]="layout().size">
+      @for (line of layout().lines; track $index) {
+        <span class="line">{{ line }}</span>
+      }
+    </span>
+  </div>
+</div>

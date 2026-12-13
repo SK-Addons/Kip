@@ -31,11 +31,11 @@ describe('ZoneStateRowComponent', () => {
     expect(el('.row')?.classList.contains('state-warn')).toBe(true);
   });
 
-  it('blinks slowly for alarm and quickly for emergency', () => {
+  it('marks the row with its state, which the shared state-bar styles blink (alarm, emergency)', () => {
     make('alarm');
-    expect(el('.row')?.classList.contains('blink-slow')).toBe(true);
+    expect(el('.row')?.classList.contains('state-alarm')).toBe(true);
     make('emergency');
-    expect(el('.row')?.classList.contains('blink-fast')).toBe(true);
+    expect(el('.row')?.classList.contains('state-emergency')).toBe(true);
   });
 
   it('shows a placeholder before any notification arrives', () => {

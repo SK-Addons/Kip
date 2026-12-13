@@ -5,6 +5,7 @@ import { Injectable } from '@angular/core';
 })
 export class CanvasService {
   public readonly DEFAULT_FONT = 'Roboto';
+  /** Margin of canvas titles and text; the same as the --kip-widget-card-padding token (styles.scss). */
   public readonly EDGE_BUFFER = 10;
   /** Enable verbose canvas diagnostics (dev only) */
   public debug = false;

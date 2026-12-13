@@ -1,3 +1,4 @@
+import { SlicePipe } from '@angular/common';
 import { Component, inject, Signal } from '@angular/core';
 import { NotificationsService } from '../../services/notifications.service';
 import { Methods, States } from '../../interfaces/signalk-interfaces';
@@ -15,7 +16,7 @@ import { INotification } from '../../services/notifications.service';
   selector: 'menu-notifications',
   templateUrl: './menu-notifications.component.html',
   styleUrls: ['./menu-notifications.component.scss'],
-  imports: [MatButtonModule, MatBadgeModule, MatTooltipModule, MatIconModule],
+  imports: [MatButtonModule, MatBadgeModule, MatTooltipModule, MatIconModule, SlicePipe],
 })
 export class MenuNotificationsComponent {
   private readonly _notificationsService = inject(NotificationsService);

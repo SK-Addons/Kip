@@ -1,9 +1,9 @@
 :host {
   display: block;
   width: 100%;
-  height: calc(90% - 10px);
+  // Below the title (its band is the top 10% plus the 10 px padding), with the same 10 px gap.
+  height: calc(90% - 2 * var(--kip-widget-card-padding));
   position: absolute;
-  bottom: 0px;
-  border-radius: 12px;
-  overflow: hidden; // Optional: ensures content doesn't overflow rounded corners
+  left: 0;
+  bottom: 0;
 }

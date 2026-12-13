@@ -1,5 +1,5 @@
 import { Component, ElementRef, input, viewChild, signal, effect, untracked, OnDestroy, afterRenderEffect, computed, inject } from '@angular/core';
-import { SvgValueLayout } from '../../core/utils/widget-text.util';
+import { SvgValueLayout, widgetCardPadding } from '../../core/utils/widget-text.util';
 import { angleTurn, interpolateAngle, normalizeAngle, stopTween, tweenTo, tweenValue } from '../../core/utils/widget-tween.util';
 import { ringArc, rotate } from '../shared/dial-geometry';
 import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../shared/corner-readout';
@@ -84,8 +84,8 @@ export class SvgWindsteerComponent implements OnDestroy {
   protected readonly trueWindMidHistoric = input<number | undefined>(undefined);
   protected readonly trueWindMaxHistoric = input<number | undefined>(undefined);
 
-  /** Gap between the corner readouts and the tile edge, the dial and each other. */
-  protected readonly cornerPad = computed(() => Math.round(Math.min(this.tileSize().width, this.tileSize().height) * 0.026));
+  /** Gap between the corner readouts and the tile edge, the dial and each other: the standard tile padding. */
+  protected readonly cornerPad = signal(widgetCardPadding());
 
   // Corner values with every digit as 8: the sizing below reads these, so it only reruns when a
   // value's digit pattern changes, not on every value.

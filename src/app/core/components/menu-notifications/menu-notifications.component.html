@@ -9,6 +9,7 @@
       @if (menuItem.value?.message) {
         <div class="notif-text">{{ menuItem.value?.message }}</div>
       }
+      <div class="notif-path">{{ menuItem.path | slice : 14 }}</div>
       <div class="notif-keys">
         <button mat-flat-button class="notif-key" title="Silence" aria-label="Silence"
           [disabled]="!menuItem.value?.method?.includes('sound')"

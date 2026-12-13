@@ -12,8 +12,8 @@
 }
 
 .autopilot-grid-container {
-  --pad: min(4cqmin, 14px);
-  --gap: min(2.5cqmin, 10px);
+  --pad: var(--kip-widget-card-padding);
+  --gap: var(--kip-widget-card-gap);
   box-sizing: border-box;
   width: 100%;
   height: 100%;

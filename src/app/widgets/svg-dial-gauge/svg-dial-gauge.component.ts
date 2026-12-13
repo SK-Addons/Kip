@@ -72,6 +72,8 @@ export class SvgDialGaugeComponent implements OnDestroy {
   /** Ring around the face (dim shade of the widget colour, like the compass). */
   public readonly scaleColor = input<string>('var(--kip-contrast-dim-color)');
   public readonly valueColor = input<string>('var(--kip-contrast-color)');
+  /** Unit after the value: one tone lower than the value. */
+  public readonly unitColor = input<string>('var(--kip-contrast-dim-color)');
   public readonly mode = input<DialGaugeMode>('measuring');
   /**
    * Measuring only: 'right' runs the scale from max on the left to min on the right;

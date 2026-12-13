@@ -1,4 +1,5 @@
 @use '../../../../styles-common/state-bar' as *;
+@use '../../../widgets/shared/panel-button' as *;
 
 // Notifications menu: one card per notification on the widget card colour, with a severity
 // bar in the zone colour on its left edge. Spacing and the bar width follow the actions menu tiles.
@@ -11,10 +12,12 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  // Same spacing as the Zones State Panel rows, and around the cards so they keep clear of the
+  // panel's edges (half on the left, where the panel opens from the screen edge).
+  gap: var(--kip-widget-card-gap);
   width: 230px;
   height: calc(100% - 48px);
-  padding: 3px 1px;
+  padding: var(--kip-widget-card-gap) var(--kip-widget-card-gap) var(--kip-widget-card-gap) calc(var(--kip-widget-card-gap) / 2);
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
@@ -22,13 +25,16 @@
 
 .notif-card {
   @include state-bar;
+  // Alarm and emergency blink the bar, the icon and the state name.
+  @include state-bar-blink('.notif-head');
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px 10px calc(#{$state-bar-width} + 12px);
   border-radius: var(--mat-sys-corner-small);
-  background: var(--kip-widget-card-background-color);
+  // Same as the Zones State Panel rows.
+  background: var(--mat-sys-background);
 }
 
 .notif-head {
@@ -36,9 +42,10 @@
   align-items: center;
   gap: 6px;
 
-  // Only the icon takes the zone colour; the state text keeps the default text colour.
+  // Icon and state name in the zone colour.
+  color: var(--state-color);
+
   mat-icon {
-    color: var(--state-color);
     width: 20px;
     height: 20px;
     font-size: 20px;
@@ -49,6 +56,14 @@
   font: var(--mat-sys-label-large);
   letter-spacing: var(--mat-sys-label-large-tracking);
   text-transform: uppercase;
+}
+
+// Notification path (without the 'notifications.' prefix), one tone lower than the message.
+.notif-path {
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+  color: var(--kip-contrast-dim-color);
+  overflow-wrap: anywhere;
 }
 
 .notif-text {
@@ -66,6 +81,8 @@
 .notif-key {
   flex: 1 1 0;
   min-width: 0;
+  // Same shape as the widgets' panel buttons.
+  border-radius: $panel-button-radius;
 
   // Icon-only button: drop Material's leading-icon offset so the icon is centred.
   .mat-icon {

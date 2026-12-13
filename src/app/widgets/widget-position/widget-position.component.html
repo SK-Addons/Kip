@@ -1,1 +1,7 @@
-<canvas class="position-canvas" #canvasMainRef></canvas>
+<widget-title [text]="displayName()" [color]="labelColor()" />
+<div class="area" [style.--value-em]="valueEm()">
+  <div class="value" [style.color]="valueColor()">
+    <span>{{ latPos() || '--' }}</span>
+    <span>{{ longPos() || '--' }}</span>
+  </div>
+</div>

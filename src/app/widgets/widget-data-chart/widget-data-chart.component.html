@@ -1,5 +1,20 @@
 @if (hasPath()) {
-  <canvas #widgetDataChart style="z-index: inherit;"></canvas>
+  <div class="tile" [style.--reading-em]="readingEm()">
+    <div class="head">
+      @if (showLabel()) {
+        <span class="label" [style.color]="labelColor()">{{ displayName() }}</span>
+      }
+      <span class="reading">
+        <span class="value" [style.color]="valueColor()">{{ valueText() }}</span>
+        @if (unitText()) {
+          <span class="unit" [class.degree]="unitText() === '°'" [style.color]="unitText() === '°' ? valueColor() : labelColor()">{{ unitText() }}</span>
+        }
+      </span>
+    </div>
+    <div class="chart">
+      <canvas #widgetDataChart></canvas>
+    </div>
+  </div>
 } @else {
   <div class="empty-state">
     <p>Ready to configure</p>

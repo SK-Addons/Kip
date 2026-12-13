@@ -200,14 +200,14 @@ svg {
   font-weight: 500;
 }
 
-// Degree sign after the tack value: full size, in the units' grey.
-.c-deg {
-  color: var(--kip-contrast-dim-color);
-}
-
 // Labels and units stay in the shared grey; values are white except the tack value (and speed, by polar ratio).
 .tack .c-value {
   color: var(--kip-yellow-color);
+}
+
+// Units and symbols are one tone lower than their value: the tack degree sign in dim yellow.
+.tack .c-deg {
+  color: var(--kip-yellow-dim-color);
 }
 
 // Drift arrow outline: drawn under the fill (paint-order), so about 3 units show around the whole arrow.

@@ -1,10 +1,11 @@
 import { Component, ElementRef, input, viewChild, signal, effect, computed, untracked, OnDestroy, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { interpolateRgb } from 'd3-interpolate';
-import { textWidthEm } from '../../core/utils/widget-text.util';
+import { textWidthEm, widgetCardPadding } from '../../core/utils/widget-text.util';
 import { angleTurn, interpolateAngle, interpolateValue, normalizeAngle, stopTween, tweenTo, tweenValue } from '../../core/utils/widget-tween.util';
 import { ringArc, rotate } from '../shared/dial-geometry';
 import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../shared/corner-readout';
+import { dimColor } from '../../core/utils/themeColors.utils';
 
 /** Wind sector edges and middle, in degrees. */
 interface ISectorAngles { min: number; mid: number; max: number; }
@@ -146,6 +147,8 @@ export class SvgRacesteerComponent implements OnDestroy {
   });
   /** Boat speed readout colour: the polar ratio's, as the speed line's. */
   protected readonly polarColor = computed(() => this.ratioColor(this.polarSpeedRatio()));
+  /** Speed unit: one tone lower than the speed, following its colour. */
+  protected readonly polarUnitColor = computed(() => dimColor(this.polarColor(), null));
   protected readonly waypointActive = computed(() => this.waypointEnabled() && Number.isFinite(this.waypointBearing()));
 
   // Laylines, wind sectors and the speed line: written to the DOM by the tweens (widget-tween),
@@ -159,6 +162,8 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly sectorsVisible = signal(false);
   private speedRatioShown: number | null = null;
 
+  /** Standard tile padding (--kip-widget-card-padding). */
+  private readonly cardPad = widgetCardPadding();
   private readonly RADIUS = 540;
   private readonly ANIMATION_DURATION = 1000;
 
@@ -193,12 +198,12 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly cornerSize = computed(() => this.sizing().corner);
 
   /**
-   * Tile layout for a heading size: padding (2.6% of the shorter side, as Wind Steer), and the band
+   * Tile layout for a heading size: the standard tile padding, and the band
    * above the dial that keeps room for the heading, so the dial never covers it. The heading sits
    * just above the top of the dial, wherever the dial is.
    */
   private layoutFor(width: number, height: number, size: number): ILayout {
-    const pad = Math.round(Math.min(width, height) * 0.026);
+    const pad = this.cardPad;
     const headingSize = Math.round(size);
     const band = Math.round(pad / 2 + headingSize * 0.9);
     const dialHeight = height - band;

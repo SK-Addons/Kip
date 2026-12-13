@@ -19,6 +19,8 @@ export class KipResizeObserverDirective implements OnDestroy {
   private ro: ResizeObserver | null = null;
 
   constructor() {
+    // Not available everywhere (e.g. unit test DOMs): no size events then.
+    if (typeof ResizeObserver === 'undefined') return;
     this.ro = new ResizeObserver((entries) => {
       const entry = entries[entries.length - 1];
       const { width, height } = entry.contentRect;

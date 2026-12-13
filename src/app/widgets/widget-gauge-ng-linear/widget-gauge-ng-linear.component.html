@@ -12,6 +12,7 @@
     [highlights]="highlights()"
     [zoneWidth]="normalizedConfig().gauge?.highlightsWidth ?? 5"
     [color]="barColor()"
+    [unitColor]="unitColor()"
     [orientation]="normalizedConfig().gauge?.subType === 'horizontal' ? 'horizontal' : 'vertical'"
     [showTicks]="normalizedConfig().gauge?.enableTicks ?? true"
     [showNeedle]="normalizedConfig().gauge?.enableNeedle ?? false"

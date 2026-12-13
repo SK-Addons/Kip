@@ -42,6 +42,8 @@ export class BarGaugeComponent implements OnDestroy {
   public readonly zoneWidth = input<number>(5);
   /** Fill, marker and value colour. */
   public readonly color = input<string>('var(--kip-contrast-color)');
+  /** Unit after the value: one tone lower than the value. */
+  public readonly unitColor = input<string>('var(--kip-contrast-dim-color)');
   public readonly orientation = input<BarGaugeOrientation>('horizontal');
   public readonly showTicks = input<boolean>(false);
   /** Marker mode: draw a pointer at the value instead of filling the bar. */

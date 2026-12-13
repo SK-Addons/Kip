@@ -6,7 +6,7 @@ import { WidgetStreamsDirective } from '../../core/directives/widget-streams.dir
 import { IPathUpdate } from '../../core/services/data.service';
 import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
 import { ITheme } from '../../core/services/app-service';
-import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { dimColor, getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { UnitsService } from '../../core/services/units.service';
 import { textWidthEm } from '../../core/utils/widget-text.util';
@@ -91,6 +91,8 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
     const state = this.pathDataState();
     return resolveZoneAwareColor(state === States.Nominal ? null : state, this.baseColor(), this.theme(), !!this.normalizedConfig().ignoreZones);
   });
+  /** Unit and min / max: one tone lower than the value, following its colour (zones included). */
+  protected readonly unitColor = computed(() => dimColor(this.valueColor(), this.theme()));
 
   protected readonly unit = computed(() => NO_UNIT_LABEL.includes(this.unitKey()) ? '' : this.unitsService.getSymbol(this.unitKey()));
 
