@@ -1,24 +1,20 @@
-import { AfterViewInit, Component, DestroyRef, ElementRef, OnDestroy, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { select, type Selection } from 'd3-selection';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
+import { mostSevereState } from '../../core/utils/zone-state.util';
 import { UnitsService } from '../../core/services/units.service';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { NgTemplateOutlet } from '@angular/common';
+import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
-import type { ElectricalCardDisplayMode } from '../../core/contracts/electrical-topology-card.contract';
 import type { ElectricalTrackedDevice, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../core/services/app-service';
-import type { ChargerDisplayModel, ChargerSnapshot } from './widget-charger.types';
-import { ELECTRICAL_DIRECT_CARD_COMPACT_LAYOUT, ELECTRICAL_DIRECT_CARD_FULL_LAYOUT, ELECTRICAL_DIRECT_CARD_GAP, ELECTRICAL_DIRECT_CARD_HEIGHT, ELECTRICAL_DIRECT_CARD_VIEWBOX_WIDTH, ELECTRICAL_DIRECT_COMPACT_CARD_HEIGHT } from '../shared/electrical-card-layout.constants';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
-
-interface ChargerRenderSnapshot {
-  chargers: ChargerSnapshot[];
-  displayModels: Record<string, ChargerDisplayModel>;
-  widgetColors: ReturnType<typeof getColors>;
-}
+import type { ChargerSnapshot } from './widget-charger.types';
+import { CHARGE_STAGES, chargeStageLabel, chargeStageStep } from '../shared/charge-stage';
+import { controlColors } from '../shared/control-colors';
+import { formatTemperature, unitColor } from '../shared/electrical-format';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -28,9 +24,9 @@ function escapeRegex(value: string): string {
   selector: 'widget-charger',
   templateUrl: './widget-charger.component.html',
   styleUrl: './widget-charger.component.scss',
-  imports: [WidgetTitleComponent],
+  imports: [NgTemplateOutlet, WidgetTitleComponent],
 })
-export class WidgetChargerComponent implements AfterViewInit, OnDestroy {
+export class WidgetChargerComponent implements OnDestroy {
   private static readonly CHARGER_DESCRIPTOR = getElectricalWidgetFamilyDescriptor('widget-charger');
   private static readonly SELF_ROOT_PATH = (() => {
     const root = WidgetChargerComponent.CHARGER_DESCRIPTOR?.selfRootPath;
@@ -39,18 +35,12 @@ export class WidgetChargerComponent implements AfterViewInit, OnDestroy {
   })();
   private static readonly ROOT_PATTERN = `${WidgetChargerComponent.SELF_ROOT_PATH}.*`;
   private static readonly PATH_REGEX = new RegExp(`^${escapeRegex(WidgetChargerComponent.SELF_ROOT_PATH)}\\.([^.]+)\\.(.+)$`);
-  private static readonly VIEWBOX_WIDTH = ELECTRICAL_DIRECT_CARD_VIEWBOX_WIDTH;
-  private static readonly CARD_HEIGHT = ELECTRICAL_DIRECT_CARD_HEIGHT;
-  private static readonly COMPACT_CARD_HEIGHT = ELECTRICAL_DIRECT_COMPACT_CARD_HEIGHT;
-  private static readonly CARD_GAP = ELECTRICAL_DIRECT_CARD_GAP;
   private static readonly PATH_BATCH_WINDOW_MS = 500;
-  private static readonly CHARGER_DISPLAY_BASE_WIDTH = 145;
-  private static readonly CHARGER_DISPLAY_BASE_HEIGHT = 37;
-  private static readonly CHARGER_DISPLAY_HORIZONTAL_MARGIN = 40;
 
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
     color: 'contrast',
     ignoreZones: false,
+    chargerLayout: 'rows',
     charger: {
       trackedDevices: [],
       optionsById: {}
@@ -60,22 +50,15 @@ export class WidgetChargerComponent implements AfterViewInit, OnDestroy {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-  public renderMode = input<ElectricalCardDisplayMode | null>(null);
 
   private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly data = inject(DataService);
   private readonly units = inject(UnitsService);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly svgRef = viewChild.required<ElementRef<SVGSVGElement>>('chargerSvg');
-  private svg?: Selection<SVGSVGElement, unknown, null, undefined>;
-  private layer?: Selection<SVGGElement, unknown, null, undefined>;
-
   private readonly pendingPathUpdates = new Map<string, { id: string; key: string; source: string | null; value: unknown; state: TState | null }>();
   private pathBatchTimerId: number | null = null;
   private initialPathPaintDone = false;
-  private renderFrameId: number | null = null;
-  private pendingRenderSnapshot: ChargerRenderSnapshot | null = null;
 
   protected readonly discoveredChargerIds = signal<string[]>([]);
   protected readonly trackedDevices = signal<ElectricalTrackedDevice[]>([]);
@@ -118,9 +101,50 @@ export class WidgetChargerComponent implements AfterViewInit, OnDestroy {
   });
 
   protected readonly hasChargers = computed(() => this.visibleChargers().length > 0);
-  protected readonly isCompactCardMode = computed(() => this.renderMode() === 'compact');
+
+  protected readonly layout = computed(() => this.runtime.options()?.chargerLayout === 'cards' ? 'cards' : 'rows');
+  /** Labels of the stage strip. Read when rendering: in the unit-test bundle the shared constant is still unset when the component is created. */
+  protected get stageNames(): typeof CHARGE_STAGES {
+    return CHARGE_STAGES;
+  }
+
+  protected readonly modernItems = computed<ModernChargerItem[]>(() => {
+    const theme = this.theme();
+    const ignoreZones = this.ignoreZones();
+    const titles = this.titles();
+    const colors = this.colors();
+    const widgetColor = colors.color;
+    return this.visibleChargers().map(c => {
+      const key = c.deviceKey ?? c.id;
+      const stageText = this.resolveStageText(c);
+      const stageIndex = chargeStageStep(stageText);
+      // A fault LED (overload, low battery, temperature) shows the stage chip in the alarm colour.
+      const fault = !!(c.ledsOverload || c.ledsLowBattery || c.ledsTemperature);
+      const voltage = c.outputVoltage ?? c.voltage;
+      // Readings take their zone colour while in a zone, as in KIP; stages use the widget colour
+      // (dim when off / inverting).
+      const voltageColor = resolveZoneAwareColor(c.outputVoltage != null ? c.outputVoltageState : c.voltageState, widgetColor, theme, ignoreZones);
+      const currentColor = resolveZoneAwareColor(c.currentState, widgetColor, theme, ignoreZones);
+      return {
+        key,
+        name: titles[key] ?? c.name ?? c.id,
+        stageText,
+        stageIndex,
+        stageColor: fault ? resolveZoneAwareColor(States.Alarm, widgetColor, theme, false) : stageIndex >= 0 ? widgetColor : 'var(--kip-contrast-dim-color)',
+        voltageColor,
+        voltageUnitColor: unitColor(voltageColor, colors, theme),
+        currentColor,
+        extraColor: resolveZoneAwareColor(mostSevereState([c.powerState, c.temperatureState]), 'var(--kip-contrast-dim-color)', theme, ignoreZones),
+        voltageText: voltage == null ? '--' : voltage.toFixed(1),
+        currentText: c.current == null ? '-- A' : `${c.current.toFixed(1)} A`,
+        extraText: [c.power != null ? `${c.power.toFixed(0)} W` : '', formatTemperature(this.units, c.temperature, 0)]
+          .filter(Boolean).join(' · '),
+      };
+    });
+  });
   protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'contrast');
   protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
+  /** Widget title: the charger's name when there is one charger, else 'Chargers'. */
   protected readonly displayLabel = computed(() => {
     const chargers = this.visibleChargers();
     if (chargers.length !== 1) {
@@ -129,46 +153,28 @@ export class WidgetChargerComponent implements AfterViewInit, OnDestroy {
 
     return this.resolveTitleText(chargers[0]);
   });
-  protected readonly labelColor = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.colorRole(), theme).dim : 'var(--kip-contrast-dim-color)';
-  });
+  /** Widget colour (readings, stages) and its dim tone (title), from the KIP palette. */
+  protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
+  protected readonly labelColor = computed(() => this.colors().dim);
 
-  protected readonly widgetColors = computed(() => {
-    const theme = this.theme();
-    if (!theme) return null;
-    return getColors(this.colorRole(), theme);
-  });
+  /** What the titles depend on, so they rebuild only when a name, id or source changes, not on every reading. */
+  private readonly titleSources = computed(
+    () => this.visibleChargers().map(({ id, name, source, deviceKey }) => ({ id, name, source, deviceKey })),
+    { equal: (a, b) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.name === b[i].name && x.source === b[i].source && x.deviceKey === b[i].deviceKey) }
+  );
 
-  protected readonly displayModels = computed<Record<string, ChargerDisplayModel>>(() => {
-    const chargers = this.visibleChargers();
-
+  /** Display name per charger key; adds the source when two chargers share an id. */
+  protected readonly titles = computed<Record<string, string>>(() => {
+    const chargers = this.titleSources();
     const idCount = new Map<string, number>();
     chargers.forEach(charger => idCount.set(charger.id, (idCount.get(charger.id) ?? 0) + 1));
-    const duplicateIds = new Set<string>(
-      [...idCount.entries()].filter(([, count]) => count > 1).map(([id]) => id)
-    );
 
-    const models: Record<string, ChargerDisplayModel> = {};
+    const titles: Record<string, string> = {};
     for (const charger of chargers) {
-      const modelKey = charger.deviceKey ?? charger.id;
-      const showSource = !!charger.source && duplicateIds.has(charger.id);
-      const [voltageText, currentText, powerText, temperatureText] = this.buildMetricRows(charger);
-
-      models[modelKey] = {
-        id: charger.id,
-        source: charger.source ?? null,
-        deviceKey: charger.deviceKey,
-        titleText: this.resolveTitleText(charger, showSource),
-        modeText: this.isCompactCardMode() ? '' : this.resolveModeText(charger),
-        voltageText,
-        currentText,
-        powerText,
-        temperatureText
-      };
+      const showSource = !!charger.source && (idCount.get(charger.id) ?? 0) > 1;
+      titles[charger.deviceKey ?? charger.id] = this.resolveTitleText(charger, showSource);
     }
-
-    return models;
+    return titles;
   });
 
   constructor() {
@@ -179,14 +185,6 @@ export class WidgetChargerComponent implements AfterViewInit, OnDestroy {
       }
 
       untracked(() => this.applyConfig(cfg));
-    });
-
-    effect(() => {
-      const models = this.displayModels();
-      const chargers = this.visibleChargers();
-      const widgetColors = this.widgetColors();
-      if (!this.svg || !widgetColors) return;
-      this.requestRender({ chargers, displayModels: models, widgetColors });
     });
 
     const chargerTrees = [
@@ -219,34 +217,11 @@ export class WidgetChargerComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  ngAfterViewInit(): void {
-    this.initializeSvg();
-    this.requestRender();
-  }
-
   ngOnDestroy(): void {
     if (this.pathBatchTimerId !== null) {
       clearTimeout(this.pathBatchTimerId);
       this.pathBatchTimerId = null;
     }
-
-    if (this.renderFrameId !== null) {
-      cancelAnimationFrame(this.renderFrameId);
-      this.renderFrameId = null;
-    }
-
-    this.pendingRenderSnapshot = null;
-  }
-
-  private initializeSvg(): void {
-    this.svg = select(this.svgRef().nativeElement);
-    this.svg
-      .attr('viewBox', `0 0 ${WidgetChargerComponent.VIEWBOX_WIDTH} ${WidgetChargerComponent.CARD_HEIGHT}`)
-      .attr('preserveAspectRatio', 'xMidYMid meet')
-      .attr('role', 'img')
-      .attr('aria-label', 'Charger View');
-
-    this.layer = this.svg.append('g').attr('class', 'charger-layer');
   }
 
   private applyConfig(cfg: IWidgetSvcConfig): void {
@@ -439,7 +414,7 @@ export class WidgetChargerComponent implements AfterViewInit, OnDestroy {
           }
 
           if (next.rawPower == null) {
-            next.powerState = this.resolveMostSevereState(next.voltageState ?? null, next.currentState ?? null);
+            next.powerState = mostSevereState([next.voltageState, next.currentState]);
           }
 
           if (!changed) {
@@ -566,262 +541,7 @@ export class WidgetChargerComponent implements AfterViewInit, OnDestroy {
     return true;
   }
 
-  private requestRender(snapshot?: ChargerRenderSnapshot): void {
-    const widgetColors = this.widgetColors();
-    if (!this.svg || !widgetColors) {
-      return;
-    }
-
-    this.pendingRenderSnapshot = snapshot ?? {
-      chargers: this.visibleChargers(),
-      displayModels: this.displayModels(),
-      widgetColors
-    };
-    if (this.renderFrameId !== null) {
-      return;
-    }
-
-    this.renderFrameId = requestAnimationFrame(() => {
-      this.renderFrameId = null;
-      const nextSnapshot = this.pendingRenderSnapshot;
-      this.pendingRenderSnapshot = null;
-      if (!nextSnapshot) {
-        return;
-      }
-
-      this.render(nextSnapshot);
-    });
-  }
-
-  private render(snapshot: ChargerRenderSnapshot): void {
-    if (!this.layer || !this.svg) {
-      return;
-    }
-
-    const compact = this.isCompactCardMode();
-    const layout = compact ? ELECTRICAL_DIRECT_CARD_COMPACT_LAYOUT : ELECTRICAL_DIRECT_CARD_FULL_LAYOUT;
-    const cardHeight = compact ? WidgetChargerComponent.COMPACT_CARD_HEIGHT : WidgetChargerComponent.CARD_HEIGHT;
-    const targetDisplayWidth = WidgetChargerComponent.VIEWBOX_WIDTH - WidgetChargerComponent.CHARGER_DISPLAY_HORIZONTAL_MARGIN;
-    const displayScale = targetDisplayWidth / WidgetChargerComponent.CHARGER_DISPLAY_BASE_WIDTH;
-    const displayWidth = targetDisplayWidth;
-    const displayX = (WidgetChargerComponent.VIEWBOX_WIDTH - displayWidth) / 2;
-    const titleY = compact ? 8 : layout.titleY;
-    const displayY = compact ? 33 : 60;
-
-
-    const cards = snapshot.chargers.map((charger, index) => ({
-      key: charger.deviceKey ?? charger.id,
-      id: charger.id,
-      charger,
-      y: index * (cardHeight + WidgetChargerComponent.CARD_GAP)
-    }));
-    const contentHeight = cards.length
-      ? cards[cards.length - 1].y + cardHeight
-      : cardHeight;
-
-    this.svg.attr('viewBox', `0 0 ${WidgetChargerComponent.VIEWBOX_WIDTH} ${contentHeight}`);
-
-    const selection = this.layer
-      .selectAll<SVGGElement, { key: string; id: string; charger: ChargerSnapshot; y: number }>('g.charger-card')
-      .data(cards, item => item.key);
-
-    const enter = selection.enter().append('g').attr('class', 'charger-card');
-    const shapeGroupEnter = enter.append('g')
-      .attr('class', 'charger-display-group');
-    /* shapeGroupEnter.insert('rect', ':first-child')
-      .attr('class', 'charger-shape-background')
-      .attr('x', -6)
-      .attr('y', -1)
-      .attr('rx', 2)
-      .attr('ry', 2)
-      .attr('width', WidgetChargerComponent.CHARGER_DISPLAY_BASE_WIDTH + 10)
-      .attr('height', WidgetChargerComponent.CHARGER_DISPLAY_BASE_HEIGHT)
-      .attr('fill', 'var(--kip-contrast-dimmer-color)')
-      .attr('fill-opacity', 0.8)
-      .attr('stroke', 'var(--kip-contrast-dimmer-color)')
-      .attr('stroke-width', 0)
-      .lower(); */
-    shapeGroupEnter.append('path')
-      .attr('class', 'charger-shape-bulk')
-      .attr('d', 'm 39.280608,10.70371 1.604609,-3.7808024 c 0.06926,-0.1631805 0.314475,-0.553581 0.314475,-0.4368876 v 27.475177 c 0,0.116694 -0.142713,0.210638 -0.319983,0.210638 H 9.2681756 c -0.1772706,0 -0.3711555,-0.105758 -0.319983,-0.210638 l 1.2797184,-2.622833 c 1.150699,-2.358403 3.86281,-5.455024 6.286778,-6.406312 3.251217,-1.275942 7.834296,-2.821704 11.746419,-4.103315 4.312764,-1.412861 9.246151,-5.946636 11.0195,-10.125027 z')
-      .attr('transform', 'matrix(1.1068428,0,0,1.1601894,-8.804611,-6.1382561)')
-      .attr('fill', 'var(--mat-sys-background)')
-      .attr('stroke', snapshot.widgetColors.color)
-      .attr('stroke-width', 2)
-      .attr('stroke-linejoin', 'miter')
-      .attr('stroke-miterlimit', 0)
-      .attr('paint-order', 'markers stroke fill');
-    shapeGroupEnter.append('rect')
-      .attr('class', 'charger-shape-absorption')
-      .attr('width', 19.67485)
-      .attr('height', 32.383526)
-      .attr('x', 40.545158)
-      .attr('y', 1.1331999)
-      .attr('rx', 0.19520389)
-      .attr('ry', 0.24451913)
-      .attr('fill', 'var(--mat-sys-background)')
-      .attr('stroke', snapshot.widgetColors.color)
-      .attr('stroke-width', 2)
-      .attr('stroke-linecap', 'butt')
-      .attr('stroke-linejoin', 'miter')
-      .attr('stroke-miterlimit', 0)
-      .attr('paint-order', 'markers stroke fill');
-    shapeGroupEnter.append('path')
-      .attr('class', 'charger-shape-float')
-      .attr('d', 'm 66.03898,6.4101715 4.16646,3.2472635 c 1.876083,1.462185 5.139444,3.529899 7.448846,4.069504 5.055358,1.181215 11.386089,1.251612 11.38595,1.349059 l -0.02667,18.73082 c 0,0.127151 -0.103075,0.230227 -0.230226,0.230227 H 66.03898 c -0.127151,0 -0.230226,-0.103076 -0.230226,-0.230227 V 6.6403978 c 0,-0.1271504 0.103076,-0.2302261 0.230226,-0.2302263 z')
-      .attr('transform', 'matrix(1.1068428,0,0,1.1601894,-8.7228087,-6.1382561)')
-      .attr('fill', 'var(--mat-sys-background)')
-      .attr('stroke', snapshot.widgetColors.color)
-      .attr('stroke-width', 2)
-      .attr('stroke-linecap', 'butt')
-      .attr('stroke-linejoin', 'miter')
-      .attr('stroke-miterlimit', 0)
-      .attr('paint-order', 'markers stroke fill');
-    shapeGroupEnter.append('path')
-      .attr('class', 'charger-shape-storage')
-      .attr('d', 'm 93.39395,15.253553 c 2.347866,2.587905 8.59059,4.802212 13.94479,4.852641 11.92289,0.112298 30.60094,0.205911 30.60096,0.259031 l 0.006,13.361558 c 3e-5,0.07786 -0.19912,0.140548 -0.44645,0.140548 h -44.1053 c -0.247332,0 -0.446448,-0.06269 -0.446448,-0.140548 V 15.394101 c 0,-0.07786 0.280259,-0.323728 0.446448,-0.140548 z')
-      .attr('transform', 'matrix(1.1077284,0,0,1.1178939,-8.9068494,-4.6850995)')
-      .attr('fill', 'var(--mat-sys-background)')
-      .attr('stroke', snapshot.widgetColors.color)
-      .attr('stroke-width', 2)
-      .attr('stroke-linejoin', 'miter')
-      .attr('stroke-miterlimit', 0)
-      .attr('paint-order', 'markers stroke fill');
-    enter.append('text').attr('class', 'charger-title');
-    enter.append('text').attr('class', 'charger-mode');
-    const chargerVoltage = enter.append('text').attr('class', 'charger-voltage')
-    chargerVoltage.append('tspan').attr('class', 'voltage-metric-value');
-    chargerVoltage.append('tspan').attr('class', 'voltage-metric-unit');
-    const chargerCurrent = enter.append('text').attr('class', 'charger-current');
-    chargerCurrent.append('tspan').attr('class', 'current-metric-value');
-    chargerCurrent.append('tspan').attr('class', 'current-metric-unit');
-    const chargerPower = enter.append('text').attr('class', 'charger-power');
-    chargerPower.append('tspan').attr('class', 'power-metric-value');
-    chargerPower.append('tspan').attr('class', 'power-metric-unit');
-    const chargerTemperature = enter.append('text').attr('class', 'charger-temperature');
-    chargerTemperature.append('tspan').attr('class', 'temperature-metric-value');
-    chargerTemperature.append('tspan').attr('class', 'temperature-metric-unit');
-
-    const merged = enter.merge(selection as Selection<SVGGElement, { key: string; id: string; charger: ChargerSnapshot; y: number }, SVGGElement, unknown>);
-
-    merged.attr('transform', item => `translate(0, ${item.y})`);
-    merged.select('g.charger-display-group')
-      .attr('transform', `translate(${displayX}, ${displayY}) scale(${displayScale})`)
-      .each((item, _index, nodes) => {
-        const mode = this.resolveShapeMode(item.charger);
-        const isPowerSupply = this.isShapeMode(mode, 'power supply');
-        const fillOnColor = snapshot.widgetColors.dim;
-        const fillOffColor = 'var(--mat-sys-background)';
-
-        const strokeColor = this.isShapeMode(mode, 'sustain') || isPowerSupply
-          ? 'none'
-          : this.isShapeMode(mode, 'equalization')
-            ? 'var(--kip-zone-alert-color)'
-            : this.isShapeMode(mode, 'overload')
-              ? 'var(--kip-zone-alarm-color)'
-              : snapshot.widgetColors.color;
-
-        const shapeGroup = select(nodes[_index]);
-        shapeGroup.select('path.charger-shape-bulk')
-          .attr('fill', this.isShapeMode(mode, 'bulk') || this.isShapeMode(mode, 'boost') || isPowerSupply ? fillOnColor : fillOffColor)
-          .attr('stroke', strokeColor);
-        shapeGroup.select('rect.charger-shape-absorption')
-          .attr('fill', this.isShapeMode(mode, 'absorption') || isPowerSupply ? fillOnColor : fillOffColor)
-          .attr('stroke', strokeColor);
-        shapeGroup.select('path.charger-shape-float')
-          .attr('fill', this.isShapeMode(mode, 'float') || isPowerSupply ? fillOnColor : fillOffColor)
-          .attr('stroke', strokeColor);
-        shapeGroup.select('path.charger-shape-storage')
-          .attr('fill', this.isShapeMode(mode, 'storage') || isPowerSupply ? fillOnColor : fillOffColor)
-          .attr('stroke', strokeColor);
-      });
-
-    if (snapshot.chargers.length > 1) {
-      merged.select('text.charger-title')
-        .attr('x', layout.titleX)
-        .attr('y', titleY)
-        .attr('font-size', layout.titleFontSize)
-        .attr('fill', 'var(--kip-contrast-dim-color)')
-        .text(item => snapshot.displayModels[item.key]?.titleText ?? this.resolveTitleText(item.charger));
-    } else {
-      merged.select('text.charger-title').text('');
-    }
-
-    merged.select('text.charger-voltage')
-      .attr('x', 197)
-      .attr('y', 25)
-      .attr('text-anchor', 'end')
-      .attr('font-size', layout.primaryFontSize)
-      .attr('font-weight', layout.primaryFontWeight)
-      .attr('fill', 'var(--kip-contrast-color)');
-
-    merged.select('tspan.voltage-metric-value')
-      .text(item => snapshot.displayModels[item.key]?.voltageText ?? '');
-
-    merged.select('tspan.voltage-metric-unit')
-      .attr('dx', 1)
-      .attr('font-size', 22)
-      .attr('font-weight', 500)
-      .attr('fill', 'var(--kip-contrast-color)')
-      .text('V');
-
-    merged.select('text.charger-current')
-      .attr('x', 197)
-      .attr('y', 48)
-      .attr('text-anchor', 'end')
-      .attr('font-size', layout.lineOneFontSize)
-      .attr('fill', 'var(--kip-contrast-color)');
-
-    merged.select('tspan.current-metric-value')
-      .text(item => snapshot.displayModels[item.key]?.currentText ?? '');
-
-    merged.select('tspan.current-metric-unit')
-      .attr('dx', 1)
-      .attr('font-size', 12)
-      .attr('fill', 'var(--kip-contrast-color)')
-      .text('A');
-
-    merged.select('text.charger-power')
-      .attr('x', 5)
-      .attr('y', 22)
-      .attr('fill', 'var(--kip-contrast-dim-color)')
-      .attr('font-size', 10);
-
-    merged.select('tspan.power-metric-value')
-      .text(item => snapshot.displayModels[item.key]?.powerText ?? '');
-
-    merged.select('tspan.power-metric-unit')
-      .attr('dx', 1)
-      .attr('font-size', 6)
-      .attr('fill', 'var(--kip-contrast-dim-color)')
-      .text('W');
-
-    merged.select('text.charger-temperature')
-      .attr('x', 5)
-      .attr('y', 34)
-      .attr('fill', 'var(--kip-contrast-dim-color)')
-      .attr('font-size', 10);
-
-    merged.select('tspan.temperature-metric-value')
-      .text(item => snapshot.displayModels[item.key]?.temperatureText ?? '');
-
-    merged.select('tspan.temperature-metric-unit')
-      .attr('dx', 1)
-      .attr('font-size', 6)
-      .attr('fill', 'var(--kip-contrast-dim-color)')
-      .text(`${this.units.getDefaults().Temperature === 'celsius' ? '°C' : '°F'}`);
-
-    merged.select('text.charger-mode')
-      .attr('x', 5)
-      .attr('y', 46)
-      .attr('font-size', 10)
-      .attr('fill', 'var(--kip-contrast-dim-color)')
-      .text(item => snapshot.displayModels[item.key]?.modeText ?? '');
-
-    selection.exit().remove();
-  }
-
-  private resolveTitleText(charger: ChargerSnapshot, includeSource = false): string {
+  private resolveTitleText(charger: Pick<ChargerSnapshot, 'id' | 'name' | 'source'>, includeSource = false): string {
     const baseTitle = charger.name || `Charger ${charger.id}`;
     if (!includeSource || !charger.source) {
       return baseTitle;
@@ -830,82 +550,10 @@ export class WidgetChargerComponent implements AfterViewInit, OnDestroy {
     return `${baseTitle} [${charger.source}]`;
   }
 
-  private resolveModeText(charger: ChargerSnapshot): string {
-    if (charger.chargingMode) {
-      return `Mode: ${charger.chargingMode.charAt(0).toUpperCase() + charger.chargingMode.slice(1)}`;
-    }
-
-    if (charger.mode) {
-      return `Mode: ${charger.mode}`;
-    }
-
-    const ledModes: { active: boolean | null | undefined; label: string }[] = [
-      { active: charger.ledsAbsorption, label: 'Absorption' },
-      { active: charger.ledsBulk, label: 'Bulk' },
-      { active: charger.ledsFloat, label: 'Float' },
-      { active: charger.ledsInverter, label: 'Inverter' },
-      { active: charger.ledsLowBattery, label: 'Low Battery' },
-      { active: charger.ledsMains, label: 'Mains' },
-      { active: charger.ledsOverload, label: 'Overload' },
-      { active: charger.ledsTemperature, label: 'Temperature' }
-    ];
-
-    const activeLabels = ledModes
-      .filter(item => item.active === true)
-      .map(item => item.label);
-
-    if (activeLabels.length) {
-      return `Mode: ${activeLabels.join(' / ')}`;
-    }
-
-    return 'Mode --';
-  }
-
-  private resolveShapeMode(charger: ChargerSnapshot): string {
-    const mode = charger.chargingMode ?? charger.mode ?? '';
-    return mode.trim().toLowerCase();
-  }
-
-  private isShapeMode(mode: string, expected: string): boolean {
-    if (!mode || !expected) {
-      return false;
-    }
-
-    return mode === expected || mode.includes(expected);
-  }
-
-  private buildMetricRows(charger: ChargerSnapshot): [string, string, string, string] {
-    if (this.renderMode() === 'full' || this.renderMode() === null) {
-      return [
-        `${this.formatValue(charger.voltage, 1)}`,
-        `${this.formatValue(charger.current, 1)}`,
-        `Power: ${this.formatValue(charger.power, 0)}`,
-        `Temp: ${this.formatTemperature(charger.temperature)}`
-      ];
-    } else {
-      return [
-        `${this.formatValue(charger.voltage, 1)}`,
-        `${this.formatValue(charger.current, 1)}`,
-        `P: ${this.formatValue(charger.power, 0)}`,
-        `T: ${this.formatTemperature(charger.temperature)}`
-      ];
-    }
-  }
-
-  private formatValue(value: number | null | undefined, decimal: number): string {
-    if (value == null || Number.isNaN(value)) {
-      return '-';
-    }
-
-    return `${value.toFixed(decimal)}`;
-  }
-
-  private formatTemperature(value: number | null | undefined): string {
-    if (value == null || Number.isNaN(value)) {
-      return '-';
-    }
-
-    return `${value.toFixed(0)}`;
+  /** Stage / mode for the modern layouts: charging mode, else mode, else every lit LED, as KIP showed them. */
+  private resolveStageText(charger: ChargerSnapshot): string {
+    return chargeStageLabel(charger.chargingMode ?? charger.mode)
+      || LED_LABELS.filter(([led]) => charger[led] === true).map(([, label]) => label).join(' / ');
   }
 
   private toStringValue(value: unknown): string | null {
@@ -931,14 +579,6 @@ export class WidgetChargerComponent implements AfterViewInit, OnDestroy {
     return null;
   }
 
-  private resolveMostSevereState(...states: (TState | null | undefined)[]): TState | null {
-    if (states.some(state => state === States.Alert)) return States.Alert;
-    if (states.some(state => state === States.Alarm)) return States.Alarm;
-    if (states.some(state => state === States.Warn)) return States.Warn;
-    if (states.some(state => state === States.Normal)) return States.Normal;
-    return null;
-  }
-
   private toNumber(value: unknown, unitHint: string): number | null {
     if (value == null || typeof value === 'boolean') {
       return null;
@@ -952,4 +592,29 @@ export class WidgetChargerComponent implements AfterViewInit, OnDestroy {
     const converted = this.units.convertToUnit(unitHint, rawNumber);
     return Number.isFinite(converted) ? converted : rawNumber;
   }
+}
+
+/** Charger LEDs and their labels, in the order KIP listed the lit ones. */
+const LED_LABELS: readonly [keyof ChargerSnapshot, string][] = [
+  ['ledsAbsorption', 'Absorption'], ['ledsBulk', 'Bulk'], ['ledsFloat', 'Float'],
+  ['ledsInverter', 'Inverter'], ['ledsLowBattery', 'Low Battery'], ['ledsMains', 'Mains'],
+  ['ledsOverload', 'Overload'], ['ledsTemperature', 'Temperature'],
+];
+
+/** View model for the rows / cards layouts. */
+interface ModernChargerItem {
+  key: string;
+  name: string;
+  stageText: string;
+  /** Step on the strip (see chargeStageStep): 0-2, 3 for stages after float, -1 for off / inverting / ... */
+  stageIndex: number;
+  stageColor: string;
+  /** Zone-aware colours of the readings (and the dim tone for the voltage unit). */
+  voltageColor: string;
+  voltageUnitColor: string;
+  currentColor: string;
+  extraColor: string;
+  voltageText: string;
+  currentText: string;
+  extraText: string;
 }

@@ -32,7 +32,8 @@ describe('WidgetSolarChargerComponent', () => {
 
   const unitsMock = {
     convertToUnit: (_unit: string, value: unknown) => value,
-    getDefaults: () => ({ Temperature: 'celsius' })
+    getDefaults: () => ({ Temperature: 'celsius' }),
+    getSymbol: (measure: string) => (measure === 'celsius' ? '°C' : measure)
   };
 
   const themeMock = {
@@ -91,6 +92,13 @@ describe('WidgetSolarChargerComponent', () => {
     fixture.componentRef.setInput('theme', themeMock);
   });
 
+  interface Item {
+    name: string; stateText: string; stateColor: string; powerColor: string; panelSubColor: string; batteryMainColor: string; powerText: string; ratedText: string;
+    panelMain: string; panelSub: string; batteryMain: string; batterySub: string; loadText: string;
+  }
+  const itemFor = (key: string): Item | undefined =>
+    (component as unknown as { modernItems: () => (Item & { key: string })[] }).modernItems().find(i => i.key === key);
+
   it('flushes all initial cached paths once, then batches live updates', async () => {
     vi.useFakeTimers();
     try {
@@ -145,12 +153,8 @@ describe('WidgetSolarChargerComponent', () => {
     expect(visible.find(item => item.deviceKey === 'sc1||sourceA')).toBeDefined();
     expect(visible.find(item => item.deviceKey === 'sc1||sourceB')).toBeDefined();
 
-    const models = (component as unknown as {
-      displayModels: () => Record<string, { source?: string | null; deviceKey?: string }>;
-    }).displayModels();
-
-    expect(models['sc1||sourceA']?.deviceKey).toBe('sc1||sourceA');
-    expect(models['sc1||sourceB']?.deviceKey).toBe('sc1||sourceB');
+    expect(itemFor('sc1||sourceA')).toBeDefined();
+    expect(itemFor('sc1||sourceB')).toBeDefined();
   });
 
   it('falls back to showing all discovered chargers when trackedDevices is cleared after being set', () => {
@@ -193,7 +197,7 @@ describe('WidgetSolarChargerComponent', () => {
     expect(ignoreZones).toBe(false);
   });
 
-  it('keeps zero numeric values visible and uses explicit relay visibility state', () => {
+  it('keeps zero numeric values visible, including the load line', () => {
     dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
       initial: [
         makeUpdate('self.electrical.solar.sc1.controllerMode', 'bulk'),
@@ -217,25 +221,17 @@ describe('WidgetSolarChargerComponent', () => {
 
     fixture.detectChanges();
 
-    const model = (component as unknown as {
-      displayModels: () => Record<string, {
-        gaugeSectionText: string;
-        chargerSectionMetadata: string;
-        relaySectionVisible: boolean;
-        relaySectionText: string;
-      }>;
-    }).displayModels().sc1;
-
-    expect(model.gaugeSectionText).toContain('0.0V');
-    expect(model.gaugeSectionText).toContain('0.0');
-    expect(model.gaugeSectionText).toContain('0.0 °C');
-    expect(model.chargerSectionMetadata).toContain('0.0V');
-    expect(model.chargerSectionMetadata).toContain('0.0 °C');
-    expect(model.relaySectionVisible).toBe(false);
-    expect(model.relaySectionText).toBe('');
+    expect(itemFor('sc1')).toMatchObject({
+      stateText: 'Bulk',
+      panelMain: '0.0 V',
+      panelSub: '0.0 A · 0 W',
+      batteryMain: '0.0 A',
+      batterySub: '0.0 V · 0.0 °C',
+      loadText: 'Load Off · 0.0 A'
+    });
   });
 
-  it('uses panelPower state for panel color and charger current state for charger current text color', () => {
+  it('shows the state in the widget colour and the panel power alarm as a zone cue', () => {
     runtimeOptions.color = 'contrast';
     runtimeOptions.ignoreZones = false;
 
@@ -257,15 +253,11 @@ describe('WidgetSolarChargerComponent', () => {
 
     fixture.detectChanges();
 
-    const model = (component as unknown as {
-      displayModels: () => Record<string, {
-        panelPowerColor: string;
-        chargerCurrentTextColor: string;
-      }>;
-    }).displayModels().sc1;
-
-    expect(model.panelPowerColor).toBe(themeMock.zoneAlarm);
-    expect(model.chargerCurrentTextColor).toBe(themeMock.zoneNominal);
+    expect(itemFor('sc1')).toMatchObject({
+      stateText: 'Bulk', stateColor: '#fff', powerColor: themeMock.zoneAlarm, panelSubColor: themeMock.zoneWarn, batteryMainColor: themeMock.zoneNominal
+    });
+    expect((fixture.nativeElement as HTMLElement).querySelector('.pill, .zone-cue')).toBeNull();
+    expect(itemFor('sc1')?.powerText).toBe('1200');
   });
 
   it('rejects root-only solar id paths in runtime parsing', () => {
@@ -308,74 +300,49 @@ describe('WidgetSolarChargerComponent', () => {
     expect((component as unknown as { visibleSolarUnits: () => unknown[] }).visibleSolarUnits()).toEqual([]);
   });
 
-  it('keeps solar panel power tspans stable across renders', () => {
-    runtimeOptions.color = 'contrast';
-    runtimeOptions.ignoreZones = false;
+  it('uses the flow layout with yield bars by default', () => {
+    runtimeOptions.solarCharger = { trackedDevices: [], optionsById: { sc1: { arrayRatedPowerW: 400 } } };
+    fixture.detectChanges();
 
+    expect(itemFor('sc1')?.ratedText).toBe('of 400 W');
+    expect(itemFor('sc2')?.ratedText).toBe('');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.flow')).toHaveLength(2);
+    expect(host.querySelectorAll('.yield')).toHaveLength(2);
+    expect(host.querySelector('.arc')).toBeNull();
+  });
+
+  it('fills the arc against the array rating, else today\'s peak', () => {
     dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
       initial: [
-        makeUpdate('self.electrical.solar.sc1.panelPower', 1250),
-        makeUpdate('self.electrical.solar.sc1.controllerMode', 'bulk')
+        makeUpdate('self.electrical.solar.sc1.panelPower', 300),
+        makeUpdate('self.electrical.solar.sc2.panelPower', 120)
       ],
       live$: liveSubject.asObservable()
     });
-
+    runtimeOptions.solarCharger = { trackedDevices: [], optionsById: { sc1: { arrayRatedPowerW: 400 } } };
+    (runtimeOptions as Record<string, unknown>)['solarLayout'] = 'arc';
     fixture = TestBed.createComponent(WidgetSolarChargerComponent);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('id', 'w-solar-3');
+    fixture.componentRef.setInput('id', 'w-solar-arc');
     fixture.componentRef.setInput('type', 'widget-solar-charger');
     fixture.componentRef.setInput('theme', themeMock);
-
     fixture.detectChanges();
 
-    const testApi = component as unknown as {
-      buildRenderSnapshot: () => unknown;
-      render: (snapshot: unknown) => void;
-    };
+    const arcItem = (key: string) => (component as unknown as { modernItems: () => { key: string; arcPct: number; scaleText: string }[] })
+      .modernItems().find(i => i.key === key);
+    expect(arcItem('sc1')).toMatchObject({ arcPct: 75, scaleText: 'of 400 W' });
+    // No rating: the peak so far is the current reading.
+    expect(arcItem('sc2')).toMatchObject({ arcPct: 100, scaleText: 'peak 120 W' });
 
-    const initialSnapshot = testApi.buildRenderSnapshot();
-    expect(initialSnapshot).toBeTruthy();
-
-    testApi.render(initialSnapshot);
-    testApi.render(initialSnapshot);
-
-    const element = fixture.nativeElement as HTMLElement;
-    const tspans = element.querySelectorAll('text.solar-panel-power tspan');
-    expect(tspans.length).toBe(2);
-  });
-
-  it('normalizes compact card mode from widget config', () => {
-    runtimeOptions.solarCharger = {
-      trackedDevices: [{ id: 'sc1', source: 'default', key: 'sc1||default' }],
-      optionsById: {},
-      cardMode: {
-        displayMode: 'compact',
-        metrics: ['panelVoltage']
-      }
-    } as unknown as typeof runtimeOptions.solarCharger;
-
+    liveSubject.next(makeUpdate('self.electrical.solar.sc2.panelPower', 60));
+    (component as unknown as { flushPendingPathUpdates: () => void }).flushPendingPathUpdates();
     fixture.detectChanges();
+    expect(arcItem('sc2')).toMatchObject({ arcPct: 50, scaleText: 'peak 120 W' });
 
-    const compact = (component as unknown as { isCompactCardMode: () => boolean }).isCompactCardMode();
-    expect(compact).toBe(true);
-  });
-
-  it('prefers host renderMode input over widget config displayMode', () => {
-    runtimeOptions.solarCharger = {
-      trackedDevices: [{ id: 'sc1', source: 'default', key: 'sc1||default' }],
-      optionsById: {},
-      cardMode: {
-        displayMode: 'full',
-        metrics: ['panelVoltage']
-      }
-    } as unknown as typeof runtimeOptions.solarCharger;
-
-    fixture.detectChanges();
-    fixture.componentRef.setInput('renderMode', 'compact');
-    fixture.detectChanges();
-
-    const compact = (component as unknown as { isCompactCardMode: () => boolean }).isCompactCardMode();
-    expect(compact).toBe(true);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.arc')).toHaveLength(2);
+    expect(host.querySelector('.flow')).toBeNull();
   });
 
   it('normalizes controller.* sub-path prefix so nested Signal K paths apply metric values correctly', () => {
@@ -400,20 +367,12 @@ describe('WidgetSolarChargerComponent', () => {
 
     expect((component as unknown as { discoveredSolarIds: () => string[] }).discoveredSolarIds()).toEqual(['bimini']);
 
-    const model = (component as unknown as {
-      displayModels: () => Record<string, {
-        gaugeSectionText: string;
-        chargerSectionCurrent: string;
-        chargerSectionMetadata: string;
-      }>;
-    }).displayModels()['bimini'];
-
-    expect(model).toBeDefined();
-    expect(model.gaugeSectionText).toContain('24.1V');
-    expect(model.gaugeSectionText).toContain('8.3');
-    expect(model.chargerSectionCurrent).toContain('12.0');
-    expect(model.chargerSectionMetadata).toContain('13.8V');
-    expect(model.chargerSectionMetadata).toContain('38.5 °C');
+    expect(itemFor('bimini')).toMatchObject({
+      panelMain: '24.1 V',
+      panelSub: '8.3 A · 200 W',
+      batteryMain: '12.0 A',
+      batterySub: '13.8 V · 38.5 °C'
+    });
   });
 
   it('maps solar.power nested paths to panel power when available', () => {
@@ -432,17 +391,7 @@ describe('WidgetSolarChargerComponent', () => {
 
     fixture.detectChanges();
 
-    const model = (component as unknown as {
-      displayModels: () => Record<string, {
-        panelPowerText: string;
-        panelPowerUnitText: string;
-        panelPowerColor: string;
-      }>;
-    }).displayModels()['bimini'];
-
-    expect(model).toBeDefined();
-    expect(model.panelPowerText).toBe('512');
-    expect(model.panelPowerUnitText).toBe('W');
-    expect(model.panelPowerColor).toBe(themeMock.zoneWarn);
+    expect(itemFor('bimini')?.powerText).toBe('512');
+    expect(itemFor('bimini')).toMatchObject({ powerColor: themeMock.zoneWarn });
   });
 });

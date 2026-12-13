@@ -48,15 +48,3 @@ export interface ChargerSnapshot extends IElectricalTopologySnapshotCore {
   ledsTemperature?: boolean | null;
   ledsTemperatureState?: TState | null;
 }
-
-export interface ChargerDisplayModel {
-  id: string;
-  source?: string | null;
-  deviceKey?: string;
-  titleText: string;
-  modeText: string;
-  voltageText: string;
-  currentText: string;
-  powerText: string;
-  temperatureText: string;
-}

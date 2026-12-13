@@ -1,99 +1,84 @@
-:host {
-  display: block;
-  height: 100%;
-  width: 100%;
-  position: relative;
-  overflow: hidden;
-}
+@use '../shared/electrical-modern';
 
-.bms-svg {
-  display: block;
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 15%;
-  height: 85%;
-  width: 100%;
-  overflow: hidden;
-  padding: 0 var(--kip-widget-card-padding) var(--kip-widget-card-padding) var(--kip-widget-card-padding);
-
-  &.bms-svg--full {
-    top: 0;
-    height: 100%;
-    padding-top: 10px;
-  }
-}
-
-.bms-card-metric {
-  fill: var(--mat-sys-on-surface);
-  font-size: 30px;
-  font-weight: 700;
-}
-
-.bms-card-sub {
-  fill: var(--mat-sys-on-surface);
-  font-size: 18px;
-  opacity: 0.9;
-}
-
-.bms-card-meta {
-  fill: var(--mat-sys-on-surface);
-  font-size: 15px;
-  opacity: 0.75;
-}
-
-.bms-card-footer {
-  fill: var(--mat-sys-on-surface);
-  font-size: 16px;
-  opacity: 0.8;
-}
-
-.bms-flow-line {
-  stroke: var(--kip-zone-nominal-color);
-  stroke-width: 3px;
-  stroke-dasharray: 6 6;
-  animation: flow-dash 2s linear infinite;
-}
-
-.bms-flow-line--out {
-  stroke: var(--kip-zone-warn-color);
-}
-
-.bms-flow-line--in {
-  stroke: var(--kip-zone-nominal-color);
-}
-
-.bms-flow-line--neutral {
-  stroke: var(--kip-widget-card-border-color);
-  animation: none;
-}
-
-.bms-empty {
-  position: absolute;
-  inset: 0;
-  margin: 10px;
+// Volts and amps: after the charge, the readings that matter most, so larger and bold
+// rather than in the small dim details line (which keeps power and temperature).
+.va {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  text-align: center;
-  color: var(--mat-sys-on-surface);
-  background: color-mix(in srgb, var(--kip-widget-card-background-color) 92%, transparent);
-}
-
-.bms-empty-title {
-  font-size: 18px;
+  gap: 0.7em;
+  font-size: 1.3em;
   font-weight: 600;
-}
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 
-.bms-empty-sub {
-  font-size: 14px;
-  opacity: 0.8;
-}
-
-@keyframes flow-dash {
-  to {
-    stroke-dashoffset: -12;
+  &.center {
+    justify-content: center;
   }
+
+  .unit {
+    font-size: 0.6em;
+  }
+}
+
+// Short cards drop the time line, then the details line, before the volts and amps.
+@container ecard (height < 150px) {
+  .ecard-time { display: none; }
+}
+
+@container ecard (height < 130px) {
+  .details { display: none; }
+}
+
+// A single battery's row has no name: its status chip sits on the right.
+.erow.single .erow-head {
+  justify-content: flex-end;
+}
+
+// A single battery's ring may grow past the usual cap: it has the card to itself.
+.elec-cards:has(> .ecard:only-child) .ring {
+  max-height: none;
+}
+
+// A single battery's row has no name line, so the charge reading takes the space.
+.erow.single .erow-main > .big {
+  font-size: 3.6em;
+  line-height: 0.8;
+}
+
+// ---- Rows: always fit, so the charge bar is never pushed out ----------------------
+// Each row is a size container (shared .erow): its contents take their type from the row's
+// own height divided by the ems the row needs (--row-em), capped by the width, and the gaps
+// scale with that type too. Short rows drop detail rather than push the bar out of the
+// tile: first power and temperature, then the time line, keeping volts, amps, % and bar.
+.erow {
+  --row-em: 7.6;
+  gap: 0;
+  padding-top: 0;
+
+  &.single {
+    --row-em: 6.8;
+  }
+
+  > * {
+    font-size: min(calc(100cqh / var(--row-em)), 4.6cqw, 22px);
+  }
+
+  > :first-child {
+    margin-top: 0.5em;
+  }
+
+  > * + * {
+    margin-top: 0.35em;
+  }
+}
+
+@container erow (height < 70px) {
+  .erow > * { --row-em: 6.3; }
+  .erow.single > * { --row-em: 5.7; }
+  .meta .details { display: none; }
+}
+
+@container erow (height < 48px) {
+  .erow > * { --row-em: 5.1; }
+  .meta .muted { display: none; }
 }

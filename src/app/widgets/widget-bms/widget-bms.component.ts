@@ -1,73 +1,37 @@
-import { AfterViewInit, Component, DestroyRef, ElementRef, OnDestroy, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
-import { select, type Selection } from 'd3-selection';
-import { arc } from 'd3-shape';
+import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { take } from 'rxjs/operators';
-import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
-import { BmsBankConfig, BmsBankConnectionMode, BmsWidgetConfig, ElectricalCardModeConfig, ElectricalTrackedDevice, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { mostSevereState } from '../../core/utils/zone-state.util';
+import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { BmsBankConfig, BmsBankConnectionMode, BmsWidgetConfig, ElectricalTrackedDevice, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
 import { UnitsService } from '../../core/services/units.service';
-import { States, TState } from '../../core/interfaces/signalk-interfaces';
-import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
+import { TState } from '../../core/interfaces/signalk-interfaces';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
-import type { BmsBankDisplayModel, BmsBankSummary, BmsBatteryDisplayModel, BmsBatterySnapshot } from './widget.bms.types';
-import type { ElectricalCardDisplayMode } from '../../core/contracts/electrical-topology-card.contract';
+import type { BmsBankSummary, BmsBatterySnapshot, BmsReadingStates } from './widget.bms.types';
+import { controlColors } from '../shared/control-colors';
+import { formatTemperature, unitColor } from '../shared/electrical-format';
 import type { ITheme } from '../../core/services/app-service';
-import { ELECTRICAL_DIRECT_CARD_HEIGHT, ELECTRICAL_DIRECT_CARD_FULL_LAYOUT, ELECTRICAL_DIRECT_CARD_VIEWBOX_WIDTH } from '../shared/electrical-card-layout.constants';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
-
-interface BmsRenderBank extends BmsBankSummary {
-  displayModel: BmsBankDisplayModel;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  batteries: BmsRenderBattery[];
-}
-
-interface BmsRenderBattery extends BmsBatterySnapshot {
-  displayModel: BmsBatteryDisplayModel;
-  key: string;
-  x: number;
-  y: number;
-  scale: number;
-  inBank: boolean;
-  compact: boolean;
-}
-
-interface BmsRenderLayout {
-  banks: BmsRenderBank[];
-  unassignedBatteries: BmsRenderBattery[];
-  contentHeight: number;
-}
-
-interface BmsRenderSnapshot {
-  banks: BmsBankSummary[];
-  batteries: BmsBatterySnapshot[];
-  batteryDisplayModels: Record<string, BmsBatteryDisplayModel>;
-  bankDisplayModels: Record<string, BmsBankDisplayModel>;
-  widgetColors: ReturnType<typeof getColors>;
-}
 
 @Component({
   selector: 'widget-bms',
   templateUrl: './widget-bms.component.html',
   styleUrl: './widget-bms.component.scss',
-  imports: [MatIconModule, WidgetTitleComponent]
+  imports: [WidgetTitleComponent]
 })
-export class WidgetBmsComponent implements AfterViewInit, OnDestroy {
+export class WidgetBmsComponent implements OnDestroy {
   private static readonly BMS_DESCRIPTOR = getElectricalWidgetFamilyDescriptor('widget-bms');
   private static readonly ROOT_PATTERN = `${WidgetBmsComponent.BMS_DESCRIPTOR?.selfRootPath ?? 'self.electrical.batteries'}.*`;
 
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-  public renderMode = input<ElectricalCardDisplayMode | null>(null);
 
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
     color: 'contrast',
     ignoreZones: false,
+    bmsLayout: 'rows',
     bms: {
       trackedDevices: [],
       groups: [],
@@ -75,53 +39,20 @@ export class WidgetBmsComponent implements AfterViewInit, OnDestroy {
     }
   };
 
-  private static readonly VIEWBOX_WIDTH = ELECTRICAL_DIRECT_CARD_VIEWBOX_WIDTH;
-  private static readonly MIN_VIEWBOX_HEIGHT = 1;
-  private static readonly BANK_CARD_WIDTH = ELECTRICAL_DIRECT_CARD_VIEWBOX_WIDTH;
-  private static readonly BATTERY_CARD_HEIGHT = 50;
-  private static readonly BATTERY_CARD_WIDTH = 200;
-  private static readonly CARD_GAP = 8;
-  private static readonly BANK_HEADER_HEIGHT = 80;
-  private static readonly BANK_MIN_HEIGHT = 75;
-  private static readonly SINGLE_ROW_BANK_HEIGHT = ELECTRICAL_DIRECT_CARD_HEIGHT;
-  private static readonly IN_BANK_COLUMNS = 2;
-  private static readonly IN_BANK_COLUMN_GAP = 5;
-  private static readonly IN_BANK_PADDING_X = 0;
-  private static readonly BANK_GAUGE_RADIUS = 50;
-  private static readonly BANK_GAUGE_BG_STROKE = 10;
-  private static readonly BANK_GAUGE_VALUE_STROKE = 10;
-  private static readonly COMPACT_UNASSIGNED_BATTERY_SCALE = 0.82;
   private static readonly PATH_BATCH_WINDOW_MS = 500;
 
   private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly data = inject(DataService);
   private readonly units = inject(UnitsService);
-  private readonly iconRegistry = inject(MatIconRegistry);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly svgRef = viewChild.required<ElementRef<SVGSVGElement>>('bmsSvg');
-  private svg?: Selection<SVGSVGElement, unknown, null, undefined>;
-  private root?: Selection<SVGGElement, unknown, null, undefined>;
-  private bankLayer?: Selection<SVGGElement, unknown, null, undefined>;
-  private batteryLayer?: Selection<SVGGElement, unknown, null, undefined>;
-  private readonly bankGaugeBackgroundPath = this.buildSemiGaugeArcPath(WidgetBmsComponent.BANK_GAUGE_RADIUS, 1);
-
-  private glowFilterId = '';
-  private renderFrameId: number | null = null;
-  private pendingRenderSnapshot: BmsRenderSnapshot | null = null;
   private pathBatchTimerId: number | null = null;
   private initialPathPaintDone = false;
   private readonly pendingPathUpdates = new Map<string, { id: string; key: string; value: unknown; state: TState | null }>();
-  private powerAvailableIconTemplate: SVGElement | null = null;
-  private powerRenewalIconTemplate: SVGElement | null = null;
 
   protected readonly discoveredBatteryIds = signal<string[]>([]);
   protected readonly trackedBatteryDeviceIds = signal<string[]>([]);
   protected readonly banks = signal<BmsBankConfig[]>([]);
-  protected readonly cardMode = signal<ElectricalCardModeConfig>({
-    displayMode: 'full',
-    metrics: []
-  });
   protected readonly batteries = signal<Record<string, BmsBatterySnapshot>>({});
 
   protected readonly visibleBatteryIds = computed(() => {
@@ -142,9 +73,6 @@ export class WidgetBmsComponent implements AfterViewInit, OnDestroy {
     return banks.map(bank => this.buildBankSummary(bank, map));
   });
 
-  protected readonly activeDisplayMode = computed<ElectricalCardDisplayMode>(() => this.renderMode() ?? this.cardMode().displayMode ?? 'full');
-  protected readonly isCompactCardMode = computed(() => this.activeDisplayMode() === 'compact');
-
   protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'contrast');
   protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
   protected readonly displayLabel = computed(() => {
@@ -163,125 +91,51 @@ export class WidgetBmsComponent implements AfterViewInit, OnDestroy {
 
     return this.resolveBatteryTitleText(batteries[0]);
   });
-  protected readonly labelColor = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.colorRole(), theme).dim : 'var(--kip-contrast-dim-color)';
-  });
-
-  protected readonly widgetColors = computed(() => {
-    const theme = this.theme();
-    if (!theme) return null;
-    return getColors(this.colorRole(), theme);
-  });
-
-  protected readonly batteryDisplayModels = computed<Record<string, BmsBatteryDisplayModel>>(() => {
-    const batteries = this.visibleBatteries();
-    const theme = this.theme();
-    const widgetColors = this.widgetColors();
-    const ignoreZones = this.ignoreZones();
-
-    const models: Record<string, BmsBatteryDisplayModel> = {};
-    for (const battery of batteries) {
-      const chargeBarColorCompact = resolveZoneAwareColor(
-        battery.stateOfChargeState,
-        widgetColors?.dimmer ?? 'var(--kip-contrast-dimmer-color)',
-        theme,
-        ignoreZones
-      );
-      const chargeBarColorRegular = resolveZoneAwareColor(
-        battery.stateOfChargeState,
-        widgetColors?.dim ?? 'var(--kip-contrast-dim-color)',
-        theme,
-        ignoreZones
-      );
-      const currentTextColorCompact = resolveZoneAwareColor(
-        battery.currentState,
-        'var(--kip-contrast-dim-color)',
-        theme,
-        ignoreZones
-      );
-      const currentTextColorRegular = resolveZoneAwareColor(
-        battery.currentState,
-        'var(--kip-contrast-color)',
-        theme,
-        ignoreZones
-      );
-
-      models[battery.id] = {
-        id: battery.id,
-        titleText: this.resolveBatteryTitleText(battery),
-        chargeWidth: (WidgetBmsComponent.BATTERY_CARD_WIDTH - 3) * (battery.stateOfCharge ?? 0),
-        chargeBarColorCompact,
-        chargeBarColorRegular,
-        currentTextColorCompact,
-        currentTextColorRegular,
-        currentText: `${this.formatCurrent(battery.current)}`.trim(),
-        detailLineCompact: `${this.formatVoltage(battery.voltage)}\u00A0\u00A0\u00A0\u00A0${this.formatTemperature(battery.temperature)}`,
-        detailLineRegular: `${this.formatVoltage(battery.voltage)}\u00A0\u00A0\u00A0\u00A0${this.formatPower(battery.power)}\u00A0\u00A0\u00A0\u00A0${this.formatTemperature(battery.temperature)}`.trim(),
-        socText: this.formatSoc(battery.stateOfCharge),
-        socGlowEnabled: !ignoreZones && (
-          battery.stateOfChargeState === States.Warn
-          || battery.stateOfChargeState === States.Alarm
-          || battery.stateOfChargeState === States.Alert
-        ),
-        remainingCapacityText: battery.capacityActual ? `${this.formatEnergy(battery.capacityRemaining)}` : '',
-        remainingTimeText: `${this.formatDuration(battery.timeRemaining)}`.trim(),
-        iconKey: battery.current != null && battery.current > 0 ? 'power_renewal' : 'power_available'
-      };
-    }
-
-    return models;
-  });
-
-  protected readonly bankDisplayModels = computed<Record<string, BmsBankDisplayModel>>(() => {
-    const banks = this.bankSummaries();
-    const widgetColors = this.widgetColors();
-
-    const models: Record<string, BmsBankDisplayModel> = {};
-    for (const bank of banks) {
-      models[bank.id] = {
-        id: bank.id,
-        titleText: bank.name || 'Bank',
-        currentText: this.formatCurrent(bank.totalCurrent),
-        powerText: this.formatPower(bank.totalPower),
-        socText: this.formatSoc(bank.avgSoc),
-        remainingTimeText: `${this.formatDuration(bank.timeRemaining)}`.trim(),
-        remainingCapacityText: bank.remainingCapacity ? `${this.formatEnergy(bank.remainingCapacity)}` : '',
-        gaugeValuePath: this.buildSemiGaugeArcPath(WidgetBmsComponent.BANK_GAUGE_RADIUS, bank.avgSoc),
-        gaugeValueColor: widgetColors?.color ?? 'var(--kip-contrast-color)',
-        zoneState: null,
-        zoneColor: null
-      };
-    }
-
-    return models;
-  });
+  /** One battery or bank: the widget title names it, so its card / row doesn't repeat the name. */
+  protected readonly single = computed(() => this.modernItems().length === 1);
+  /** Widget colour (charge, readings) and its dim tone, from the KIP palette. */
+  protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
+  /** Title in the widget colour's dim tone, as other KIP widgets. */
+  protected readonly labelColor = computed(() => this.colors().dim);
 
   protected readonly hasBatteries = computed(() => this.visibleBatteries().length > 0);
-  protected readonly hasBanks = computed(() => this.bankSummaries().length > 0);
+  /** Steps of the 10-segment charge bar; a segment is lit while its step is below the item's litSegments. */
+  protected readonly segmentSteps = SEGMENT_STEPS;
+
+  protected readonly layout = computed(() => this.runtime.options()?.bmsLayout === 'rings' ? 'rings' : 'rows');
+
+  /** One entry per bank, then per battery not in a bank. */
+  protected readonly modernItems = computed<ModernBatteryItem[]>(() => {
+    const items: ModernBatteryItem[] = [];
+    const banked = new Set<string>();
+
+    for (const bank of this.bankSummaries()) {
+      bank.batteryIds.forEach(id => banked.add(id));
+      items.push(this.toModernItem({
+        id: `bank:${bank.id}`, name: bank.name || `Bank ${bank.id}`, isBank: true,
+        soc: bank.avgSoc, current: bank.totalCurrent, voltage: bank.voltage, power: bank.totalPower,
+        temperature: bank.temperature, timeRemaining: bank.timeRemaining, states: bank.states,
+        remainingCapacity: bank.remainingCapacity,
+      }));
+    }
+    for (const b of this.visibleBatteries()) {
+      if (banked.has(b.id)) continue;
+      items.push(this.toModernItem({
+        id: b.id, name: this.resolveBatteryTitleText(b), isBank: false,
+        soc: b.stateOfCharge ?? null, current: b.current ?? null, voltage: b.voltage ?? null, power: b.power ?? null,
+        temperature: b.temperature ?? null, timeRemaining: b.timeRemaining ?? null,
+        states: { soc: b.stateOfChargeState, volts: b.voltageState, amps: b.currentState, temperature: b.temperatureState },
+        remainingCapacity: b.capacityActual ? b.capacityRemaining ?? null : null,
+      }));
+    }
+    return items;
+  });
 
   constructor() {
     effect(() => {
       const cfg = this.runtime.options();
       if (!cfg) return;
         untracked(() => this.applyConfig(cfg));
-    });
-
-    effect(() => {
-      const banks = this.bankSummaries();
-      const batteries = this.visibleBatteries();
-      const widgetColors = this.widgetColors();
-      const batteryDisplayModels = this.batteryDisplayModels();
-      const bankDisplayModels = this.bankDisplayModels();
-      if (!this.svg || !widgetColors) return;
-
-      this.requestRender({
-        banks,
-        batteries,
-        batteryDisplayModels,
-        bankDisplayModels,
-        widgetColors
-      });
     });
 
     const batteryTree = this.data.subscribePathTreeWithInitial(WidgetBmsComponent.ROOT_PATTERN);
@@ -301,92 +155,17 @@ export class WidgetBmsComponent implements AfterViewInit, OnDestroy {
       });
   }
 
-  ngAfterViewInit(): void {
-    this.initializeSvg();
-    this.loadPowerIcons();
-    this.requestRender();
-  }
-
   ngOnDestroy(): void {
     if (this.pathBatchTimerId !== null) {
       clearTimeout(this.pathBatchTimerId);
       this.pathBatchTimerId = null;
     }
-
-    if (this.renderFrameId !== null) {
-      cancelAnimationFrame(this.renderFrameId);
-      this.renderFrameId = null;
-    }
-
-    this.pendingRenderSnapshot = null;
-  }
-
-  private initializeSvg(): void {
-    this.svg = select(this.svgRef().nativeElement);
-    this.svg
-      .attr('viewBox', `0 0 ${WidgetBmsComponent.VIEWBOX_WIDTH} ${WidgetBmsComponent.MIN_VIEWBOX_HEIGHT}`)
-      .attr('preserveAspectRatio', 'xMidYMid meet')
-      .attr('role', 'img')
-      .attr('aria-label', 'Battery Management System View');
-
-    this.glowFilterId = `bms-soc-glow-${this.id()}`;
-
-    const defs = this.svg.append('defs');
-    const glowFilter = defs.append('filter')
-      .attr('id', this.glowFilterId)
-      .attr('x', '-30%').attr('y', '-30%')
-      .attr('width', '160%').attr('height', '160%');
-    glowFilter.append('feFlood')
-      .attr('class', 'bms-soc-glow-flood')
-      .attr('flood-color', 'var(--kip-widget-card-background-color)')
-      .attr('flood-opacity', 0.9)
-      .attr('result', 'color');
-    glowFilter.append('feComposite')
-      .attr('in', 'color')
-      .attr('in2', 'SourceGraphic')
-      .attr('operator', 'in')
-      .attr('result', 'coloredGlow');
-    glowFilter.append('feGaussianBlur')
-      .attr('in', 'coloredGlow')
-      .attr('stdDeviation', 2)
-      .attr('result', 'blur');
-    const merge = glowFilter.append('feMerge');
-    merge.append('feMergeNode').attr('in', 'blur');
-    merge.append('feMergeNode').attr('in', 'blur');
-    merge.append('feMergeNode').attr('in', 'SourceGraphic');
-
-    this.root = this.svg.append('g').attr('class', 'bms-root');
-    this.bankLayer = this.root.append('g').attr('class', 'bms-banks');
-    this.batteryLayer = this.root.append('g').attr('class', 'bms-batteries');
-  }
-
-  private loadPowerIcons(): void {
-    this.loadNamedIcon('power_available', icon => {
-      this.powerAvailableIconTemplate = icon;
-    });
-    this.loadNamedIcon('power_renewal', icon => {
-      this.powerRenewalIconTemplate = icon;
-    });
-  }
-
-  private loadNamedIcon(iconName: string, onLoaded: (icon: SVGElement) => void): void {
-    this.iconRegistry.getNamedSvgIcon(iconName)
-      .pipe(take(1))
-      .subscribe({
-        next: icon => {
-          onLoaded(icon);
-          this.requestRender();
-        },
-        error: () => {
-        }
-      });
   }
 
   private applyConfig(cfg: IWidgetSvcConfig): void {
     const bmsCfg = this.resolveBmsConfig(cfg);
     this.trackedBatteryDeviceIds.set([...new Set((bmsCfg.trackedDevices ?? []).map(device => device.id))]);
     this.banks.set(bmsCfg.banks);
-    this.cardMode.set(this.normalizeCardMode(bmsCfg.cardMode));
   }
 
   private resolveBmsConfig(cfg: IWidgetSvcConfig): BmsWidgetConfig {
@@ -398,8 +177,7 @@ export class WidgetBmsComponent implements AfterViewInit, OnDestroy {
     return {
       trackedDevices,
       groups: groupBanks,
-      banks: groupBanks.length > 0 ? groupBanks : legacyBanks,
-      cardMode: this.normalizeCardMode(bms?.cardMode)
+      banks: groupBanks.length > 0 ? groupBanks : legacyBanks
     };
   }
 
@@ -428,18 +206,6 @@ export class WidgetBmsComponent implements AfterViewInit, OnDestroy {
     });
 
     return [...devices.values()].sort((left, right) => left.key.localeCompare(right.key));
-  }
-
-  private normalizeCardMode(value: unknown): ElectricalCardModeConfig {
-    const cardMode = (value && typeof value === 'object')
-      ? value as { displayMode?: unknown; metrics?: unknown }
-      : null;
-
-    const metrics = this.normalizeStringList(cardMode?.metrics);
-    return {
-      displayMode: cardMode?.displayMode === 'compact' ? 'compact' : 'full',
-      metrics
-    };
   }
 
   private normalizeStringList(value: unknown): string[] {
@@ -624,8 +390,9 @@ export class WidgetBmsComponent implements AfterViewInit, OnDestroy {
       }
       case 'voltage': {
         const nextValue = this.toNumber(value);
-        if (Object.is(battery.voltage, nextValue)) return false;
+        if (Object.is(battery.voltage, nextValue) && Object.is(battery.voltageState ?? null, state ?? null)) return false;
         battery.voltage = nextValue;
+        battery.voltageState = state;
         return true;
       }
       case 'current': {
@@ -638,8 +405,9 @@ export class WidgetBmsComponent implements AfterViewInit, OnDestroy {
       }
       case 'temperature': {
         const nextValue = this.toNumber(value);
-        if (Object.is(battery.temperature, nextValue)) return false;
+        if (Object.is(battery.temperature, nextValue) && Object.is(battery.temperatureState ?? null, state ?? null)) return false;
         battery.temperature = nextValue;
+        battery.temperatureState = state;
         return true;
       }
       case 'capacity.nominal': {
@@ -688,6 +456,19 @@ export class WidgetBmsComponent implements AfterViewInit, OnDestroy {
     const avgSoc = this.calculateBankSoc(items);
     const timeRemaining = this.calculateBankTimeRemaining(items, connectionMode);
 
+    // A bank's reading takes the most severe state of its member batteries' same reading.
+    const worst = (pick: (b: BmsBatterySnapshot) => TState | null | undefined) => mostSevereState(items.map(pick));
+    // A member's voltage or temperature alarm must still show on its bank's row: the temperature is
+    // the member with the most severe state (else the first with a value); a voltage is only shown
+    // while a member is in a zone, since series banks have no single member voltage.
+    const pickMember = (value: (b: BmsBatterySnapshot) => unknown, state: (b: BmsBatterySnapshot) => TState | null | undefined) => {
+      const withValue = items.filter(b => value(b) != null);
+      const worstState = mostSevereState(withValue.map(state));
+      return { member: withValue.find(b => state(b) === worstState) ?? withValue[0], inZone: worstState != null };
+    };
+    const volts = pickMember(b => b.voltage, b => b.voltageState);
+    const tempMember = pickMember(b => b.temperature, b => b.temperatureState).member;
+
     return {
       id: bank.id,
       name: bank.name,
@@ -696,7 +477,15 @@ export class WidgetBmsComponent implements AfterViewInit, OnDestroy {
       totalPower,
       remainingCapacity,
       avgSoc,
-      timeRemaining
+      timeRemaining,
+      voltage: volts.inZone ? volts.member?.voltage ?? null : null,
+      temperature: tempMember?.temperature ?? null,
+      states: {
+        soc: worst(b => b.stateOfChargeState),
+        volts: worst(b => b.voltageState),
+        amps: worst(b => b.currentState),
+        temperature: worst(b => b.temperatureState)
+      }
     };
   }
 
@@ -731,524 +520,54 @@ export class WidgetBmsComponent implements AfterViewInit, OnDestroy {
     return this.averageNumbers(values);
   }
 
-  private requestRender(snapshot?: BmsRenderSnapshot): void {
-    if (!this.svg) return;
-
-    this.pendingRenderSnapshot = snapshot ?? this.buildRenderSnapshot();
-    if (!this.pendingRenderSnapshot) return;
-    if (this.renderFrameId !== null) return;
-
-    this.renderFrameId = requestAnimationFrame(() => {
-      this.renderFrameId = null;
-      const nextSnapshot = this.pendingRenderSnapshot;
-      this.pendingRenderSnapshot = null;
-      if (!nextSnapshot) return;
-
-      this.render(nextSnapshot);
-    });
-  }
-
-  private buildRenderSnapshot(): BmsRenderSnapshot | null {
-    const widgetColors = this.widgetColors();
-    if (!widgetColors) return null;
-
+  private toModernItem(reading: BatteryReading): ModernBatteryItem {
+    const { id, name, isBank, soc, current, voltage, power, temperature, timeRemaining, states, remainingCapacity } = reading;
+    const theme = this.theme();
+    const ignoreZones = this.ignoreZones();
+    const colors = this.colors();
+    const widgetColor = colors.color;
+    // Each reading (and the SoC bar / ring) takes its zone colour while in a zone, as in KIP.
+    const zoneColor = (state: TState | null | undefined, base: string) => resolveZoneAwareColor(state, base, theme, ignoreZones);
+    const socColor = zoneColor(states.soc, widgetColor);
+    const voltsColor = zoneColor(states.volts, widgetColor);
+    const ampsColor = zoneColor(states.amps, widgetColor);
+    const charging = current != null && current > 0.2;
+    const discharging = current != null && current < -0.2;
+    const stateText = current == null ? '' : charging ? 'Charging' : discharging ? 'Discharging' : 'Idle';
+    // Status in the widget colour (dim when not charging).
+    const stateColor = charging ? widgetColor : 'var(--kip-contrast-dim-color)';
+    // Volts and amps are shown large on their own line; the rest goes in the small details line.
+    const voltsText = voltage != null ? voltage.toFixed(1) : '';
+    const ampsText = current != null ? `${current > 0 ? '+' : ''}${current.toFixed(1)}` : '';
+    const details = [
+      power != null ? `${power.toFixed(0)} W` : '',
+      formatTemperature(this.units, temperature == null ? null : this.units.convertToUnit(this.units.getDefaults().Temperature, temperature), 1),
+      this.formatEnergy(remainingCapacity),
+    ].filter(Boolean).join(' · ');
+    const pct = soc == null ? null : Math.round(soc * 100);
     return {
-      banks: this.bankSummaries(),
-      batteries: this.visibleBatteries(),
-      batteryDisplayModels: this.batteryDisplayModels(),
-      bankDisplayModels: this.bankDisplayModels(),
-      widgetColors
+      id, name, isBank, stateText, stateColor, socColor, voltsText, ampsText, details,
+      socUnitColor: unitColor(socColor, colors, theme),
+      voltsColor, voltsUnitColor: unitColor(voltsColor, colors, theme),
+      ampsColor, ampsUnitColor: unitColor(ampsColor, colors, theme),
+      detailsColor: zoneColor(states.temperature, 'var(--kip-contrast-dim-color)'),
+      socValue: pct == null ? '--' : `${pct}`,
+      // Segment i is lit from (i + 1) * 10 - 5 %: 75-84 % lights 8 of 10.
+      litSegments: pct == null ? 0 : Math.max(0, Math.min(10, Math.floor((pct + 5) / 10))),
+      ringDash: pct == null ? '0 1000' : `${(pct / 100) * 2 * Math.PI * 42} 1000`,
+      timeText: formatHoursMinutes(timeRemaining, charging),
     };
-  }
-
-  private render(snapshot: BmsRenderSnapshot): void {
-    if (!this.bankLayer || !this.batteryLayer) return;
-    const { banks, batteries, bankDisplayModels, batteryDisplayModels, widgetColors } = snapshot;
-
-    const renderLayout = this.buildRenderLayout(
-      banks,
-      batteries,
-      bankDisplayModels,
-      batteryDisplayModels,
-      this.isCompactCardMode()
-    );
-
-    const compact = this.isCompactCardMode();
-    // Compact mode is wired, but solar intentionally reuses the full-card geometry until a dedicated layout exists.
-    const layout = compact ? ELECTRICAL_DIRECT_CARD_FULL_LAYOUT : ELECTRICAL_DIRECT_CARD_FULL_LAYOUT;
-
-    const viewBoxHeight = Math.max(WidgetBmsComponent.MIN_VIEWBOX_HEIGHT, renderLayout.contentHeight);
-    this.svg?.attr('viewBox', `0 0 ${WidgetBmsComponent.VIEWBOX_WIDTH} ${viewBoxHeight}`);
-    this.root?.attr('transform', null);
-
-    const bankSelection = this.bankLayer
-      .selectAll<SVGGElement, BmsRenderBank>('g.bank-card')
-      .data(renderLayout.banks, item => item.id);
-
-    const bankEnter = bankSelection.enter().append('g').attr('class', 'bank-card');
-    const bankPower = bankEnter.append('text').attr('class', 'bank-card-power');
-    bankPower.append('tspan').attr('class', 'bank-card-power-value');
-    bankPower.append('tspan').attr('class', 'bank-card-power-unit');
-    const bankCurrent = bankEnter.append('text').attr('class', 'bank-card-current');
-    bankCurrent.append('tspan').attr('class', 'bank-card-current-value');
-    bankCurrent.append('tspan').attr('class', 'bank-card-current-unit');
-    const gaugeEnter = bankEnter.append('g').attr('class', 'bank-gauge');
-    gaugeEnter.append('path').attr('class', 'bank-gauge-bg');
-    gaugeEnter.append('path').attr('class', 'bank-gauge-value');
-    const bankSoc = gaugeEnter.append('text').attr('class', 'bank-gauge-soc');
-    bankSoc.append('tspan').attr('class', 'bank-gauge-soc-value');
-    bankSoc.append('tspan').attr('class', 'bank-gauge-soc-unit');
-    const bankActualCapacity = bankEnter.append('text').attr('class', 'bank-actualCapacity');
-    bankActualCapacity.append('tspan').attr('class', 'bank-actualCapacity-value');
-    bankActualCapacity.append('tspan').attr('class', 'bank-actualCapacity-unit');
-    bankEnter.append('text').attr('class', 'bank-remaining');
-    bankEnter.append('g').attr('class', 'bank-bms-batteries');
-    bankEnter.append('text').attr('class', 'bank-title');
-
-    const bankMerged = bankEnter.merge(bankSelection as Selection<SVGGElement, BmsRenderBank, SVGGElement, unknown>);
-    bankMerged.attr('transform', item => `translate(${item.x},${item.y})`);
-    if (renderLayout.banks.length > 1) {
-      bankMerged.select('text.bank-title')
-        .attr('x', layout.titleX)
-        .attr('y', layout.titleY)
-        .attr('fill', 'var(--kip-contrast-dim-color)')
-        .attr('font-size', layout.titleFontSize)
-        .text(item => item.displayModel.titleText);
-    } else {
-      bankMerged.select('text.bank-title').text('');
-    }
-    bankMerged.select('text.bank-card-current')
-      .attr('x', layout.lineOneX)
-      .attr('y', layout.lineOneY)
-      .attr('fill', 'var(--kip-contrast-color)')
-      .attr('font-size', layout.lineOneFontSize);
-    bankMerged.select('tspan.bank-card-current-value')
-      .text(item => this.splitMetricText(item.displayModel.currentText, 'A').valueText);
-    bankMerged.select('tspan.bank-card-current-unit')
-      .attr('dx', 1)
-      .attr('font-size', 12)
-      .attr('fill', 'var(--kip-contrast-color)')
-      .text(item => this.splitMetricText(item.displayModel.currentText, 'A').unitText);
-
-    bankMerged.select('text.bank-card-power')
-      .attr('x', 5)
-      .attr('y', 42)
-      .attr('fill', 'var(--kip-contrast-color)')
-      .attr('font-size', 10)
-      .attr('opacity', 0.8);
-    bankMerged.select('tspan.bank-card-power-value')
-      .text(item => this.splitMetricText(item.displayModel.powerText, 'W').valueText);
-    bankMerged.select('tspan.bank-card-power-unit')
-      .attr('dx', 1)
-      .attr('font-size', 6)
-      .attr('fill', 'var(--kip-contrast-color)')
-      .text(item => this.splitMetricText(item.displayModel.powerText, 'W').unitText);
-
-    bankMerged.select('g.bank-gauge')
-      .attr('transform', 'translate(143, 60)');
-    bankMerged.select('path.bank-gauge-bg')
-      .attr('d', this.bankGaugeBackgroundPath)
-      .attr('fill', 'none')
-      .attr('stroke', 'var(--kip-contrast-dimmer-color)')
-      .attr('stroke-width', WidgetBmsComponent.BANK_GAUGE_BG_STROKE)
-      .attr('stroke-linecap', 'round');
-    bankMerged.select('path.bank-gauge-value')
-      .attr('d', item => item.displayModel.gaugeValuePath)
-      .attr('fill', 'none')
-      .attr('stroke', item => item.displayModel.gaugeValueColor)
-      .attr('stroke-width', WidgetBmsComponent.BANK_GAUGE_VALUE_STROKE)
-      .attr('stroke-linecap', 'round');
-    bankMerged.select('text.bank-gauge-soc')
-      .attr('x', 0)
-      .attr('y', -5)
-      .attr('text-anchor', 'middle')
-      .attr('fill', 'var(--kip-contrast-color)')
-      .attr('font-size', layout.primaryFontSize)
-      .attr('font-weight', layout.primaryFontWeight);
-    bankMerged.select('tspan.bank-gauge-soc-value')
-      .text(item => this.splitMetricText(item.displayModel.socText, '%').valueText);
-    bankMerged.select('tspan.bank-gauge-soc-unit')
-      .attr('dx', 1)
-      .attr('font-size', 22)
-      .attr('font-weight', 500)
-      .attr('fill', 'var(--kip-contrast-color)')
-      .text(item => this.splitMetricText(item.displayModel.socText, '%').unitText);
-    bankMerged.select('text.bank-remaining')
-      .attr('x', 143)
-      .attr('y', 26)
-      .attr('fill', 'var(--kip-contrast-dim-color)')
-      .attr('text-anchor', 'middle')
-      .attr('font-size', 8)
-      .text(item => item.displayModel.remainingTimeText);
-    bankMerged.select('text.bank-actualCapacity')
-      .attr('x', 143)
-      .attr('y', 66)
-      .attr('fill', 'var(--kip-contrast-dim-color)')
-      .attr('text-anchor', 'middle')
-      .attr('font-size', 8);
-    bankMerged.select('tspan.bank-actualCapacity-value')
-      .text(item => this.splitMetricText(item.displayModel.remainingCapacityText, 'kWh').valueText);
-    bankMerged.select('tspan.bank-actualCapacity-unit')
-      .attr('dx', 1)
-      .attr('font-size', 6)
-      .attr('fill', 'var(--kip-contrast-dim-color)')
-      .text(item => this.splitMetricText(item.displayModel.remainingCapacityText, 'kWh').unitText);
-    bankMerged
-      .select<SVGGElement>('g.bank-bms-batteries')
-      .each((bankItem, index, nodes) => {
-        const inBankContainer = select(nodes[index]);
-        const inBankSelection = inBankContainer
-          .selectAll<SVGGElement, BmsRenderBattery>('g.battery-card')
-          .data(bankItem.batteries, battery => battery.key);
-
-        const inBankEnter = inBankSelection
-          .enter()
-          .append('g')
-          .attr('class', 'battery-card battery-card--in-bank');
-        this.appendBatteryCardSkeleton(inBankEnter);
-
-        const inBankMerged = inBankEnter.merge(
-          inBankSelection as Selection<SVGGElement, BmsRenderBattery, SVGGElement, unknown>
-        );
-        this.renderBatteryCards(inBankMerged, widgetColors, snapshot.batteries.length > 1);
-
-        inBankSelection.exit().remove();
-      });
-
-    bankSelection.exit().remove();
-
-    const batterySelection = this.batteryLayer
-      .selectAll<SVGGElement, BmsRenderBattery>('g.battery-card')
-      .data(renderLayout.unassignedBatteries, item => item.key);
-
-    const batteryEnter = batterySelection
-      .enter()
-      .append('g')
-      .attr('class', 'battery-card battery-card--unassigned');
-
-    this.appendBatteryCardSkeleton(batteryEnter);
-
-    const batteryMerged = batteryEnter.merge(
-      batterySelection as Selection<SVGGElement, BmsRenderBattery, SVGGElement, unknown>
-    );
-    this.renderBatteryCards(batteryMerged, widgetColors, true);
-
-    batterySelection.exit().remove();
-
-    this.root?.attr('data-theme', 'ready');
-  }
-
-  private buildRenderLayout(
-    banks: BmsBankSummary[],
-    batteries: BmsBatterySnapshot[],
-    bankDisplayModels: Record<string, BmsBankDisplayModel>,
-    batteryDisplayModels: Record<string, BmsBatteryDisplayModel>,
-    compactMode: boolean
-  ): BmsRenderLayout {
-    const batteryById = new Map<string, BmsBatterySnapshot>(batteries.map(battery => [battery.id, battery]));
-    const assignedBatteryIds = new Set<string>();
-    const inBankSlotWidth = this.computeInBankBatterySlotWidth();
-    const inBankScale = Math.max(0.35, Math.min(1, inBankSlotWidth / WidgetBmsComponent.BATTERY_CARD_WIDTH));
-    const inBankRenderedHeight = WidgetBmsComponent.BATTERY_CARD_HEIGHT * inBankScale;
-    let nextBankY = 0;
-
-    const renderBanks = banks.map(bank => {
-      const seenInBank = new Set<string>();
-      const assigned = bank.batteryIds
-        .map(id => batteryById.get(id))
-        .filter((item): item is BmsBatterySnapshot => {
-          if (!item) return false;
-          if (seenInBank.has(item.id)) return false;
-          seenInBank.add(item.id);
-          return true;
-        });
-
-      assigned.forEach(item => assignedBatteryIds.add(item.id));
-
-      const rows = Math.ceil(assigned.length / WidgetBmsComponent.IN_BANK_COLUMNS);
-      const singleRowTargetHeight = WidgetBmsComponent.SINGLE_ROW_BANK_HEIGHT;
-      const isSingleRowFullMode = !compactMode && rows === 1;
-      const bankHeaderHeight = isSingleRowFullMode
-        ? Math.max(0, singleRowTargetHeight - inBankRenderedHeight - WidgetBmsComponent.CARD_GAP)
-        : WidgetBmsComponent.BANK_HEADER_HEIGHT;
-      const batterySectionHeight = rows > 0
-        ? rows * inBankRenderedHeight + (rows - 1) * WidgetBmsComponent.CARD_GAP
-        : 0;
-
-      const naturalBankHeight = Math.max(
-        WidgetBmsComponent.BANK_MIN_HEIGHT,
-        bankHeaderHeight + batterySectionHeight + WidgetBmsComponent.CARD_GAP
-      );
-      const bankHeight = isSingleRowFullMode ? singleRowTargetHeight : naturalBankHeight;
-
-      const batteryCards: BmsRenderBattery[] = assigned.map((battery, index) => {
-        const column = index % WidgetBmsComponent.IN_BANK_COLUMNS;
-        const row = Math.floor(index / WidgetBmsComponent.IN_BANK_COLUMNS);
-        const x = WidgetBmsComponent.IN_BANK_PADDING_X + column * (inBankSlotWidth + WidgetBmsComponent.IN_BANK_COLUMN_GAP);
-        const y = bankHeaderHeight + 7 + row * (inBankRenderedHeight + WidgetBmsComponent.CARD_GAP);
-        return {
-          id: battery.id,
-          displayModel: batteryDisplayModels[battery.id],
-          key: `${bank.id}::${battery.id}`,
-          x,
-          y,
-          scale: inBankScale,
-          inBank: true,
-          compact: true
-        };
-      });
-
-      const renderBank: BmsRenderBank = {
-        id: bank.id,
-        name: bank.name,
-        batteryIds: bank.batteryIds,
-        totalCurrent: bank.totalCurrent,
-        totalPower: bank.totalPower,
-        avgSoc: bank.avgSoc,
-        remainingCapacity: bank.remainingCapacity,
-        timeRemaining: bank.timeRemaining,
-        displayModel: bankDisplayModels[bank.id],
-        x: 0,
-        y: nextBankY,
-        width: WidgetBmsComponent.BANK_CARD_WIDTH,
-        height: bankHeight,
-        batteries: batteryCards
-      };
-      nextBankY += bankHeight + WidgetBmsComponent.CARD_GAP;
-      return renderBank;
-    });
-
-    const unassignedStartY = renderBanks.length > 0 ? nextBankY : 0;
-    const unassignedScale = compactMode ? WidgetBmsComponent.COMPACT_UNASSIGNED_BATTERY_SCALE : 1;
-    const unassignedRenderedHeight = WidgetBmsComponent.BATTERY_CARD_HEIGHT * unassignedScale;
-    const unassignedBatteries = batteries
-      .filter(battery => !assignedBatteryIds.has(battery.id))
-      .sort((a, b) => a.id.localeCompare(b.id))
-      .map((battery, index): BmsRenderBattery => ({
-        id: battery.id,
-        displayModel: batteryDisplayModels[battery.id],
-        key: battery.id,
-        x: 0,
-        y: unassignedStartY + index * (unassignedRenderedHeight + WidgetBmsComponent.CARD_GAP),
-        scale: unassignedScale,
-        inBank: false,
-        compact: compactMode
-      }));
-
-    const lastBank = renderBanks[renderBanks.length - 1];
-    const bankBottom = lastBank ? lastBank.y + lastBank.height : 0;
-    const lastUnassigned = unassignedBatteries[unassignedBatteries.length - 1];
-    const unassignedBottom = lastUnassigned ? lastUnassigned.y + unassignedRenderedHeight : 0;
-
-    return {
-      banks: renderBanks,
-      unassignedBatteries,
-      contentHeight: Math.max(bankBottom, unassignedBottom)
-    };
-  }
-
-  private computeInBankBatterySlotWidth(): number {
-    const totalInnerWidth = WidgetBmsComponent.BANK_CARD_WIDTH
-      - WidgetBmsComponent.IN_BANK_PADDING_X * 2
-      - WidgetBmsComponent.IN_BANK_COLUMN_GAP;
-    return totalInnerWidth / WidgetBmsComponent.IN_BANK_COLUMNS;
-  }
-
-  private appendBatteryCardSkeleton(selection: Selection<SVGGElement, BmsRenderBattery, SVGGElement, unknown>): void {
-    selection.append('rect').attr('class', 'bms-battery').attr('rx', 4).attr('ry', 4);
-    selection.append('rect').attr('class', 'bms-battery-tip').attr('rx', 1).attr('ry', 1);
-    selection.append('rect').attr('class', 'bms-charge-fill').attr('rx', 3).attr('ry', 3);
-    selection.append('g').attr('class', 'bms-state-icon');
-    selection.append('text').attr('class', 'bms-ampere');
-    selection.append('text').attr('class', 'bms-volt-power');
-    const batterySoc = selection.append('text').attr('class', 'bms-soc');
-    batterySoc.append('tspan').attr('class', 'bms-soc-value');
-    batterySoc.append('tspan').attr('class', 'bms-soc-unit');
-    selection.append('text').attr('class', 'bms-actualCapacity');
-    selection.append('text').attr('class', 'bms-remaining');
-    selection.append('text').attr('class', 'bms-title');
-  }
-
-  private renderBatteryCards(
-    selection: Selection<SVGGElement, BmsRenderBattery, SVGGElement, unknown>,
-    widgetColors: ReturnType<typeof getColors>,
-    showTitle: boolean
-  ): void {
-    selection.attr('transform', item => `translate(${item.x},${item.y}) scale(${item.scale})`);
-    selection.select('rect.bms-battery')
-      .attr('width', item => item.inBank
-        ? WidgetBmsComponent.BATTERY_CARD_WIDTH
-        : (item.compact ? WidgetBmsComponent.BATTERY_CARD_WIDTH - WidgetBmsComponent.CARD_GAP : WidgetBmsComponent.BATTERY_CARD_WIDTH))
-      .attr('height', WidgetBmsComponent.BATTERY_CARD_HEIGHT)
-      .attr('fill', item => item.compact ? 'var(--mat-sys-background)' : 'var(--kip-contrast-dimmer-color)')
-      .attr('stroke', 'var(--kip-contrast-dimmer-color)')
-      .attr('stroke-width', 0);
-    selection.select('rect.bms-battery-tip')
-      .attr('x', WidgetBmsComponent.BATTERY_CARD_WIDTH)
-      .attr('y', WidgetBmsComponent.BATTERY_CARD_HEIGHT / 2 - 10)
-      .attr('width', 4)
-      .attr('height', 20)
-      .attr('fill', item => item.compact ? 'var(--mat-sys-background)' : 'var(--kip-contrast-dimmer-color)')
-      .attr('stroke', widgetColors.color)
-      .attr('stroke-width', 0);
-    selection.select('rect.bms-charge-fill')
-      .attr('x', 1.5)
-      .attr('y', 1.5)
-      .attr('width', item => item.displayModel.chargeWidth)
-      .attr('height', WidgetBmsComponent.BATTERY_CARD_HEIGHT - 3)
-      .attr('fill', item => item.compact ? item.displayModel.chargeBarColorCompact : item.displayModel.chargeBarColorRegular);
-    if (showTitle) {
-      selection.select('text.bms-title')
-        .attr('x', 5)
-        .attr('y', item => item.compact ? 11 : 14)
-        .attr('fill', 'var(--kip-contrast-dim-color)')
-        .attr('font-size', item => item.compact ? 8 : 12)
-        .attr('filter', item => item.displayModel.socGlowEnabled ? `url(#${this.glowFilterId})` : null)
-        .text(item => item.displayModel.titleText);
-    } else {
-      selection.select('text.bms-title').text('');
-    }
-    selection.select('text.bms-ampere')
-      .attr('x', 10)
-      .attr('y', 33)
-      .attr('fill', item => item.compact ? item.displayModel.currentTextColorCompact : item.displayModel.currentTextColorRegular)
-      .attr('font-size', 16)
-      .attr('filter', item => item.displayModel.socGlowEnabled ? `url(#${this.glowFilterId})` : null)
-      .text(item => item.displayModel.currentText);
-    selection.select('text.bms-volt-power')
-      .attr('x', 10)
-      .attr('y', 45)
-      .attr('fill', 'var(--kip-contrast-dim-color)')
-      .attr('font-size', 8)
-      .attr('opacity', 0.8)
-      .attr('filter', item => item.displayModel.socGlowEnabled ? `url(#${this.glowFilterId})` : null)
-      .text(item => item.compact ? item.displayModel.detailLineCompact : item.displayModel.detailLineRegular);
-    selection.select('text.bms-soc')
-      .attr('x', WidgetBmsComponent.BATTERY_CARD_WIDTH - 33)
-      .attr('y', 34)
-      .attr('fill', item => item.compact ? 'var(--kip-contrast-dim-color)' : 'var(--kip-contrast-color)')
-      .attr('text-anchor', 'middle')
-      .attr('font-size', 25)
-      .attr('font-weight', 700)
-      .attr('filter', item => item.displayModel.socGlowEnabled ? `url(#${this.glowFilterId})` : null);
-    selection.select('tspan.bms-soc-value')
-      .text(item => this.splitMetricText(item.displayModel.socText, '%').valueText);
-    selection.select('tspan.bms-soc-unit')
-      .attr('dx', 1)
-      .attr('font-size', 16)
-      .attr('font-weight', 500)
-      .text(item => this.splitMetricText(item.displayModel.socText, '%').unitText);
-    selection.select('text.bms-actualCapacity')
-      .attr('x', WidgetBmsComponent.BATTERY_CARD_WIDTH - 33)
-      .attr('y', 45)
-      .attr('fill', 'var(--kip-contrast-dim-color)')
-      .attr('text-anchor', 'middle')
-      .attr('font-size', 8)
-      .attr('filter', item => item.displayModel.socGlowEnabled ? `url(#${this.glowFilterId})` : null)
-      .text(item => item.compact ? '' : item.displayModel.remainingCapacityText);
-    selection.select('text.bms-remaining')
-      .attr('x', WidgetBmsComponent.BATTERY_CARD_WIDTH - 33)
-      .attr('y', 12)
-      .attr('fill', 'var(--kip-contrast-dim-color)')
-      .attr('text-anchor', 'middle')
-      .attr('font-size', 6)
-      .attr('filter', item => item.displayModel.socGlowEnabled ? `url(#${this.glowFilterId})` : null)
-      .text(item => item.compact ? '' : item.displayModel.remainingTimeText);
-    selection.select('g.bms-state-icon')
-      .attr('transform', `translate(${WidgetBmsComponent.BATTERY_CARD_WIDTH / 2 - 18}, ${WidgetBmsComponent.BATTERY_CARD_HEIGHT / 2 - 18})`)
-      .attr('display', item => item.compact && item.scale < 0.45 ? 'none' : null)
-      .attr('color', item => item.compact ? widgetColors.dim : widgetColors.color)
-      .attr('filter', item => item.displayModel.socGlowEnabled ? `url(#${this.glowFilterId})` : null)
-      .each((item, index, nodes) => {
-        const iconGroup = select(nodes[index]);
-        const iconKey = item.displayModel.iconKey;
-        const iconTemplate = iconKey === 'power_renewal' ? this.powerRenewalIconTemplate : this.powerAvailableIconTemplate;
-        if (!iconTemplate) {
-          iconGroup.selectAll('*').remove();
-          iconGroup.attr('data-icon-key', null);
-          return;
-        }
-        const iconGroupNode = iconGroup.node() as SVGGElement | null;
-        if (!iconGroupNode) return;
-        const currentIconKey = iconGroup.attr('data-icon-key');
-        if (currentIconKey === iconKey && iconGroupNode.firstElementChild) return;
-
-        iconGroup.selectAll('*').remove();
-
-        const iconNode = iconTemplate.cloneNode(true) as SVGSVGElement;
-        iconNode.removeAttribute('id');
-        iconNode.setAttribute('width', '36');
-        iconNode.setAttribute('height', '36');
-        if (!iconNode.getAttribute('viewBox')) {
-          iconNode.setAttribute('viewBox', '0 0 24 24');
-        }
-        iconGroupNode.appendChild(iconNode);
-        iconGroup.attr('data-icon-key', iconKey);
-      });
-  }
-
-  private formatVoltage(value: number | null | undefined): string {
-    if (value == null) return '-- V';
-    return `${value.toFixed(1)}V`;
-  }
-
-  private formatCurrent(value: number | null | undefined): string {
-    if (value == null) return '-- A';
-    return `${value.toFixed(1)}A`;
-  }
-
-  private formatPower(value: number | null | undefined): string {
-    if (value == null) return '';
-    return `${value.toFixed(0)}W`;
-  }
-
-  private formatEnergy(value: number | null | undefined): string {
-    if (value == null) return '';
-    value = this.units.convertToUnit('kWh', value);
-    return `${value}kWh`;
-  }
-
-  private formatSoc(value: number | null | undefined): string {
-    if (value == null) return '--%';
-    return `${Math.round(value * 100)}%`;
   }
 
   private resolveBatteryTitleText(battery: Pick<BmsBatterySnapshot, 'id' | 'name'>): string {
     return battery.name || `Battery ${battery.id}`;
   }
 
-  private formatDuration(seconds: number | null | undefined): string {
-    if (seconds == null) return '';
-    const converted = this.units.convertToUnit('D HH:MM:SS', seconds);
-    if (converted == null) return '';
-    return typeof converted === 'string' ? converted : `${converted}`;
-  }
-
-  private formatTemperature(value: unknown): string {
-    if (value == null) return '';
-    if (typeof value !== 'number') return '';
-    const displayUnit = this.units.getDefaults().Temperature;
-    const converted = this.units.convertToUnit(displayUnit, value);
-    if (converted === null) return '';
-    return `${converted.toFixed(1)} ${displayUnit === 'celsius' ? '°C' : '°F'}`;
-  }
-
-  private splitMetricText(rawText: string, unitSuffix: string): { valueText: string; unitText: string } {
-    if (!rawText) {
-      return { valueText: '', unitText: '' };
-    }
-
-    const trimmed = rawText.trim();
-    if (!trimmed) {
-      return { valueText: '', unitText: '' };
-    }
-
-    if (trimmed.endsWith(unitSuffix)) {
-      const valueText = trimmed.slice(0, Math.max(0, trimmed.length - unitSuffix.length)).trim();
-      return { valueText, unitText: unitSuffix };
-    }
-
-    return { valueText: trimmed, unitText: '' };
+  /** Remaining capacity in kWh (Signal K sends joules), as KIP showed it. */
+  private formatEnergy(value: number | null): string {
+    if (value == null || !Number.isFinite(value) || value <= 0) return '';
+    const kwh = this.units.convertToUnit('kWh', value);
+    return kwh == null ? '' : `${kwh.toFixed(1)} kWh`;
   }
 
   private sumNumbers(values: (number | null | undefined)[]): number | null {
@@ -1275,21 +594,59 @@ export class WidgetBmsComponent implements AfterViewInit, OnDestroy {
     return value;
   }
 
-  private buildSemiGaugeArcPath(radius: number, ratio: number | null | undefined): string {
-    const safeRatio = Math.max(0, Math.min(1, ratio ?? 0));
-    const startAngle = -Math.PI * 0.55;
-    const fullRange = Math.PI * 1.1;
-    const endAngle = startAngle + fullRange * safeRatio;
-    if (safeRatio <= 0) {
-      const x = radius * Math.cos(startAngle);
-      const y = radius * Math.sin(startAngle);
-      return `M ${x} ${y}`;
-    }
-    return arc()({
-      innerRadius: radius,
-      outerRadius: radius,
-      startAngle,
-      endAngle
-    }) ?? '';
-  }
+}
+
+/** Readings of one battery or bank, as toModernItem turns them into a row / ring. */
+interface BatteryReading {
+  id: string;
+  name: string;
+  isBank: boolean;
+  soc: number | null;
+  current: number | null;
+  voltage: number | null;
+  power: number | null;
+  /** In kelvin, as Signal K sends it. */
+  temperature: number | null;
+  timeRemaining: number | null;
+  states: BmsReadingStates;
+  remainingCapacity: number | null;
+}
+
+/** View model for the rows / rings layouts. */
+interface ModernBatteryItem {
+  id: string;
+  name: string;
+  isBank: boolean;
+  socValue: string;
+  socColor: string;
+  /** Lit segments of the 10-segment charge bar, 0-10. */
+  litSegments: number;
+  ringDash: string;
+  socUnitColor: string;
+  stateText: string;
+  stateColor: string;
+  /** Voltage and signed current, without units ('' when not reported), in their zone-aware colours. */
+  voltsText: string;
+  voltsColor: string;
+  voltsUnitColor: string;
+  ampsText: string;
+  ampsColor: string;
+  ampsUnitColor: string;
+  /** Power and temperature; in the temperature's zone colour while it is in a zone. */
+  details: string;
+  detailsColor: string;
+  timeText: string;
+}
+
+/** Steps of the 10-segment charge bar. */
+const SEGMENT_STEPS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
+/** '5 h 12 m left' / '1 h 05 m to full' from seconds; empty when unknown. */
+function formatHoursMinutes(seconds: number | null, charging: boolean): string {
+  if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return '';
+  // Round the total minutes first, so 59.98 min reads 1 h 00 m, never 0 h 60 m.
+  const total = Math.round(seconds / 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${h} h ${String(m).padStart(2, '0')} m ${charging ? 'to full' : 'left'}`;
 }

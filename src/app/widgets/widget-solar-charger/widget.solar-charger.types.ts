@@ -37,28 +37,3 @@ export interface SolarChargerSnapshot extends IElectricalTopologySnapshotCore {
   loadCurrent?: number | null;
   loadCurrentState?: TState | null;
 }
-
-export interface SolarChargerDisplayModel {
-  id: string;
-  source?: string | null;
-  deviceKey?: string;
-  titleText: string;
-  panelPowerText: string;
-  panelPowerUnitText: string;
-  panelPowerColor: string;
-  panelPowerGlowEnabled: boolean;
-  chargerCurrentTextColor: string;
-  chargerMetaTextColor: string;
-  panelValuesTextColor: string;
-  panelValuesGlowEnabled: boolean;
-  gaugeProgress: number;
-  gaugeSectionText: string;
-  yieldTodayText: string;
-  yieldYesterdayText: string;
-  chargerMode: string;
-  chargerSectionCurrent: string;
-  chargerSectionMetadata: string;
-  relaySectionVisible: boolean;
-  relaySectionText: string;
-  relayValuesTextColor: string;
-}

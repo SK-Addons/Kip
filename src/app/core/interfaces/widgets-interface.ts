@@ -107,6 +107,11 @@ export interface ElectricalFamilyConfig<TOptions = Record<string, never>> {
   cardMode?: ElectricalCardModeConfig;
 }
 
+/** AC widget layouts: a row per source, cards side by side, or a compact strip. */
+export type AcLayout = 'rows' | 'cards' | 'compact';
+/** Inverter widget layouts: battery -> power -> AC out flow, or compact rows. */
+export type InverterLayout = 'flow' | 'rows';
+
 export interface BmsWidgetConfig {
   trackedDevices?: ElectricalTrackedDevice[];
   groups?: ElectricalGroupConfig[];
@@ -177,6 +182,16 @@ export interface IWidgetSvcConfig {
 
   /** AC widget configuration */
   ac?: ElectricalFamilyConfig;
+  /** AC widget layout */
+  acLayout?: AcLayout;
+  /** Inverter widget layout */
+  inverterLayout?: InverterLayout;
+  /** Inverter widget: rated output in W; the output bar fills against it. Empty = automatic. */
+  inverterRatedPowerW?: number | null;
+  /** Inverter widget: AC-coupled PV rated output in W; the AC PV bar fills against it. Empty = automatic. */
+  inverterPvRatedPowerW?: number | null;
+  /** Inverter widget: show the AC PV bar (AC-coupled PV). Off by default. */
+  inverterShowAcPv?: boolean;
 
   /** Color from KIP selection tool to use as main display color */
   color?: string;
@@ -288,6 +303,12 @@ export interface IWidgetSvcConfig {
 
   /** Used by Widgets that support zones: Indicates if SK metadata zones should be applied or not */
   ignoreZones?: boolean;
+  /** Battery monitor layout: rows (default) or state-of-charge rings. */
+  bmsLayout?: 'rows' | 'rings';
+  /** Charger layout: rows (default) or cards. */
+  chargerLayout?: 'rows' | 'cards';
+  /** Solar charger layout: flow (default) or arc. */
+  solarLayout?: 'flow' | 'arc';
   /** Used by Widgets that support zones: If true, only paths that have at least one zones array item defined in SK metadata will be listed for selection */
   zonesOnlyPaths?: boolean;
   /** Option for widget that supports Signal K PUT command */

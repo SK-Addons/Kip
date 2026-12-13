@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { of, Subject } from 'rxjs';
-import { MatIconRegistry } from '@angular/material/icon';
+import { Subject } from 'rxjs';
 import { WidgetBmsComponent } from './widget-bms.component';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
@@ -17,6 +16,7 @@ describe('WidgetBmsComponent', () => {
     const runtimeOptions = {
         color: 'contrast',
         ignoreZones: false,
+        bmsLayout: 'rows' as 'rows' | 'rings',
         bms: {
             trackedDevices: [] as { id: string; source: string; key: string }[],
             banks: [] as unknown[],
@@ -42,18 +42,14 @@ describe('WidgetBmsComponent', () => {
             }
             return value;
         },
-        getDefaults: () => ({ Temperature: 'celsius' })
-    };
-
-    const iconRegistryMock = {
-        addSvgIconSetLiteral: () => iconRegistryMock,
-        addSvgIconSetInNamespace: () => iconRegistryMock,
-        addSvgIconLiteral: () => iconRegistryMock,
-        getNamedSvgIcon: () => of(document.createElementNS('http://www.w3.org/2000/svg', 'svg'))
+        getDefaults: () => ({ Temperature: 'celsius' }),
+        getSymbol: (measure: string) => (measure === 'celsius' ? '°C' : measure)
     };
 
     const themeMock = {
         contrast: '#fff',
+        green: '#00aa00',
+        orange: '#ff8800',
         dim: '#ccc',
         dimmer: '#999',
         zoneNominal: '#00ff00',
@@ -74,6 +70,7 @@ describe('WidgetBmsComponent', () => {
         liveSubject = new Subject<IPathUpdateWithPath>();
         runtimeOptions.color = 'contrast';
         runtimeOptions.ignoreZones = false;
+        runtimeOptions.bmsLayout = 'rows';
         runtimeOptions.bms.trackedDevices = [];
         runtimeOptions.bms.banks = [];
         runtimeOptions.bms.cardMode.displayMode = 'full';
@@ -92,8 +89,7 @@ describe('WidgetBmsComponent', () => {
             providers: [
                 { provide: DataService, useValue: dataServiceMock },
                 { provide: WidgetRuntimeDirective, useValue: runtimeMock },
-                { provide: UnitsService, useValue: unitsMock },
-                { provide: MatIconRegistry, useValue: iconRegistryMock }
+                { provide: UnitsService, useValue: unitsMock }
             ]
         }).compileComponents();
 
@@ -136,149 +132,86 @@ describe('WidgetBmsComponent', () => {
         }
     });
 
-    it('uses host renderMode input over widget card mode', () => {
-        runtimeOptions.bms.cardMode.displayMode = 'full';
-        runtimeOptions.bms.cardMode.metrics = ['voltage'];
-
-        fixture.detectChanges();
-        fixture.componentRef.setInput('renderMode', 'compact');
-        fixture.detectChanges();
-
-        const compact = (component as unknown as { isCompactCardMode: () => boolean }).isCompactCardMode();
-        expect(compact).toBe(true);
-    });
-
-    it('uses compact layout for unassigned batteries when compact mode is active', () => {
-        fixture.detectChanges();
-
-        const internals = component as unknown as {
-            bankSummaries: () => unknown[];
-            visibleBatteries: () => unknown[];
-            bankDisplayModels: () => Record<string, unknown>;
-            batteryDisplayModels: () => Record<string, unknown>;
-            buildRenderLayout: (banks: unknown[], batteries: unknown[], bankDisplayModels: Record<string, unknown>, batteryDisplayModels: Record<string, unknown>, compactMode: boolean) => {
-                unassignedBatteries: { compact: boolean; scale: number }[];
-                contentHeight: number;
-            };
-        };
-
-        const fullLayout = internals.buildRenderLayout(
-            internals.bankSummaries(),
-            internals.visibleBatteries(),
-            internals.bankDisplayModels(),
-            internals.batteryDisplayModels(),
-            false
-        );
-
-        fixture.componentRef.setInput('renderMode', 'compact');
-        fixture.detectChanges();
-
-        const compactLayout = internals.buildRenderLayout(
-            internals.bankSummaries(),
-            internals.visibleBatteries(),
-            internals.bankDisplayModels(),
-            internals.batteryDisplayModels(),
-            true
-        );
-
-        expect(compactLayout.unassignedBatteries).toHaveLength(2);
-        expect(compactLayout.unassignedBatteries.every(item => item.compact)).toBe(true);
-        expect(compactLayout.unassignedBatteries.every(item => item.scale < 1)).toBe(true);
-        expect(compactLayout.contentHeight).toBeLessThan(fullLayout.contentHeight);
-    });
-
-  it('keeps single-row full mode shorter than compact bank layout', () => {
-        runtimeOptions.bms.banks = [{
-            id: 'bank-1',
-            name: 'House Bank',
-            batteryIds: ['bat1'],
-            connectionMode: 'parallel'
-        }];
-
-        fixture.detectChanges();
-
-        const internals = component as unknown as {
-            bankSummaries: () => unknown[];
-            visibleBatteries: () => unknown[];
-            bankDisplayModels: () => Record<string, unknown>;
-            batteryDisplayModels: () => Record<string, unknown>;
-            buildRenderLayout: (banks: unknown[], batteries: unknown[], bankDisplayModels: Record<string, unknown>, batteryDisplayModels: Record<string, unknown>, compactMode: boolean) => {
-                banks: { height: number }[];
-            };
-        };
-
-        const fullLayout = internals.buildRenderLayout(
-            internals.bankSummaries(),
-            internals.visibleBatteries(),
-            internals.bankDisplayModels(),
-            internals.batteryDisplayModels(),
-            false
-        );
-
-        fixture.componentRef.setInput('renderMode', 'compact');
-        fixture.detectChanges();
-
-        const compactLayout = internals.buildRenderLayout(
-            internals.bankSummaries(),
-            internals.visibleBatteries(),
-            internals.bankDisplayModels(),
-            internals.batteryDisplayModels(),
-            true
-        );
-
-    const fullHeightRaw = fullLayout.banks[0]?.height;
-    const compactHeightRaw = compactLayout.banks[0]?.height;
-    const fullHeight = Number.isFinite(fullHeightRaw) ? fullHeightRaw : 0;
-    const compactHeight = Number.isFinite(compactHeightRaw) ? compactHeightRaw : 0;
-
-    expect(compactHeight).toBeGreaterThanOrEqual(fullHeight);
-    });
-
-    it('renders split value and unit tspans for bank metrics', () => {
-        runtimeOptions.bms.banks = [{
-            id: 'bank-1',
-            name: 'House Bank',
-            batteryIds: ['bat1'],
-            connectionMode: 'parallel'
-        }];
-
-        dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
-            initial: [
-                makeUpdate('self.electrical.batteries.bat1.current', 10),
-                makeUpdate('self.electrical.batteries.bat1.voltage', 12.5),
-                makeUpdate('self.electrical.batteries.bat1.capacity.stateOfCharge', 0.55),
-                makeUpdate('self.electrical.batteries.bat1.capacity.remaining', 100),
-                makeUpdate('self.electrical.batteries.bat1.capacity.actual', 200)
-            ],
-            live$: liveSubject.asObservable()
-        });
-
+    const createWith = (initial: IPathUpdateWithPath[]) => {
+        dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({ initial, live$: liveSubject.asObservable() });
         fixture = TestBed.createComponent(WidgetBmsComponent);
         component = fixture.componentInstance;
         fixture.componentRef.setInput('id', 'w-bms-1');
         fixture.componentRef.setInput('type', 'widget-bms');
         fixture.componentRef.setInput('theme', themeMock);
         fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+    };
 
-        const internals = component as unknown as {
-            buildRenderSnapshot: () => unknown;
-            render: (snapshot: unknown) => void;
-        };
-        const snapshot = internals.buildRenderSnapshot();
-        if (snapshot) {
-            internals.render(snapshot);
-        }
+    const items = () => (component as unknown as {
+        modernItems: () => { id: string; name: string; isBank: boolean; socValue: string; stateText: string; voltsText: string; ampsText: string; details: string; timeText: string; litSegments: number }[];
+    }).modernItems();
 
-        const host = fixture.nativeElement as HTMLElement;
-        expect(host.querySelector('tspan.bank-card-current-value')?.textContent).toBe('10.0');
-        expect(host.querySelector('tspan.bank-card-current-unit')?.textContent).toBe('A');
-        expect(host.querySelector('tspan.bank-card-power-value')?.textContent).toBe('125');
-        expect(host.querySelector('tspan.bank-card-power-unit')?.textContent).toBe('W');
-        expect(host.querySelector('tspan.bank-gauge-soc-value')?.textContent).toBe('50');
-        expect(host.querySelector('tspan.bank-gauge-soc-unit')?.textContent).toBe('%');
-        expect(host.querySelector('tspan.bank-actualCapacity-value')?.textContent).toBe('100');
-        expect(host.querySelector('tspan.bank-actualCapacity-unit')?.textContent).toBe('kWh');
-        expect(host.querySelector('tspan.bms-soc-value')?.textContent).toBe('55');
-        expect(host.querySelector('tspan.bms-soc-unit')?.textContent).toBe('%');
+    it('builds one row per battery with charge state, details and time', () => {
+        const host = createWith([
+            makeUpdate('self.electrical.batteries.house.name', 'House'),
+            makeUpdate('self.electrical.batteries.house.capacity.stateOfCharge', 0.78),
+            makeUpdate('self.electrical.batteries.house.voltage', 13.2),
+            makeUpdate('self.electrical.batteries.house.current', 18.4),
+            makeUpdate('self.electrical.batteries.house.capacity.timeRemaining', 5400),
+            makeUpdate('self.electrical.batteries.start.capacity.stateOfCharge', 0.95),
+            makeUpdate('self.electrical.batteries.start.current', -0.6),
+            makeUpdate('self.electrical.batteries.spare.current', 0.1)
+        ]);
+
+        const byId = (id: string) => items().find(i => i.id === id)!;
+        const [house, start, spare] = [byId('house'), byId('start'), byId('spare')];
+        expect(house).toMatchObject({ name: 'House', socValue: '78', stateText: 'Charging', timeText: '1 h 30 m to full' });
+        expect(house).toMatchObject({ voltsText: '13.2', ampsText: '+18.4', details: '243 W' });
+        expect(house.litSegments).toBe(8);
+        expect(start).toMatchObject({ name: 'Battery start', socValue: '95', stateText: 'Discharging' });
+        expect(spare).toMatchObject({ socValue: '--', stateText: 'Idle' });
+
+        expect(host.querySelectorAll('.erow')).toHaveLength(3);
+        expect(host.querySelector('.ring')).toBeNull();
+    });
+
+    it('uses the widget colour for charge and status, and the zone colour for readings in a zone', () => {
+        const warn = (path: string, value: number): IPathUpdateWithPath => ({ ...makeUpdate(path, value), update: { data: { value, timestamp: new Date() }, state: States.Warn } });
+        createWith([
+            makeUpdate('self.electrical.batteries.house.capacity.stateOfCharge', 0.78),
+            makeUpdate('self.electrical.batteries.house.current', 18.4),
+            warn('self.electrical.batteries.start.temperature', 330),
+            warn('self.electrical.batteries.start.capacity.stateOfCharge', 0.2)
+        ]);
+
+        const all = (component as unknown as {
+            modernItems: () => { id: string; socColor: string; stateColor: string; ampsColor: string; detailsColor: string }[];
+        }).modernItems();
+        const house = all.find(i => i.id === 'house');
+        const start = all.find(i => i.id === 'start');
+        expect(house).toMatchObject({ socColor: '#fff', stateColor: '#fff', ampsColor: '#fff' });
+        expect(start).toMatchObject({ socColor: '#ffaa00', detailsColor: '#ffaa00' });
+        // No zone pill or glow: the state is carried by the colours alone.
+        expect((fixture.nativeElement as HTMLElement).querySelector('.pill, .zone-cue')).toBeNull();
+    });
+
+    it('shows the KIP widget title', () => {
+        const host = createWith([makeUpdate('self.electrical.batteries.bat1.capacity.stateOfCharge', 0.5), makeUpdate('self.electrical.batteries.bat2.capacity.stateOfCharge', 0.9)]);
+        expect(host.querySelector('widget-title')).not.toBeNull();
+        expect((component as unknown as { displayLabel: () => string }).displayLabel()).toBe('Batteries');
+    });
+
+    it('lists banks before batteries that are not in a bank', () => {
+        runtimeOptions.bms.banks = [{ id: 'bank-1', name: 'House Bank', batteryIds: ['bat1'], connectionMode: 'parallel' }];
+        createWith([
+            makeUpdate('self.electrical.batteries.bat1.capacity.stateOfCharge', 0.5),
+            makeUpdate('self.electrical.batteries.bat2.capacity.stateOfCharge', 0.9)
+        ]);
+
+        expect(items().map(i => [i.name, i.isBank])).toEqual([['House Bank', true], ['Battery bat2', false]]);
+    });
+
+    it('renders rings when the rings layout is selected', () => {
+        runtimeOptions.bmsLayout = 'rings';
+        const host = createWith([makeUpdate('self.electrical.batteries.bat1.capacity.stateOfCharge', 0.5)]);
+
+        expect(host.querySelectorAll('.ecard .ring')).toHaveLength(1);
+        expect(host.querySelector('.ring-value')?.getAttribute('stroke-dasharray')).toBe(`${0.5 * 2 * Math.PI * 42} 1000`);
     });
 });

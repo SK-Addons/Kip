@@ -339,6 +339,71 @@
                   />
                 </mat-form-field>
               }
+              @if (($safeNavigationMigration(widgetConfig?.bmsLayout) !== undefined)) {
+                <mat-form-field>
+                  <mat-label>Layout</mat-label>
+                  <mat-select formControlName="bmsLayout" name="bmsLayout">
+                    <mat-option value="rows">Rows</mat-option>
+                    <mat-option value="rings">Rings</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              }
+              @if (($safeNavigationMigration(widgetConfig?.chargerLayout) !== undefined)) {
+                <mat-form-field>
+                  <mat-label>Layout</mat-label>
+                  <mat-select formControlName="chargerLayout" name="chargerLayout">
+                    <mat-option value="rows">Rows</mat-option>
+                    <mat-option value="cards">Cards</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              }
+              @if (($safeNavigationMigration(widgetConfig?.inverterLayout) !== undefined)) {
+                <mat-form-field>
+                  <mat-label>Layout</mat-label>
+                  <mat-select formControlName="inverterLayout" name="inverterLayout">
+                    <mat-option value="flow">Flow</mat-option>
+                    <mat-option value="rows">Rows</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              }
+              @if (($safeNavigationMigration(widgetConfig?.inverterRatedPowerW) !== undefined)) {
+                <mat-form-field>
+                  <mat-label>Inverter rating (W)</mat-label>
+                  <input matInput type="number" min="0" step="100" name="inverterRatedPowerW" formControlName="inverterRatedPowerW" placeholder="e.g. 3000" />
+                  <mat-hint>Optional. The output bar fills against this; empty uses the display range in Signal K on the output power (or current), else the highest output seen.</mat-hint>
+                </mat-form-field>
+              }
+              @if (($safeNavigationMigration(widgetConfig?.inverterShowAcPv) !== undefined)) {
+                <mat-checkbox name="inverterShowAcPv" formControlName="inverterShowAcPv">
+                  Show AC PV (AC-coupled solar on the inverter's output)
+                </mat-checkbox>
+              }
+              @if (($safeNavigationMigration(widgetConfig?.inverterPvRatedPowerW) !== undefined) && formMaster.value.inverterShowAcPv) {
+                <mat-form-field>
+                  <mat-label>AC PV rating (W)</mat-label>
+                  <input matInput type="number" min="0" step="50" name="inverterPvRatedPowerW" formControlName="inverterPvRatedPowerW" placeholder="e.g. 600" />
+                  <mat-hint>Optional. For AC-coupled PV: the AC PV bar fills against this; empty uses the display range in Signal K on the PV power, else the highest output seen.</mat-hint>
+                </mat-form-field>
+              }
+              @if (($safeNavigationMigration(widgetConfig?.acLayout) !== undefined)) {
+                <mat-form-field>
+                  <mat-label>Layout</mat-label>
+                  <mat-select formControlName="acLayout" name="acLayout">
+                    <mat-option value="rows">Rows</mat-option>
+                    <mat-option value="cards">Cards</mat-option>
+                    <mat-option value="compact">Compact strip</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              }
+              @if (($safeNavigationMigration(widgetConfig?.solarLayout) !== undefined)) {
+                <mat-form-field>
+                  <mat-label>Layout</mat-label>
+                  <mat-select formControlName="solarLayout" name="solarLayout">
+                    <mat-option value="flow">Flow</mat-option>
+                    <mat-option value="arc">Arc</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              }
               @if (($safeNavigationMigration(widgetConfig?.ignoreZones) !== undefined)) {
                 <mat-checkbox name="ignoreZones" formControlName="ignoreZones">
                   Ignore Zones configuration

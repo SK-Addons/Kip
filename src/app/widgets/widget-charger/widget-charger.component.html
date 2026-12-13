@@ -1,8 +1,57 @@
 <widget-title [text]="displayLabel()" [color]="labelColor()" />
-<svg #chargerSvg class="charger-svg" aria-hidden="false"></svg>
-@if (!hasChargers()) {
-<div class="charger-empty">
-  <div class="charger-empty-title">No chargers detected</div>
-  <div class="charger-empty-sub">Check Signal K charger paths or select chargers in widget settings.</div>
-</div>
+@if (hasChargers()) {
+  <div class="elec" [style.--items]="modernItems().length || 1">
+    @if (layout() === 'cards') {
+      <div class="elec-cards" role="list">
+        @for (item of modernItems(); track item.key) {
+          <div class="ecard" role="listitem" [style.--stage-color]="item.stageColor">
+            <div class="erow-head">
+              <span class="name">{{ item.name }}</span>
+            </div>
+            <div class="side-strong" [style.color]="item.stageColor">{{ item.stageText || '--' }}</div>
+            <ng-container *ngTemplateOutlet="stages; context: { $implicit: item }" />
+            <div class="big" [style.color]="item.voltageColor">{{ item.voltageText }}<span class="unit" [style.color]="item.voltageUnitColor">V</span></div>
+            <div class="side-strong amps" [style.color]="item.currentColor">{{ item.currentText }}</div>
+            <div class="details" [style.color]="item.extraColor">{{ item.extraText }}</div>
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="elec-rows" role="list">
+        @for (item of modernItems(); track item.key) {
+          <div class="erow" role="listitem" [style.--stage-color]="item.stageColor">
+            <div class="erow-head">
+              <span class="name">{{ item.name }}</span>
+              @if (item.stageText) {
+                <span class="chip" [style.--chip-color]="item.stageColor">{{ item.stageText }}</span>
+              }
+            </div>
+            <div class="erow-main">
+              <span class="big" [style.color]="item.voltageColor">{{ item.voltageText }}<span class="unit" [style.color]="item.voltageUnitColor">V</span></span>
+              <span class="side">
+                <span class="side-strong amps" [style.color]="item.currentColor">{{ item.currentText }}</span><br />
+                <span class="muted" [style.color]="item.extraColor">{{ item.extraText }}</span>
+              </span>
+            </div>
+            <ng-container *ngTemplateOutlet="stages; context: { $implicit: item }" />
+          </div>
+        }
+      </div>
+    }
+  </div>
+} @else {
+  <div class="elec elec-empty">
+    <div class="elec-empty-title">No chargers detected</div>
+    <div class="elec-empty-sub">Check Signal K charger paths or select chargers in widget settings.</div>
+  </div>
 }
+
+<ng-template #stages let-item>
+  @if (item.stageIndex >= 0) {
+    <div class="stages" aria-hidden="true">
+      @for (s of stageNames; track s; let i = $index) {
+        <span [class.active]="i === item.stageIndex" [class.done]="i < item.stageIndex">{{ s }}</span>
+      }
+    </div>
+  }
+</ng-template>
