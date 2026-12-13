@@ -16,11 +16,3 @@ export function mostSevereState(states: (TState | null | undefined)[]): TState |
   return best;
 }
 
-/**
- * The most severe alerting state among a device snapshot's `*State` fields (voltageState,
- * currentState, ...), or null when none is alerting. Multi-metric widgets (the electrical ones)
- * use it to colour a device's main reading when any of its readings is in an alerting zone.
- */
-export function worstSnapshotState(snapshot: object): TState | null {
-  return mostSevereState(Object.entries(snapshot).filter(([key]) => key.endsWith('State')).map(([, value]) => value as TState));
-}

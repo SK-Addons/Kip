@@ -65,8 +65,8 @@
               <span class="big" [style.color]="item.socColor">{{ item.socValue }}<span class="unit" [style.color]="item.socUnitColor">%</span></span>
             </div>
             <div class="seg" [style.--seg-color]="item.socColor" aria-hidden="true">
-              @for (lit of item.segments; track $index) {
-                <span [class.lit]="lit"></span>
+              @for (i of segmentSteps; track i) {
+                <span [class.lit]="i < item.litSegments"></span>
               }
             </div>
           </div>
@@ -75,8 +75,8 @@
     }
   </div>
 } @else {
-  <div class="elec bms-empty">
-    <div class="bms-empty-title">No batteries detected</div>
-    <div class="bms-empty-sub">Check Signal K battery paths or select batteries in widget settings.</div>
+  <div class="elec elec-empty">
+    <div class="elec-empty-title">No batteries detected</div>
+    <div class="elec-empty-sub">Check Signal K battery paths or select batteries in widget settings.</div>
   </div>
 }

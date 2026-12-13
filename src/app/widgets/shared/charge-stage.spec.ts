@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chargeStageStep } from './charge-stage';
+import { chargeStageLabel, chargeStageStep } from './charge-stage';
 
 describe('chargeStageStep', () => {
   it('matches stage names from different devices', () => {
@@ -17,5 +17,14 @@ describe('chargeStageStep', () => {
     expect(chargeStageStep('inverting')).toBe(-1);
     expect(chargeStageStep('')).toBe(-1);
     expect(chargeStageStep(null)).toBe(-1);
+  });
+});
+
+describe('chargeStageLabel', () => {
+  it('trims and capitalises the first letter', () => {
+    expect(chargeStageLabel(' float ')).toBe('Float');
+    expect(chargeStageLabel('bulk charging')).toBe('Bulk charging');
+    expect(chargeStageLabel('')).toBe('');
+    expect(chargeStageLabel(null)).toBe('');
   });
 });

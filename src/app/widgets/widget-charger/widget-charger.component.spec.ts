@@ -43,7 +43,8 @@ describe('WidgetChargerComponent', () => {
   const runtimeMock = { options: vi.fn() };
   const unitsMock = {
     convertToUnit: (_unit: string, value: unknown) => value,
-    getDefaults: () => ({ Temperature: 'celsius' })
+    getDefaults: () => ({ Temperature: 'celsius' }),
+    getSymbol: (measure: string) => (measure === 'celsius' ? '°C' : measure)
   };
 
   const setup = async (

@@ -1,37 +1,5 @@
 @use '../shared/electrical-modern';
 
-:host {
-  display: block;
-  height: 100%;
-  width: 100%;
-  position: relative;
-  overflow: hidden;
-  container-type: size;
-}
-
-// Title canvas over the whole tile, as in other KIP widgets; content sits under its band.
-widget-title {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.solar-empty {
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-
-.solar-empty-title {
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.solar-empty-sub {
-  font-size: 14px;
-  color: var(--kip-contrast-dim-color);
-}
-
 // --- Modern solar layouts -------------------------------------------------
 
 // A single unit has much more room: scale type up from the shared row size.
@@ -193,7 +161,6 @@ widget-title {
 }
 
 .arc-value {
-  stroke: var(--accent);
   transition: stroke-dasharray 600ms ease-out;
 }
 

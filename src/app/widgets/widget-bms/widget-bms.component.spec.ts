@@ -42,7 +42,8 @@ describe('WidgetBmsComponent', () => {
             }
             return value;
         },
-        getDefaults: () => ({ Temperature: 'celsius' })
+        getDefaults: () => ({ Temperature: 'celsius' }),
+        getSymbol: (measure: string) => (measure === 'celsius' ? '°C' : measure)
     };
 
     const themeMock = {
@@ -143,7 +144,7 @@ describe('WidgetBmsComponent', () => {
     };
 
     const items = () => (component as unknown as {
-        modernItems: () => { id: string; name: string; isBank: boolean; socValue: string; stateText: string; voltsText: string; ampsText: string; details: string; timeText: string; segments: boolean[] }[];
+        modernItems: () => { id: string; name: string; isBank: boolean; socValue: string; stateText: string; voltsText: string; ampsText: string; details: string; timeText: string; litSegments: number }[];
     }).modernItems();
 
     it('builds one row per battery with charge state, details and time', () => {
@@ -162,7 +163,7 @@ describe('WidgetBmsComponent', () => {
         const [house, start, spare] = [byId('house'), byId('start'), byId('spare')];
         expect(house).toMatchObject({ name: 'House', socValue: '78', stateText: 'Charging', timeText: '1 h 30 m to full' });
         expect(house).toMatchObject({ voltsText: '13.2', ampsText: '+18.4', details: '243 W' });
-        expect(house.segments.filter(Boolean)).toHaveLength(8);
+        expect(house.litSegments).toBe(8);
         expect(start).toMatchObject({ name: 'Battery start', socValue: '95', stateText: 'Discharging' });
         expect(spare).toMatchObject({ socValue: '--', stateText: 'Idle' });
 

@@ -31,4 +31,18 @@ export interface BmsBankSummary {
   avgSoc: number | null;
   remainingCapacity: number | null;
   timeRemaining: number | null;
+  /** A member's voltage while one is in a zone (series banks have no single voltage), else null. */
+  voltage: number | null;
+  /** Temperature (kelvin) of the member in the most severe zone, else of the first member with one. */
+  temperature: number | null;
+  /** Most severe zone state of each reading across the members. */
+  states: BmsReadingStates;
+}
+
+/** Zone states of the readings a battery (or bank) row colours. */
+export interface BmsReadingStates {
+  soc: TState | null | undefined;
+  volts: TState | null | undefined;
+  amps: TState | null | undefined;
+  temperature: TState | null | undefined;
 }

@@ -5,14 +5,16 @@ import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.dir
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { UnitsService } from '../../core/services/units.service';
-import { dimColor, getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { NgTemplateOutlet } from '@angular/common';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
 import type { ElectricalTrackedDevice, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../core/services/app-service';
 import type { ChargerSnapshot } from './widget-charger.types';
-import { chargeStageStep } from '../shared/charge-stage';
+import { CHARGE_STAGES, chargeStageLabel, chargeStageStep } from '../shared/charge-stage';
+import { controlColors } from '../shared/control-colors';
+import { formatTemperature, unitColor } from '../shared/electrical-format';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -101,13 +103,17 @@ export class WidgetChargerComponent implements OnDestroy {
   protected readonly hasChargers = computed(() => this.visibleChargers().length > 0);
 
   protected readonly layout = computed(() => this.runtime.options()?.chargerLayout === 'cards' ? 'cards' : 'rows');
-  protected readonly stageNames = CHARGE_STAGES;
+  /** Labels of the stage strip. Read when rendering: in the unit-test bundle the shared constant is still unset when the component is created. */
+  protected get stageNames(): typeof CHARGE_STAGES {
+    return CHARGE_STAGES;
+  }
 
   protected readonly modernItems = computed<ModernChargerItem[]>(() => {
     const theme = this.theme();
     const ignoreZones = this.ignoreZones();
     const titles = this.titles();
-    const widgetColor = theme ? getColors(this.colorRole(), theme).color : 'var(--kip-contrast-color)';
+    const colors = this.colors();
+    const widgetColor = colors.color;
     return this.visibleChargers().map(c => {
       const key = c.deviceKey ?? c.id;
       const stageText = this.resolveStageText(c);
@@ -126,12 +132,12 @@ export class WidgetChargerComponent implements OnDestroy {
         stageIndex,
         stageColor: fault ? resolveZoneAwareColor(States.Alarm, widgetColor, theme, false) : stageIndex >= 0 ? widgetColor : 'var(--kip-contrast-dim-color)',
         voltageColor,
-        voltageUnitColor: dimColor(voltageColor, theme),
+        voltageUnitColor: unitColor(voltageColor, colors, theme),
         currentColor,
         extraColor: resolveZoneAwareColor(mostSevereState([c.powerState, c.temperatureState]), 'var(--kip-contrast-dim-color)', theme, ignoreZones),
         voltageText: voltage == null ? '--' : voltage.toFixed(1),
         currentText: c.current == null ? '-- A' : `${c.current.toFixed(1)} A`,
-        extraText: [c.power != null ? `${c.power.toFixed(0)} W` : '', c.temperature != null ? `${this.formatTemperature(c.temperature)} ${this.units.getDefaults().Temperature === 'celsius' ? '°C' : '°F'}` : '']
+        extraText: [c.power != null ? `${c.power.toFixed(0)} W` : '', formatTemperature(this.units, c.temperature, 0)]
           .filter(Boolean).join(' · '),
       };
     });
@@ -147,14 +153,19 @@ export class WidgetChargerComponent implements OnDestroy {
 
     return this.resolveTitleText(chargers[0]);
   });
-  protected readonly labelColor = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.colorRole(), theme).dim : 'var(--kip-contrast-dim-color)';
-  });
+  /** Widget colour (readings, stages) and its dim tone (title), from the KIP palette. */
+  protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
+  protected readonly labelColor = computed(() => this.colors().dim);
+
+  /** What the titles depend on, so they rebuild only when a name, id or source changes, not on every reading. */
+  private readonly titleSources = computed(
+    () => this.visibleChargers().map(({ id, name, source, deviceKey }) => ({ id, name, source, deviceKey })),
+    { equal: (a, b) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.name === b[i].name && x.source === b[i].source && x.deviceKey === b[i].deviceKey) }
+  );
 
   /** Display name per charger key; adds the source when two chargers share an id. */
   protected readonly titles = computed<Record<string, string>>(() => {
-    const chargers = this.visibleChargers();
+    const chargers = this.titleSources();
     const idCount = new Map<string, number>();
     chargers.forEach(charger => idCount.set(charger.id, (idCount.get(charger.id) ?? 0) + 1));
 
@@ -403,7 +414,7 @@ export class WidgetChargerComponent implements OnDestroy {
           }
 
           if (next.rawPower == null) {
-            next.powerState = this.resolveMostSevereState(next.voltageState ?? null, next.currentState ?? null);
+            next.powerState = mostSevereState([next.voltageState, next.currentState]);
           }
 
           if (!changed) {
@@ -530,7 +541,7 @@ export class WidgetChargerComponent implements OnDestroy {
     return true;
   }
 
-  private resolveTitleText(charger: ChargerSnapshot, includeSource = false): string {
+  private resolveTitleText(charger: Pick<ChargerSnapshot, 'id' | 'name' | 'source'>, includeSource = false): string {
     const baseTitle = charger.name || `Charger ${charger.id}`;
     if (!includeSource || !charger.source) {
       return baseTitle;
@@ -541,22 +552,8 @@ export class WidgetChargerComponent implements OnDestroy {
 
   /** Stage / mode for the modern layouts: charging mode, else mode, else every lit LED, as KIP showed them. */
   private resolveStageText(charger: ChargerSnapshot): string {
-    const text = charger.chargingMode ?? charger.mode;
-    if (text) return text.charAt(0).toUpperCase() + text.slice(1);
-    const leds: [boolean | null | undefined, string][] = [
-      [charger.ledsAbsorption, 'Absorption'], [charger.ledsBulk, 'Bulk'], [charger.ledsFloat, 'Float'],
-      [charger.ledsInverter, 'Inverter'], [charger.ledsLowBattery, 'Low Battery'], [charger.ledsMains, 'Mains'],
-      [charger.ledsOverload, 'Overload'], [charger.ledsTemperature, 'Temperature'],
-    ];
-    return leds.filter(([on]) => on === true).map(([, label]) => label).join(' / ');
-  }
-
-  private formatTemperature(value: number | null | undefined): string {
-    if (value == null || Number.isNaN(value)) {
-      return '-';
-    }
-
-    return `${value.toFixed(0)}`;
+    return chargeStageLabel(charger.chargingMode ?? charger.mode)
+      || LED_LABELS.filter(([led]) => charger[led] === true).map(([, label]) => label).join(' / ');
   }
 
   private toStringValue(value: unknown): string | null {
@@ -582,14 +579,6 @@ export class WidgetChargerComponent implements OnDestroy {
     return null;
   }
 
-  private resolveMostSevereState(...states: (TState | null | undefined)[]): TState | null {
-    if (states.some(state => state === States.Alert)) return States.Alert;
-    if (states.some(state => state === States.Alarm)) return States.Alarm;
-    if (states.some(state => state === States.Warn)) return States.Warn;
-    if (states.some(state => state === States.Normal)) return States.Normal;
-    return null;
-  }
-
   private toNumber(value: unknown, unitHint: string): number | null {
     if (value == null || typeof value === 'boolean') {
       return null;
@@ -605,7 +594,12 @@ export class WidgetChargerComponent implements OnDestroy {
   }
 }
 
-const CHARGE_STAGES = ['Bulk', 'Absorption', 'Float'];
+/** Charger LEDs and their labels, in the order KIP listed the lit ones. */
+const LED_LABELS: readonly [keyof ChargerSnapshot, string][] = [
+  ['ledsAbsorption', 'Absorption'], ['ledsBulk', 'Bulk'], ['ledsFloat', 'Float'],
+  ['ledsInverter', 'Inverter'], ['ledsLowBattery', 'Low Battery'], ['ledsMains', 'Mains'],
+  ['ledsOverload', 'Overload'], ['ledsTemperature', 'Temperature'],
+];
 
 /** View model for the rows / cards layouts. */
 interface ModernChargerItem {

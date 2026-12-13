@@ -1,37 +1,5 @@
 @use '../shared/electrical-modern';
 
-:host {
-  display: block;
-  height: 100%;
-  width: 100%;
-  position: relative;
-  overflow: hidden;
-  container-type: size;
-}
-
-// Title canvas over the whole tile, as in other KIP widgets; content sits under its band.
-widget-title {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.charger-empty {
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-
-.charger-empty-title {
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.charger-empty-sub {
-  font-size: 14px;
-  color: var(--kip-contrast-dim-color);
-}
-
 // Charge current: the reading people watch while charging, a step up from the other side text.
 .side-strong.amps {
   font-size: 1.5em;

@@ -39,6 +39,11 @@
       </div>
     }
   </div>
+} @else {
+  <div class="elec elec-empty">
+    <div class="elec-empty-title">No chargers detected</div>
+    <div class="elec-empty-sub">Check Signal K charger paths or select chargers in widget settings.</div>
+  </div>
 }
 
 <ng-template #stages let-item>
@@ -50,10 +55,3 @@
     </div>
   }
 </ng-template>
-
-@if (!hasChargers()) {
-<div class="elec charger-empty">
-  <div class="charger-empty-title">No chargers detected</div>
-  <div class="charger-empty-sub">Check Signal K charger paths or select chargers in widget settings.</div>
-</div>
-}

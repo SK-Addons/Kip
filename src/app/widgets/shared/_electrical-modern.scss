@@ -2,22 +2,54 @@
 // KIP's widget title (<widget-title>) in the top band, then rows or cards under it whose text
 // scales with the tile via container query units. The host sets --items to the number of
 // rows / cards. Sizes are capped but have no floor, so the widgets keep shrinking with the tile.
+@use 'title-area' as *;
 
-// Space under the title band (10% of the tile plus the padding), inside the standard padding.
+:host {
+  display: block;
+  height: 100%;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+}
+
+// Title canvas over the whole tile, as in other KIP widgets; content sits under its band.
+widget-title {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+// Space under the title band, inside the standard padding: rows or cards stacked from the top.
 .elec {
+  @include area-under-title;
   --items: 1;
   // Unfilled part of bars, segments and rings: the same grey as the boxes.
   --elec-track: var(--mat-sys-background);
-  position: absolute;
-  top: calc(10% + 2 * var(--kip-widget-card-padding));
-  right: var(--kip-widget-card-padding);
-  bottom: var(--kip-widget-card-padding);
-  left: var(--kip-widget-card-padding);
-  display: flex;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   gap: var(--kip-widget-card-gap);
   color: var(--kip-contrast-color);
   overflow: hidden;
+  pointer-events: auto;
+}
+
+// No device found: a centred message in place of the rows / cards.
+.elec-empty {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.elec-empty-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.elec-empty-sub {
+  font-size: 14px;
+  color: var(--kip-contrast-dim-color);
 }
 
 // Rows share the remaining height; type scales with row height and tile width.
@@ -293,13 +325,4 @@
   &::before {
     height: 0.4rem;
   }
-}
-
-// Very short rows / cards drop their least important lines rather than clip.
-@container erow (height < 62px) {
-  .meta .details { display: none; }
-}
-
-@container ecard (height < 150px) {
-  .ecard-time { display: none; }
 }

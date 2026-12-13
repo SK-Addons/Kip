@@ -1,11 +1,11 @@
 <widget-title [text]="displayLabel()" [color]="labelColor()" />
 @if (hasChargers()) {
-  <div class="elec" [style.--items]="modernItems().length || 1" [style.--accent]="accentColor()">
+  <div class="elec" [style.--items]="modernItems().length || 1" [style.--accent]="colors().color">
     @if (layout() === 'arc') {
       <div class="elec-cards" role="list">
         @for (item of modernItems(); track item.key) {
           <div class="ecard arc-card" role="listitem">
-            @if (modernItems().length > 1) {
+            @if (!single()) {
               <div class="name">{{ item.name }}</div>
             }
             <div class="arc">
@@ -32,8 +32,8 @@
     } @else {
       <div class="elec-rows" role="list">
         @for (item of modernItems(); track item.key) {
-          <div class="erow solar" role="listitem" [style.--stage-color]="item.stateColor">
-            @if (modernItems().length > 1) {
+          <div class="erow solar" role="listitem">
+            @if (!single()) {
               <div class="erow-head">
                 <span class="name">{{ item.name }}</span>
                 <ng-container *ngTemplateOutlet="chips; context: { $implicit: item }" />
@@ -47,7 +47,7 @@
                 @if (item.ratedText) {
                   <span class="muted">{{ item.ratedText }}</span>
                 }
-                @if (modernItems().length === 1) {
+                @if (single()) {
                   <ng-container *ngTemplateOutlet="chips; context: { $implicit: item }" />
                 }
               </div>
@@ -61,9 +61,9 @@
     }
   </div>
 } @else {
-  <div class="elec solar-empty">
-    <div class="solar-empty-title">No solar chargers detected</div>
-    <div class="solar-empty-sub">Check Signal K solar paths or select chargers in widget settings.</div>
+  <div class="elec elec-empty">
+    <div class="elec-empty-title">No solar chargers detected</div>
+    <div class="elec-empty-sub">Check Signal K solar paths or select chargers in widget settings.</div>
   </div>
 }
 

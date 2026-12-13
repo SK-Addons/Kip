@@ -1,8 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { chargeStageStep } from '../shared/charge-stage';
+import { chargeStageLabel, chargeStageStep } from '../shared/charge-stage';
+import { controlColors } from '../shared/control-colors';
+import { formatTemperature, unitColor } from '../shared/electrical-format';
 import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { dimColor, getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
@@ -59,10 +61,9 @@ export class WidgetSolarChargerComponent implements OnDestroy {
 
     return this.resolveTitleText(solarUnits[0]);
   });
-  protected readonly labelColor = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.colorRole(), theme).dim : 'var(--kip-contrast-dim-color)';
-  });
+  /** Widget colour (readings, yield bars, flow arrows) and its dim tone (title), from the KIP palette. */
+  protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
+  protected readonly labelColor = computed(() => this.colors().dim);
 
   private pathBatchTimerId: number | null = null;
   private initialPathPaintDone = false;
@@ -97,25 +98,26 @@ export class WidgetSolarChargerComponent implements OnDestroy {
 
   protected readonly hasChargers = computed(() => this.visibleSolarUnits().length > 0);
 
-  /** Widget colour for the yield bars and flow arrows. */
-  protected readonly accentColor = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.colorRole(), theme).color : 'var(--kip-contrast-color)';
-  });
   protected readonly layout = computed(() => this.runtime.options()?.solarLayout === 'arc' ? 'arc' : 'flow');
 
   /** Highest panel power seen today per unit key (resets at local midnight). */
   private readonly peaks = signal<Record<string, { day: string; watts: number }>>({});
+
+  /** One unit: the widget title names it, so its row / card doesn't repeat the name. */
+  protected readonly single = computed(() => this.modernItems().length === 1);
 
   protected readonly modernItems = computed<ModernSolarItem[]>(() => {
     const theme = this.theme();
     const options = this.optionsById();
     const peaks = this.peaks();
     const ignoreZones = this.ignoreZones();
-    const widgetColor = this.accentColor();
+    const colors = this.colors();
+    const widgetColor = colors.color;
     // Readings take their zone colour while in a zone, as in KIP.
     const zoneColor = (state: TState | null | undefined, base: string) => resolveZoneAwareColor(state, base, theme, ignoreZones);
     const dim = 'var(--kip-contrast-dim-color)';
+    const day = new Date().toDateString();
+    const join = (...parts: string[]) => parts.filter(Boolean).join(' · ');
     return this.visibleSolarUnits().map(s => {
       const key = s.deviceKey ?? s.id;
       const mode = s.chargingMode ?? s.controllerMode ?? '';
@@ -123,24 +125,22 @@ export class WidgetSolarChargerComponent implements OnDestroy {
       const charging = chargeStageStep(mode) >= 0;
       // The big reading is panel power, else battery power; it takes the zone colour of what it shows
       // (panel current when panel power is derived from V x I, as KIP did).
-      const panelPower = s.panelPower ?? s.rawPanelPower ?? null;
-      const power = panelPower ?? s.power ?? s.rawBatteryPower ?? null;
-      const powerColor = zoneColor(panelPower != null ? s.panelPowerState ?? s.panelCurrentState : s.currentState, widgetColor);
+      const power = displayPower(s);
+      const powerColor = zoneColor(s.panelPower != null ? s.panelPowerState ?? s.panelCurrentState : s.currentState, widgetColor);
       const today = s.yieldToday ?? null;
       const yesterday = s.yieldYesterday ?? null;
       const yieldMax = Math.max(today ?? 0, yesterday ?? 0) || 1;
       // Arc scale: the array's rated power when set, else today's peak so far.
       const rated = options[s.id]?.arrayRatedPowerW ?? null;
-      const peak = peaks[key]?.day === new Date().toDateString() ? peaks[key].watts : 0;
+      const peak = peaks[key]?.day === day ? peaks[key].watts : 0;
       const scale = rated && rated > 0 ? rated : peak;
-      const join = (...parts: string[]) => parts.filter(Boolean).join(' · ');
       return {
         key,
         name: this.resolveTitleText(s),
-        stateText: mode ? mode.charAt(0).toUpperCase() + mode.slice(1) : '',
+        stateText: chargeStageLabel(mode),
         stateColor: charging ? widgetColor : dim,
         powerColor,
-        powerUnitColor: dimColor(powerColor, theme),
+        powerUnitColor: unitColor(powerColor, colors, theme),
         panelMainColor: zoneColor(s.panelVoltageState, widgetColor),
         panelSubColor: zoneColor(mostSevereState([s.panelCurrentState, s.panelTemperatureState]), dim),
         batteryMainColor: zoneColor(s.currentState, widgetColor),
@@ -153,8 +153,8 @@ export class WidgetSolarChargerComponent implements OnDestroy {
         panelMain: s.panelVoltage == null ? '-- V' : `${s.panelVoltage.toFixed(1)} V`,
         panelSub: join(s.panelCurrent != null ? `${s.panelCurrent.toFixed(1)} A` : '', s.panelPower != null ? `${s.panelPower.toFixed(0)} W` : ''),
         batteryMain: s.current == null ? '-- A' : `${s.current.toFixed(1)} A`,
-        batterySub: join(s.voltage != null ? `${s.voltage.toFixed(1)} V` : '', s.temperature != null ? this.formatTemperature(s.temperature) : ''),
-        loadText: s.load == null && s.loadCurrent == null ? '' : join(`Load ${this.formatRelayState(s.load ?? null) || '--'}`, s.loadCurrent != null ? `${s.loadCurrent.toFixed(1)} A` : ''),
+        batterySub: join(s.voltage != null ? `${s.voltage.toFixed(1)} V` : '', formatTemperature(this.units, s.temperature, 1)),
+        loadText: s.load == null && s.loadCurrent == null ? '' : join(`Load ${this.formatRelayState(s.load) || '--'}`, s.loadCurrent != null ? `${s.loadCurrent.toFixed(1)} A` : ''),
         todayText: today == null ? '--' : `${today.toFixed(1)} kWh`,
         yesterdayText: yesterday == null ? '--' : `${yesterday.toFixed(1)} kWh`,
         todayPct: today == null ? 0 : (today / yieldMax) * 100,
@@ -169,19 +169,21 @@ export class WidgetSolarChargerComponent implements OnDestroy {
       const units = this.visibleSolarUnits();
       untracked(() => {
         const day = new Date().toDateString();
-        const peaks = { ...this.peaks() };
-        let changed = false;
+        let peaks = this.peaks();
+        let copied = false;
         for (const s of units) {
-          const watts = s.panelPower ?? s.rawPanelPower ?? s.power ?? s.rawBatteryPower ?? null;
+          const watts = displayPower(s);
           if (watts == null) continue;
           const key = s.deviceKey ?? s.id;
           const prev = peaks[key];
-          if (!prev || prev.day !== day || watts > prev.watts) {
-            peaks[key] = { day, watts: prev && prev.day === day ? Math.max(prev.watts, watts) : watts };
-            changed = true;
+          if (prev && prev.day === day && watts <= prev.watts) continue;
+          if (!copied) {
+            peaks = { ...peaks };
+            copied = true;
           }
+          peaks[key] = { day, watts };
         }
-        if (changed) this.peaks.set(peaks);
+        if (copied) this.peaks.set(peaks);
       });
     });
 
@@ -595,12 +597,6 @@ export class WidgetSolarChargerComponent implements OnDestroy {
     return `${value}`;
   }
 
-  private formatTemperature(value: number | null | undefined): string {
-    if (value === null) return '--';
-    if (value === undefined) return '';
-    return `${value.toFixed(1)} ${this.units.getDefaults().Temperature === 'celsius' ? '°C' : '°F'}`;
-  }
-
   private formatRelayState(value: string | number | boolean | null | undefined): string {
     if (value === null) return '--';
     if (value === undefined) return '';
@@ -609,6 +605,14 @@ export class WidgetSolarChargerComponent implements OnDestroy {
     return value;
   }
 
+}
+
+/**
+ * The unit's headline power: panel power, else battery power. Both already fall back on flush
+ * to their raw path value, then to V x I (see resolvePowerValue).
+ */
+function displayPower(s: SolarChargerSnapshot): number | null {
+  return s.panelPower ?? s.power ?? null;
 }
 
 /** View model for the power / flow layouts. */

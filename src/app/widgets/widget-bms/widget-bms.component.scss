@@ -1,37 +1,5 @@
 @use '../shared/electrical-modern';
 
-:host {
-  display: block;
-  height: 100%;
-  width: 100%;
-  position: relative;
-  overflow: hidden;
-  container-type: size;
-}
-
-// Title canvas over the whole tile, as in other KIP widgets; content sits under its band.
-widget-title {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.bms-empty {
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-
-.bms-empty-title {
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.bms-empty-sub {
-  font-size: 14px;
-  color: var(--kip-contrast-dim-color);
-}
-
 // Volts and amps: after the charge, the readings that matter most, so larger and bold
 // rather than in the small dim details line (which keeps power and temperature).
 .va {
@@ -52,7 +20,11 @@ widget-title {
   }
 }
 
-// Short cards drop the details line before the volts and amps.
+// Short cards drop the time line, then the details line, before the volts and amps.
+@container ecard (height < 150px) {
+  .ecard-time { display: none; }
+}
+
 @container ecard (height < 130px) {
   .details { display: none; }
 }
@@ -108,6 +80,5 @@ widget-title {
 
 @container erow (height < 48px) {
   .erow > * { --row-em: 5.1; }
-  .erow.single > * { --row-em: 5.7; }
   .meta .muted { display: none; }
 }
