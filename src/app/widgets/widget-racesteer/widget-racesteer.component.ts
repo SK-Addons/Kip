@@ -73,7 +73,8 @@ export class WidgetRacesteerComponent implements OnDestroy {
   protected readonly appWindSpeed = signal(0);
 
   protected readonly trueWindAngle = signal(0);
-  protected readonly trueWindSpeed = signal(0);
+  /** Null until the path sends a value: the corner then shows '--'. */
+  protected readonly trueWindSpeed = signal<number | null>(null);
   /** Short unit symbols of the speed paths, e.g. 'kn'. */
   protected readonly trueWindSpeedUnit = signal('');
   protected readonly vmgUnit = signal('');
@@ -82,11 +83,13 @@ export class WidgetRacesteerComponent implements OnDestroy {
   protected readonly driftUnit = signal('');
   protected readonly driftFlow = signal(0);
   protected readonly driftSet = signal(0);
-  protected readonly waypointAngle = signal(0);
+  /** Waypoint bearing relative to the bow (marker) and true (readout); null without a waypoint. */
+  protected readonly waypointAngle = signal<number | null>(null);
+  protected readonly waypointBearing = signal<number | null>(null);
   protected readonly vmgToWaypoint = signal<number | null>(null);
   protected readonly tackTrue = signal(0);
   protected readonly polarSpeedRatio = signal(0);
-  protected readonly boatSpeed = signal(0);
+  protected readonly boatSpeed = signal<number | null>(null);
   protected readonly targetAngle = signal(0);
   protected readonly optimalWindAngle = signal(0);
   protected readonly targetVMG = signal(0);
@@ -185,10 +188,11 @@ export class WidgetRacesteerComponent implements OnDestroy {
       if (!path) return;
       untracked(() => this.streams.observe('nextWaypointBearing', pkt => {
         const v = pkt?.data?.value as number | null;
-        if (v == null) { this.waypointAngle.set(0); return; }
+        if (v == null) { this.waypointAngle.set(null); this.waypointBearing.set(null); return; }
         const normalized = v < 0 ? 360 + v : v;
         const relative = this.addHeading(-this.currentHeading(), normalized);
         this.waypointAngle.set(Math.round(relative));
+        this.waypointBearing.set(Math.round(normalized) % 360);
       }));
     });
 
@@ -247,7 +251,7 @@ export class WidgetRacesteerComponent implements OnDestroy {
       if (!path) return;
       untracked(() => this.streams.observe('boatSpeed', pkt => {
         const v = pkt?.data?.value as number | null;
-        this.boatSpeed.set(v == null ? 0 : v);
+        this.boatSpeed.set(v ?? null);
       }));
     });
 
@@ -350,7 +354,7 @@ export class WidgetRacesteerComponent implements OnDestroy {
       if (!path) return;
       untracked(() => this.streams.observe('trueWindSpeed', pkt => {
         const v = pkt?.data?.value as number | null;
-        this.trueWindSpeed.set(v == null ? 0 : v);
+        this.trueWindSpeed.set(v ?? null);
       }));
     });
 

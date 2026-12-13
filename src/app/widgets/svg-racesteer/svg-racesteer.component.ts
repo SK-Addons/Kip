@@ -72,11 +72,11 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly compassHeading = input.required<number>();
   protected readonly tackTrue = input.required<number>();
   protected readonly polarSpeedRatio = input.required<number>();
-  /** Top-right boat speed readout. */
-  protected readonly boatSpeed = input<number>(0);
+  /** Top-right boat speed readout; null shows '--'. */
+  protected readonly boatSpeed = input<number | null>(null);
   protected readonly boatSpeedUnit = input<string>('');
   protected readonly trueWindAngle = input.required<number>();
-  protected readonly trueWindSpeed = input.required<number>();
+  protected readonly trueWindSpeed = input<number | null>(null);
   /** Short unit symbols, e.g. 'kn'. */
   protected readonly trueWindSpeedUnit = input<string>('');
   protected readonly vmgUnit = input<string>('');
@@ -100,8 +100,10 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly driftSet = input<number | undefined>();
   protected readonly driftFlow = input<number | undefined>();
   protected readonly waypointEnabled = input.required<boolean>();
-  protected readonly waypointAngle = input<number | undefined>();
-  protected readonly vmgToWaypoint = input<number | undefined>();
+  /** Waypoint bearing relative to the bow (marker), and true (readout); null without a waypoint. */
+  protected readonly waypointAngle = input<number | null>(null);
+  protected readonly waypointBearing = input<number | null>(null);
+  protected readonly vmgToWaypoint = input<number | null>(null);
   protected readonly trueWindMinHistoric = input<number | undefined>();
   protected readonly trueWindMidHistoric = input<number | undefined>();
   protected readonly trueWindMaxHistoric = input<number | undefined>();
@@ -176,6 +178,8 @@ export class SvgRacesteerComponent implements OnDestroy {
       return { layout, corner: this.cornerSizeFor(layout) };
     };
     let lo = min * HEADING_MIN_SHARE, hi = min * HEADING_MAX_SHARE;
+    // No corner readouts: nothing to keep the ratio with, the heading takes its largest size.
+    if (!this.speedEnabled() && !this.tackEnabled() && !this.twsEnabled() && !this.waypointVmgShown()) return sizeFor(hi);
     let best = sizeFor(lo);
     for (let i = 0; i < 14; i++) {
       const mid = (lo + hi) / 2;
@@ -211,7 +215,7 @@ export class SvgRacesteerComponent implements OnDestroy {
    * Widths are measured on the text with every digit as 8, so the size doesn't jump as values change.
    */
   private cornerSizeFor(layout: ILayout): number {
-    const value = (v: number | undefined, decimals: number) => (v ?? 0).toFixed(decimals).replace(/\d/g, '8');
+    const value = (v: number | null, decimals: number) => (v ?? 0).toFixed(decimals).replace(/\d/g, '8');
     const width = (label: string, reading: string, unit: string) =>
       Math.max(textWidthEm(label, 'bold') * 0.42,
         textWidthEm(reading, 'bold') + (unit ? 0.12 + textWidthEm(unit) * 0.4 : 0));
@@ -229,7 +233,7 @@ export class SvgRacesteerComponent implements OnDestroy {
     }
     if (this.waypointVmgShown()) {
       sizes.push(this.fitCorner(layout, false, Math.max(width('WPT VMG', value(this.vmgToWaypoint(), 1), this.vmgToWaypointUnit()),
-        textWidthEm('HDG 888°T') * CORNER_SUB_SIZE_EM), bottomHeight));
+        textWidthEm('BRG 888°T') * CORNER_SUB_SIZE_EM), bottomHeight));
     }
     return sizes.length ? Math.min(...sizes) : 0;
   }
@@ -295,7 +299,7 @@ export class SvgRacesteerComponent implements OnDestroy {
       const wptAngle = this.waypointAngle();
 
       untracked(() => {
-        if (!wptAngle) {
+        if (wptAngle == null) {
           this.waypointActive.set(false);
           return;
         }
@@ -370,6 +374,8 @@ export class SvgRacesteerComponent implements OnDestroy {
           stopTween(this.portSector().nativeElement, TWEEN);
           stopTween(this.stbdSector().nativeElement, TWEEN);
           this.sectorsVisible.set(false);
+          // Shown again later: draw at the new wind at once, not sweeping from the old one.
+          this.windSectorsInitialized = false;
           return;
         }
         const next: ISectorAngles = { min, mid, max };

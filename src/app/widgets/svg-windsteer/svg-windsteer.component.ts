@@ -350,6 +350,8 @@ export class SvgWindsteerComponent implements OnDestroy {
           stopTween(this.portSector().nativeElement, TWEEN);
           stopTween(this.stbdSector().nativeElement, TWEEN);
           this.sectorsVisible.set(false);
+          // Shown again later: draw at the new wind at once, not sweeping from the old one.
+          this.windSectorsInitialized = false;
           return;
         }
         this.updateWindSectors(true);

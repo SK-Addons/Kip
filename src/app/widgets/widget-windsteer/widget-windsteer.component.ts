@@ -243,6 +243,14 @@ export class WidgetWindComponent implements OnDestroy {
   private lastUnwrapped: number | null = null;
   private lastSector: { min?: number; mid?: number; max?: number } = {};
 
+  /** Path keys and the flag that shows each element. */
+  private readonly pathFlags: [string, WritableSignal<boolean>][] = [
+    ['headingPath', this.hasHeading], ['courseOverGround', this.hasCOG], ['appWindAngle', this.hasAWA],
+    ['appWindSpeed', this.hasAWS], ['trueWindAngle', this.hasTWA], ['trueWindSpeed', this.hasTWS], ['set', this.hasSet],
+    ['drift', this.hasDrift], ['nextWaypointBearing', this.hasWPT], ['depthPath', this.hasDepth], ['speedPath', this.hasSpeed],
+  ];
+  private readonly pathSignatures = new Map<string, string>();
+
   private readonly DEG_EPSILON = 1;      // degrees
   private readonly SPEED_EPSILON = 0.1;  // knots
 
@@ -259,9 +267,14 @@ export class WidgetWindComponent implements OnDestroy {
         this.depthUnit.set(symbol('depthPath'));
         this.speedUnit.set(symbol('speedPath'));
         this.speedLabel.set(/speedOverGround/i.test(paths?.['speedPath']?.path ?? '') ? 'SOG' : 'STW');
-        [this.hasHeading, this.hasCOG, this.hasAWA, this.hasAWS, this.hasTWA, this.hasTWS, this.hasSet, this.hasDrift, this.hasWPT,
-          this.hasDepth, this.hasSpeed]
-          .forEach(flag => flag.set(false));
+        // Hide an element only when its path or source changed: unchanged streams keep their
+        // subscription and send nothing new, so their last value must stay shown.
+        for (const [key, flag] of this.pathFlags) {
+          const pathCfg = paths?.[key];
+          const signature = `${pathCfg?.path ?? ''}|${pathCfg?.source ?? ''}|${pathCfg?.convertUnitTo ?? ''}`;
+          if (this.pathSignatures.get(key) !== signature) flag.set(false);
+          this.pathSignatures.set(key, signature);
+        }
         this.registerStreams();
         this.stopWindSectors();
         this.startWindSectors();

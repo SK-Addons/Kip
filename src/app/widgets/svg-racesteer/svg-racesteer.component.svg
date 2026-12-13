@@ -442,13 +442,13 @@
   @if (twsEnabled()) {
     <div class="corner top left tws" [style.font-size.px]="cornerSize()">
       <span class="c-label">TWS</span>
-      <span class="c-reading"><span class="c-value">{{ trueWindSpeed() | number:'1.1-1' }}</span><span class="c-unit">{{ trueWindSpeedUnit() }}</span></span>
+      <span class="c-reading"><span class="c-value">{{ trueWindSpeed() == null ? '--' : (trueWindSpeed() | number:'1.1-1') }}</span><span class="c-unit">{{ trueWindSpeedUnit() }}</span></span>
     </div>
   }
   @if (speedEnabled()) {
     <div class="corner top right speed" [style.font-size.px]="cornerSize()">
       <span class="c-label">Speed</span>
-      <span class="c-reading"><span class="c-value" [style.color]="polarColor()">{{ boatSpeed() | number:'1.1-1' }}</span><span class="c-unit">{{ boatSpeedUnit() }}</span></span>
+      <span class="c-reading"><span class="c-value" [style.color]="polarColor()">{{ boatSpeed() == null ? '--' : (boatSpeed() | number:'1.1-1') }}</span><span class="c-unit">{{ boatSpeedUnit() }}</span></span>
     </div>
   }
   @if (tackEnabled()) {
@@ -464,8 +464,8 @@
   @if (waypointVmgShown()) {
     <div class="corner bottom right wpt" [style.font-size.px]="cornerSize()">
       <span class="c-label">WPT VMG</span>
-      <span class="c-reading"><span class="c-value">{{ vmgToWaypoint() | number:'1.1-1' }}</span><span class="c-unit">{{ vmgToWaypointUnit() }}</span></span>
-      <span class="c-sub">HDG {{ waypointAngle() | number:'1.0-0' }}°T</span>
+      <span class="c-reading"><span class="c-value">{{ vmgToWaypoint() == null ? '--' : (vmgToWaypoint() | number:'1.1-1') }}</span><span class="c-unit">{{ vmgToWaypointUnit() }}</span></span>
+      <span class="c-sub">BRG {{ waypointBearing() == null ? '--' : (waypointBearing() | number:'1.0-0') }}°T</span>
     </div>
   }
 </div>

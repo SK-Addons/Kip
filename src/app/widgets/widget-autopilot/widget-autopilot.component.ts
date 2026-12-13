@@ -335,15 +335,9 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     const mode = this.apMode();
     return !!mode && mode !== 'standby' && mode !== 'off-line';
   });
-  protected readonly standbyButtonLabel = computed(() => {
-    const apiVersion = this.autopilotConfig().apiVersion;
-
-    if (apiVersion === "v2" && this.apEngaged() === false) {
-      return "Engage";
-    }
-
-    return "Disengage";
-  });
+  /** V2 engages and disengages with this key, so its label follows the button style; V1 only disengages. */
+  protected readonly standbyButtonLabel = computed(() =>
+    this.autopilotConfig().apiVersion === 'v2' && !this.isEngaged() ? 'Engage' : 'Disengage');
   protected readonly apEngageBtnDisabled = computed(() => {
     const state = this.apState();
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
