@@ -1,21 +1,55 @@
-import { Component, ElementRef, input, viewChild, signal, effect, computed, untracked, OnDestroy, NgZone, inject } from '@angular/core';
+import { Component, ElementRef, input, viewChild, signal, effect, computed, untracked, OnDestroy, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
-import { animateRotation, animateAngleTransition, animateSectorTransition, type SectorAngles } from '../../core/utils/svg-animate.util';
-
-type Point2D = [number, number];
-
-const angle = ([a, b]: Point2D, [c, d]: Point2D, [e, f]: Point2D) => (Math.atan2(f - d, e - c) - Math.atan2(b - d, a - c) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+import { interpolateRgb } from 'd3-interpolate';
+import { textWidthEm } from '../../core/utils/widget-text.util';
+import { angleTurn, interpolateAngle, interpolateValue, normalizeAngle, stopTween, tweenValue } from '../../core/utils/widget-tween.util';
+import { ringArc } from '../shared/dial-geometry';
 
 interface ISVGRotationObject {
   oldValue: number,
   newValue: number,
 }
 
+/** Wind sector edges and middle, in degrees. */
+interface ISectorAngles { min: number; mid: number; max: number; }
+
+/** Tween name: one tween per animated element. */
+const TWEEN = 'racesteer';
+
+/** Drawing: dial centre, bezel radius and viewBox size (see the template). */
+const CENTER_X = 600;
+const CENTER_Y = 620;
+const BEZEL_RADIUS = 548;
+const VIEWBOX_SIZE = 1126;
+/** Polar speed line: from the centre (ratio 0) up to this y (ratio 1). */
+const SPEED_LINE_TOP = 166;
+
+/** Corner readout height in value font sizes: label 0.42, then the value line, with a 0.07 gap. */
+const CORNER_HEIGHT_EM = 0.42 + 1 + 0.07;
+/** Sub line under the value (WPT VMG heading): font size, and the extra height it adds. */
+const CORNER_SUB_SIZE_EM = 0.32;
+const CORNER_SUB_EM = CORNER_SUB_SIZE_EM + 0.07;
+
+/** Heading text box (line-height 1, Roboto): baseline and top of the digits, in ems from the box top. */
+const HEADING_BASELINE_EM = 0.84;
+const HEADING_DIGIT_TOP_EM = 0.13;
+/** Heading size: this many times the corner values, within these shares of the tile's shorter side. */
+const HEADING_TO_CORNER = 1.2;
+const HEADING_MIN_SHARE = 0.09;
+const HEADING_MAX_SHARE = 0.2;
+
+/**
+ * Tile layout in px: readout padding, heading size, the band above the dial kept for the heading,
+ * the top of the dial, and the top of the heading box (just above the dial).
+ */
+interface ILayout { width: number; height: number; pad: number; headingSize: number; band: number; dialTop: number; headingTop: number; }
+
 @Component({
-    selector: 'svg-racesteer',
-    templateUrl: './svg-racesteer.component.svg',
-    styleUrl: './svg-racesteer.component.scss',
+  selector: 'svg-racesteer',
+  templateUrl: './svg-racesteer.component.svg',
+  styleUrl: './svg-racesteer.component.scss',
   imports: [DecimalPipe],
+  host: { '[style.--heading-band.px]': 'layout().band' },
 })
 export class SvgRacesteerComponent implements OnDestroy {
   protected readonly rotatingDial = viewChild.required<ElementRef<SVGGElement>>('rotatingDial');
@@ -23,12 +57,40 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly wptIndicator = viewChild.required<ElementRef<SVGGElement>>('wptIndicator');
   protected readonly setIndicator = viewChild.required<ElementRef<SVGGElement>>('setIndicator');
   protected readonly tackIndicator = viewChild.required<ElementRef<SVGGElement>>('tackIndicator');
+  private readonly portLayline = viewChild.required<ElementRef<SVGPathElement>>('portLayline');
+  private readonly stbdLayline = viewChild.required<ElementRef<SVGPathElement>>('stbdLayline');
+  private readonly portSector = viewChild.required<ElementRef<SVGPathElement>>('portSector');
+  private readonly stbdSector = viewChild.required<ElementRef<SVGPathElement>>('stbdSector');
+  private readonly speedLine = viewChild.required<ElementRef<SVGLineElement>>('speedLine');
+  private readonly speedTip = viewChild.required<ElementRef<SVGPolygonElement>>('speedTip');
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Tile size in px, from a ResizeObserver. */
+  private readonly tileSize = signal({ width: 0, height: 0 });
+  private resizeObserver: ResizeObserver | null = null;
 
   protected readonly compassHeading = input.required<number>();
   protected readonly tackTrue = input.required<number>();
   protected readonly polarSpeedRatio = input.required<number>();
+  /** Top-right boat speed readout. */
+  protected readonly boatSpeed = input<number>(0);
+  protected readonly boatSpeedUnit = input<string>('');
   protected readonly trueWindAngle = input.required<number>();
   protected readonly trueWindSpeed = input.required<number>();
+  /** Short unit symbols, e.g. 'kn'. */
+  protected readonly trueWindSpeedUnit = input<string>('');
+  protected readonly vmgUnit = input<string>('');
+  protected readonly vmgToWaypointUnit = input<string>('');
+  protected readonly driftUnit = input<string>('');
+  /** Corner readouts shown: TWS (top left), boat speed (top right), Tack / Gybe (bottom left),
+   *  waypoint VMG (bottom right, also needs the waypoint). */
+  protected readonly twsEnabled = input<boolean>(true);
+  protected readonly speedEnabled = input<boolean>(true);
+  protected readonly tackEnabled = input<boolean>(true);
+  protected readonly waypointVmgEnabled = input<boolean>(true);
+  protected readonly waypointVmgShown = computed(() => this.waypointEnabled() && this.waypointVmgEnabled());
+  protected readonly laylineEnabled = input<boolean>(true);
+  protected readonly windSectorEnabled = input<boolean>(true);
   protected readonly targetAngle = input.required<number>();
   protected readonly optimalWindAngle = input.required<number>();
   protected readonly targetVMG = input.required<number>();
@@ -55,31 +117,20 @@ export class SvgRacesteerComponent implements OnDestroy {
   private wptInitialized = false;
   private tackInitialized = false;
   private setInitialized = false;
-  private laylinesInitialized = false;
 
   protected headingValue = signal<string>("--");
-  private windSectorsInitialized = false;
-  private trueWindHeading = 0;
 
   protected nextTargetDirection = computed(() => {
     const hdg = this.compassHeading();
     const targetDirection = this.tackTrue();
     if (hdg == null || targetDirection == null) return 0;
-    return this.unsignedAngleDelta(hdg, targetDirection);
-  });
-  protected trueWindSpeedDisplay = computed(() => {
-    const trueWindSpeed = this.trueWindSpeed();
-    if (trueWindSpeed == null) return "--";
-    return trueWindSpeed.toFixed(1);
+    return Math.abs(angleTurn(targetDirection, hdg));
   });
   protected windAnglePerformanceRatioColor = computed(() => {
     const optimal = this.optimalWindAngle();
     const target = this.targetAngle();
-    const start = this.gradianColor().start;
-    const stop = this.gradianColor().stop;
-    if (optimal == null || target == null) return start;
-    const ratio = 1 - Math.abs(optimal - target) / 180;
-    return this.interpolateColor(start, stop, ratio);
+    if (optimal == null || target == null) return this.gradianColor().start;
+    return this.ratioColor(1 - Math.abs(optimal - target) / 180);
   });
   protected targetVMGOffset = computed(() => {
     const VMG = this.VMG();
@@ -90,54 +141,115 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected targetVMGOffsetRatioColor = computed(() => {
     const vmg = this.VMG();
     const target = this.targetVMG();
-    const start = this.gradianColor().start;
-    const stop = this.gradianColor().stop;
-    if (vmg == null || target == null) return start;
-    const ratio = vmg / target;
-    return this.interpolateColor(start, stop, ratio);
+    // No usable target (missing or zero): plain contrast colour rather than an undefined blend.
+    if (vmg == null || target == null || !(target > 0)) return 'var(--kip-contrast-color)';
+    return this.ratioColor(vmg / target);
   });
+  /** Boat speed readout colour: the polar ratio's, as the speed line's. */
+  protected readonly polarColor = computed(() => this.ratioColor(this.polarSpeedRatio()));
   protected waypointActive = signal<boolean>(false);
-  protected flow = computed(() => {
-    const flow = this.driftFlow();
-    if (flow == null) return "--";
-    return flow.toFixed(1);
-  });
 
-  //laylines
+  // Laylines, wind sectors and the speed line: written to the DOM by the tweens (widget-tween),
+  // not bound in the template.
   private portLaylinePrev = 0;
   private stbdLaylinePrev = 0;
-  private portLaylineAnimId: number | null = null;
-  private stbdLaylineAnimId: number | null = null;
-  private readonly CENTER_X = 600;
-  private readonly CENTER_Y = 620;
+  private laylinesInitialized = false;
+  private sectorPrev: ISectorAngles = { min: 0, mid: 0, max: 0 };
+  private windSectorsInitialized = false;
+  protected readonly sectorsVisible = signal(false);
+  private speedRatioShown = 0;
+  private speedLineInitialized = false;
+
   private readonly RADIUS = 540;
   private readonly ANIMATION_DURATION = 1000;
-  protected laylinePortPath = signal<string>(`M ${this.CENTER_X},${this.CENTER_Y} ${this.CENTER_X},${this.CENTER_Y}`);
-  protected laylineStbdPath = signal<string>(`M ${this.CENTER_X},${this.CENTER_Y} ${this.CENTER_X},${this.CENTER_Y}`);
-  //Wind Sectors
-  private portSectorPrev: SectorAngles = { min: 0, mid: 0, max: 0 };
-  private stbdSectorPrev: SectorAngles = { min: 0, mid: 0, max: 0 };
-  private portSectorAnimId: number | null = null;
-  private stbdSectorAnimId: number | null = null;
-  protected portWindSectorPath = signal<string>('');
-  protected stbdWindSectorPath = signal<string>('');
-  // Speed Line
-  protected speedLineTipY = signal<number>(620);
-  protected speedTipPoints = signal<string>('600,570 580,600 620,600');
-  protected speedRatioColor = signal<string>('');
-  private speedLinePrevRatio = 0;
-  private speedLinePrevTipY = 600;
-  private speedLineAnimId: number | null = null;
-  private speedLineInitialized = false;
-  // Rotation Animation
-  private animationFrameIds = new WeakMap<SVGGElement, number>();
-  private readonly ngZone = inject(NgZone);
 
-  private setRotationImmediate(element: SVGGElement, angle: number): void {
-    element.setAttribute('transform', `rotate(${angle} 600 620)`);
+  /**
+   * Heading and corner sizes. The heading is HEADING_TO_CORNER times the corner values, as large as
+   * that allows: a larger heading takes a taller band above the dial (smaller dial) and leaves the
+   * top corners less room beside it, so the largest heading that still keeps the ratio is searched.
+   */
+  private readonly sizing = computed<{ layout: ILayout; corner: number }>(() => {
+    const { width, height } = this.tileSize();
+    const min = Math.min(width, height);
+    const sizeFor = (headingSize: number) => {
+      const layout = this.layoutFor(width, height, headingSize);
+      return { layout, corner: this.cornerSizeFor(layout) };
+    };
+    let lo = min * HEADING_MIN_SHARE, hi = min * HEADING_MAX_SHARE;
+    let best = sizeFor(lo);
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) / 2;
+      const s = sizeFor(mid);
+      if (mid <= s.corner * HEADING_TO_CORNER) { lo = mid; best = s; } else hi = mid;
+    }
+    return best;
+  });
+  protected readonly layout = computed(() => this.sizing().layout);
+  /** Corner readout size (value font size, px), the same for the four corners. */
+  protected readonly cornerSize = computed(() => this.sizing().corner);
+
+  /**
+   * Tile layout for a heading size: padding (2.6% of the shorter side, as Wind Steer), and the band
+   * above the dial that keeps room for the heading, so the dial never covers it. The heading sits
+   * just above the top of the dial, wherever the dial is.
+   */
+  private layoutFor(width: number, height: number, size: number): ILayout {
+    const pad = Math.round(Math.min(width, height) * 0.026);
+    const headingSize = Math.round(size);
+    const band = Math.round(pad / 2 + headingSize * 0.9);
+    const dialHeight = height - band;
+    const scale = Math.min(width, dialHeight) / VIEWBOX_SIZE;
+    // Bezel top: the viewBox starts 15 units above it (see the template).
+    const dialTop = band + (dialHeight - Math.min(width, dialHeight)) / 2 + 15 * scale;
+    const headingTop = Math.max(pad / 2, dialTop - pad / 2 - headingSize * HEADING_BASELINE_EM);
+    return { width, height, pad, headingSize, band, dialTop, headingTop };
+  }
+
+  /**
+   * Corner readout size for a layout: the largest that fits in every shown corner of the tile,
+   * without reaching the dial, the heading or the middle of the tile (so readouts never overlap).
+   * Widths are measured on the text with every digit as 8, so the size doesn't jump as values change.
+   */
+  private cornerSizeFor(layout: ILayout): number {
+    const value = (v: number | undefined, decimals: number) => (v ?? 0).toFixed(decimals).replace(/\d/g, '8');
+    const width = (label: string, reading: string, unit: string) =>
+      Math.max(textWidthEm(label, 'bold') * 0.42,
+        textWidthEm(reading, 'bold') + (unit ? 0.12 + textWidthEm(unit) * 0.4 : 0));
+    // Tack / Gybe takes the WPT VMG corner's height, so their titles and values line up.
+    const bottomHeight = CORNER_HEIGHT_EM + (this.waypointVmgShown() ? CORNER_SUB_EM : 0);
+    const sizes: number[] = [];
+    if (this.speedEnabled()) {
+      sizes.push(this.fitCorner(layout, true, width('Speed', value(this.boatSpeed(), 1), this.boatSpeedUnit()), CORNER_HEIGHT_EM));
+    }
+    if (this.tackEnabled()) {
+      sizes.push(this.fitCorner(layout, false, width('Tack / Gybe', '888°', ''), bottomHeight));
+    }
+    if (this.twsEnabled()) {
+      sizes.push(this.fitCorner(layout, true, width('TWS', value(this.trueWindSpeed(), 1), this.trueWindSpeedUnit()), CORNER_HEIGHT_EM));
+    }
+    if (this.waypointVmgShown()) {
+      sizes.push(this.fitCorner(layout, false, Math.max(width('WPT VMG', value(this.vmgToWaypoint(), 1), this.vmgToWaypointUnit()),
+        textWidthEm('HDG 888°T') * CORNER_SUB_SIZE_EM), bottomHeight));
+    }
+    return sizes.length ? Math.min(...sizes) : 0;
+  }
+
+  /** Turns an element about the dial centre, animated (shortest way round) or at once. */
+  private rotate(element: Element, from: number, to: number, animate = true): void {
+    tweenValue(element, TWEEN, animate ? interpolateAngle(from, to) : () => to,
+      animate ? this.ANIMATION_DURATION : 0,
+      a => element.setAttribute('transform', `rotate(${a} ${CENTER_X} ${CENTER_Y})`));
   }
 
   constructor() {
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(entries => {
+        const box = entries[0]?.contentRect;
+        if (box) this.tileSize.set({ width: box.width, height: box.height });
+      });
+      this.resizeObserver.observe(this.host.nativeElement);
+    }
+
     effect(() => {
       const waypoint = this.waypointEnabled();
 
@@ -152,23 +264,13 @@ export class SvgRacesteerComponent implements OnDestroy {
       if (heading == null) return;
 
       untracked(() => {
-        if (!this.compassInitialized) {
-          this.compass.oldValue = heading;
-          this.compass.newValue = heading;
-          this.compassInitialized = true;
-        } else {
-          this.compass.oldValue = this.compass.newValue;
-          this.compass.newValue = heading;
-        }
+        const first = !this.compassInitialized;
+        this.compassInitialized = true;
+        this.compass.oldValue = first ? heading : this.compass.newValue;
+        this.compass.newValue = heading;
         this.headingValue.set(heading.toString());
-        if (this.rotatingDial()?.nativeElement) {
-          if (this.compass.oldValue === this.compass.newValue) {
-            this.setRotationImmediate(this.rotatingDial().nativeElement, -this.compass.newValue);
-          } else {
-            animateRotation(this.rotatingDial().nativeElement, -this.compass.oldValue, -this.compass.newValue, this.ANIMATION_DURATION, undefined, this.animationFrameIds, [600, 620], this.ngZone);
-          }
-          this.updateWindSectors();
-        }
+        this.rotate(this.rotatingDial().nativeElement, -this.compass.oldValue, -this.compass.newValue,
+          !first && this.compass.oldValue !== this.compass.newValue);
       });
     });
 
@@ -179,21 +281,12 @@ export class SvgRacesteerComponent implements OnDestroy {
       if (targetAngle == null) return;
 
       untracked(() => {
-        if (!this.tackInitialized) {
-          this.tack.oldValue = targetAngle;
-          this.tack.newValue = targetAngle;
-          this.tackInitialized = true;
-        } else {
-          this.tack.oldValue = this.tack.newValue;
-          this.tack.newValue =  targetAngle;
-        }
-        if (this.tackIndicator()?.nativeElement) {
-          if (this.tack.oldValue === this.tack.newValue) {
-            this.setRotationImmediate(this.tackIndicator().nativeElement, this.tack.newValue);
-          } else {
-            animateRotation(this.tackIndicator().nativeElement, this.tack.oldValue, this.tack.newValue, this.ANIMATION_DURATION, undefined, this.animationFrameIds, [600, 620]);
-          }
-        }
+        const first = !this.tackInitialized;
+        this.tackInitialized = true;
+        this.tack.oldValue = first ? targetAngle : this.tack.newValue;
+        this.tack.newValue = targetAngle;
+        this.rotate(this.tackIndicator().nativeElement, this.tack.oldValue, this.tack.newValue,
+          !first && this.tack.oldValue !== this.tack.newValue);
         this.updateLaylines();
       });
     });
@@ -203,30 +296,16 @@ export class SvgRacesteerComponent implements OnDestroy {
 
       untracked(() => {
         if (!wptAngle) {
-            this.waypointActive.set(false);
+          this.waypointActive.set(false);
           return;
         }
-
-        if (this.waypointEnabled()) {
-          this.waypointActive.set(true);
-        } else {
-          this.waypointActive.set(false);
-        }
-        if (!this.wptInitialized) {
-          this.wpt.oldValue = wptAngle;
-          this.wpt.newValue = wptAngle;
-          this.wptInitialized = true;
-        } else {
-          this.wpt.oldValue = this.wpt.newValue;
-          this.wpt.newValue = wptAngle;
-        }
-        if (this.wptIndicator()?.nativeElement) {
-          if (this.wpt.oldValue === this.wpt.newValue) {
-            this.setRotationImmediate(this.wptIndicator().nativeElement, this.wpt.newValue);
-          } else {
-            animateRotation(this.wptIndicator().nativeElement, this.wpt.oldValue, this.wpt.newValue, this.ANIMATION_DURATION, undefined, this.animationFrameIds, [600, 620]);
-          }
-        }
+        this.waypointActive.set(this.waypointEnabled());
+        const first = !this.wptInitialized;
+        this.wptInitialized = true;
+        this.wpt.oldValue = first ? wptAngle : this.wpt.newValue;
+        this.wpt.newValue = wptAngle;
+        this.rotate(this.wptIndicator().nativeElement, this.wpt.oldValue, this.wpt.newValue,
+          !first && this.wpt.oldValue !== this.wpt.newValue);
       });
     });
 
@@ -238,56 +317,28 @@ export class SvgRacesteerComponent implements OnDestroy {
       if (trueWindAngle == null || compassHeading == null) return;
 
       untracked(() => {
-        this.trueWindHeading = trueWindAngle;
-        const nextTwa = this.addHeading(this.trueWindHeading, (compassHeading * -1));
-        if (!this.twaInitialized) {
-          this.twa.oldValue = nextTwa;
-          this.twa.newValue = nextTwa;
-          this.twaInitialized = true;
-        } else {
-          this.twa.oldValue = this.twa.newValue;
-          this.twa.newValue = nextTwa;
-        }
-         if (this.twaIndicator()?.nativeElement) {
-          if (this.twa.oldValue === this.twa.newValue) {
-            this.setRotationImmediate(this.twaIndicator().nativeElement, this.twa.newValue);
-          } else {
-            animateRotation(this.twaIndicator().nativeElement, this.twa.oldValue, this.twa.newValue, this.ANIMATION_DURATION, undefined, this.animationFrameIds, [600, 620], this.ngZone);
-          }
-          this.updateLaylines();
-        }
+        const nextTwa = normalizeAngle(trueWindAngle - compassHeading);
+        const first = !this.twaInitialized;
+        this.twaInitialized = true;
+        this.twa.oldValue = first ? nextTwa : this.twa.newValue;
+        this.twa.newValue = nextTwa;
+        this.rotate(this.twaIndicator().nativeElement, this.twa.oldValue, this.twa.newValue,
+          !first && this.twa.oldValue !== this.twa.newValue);
+        this.updateLaylines();
       });
     });
 
+    // Polar speed line: its length and colour follow the ratio; a theme change recolours it at once.
     effect(() => {
-      const ratio = this.polarSpeedRatio();
+      const ratio = this.clampRatio(this.polarSpeedRatio());
+      this.gradianColor();
 
-      // Clamp ratio
-      const clampedRatio = Math.max(0, Math.min(1, ratio));
-      const yBase = 620;
-      const yTop = 166;
-      const length = yBase - yTop;
-      const newTipY = yBase - length * clampedRatio;
-
-      if (!this.speedLineInitialized) {
+      untracked(() => {
+        const animate = this.speedLineInitialized && ratio !== this.speedRatioShown;
         this.speedLineInitialized = true;
-        this.speedLineTipY.set(newTipY);
-        const tipHeight = 30;
-        const tipBaseHalf = 20;
-        const tipApexY = newTipY - tipHeight;
-        this.speedTipPoints.set(`${600},${tipApexY} ${600 - tipBaseHalf},${newTipY} ${600 + tipBaseHalf},${newTipY}`);
-        this.speedRatioColor.set(this.interpolateColor(this.gradianColor().start, this.gradianColor().stop, clampedRatio));
-        this.speedLinePrevTipY = newTipY;
-        this.speedLinePrevRatio = clampedRatio;
-        return;
-      }
-
-      // Animate from previous tipY to new tipY
-      this.animateSpeedLine(this.speedLinePrevTipY, newTipY);
-
-      // Store for next animation
-      this.speedLinePrevTipY = newTipY;
-      this.speedLinePrevRatio = clampedRatio;
+        tweenValue(this.speedLine().nativeElement, TWEEN, interpolateValue(this.speedRatioShown, ratio),
+          animate ? this.ANIMATION_DURATION : 0, r => this.drawSpeedLine(r));
+      });
     });
 
     effect(() => {
@@ -296,275 +347,163 @@ export class SvgRacesteerComponent implements OnDestroy {
       if (driftSet == null) return;
 
       untracked(() => {
-        if (!this.setInitialized) {
-          this.set.oldValue = driftSet;
-          this.set.newValue = driftSet;
-          this.setInitialized = true;
-        } else {
-          this.set.oldValue = this.set.newValue;
-          this.set.newValue =  driftSet;
+        const first = !this.setInitialized;
+        this.setInitialized = true;
+        this.set.oldValue = first ? driftSet : this.set.newValue;
+        this.set.newValue = driftSet;
+        this.rotate(this.setIndicator().nativeElement, this.set.oldValue, this.set.newValue,
+          !first && this.set.oldValue !== this.set.newValue);
+      });
+    });
+
+    // Wind sectors follow the historic wind and the target angle; they sit on the compass card, so
+    // heading changes turn them with it.
+    effect(() => {
+      const enabled = this.windSectorEnabled();
+      const min = this.trueWindMinHistoric();
+      const mid = this.trueWindMidHistoric();
+      const max = this.trueWindMaxHistoric();
+      void this.targetAngle();
+
+      untracked(() => {
+        if (!enabled || min == null || mid == null || max == null) {
+          stopTween(this.portSector().nativeElement, TWEEN);
+          stopTween(this.stbdSector().nativeElement, TWEEN);
+          this.sectorsVisible.set(false);
+          return;
         }
-        if (this.setIndicator()?.nativeElement) {
-          if (this.set.oldValue === this.set.newValue) {
-            this.setRotationImmediate(this.setIndicator().nativeElement, this.set.newValue);
-          } else {
-            animateRotation(this.setIndicator().nativeElement, this.set.oldValue, this.set.newValue, this.ANIMATION_DURATION, undefined, this.animationFrameIds, [600, 620], this.ngZone);
-          }
-        }
+        const next: ISectorAngles = { min, mid, max };
+        const first = !this.windSectorsInitialized;
+        this.windSectorsInitialized = true;
+        this.sectorsVisible.set(true);
+        this.animateWindSector(first ? next : this.sectorPrev, next, true, !first);
+        this.animateWindSector(first ? next : this.sectorPrev, next, false, !first);
+        this.sectorPrev = next;
       });
     });
   }
 
+  /** Laylines: either side of the true wind, half the target angle away. */
   private updateLaylines(): void {
     if (!this.twaInitialized) return;
 
     const raw = this.targetAngle();
-    let targetAngle = Number.isFinite(raw) ? Math.round(raw as number) : null;
+    const targetAngle = Number.isFinite(raw) ? Math.round(raw as number) / 2 : null;
     if (targetAngle == null) return;
-    targetAngle = targetAngle / 2;
     const base = Number(this.twa.newValue);
+    const port = normalizeAngle(base - targetAngle);
+    const stbd = normalizeAngle(base + targetAngle);
+    const animate = this.laylinesInitialized;
+    this.laylinesInitialized = true;
 
-    // Animate Port Layline
-    const portLaylineRotate = base - targetAngle;
-    const stbdLaylineRotate = base + targetAngle;
-    if (!this.laylinesInitialized) {
-      this.laylinesInitialized = true;
-      this.setLaylinePath(portLaylineRotate, true);
-      this.setLaylinePath(stbdLaylineRotate, false);
-      this.portLaylinePrev = portLaylineRotate;
-      this.stbdLaylinePrev = stbdLaylineRotate;
-      return;
-    }
-
-    this.animateLayline(this.portLaylinePrev, portLaylineRotate, true);
-    this.portLaylinePrev = portLaylineRotate;
-
-    this.animateLayline(this.stbdLaylinePrev, stbdLaylineRotate, false);
-    this.stbdLaylinePrev = stbdLaylineRotate;
+    this.animateLayline(this.portLayline().nativeElement, this.portLaylinePrev, port, animate);
+    this.portLaylinePrev = port;
+    this.animateLayline(this.stbdLayline().nativeElement, this.stbdLaylinePrev, stbd, animate);
+    this.stbdLaylinePrev = stbd;
   }
 
-  private animateLayline(from: number, to: number, isPort: boolean) {
-    if (isPort && this.portLaylineAnimId) cancelAnimationFrame(this.portLaylineAnimId);
-    if (!isPort && this.stbdLaylineAnimId) cancelAnimationFrame(this.stbdLaylineAnimId);
+  /** Animates a layline from one angle to another (shortest way round), or draws it at once. */
+  private animateLayline(el: SVGPathElement, from: number, to: number, animate: boolean): void {
+    tweenValue(el, TWEEN, animate ? interpolateAngle(from, to) : () => to, animate ? this.ANIMATION_DURATION : 0,
+      a => el.setAttribute('d', this.laylinePath(a)));
+  }
 
-    const onDone = () => {
-      if (isPort) this.portLaylineAnimId = null;
-      else this.stbdLaylineAnimId = null;
+  /** Straight line from the dial centre out to the layline radius, at an angle. */
+  private laylinePath(angleDeg: number): string {
+    const radian = (angleDeg * Math.PI) / 180;
+    const x = Math.floor(this.RADIUS * Math.sin(radian) + CENTER_X);
+    const y = Math.floor((this.RADIUS * Math.cos(radian) * -1) + CENTER_Y);
+    return `M ${CENTER_X},${CENTER_Y} L ${x},${y}`;
+  }
+
+  /** Animates a wind sector between two sets of angles, or draws it at once. */
+  private animateWindSector(from: ISectorAngles, to: ISectorAngles, isPort: boolean, animate: boolean): void {
+    const el = (isPort ? this.portSector() : this.stbdSector()).nativeElement;
+    // Each angle moves the short way round (359 -> 1 turns +2, not -358), so a sector crossing
+    // north never sweeps the whole dial while it animates.
+    const lerp = (t: number): ISectorAngles => ({
+      min: from.min + angleTurn(from.min, to.min) * t,
+      mid: from.mid + angleTurn(from.mid, to.mid) * t,
+      max: from.max + angleTurn(from.max, to.max) * t,
+    });
+    tweenValue(el, TWEEN, animate ? (t => t) : () => 1, animate ? this.ANIMATION_DURATION : 0,
+      t => el.setAttribute('d', this.sectorPath(lerp(t), isPort)));
+  }
+
+  /**
+   * Wind sector wedge from the dial centre between its min and max angles, half the target angle
+   * to port or starboard, drawn with the shared ringArc (d3-shape) in the group translated to the
+   * dial centre. The edges are unwrapped around the middle angle so a sector crossing north is
+   * drawn the short way.
+   */
+  private sectorPath(state: ISectorAngles, isPort: boolean): string {
+    const offset = (Number(this.targetAngle()) || 0) / 2 * (isPort ? -1 : 1);
+    const mid = normalizeAngle(state.mid + offset);
+    const edge = (a: number) => mid + angleTurn(mid, normalizeAngle(a + offset));
+    return ringArc(0, this.RADIUS, edge(state.min), edge(state.max));
+  }
+
+  /** Draws the polar speed line and its tip at a ratio (0 to 1), in the ratio's colour. */
+  private drawSpeedLine(ratio: number): void {
+    this.speedRatioShown = ratio;
+    const tipY = CENTER_Y - (CENTER_Y - SPEED_LINE_TOP) * ratio;
+    const color = this.ratioColor(ratio);
+    const line = this.speedLine().nativeElement;
+    const tip = this.speedTip().nativeElement;
+    line.setAttribute('y2', tipY.toFixed(1));
+    line.style.stroke = color;
+    tip.setAttribute('points', `${CENTER_X},${(tipY - 30).toFixed(1)} ${CENTER_X - 20},${tipY.toFixed(1)} ${CENTER_X + 20},${tipY.toFixed(1)}`);
+    tip.style.fill = color;
+    tip.style.stroke = color;
+  }
+
+  /** Colour between the theme's start (ratio 0) and stop (ratio 1) colours. */
+  private ratioColor(ratio: number): string {
+    const { start, stop } = this.gradianColor();
+    return interpolateRgb(start, stop)(this.clampRatio(ratio));
+  }
+
+  /** Ratio clamped to 0-1; a missing or non-finite ratio (e.g. from a zero target) is 0. */
+  private clampRatio(ratio: number | null | undefined): number {
+    return Number.isFinite(ratio) ? Math.max(0, Math.min(1, ratio as number)) : 0;
+  }
+
+  /**
+   * Largest font size (px) for a corner readout `widthEm` value-ems wide and `heightEm` tall: its
+   * box, set `pad` in from the corner, must stay `pad` clear of the dial circle, of the heading
+   * (top corners) and of the tile's middle lines. Left and right corners have the same room.
+   */
+  private fitCorner(layout: ILayout, top: boolean, widthEm: number, heightEm: number): number {
+    const { width, height, pad, headingSize, band, headingTop } = layout;
+    if (!width || !height) return 0;
+    const dialHeight = height - band;
+    const cx = width / 2;
+    // Dial centre measured from the corner's own edge (top or bottom).
+    const cy = top ? band + dialHeight / 2 : dialHeight / 2;
+    const r = Math.min(width, dialHeight) * BEZEL_RADIUS / VIEWBOX_SIZE + pad;
+    // Heading half width: digits centred, then the degree sign and T on one side.
+    const headingHalf = (textWidthEm('888', 'bold') / 2 + textWidthEm('°T', 'bold')) * headingSize;
+    const fits = (size: number): boolean => {
+      const x2 = pad + widthEm * size, y2 = pad + heightEm * size;
+      if (x2 > cx - pad / 2 || y2 > height / 2 - pad / 2) return false;
+      if (top && y2 > headingTop + headingSize * HEADING_DIGIT_TOP_EM - pad && x2 > cx - headingHalf - pad) return false;
+      // Nearest point of the box to the dial centre must be outside the dial.
+      const nx = Math.min(Math.max(cx, pad), x2), ny = Math.min(Math.max(cy, pad), y2);
+      return Math.hypot(cx - nx, cy - ny) >= r;
     };
-
-    const id = animateAngleTransition(
-      from,
-      to,
-      this.ANIMATION_DURATION,
-      angle => this.setLaylinePath(angle, isPort),
-      onDone,
-      this.ngZone
-    );
-
-    if (isPort) this.portLaylineAnimId = id;
-    else this.stbdLaylineAnimId = id;
-  }
-
-  private updateWindSectors() {
-    if (
-      this.trueWindMinHistoric() == null ||
-      this.trueWindMidHistoric() == null ||
-      this.trueWindMaxHistoric() == null
-    ) {
-      return;
+    let lo = 0, hi = height;
+    for (let i = 0; i < 20; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) lo = mid; else hi = mid;
     }
-
-    const portNew: SectorAngles = {
-      min: this.trueWindMinHistoric() as number,
-      mid: this.trueWindMidHistoric() as number,
-      max: this.trueWindMaxHistoric() as number
-    };
-    const stbdNew: SectorAngles = {
-      min: this.trueWindMinHistoric() as number,
-      mid: this.trueWindMidHistoric() as number,
-      max: this.trueWindMaxHistoric() as number
-    };
-
-    if (!this.windSectorsInitialized) {
-      this.portSectorPrev = portNew;
-      this.stbdSectorPrev = stbdNew;
-      this.windSectorsInitialized = true;
-      // Draw in place, no animation
-      this.animateWindSector(portNew, portNew, true);
-      this.animateWindSector(stbdNew, stbdNew, false);
-      return;
-    }
-
-    // Animate as usual
-    this.animateWindSector(this.portSectorPrev, portNew, true);
-    this.animateWindSector(this.stbdSectorPrev, stbdNew, false);
-
-    this.portSectorPrev = portNew;
-    this.stbdSectorPrev = stbdNew;
-  }
-
-  private animateWindSector(from: SectorAngles, to: SectorAngles, isPort: boolean) {
-    if (isPort && this.portSectorAnimId) cancelAnimationFrame(this.portSectorAnimId);
-    if (!isPort && this.stbdSectorAnimId) cancelAnimationFrame(this.stbdSectorAnimId);
-    const onDone = () => {
-      if (isPort) this.portSectorAnimId = null;
-      else this.stbdSectorAnimId = null;
-    };
-
-    const id = animateSectorTransition(
-      from,
-      to,
-      this.ANIMATION_DURATION,
-      sector => this.setWindSectorPath(sector, isPort),
-      onDone,
-      this.ngZone
-    );
-
-    if (isPort) this.portSectorAnimId = id;
-    else this.stbdSectorAnimId = id;
-  }
-
-  private animateSpeedLine(from: number, to: number): void {
-    if (this.speedLineAnimId) {
-      cancelAnimationFrame(this.speedLineAnimId);
-      this.speedLineAnimId = null;
-    }
-    const duration = 1000; // Animation duration in ms
-    const start = performance.now();
-    const startRatio = this.speedLinePrevRatio;
-    const endRatio = (600 - to) / (600 - 146); // Calculate ratio from tipY
-
-    const ease = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-
-    const animate = (now: number) => {
-      const elapsed = now - start;
-      const progress = Math.min(elapsed / duration, 1);
-      const eased = ease(progress);
-
-      // Interpolate tipY
-      const lerp = (a: number, b: number) => a + (b - a) * eased;
-      const tipY = lerp(from, to);
-
-      // Interpolate ratio for color
-      const currentRatio = lerp(startRatio, endRatio);
-
-      // Update line, tip, and color
-      this.speedLineTipY.set(tipY);
-
-      const tipHeight = 30;
-      const tipBaseHalf = 20;
-      const tipApexY = tipY - tipHeight;
-      this.speedTipPoints.set(`${600},${tipApexY} ${600 - tipBaseHalf},${tipY} ${600 + tipBaseHalf},${tipY}`);
-      this.speedRatioColor.set(this.interpolateColor(this.gradianColor().start, this.gradianColor().stop, currentRatio));
-
-      if (progress < 1) {
-        this.speedLineAnimId = requestAnimationFrame(animate);
-      } else {
-        this.speedLineAnimId = null;
-      }
-    };
-
-    requestAnimationFrame(animate);
-  }
-
-  private interpolateColor(color1: string, color2: string, ratio: number): string {
-    // Clamp ratio
-    ratio = Math.max(0, Math.min(1, ratio));
-
-    // Helper to parse hex color to [r,g,b]
-    function hexToRgb(hex: string): [number, number, number] {
-      hex = hex.replace('#', '');
-      if (hex.length === 3) hex = hex.split('').map(x => x + x).join('');
-      const num = parseInt(hex, 16);
-      return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
-    }
-
-    const [r1, g1, b1] = hexToRgb(color1);
-    const [r2, g2, b2] = hexToRgb(color2);
-
-    const r = Math.round(r1 + (r2 - r1) * ratio);
-    const g = Math.round(g1 + (g2 - g1) * ratio);
-    const b = Math.round(b1 + (b2 - b1) * ratio);
-
-    return `rgb(${r},${g},${b})`;
-  }
-
-  private addHeading(h1 = 0, h2 = 0) {
-    const sum = h1 + h2;
-    return ((sum % 360) + 360) % 360;
-  }
-
-  private unsignedAngleDelta(a: number, b: number): number {
-    const delta = ((a - b + 540) % 360) - 180;
-    return Math.abs(delta);
-  }
-
-  private normalizeAngle(angle: number): number {
-    return ((angle % 360) + 360) % 360;
-  }
-
-  private setLaylinePath(angle: number, isPort: boolean): void {
-    const radian = (this.normalizeAngle(angle) * Math.PI) / 180;
-    const x = Math.floor(this.RADIUS * Math.sin(radian) + this.CENTER_X);
-    const y = Math.floor((this.RADIUS * Math.cos(radian) * -1) + this.CENTER_Y);
-
-    if (isPort) {
-      this.laylinePortPath.set(`M ${this.CENTER_X},${this.CENTER_Y} L ${x},${y}`);
-    } else {
-      this.laylineStbdPath.set(`M ${this.CENTER_X},${this.CENTER_Y} L ${x},${y}`);
-    }
-  }
-
-  private setWindSectorPath(sector: SectorAngles, isPort: boolean): void {
-    const minAngle = this.addHeading(this.addHeading(sector.min, Number(this.compass.newValue) * -1), this.targetAngle() / 2 * (isPort ? -1 : 1));
-    const midAngle = this.addHeading(this.addHeading(sector.mid, Number(this.compass.newValue) * -1), this.targetAngle() / 2 * (isPort ? -1 : 1));
-    const maxAngle = this.addHeading(this.addHeading(sector.max, Number(this.compass.newValue) * -1), this.targetAngle() / 2 * (isPort ? -1 : 1));
-
-    const minX = this.RADIUS * Math.sin((minAngle * Math.PI) / 180) + this.CENTER_X;
-    const minY = (this.RADIUS * Math.cos((minAngle * Math.PI) / 180) * -1) + this.CENTER_Y;
-    const midX = this.RADIUS * Math.sin((midAngle * Math.PI) / 180) + this.CENTER_X;
-    const midY = (this.RADIUS * Math.cos((midAngle * Math.PI) / 180) * -1) + this.CENTER_Y;
-    const maxX = this.RADIUS * Math.sin((maxAngle * Math.PI) / 180) + this.CENTER_X;
-    const maxY = (this.RADIUS * Math.cos((maxAngle * Math.PI) / 180) * -1) + this.CENTER_Y;
-
-    const largeArcFlag = Math.abs(angle([minX, minY], [midX, midY], [maxX, maxY])) > Math.PI / 2 ? 0 : 1;
-    const sweepFlag = angle([maxX, maxY], [minX, minY], [midX, midY]) > 0 ? 0 : 1;
-
-    const path = `M ${this.CENTER_X},${this.CENTER_Y} L ${minX},${minY} A ${this.RADIUS},${this.RADIUS} 0 ${largeArcFlag} ${sweepFlag} ${maxX},${maxY} z`;
-
-    if (isPort) {
-      this.portWindSectorPath.set(path);
-    } else {
-      this.stbdWindSectorPath.set(path);
-    }
+    return Math.floor(lo);
   }
 
   ngOnDestroy(): void {
-    // Cancel layline animations
-    if (this.portLaylineAnimId) cancelAnimationFrame(this.portLaylineAnimId);
-    if (this.stbdLaylineAnimId) cancelAnimationFrame(this.stbdLaylineAnimId);
-    this.portLaylineAnimId = null;
-    this.stbdLaylineAnimId = null;
-
-    // Cancel wind sector animations
-    if (this.portSectorAnimId) cancelAnimationFrame(this.portSectorAnimId);
-    if (this.stbdSectorAnimId) cancelAnimationFrame(this.stbdSectorAnimId);
-    this.portSectorAnimId = null;
-    this.stbdSectorAnimId = null;
-
-    // Cancel any animateRotation frames tracked in WeakMap for known elements
-    const els: (ElementRef<SVGGElement> | undefined)[] = [
-      this.rotatingDial(),
-      this.twaIndicator(),
-      this.wptIndicator(),
-      this.setIndicator(),
-    ];
-    for (const ref of els) {
-      const el = ref?.nativeElement;
-      if (!el) continue;
-      const id = this.animationFrameIds.get(el);
-      if (id) cancelAnimationFrame(id);
-      this.animationFrameIds.delete(el);
+    this.resizeObserver?.disconnect();
+    for (const ref of [this.rotatingDial(), this.twaIndicator(), this.wptIndicator(), this.setIndicator(), this.tackIndicator(),
+      this.portLayline(), this.stbdLayline(), this.portSector(), this.stbdSector(), this.speedLine()]) {
+      if (ref?.nativeElement) stopTween(ref.nativeElement, TWEEN);
     }
   }
 }

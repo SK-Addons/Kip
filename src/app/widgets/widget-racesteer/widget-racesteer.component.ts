@@ -4,7 +4,9 @@ import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.dir
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { IWidgetSvcConfig, IPathArray } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/services/app-service';
+import { UnitsService } from '../../core/services/units.service';
 import { interval, Subscription } from 'rxjs';
+import { normalizeAngle } from '../../core/utils/widget-tween.util';
 
 interface IWindDirSample { timestamp: number; windDirection: number; }
 
@@ -27,6 +29,7 @@ export class WidgetRacesteerComponent implements OnDestroy {
       headingPath: { description: 'True Heading', path: 'self.navigation.headingTrue', source: 'default', pathType: 'number', isPathConfigurable: true, pathSkUnitsFilter: 'rad', convertUnitTo: 'deg', sampleTime: 500 },
       tackTrue: { description: 'True Tack', path: 'self.performance.tackTrue', source: 'default', pathType: 'number', isPathConfigurable: false, pathRequired: true, pathSkUnitsFilter: 'rad', convertUnitTo: 'deg', sampleTime: 500 },
       polarSpeedRatio: { description: 'Polar Speed Ratio', path: 'self.performance.polarSpeedRatio', source: 'default', pathType: 'number', isPathConfigurable: false, pathRequired: false, convertUnitTo: 'ratio', sampleTime: 500 },
+      boatSpeed: { description: 'Boat Speed', path: 'self.performance.boatSpeedDamped', source: 'default', pathType: 'number', isPathConfigurable: true, pathRequired: false, pathSkUnitsFilter: 'm/s', convertUnitTo: 'knots', sampleTime: 500 },
       targetAngle: { description: 'Target Angle', path: 'self.performance.targetAngle', source: 'default', pathType: 'number', isPathConfigurable: false, pathRequired: false, convertUnitTo: 'deg', sampleTime: 500 },
       optimalWindAngle: { description: 'Optimal Wind Angle', path: 'self.performance.optimumWindAngle', source: 'default', pathType: 'number', isPathConfigurable: false, pathRequired: false, convertUnitTo: 'deg', sampleTime: 500 },
       targetVMG: { description: 'Target Velocity Made Good', path: 'self.performance.targetVelocityMadeGood', source: 'default', pathType: 'number', isPathConfigurable: false, pathRequired: false, convertUnitTo: 'knots', sampleTime: 500 },
@@ -50,6 +53,9 @@ export class WidgetRacesteerComponent implements OnDestroy {
     driftEnable: true,
     awsEnable: true,
     twsEnable: true,
+    speedEnable: true,
+    tackEnable: true,
+    waypointVmgEnable: true,
     sailSetupEnable: false,
     enableTimeout: false,
     dataTimeout: 5
@@ -58,22 +64,29 @@ export class WidgetRacesteerComponent implements OnDestroy {
   // Injected directives
   protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetStreamsDirective);
+  private readonly unitsService = inject(UnitsService);
 
   // Signals for display state
   protected readonly currentHeading = signal(0);
   protected readonly courseOverGroundAngle = signal(0);
   protected readonly appWindAngle = signal(0);
   protected readonly appWindSpeed = signal(0);
-  protected readonly appWindSpeedUnit = signal('knots');
+
   protected readonly trueWindAngle = signal(0);
   protected readonly trueWindSpeed = signal(0);
-  protected readonly trueWindSpeedUnit = signal('knots');
+  /** Short unit symbols of the speed paths, e.g. 'kn'. */
+  protected readonly trueWindSpeedUnit = signal('');
+  protected readonly vmgUnit = signal('');
+  protected readonly boatSpeedUnit = signal('');
+  protected readonly vmgToWaypointUnit = signal('');
+  protected readonly driftUnit = signal('');
   protected readonly driftFlow = signal(0);
   protected readonly driftSet = signal(0);
   protected readonly waypointAngle = signal(0);
   protected readonly vmgToWaypoint = signal<number | null>(null);
   protected readonly tackTrue = signal(0);
   protected readonly polarSpeedRatio = signal(0);
+  protected readonly boatSpeed = signal(0);
   protected readonly targetAngle = signal(0);
   protected readonly optimalWindAngle = signal(0);
   protected readonly targetVMG = signal(0);
@@ -86,11 +99,30 @@ export class WidgetRacesteerComponent implements OnDestroy {
   protected readonly sailSetupEnabledValue = computed<boolean>(() => this.normalizedConfig().sailSetupEnable ?? false);
   protected readonly driftEnabledValue = computed<boolean>(() => this.normalizedConfig().driftEnable ?? false);
   protected readonly waypointEnabledValue = computed<boolean>(() => this.normalizedConfig().waypointEnable ?? false);
+  protected readonly twsEnabledValue = computed<boolean>(() => this.normalizedConfig().twsEnable ?? true);
+  protected readonly speedEnabledValue = computed<boolean>(() => this.normalizedConfig().speedEnable ?? true);
+  protected readonly tackEnabledValue = computed<boolean>(() => this.normalizedConfig().tackEnable ?? true);
+  protected readonly waypointVmgEnabledValue = computed<boolean>(() => this.normalizedConfig().waypointVmgEnable ?? true);
+  protected readonly laylineEnabledValue = computed<boolean>(() => this.normalizedConfig().laylineEnable ?? true);
+  protected readonly windSectorEnabledValue = computed<boolean>(() => this.normalizedConfig().windSectorEnable ?? true);
 
   private windSectorSub: Subscription | null = null;
   private historicalWindDirection: IWindDirSample[] = [];
 
   constructor() {
+    // Unit symbols
+    effect(() => {
+      const paths = this.normalizedConfig().paths as IPathArray | undefined;
+      untracked(() => {
+        const symbol = (key: string) => this.unitsService.getSymbol(paths?.[key]?.convertUnitTo);
+        this.trueWindSpeedUnit.set(symbol('trueWindSpeed'));
+        this.vmgUnit.set(symbol('targetVMG'));
+        this.boatSpeedUnit.set(symbol('boatSpeed'));
+        this.vmgToWaypointUnit.set(symbol('vmgToWaypoint'));
+        this.driftUnit.set(symbol('drift'));
+      });
+    });
+
     // Heading
     effect(() => {
       const cfg = this.normalizedConfig();
@@ -160,10 +192,10 @@ export class WidgetRacesteerComponent implements OnDestroy {
       }));
     });
 
-    // Apparent Wind Angle (+ historic sectors + AWA dependent arcs)
+    // Apparent Wind Angle: feeds the wind sectors, its only use
     effect(() => {
       const cfg = this.runtime.options();
-      if (!cfg || !cfg.awsEnable) return;
+      if (!cfg || !cfg.windSectorEnable) return;
       const paths = cfg.paths as IPathArray | undefined;
       const path = paths?.['appWindAngle']?.path;
       if (!path) return;
@@ -203,6 +235,19 @@ export class WidgetRacesteerComponent implements OnDestroy {
       untracked(() => this.streams.observe('polarSpeedRatio', pkt => {
         const v = pkt?.data?.value as number | null;
         this.polarSpeedRatio.set(v == null ? 0 : v);
+      }));
+    });
+
+    // Boat speed (top-right readout)
+    effect(() => {
+      const cfg = this.runtime.options();
+      if (!cfg) return;
+      const paths = cfg.paths as IPathArray | undefined;
+      const path = paths?.['boatSpeed']?.path;
+      if (!path) return;
+      untracked(() => this.streams.observe('boatSpeed', pkt => {
+        const v = pkt?.data?.value as number | null;
+        this.boatSpeed.set(v == null ? 0 : v);
       }));
     });
 
@@ -309,10 +354,11 @@ export class WidgetRacesteerComponent implements OnDestroy {
       }));
     });
 
-    // True Wind Angle (may be +/-180 or absolute 0-360 depending on path)
+    // True Wind Angle (may be +/-180 or absolute 0-360 depending on path); always on: it drives
+    // the true wind marker and the laylines (twsEnable only shows the TWS readout).
     effect(() => {
       const cfg = this.runtime.options();
-      if (!cfg || !cfg.twsEnable) return;
+      if (!cfg) return;
       const paths = cfg.paths as IPathArray | undefined;
       const path = paths?.['trueWindAngle']?.path;
       if (!path) return;
@@ -385,9 +431,7 @@ export class WidgetRacesteerComponent implements OnDestroy {
   }
 
   private addHeading(h1: number, h2: number) {
-    let h3 = (h1 + h2) % 360;
-    if (h3 < 0) h3 += 360;
-    return h3;
+    return normalizeAngle(h1 + h2);
   }
 
   ngOnDestroy() {

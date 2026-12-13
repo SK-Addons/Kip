@@ -221,17 +221,23 @@
                 >
                 </display-datetime-options>
               }
-              <!-- Wind Steer: wind guides, compass markers, corner readouts -->
+              <!-- Wind Steer and Racesteer: wind guides, compass markers, corner readouts -->
               @if (($safeNavigationMigration(widgetConfig?.laylineEnable) !== undefined)) {
                 <h3 class="options-section-title options-grid-span2">Wind Guides</h3>
-                <mat-checkbox class="fields" name="laylineEnable" formControlName="laylineEnable">
-                  Close-hauled Lines
-                </mat-checkbox>
-                <mat-form-field>
-                  <mat-label>Optimal Close-hauled Angle</mat-label>
-                  <input type="number" min="10" max="90" matInput placeholder="Select angle..."
-                    name="laylineAngle" formControlName="laylineAngle" />
-                </mat-form-field>
+                @if (raceSteerOptions) {
+                  <mat-checkbox class="fields options-grid-span2" name="laylineEnable" formControlName="laylineEnable">
+                    Target Laylines
+                  </mat-checkbox>
+                } @else {
+                  <mat-checkbox class="fields" name="laylineEnable" formControlName="laylineEnable">
+                    Close-hauled Lines
+                  </mat-checkbox>
+                  <mat-form-field>
+                    <mat-label>Optimal Close-hauled Angle</mat-label>
+                    <input type="number" min="10" max="90" matInput placeholder="Select angle..."
+                      name="laylineAngle" formControlName="laylineAngle" />
+                  </mat-form-field>
+                }
               }
               @if (($safeNavigationMigration(widgetConfig?.windSectorEnable) !== undefined)) {
                 <mat-checkbox name="windSectorEnable" formControlName="windSectorEnable">
@@ -255,7 +261,10 @@
                 </mat-checkbox>
                 <p class="options-section-hint options-grid-span2">The markers below need Advanced Compass Mode.</p>
               }
-              @if (($safeNavigationMigration(widgetConfig?.courseOverGroundEnable) !== undefined)) {
+              @if (raceSteerOptions) {
+                <h3 class="options-section-title options-grid-span2">Markers</h3>
+              }
+              @if (($safeNavigationMigration(widgetConfig?.courseOverGroundEnable) !== undefined) && !raceSteerOptions) {
                 <mat-checkbox name="courseOverGroundEnable" formControlName="courseOverGroundEnable">
                   Course Over Ground
                 </mat-checkbox>
@@ -272,13 +281,15 @@
               }
               @if (($safeNavigationMigration(widgetConfig?.awsEnable) !== undefined)) {
                 <h3 class="options-section-title options-grid-span2">Corner Readouts</h3>
-                <mat-checkbox name="awsEnable" formControlName="awsEnable">
-                  Apparent Wind Speed (top left)
-                </mat-checkbox>
+                @if (!raceSteerOptions) {
+                  <mat-checkbox name="awsEnable" formControlName="awsEnable">
+                    Apparent Wind Speed (top left)
+                  </mat-checkbox>
+                }
               }
               @if (($safeNavigationMigration(widgetConfig?.twsEnable) !== undefined)) {
                 <mat-checkbox name="twsEnable" formControlName="twsEnable">
-                  True Wind Speed (top right)
+                  True Wind Speed ({{ raceSteerOptions ? 'top left' : 'top right' }})
                 </mat-checkbox>
               }
               @if (($safeNavigationMigration(widgetConfig?.depthEnable) !== undefined)) {
@@ -288,7 +299,17 @@
               }
               @if (($safeNavigationMigration(widgetConfig?.speedEnable) !== undefined)) {
                 <mat-checkbox name="speedEnable" formControlName="speedEnable">
-                  Boat Speed (bottom right)
+                  Boat Speed ({{ raceSteerOptions ? 'top right' : 'bottom right' }})
+                </mat-checkbox>
+              }
+              @if (($safeNavigationMigration(widgetConfig?.tackEnable) !== undefined)) {
+                <mat-checkbox name="tackEnable" formControlName="tackEnable">
+                  Tack / Gybe (bottom left)
+                </mat-checkbox>
+              }
+              @if (($safeNavigationMigration(widgetConfig?.waypointVmgEnable) !== undefined)) {
+                <mat-checkbox name="waypointVmgEnable" formControlName="waypointVmgEnable">
+                  Waypoint VMG (bottom right)
                 </mat-checkbox>
               }
               @if (($safeNavigationMigration(widgetConfig?.minValue) !== undefined) &&
