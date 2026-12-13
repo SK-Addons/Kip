@@ -1,21 +1,27 @@
 import { Component, effect, ElementRef, inject, OnDestroy, OnInit, signal, viewChild, input, untracked, computed } from '@angular/core';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { Subject } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime, distinctUntilChanged, map } from 'rxjs/operators';
 import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
-import { ToastService } from '../../core/services/toast.service';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { ITheme } from '../../core/services/app-service';
-import { KipResizeObserverDirective } from '../../core/directives/kip-resize-observer.directive';
+import { controlColors } from '../shared/control-colors';
+import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+
+/** Keyboard step as a share of the range. */
+const KEY_STEP = 0.01;
+/** Longest wait for a PUT answer before server values move the knob again. */
+const PUT_TIMEOUT_MS = 5000;
+const KEY_PAGE_STEP = 0.1;
 
 @Component({
   selector: 'widget-slider',
-  imports: [ KipResizeObserverDirective, WidgetTitleComponent ],
   templateUrl: './widget-slider.component.html',
   styleUrl: './widget-slider.component.scss',
+  imports: [WidgetTitleComponent],
 })
 export class WidgetSliderComponent implements OnInit, OnDestroy {
   public id = input.required<string>();
@@ -45,125 +51,100 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
       upper: 1,
       type: 'linear'
     },
+    sliderValueDisplay: 'percent',
+    numDecimal: 2,
     enableTimeout: false,
     dataTimeout: 5,
     color: 'contrast'
   };
   protected readonly runtime = inject(WidgetRuntimeDirective); // public for template access
   private readonly streams = inject(WidgetStreamsDirective);
-  private svgElement = viewChild.required<ElementRef<SVGElement>>('svgSlider');
   protected readonly dashboard = inject(DashboardService);
   private readonly signalkRequestsService = inject(SignalkRequestsService);
-  private readonly toast = inject(ToastService);
+  private readonly track = viewChild.required<ElementRef<HTMLElement>>('track');
 
-  protected labelColor = signal<string>('')
-  protected barColor = signal<string>('');
-
-  private lineStartPx = 0;
-  private lineWidthPx = 0;
-  private lineEndPx = 0;
-
-  private resizeTimeout: ReturnType<typeof setTimeout> | null = null;
-
-  protected readonly handlePositionView = signal<number>(20);
-  protected readonly lineWidthView = computed(() => `${Math.max(0, this.handlePositionView() - this.LINE_START)}px`);
-  protected pathValue = 0;
-  private lineStart = 20;
-  private isDragStarted = false;
-  private readonly VIEWBOX_WIDTH = 200;
-  private readonly LINE_START = 20;
-  private readonly LINE_WIDTH = 160;
-  private colorMap: Map<string, { label: string; bar: string }> | null = null;
   protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetSliderComponent.DEFAULT_CONFIG);
   private readonly gaugePathConfig = computed<IWidgetPath | undefined>(() => {
     const paths = this.cfg().paths as Record<string, IWidgetPath> | undefined;
     return paths?.gaugePath;
   });
   protected readonly displayNameSafe = computed(() => this.cfg().displayName ?? 'Slider Label');
-  private readonly displayScale = computed(() => {
-    const scale = this.cfg().displayScale ?? WidgetSliderComponent.DEFAULT_CONFIG.displayScale!;
-    return {
-      ...scale,
-      lower: scale.lower ?? 0,
-      upper: scale.upper ?? 1,
-    };
+  private readonly displayScale = computed(() => ({
+    lower: this.cfg().displayScale?.lower ?? 0,
+    upper: this.cfg().displayScale?.upper ?? 1,
+  }));
+
+  /** Handle position as a fraction of the track (0-1). */
+  protected readonly fraction = signal(0);
+  protected readonly percent = computed(() => Math.round(this.fraction() * 100));
+  protected readonly percentText = computed(() => `${this.percent()}%`);
+  /** Text in the knob: the percentage of the scale, the value with the configured decimals, or nothing. */
+  protected readonly knobText = computed(() => {
+    switch (this.cfg().sliderValueDisplay) {
+      case 'none': return '';
+      case 'value': return this.value().toFixed(this.cfg().numDecimal ?? 2);
+      default: return this.percentText();
+    }
+  });
+  /** Knob text size: as large as fits the knob for the text's length. */
+  protected readonly knobChars = computed(() => Math.max(3, this.knobText().length));
+  /** Screen reader value text: the knob text, or the percentage when the knob shows nothing. */
+  protected readonly ariaValueText = computed(() => this.knobText() || this.percentText());
+  protected readonly value = computed(() => {
+    const s = this.displayScale();
+    return s.lower + (s.upper - s.lower) * this.fraction();
   });
 
+  protected readonly colors = computed(() => controlColors(this.cfg().color, this.theme()));
+  protected readonly labelColor = computed(() => this.colors().dim);
+
+  private isDragging = false;
+  /** The user's value wins over server values from the change until its PUT is answered (or times out). */
+  private holdUntil = 0;
+  private pendingRequestId: string | null = null;
   private valueChange$ = new Subject<number>();
 
   constructor() {
-    // Theme + color reaction
-    effect(() => {
-      const theme = this.theme();
-      const cfg = this.cfg();
-      if (!cfg || !theme) return;
-      untracked(() => {
-        this.ensureColorMap();
-        this.getColors(cfg.color ?? 'contrast');
+    this.signalkRequestsService.subscribeRequest()
+      .pipe(takeUntilDestroyed())
+      .subscribe(request => {
+        if (request.requestId === this.pendingRequestId && request.state !== 'PENDING') this.releaseHold();
       });
-    });
 
     effect(() => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const cfg = this.cfg();
       const gaugePath = this.gaugePathConfig();
       if (!gaugePath?.path) return; // nothing to observe yet
 
       untracked(() => {
-        this.calculateLineBounds();
-
         this.streams.observe('gaugePath', (newValue) => {
-          if (!newValue || !newValue.data) {
-            queueMicrotask(() => this.updateHandlePosition(this.mapValueToPosition(this.displayScale().lower)));
-            return;
-          }
-          queueMicrotask(() => this.updateHandlePosition(this.mapValueToPosition(newValue.data.value as number)));
+          if (this.isDragging || performance.now() < this.holdUntil) return;
+          const v = newValue?.data?.value as number | null | undefined;
+          this.fraction.set(this.toFraction(v ?? this.displayScale().lower));
         });
       });
     });
   }
 
   ngOnInit(): void {
-    this.getColors(this.cfg().color ?? 'contrast');
-
     this.valueChange$
       .pipe(
         map((value) => {
           const scale = this.displayScale();
-          // Check if the value is within 1% of the lower or upper bounds
+          // Snap to the exact bounds within 1% of either end.
           if (this.isWithinMargin(value, scale.lower)) {
-            return scale.lower; // Exact lower bound
+            return scale.lower;
           } else if (this.isWithinMargin(value, scale.upper)) {
-            return scale.upper; // Exact upper bound
+            return scale.upper;
           }
-          return parseFloat(value.toFixed(2)); // Round to 2 decimal places
+          // Round like the knob shows it (at least 2 decimals).
+          return parseFloat(value.toFixed(Math.max(2, this.cfg().numDecimal ?? 2)));
         }),
-        debounceTime(200), // Debounce updates by 200ms
-        distinctUntilChanged() // Only emit if the value has changed
+        debounceTime(200),
+        distinctUntilChanged()
       )
       .subscribe((value) => {
-        this.sendValue(value); // Send the rounded or exact value only if it has changed
+        this.sendValue(value);
       });
-  }
-
-  private mapValueToPosition(value: number): number {
-    const scale = this.displayScale();
-    const scaleRange = scale.upper - scale.lower;
-    const lineRange = this.LINE_WIDTH;
-    return ((value - scale.lower) / scaleRange) * lineRange + this.LINE_START;
-  }
-
-  private mapPositionToValue(position: number): number {
-    const scale = this.displayScale();
-    const scaleRange = scale.upper - scale.lower;
-    const lineRange = this.LINE_WIDTH;
-    return ((position - this.LINE_START) / lineRange) * scaleRange + scale.lower;
-  }
-
-  private isWithinMargin(value: number, target: number): boolean {
-    const scale = this.displayScale();
-    const margin = (scale.upper - scale.lower) * 0.01; // 1% margin
-    return Math.abs(value - target) <= margin;
   }
 
   public sendValue(value: unknown): void {
@@ -171,117 +152,87 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     if (!path) {
       return;
     }
-    this.signalkRequestsService.putRequest(
-      path,
-      value,
-      this.id()
-    );
+    this.pendingRequestId = this.signalkRequestsService.putRequest(path, value, this.id());
+    if (!this.pendingRequestId) this.releaseHold();
   }
 
-  protected onResized(): void {
-    if (this.resizeTimeout) clearTimeout(this.resizeTimeout);
-    this.resizeTimeout = setTimeout(() => {
-      this.calculateLineBounds(); // Recalculate line bounds on resize
-    }, 200); // Adjust debounce time as needed
-  }
+  // --- pointer ------------------------------------------------------------
 
-  private calculateLineBounds(): void {
-    if (!this.svgElement()?.nativeElement) {
-      console.warn('[Slider Widget] SVG element is not initialized yet.');
-      return;
-    }
-
-    const svgRect = this.svgElement().nativeElement.getBoundingClientRect();
-    const lineStartPx = (this.LINE_START / this.VIEWBOX_WIDTH) * svgRect.width;
-    const lineWidthPx = (this.LINE_WIDTH / this.VIEWBOX_WIDTH) * svgRect.width;
-
-    this.lineStartPx = lineStartPx;
-    this.lineWidthPx = lineWidthPx;
-    this.lineEndPx = this.lineStartPx + this.lineWidthPx;
-  }
-
-  private updateHandlePosition(position: number): void {
-    const constrained = Math.max(this.LINE_START, Math.min(this.LINE_START + this.LINE_WIDTH, position));
-    this.handlePositionView.set(constrained);
-  }
-
-  private getPointerX(e: PointerEvent): number {
-    return e.clientX - this.svgElement().nativeElement.getBoundingClientRect().left;
-  }
-
-  protected onPointerDown(e: PointerEvent) {
-    this.isDragStarted = true;
-    this.onPointerMove(e); // Update position immediately on pointer down
+  protected onPointerDown(e: PointerEvent): void {
+    // Edit mode: the dashboard owns the gestures (resize, move, double tap for options).
+    if (!this.dashboard.isDashboardStatic()) return;
+    this.isDragging = true;
+    (e.currentTarget as Element | null)?.setPointerCapture?.(e.pointerId);
+    this.updateFromPointer(e);
     e.stopPropagation();
     e.preventDefault();
   }
 
-  protected onPointerMove(e: PointerEvent) {
-    if (this.isDragStarted) {
-      const pointerX = this.getPointerX(e);
-
-      if (pointerX >= this.lineStartPx && pointerX <= this.lineEndPx) {
-        const constrainedX = ((pointerX - this.lineStartPx) / this.lineWidthPx) * this.LINE_WIDTH + this.LINE_START;
-        this.updateHandlePosition(constrainedX);
-        const handlePosition = this.handlePositionView();
-
-        const scale = this.displayScale();
-        if (handlePosition <= this.LINE_START) {
-          this.pathValue = scale.lower; // Exact lower bound
-        } else if (handlePosition >= this.LINE_START + this.LINE_WIDTH) {
-          this.pathValue = scale.upper; // Exact upper bound
-        } else {
-          this.pathValue = this.mapPositionToValue(handlePosition);
-        }
-
-        // Emit the raw value to the Subject
-        this.valueChange$.next(this.pathValue);
-      }
-    }
+  protected onPointerMove(e: PointerEvent): void {
+    if (!this.isDragging) return;
+    this.updateFromPointer(e);
   }
 
-  protected onPointerUp() {
-    this.isDragStarted = false;
-
-    // Emit the raw value immediately
-    this.valueChange$.next(this.pathValue);
+  protected onPointerEnd(): void {
+    if (!this.isDragging) return;
+    this.isDragging = false;
+    this.userChange();
   }
 
-  protected onPointerLeave() {
-    if (this.isDragStarted) {
-      this.isDragStarted = false;
+  // --- keyboard -----------------------------------------------------------
 
-      // Emit the raw value immediately
-      this.valueChange$.next(this.pathValue);
-    }
+  protected onKeyDown(e: KeyboardEvent): void {
+    if (!this.dashboard.isDashboardStatic()) return;
+    const steps: Record<string, number> = {
+      ArrowRight: KEY_STEP, ArrowUp: KEY_STEP, ArrowLeft: -KEY_STEP, ArrowDown: -KEY_STEP,
+      PageUp: KEY_PAGE_STEP, PageDown: -KEY_PAGE_STEP,
+    };
+    let next: number | null = null;
+    if (e.key in steps) next = this.fraction() + steps[e.key];
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = 1;
+    if (next === null) return;
+    e.preventDefault();
+    this.fraction.set(clamp01(next));
+    this.userChange();
   }
 
-  private getColors(color: string): void {
-    this.ensureColorMap();
-    if (!this.colorMap) return;
-    const colors = this.colorMap.get(color) || this.colorMap.get("contrast");
-    if (!colors) return;
-    this.labelColor.set(colors.label);
-    this.barColor.set(colors.bar);
+  /** Queues the user's value for the debounced PUT and holds it against server values meanwhile. */
+  private userChange(): void {
+    this.pendingRequestId = null;
+    this.holdUntil = performance.now() + PUT_TIMEOUT_MS;
+    this.valueChange$.next(this.value());
   }
 
-  private ensureColorMap(): void {
-    const theme = this.theme();
-    if (!theme) return; // inputs not yet set
-    this.colorMap = new Map<string, { label: string; bar: string }>([
-      ["contrast", { label: theme.contrastDim, bar: theme.contrast }],
-      ["blue", { label: theme.blueDim, bar: theme.blue }],
-      ["green", { label: theme.greenDim, bar: theme.green }],
-      ["pink", { label: theme.pinkDim, bar: theme.pink }],
-      ["orange", { label: theme.orangeDim, bar: theme.orange }],
-      ["purple", { label: theme.purpleDim, bar: theme.purple }],
-      ["grey", { label: theme.greyDim, bar: theme.grey }],
-      ["yellow", { label: theme.yellowDim, bar: theme.yellow }],
-    ]);
+  private releaseHold(): void {
+    this.pendingRequestId = null;
+    this.holdUntil = 0;
   }
 
   ngOnDestroy(): void {
-    this.valueChange$.complete(); // Complete the Subject to clean up resources
-    if (this.resizeTimeout) clearTimeout(this.resizeTimeout);
+    this.valueChange$.complete();
   }
+
+  private updateFromPointer(e: PointerEvent): void {
+    const rect = this.track().nativeElement.getBoundingClientRect();
+    if (!rect.width) return;
+    this.fraction.set(clamp01((e.clientX - rect.left) / rect.width));
+    this.valueChange$.next(this.value());
+  }
+
+  private toFraction(v: number): number {
+    const s = this.displayScale();
+    const range = s.upper - s.lower;
+    return range ? clamp01((v - s.lower) / range) : 0;
+  }
+
+  private isWithinMargin(value: number, target: number): boolean {
+    const scale = this.displayScale();
+    const margin = (scale.upper - scale.lower) * 0.01; // 1% margin
+    return Math.abs(value - target) <= margin;
+  }
+}
+
+function clamp01(v: number): number {
+  return Math.min(1, Math.max(0, v));
 }

@@ -195,6 +195,8 @@ export interface IWidgetSvcConfig {
   numDecimal?: number;
   /** Used by multiple Widget: number of fixed Integer places to display */
   numInt?: number;
+  /** Slider: show in the knob the position as a percentage of the scale, the value itself, or nothing */
+  sliderValueDisplay?: 'percent' | 'value' | 'none';
   /** Display the mini chart or not flag */
   showMiniChart?: boolean;
 

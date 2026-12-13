@@ -63,3 +63,50 @@ export class SvgValueLayout {
     this.lastKey = width > 0 && valueEl.textContent === text ? key : '';
   }
 }
+
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+let measureFont = '';
+/** Widths by digit pattern: Roboto digits all have the same width, so '12.3' and '45.6' measure alike. */
+const widthCache = new Map<string, number>();
+const WIDTH_CACHE_MAX = 500;
+
+/**
+ * Width of a text in em for the app font (Roboto), measured once with a canvas.
+ * HTML widgets size text to fit a box with it: font-size = min(maxHeight, maxWidth / em),
+ * the same rule as CanvasService.calculateOptimalFontSize. Falls back to an estimate
+ * (tabular digits 0.56em) where canvas text measuring isn't available, as in unit tests.
+ *
+ * @param text Text to measure.
+ * @param fontWeight CSS font weight, e.g. 'normal' or 'bold'.
+ */
+export function textWidthEm(text: string, fontWeight = 'normal'): number {
+  if (!text) return 0;
+  if (measureCtx === undefined) {
+    try {
+      measureCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+    } catch {
+      measureCtx = null;
+    }
+  }
+  if (measureCtx) {
+    // Only cache once the web font is in; until then the canvas measures a fallback font.
+    const cacheable = typeof document !== 'undefined' && document.fonts?.status === 'loaded';
+    const key = `${fontWeight}|${text.replace(/\d/g, '0')}`;
+    const cached = cacheable ? widthCache.get(key) : undefined;
+    if (cached !== undefined) return cached;
+    const font = `${fontWeight} 100px Roboto`;
+    if (font !== measureFont) {
+      measureCtx.font = font;
+      measureFont = font;
+    }
+    const width = measureCtx.measureText(text).width;
+    if (width > 0) {
+      if (cacheable) {
+        if (widthCache.size >= WIDTH_CACHE_MAX) widthCache.clear();
+        widthCache.set(key, width / 100);
+      }
+      return width / 100;
+    }
+  }
+  return [...text].reduce((w, ch) => w + (/\d/.test(ch) ? 0.56 : /[.,: ]/.test(ch) ? 0.26 : 0.6), 0);
+}

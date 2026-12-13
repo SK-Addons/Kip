@@ -130,6 +130,16 @@
                   />
                 </mat-form-field>
               }
+              @if (($safeNavigationMigration(widgetConfig?.sliderValueDisplay) !== undefined)) {
+                <mat-form-field>
+                  <mat-label>Value Display</mat-label>
+                  <mat-select formControlName="sliderValueDisplay" name="sliderValueDisplay">
+                    <mat-option value="percent">Percentage</mat-option>
+                    <mat-option value="value">Value</mat-option>
+                    <mat-option value="none">None</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              }
               @if (($safeNavigationMigration(widgetConfig?.numDecimal) !== undefined)) {
                 <mat-form-field
                   [class]="

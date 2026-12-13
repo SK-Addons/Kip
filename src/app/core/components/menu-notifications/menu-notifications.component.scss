@@ -1,3 +1,5 @@
+@use '../../../../styles-common/state-bar' as *;
+
 // Notifications menu: one card per notification on the widget card colour, with a severity
 // bar in the zone colour on its left edge. Spacing and the bar width follow the actions menu tiles.
 :host {
@@ -19,33 +21,14 @@
 }
 
 .notif-card {
-  // Normal and nominal notifications use the default text colour, like the original info icon.
-  --state-color: currentColor;
-  position: relative;
+  @include state-bar;
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 10px 12px 10px 19px;
+  padding: 10px 12px 10px calc(#{$state-bar-width} + 12px);
   border-radius: var(--mat-sys-corner-small);
-  overflow: hidden;
   background: var(--kip-widget-card-background-color);
-
-  // Severity bar, clipped by the card corners like the active tile's accent bar in the actions menu.
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 7px;
-    background: var(--state-color);
-  }
-
-  &.state-alert { --state-color: var(--kip-zone-alert-color); }
-  &.state-warn { --state-color: var(--kip-zone-warn-color); }
-  &.state-alarm { --state-color: var(--kip-zone-alarm-color); }
-  &.state-emergency { --state-color: var(--kip-zone-emergency-color); }
 }
 
 .notif-head {
