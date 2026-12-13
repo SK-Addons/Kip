@@ -19,6 +19,7 @@ class BreakpointObserverMock {
 
 class AppServiceMock {
     public isNightMode = signal(false);
+    public hasDayNightSource = signal(true);
 
     public setBrightness(): void { }
 }

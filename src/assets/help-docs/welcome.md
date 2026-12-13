@@ -53,7 +53,7 @@ KIP is now installed and available on your home screen.
 You can toggle fullscreen mode on and off, and disable the screen saver and computer sleep mode (if supported by the device/browser), by clicking the small Expand/Reduce button in the upper left corner of the Actions menu or using the keyboard hotkey. This button is not available on mobile devices.
 
 ## Night Mode
-Save your night vision by letting KIP follow the sun. Enable **Automatically activate day and night modes based on sun phases** in **Settings > Display** (requires the Signal K Derived Data plugin with its sun calculation enabled, and a GPS position on the server). KIP then switches in three steps:
+Save your night vision by letting KIP follow the sun. Enable **Follow the sun** in **Settings > Display > Night Mode** (requires the Signal K Derived Data plugin with its sun calculation enabled, and a GPS position on the server). KIP then switches in three steps:
 
 | Sun phase | KIP shows |
 |---|---|
