@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { WidgetHeelGaugeComponent } from './widget-heel-gauge.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
@@ -7,19 +7,9 @@ import { WidgetStreamsDirective } from '../../core/directives/widget-streams.dir
 describe('WidgetHeelGaugeComponent', () => {
   let fixture: ComponentFixture<WidgetHeelGaugeComponent>;
   let component: WidgetHeelGaugeComponent;
-  let originalGetTotalLength: ((this: SVGElement) => number) | undefined;
-  let originalGetPointAtLength: ((this: SVGElement, distance: number) => DOMPoint) | undefined;
+  let send: (value: unknown) => void;
 
   beforeEach(async () => {
-    originalGetTotalLength = (SVGElement.prototype as SVGElement & { getTotalLength?: () => number }).getTotalLength;
-    originalGetPointAtLength = (SVGElement.prototype as SVGElement & { getPointAtLength?: (distance: number) => DOMPoint }).getPointAtLength;
-
-    (SVGElement.prototype as SVGElement & { getTotalLength: () => number }).getTotalLength = () => 100;
-    (SVGElement.prototype as SVGElement & { getPointAtLength: (distance: number) => DOMPoint }).getPointAtLength = (distance: number) => {
-      const x = Math.max(0, Math.min(100, distance));
-      return { x, y: 20 } as DOMPoint;
-    };
-
     await TestBed.configureTestingModule({
       imports: [WidgetHeelGaugeComponent],
       providers: [
@@ -30,7 +20,9 @@ describe('WidgetHeelGaugeComponent', () => {
               gauge: { sideLabel: true },
               paths: {
                 angle: {
-                  sampleTime: 1000,
+                  path: 'self.navigation.attitude.roll',
+                  // gaugeTweenMs(25) is 0: pointers move at once, so each update can be checked.
+                  sampleTime: 25,
                 },
               },
               numDecimal: 1,
@@ -42,7 +34,9 @@ describe('WidgetHeelGaugeComponent', () => {
         {
           provide: WidgetStreamsDirective,
           useValue: {
-            observe: () => undefined,
+            observe: (_key: string, cb: (pkt: { data: { value: unknown } }) => void) => {
+              send = value => cb({ data: { value } });
+            },
           },
         },
       ],
@@ -62,19 +56,79 @@ describe('WidgetHeelGaugeComponent', () => {
     });
   });
 
-  afterEach(() => {
-    if (originalGetTotalLength) {
-      (SVGElement.prototype as SVGElement & { getTotalLength: () => number }).getTotalLength = originalGetTotalLength;
-    }
-    if (originalGetPointAtLength) {
-      (SVGElement.prototype as SVGElement & { getPointAtLength: (distance: number) => DOMPoint }).getPointAtLength = originalGetPointAtLength;
-    }
-  });
-
   it('should create and render widget title', () => {
     fixture.detectChanges();
 
     expect(component).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Heel');
+    TestBed.tick();
+    expect(fixture.nativeElement.querySelector('.value').textContent).toBe('--');
+    expect(fixture.nativeElement.querySelector('.value-unit').textContent).toBe('');
+  });
+
+  it('should draw both scales with their ticks and numerals', () => {
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+
+    const numerals = Array.from(el.querySelectorAll('.numeral')).map(t => t.textContent?.trim());
+    expect(numerals).toEqual([
+      '5°', '4°', '3°', '2°', '1°', '0°', '1°', '2°', '3°', '4°', '5°',
+      '40°', '30°', '20°', '10°', '0°', '10°', '20°', '30°', '40°',
+    ]);
+    // 11 major and 10 minor marks on the fine scale, 9 and 8 on the coarse one.
+    const marks = (sel: string) => Array.from(el.querySelectorAll(sel)).map(p => (p.getAttribute('d')?.match(/M/g) ?? []).length);
+    expect(marks('.tick-major')).toEqual([11, 9]);
+    expect(marks('.tick-minor')).toEqual([10, 8]);
+    expect(el.querySelectorAll('.track')[0].getAttribute('d')).toBeTruthy();
+  });
+
+  it('should hide the pointers until a reading arrives, then centre them at level', () => {
+    fixture.detectChanges();
+    TestBed.tick();
+    const el: HTMLElement = fixture.nativeElement;
+    const pointers = el.querySelectorAll('.pointer');
+    expect(Array.from(pointers).map(p => p.getAttribute('visibility'))).toEqual(['hidden', 'hidden']);
+
+    send(0);
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(Array.from(pointers).map(p => p.getAttribute('visibility'))).toEqual([null, null]);
+    // Fine track: scale line at the bottom of the arc (y 34.09), track 20 thick.
+    expect(pointers[0].getAttribute('transform')).toMatch(/^translate\(200\.00 24\.09\) rotate\(0\.000\)$/);
+    expect(pointers[1].getAttribute('transform')).toMatch(/^translate\(200\.00 163\.39\) rotate\(0\.000\)$/);
+    expect(el.querySelector('.value')?.textContent).toBe('0.0');
+    expect(el.querySelector('.value-unit')?.textContent).toBe('°Level');
+  });
+
+  it('should hide the pointers and show dashes for a missing or non-numeric reading', () => {
+    fixture.detectChanges();
+    send(3);
+    fixture.detectChanges();
+    TestBed.tick();
+    for (const bad of [null, Number.NaN]) {
+      send(bad);
+      fixture.detectChanges();
+      TestBed.tick();
+      const el: HTMLElement = fixture.nativeElement;
+      expect(Array.from(el.querySelectorAll('.pointer')).map(p => p.getAttribute('visibility'))).toEqual(['hidden', 'hidden']);
+      expect(el.querySelector('.value')?.textContent).toBe('--');
+    }
+  });
+
+  it('should stop the pointers at the scale ends', () => {
+    fixture.detectChanges();
+    send(60);
+    fixture.detectChanges();
+    TestBed.tick();
+    const [fine, coarse] = Array.from(fixture.nativeElement.querySelectorAll('.pointer')).map(p => (p as Element).getAttribute('transform'));
+    send(5);
+    fixture.detectChanges();
+    TestBed.tick();
+    // 60° pins the fine pointer at 5°, and the coarse one at 40°.
+    expect(fixture.nativeElement.querySelectorAll('.pointer')[0].getAttribute('transform')).toBe(fine);
+    send(40);
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(fixture.nativeElement.querySelectorAll('.pointer')[1].getAttribute('transform')).toBe(coarse);
   });
 });
