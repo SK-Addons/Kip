@@ -15,7 +15,7 @@ Please open a GitHub issue anytime you:
 - Notice incorrect documentation
 - Have a reproducible performance or stability problem
 
-🔗 **Create or review issues here: [KIP GitHub Issues](https://github.com/mxtommy/Kip/issues)**
+🔗 **Create or review issues here: [KIP GitHub Issues](https://github.com/SK-Addons/Kip/issues)**
 
 Before creating a new issue:
 1. Use the search box to see if it already exists (add keywords like the widget name, setting, or error text).

@@ -1,6 +1,6 @@
 # Online Community Content
 
-> Want to contribute a video or resource? Share your links by [submitting a PR to this page](https://github.com/mxtommy/Kip/blob/master/src/assets/help-docs/community.md), use the [KIP Discord channel](https://discord.gg/AMDYT2DQga) or open a [GitHub issue](https://github.com/mxtommy/Kip/issues)**!
+> Want to contribute a video or resource? Share your links by [submitting a PR to this page](https://github.com/SK-Addons/Kip/blob/master/src/assets/help-docs/community.md), use the [KIP Discord channel](https://discord.gg/AMDYT2DQga) or open a [GitHub issue](https://github.com/SK-Addons/Kip/issues)**!
 
 Explore KIP in action and learn from the community. Below are curated videos, creator channels, and related ecosystem resources.
 

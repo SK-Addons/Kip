@@ -16,11 +16,11 @@
       "email": "thomas@samoht.ca"
     }
   ],
-  "homepage": "https://github.com/mxtommy/Kip",
-  "bugs": "https://github.com/mxtommy/Kip/issues",
+  "homepage": "https://github.com/SK-Addons/Kip",
+  "bugs": "https://github.com/SK-Addons/Kip/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mxtommy/Kip.git"
+    "url": "git+https://github.com/SK-Addons/Kip.git"
   },
   "keywords": [
     "signalk-webapp",
