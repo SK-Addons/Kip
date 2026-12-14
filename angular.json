@@ -12,6 +12,7 @@
           "builder": "@angular/build:application",
           "options": {
             "baseHref": "/@mxtommy/kip/",
+            "externalDependencies": ["marked-katex-extension"],
             "aot": true,
             "outputPath": {
               "base": "public",
