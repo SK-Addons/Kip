@@ -55,6 +55,14 @@ describe('ModalWidgetComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('rejects a tachometer maximum below 1000 rpm', () => {
+    const generate = (component as unknown as { generateFormGroups: (data: object) => UntypedFormGroup }).generateFormGroups.bind(component);
+    const form = generate({ engineMaxRpm: 500 });
+    expect(form.get('engineMaxRpm')!.hasError('min')).toBe(true);
+    form.get('engineMaxRpm')!.setValue(3500);
+    expect(form.valid).toBe(true);
+  });
+
   it('normalizes tracked devices for charger, inverter, alternator, and ac on submit', () => {
     component.formMaster = new UntypedFormGroup({
       charger: new UntypedFormGroup({

@@ -116,7 +116,7 @@
 <ng-template #tach let-v>
   <div class="dial-wrap tach">
     <svg-dial-gauge label="RPM × 1000" [valueText]="v.rpmText" [value]="v.rpmK" [min]="0"
-      [max]="v.rpmMaxK" [majorTicks]="v.rpmTicks" [minorTicks]="v.rpmMinorTicks" [labelTicks]="v.rpmTicks"
+      [max]="v.rpmMaxK" [majorTicks]="v.rpmTicks" [minorTicks]="v.rpmMinorTicks" [labelTicks]="v.rpmLabelTicks"
       [highlights]="v.rpmHighlights" [color]="v.rpmColor" [scaleColor]="scaleColor()" [valueColor]="v.rpmColor"
       [showBar]="dialShowBar()" [showNeedle]="dialShowNeedle()" [needleStyle]="dialNeedleStyle()"
       [animationMs]="dialAnimationMs" />

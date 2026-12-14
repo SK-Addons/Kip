@@ -255,6 +255,9 @@ export class RootModalWidgetConfigComponent implements OnInit {
             case "dataTimeout": groups.addControl(key, new UntypedFormControl(value, Validators.required));
               break;
 
+            case "engineMaxRpm": groups.addControl(key, new UntypedFormControl(value, Validators.min(1000)));
+              break;
+
             default: groups.addControl(key, new UntypedFormControl(value));
               break;
           }

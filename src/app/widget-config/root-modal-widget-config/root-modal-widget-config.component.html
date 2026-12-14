@@ -395,6 +395,10 @@
                 <mat-form-field>
                   <mat-label>Tachometer maximum (rpm)</mat-label>
                   <input matInput type="number" min="1000" step="500" name="engineMaxRpm" formControlName="engineMaxRpm" />
+                  <mat-hint>At least 1000 rpm; empty uses 4000. A display range set in Signal K on the revolutions takes precedence.</mat-hint>
+                  @if (formMaster.get('engineMaxRpm')?.hasError('min')) {
+                    <mat-error>Enter a maximum of at least 1000 rpm.</mat-error>
+                  }
                 </mat-form-field>
               }
               @if (($safeNavigationMigration(widgetConfig?.tankLayout) !== undefined)) {

@@ -30,18 +30,35 @@ describe('WidgetEngineComponent', () => {
   };
 
   const meta: Record<string, unknown> = {};
-  const data = { subscribePathTreeWithInitial: vi.fn(), getPathObject: vi.fn((path: string) => meta[path] ? { meta: meta[path] } : null) };
+  let flowUnit = 'l/h';
+  const metaSubjects = new Map<string, BehaviorSubject<unknown>>();
+  const data = {
+    subscribePathTreeWithInitial: vi.fn(),
+    getPathMeta: vi.fn((path: string) => meta[path] ?? null),
+    subscribePath: vi.fn(),
+    unsubscribePath: vi.fn(),
+    getPathMetaObservable: vi.fn((path: string) => {
+      if (!metaSubjects.has(path)) metaSubjects.set(path, new BehaviorSubject<unknown>(meta[path] ?? null));
+      return metaSubjects.get(path)!.asObservable();
+    })
+  };
+  /** Signal K metadata arriving after the values. */
+  const setMeta = (path: string, value: unknown) => {
+    meta[path] = value;
+    metaSubjects.get(path)?.next(value);
+  };
   const units = {
     convertToUnit: (unit: string, v: number) => {
       switch (unit) {
         case 'bar': return v / 100000;
         case 'celsius': return v - 273.15;
         case 'l/h': return v * 3600000;
+        case 'g/h': return v * 3600000 / 3.785411784;
         case 'rpm': return v * 60;
         default: return v;
       }
     },
-    getDefaults: () => ({ Temperature: 'celsius', Pressure: 'bar', Flow: 'l/h' }),
+    getDefaults: () => ({ Temperature: 'celsius', Pressure: 'bar', Flow: flowUnit }),
     getSymbol: (unit: string) => ({ celsius: '°C', percent: '%', Hours: 'h', liter: 'L', gallon: 'gal' } as Record<string, string>)[unit] ?? unit,
   };
   const theme = {
@@ -95,7 +112,10 @@ describe('WidgetEngineComponent', () => {
     options.engineShowNeedle = true;
     options.engineNeedleStyle = 'floating';
     options.engine.trackedDevices = [];
+    options.engineMaxRpm = 4000;
+    flowUnit = 'l/h';
     for (const k of Object.keys(meta)) delete meta[k];
+    metaSubjects.clear();
   });
 
   it('subscribes to the propulsion tree and converts readings to display units', async () => {
@@ -228,12 +248,91 @@ describe('WidgetEngineComponent', () => {
     expect([dial.showBar(), dial.showNeedle(), dial.needleStyle()]).toEqual([true, true, 'floating']);
   });
 
-  it('ignores zones and alarm severity on readings when ignoreZones is set', async () => {
+  it('ignores zones on readings when ignoreZones is set', async () => {
     options.ignoreZones = true;
     await create(portFull);
     const [v] = views();
     expect(v.readings.every(r => !r.state)).toBe(true);
     expect(v.readings.find(r => r.kind === 'temp')!.valueColor).toBe(theme.blue);
+  });
+
+  it('still shows an active alarm when ignoreZones is set, on every layout', async () => {
+    options.ignoreZones = true;
+    const alarms = [alarm('notifications.propulsion.port.lowOilPressure', 'alarm')];
+    for (const layout of ['classic', 'dial', 'columns']) {
+      TestBed.resetTestingModule();
+      options.engineLayout = layout;
+      await create(portFull, alarms);
+      const [v] = views();
+      const oil = v.readings.find(r => r.kind === 'oil')!;
+      expect(oil.state).toBe(States.Alarm);
+      expect(oil.valueColor).toBe(theme.zoneAlarm);
+      expect(v.lamps).toEqual([]);
+    }
+    TestBed.resetTestingModule();
+    options.engineLayout = 'compact';
+    await create(portFull, alarms);
+    // The temperature zone is ignored, the oil alarm still lights its lamp.
+    expect(views()[0].lamps.map(l => l.kind)).toEqual(['oil']);
+  });
+
+  it('passes a zone on a hidden engine load to the engine lamp', async () => {
+    await create([...portFull, update('self.propulsion.port.engineLoad', 0.98, States.Alarm)]);
+    expect(views()[0].lamps.map(l => [l.kind, l.color])).toEqual([['engine', theme.zoneAlarm]]);
+    TestBed.resetTestingModule();
+    options.engineLayout = 'dial';
+    await create([...portFull, update('self.propulsion.port.engineLoad', 0.98, States.Alarm)]);
+    expect(views()[0].lamps).toEqual([]);
+  });
+
+  it('labels coolantTemperature as Coolant when the engine also publishes temperature', async () => {
+    meta['self.propulsion.port.coolantTemperature'] = { displayScale: { lower: 273.15, upper: 273.15 + 100, type: 'linear' } };
+    await create([...portFull, update('self.propulsion.port.coolantTemperature', 273.15 + 82)]);
+    const temp = views()[0].readings.find(r => r.kind === 'temp')!;
+    expect([temp.label, temp.valueText, temp.state, temp.max]).toEqual(['Coolant', '82', undefined, 100]);
+  });
+
+  it('shows the fuel rate per hour in the Flow unit family', async () => {
+    flowUnit = 'g/min';
+    await create(portFull);
+    expect(views()[0].readings.find(r => r.kind === 'fuel')!.unit).toBe('g/h');
+    TestBed.resetTestingModule();
+    flowUnit = 'l/min';
+    await create(portFull);
+    expect(views()[0].readings.find(r => r.kind === 'fuel')!.unit).toBe('l/h');
+  });
+
+  it('ends the tachometer exactly at the maximum, with zones up to it', async () => {
+    options.engineMaxRpm = 3500;
+    meta['self.propulsion.port.revolutions'] = { zones: [{ lower: 3000 / 60, upper: 3500 / 60, state: 'alarm' }] };
+    await create(portFull);
+    const [v] = views();
+    expect(v.rpmMaxK).toBe(3.5);
+    expect(v.rpmTicks[v.rpmTicks.length - 1]).toBe(3.5);
+    expect(v.rpmHighlights.map(h => [h.from, h.to])).toEqual([[3, 3.5]]);
+  });
+
+  it('clamps a tachometer maximum below 1000 rpm to 1000, and uses 4000 when missing', async () => {
+    options.engineMaxRpm = 500;
+    await create(portFull);
+    expect(views()[0].rpmMaxK).toBe(1);
+    TestBed.resetTestingModule();
+    options.engineMaxRpm = undefined as unknown as number;
+    await create(portFull);
+    expect(views()[0].rpmMaxK).toBe(4);
+  });
+
+  it('sorts engine ids in natural order', async () => {
+    await create([update('self.propulsion.10.revolutions', 30), update('self.propulsion.2.revolutions', 30)]);
+    expect(views().map(v => v.id)).toEqual(['2', '10']);
+  });
+
+  it('updates names and dial ranges when Signal K metadata arrives after the values', async () => {
+    await create(portFull);
+    expect(views()[0].name).toBe('Port');
+    setMeta('self.propulsion.port.revolutions', { displayName: 'Main', displayScale: { lower: 0, upper: 50, type: 'linear' } });
+    expect(views()[0].name).toBe('Main');
+    expect(views()[0].rpmMaxK).toBe(3);
   });
 
   it('uses the Signal K display range for a dial, per engine, and defaults otherwise', async () => {

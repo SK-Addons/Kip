@@ -12,7 +12,7 @@ export interface EngineSnapshot {
   /** Pa */
   oilPressure?: number | null;
   oilPressureState?: TState | null;
-  /** K: `temperature`, or `coolantTemperature` when only that is published. */
+  /** K: the Coolant reading shows `coolantTemperature`, or `temperature` when coolant is not published. */
   temperature?: number | null;
   temperatureState?: TState | null;
   coolantTemperature?: number | null;
@@ -81,6 +81,7 @@ export interface EngineView {
   rpmMaxK: number;
   rpmTicks: number[];
   rpmMinorTicks: number[];
+  rpmLabelTicks: number[];
   rpmFraction: number;
   /** Revs value, bar and needle colour: the zone colour in a zone, else the widget colour. */
   rpmColor: string;

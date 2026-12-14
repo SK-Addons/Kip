@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { WidgetTanksComponent } from './widget-tanks.component';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
@@ -20,7 +20,22 @@ describe('WidgetTanksComponent', () => {
     tank: { trackedDevices: [] as { id: string; source: string; key: string }[] }
   };
   const meta: Record<string, unknown> = {};
-  const data = { subscribePathTreeWithInitial: vi.fn(), getPathObject: vi.fn((path: string) => meta[path] ? { meta: meta[path] } : null) };
+  const metaSubjects = new Map<string, BehaviorSubject<unknown>>();
+  const data = {
+    subscribePathTreeWithInitial: vi.fn(),
+    getPathMeta: vi.fn((path: string) => meta[path] ?? null),
+    subscribePath: vi.fn(),
+    unsubscribePath: vi.fn(),
+    getPathMetaObservable: vi.fn((path: string) => {
+      if (!metaSubjects.has(path)) metaSubjects.set(path, new BehaviorSubject<unknown>(meta[path] ?? null));
+      return metaSubjects.get(path)!.asObservable();
+    })
+  };
+  /** Signal K metadata arriving after the values. */
+  const setMeta = (path: string, value: unknown) => {
+    meta[path] = value;
+    metaSubjects.get(path)?.next(value);
+  };
   const units = {
     convertToUnit: (unit: string, v: number) => unit === 'liter' ? v * 1000 : unit === 'gallon' ? v * 264.172 : v,
     getDefaults: () => ({ Volume: 'liter' }),
@@ -75,6 +90,7 @@ describe('WidgetTanksComponent', () => {
     options.ignoreZones = false;
     options.tank.trackedDevices = [];
     for (const k of Object.keys(meta)) delete meta[k];
+    metaSubjects.clear();
   });
 
   it('discovers tanks and orders them fuel, water, grey, black', async () => {
@@ -126,6 +142,21 @@ describe('WidgetTanksComponent', () => {
     options.tank.trackedDevices = [{ id: 'freshWater.0', source: 'default', key: 'freshWater.0||default' }];
     await create(boat);
     expect(views().map(t => t.id)).toEqual(['freshWater.0']);
+  });
+
+  it('shows a tank with volume and capacity but no level, at volume / capacity', async () => {
+    await create([update('self.tanks.fuel.0.currentVolume', 0.1), update('self.tanks.fuel.0.capacity', 0.4)]);
+    const [fuel] = views();
+    expect(fuel.percentText).toBe('25');
+    expect(fuel.fraction).toBe(0.25);
+    expect(fuel.volumeText).toBe(`${(100).toLocaleString()} / ${(400).toLocaleString()} L`);
+  });
+
+  it('renames a tank when its Signal K display name arrives after the values', async () => {
+    await create(boat);
+    expect(views()[1].name).toBe('Fuel 1');
+    setMeta('self.tanks.fuel.1.currentLevel', { displayName: 'Stbd fuel' });
+    expect(views()[1].name).toBe('Stbd fuel');
   });
 
   it('parses tank paths into type and instance', () => {

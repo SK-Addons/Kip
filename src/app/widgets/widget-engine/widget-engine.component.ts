@@ -1,6 +1,7 @@
 import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { skip } from 'rxjs';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
 import { UnitsService } from '../../core/services/units.service';
@@ -10,6 +11,7 @@ import { ISkZone, States, TState } from '../../core/interfaces/signalk-interface
 import { dimColor, getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { getHighlights } from '../../core/utils/zones-highlight.utils';
+import { adjustLinearScaleAndMajorTicks } from '../../core/utils/dataScales.util';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 import { SvgDialGaugeComponent, DialNeedleStyle } from '../svg-dial-gauge/svg-dial-gauge.component';
 import { ENGINE_ICONS, EngineIconKind } from './engine-icons';
@@ -48,6 +50,8 @@ export class WidgetEngineComponent implements OnDestroy {
   };
 
   private static readonly ROOT_PATTERN = 'self.propulsion.*';
+  /** Readings whose Signal K metadata (display name, display range, zones) the widget uses. */
+  private static readonly META_KEYS = new Set(['revolutions', 'oilPressure', 'temperature', 'coolantTemperature', 'alternatorVoltage', 'fuel.rate', 'engineLoad']);
   private static readonly PATH_BATCH_WINDOW_MS = 500;
   /** Dial needle and bar move to a new value over (almost) one update batch. */
   protected readonly dialAnimationMs = WidgetEngineComponent.PATH_BATCH_WINDOW_MS - 25;
@@ -80,6 +84,9 @@ export class WidgetEngineComponent implements OnDestroy {
   private pathBatchTimerId: number | null = null;
   private initialPathPaintDone = false;
   private readonly pendingPathUpdates = new Map<string, { id: string; key: string; value: unknown; state: TState | null }>();
+  /** Paths whose metadata is watched; bumping `metaRevision` recomputes the views when it changes. */
+  private readonly metaPaths = new Set<string>();
+  private readonly metaRevision = signal(0);
 
   protected readonly discoveredIds = signal<string[]>([]);
   protected readonly trackedIds = signal<string[]>([]);
@@ -105,7 +112,8 @@ export class WidgetEngineComponent implements OnDestroy {
   });
   protected readonly maxRpm = computed(() => {
     const max = Number(this.runtime.options()?.engineMaxRpm);
-    return Number.isFinite(max) && max >= 1000 ? max : 4000;
+    // Missing: 4000; below 1000: clamped to 1000.
+    return Number.isFinite(max) && max > 0 ? Math.max(1000, max) : 4000;
   });
   protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
   protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'blue');
@@ -124,6 +132,7 @@ export class WidgetEngineComponent implements OnDestroy {
   }
 
   protected readonly views = computed<EngineView[]>(() => {
+    this.metaRevision();
     const theme = this.theme();
     const map = this.engines();
     const alarms = this.alarms();
@@ -180,6 +189,8 @@ export class WidgetEngineComponent implements OnDestroy {
       clearTimeout(this.pathBatchTimerId);
       this.pathBatchTimerId = null;
     }
+    for (const path of this.metaPaths) this.data.unsubscribePath(path, 'default');
+    this.metaPaths.clear();
   }
 
   /** Active engine alarms per engine id, from the notification list. */
@@ -203,7 +214,7 @@ export class WidgetEngineComponent implements OnDestroy {
     const ids = devices
       .map(d => (d && typeof d.id === 'string' ? d.id.trim() : ''))
       .filter(id => id.length > 0);
-    return [...new Set(ids)].sort((a, b) => a.localeCompare(b));
+    return [...new Set(ids)].sort(compareIds);
   }
 
   // ---- Data -------------------------------------------------------------------
@@ -243,7 +254,10 @@ export class WidgetEngineComponent implements OnDestroy {
     for (const u of updates) {
       if (!known.has(u.id)) { known.add(u.id); discovered = true; }
     }
-    if (discovered) this.discoveredIds.set([...known].sort((a, b) => a.localeCompare(b)));
+    if (discovered) this.discoveredIds.set([...known].sort(compareIds));
+    for (const u of updates) {
+      if (WidgetEngineComponent.META_KEYS.has(u.key)) this.watchMeta(`self.propulsion.${u.id}.${u.key}`);
+    }
 
     this.engines.update(current => {
       let next = current;
@@ -256,6 +270,16 @@ export class WidgetEngineComponent implements OnDestroy {
       }
       return changed ? next : current;
     });
+  }
+
+  /** Recomputes the views when Signal K metadata arrives or changes on a path the widget reads. */
+  private watchMeta(path: string): void {
+    if (this.metaPaths.has(path)) return;
+    this.metaPaths.add(path);
+    this.data.subscribePath(path, 'default');
+    this.data.getPathMetaObservable(path)
+      .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.metaRevision.update(v => v + 1));
   }
 
   /** Applies one Signal K value to the snapshot; false when nothing changed or the key is not used. */
@@ -294,30 +318,34 @@ export class WidgetEngineComponent implements OnDestroy {
     const readings: EngineReadingView[] = [];
 
     // Alarms and zones for a reading on the layout show on that reading. A reading the layout
-    // does not show (e.g. the compact strip) passes its zone state to the matching lamp instead.
+    // does not show (e.g. the compact strip) passes its state to the matching lamp instead; load,
+    // which has no lamp of its own, passes it to the engine lamp.
     const shownKinds = new Set<EngineIconKind>();
     const hiddenStates: Partial<Record<EngineIconKind, TState>> = {};
+    const alarmState = (kind: EngineIconKind): TState | null =>
+      mostSevereState(alarms.filter(a => a.kind === kind).map(a => a.state));
     const pushReading = (kind: EngineReadingKind, view: EngineReadingView | null) => {
       if (!view) return;
-      const lampKind = kind === 'oil' || kind === 'temp' || kind === 'volts' || kind === 'fuel' ? kind : null;
+      const ownLamp = kind === 'oil' || kind === 'temp' || kind === 'volts' || kind === 'fuel' ? kind : null;
+      const lampKind: EngineIconKind | null = ownLamp ?? (kind === 'load' ? 'engine' : null);
       if (!shown.includes(kind) || readings.length >= limit) {
-        if (lampKind && view.state) hiddenStates[lampKind] = view.state;
+        if (lampKind && view.state) hiddenStates[lampKind] = mostSevereState([hiddenStates[lampKind] ?? null, view.state]) ?? undefined;
         return;
       }
       readings.push(view);
-      if (lampKind) shownKinds.add(lampKind);
+      // The reading takes over its lamp only when it displays that lamp's alarm.
+      if (ownLamp && (!alarmState(ownLamp) || view.state)) shownKinds.add(ownLamp);
     };
-    const alarmState = (kind: EngineIconKind): TState | null =>
-      mostSevereState(alarms.filter(a => a.kind === kind).map(a => a.state));
 
-    const temp = e.temperature ?? e.coolantTemperature ?? null;
-    const tempState = e.temperature != null ? e.temperatureState : e.coolantTemperatureState;
-    const tempPath = e.temperature != null ? 'temperature' : 'coolantTemperature';
+    // Coolant: `coolantTemperature` when published, else the engine `temperature`.
+    const tempPath = e.coolantTemperature != null ? 'coolantTemperature' : 'temperature';
+    const temp = e.coolantTemperature ?? e.temperature ?? null;
+    const tempState = e.coolantTemperature != null ? e.coolantTemperatureState : e.temperatureState;
 
     pushReading('oil', this.reading(e.id, 'oil', 'oilPressure', e.oilPressure, e.oilPressureState, alarmState('oil'), theme, ignoreZones, widgetColor));
     pushReading('temp', this.reading(e.id, 'temp', tempPath, temp, tempState, alarmState('temp'), theme, ignoreZones, widgetColor));
     pushReading('volts', this.reading(e.id, 'volts', 'alternatorVoltage', e.alternatorVoltage, e.alternatorVoltageState, alarmState('volts'), theme, ignoreZones, widgetColor));
-    pushReading('fuel', this.reading(e.id, 'fuel', 'fuel.rate', e.fuelRate, e.fuelRateState, null, theme, ignoreZones, widgetColor));
+    pushReading('fuel', this.reading(e.id, 'fuel', 'fuel.rate', e.fuelRate, e.fuelRateState, alarmState('fuel'), theme, ignoreZones, widgetColor));
     pushReading('load', this.reading(e.id, 'load', 'engineLoad', e.engineLoad, e.engineLoadState, null, theme, ignoreZones, widgetColor));
     pushReading('hours', this.reading(e.id, 'hours', 'runTime', e.runTime, null, null, theme, true, widgetColor));
 
@@ -329,11 +357,12 @@ export class WidgetEngineComponent implements OnDestroy {
       if (state && theme) lamps.push({ kind, color: resolveZoneAwareColor(state, theme.zoneAlarm, theme, false) });
     }
 
-    // Revs. Scale: the Signal K display range for revolutions, else the widget's maximum setting.
+    // Revs. Scale: the Signal K display range for revolutions, else the widget's maximum setting;
+    // the dial ends exactly there, and the zones are drawn against the same maximum.
     const rpm = e.revolutions != null ? e.revolutions * 60 : null;
     const rpmRange = this.displayRange(e.id, 'revolutions', 'rpm');
     const rpmMax = rpmRange && rpmRange.max > 0 ? rpmRange.max : this.maxRpm();
-    const rpmTicks = niceTicks(0, rpmMax / 1000);
+    const rpmScale = adjustLinearScaleAndMajorTicks(0, rpmMax / 1000);
     const rpmState = ignoreZones ? null : e.revolutionsState ?? null;
     const rpmColor = resolveZoneAwareColor(rpmState, widgetColor, theme, ignoreZones);
     const rpmZones = theme && !ignoreZones ? this.highlights(e.id, 'revolutions', 'rpm', 0, rpmMax, theme) : [];
@@ -347,12 +376,13 @@ export class WidgetEngineComponent implements OnDestroy {
     return {
       id: e.id,
       // Names live in Signal K: the display name set on the engine's revs, then its label, then the id.
-      name: this.data.getPathObject(`self.propulsion.${e.id}.revolutions`)?.meta?.displayName?.trim() || e.label || titleCase(e.id),
+      name: this.data.getPathMeta(`self.propulsion.${e.id}.revolutions`)?.displayName?.trim() || e.label || titleCase(e.id),
       rpmText: rpm == null ? '--' : Math.round(rpm).toLocaleString(),
       rpmK: rpm == null ? 0 : rpm / 1000,
-      rpmMaxK: rpmTicks[rpmTicks.length - 1],
-      rpmTicks,
-      rpmMinorTicks: minorTicks(rpmTicks),
+      rpmMaxK: rpmMax / 1000,
+      rpmTicks: rpmScale.majorTicks,
+      rpmMinorTicks: rpmScale.minorTicks ?? [],
+      rpmLabelTicks: rpmScale.labelTicks ?? rpmScale.majorTicks,
       rpmFraction: rpm == null ? 0 : Math.min(1, Math.max(0, rpm / rpmMax)),
       rpmColor,
       rpmUnitColor: dimColor(rpmColor, theme),
@@ -371,9 +401,10 @@ export class WidgetEngineComponent implements OnDestroy {
     if (raw == null) return null;
     const fmt = this.format(kind, raw, engineId, path);
     if (!fmt) return null;
-    // An active alarm on the reading counts like its zone; the most severe one wins.
-    const alerting = ignoreZones ? null : mostSevereState([zoneState ?? null, alarm]);
-    const valueColor = resolveZoneAwareColor(alerting ?? zoneState, widgetColor, theme, ignoreZones);
+    // An active alarm on the reading counts like its zone; the most severe one wins. Ignore zones
+    // drops the Signal K zone state only: an active alarm always shows.
+    const alerting = ignoreZones ? alarm : mostSevereState([zoneState ?? null, alarm]);
+    const valueColor = resolveZoneAwareColor(ignoreZones ? alarm : alerting ?? zoneState, widgetColor, theme, false);
     const highlights = theme && !ignoreZones && fmt.unitKey
       ? this.highlights(engineId, path, fmt.unitKey, fmt.min, fmt.max, theme)
       : [];
@@ -427,7 +458,8 @@ export class WidgetEngineComponent implements OnDestroy {
         return { text: formatNumber(raw, 1), unit: this.units.getSymbol('V'), value: raw, ...scale, unitKey: 'V' };
       }
       case 'fuel': {
-        const unit = defaults['Flow'] === 'g/h' ? 'g/h' : 'l/h';
+        // Fuel rate reads per hour: gallons when the Flow unit is in gallons, else litres.
+        const unit = defaults['Flow'] === 'g/h' || defaults['Flow'] === 'g/min' ? 'g/h' : 'l/h';
         const v = convert(unit);
         if (v == null) return null;
         // Default range: grows with the highest rate seen (never shrinks back), in steps of 20 L/h or 5 gal/h.
@@ -449,7 +481,7 @@ export class WidgetEngineComponent implements OnDestroy {
 
   /** A reading's Signal K display range (`meta.displayScale` lower / upper, SI) in display units; null when not set. */
   private displayRange(engineId: string, key: string, unit: string): { min: number; max: number } | null {
-    const scale = this.data.getPathObject(`self.propulsion.${engineId}.${key}`)?.meta?.displayScale;
+    const scale = this.data.getPathMeta(`self.propulsion.${engineId}.${key}`)?.displayScale;
     if (!scale || scale.upper == null) return null;
     const max = unit === 'V' ? scale.upper : this.units.convertToUnit(unit, scale.upper);
     const min = scale.lower == null ? 0 : unit === 'V' ? scale.lower : this.units.convertToUnit(unit, scale.lower);
@@ -457,7 +489,7 @@ export class WidgetEngineComponent implements OnDestroy {
   }
 
   private highlights(engineId: string, key: string, unit: string, min: number, max: number, theme: ITheme): IDataHighlight[] {
-    const zones = this.data.getPathObject(`self.propulsion.${engineId}.${key}`)?.meta?.zones as ISkZone[] | undefined;
+    const zones = this.data.getPathMeta(`self.propulsion.${engineId}.${key}`)?.zones as ISkZone[] | undefined;
     if (!Array.isArray(zones) || !zones.length) return [];
     return getHighlights(zones, theme, unit, this.units, min, max);
   }
@@ -488,6 +520,11 @@ export function minorTicks(major: number[]): number[] {
     for (let j = 1; j < 5; j++) out.push(Number((major[i - 1] + j * step).toFixed(6)));
   }
   return out;
+}
+
+/** Engine ids in natural order (2 before 10). */
+function compareIds(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { numeric: true });
 }
 
 function titleCase(id: string): string {

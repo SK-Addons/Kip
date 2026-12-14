@@ -1,5 +1,6 @@
 import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { skip } from 'rxjs';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
 import { UnitsService } from '../../core/services/units.service';
@@ -60,6 +61,9 @@ export class WidgetTanksComponent implements OnDestroy {
   private pathBatchTimerId: number | null = null;
   private initialPathPaintDone = false;
   private readonly pendingPathUpdates = new Map<string, { id: string; type: string; instance: string; key: string; value: unknown; state: TState | null }>();
+  /** Paths whose metadata is watched; bumping `metaRevision` recomputes the views when it changes. */
+  private readonly metaPaths = new Set<string>();
+  private readonly metaRevision = signal(0);
 
   protected readonly discoveredIds = signal<string[]>([]);
   protected readonly trackedIds = signal<string[]>([]);
@@ -78,9 +82,10 @@ export class WidgetTanksComponent implements OnDestroy {
   });
 
   protected readonly views = computed<TankView[]>(() => {
+    this.metaRevision();
     const theme = this.theme();
     const map = this.tanks();
-    const tanks = this.visibleIds().map(id => map[id]).filter((t): t is TankSnapshot => !!t && t.currentLevel != null);
+    const tanks = this.visibleIds().map(id => map[id]).filter((t): t is TankSnapshot => !!t && WidgetTanksComponent.level(t) != null);
     const perType = new Map<string, number>();
     tanks.forEach(t => perType.set(t.type, (perType.get(t.type) ?? 0) + 1));
     return tanks.map(t => this.buildView(t, (perType.get(t.type) ?? 0) > 1, theme));
@@ -108,6 +113,8 @@ export class WidgetTanksComponent implements OnDestroy {
       clearTimeout(this.pathBatchTimerId);
       this.pathBatchTimerId = null;
     }
+    for (const path of this.metaPaths) this.data.unsubscribePath(path, 'default');
+    this.metaPaths.clear();
   }
 
   private normalizeTracked(cfg: IWidgetSvcConfig): string[] {
@@ -165,6 +172,9 @@ export class WidgetTanksComponent implements OnDestroy {
       if (!known.has(u.id)) { known.add(u.id); discovered = true; }
     }
     if (discovered) this.discoveredIds.set(WidgetTanksComponent.sortIds([...known]));
+    for (const u of updates) {
+      if (u.key === 'currentLevel') this.watchMeta(`self.tanks.${u.type}.${u.instance}.currentLevel`);
+    }
 
     this.tanks.update(current => {
       let next = current;
@@ -177,6 +187,23 @@ export class WidgetTanksComponent implements OnDestroy {
       }
       return changed ? next : current;
     });
+  }
+
+  /** Recomputes the views when Signal K metadata arrives or changes on a tank's level. */
+  private watchMeta(path: string): void {
+    if (this.metaPaths.has(path)) return;
+    this.metaPaths.add(path);
+    this.data.subscribePath(path, 'default');
+    this.data.getPathMetaObservable(path)
+      .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.metaRevision.update(v => v + 1));
+  }
+
+  /** Fill level 0-1: the published level, else volume / capacity; null when neither is known. */
+  public static level(t: TankSnapshot): number | null {
+    if (t.currentLevel != null) return t.currentLevel;
+    if (t.currentVolume != null && t.capacity != null && t.capacity > 0) return Math.min(1, Math.max(0, t.currentVolume / t.capacity));
+    return null;
   }
 
   /** Applies one Signal K value to the snapshot; false when nothing changed or the key is not used. */
@@ -213,7 +240,7 @@ export class WidgetTanksComponent implements OnDestroy {
   private buildView(t: TankSnapshot, sameTypeShared: boolean, theme: ITheme | null): TankView {
     const ignoreZones = this.ignoreZones();
     const type = WidgetTanksComponent.TYPES[t.type];
-    const level = Math.min(1, Math.max(0, t.currentLevel ?? 0));
+    const level = Math.min(1, Math.max(0, WidgetTanksComponent.level(t) ?? 0));
     const palette = theme ? getColors(type?.color ?? 'contrast', theme) : null;
     const typeColor = palette?.color ?? 'var(--kip-contrast-color)';
     const state = t.currentLevelState ?? null;
@@ -223,7 +250,7 @@ export class WidgetTanksComponent implements OnDestroy {
     const typeLabel = type?.label ?? t.type;
     // Names live in Signal K: the display name set on the tank's level, then a name the sender
     // publishes, then the type (numbered by instance when a boat has several of that type).
-    const displayName = this.data.getPathObject(`self.tanks.${t.type}.${t.instance}.currentLevel`)?.meta?.displayName?.trim();
+    const displayName = this.data.getPathMeta(`self.tanks.${t.type}.${t.instance}.currentLevel`)?.displayName?.trim();
     return {
       id: t.id,
       name: displayName || t.name || (sameTypeShared ? `${typeLabel} ${t.instance}` : typeLabel),
