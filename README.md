@@ -181,7 +181,7 @@ Stay informed with notifications about the state of the data you are interested 
 For example, Signal K will notify KIP when a water depth or temperature sensor reaches certain levels. In addition to KIP's centralized notification menu, individual widgets offer tailored visual representations appropriate to their design objectives, providing an optimal user experience.
 
 # How To Contribute
-KIP is under the MIT license and is built with Node and Angular using various open-source assets. All free! The project want's to insure your time is well invested by favouring discussion before submitting bug fixes and new features.
+KIP is free and source-available under the MIT license with the Commons Clause (see [LICENSE](LICENSE)), and is built with Node and Angular using various open-source assets. By submitting a pull request, you agree that your contribution is licensed under the same terms. The project want's to insure your time is well invested by favouring discussion before submitting bug fixes and new features.
 
 Please ensure you submit an issue (bug/feature) before submitting a pull request.
 
@@ -284,7 +284,7 @@ For comprehensive development guidance, please refer to these instruction files:
 - **Theming**: Follow KIP's theme system for consistent UI.
 - **Code Quality**: Run `npm run lint` before commits.
 
-KIP is open-source under the MIT license, built by the community and 100% free. [Join the community](https://discord.gg/AMDYT2DQga) on Discord or contribute to the project on GitHub!
+KIP is free and source-available under the MIT license with the Commons Clause, built by the community. You may fork it, modify it and include it in a larger product, but not sell KIP itself. Versions up to 4.8.5 remain under the MIT license. [Join the community](https://discord.gg/AMDYT2DQga) on Discord or contribute to the project on GitHub!
 
 # Connect, Share, and Support
 KIP has its own Discord Signal K channel for getting in touch. Join us at https://discord.gg/AMDYT2DQga
