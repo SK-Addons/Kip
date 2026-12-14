@@ -1,6 +1,6 @@
 {
   "name": "@mxtommy/kip",
-  "version": "4.8.5",
+  "version": "5.0.0-alpha.1",
   "description": "An advanced and versatile marine instrumentation package to display Signal K data.",
   "license": "MIT",
   "author": {
@@ -16,11 +16,11 @@
       "email": "thomas@samoht.ca"
     }
   ],
-  "homepage": "https://github.com/mxtommy/Kip",
-  "bugs": "https://github.com/mxtommy/Kip/issues",
+  "homepage": "https://github.com/SK-Addons/Kip",
+  "bugs": "https://github.com/SK-Addons/Kip/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mxtommy/Kip.git"
+    "url": "git+https://github.com/SK-Addons/Kip.git"
   },
   "keywords": [
     "signalk-webapp",
@@ -45,7 +45,6 @@
     ],
     "requires": [
       "@signalk/freeboard-sk",
-      "sk-ais-status-plugin",
       "@signalk/server-api"
     ],
     "recommends": [
@@ -78,7 +77,7 @@
   },
   "scripts": {
     "test": "ng test --watch=false",
-    "test:plugin": "npm run build:plugin && node --test --test-concurrency=1 kip-plugin/tests/index.test.cjs",
+    "test:plugin": "npm run build:plugin && node --test --test-concurrency=1 kip-plugin/tests/index.test.cjs kip-plugin/tests/ais-status.test.cjs",
     "test:interactive": "ng test",
     "test:headless": "CI=1 ng test --watch=false",
     "lint": "ng lint",
@@ -91,22 +90,21 @@
   },
   "schematics": "tools/schematics/collection.json",
   "devDependencies": {
-    "@angular-devkit/schematics-cli": "^20.1.6",
-    "@angular/animations": "22.0.5",
-    "@angular/build": "^22.0.5",
-    "@angular/cdk": "22.0.3",
-    "@angular/cli": "^22.0.5",
-    "@angular/common": "22.0.5",
-    "@angular/compiler": "22.0.5",
-    "@angular/compiler-cli": "22.0.5",
-    "@angular/core": "22.0.5",
-    "@angular/forms": "22.0.5",
-    "@angular/language-service": "22.0.5",
-    "@angular/material": "22.0.3",
-    "@angular/platform-browser": "22.0.5",
-    "@angular/platform-browser-dynamic": "22.0.5",
-    "@angular/router": "22.0.5",
+    "@angular-devkit/schematics-cli": "^22.3.1",
+    "@angular/build": "^22.3.1",
+    "@angular/cdk": "22.3.3",
+    "@angular/cli": "^22.3.1",
+    "@angular/common": "22.3.3",
+    "@angular/compiler": "22.3.3",
+    "@angular/compiler-cli": "22.3.3",
+    "@angular/core": "22.3.3",
+    "@angular/forms": "22.3.3",
+    "@angular/language-service": "22.3.3",
+    "@angular/material": "22.3.3",
+    "@angular/platform-browser": "22.3.3",
+    "@angular/router": "22.3.3",
     "@aziham/chartjs-plugin-streaming": "^3.5.1",
+    "@eslint/js": "^10.0.1",
     "@types/d3": "^7.4.3",
     "@types/d3-selection": "^3.0.11",
     "@types/d3-shape": "^3.1.8",
@@ -114,9 +112,10 @@
     "@types/js-quantities": "^1.6.6",
     "@types/lodash-es": "^4.17.9",
     "@types/node": "^24.1.0",
-    "@vitest/coverage-v8": "^4.1.0",
+    "@types/ws": "^8.18.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "@zakj/no-sleep": "^0.13.5",
-    "angular-eslint": "^22.0.0",
+    "angular-eslint": "^22.8.0",
     "chart.js": "^4.5.1",
     "chartjs-adapter-date-fns": "^3.0.0",
     "chartjs-plugin-annotation": "^3.0.1",
@@ -129,16 +128,15 @@
     "d3-selection": "^3.0.0",
     "d3-shape": "^3.2.0",
     "d3-transition": "^3.0.1",
-    "date-fns": "^2.30.0",
-    "eslint": "^9.29.0",
+    "date-fns": "^4.4.0",
+    "eslint": "^10.17.0",
     "gridstack": "^12.3.3",
     "js-quantities": "^1.8.0",
-    "jsdom": "^26.1.0",
+    "jsdom": "^31.3.0",
     "lodash-es": "^4.17.23",
-    "ng-packagr": "^22.0.1",
     "ngx-markdown": "^22.0.0",
     "prismjs": "^1.30.0",
-    "pwa-asset-generator": "^8.1.1",
+    "pwa-asset-generator": "^8.1.7",
     "rxjs": "^7.8.2",
     "sass": "^1.49.9",
     "screenfull": "^6.0.2",
@@ -146,10 +144,9 @@
     "ts-node": "^10.9.2",
     "tslib": "^2.6.2",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.0"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@signalk/server-api": "^2.22.0",
-    "sk-ais-status-plugin": "^1.0.0"
+    "@signalk/server-api": "^2.22.0"
   }
 }

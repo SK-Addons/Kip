@@ -26,25 +26,25 @@ describe('BarGaugeComponent', () => {
 
   it('slides the fill to the value position on the scale', () => {
     setInputs({ value: 75, min: 50, max: 100 });
-    expect(query('.fill')?.style.transform).toBe('translateX(-50.00%)');
+    expect(query('.fill')?.style.transform).toBe('translateX(-50%)');
     expect(query('.marker')).toBeNull();
   });
 
   it('clamps out-of-range values', () => {
     setInputs({ value: 140, min: 0, max: 100 });
-    expect(query('.fill')?.style.transform).toBe('translateX(0.00%)');
+    expect(query('.fill')?.style.transform).toBe('translateX(0%)');
   });
 
   it('moves a marker instead of a fill in needle mode', () => {
     setInputs({ value: 25, min: 0, max: 100, showNeedle: true });
     expect(query('.fill')).toBeNull();
-    expect(query('.marker-layer')?.style.transform).toBe('translateX(25.00%)');
+    expect(query('.marker-layer')?.style.transform).toBe('translateX(25%)');
   });
 
   it('fills upward in vertical orientation', () => {
     setInputs({ orientation: 'vertical', value: 30, min: 0, max: 100 });
     expect(query('.tile')?.classList.contains('vertical')).toBe(true);
-    expect(query('.fill')?.style.transform).toBe('translateY(70.00%)');
+    expect(query('.fill')?.style.transform).toBe('translateY(70%)');
   });
 
   it('places zone segments along the scale, as thick as the zone width', () => {

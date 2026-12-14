@@ -163,7 +163,7 @@ import './test-shims/steelseries-shim';
 import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
 import { DomSanitizer } from '@angular/platform-browser';
 import { MatDialogRef } from '@angular/material/dialog';
@@ -537,7 +537,7 @@ const GLOBAL_PROVIDERS: GlobalProvider[] = [
   },
   provideHttpClient(withXhr(), withInterceptorsFromDi()),
   provideHttpClientTesting(),
-  provideNoopAnimations(),
+  { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
   UnitsService,
   { provide: MAT_DIALOG_DATA, useValue: {} },
   { provide: MatBottomSheetRef, useClass: MatBottomSheetRefStub },

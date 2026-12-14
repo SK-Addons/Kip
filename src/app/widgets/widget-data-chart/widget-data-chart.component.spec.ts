@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 
-vi.mock('chart.js', () => {
+// vi.doMock is not hoisted, so the component is imported dynamically after it (see beforeAll).
+vi.doMock('chart.js', () => {
   class MockChart {
     static defaults = {
       color: '#000',
@@ -40,7 +41,7 @@ vi.mock('chart.js', () => {
   };
 });
 
-import { WidgetDataChartComponent } from './widget-data-chart.component';
+import type { WidgetDataChartComponent as WidgetDataChartComponentType } from './widget-data-chart.component';
 import { DatasetStreamService } from '../../core/services/dataset-stream.service';
 import { CanvasService } from '../../core/services/canvas.service';
 import { UnitsService } from '../../core/services/units.service';
@@ -48,10 +49,18 @@ import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dat
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 
 describe('WidgetDataChartComponent', () => {
-  let component: WidgetDataChartComponent;
-  let fixture: ComponentFixture<WidgetDataChartComponent>;
+  let WidgetDataChartComponent: typeof WidgetDataChartComponentType;
+  let component: WidgetDataChartComponentType;
+  let fixture: ComponentFixture<WidgetDataChartComponentType>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let runtimeConfig: any;
 
-  const runtimeConfig = {
+  beforeAll(async () => {
+    ({ WidgetDataChartComponent } = await import('./widget-data-chart.component'));
+    runtimeConfig = buildRuntimeConfig();
+  });
+
+  const buildRuntimeConfig = () => ({
     ...WidgetDataChartComponent.DEFAULT_CONFIG,
     displayName: 'Chart Label',
     datachartPath: 'navigation.speedOverGround',
@@ -78,7 +87,7 @@ describe('WidgetDataChartComponent', () => {
     showDatasetAverageValueLine: true,
     numDecimal: 1,
     convertUnitTo: null,
-  };
+  });
 
   beforeEach(async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
