@@ -2,102 +2,73 @@
   display: block;
   height: 100%;
   width: 100%;
-  font-family: "Roboto";
 }
 
+// The standard card padding; the drawing fits inside it, its viewBox cut to the drawing's edges.
 .container {
-  display: flex;
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  justify-content: center;
   height: 100%;
   width: 100%;
   box-sizing: border-box;
-  gap: 0px;
+  padding: var(--kip-widget-card-padding);
 }
 
-.brand {
-  font-size: 25px;
-  font-weight: bold;
+svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+text {
+  text-anchor: middle;
+}
+
+// Title, value and side label: same tokens as the radial gauge and compass.
+// Title size set by fitSvgText.
+.label {
   fill: var(--kip-contrast-dim-color);
 }
-.angle {
+
+.value {
   font-size: 50px;
-  font-weight: bold;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
-.side {
+
+// Degree sign: the value's size, one tone lower and medium weight, like the units of the other widgets.
+.value-unit {
+  text-anchor: start;
+  font-weight: 500;
+}
+
+// Side label after the degree sign, like the compass's cardinal point.
+.unit {
+  fill: var(--kip-contrast-dim-color);
   font-size: 16px;
+  font-weight: 400;
 }
 
-svg.scale {
-  width: 100%;
-  height: auto;
+// Track: same flat track colour as the linear gauges.
+.track {
+  fill: var(--mat-sys-background);
 }
 
-svg.scale .tube-background {
-  fill: var(--mat-sys-surface-container);
-  filter: url(#tubeEffect);
-}
-
-// glass effect
-svg.scale .tube-highlight {
-  fill: url(#fineTubeGradient);
-  opacity: 0.15;
-  mix-blend-mode: soft-light;
-  transition: fill 0.3s ease, opacity 0.3s ease;
-}
-
-svg.scale .tube-highlight-secondary {
-  fill: url(#fineTubeGradient);
-  opacity: 0.2;
-  mix-blend-mode: overlay;
-  transition: fill 0.3s ease, opacity 0.3s ease;
-}
-
-.tube-highlight-color {
-  stop-color: var(--kip-contrast-color);
-}
-
-.opacity1 {
-  stop-opacity: 0.12;
-}
-.opacity2 {
-  stop-opacity: 0.05;
-}
-.opacity3 {
-  stop-opacity: 0;
-}
-
-svg.scale .scale-line {
-  stroke: none;
+// Tick marks in the dim contrast colour, major 2 and minor 1 wide, like the linear gauges.
+.tick-major,
+.tick-minor {
   fill: none;
-}
-
-
-
-.tick-marks {
   stroke: var(--kip-contrast-dim-color);
 }
-
-.scale-values {
-  fill: var(--kip-contrast-color);
-  text-anchor: middle;
-  dominant-baseline: hanging;
-  font-size: 12;
-  font-weight: bold;
+.tick-major {
+  stroke-width: 2;
+}
+.tick-minor {
+  stroke-width: 1;
 }
 
-.pointer ellipse {
-  /* Base color already from fill attribute (themeColorValue) */
-  stroke: rgba(255,255,255,0.35);
-  /* rim highlight */
-  stroke-width: 0.7;
-  paint-order: stroke fill;
-  /* draw stroke above fill */
-  /* Faux depth via stacked shadows */
-  filter: drop-shadow(0 0 1px rgba(0,0,0,0.55)) /* core edge darken */
-    drop-shadow(0 1px 1.5px rgba(0,0,0,0.55)) /* lower shadow */
-    drop-shadow(0 -1px 1px rgba(255,255,255,0.25)); /* top glow */
-  transition: filter 0.25s, stroke 0.25s;
+// Scale numerals, like the radial gauge's.
+.numeral {
+  fill: var(--kip-contrast-dim-color);
+  dominant-baseline: hanging;
+  font-size: 16px;
+  font-weight: 700;
 }
