@@ -152,30 +152,13 @@ test('publishes only when the status changes', () => {
   assert.deepEqual(server.published, [{ context: ATON, status: 'confirmed' }]);
 });
 
-test('leaves targets alone when another source publishes their status', () => {
+test('publishes regardless of values written by other sources', () => {
   const server = createServer();
-  server.store.set(`${VESSEL}.sensors.ais.status`, { value: 'unconfirmed', $source: 'sk-ais-status' });
-  const { service, clock } = createService(server);
-
-  service.onPosition(VESSEL);
-  clock.now += AIS_CLASS_THRESHOLDS.B.removeAfter;
-  service.checkStatus();
-  assert.deepEqual(server.published, []);
-});
-
-test('leaves targets alone when another source is among several', () => {
-  const server = createServer();
-  server.store.set(`${ATON}.sensors.ais.status`, {
-    value: 'confirmed',
-    $source: 'kip',
-    values: { kip: { value: 'confirmed' }, 'sk-ais-status': { value: 'confirmed' } }
-  });
-  const { service, clock } = createService(server);
+  server.store.set(`${ATON}.sensors.ais.status`, { value: 'confirmed', $source: 'sk-ais-status' });
+  const { service } = createService(server);
 
   service.onPosition(ATON);
-  clock.now += AIS_CLASS_THRESHOLDS.ATON.lostAfter;
-  service.checkStatus();
-  assert.deepEqual(server.published, []);
+  assert.deepEqual(server.published, [{ context: ATON, status: 'confirmed' }]);
 });
 
 test('subscribes to position reports and ignores the own vessel', () => {

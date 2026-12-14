@@ -7,9 +7,6 @@ import { Context, Delta, hasValues, Path, ServerAPI, SKVersion } from '@signalk/
  * The state machine and per-class thresholds are adapted from
  * sk-ais-status-plugin by panaaj (https://github.com/panaaj/sk-ais-status-plugin),
  * licensed under the Apache License 2.0.
- *
- * When another source (such as sk-ais-status-plugin itself) already publishes
- * `sensors.ais.status` for a target, KIP leaves that target alone.
  */
 
 export type TAisStatus = 'unconfirmed' | 'confirmed' | 'lost' | 'remove';
@@ -44,12 +41,11 @@ const TARGET_CONTEXTS = ['vessels.*', 'atons.*', 'shore.basestations.*', 'sar.*'
 interface ITargetState {
   lastPosition: number;
   msgCount: number;
+  status?: TAisStatus;
 }
 
 interface IPathValueEntry {
   value?: unknown;
-  $source?: unknown;
-  values?: Record<string, unknown>;
 }
 
 export interface IAisStatusServiceOptions {
@@ -145,7 +141,7 @@ export class AisStatusService {
     target.lastPosition = now;
     target.msgCount = Math.min(msgNo, thresholds.confirmAfterMsgs);
     this.targets.set(context, target);
-    this.emitStatus(context, msgNo < thresholds.confirmAfterMsgs ? 'unconfirmed' : 'confirmed');
+    this.setStatus(context, target, msgNo < thresholds.confirmAfterMsgs ? 'unconfirmed' : 'confirmed');
   }
 
   /** Marks silent targets as lost, then removes them. */
@@ -155,11 +151,11 @@ export class AisStatusService {
       const thresholds = AIS_CLASS_THRESHOLDS[this.getAisClass(context)];
       const silence = now - target.lastPosition;
       if (silence >= thresholds.removeAfter) {
-        this.emitStatus(context, 'remove');
+        this.setStatus(context, target, 'remove');
         this.targets.delete(context);
       } else if (silence >= thresholds.lostAfter) {
         target.msgCount = 0;
-        this.emitStatus(context, 'lost');
+        this.setStatus(context, target, 'lost');
       }
     });
   }
@@ -173,18 +169,12 @@ export class AisStatusService {
     return isAisClass(entry?.value) ? entry.value : aisClassFromContext(context);
   }
 
-  /** True when a source other than KIP publishes the status of this target. */
-  private hasForeignStatusSource(entry: IPathValueEntry | undefined): boolean {
-    if (!entry) return false;
-    if (typeof entry.$source === 'string' && entry.$source !== this.pluginId) return true;
-    return !!entry.values && Object.keys(entry.values).some(source => source !== this.pluginId);
-  }
-
-  private emitStatus(context: string, status: TAisStatus): void {
-    const current = this.server.getPath(`${context}.${STATUS_PATH}`) as IPathValueEntry | undefined;
-    if (this.hasForeignStatusSource(current) || current?.value === status) {
+  /** Publishes the status when it differs from the last one KIP published. */
+  private setStatus(context: string, target: ITargetState, status: TAisStatus): void {
+    if (target.status === status) {
       return;
     }
+    target.status = status;
     this.server.handleMessage(this.pluginId, {
       context: context as Context,
       updates: [{ values: [{ path: STATUS_PATH as Path, value: status }] }]
