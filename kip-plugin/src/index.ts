@@ -5,6 +5,7 @@ import { HistorySeriesService, IHistoryQueryParams, IHistoryValuesResponse, ISer
 import { SqliteHistoryStorageService } from './sqlite-history-storage.service';
 import { HistoryApi, ValuesRequest, ValuesResponse, PathsRequest, PathsResponse, ContextsRequest, ContextsResponse } from '@signalk/server-api/history';
 import { IElectricalTrackedDeviceRef, TElectricalFamilyKey } from './kip-series-contract';
+import { AisStatusService } from './ais-status.service';
 
 type TSqliteModule = { DatabaseSync?: unknown; Database?: unknown } | null;
 type TGetSqliteModule = () => Promise<TSqliteModule>;
@@ -107,6 +108,7 @@ const start = (server: ServerAPI): Plugin => {
   const SQLITE_INIT_WAIT_TIMEOUT_MS = 5000;
   const MIN_NODE_SQLITE_VERSION = '22.5.0';
   let streamUnsubscribes: (() => void)[] = [];
+  const aisStatus = new AisStatusService(server, 'kip');
   let historyApiProviderRegistered = false;
   let runtimeSqliteUnavailableMessage: string | null = null;
 
@@ -1092,10 +1094,17 @@ const start = (server: ServerAPI): Plugin => {
       registerHistoryProvider();
       logOperationalMode('post-provider-registration');
 
+      try {
+        aisStatus.start();
+      } catch (error) {
+        server.error(`[KIP][AIS STATUS] failed to start: ${String((error as Error).message || error)}`);
+      }
+
       server.setPluginStatus(`Starting...`);
     },
     stop: () => {
       server.debug('[KIP][LIFECYCLE] stop');
+      aisStatus.stop();
       stopSeriesCapture();
       if (retentionSweepTimer) {
         clearInterval(retentionSweepTimer);
