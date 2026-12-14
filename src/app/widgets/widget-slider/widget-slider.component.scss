@@ -24,9 +24,14 @@
   padding: 0 var(--pad-x);
 }
 
+// The touch / click area: only the strip of the track, as high as the knob, so a tap or a
+// pointer passing elsewhere on the tile doesn't move the control. A drag keeps going outside
+// it (pointer capture).
 .track-area {
   position: relative;
   flex: 1 1 auto;
+  align-self: center;
+  height: var(--knob);
   // Keep the knob inside the tile at both ends.
   margin: 0 calc(var(--knob) / 2);
   display: flex;
