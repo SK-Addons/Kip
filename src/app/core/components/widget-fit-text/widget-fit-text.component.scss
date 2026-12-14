@@ -18,3 +18,20 @@
 .line {
   display: block;
 }
+
+// Ellipsis (free text): a line wider than the text box (max-width, bound in the template) is cut
+// with "…". No flex shrinking, so only max-width caps the text box. Clip, not hidden: no scroll
+// container, and the clip margin keeps glyphs reaching past their text box (accents, the hook
+// of a 'j') whole, so a line that fits renders exactly as without the ellipsis.
+:host(.ellipsis) {
+  .value {
+    flex: none;
+  }
+
+  .line {
+    max-width: 100%;
+    overflow: clip;
+    overflow-clip-margin: 0.25em;
+    text-overflow: ellipsis;
+  }
+}
