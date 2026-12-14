@@ -73,7 +73,6 @@
               "optimization": false,
               "sourceMap": true,
               "polyfills": [
-                "zone.js",
                 "src/polyfills.ts"
               ]
             }
