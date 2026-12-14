@@ -1,3 +1,6 @@
+# v5.0.0
+## Improvements
+* The KIP plugin now publishes the AIS target status used by the AIS Radar widget. The sk-ais-status-plugin is no longer needed: if you installed it yourself, you can uninstall it from the App Store.
 # v4.8.5
 ## Improvements
 * New Widgets help documentation section and AIS Radar Widget help documentation.

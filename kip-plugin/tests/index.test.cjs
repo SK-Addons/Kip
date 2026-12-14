@@ -34,11 +34,29 @@ function createServerMock() {
     }
   };
 
+  const subscriptions = [];
+
   return {
     selfId,
     putHandlers,
     messages,
     streambundle,
+    subscriptions,
+    subscriptionmanager: {
+      subscribe(command, unsubscribes, errorCallback, callback) {
+        const entry = { command, callback, active: true };
+        subscriptions.push(entry);
+        unsubscribes.push(() => {
+          entry.active = false;
+        });
+      }
+    },
+    getPath(path) {
+      if (path === 'self') {
+        return `vessels.${selfId}`;
+      }
+      return undefined;
+    },
     history: {
       registerHistoryApiProvider(provider) {
         historyApiProvider = provider;
@@ -337,6 +355,23 @@ test('registers expected Signal K PUT handlers on start', async () => {
       'vessels.self.kip.remote.requestActiveScreen'
     ]
   );
+});
+
+test('starts the AIS status service on start and stops it on stop', async () => {
+  const server = createServerMock();
+  const start = require('../../plugin/index.js');
+  const plugin = registerPluginForCleanup(start(server));
+
+  await startPlugin(plugin, {});
+
+  assert.deepEqual(
+    server.subscriptions.map((s) => s.command.context),
+    ['vessels.*', 'atons.*', 'shore.basestations.*', 'sar.*', 'aircraft.*']
+  );
+  assert.ok(server.subscriptions.every((s) => s.active));
+
+  await plugin.stop();
+  assert.ok(server.subscriptions.every((s) => !s.active));
 });
 
 testRequiresNodeSqlite('registers and unregisters History API provider lifecycle', async () => {
