@@ -1,6 +1,6 @@
 {
   "name": "@mxtommy/kip",
-  "version": "4.8.5",
+  "version": "5.0.0-alpha.1",
   "description": "An advanced and versatile marine instrumentation package to display Signal K data.",
   "license": "MIT",
   "author": {
@@ -134,7 +134,6 @@
     "js-quantities": "^1.8.0",
     "jsdom": "^26.1.0",
     "lodash-es": "^4.17.23",
-    "ng-packagr": "^22.0.1",
     "ngx-markdown": "^22.0.0",
     "prismjs": "^1.30.0",
     "pwa-asset-generator": "^8.1.7",
