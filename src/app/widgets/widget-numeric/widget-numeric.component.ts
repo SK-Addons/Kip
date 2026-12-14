@@ -91,8 +91,8 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
     const state = this.pathDataState();
     return resolveZoneAwareColor(state === States.Nominal ? null : state, this.baseColor(), this.theme(), !!this.normalizedConfig().ignoreZones);
   });
-  /** Unit and min / max: one tone lower than the value, following its colour (zones included). */
-  protected readonly unitColor = computed(() => dimColor(this.valueColor(), this.theme()));
+  /** Unit and min / max: one tone lower than the widget colour. Zones colour the value only. */
+  protected readonly unitColor = computed(() => dimColor(this.baseColor(), this.theme()));
 
   protected readonly unit = computed(() => NO_UNIT_LABEL.includes(this.unitKey()) ? '' : this.unitsService.getSymbol(this.unitKey()));
 
