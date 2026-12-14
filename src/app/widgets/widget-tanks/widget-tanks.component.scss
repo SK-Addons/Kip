@@ -1,0 +1,114 @@
+@use '../shared/electrical-modern';
+
+// Tanks: KIP title band, then gauge-like columns or horizontal rows under it (shared .elec
+// container). Text scales with the tile via container query units; sizes are capped but have
+// no floor, so the widget keeps shrinking with the tile.
+
+.unit {
+  margin-left: 0.1em;
+  font-size: 0.6em;
+}
+
+.name {
+  font-weight: 500;
+  color: var(--kip-contrast-dim-color);
+}
+
+.volume {
+  color: var(--kip-contrast-dim-color);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pct {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+// ---- Columns -------------------------------------------------------------------
+
+.tank-cols {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--items), minmax(0, 1fr));
+  // Tanks use their share of the width (bar and type grow) rather than leaving it as space between them.
+  gap: var(--kip-widget-card-gap);
+  font-size: min(calc(100cqw / var(--items) * 0.19), 6.2cqh, 30px);
+}
+
+.tank-col {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  justify-items: center;
+  gap: 0.25em;
+  text-align: center;
+
+  .pct { font-size: 1.4em; line-height: 1.1; }
+  .name { font-size: 0.65em; max-width: 100%; }
+  .volume { font-size: 0.55em; }
+}
+
+.column {
+  position: relative;
+  // Three quarters of the column, capped at a sensible tank shape.
+  width: min(6.5em, 75%);
+  height: 100%;
+  border-radius: 0.55em;
+  overflow: hidden;
+  background: var(--elec-track);
+
+  i {
+    position: absolute;
+    inset: auto 0 0 0;
+    border-radius: 0.55em;
+    transition: height 600ms ease-out;
+  }
+}
+
+// ---- Rows ----------------------------------------------------------------------
+
+.tank-rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--items), minmax(0, 1fr));
+  row-gap: var(--kip-widget-card-gap);
+}
+
+// Each row is a size container: its text takes its size from the row's own height (the row needs
+// about 2.9em: the reading line, a gap and the bar), capped by the row's width. So rows fill their
+// share of the tile instead of leaving it as space, and the bar always keeps its thickness.
+.tank-row {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  container-type: size;
+
+  > * {
+    font-size: min(calc(100cqh / 2.9), 6.6cqw, 30px);
+  }
+
+  > * + * {
+    margin-top: 0.35em;
+  }
+}
+
+.tank-row-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  line-height: 1.1;
+  min-width: 0;
+
+  .name { font-size: 0.75em; }
+  .volume { margin-left: auto; font-size: 0.7em; }
+  .pct { font-size: 1.35em; line-height: 0.85; }
+}
+
+.tank-row .bar {
+  height: 0.8em;
+}

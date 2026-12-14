@@ -164,6 +164,8 @@ export class PathDiscoveryService implements OnDestroy {
   private applyPathUpdate(event: IPathUpdateEvent): void {
     const fullPath = event?.fullPath;
     if (!fullPath) return;
+    // Metadata changes do not make a path discoverable: only values and states do.
+    if (event.kind === 'meta') return;
 
     if (event.kind === 'data' && event.update?.value === null) {
       //TODO: fix delete on timeout

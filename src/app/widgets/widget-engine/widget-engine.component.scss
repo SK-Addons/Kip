@@ -1,0 +1,305 @@
+@use '../shared/electrical-modern';
+
+// Engine panel: KIP title band, then the layout under it (shared .elec container). Dials size to
+// the space they get; text scales with the tile via container query units. Sizes are capped
+// but have no floor, so the widget keeps shrinking with the tile.
+
+.engine {
+  font-size: min(4.2cqw, 6cqh, 32px);
+}
+
+.engine-head {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+
+  // Engine names at the panel's text size, not the shared sheet's larger .name (1.1em).
+  .name {
+    font-size: 1em;
+  }
+}
+
+.unit {
+  font-size: 0.5em;
+}
+
+// Square dial, as large as its cell allows; extras (hours, lamps) sit in the gap at the bottom
+// of the sweep.
+.dial-wrap {
+  position: relative;
+  container-type: size;
+  aspect-ratio: 1;
+  max-width: 100%;
+  max-height: 100%;
+  justify-self: center;
+  height: 100%;
+
+  svg-dial-gauge {
+    position: absolute;
+    inset: 0;
+  }
+}
+
+.dial-extra {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 69%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4cqh;
+  pointer-events: none;
+
+  .hours {
+    padding: 0.15em 0.6em;
+    border-radius: 0.4em;
+    background: var(--mat-sys-background);
+    color: var(--kip-contrast-dim-color);
+    font-size: 5.5cqh;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .lamps {
+    font-size: 6cqh;
+  }
+}
+
+svg-dial-gauge {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+}
+
+.small-dial {
+  aspect-ratio: 1;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+// Engines side by side (all layouts except compact).
+.engine-columns {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--items), minmax(0, 1fr));
+  gap: var(--kip-widget-card-gap);
+
+  > * + * {
+    padding-left: var(--kip-widget-card-gap);
+    border-left: 1px solid var(--kip-contrast-dimmer-color);
+  }
+}
+
+// ---- Classic -------------------------------------------------------------------
+
+.classic-single {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--kip-widget-card-gap);
+
+  .side {
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    grid-auto-rows: minmax(0, 1fr);
+    align-content: center;
+    justify-items: center;
+    gap: var(--kip-widget-card-gap);
+  }
+}
+
+.classic-col {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 2.4fr) minmax(0, 1fr);
+  gap: var(--kip-widget-card-gap);
+}
+
+.small-row {
+  --gap: var(--kip-widget-card-gap);
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  gap: var(--gap);
+
+  // Every engine's dials get the same share (--n is the busiest engine's count), so a row
+  // never spills past its column and a shorter row stays centred.
+  .small-dial {
+    flex: 0 0 calc((100% - (var(--n, 3) - 1) * var(--gap)) / var(--n, 3));
+    height: 100%;
+    aspect-ratio: auto;
+  }
+}
+
+// ---- Dial ----------------------------------------------------------------------
+
+// The dial takes the height the readings leave; it stays square, so the readings sit right under it.
+.dial-col {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--kip-widget-card-gap);
+
+  &.named {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+}
+
+// Readings sit three across under each engine's dial, so the text follows the column width,
+// not the whole tile: a lone engine gets larger readings.
+.layout-dial {
+  font-size: min(calc(6cqw / var(--items)), 6cqh, 36px);
+}
+
+.reading-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5em 0.75em;
+}
+
+.reading-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  .label {
+    font-size: 0.6em;
+    color: var(--kip-contrast-dim-color);
+  }
+
+  .value {
+    font-size: 1.35em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+// ---- Columns and compact -------------------------------------------------------
+
+// Text follows each engine's column width (a lone engine gets larger text); the height cap
+// keeps revs, bar and six readings inside the tile.
+.layout-columns {
+  font-size: min(max(4.2cqw, calc(8cqw / var(--items))), 7cqh, 36px);
+}
+
+.col {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+
+  // Single engine: spare height goes above and below the block, not all under it. Twins stay
+  // top-aligned so their rows line up across the divider.
+  &.single {
+    justify-content: center;
+  }
+}
+
+.rpm-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+
+  // Compact strip: the bar takes the row's remaining width.
+  .rpm-bar {
+    flex: 1 1 auto;
+  }
+}
+
+.rpm {
+  font-size: 2em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+// Revs bar: the shared bar (zone bands under the fill) at a fixed thickness, so in the columns
+// layout spare height goes below the readings, not into the bar.
+.rpm-bar {
+  height: 0.5em;
+}
+
+.reading-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+  margin-top: 0.3em;
+}
+
+.reading-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0.45em;
+
+  .label {
+    font-size: 0.7em;
+    color: var(--kip-contrast-dim-color);
+  }
+
+  .value {
+    font-size: 1.05em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.compact-rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--items), minmax(0, 1fr));
+  row-gap: var(--kip-widget-card-gap);
+}
+
+.compact-row {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25em;
+  border-top: 1px solid var(--kip-contrast-dimmer-color);
+
+  &:first-child {
+    border-top-color: transparent;
+  }
+}
+
+// ---- Alarm lamps ----------------------------------------------------------------
+
+.lamps {
+  display: inline-flex;
+  gap: 0.35em;
+}
+
+// Compact strip: the lamp is the main warning on this layout, so it matches the revs in size.
+.compact-row .lamp {
+  width: 2.2em;
+  height: 2.2em;
+}
+
+.lamp {
+  width: 1.4em;
+  height: 1.4em;
+
+  path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+
+    &.solid {
+      fill: currentColor;
+      stroke: none;
+    }
+  }
+}

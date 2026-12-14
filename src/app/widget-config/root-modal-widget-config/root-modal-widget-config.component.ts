@@ -255,6 +255,9 @@ export class RootModalWidgetConfigComponent implements OnInit {
             case "dataTimeout": groups.addControl(key, new UntypedFormControl(value, Validators.required));
               break;
 
+            case "engineMaxRpm": groups.addControl(key, new UntypedFormControl(value, Validators.min(1000)));
+              break;
+
             default: groups.addControl(key, new UntypedFormControl(value));
               break;
           }
@@ -484,7 +487,7 @@ export class RootModalWidgetConfigComponent implements OnInit {
   }
 
   private normalizeElectricalTrackedDevices(cfg: IWidgetSvcConfig): void {
-    const families = [cfg.charger, cfg.inverter, cfg.alternator, cfg.ac, cfg.solarCharger, cfg.bms];
+    const families = [cfg.charger, cfg.inverter, cfg.alternator, cfg.ac, cfg.solarCharger, cfg.bms, cfg.engine, cfg.tank];
 
     families.forEach(family => {
       if (!family) {

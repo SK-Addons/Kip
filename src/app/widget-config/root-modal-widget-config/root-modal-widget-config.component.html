@@ -357,6 +357,59 @@
                   </mat-select>
                 </mat-form-field>
               }
+              @if (($safeNavigationMigration(widgetConfig?.engineLayout) !== undefined)) {
+                <mat-form-field>
+                  <mat-label>Layout</mat-label>
+                  <mat-select formControlName="engineLayout" name="engineLayout">
+                    <mat-option value="classic">Classic dials</mat-option>
+                    <mat-option value="dial">Rev dial and readings</mat-option>
+                    <mat-option value="columns">Columns</mat-option>
+                    <mat-option value="compact">Compact strip</mat-option>
+                  </mat-select>
+                </mat-form-field>
+                <!-- Classic dials only: applied to the tachometer and every small dial together -->
+                @if (formMaster.value.engineLayout === 'classic') {
+                  <div>
+                    <mat-checkbox name="engineShowBar" formControlName="engineShowBar">
+                      Show Progress Bar
+                    </mat-checkbox>
+                  </div>
+                  <div>
+                    <mat-checkbox name="engineShowNeedle" formControlName="engineShowNeedle">
+                      Show Needle Indicator
+                    </mat-checkbox>
+                  </div>
+                  @if (formMaster.value.engineShowNeedle) {
+                    <mat-form-field>
+                      <mat-label>Needle Style</mat-label>
+                      <mat-select formControlName="engineNeedleStyle" name="engineNeedleStyle">
+                        <mat-option value="floating">Needle</mat-option>
+                        <mat-option value="cursor">Cursor</mat-option>
+                        <mat-option value="pointer">Pointer</mat-option>
+                      </mat-select>
+                    </mat-form-field>
+                  }
+                }
+              }
+              @if (($safeNavigationMigration(widgetConfig?.engineMaxRpm) !== undefined)) {
+                <mat-form-field>
+                  <mat-label>Tachometer maximum (rpm)</mat-label>
+                  <input matInput type="number" min="1000" step="500" name="engineMaxRpm" formControlName="engineMaxRpm" />
+                  <mat-hint>At least 1000 rpm; empty uses 4000. A display range set in Signal K on the revolutions takes precedence.</mat-hint>
+                  @if (formMaster.get('engineMaxRpm')?.hasError('min')) {
+                    <mat-error>Enter a maximum of at least 1000 rpm.</mat-error>
+                  }
+                </mat-form-field>
+              }
+              @if (($safeNavigationMigration(widgetConfig?.tankLayout) !== undefined)) {
+                <mat-form-field>
+                  <mat-label>Layout</mat-label>
+                  <mat-select formControlName="tankLayout" name="tankLayout">
+                    <mat-option value="columns">Columns</mat-option>
+                    <mat-option value="rows">Rows</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              }
               @if (($safeNavigationMigration(widgetConfig?.inverterLayout) !== undefined)) {
                 <mat-form-field>
                   <mat-label>Layout</mat-label>
@@ -1005,6 +1058,20 @@
         <electrical-family-setup formGroupName="alternator" class="tab-content" setupLabel="Alternator"
           discoveryId="electrical-alternators" discoveryPattern="self.electrical.alternator*"
           familyRegex="self\\.electrical\\.alternators?\\.([^.]+)(?:\\.|$)" pathPrefix="electrical.alternator" />
+      </mat-tab>
+      }
+      @if (widgetConfig?.engine) {
+      <mat-tab label="Engines">
+        <electrical-family-setup formGroupName="engine" class="tab-content" setupLabel="Engine"
+          discoveryId="propulsion-engines" discoveryPattern="self.propulsion*"
+          familyRegex="self\\.propulsion\\.([^.]+)(?:\\.|$)" pathPrefix="propulsion." />
+      </mat-tab>
+      }
+      @if (widgetConfig?.tank) {
+      <mat-tab label="Tanks">
+        <electrical-family-setup formGroupName="tank" class="tab-content" setupLabel="Tank"
+          discoveryId="tanks" discoveryPattern="self.tanks*"
+          familyRegex="self\\.tanks\\.([^.]+\\.[^.]+)(?:\\.|$)" pathPrefix="tanks." />
       </mat-tab>
       }
       @if (widgetConfig?.ac) {

@@ -110,4 +110,18 @@ describe('PathDiscoveryService', () => {
 
         expect(service.activePaths(token).has('self.electrical.batteries.12.capacity.stateOfCharge')).toBe(true);
     });
+
+    it('should ignore metadata-only events', () => {
+        service = TestBed.inject(PathDiscoveryService);
+
+        const token = service.register({
+            patterns: ['self.electrical.batteries.*'],
+            contextTypes: ['self'],
+            pathPrefixes: ['electrical.batteries.']
+        });
+
+        pathUpdates$.next({ fullPath: 'self.electrical.batteries.13.voltage', kind: 'meta' });
+
+        expect(service.activePaths(token).has('self.electrical.batteries.13.voltage')).toBe(false);
+    });
 });

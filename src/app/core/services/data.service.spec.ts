@@ -183,6 +183,36 @@ describe('DataService', () => {
     expect(latest!.data.timestamp).toBe(ts);
   });
 
+  it('emits metadata changes on the tree meta$ only, not as live value updates', () => {
+    dataPathUpdates$.next({
+      context: 'self',
+      path: 'propulsion.port.revolutions',
+      source: 'test-source',
+      timestamp: '2026-01-01T00:00:01.000Z',
+      value: 30,
+    });
+    const tree = service.subscribePathTreeWithInitial('self.propulsion.*');
+    const live: string[] = [];
+    const meta: string[] = [];
+    const events: string[] = [];
+    const subs = [
+      tree.live$.subscribe(u => live.push(u.path)),
+      tree.meta$.subscribe(path => meta.push(path)),
+      service.subscribePathTree('self.propulsion.*').subscribe(u => events.push(u.path)),
+    ];
+    events.length = 0;
+
+    const revMeta = { description: 'Revs', units: 'Hz', displayName: 'Main', properties: {} };
+    metadataUpdates$.next({ context: 'self', path: 'propulsion.port.revolutions', meta: revMeta });
+    metadataUpdates$.next({ context: 'self', path: 'electrical.batteries.1.voltage', meta: { description: 'V', units: 'V', properties: {} } });
+
+    expect(meta).toEqual(['self.propulsion.port.revolutions']);
+    expect(live).toEqual([]);
+    expect(events).toEqual([]);
+    expect(service.getPathMeta('self.propulsion.port.revolutions')?.displayName).toBe('Main');
+    subs.forEach(sub => sub.unsubscribe());
+  });
+
   it('emits equivalent sequences for subscribePathTree and subscribePathTreeWithInitial', () => {
     dataPathUpdates$.next({
       context: 'self',
