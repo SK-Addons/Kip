@@ -1,6 +1,15 @@
-// Same layout as the former canvas drawing: title band at the top (widget-title),
-// value centred, unit bottom right, min / max bottom left. Each text is as large as
-// its box allows: font-size = min(box height, box width / text width in em).
+@use '../shared/title-area' as *;
+
+// Same layout as the former canvas drawing: title band at the top (widget-title), value
+// centred, unit bottom right, min / max bottom left.
+// The unit is as large as the title (10% of the tile, or smaller when the title or the unit is
+// too wide); min / max, up to the same height, takes the width left beside it, a padding apart:
+// they never overlap. The value fills the space between the title and that row
+// (widget-fit-text), so it never reaches them.
+// Unit and min / max stand on the same line, one card padding above the bottom edge: with
+// line-height 1, Roboto's baseline is 0.158 em above the bottom of the box.
+$baseline-at-padding: calc(var(--kip-widget-card-padding) - 0.158em);
+
 :host {
   display: block;
   width: 100%;
@@ -8,34 +17,50 @@
   position: relative;
   overflow: hidden;
   container-type: size;
+  // Font sizes from the text widths in em (--title-em, --unit-em, --minmax-em, set by the
+  // component); resolved where used, inside this container.
+  --inner-width: calc(100cqw - 2 * var(--kip-widget-card-padding));
+  --title-size: min(10cqh, var(--inner-width) / max(var(--title-em, 1), 0.01));
+  --unit-size: min(var(--title-size), var(--inner-width) / max(var(--unit-em, 1), 0.01));
+  --minmax-size: min(10cqh, var(--inner-width) / max(var(--minmax-em, 1), 0.01));
 }
 
-.value,
+widget-fit-text {
+  @include value-area-under-title;
+}
+
+// Both texts: min / max gets the width left beside the unit, a padding apart.
+:host(.has-unit.has-minmax) {
+  --minmax-size: max(0px, min(10cqh, (var(--inner-width) - var(--kip-widget-card-padding) - var(--unit-size) * var(--unit-em)) / max(var(--minmax-em), 0.01)));
+}
+
+// Bottom row height: the larger text's size.
+:host(.has-unit) { --row-size: var(--unit-size); }
+:host(.has-minmax) { --row-size: var(--minmax-size); }
+:host(.has-unit.has-minmax) { --row-size: max(var(--unit-size), var(--minmax-size)); }
+
+// With a bottom row, the value stops 2.5% of the tile above it.
+:host(.has-unit) widget-fit-text,
+:host(.has-minmax) widget-fit-text {
+  bottom: calc(var(--kip-widget-card-padding) + var(--row-size) + 2.5%);
+}
+
 .unit,
 .minmax {
   position: absolute;
+  bottom: $baseline-at-padding;
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;
 }
 
-.value {
-  left: 50%;
-  top: 57.5%;
-  transform: translate(-50%, -50%);
-  font-weight: bold;
-  font-size: min(70cqh, 85cqw / var(--w, 1));
-}
-
 .unit {
   right: var(--kip-widget-card-padding);
-  bottom: 5px;
+  font-size: var(--unit-size);
   font-weight: bold;
-  font-size: min(15cqh, 25cqw / var(--w, 1));
 }
 
 .minmax {
   left: var(--kip-widget-card-padding);
-  bottom: 5px;
-  font-size: min(10cqh, 57cqw / var(--w, 1));
+  font-size: var(--minmax-size);
 }

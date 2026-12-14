@@ -11,3 +11,15 @@
   justify-content: center;
   pointer-events: none;
 }
+
+// The area for a widget's reading, under the title band (the padding plus 10% of the tile) by
+// 2.5% of the tile, so it never reaches the title, down to the padding: the reading is centred
+// in the space under the title. The gap follows the tile's size, so small tiles keep most of
+// their height for the reading. A widget with a bottom row (Numeric) raises the bottom.
+@mixin value-area-under-title {
+  position: absolute;
+  top: calc(12.5% + var(--kip-widget-card-padding));
+  right: var(--kip-widget-card-padding);
+  bottom: var(--kip-widget-card-padding);
+  left: var(--kip-widget-card-padding);
+}

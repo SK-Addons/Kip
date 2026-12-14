@@ -1,7 +1,7 @@
 @use '../shared/title-area' as *;
 
-// KIP layout: title band at the top (widget-title), latitude over longitude centred below, at one
-// size, as large as the space allows (CSS only: always two lines).
+// KIP layout: title band at the top (widget-title), latitude over longitude centred below, as large as it fits.
+// Text size and lines: widget-fit-text, shared with the other single-reading widgets.
 :host {
   display: block;
   width: 100%;
@@ -11,19 +11,6 @@
 }
 
 // Space under the title band.
-.area {
-  @include area-under-title;
-  container-type: size;
-}
-
-// Two lines of 1.15 em in the height, or the widest line in the width.
-.value {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-size: min(calc(100cqh / 2.3), calc(100cqw / var(--value-em, 6)));
-  font-weight: bold;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
-  white-space: nowrap;
+widget-fit-text {
+  @include value-area-under-title;
 }

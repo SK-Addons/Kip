@@ -1,8 +1,2 @@
 <widget-title [text]="displayName()" [color]="labelColor()" />
-<div class="area" kipResizeObserver (kipResize)="areaSize.set({ width: $event.width, height: $event.height })">
-  <span class="value" [style.color]="valueColor()" [style.font-size.px]="layout().size">
-    @for (line of layout().lines; track $index) {
-      <span class="line">{{ line }}</span>
-    }
-  </span>
-</div>
+<widget-fit-text [candidates]="candidates()" [color]="valueColor()" />

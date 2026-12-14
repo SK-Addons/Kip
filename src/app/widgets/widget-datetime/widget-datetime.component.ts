@@ -6,14 +6,14 @@ import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.dir
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
-import { fitLines, textWidthEm } from '../../core/utils/widget-text.util';
-import { KipResizeObserverDirective } from '../../core/directives/kip-resize-observer.directive';
+import { balancedLines, FIT_FONT_WEIGHT } from '../../core/utils/widget-text.util';
+import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/widget-fit-text.component';
 
 @Component({
   selector: 'widget-datetime',
   templateUrl: './widget-datetime.component.html',
   styleUrls: ['./widget-datetime.component.scss'],
-  imports: [WidgetTitleComponent, KipResizeObserverDirective]
+  imports: [WidgetTitleComponent, WidgetFitTextComponent]
 })
 export class WidgetDatetimeComponent {
   public id = input.required<string>();
@@ -44,8 +44,6 @@ export class WidgetDatetimeComponent {
     dataTimeout: 5
   };
 
-  /** Size of the text area under the title, in px. */
-  protected readonly areaSize = signal({ width: 0, height: 0 });
   protected dataValue = signal<string | null>(null);
 
   protected displayName = computed(() => this.runtime.options()?.displayName ?? 'Time Label');
@@ -70,29 +68,17 @@ export class WidgetDatetimeComponent {
   });
 
   /**
-   * Lines and font size: the reading on one line, or split at a space onto two lines (a date over
-   * a time) when that makes the text larger; as large as the area allows.
+   * Line arrangements for widget-fit-text: the reading on one line, or on two (a date over a
+   * time) when that makes the text larger.
    */
-  protected readonly layout = computed(() => {
-    const { width, height } = this.areaSize();
+  protected readonly candidates = computed(() => {
     const text = this.valueText();
-    const fit = (lines: string[]) => fitLines(lines, width, height, 'bold');
     // Break before the time (the first word with a colon), so the date sits over the time;
-    // without one, at the space that best balances the two lines.
+    // without one, where it best balances the two lines.
     const words = text.split(' ');
-    let at = words.findIndex((word, i) => i > 0 && /\d:\d/.test(word));
-    if (at < 0) {
-      let gap = Infinity;
-      for (let i = 1; i < words.length; i++) {
-        const g = Math.abs(textWidthEm(words.slice(0, i).join(' ')) - textWidthEm(words.slice(i).join(' ')));
-        if (g < gap) { gap = g; at = i; }
-      }
-    }
-    const lines = at > 0 ? [words.slice(0, at).join(' '), words.slice(at).join(' ')] : [text];
-    const split = { lines, size: lines.length > 1 ? fit(lines) : 0 };
-    const single = { lines: [text], size: fit([text]) };
-    const best = split.size > single.size * 1.05 ? split : single;
-    return { lines: best.lines, size: width && height ? Math.floor(best.size) : 0 };
+    const at = words.findIndex((word, i) => i > 0 && /\d:\d/.test(word));
+    const split = at > 0 ? [words.slice(0, at).join(' '), words.slice(at).join(' ')] : balancedLines(text, 2, FIT_FONT_WEIGHT);
+    return split.length > 1 ? [[text], split] : [[text]];
   });
 
   constructor() {

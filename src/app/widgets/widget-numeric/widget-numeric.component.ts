@@ -9,8 +9,9 @@ import { ITheme } from '../../core/services/app-service';
 import { dimColor, getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { UnitsService } from '../../core/services/units.service';
-import { textWidthEm } from '../../core/utils/widget-text.util';
+import { fontsVersion, readingPattern, textWidthEm } from '../../core/utils/widget-text.util';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/widget-fit-text.component';
 
 /** Units shown without a unit label (percent values carry their own '%'). */
 const NO_UNIT_LABEL = ['unitless', 'percent', 'percentraw', 'ratio', 'latitudeSec', 'latitudeMin', 'longitudeSec', 'longitudeMin'];
@@ -21,7 +22,14 @@ const PREFORMATTED = ['latitudeSec', 'latitudeMin', 'longitudeSec', 'longitudeMi
   selector: 'widget-numeric',
   templateUrl: './widget-numeric.component.html',
   styleUrls: ['./widget-numeric.component.scss'],
-  imports: [MinichartComponent, WidgetTitleComponent]
+  imports: [MinichartComponent, WidgetTitleComponent, WidgetFitTextComponent],
+  host: {
+    '[class.has-unit]': '!!unit()',
+    '[class.has-minmax]': '!!minMaxText()',
+    '[style.--title-em]': 'titleEm()',
+    '[style.--unit-em]': 'unitEm()',
+    '[style.--minmax-em]': 'minMaxEm()'
+  }
 })
 export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   public id = input.required<string>();
@@ -69,8 +77,6 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   private readonly minValue = signal<number | null>(null);
   private readonly maxValue = signal<number | null>(null);
   private readonly pathDataState = signal<TState | null>(null);
-  /** Text widths are measured with Roboto: measure again once the web font is in. */
-  private readonly fontsReady = signal(false);
   private streamRegistered = false;
   private isDestroyed = false;
   private lastSubscriptionSignature: string | null = null;
@@ -113,9 +119,13 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
     return parts.join(' ');
   });
 
-  protected readonly valueWidth = computed(() => this.measure(this.valueText(), 'bold'));
-  protected readonly unitWidth = computed(() => this.measure(this.unit(), 'bold'));
-  protected readonly minMaxWidth = computed(() => this.measure(this.minMaxText(), 'normal'));
+  /**
+   * Text widths in em, for the CSS font sizes of the title-sized unit and of min / max (digits
+   * as 8, so the size doesn't jump with each value).
+   */
+  protected readonly titleEm = computed(() => { fontsVersion(); return textWidthEm(this.displayName(), 'normal'); });
+  protected readonly unitEm = computed(() => { fontsVersion(); return textWidthEm(this.unit(), 'bold'); });
+  protected readonly minMaxEm = computed(() => { fontsVersion(); return textWidthEm(readingPattern(this.minMaxText()), 'normal'); });
 
   private subscriptionSignature = computed(() => {
     const pathCfg = this.numericPathConfig();
@@ -147,7 +157,6 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     this.showMiniChart.set(this.normalizedConfig().showMiniChart ?? false);
-    document.fonts?.ready.then(() => this.fontsReady.set(true)).catch(() => this.fontsReady.set(true));
 
     effect(() => {
       const sig = this.subscriptionSignature();
@@ -209,12 +218,6 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
       this.streamRegistered = true;
       this.manageDatasetAndChart();
     }
-  }
-
-  /** Text width in em, for the fit-to-box font size (at least a small width to avoid huge text). */
-  private measure(text: string, weight: string): number {
-    this.fontsReady();
-    return Math.max(0.5, textWidthEm(text, weight));
   }
 
   private manageDatasetAndChart(): void {

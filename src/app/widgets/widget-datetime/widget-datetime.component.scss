@@ -1,7 +1,8 @@
 @use '../shared/title-area' as *;
 
-// KIP layout: title band at the top (widget-title), the date / time centred in the space below,
-// as large as it fits. A date and time go on two lines when that makes them larger.
+// KIP layout: title band at the top (widget-title), the date / time centred below, as large as it fits: one line, or a date
+// over a time when that makes them larger.
+// Text size and lines: widget-fit-text, shared with the other single-reading widgets.
 :host {
   display: block;
   width: 100%;
@@ -11,16 +12,6 @@
 }
 
 // Space under the title band.
-.area {
-  @include area-under-title;
-}
-
-.value {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-weight: bold;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
-  white-space: nowrap;
+widget-fit-text {
+  @include value-area-under-title;
 }

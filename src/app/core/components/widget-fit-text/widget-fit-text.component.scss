@@ -1,0 +1,20 @@
+// The host is the text box, placed and sized by the widget; the lines are centred in it.
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+// Font weight and line height: FIT_FONT_WEIGHT and FIT_LINE_HEIGHT, bound in the template.
+.value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+}
+
+// Flex items: block boxes, so the glyph-centring shift (translate) applies.
+.line {
+  display: block;
+}
