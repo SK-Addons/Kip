@@ -21,6 +21,8 @@ export interface TankView {
   id: string;
   name: string;
   percentText: string;
+  /** Accessible label: name and percentage. */
+  ariaLabel: string;
   /** 0-1 for the bar */
   fraction: number;
   /** "124 / 690 L"; empty when neither volume nor capacity is known */
@@ -31,5 +33,4 @@ export interface TankView {
   valueColor: string;
   /** Percent sign: one tone lower than the percentage. */
   unitColor: string;
-  percentUnit: string;
 }

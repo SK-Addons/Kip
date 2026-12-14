@@ -4,22 +4,6 @@
 // container). Text scales with the tile via container query units; sizes are capped but have
 // no floor, so the widget keeps shrinking with the tile.
 
-:host {
-  display: block;
-  height: 100%;
-  width: 100%;
-  position: relative;
-  overflow: hidden;
-  container-type: size;
-}
-
-// Title canvas over the whole tile, as in other KIP widgets; content sits under its band.
-widget-title {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
 .unit {
   margin-left: 0.1em;
   font-size: 0.6em;
@@ -125,35 +109,6 @@ widget-title {
   .pct { font-size: 1.35em; line-height: 0.85; }
 }
 
-.bar {
-  flex: none;
+.tank-row .bar {
   height: 0.8em;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--elec-track);
-
-  i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    transition: width 600ms ease-out;
-  }
-}
-
-// ---- Empty state ---------------------------------------------------------------
-
-.tanks-empty {
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-
-.tanks-empty-title {
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.tanks-empty-text {
-  font-size: 14px;
-  color: var(--kip-contrast-dim-color);
 }

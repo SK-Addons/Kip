@@ -28,12 +28,13 @@ import { ISkMetadata, TState } from "./signalk-interfaces";
 /**
  * Post-processed Signal K path update emitted by DataService.
  * - fullPath is normalized with context (self, vessels, atons, etc.)
- * - kind identifies whether the change is a data delta or a state-only change
+ * - kind identifies whether the change is a data delta, a state-only change or a metadata change
+ *   ('meta': the path's metadata was set or changed; no payload, read it with getPathMeta)
  * - update contains the raw delta payload for data events
  */
 export interface IPathUpdateEvent {
   fullPath: string;
-  kind: 'data' | 'state';
+  kind: 'data' | 'state' | 'meta';
   update?: IPathValueData;
 }
 

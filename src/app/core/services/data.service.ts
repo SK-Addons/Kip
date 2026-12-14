@@ -112,6 +112,8 @@ export interface IPathUpdateWithPath {
 export interface IPathTreeSubscription {
   initial: IPathUpdateWithPath[];
   live$: Observable<IPathUpdateWithPath>;
+  /** Paths under the prefix whose Signal K metadata was set or changed (read it with getPathMeta). */
+  meta$: Observable<string>;
 }
 
 @Injectable({
@@ -446,7 +448,8 @@ export class DataService implements OnDestroy {
   /**
    * Returns a two-phase subscription object for a path tree:
    * - `initial`: snapshot of all currently cached matching paths (synchronous)
-   * - `live$`: observable for future matching path updates only
+   * - `live$`: observable for future matching path updates only (values and states)
+   * - `meta$`: observable of matching paths whose Signal K metadata was set or changed
    *
    * Useful when consumers need to render all cached data first, then process
    * incremental updates with their own batching strategy.
@@ -464,7 +467,7 @@ export class DataService implements OnDestroy {
     }
 
     const live$ = this._pathUpdates$.pipe(
-      filter(update => update.fullPath.startsWith(normalizedPrefix)),
+      filter(update => update.kind !== 'meta' && update.fullPath.startsWith(normalizedPrefix)),
       map(update => {
         const item = this._skData.get(update.fullPath);
         if (!item) return null;
@@ -477,7 +480,13 @@ export class DataService implements OnDestroy {
       takeUntilDestroyed(this._destroyRef)
     );
 
-    return { initial, live$ };
+    const meta$ = this._pathUpdates$.pipe(
+      filter(update => update.kind === 'meta' && update.fullPath.startsWith(normalizedPrefix)),
+      map(update => update.fullPath),
+      takeUntilDestroyed(this._destroyRef)
+    );
+
+    return { initial, live$, meta$ };
   }
 
   /**
@@ -630,6 +639,9 @@ export class DataService implements OnDestroy {
         }
       }
 
+      // Lightweight event for path-tree subscribers (meta$); data consumers ignore it.
+      this._pathUpdates$.next({ fullPath: metaPath, kind: 'meta' });
+
       // If full meta tree is active, push the full tree
       if (this._isSkMetaFullTreeActive) {
         this._dataServiceMetaByPath.set(metaPath, { path: metaPath, meta: pathObject.meta });
@@ -674,7 +686,8 @@ export class DataService implements OnDestroy {
 
   /**
    * Returns a stream of post-processed Signal K path updates.
-   * Each event includes a normalized fullPath and the raw delta update payload.
+   * Each event includes a normalized fullPath and, for 'data' events, the raw delta update payload.
+   * 'meta' events (metadata set or changed) carry no payload: consumers of values should skip them.
    */
   public observePathUpdates(): Observable<IPathUpdateEvent> {
     return this._pathUpdates$.asObservable();

@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject, Subject } from 'rxjs';
-import { WidgetEngineComponent, minorTicks, niceTicks } from './widget-engine.component';
+import { WidgetEngineComponent } from './widget-engine.component';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
@@ -16,6 +16,7 @@ describe('WidgetEngineComponent', () => {
   let fixture: ComponentFixture<WidgetEngineComponent>;
   let component: WidgetEngineComponent;
   let live: Subject<IPathUpdateWithPath>;
+  let metaEvents: Subject<string>;
   let notifications: BehaviorSubject<INotification[]>;
 
   const options = {
@@ -31,21 +32,14 @@ describe('WidgetEngineComponent', () => {
 
   const meta: Record<string, unknown> = {};
   let flowUnit = 'l/h';
-  const metaSubjects = new Map<string, BehaviorSubject<unknown>>();
   const data = {
     subscribePathTreeWithInitial: vi.fn(),
-    getPathMeta: vi.fn((path: string) => meta[path] ?? null),
-    subscribePath: vi.fn(),
-    unsubscribePath: vi.fn(),
-    getPathMetaObservable: vi.fn((path: string) => {
-      if (!metaSubjects.has(path)) metaSubjects.set(path, new BehaviorSubject<unknown>(meta[path] ?? null));
-      return metaSubjects.get(path)!.asObservable();
-    })
+    getPathMeta: vi.fn((path: string) => meta[path] ?? null)
   };
-  /** Signal K metadata arriving after the values. */
+  /** Signal K metadata arriving after the values: DataService emits the path on the tree's meta$. */
   const setMeta = (path: string, value: unknown) => {
     meta[path] = value;
-    metaSubjects.get(path)?.next(value);
+    metaEvents.next(path);
   };
   const units = {
     convertToUnit: (unit: string, v: number) => {
@@ -84,8 +78,9 @@ describe('WidgetEngineComponent', () => {
 
   const create = async (initial: IPathUpdateWithPath[], alarms: INotification[] = []) => {
     live = new Subject<IPathUpdateWithPath>();
+    metaEvents = new Subject<string>();
     notifications = new BehaviorSubject<INotification[]>(alarms);
-    data.subscribePathTreeWithInitial.mockReturnValue({ initial, live$: live.asObservable() });
+    data.subscribePathTreeWithInitial.mockReturnValue({ initial, live$: live.asObservable(), meta$: metaEvents.asObservable() });
     await TestBed.configureTestingModule({
       imports: [WidgetEngineComponent],
       providers: [
@@ -115,7 +110,6 @@ describe('WidgetEngineComponent', () => {
     options.engineMaxRpm = 4000;
     flowUnit = 'l/h';
     for (const k of Object.keys(meta)) delete meta[k];
-    metaSubjects.clear();
   });
 
   it('subscribes to the propulsion tree and converts readings to display units', async () => {
@@ -289,7 +283,7 @@ describe('WidgetEngineComponent', () => {
     meta['self.propulsion.port.coolantTemperature'] = { displayScale: { lower: 273.15, upper: 273.15 + 100, type: 'linear' } };
     await create([...portFull, update('self.propulsion.port.coolantTemperature', 273.15 + 82)]);
     const temp = views()[0].readings.find(r => r.kind === 'temp')!;
-    expect([temp.label, temp.valueText, temp.state, temp.max]).toEqual(['Coolant', '82', undefined, 100]);
+    expect([temp.label, temp.valueText, temp.state, temp.scale?.max]).toEqual(['Coolant', '82', undefined, 100]);
   });
 
   it('shows the fuel rate per hour in the Flow unit family', async () => {
@@ -308,8 +302,8 @@ describe('WidgetEngineComponent', () => {
     await create(portFull);
     const [v] = views();
     expect(v.rpmMaxK).toBe(3.5);
-    expect(v.rpmTicks[v.rpmTicks.length - 1]).toBe(3.5);
-    expect(v.rpmHighlights.map(h => [h.from, h.to])).toEqual([[3, 3.5]]);
+    expect(v.rpmDial.majorTicks[v.rpmDial.majorTicks.length - 1]).toBe(3.5);
+    expect(v.rpmDial.highlights.map(h => [h.from, h.to])).toEqual([[3, 3.5]]);
   });
 
   it('clamps a tachometer maximum below 1000 rpm to 1000, and uses 4000 when missing', async () => {
@@ -341,8 +335,8 @@ describe('WidgetEngineComponent', () => {
     await create([...portFull, update('self.propulsion.starboard.revolutions', 35), update('self.propulsion.starboard.oilPressure', 390000)]);
     const [port, stbd] = views();
     const oil = (v: EngineView) => v.readings.find(r => r.kind === 'oil')!;
-    expect([oil(port).min, oil(port).max]).toEqual([0, 10]);
-    expect([oil(stbd).min, oil(stbd).max]).toEqual([0, 6]);
+    expect([oil(port).scale?.min, oil(port).scale?.max]).toEqual([0, 10]);
+    expect([oil(stbd).scale?.min, oil(stbd).scale?.max]).toEqual([0, 6]);
     expect(port.rpmMaxK).toBe(6);
     expect(stbd.rpmMaxK).toBe(4);
   });
@@ -356,14 +350,55 @@ describe('WidgetEngineComponent', () => {
     await new Promise(r => setTimeout(r, 600));
     const fuel = views()[0].readings.find(r => r.kind === 'fuel')!;
     expect(fuel.valueText).toBe('5.0');
-    expect(fuel.max).toBe(40);
+    expect(fuel.scale?.max).toBe(40);
   });
 
-  it('spaces dial ticks on round steps, with five minor steps between them', () => {
-    expect(minorTicks([0, 1, 2])).toEqual([0.2, 0.4, 0.6, 0.8, 1.2, 1.4, 1.6, 1.8]);
-    expect(niceTicks(0, 6)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(niceTicks(40, 120)).toEqual([40, 60, 80, 100, 120]);
-    expect(niceTicks(0, 100)).toEqual([0, 20, 40, 60, 80, 100]);
+  it('ends a small dial exactly at its Signal K display range, with the shared tick rule', async () => {
+    meta['self.propulsion.port.oilPressure'] = { displayScale: { lower: 0, upper: 700000, type: 'linear' } };
+    await create(portFull);
+    const scale = views()[0].readings.find(r => r.kind === 'oil')!.scale!;
+    expect([scale.min, scale.max]).toEqual([0, 7]);
+    expect(scale.majorTicks).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(scale.minorTicks).toEqual([0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5]);
+  });
+
+  it('keeps the static dial parts between batches while their inputs do not change', async () => {
+    meta['self.propulsion.port.revolutions'] = { zones: [{ lower: 3000 / 60, upper: 3500 / 60, state: 'alarm' }] };
+    await create(portFull);
+    const before = views()[0];
+    live.next(update('self.propulsion.port.revolutions', 2200 / 60));
+    live.next(update('self.propulsion.port.oilPressure', 390000));
+    await new Promise(r => setTimeout(r, 600));
+    const after = views()[0];
+    expect(after.rpmText).toBe((2200).toLocaleString());
+    expect(after.rpmDial).toBe(before.rpmDial);
+    const oil = (v: EngineView) => v.readings.find(r => r.kind === 'oil')!;
+    expect(oil(after).valueText).toBe('3.9');
+    expect(oil(after).scale).toBe(oil(before).scale);
+    // New metadata rebuilds them.
+    setMeta('self.propulsion.port.revolutions', { zones: [{ lower: 2500 / 60, upper: 4000 / 60, state: 'warn' }] });
+    expect(views()[0].rpmDial).not.toBe(before.rpmDial);
+  });
+
+  it('builds only what the layout shows', async () => {
+    options.engineLayout = 'columns';
+    meta['self.propulsion.port.revolutions'] = { zones: [{ lower: 3000 / 60, upper: 4000 / 60, state: 'alarm' }] };
+    await create(portFull);
+    const [v] = views();
+    expect(v.rpmDial.majorTicks).toEqual([]);
+    expect(v.rpmBands.length).toBe(1);
+    expect(v.readings.every(r => r.scale === null)).toBe(true);
+    expect(v.hoursText).toBe('');
+  });
+
+  it('keeps the alarm list when a notification update changes no engine alarm', async () => {
+    const alarms = [alarm('notifications.propulsion.port.checkEngine', 'warn')];
+    await create(portFull, alarms);
+    const before = views();
+    notifications.next([...alarms, alarm('notifications.navigation.anchor', 'alarm')]);
+    expect(views()).toBe(before);
+    notifications.next([alarm('notifications.propulsion.port.checkEngine', 'alarm')]);
+    expect(views()[0].lamps[0].color).toBe(theme.zoneAlarm);
   });
 
   it('parses propulsion paths and ignores unrelated ones', () => {

@@ -12,7 +12,7 @@ import { type ElectricalBand, positiveOrNull, titleCase } from './electrical-for
  * zone setting change.
  */
 export class ElectricalMeta {
-  private readonly bandCache = new Map<string, { zones: ISkZone[]; max: number; theme: ITheme; bands: ElectricalBand[] }>();
+  private readonly bandCache = new Map<string, { zones: ISkZone[]; unit: string; max: number; theme: ITheme; bands: ElectricalBand[] }>();
 
   constructor(private readonly data: DataService, private readonly units: UnitsService) {}
 
@@ -21,25 +21,45 @@ export class ElectricalMeta {
     return path ? positiveOrNull(this.data.getPathMeta(path)?.displayScale?.upper) : null;
   }
 
-  /** A device's name: the display name set in Signal K on `path`, then the name it publishes, then its id. */
-  public deviceName(path: string | null | undefined, name: string | null | undefined, id: string): string {
-    const displayName = path ? this.data.getPathMeta(path)?.displayName?.trim() : '';
-    return displayName || name || titleCase(id);
+  /**
+   * The display range set in Signal K on a path (`displayScale` lower / upper, SI), converted to
+   * `unit` (a KIP unit key: 'bar', 'celsius', 'rpm', 'V'...); the lower end defaults to 0. Null when
+   * no upper end is set, a value does not convert, or the range is empty.
+   */
+  public scaleRange(path: string | null | undefined, unit: string): { min: number; max: number } | null {
+    const scale = path ? this.data.getPathMeta(path)?.displayScale : null;
+    if (!scale || scale.upper == null) return null;
+    const max = this.units.convertToUnit(unit, scale.upper);
+    const min = scale.lower == null ? 0 : this.units.convertToUnit(unit, scale.lower);
+    return max != null && min != null && max > min ? { min, max } : null;
   }
 
-  /** The zones set in Signal K on a current path (in A), as bands on a bar from 0 to `max`. */
-  public zoneBands(path: string | null | undefined, max: number, theme: ITheme | null, ignoreZones: boolean): ElectricalBand[] {
+  /** The display name set in Signal K on a path, trimmed; empty when none is set. */
+  public displayName(path: string | null | undefined): string {
+    return (path ? this.data.getPathMeta(path)?.displayName?.trim() : '') || '';
+  }
+
+  /** A device's name: the display name set in Signal K on `path`, then the name it publishes, then its id. */
+  public deviceName(path: string | null | undefined, name: string | null | undefined, id: string): string {
+    return this.displayName(path) || name || titleCase(id);
+  }
+
+  /**
+   * The zones set in Signal K on a path, as bands on a bar from 0 to `max`, with `max` and the
+   * zones in `unit` (a KIP unit key; 'A' for the current paths of the electrical widgets).
+   */
+  public zoneBands(path: string | null | undefined, max: number, theme: ITheme | null, ignoreZones: boolean, unit = 'A'): ElectricalBand[] {
     if (!path || !theme || ignoreZones) return [];
     const zones = this.data.getPathMeta(path)?.zones;
     if (!Array.isArray(zones) || !zones.length) return [];
     const cached = this.bandCache.get(path);
-    if (cached && cached.zones === zones && cached.max === max && cached.theme === theme) return cached.bands;
+    if (cached && cached.zones === zones && cached.unit === unit && cached.max === max && cached.theme === theme) return cached.bands;
 
     const pct = (v: number) => Math.min(100, Math.max(0, v / max * 100));
-    const bands = getHighlights(zones, theme, 'A', this.units, 0, max)
+    const bands = getHighlights(zones, theme, unit, this.units, 0, max)
       .map(h => ({ left: pct(h.from), width: pct(h.to) - pct(h.from), color: h.color }))
       .filter(b => b.width > 0);
-    this.bandCache.set(path, { zones, max, theme, bands });
+    this.bandCache.set(path, { zones, unit, max, theme, bands });
     return bands;
   }
 }

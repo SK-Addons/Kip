@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { Subject } from 'rxjs';
 import { WidgetTanksComponent } from './widget-tanks.component';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
@@ -13,6 +13,7 @@ describe('WidgetTanksComponent', () => {
   let fixture: ComponentFixture<WidgetTanksComponent>;
   let component: WidgetTanksComponent;
   let live: Subject<IPathUpdateWithPath>;
+  let metaEvents: Subject<string>;
 
   const options = {
     ignoreZones: false,
@@ -20,21 +21,14 @@ describe('WidgetTanksComponent', () => {
     tank: { trackedDevices: [] as { id: string; source: string; key: string }[] }
   };
   const meta: Record<string, unknown> = {};
-  const metaSubjects = new Map<string, BehaviorSubject<unknown>>();
   const data = {
     subscribePathTreeWithInitial: vi.fn(),
-    getPathMeta: vi.fn((path: string) => meta[path] ?? null),
-    subscribePath: vi.fn(),
-    unsubscribePath: vi.fn(),
-    getPathMetaObservable: vi.fn((path: string) => {
-      if (!metaSubjects.has(path)) metaSubjects.set(path, new BehaviorSubject<unknown>(meta[path] ?? null));
-      return metaSubjects.get(path)!.asObservable();
-    })
+    getPathMeta: vi.fn((path: string) => meta[path] ?? null)
   };
-  /** Signal K metadata arriving after the values. */
+  /** Signal K metadata arriving after the values: DataService emits the path on the tree's meta$. */
   const setMeta = (path: string, value: unknown) => {
     meta[path] = value;
-    metaSubjects.get(path)?.next(value);
+    metaEvents.next(path);
   };
   const units = {
     convertToUnit: (unit: string, v: number) => unit === 'liter' ? v * 1000 : unit === 'gallon' ? v * 264.172 : v,
@@ -67,7 +61,8 @@ describe('WidgetTanksComponent', () => {
 
   const create = async (initial: IPathUpdateWithPath[]) => {
     live = new Subject<IPathUpdateWithPath>();
-    data.subscribePathTreeWithInitial.mockReturnValue({ initial, live$: live.asObservable() });
+    metaEvents = new Subject<string>();
+    data.subscribePathTreeWithInitial.mockReturnValue({ initial, live$: live.asObservable(), meta$: metaEvents.asObservable() });
     await TestBed.configureTestingModule({
       imports: [WidgetTanksComponent],
       providers: [
@@ -90,7 +85,6 @@ describe('WidgetTanksComponent', () => {
     options.ignoreZones = false;
     options.tank.trackedDevices = [];
     for (const k of Object.keys(meta)) delete meta[k];
-    metaSubjects.clear();
   });
 
   it('discovers tanks and orders them fuel, water, grey, black', async () => {

@@ -4,22 +4,6 @@
 // the space they get; text scales with the tile via container query units. Sizes are capped
 // but have no floor, so the widget keeps shrinking with the tile.
 
-:host {
-  display: block;
-  height: 100%;
-  width: 100%;
-  position: relative;
-  overflow: hidden;
-  container-type: size;
-}
-
-// Title canvas over the whole tile, as in other KIP widgets; content sits under its band.
-widget-title {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
 .engine {
   font-size: min(4.2cqw, 6cqh, 32px);
 }
@@ -29,6 +13,7 @@ widget-title {
   align-items: center;
   min-width: 0;
 
+  // Engine names at the panel's text size, not the shared sheet's larger .name (1.1em).
   .name {
     font-size: 1em;
   }
@@ -236,30 +221,10 @@ svg-dial-gauge {
   white-space: nowrap;
 }
 
-// Fixed thickness: in the columns layout spare height goes below the readings, not into the bar.
+// Revs bar: the shared bar (zone bands under the fill) at a fixed thickness, so in the columns
+// layout spare height goes below the readings, not into the bar.
 .rpm-bar {
-  flex: none;
   height: 0.5em;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--elec-track);
-  position: relative;
-
-  // Signal K zones on the revs (e.g. the red line) as bands on the track, under the fill.
-  b {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    opacity: 0.55;
-  }
-
-  i {
-    position: relative;
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    transition: width 600ms ease-out;
-  }
 }
 
 .reading-rows {
@@ -337,22 +302,4 @@ svg-dial-gauge {
       stroke: none;
     }
   }
-}
-
-// ---- Empty state ---------------------------------------------------------------
-
-.engine-empty {
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-
-.engine-empty-title {
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.engine-empty-text {
-  font-size: 14px;
-  color: var(--kip-contrast-dim-color);
 }
