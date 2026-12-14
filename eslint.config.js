@@ -32,6 +32,10 @@ module.exports = tseslint.config(
         },
       ],
       '@typescript-eslint/no-explicit-any': 'error', // Forbid usage of 'any'
+      // New in eslint:recommended with ESLint 10. Temporarily disabled to avoid
+      // conflicts with the modern-ui branch: re-enable and fix after it is merged.
+      "no-useless-assignment": "off",
+      "no-unassigned-vars": "off",
     },
   },
   {
