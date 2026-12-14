@@ -1,430 +1,220 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetAcComponent } from './widget-ac.component';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
-import { States } from '../../core/interfaces/signalk-interfaces';
+import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import type { ITheme } from '../../core/services/app-service';
-import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
-
-const themeMock = {
-  contrast: '#fff',
-  dim: '#ccc',
-  dimmer: '#999',
-  color: '#fff',
-  zoneNominal: '#00ff00',
-  zoneWarn: '#ffaa00',
-  zoneAlarm: '#ff0000',
-  zoneAlert: '#ff00ff'
-} as unknown as ITheme;
-
-const makeUpdate = (
-  path: string,
-  value: unknown,
-  state = States.Normal
-): IPathUpdateWithPath => ({
-  path,
-  update: {
-    data: { value, timestamp: new Date('2026-01-01T00:00:00.000Z') },
-    state
-  }
-});
+import type { AcView } from './widget-ac.types';
 
 describe('WidgetAcComponent', () => {
   let fixture: ComponentFixture<WidgetAcComponent>;
   let component: WidgetAcComponent;
-  let liveSubject: Subject<IPathUpdateWithPath>;
+  let live: Subject<IPathUpdateWithPath>;
 
-  const dataServiceMock = { subscribePathTreeWithInitial: vi.fn() };
-  const runtimeMock = { options: vi.fn() };
-  const unitsMock = {
-    convertToUnit: (_unit: string, value: unknown) => value,
-    getDefaults: () => ({ Temperature: 'celsius' })
+  const options = {
+    color: 'blue',
+    ignoreZones: false,
+    acLayout: 'rows' as string,
+    ac: { trackedDevices: [] as { id: string; source: string; key: string }[], optionsById: {} }
   };
+  const meta: Record<string, unknown> = {};
+  const data = { subscribePathTreeWithInitial: vi.fn(), getPathMeta: vi.fn((path: string) => meta[path] ?? null) };
+  const units = { convertToUnit: (_unit: string, v: number) => v };
+  const theme = {
+    contrast: '#fff', contrastDim: '#aaa', contrastDimmer: '#555',
+    blue: '#4c9bff', blueDim: '#6fa2e4', blueDimmer: '#253e5f',
+    orange: '#ff8a3d', orangeDim: '#da986f', orangeDimmer: '#573929',
+    zoneNominal: '#4c9bff', zoneAlert: '#f2c230', zoneWarn: '#ff8a3d', zoneAlarm: '#f0524d', zoneEmergency: '#ff2d2d'
+  } as unknown as ITheme;
 
-  const setup = async (
-    initialUpdates: IPathUpdateWithPath[] = [],
-    options: Record<string, unknown> = {}
-  ) => {
-    liveSubject = new Subject<IPathUpdateWithPath>();
-    runtimeMock.options.mockReturnValue(options);
-    dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
-      initial: initialUpdates,
-      live$: liveSubject.asObservable()
-    });
+  const update = (path: string, value: unknown, state: TState = States.Normal): IPathUpdateWithPath => ({
+    path,
+    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state }
+  });
+  const SHORE = 'self.electrical.ac.shore';
+  const GEN = 'self.electrical.ac.generator';
+  const boat = [
+    update(`${SHORE}.phase.A.lineNeutralVoltage`, 229),
+    update(`${SHORE}.phase.A.current`, 14.1, States.Warn),
+    update(`${SHORE}.phase.A.frequency`, 50),
+    update(`${SHORE}.phase.A.realPower`, 3240),
+    update(`${GEN}.phase.A.lineNeutralVoltage`, 231),
+    update(`${GEN}.phase.A.current`, 8.2),
+    update(`${GEN}.phase.B.lineNeutralVoltage`, 229),
+    update(`${GEN}.phase.B.current`, 7.6),
+    update(`${GEN}.phase.C.lineNeutralVoltage`, 230),
+    update(`${GEN}.phase.C.current`, 9.0),
+    update(`${GEN}.phase.A.frequency`, 50.1),
+    update(`${GEN}.total.realPower`, 5620),
+  ];
 
+  const create = async (initial: IPathUpdateWithPath[]) => {
+    live = new Subject<IPathUpdateWithPath>();
+    data.subscribePathTreeWithInitial.mockReturnValue({ initial, live$: live.asObservable() });
     await TestBed.configureTestingModule({
       imports: [WidgetAcComponent],
       providers: [
-        { provide: DataService, useValue: dataServiceMock },
-        { provide: WidgetRuntimeDirective, useValue: runtimeMock },
-        { provide: UnitsService, useValue: unitsMock }
+        { provide: DataService, useValue: data },
+        { provide: WidgetRuntimeDirective, useValue: { options: () => options } },
+        { provide: UnitsService, useValue: units },
       ]
     }).compileComponents();
-
     fixture = TestBed.createComponent(WidgetAcComponent);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('id', 'w-ac-1');
+    fixture.componentRef.setInput('id', 'w-ac');
     fixture.componentRef.setInput('type', 'widget-ac');
-    fixture.componentRef.setInput('theme', themeMock);
+    fixture.componentRef.setInput('theme', theme);
     fixture.detectChanges();
   };
+  const views = () => (component as unknown as { views: () => AcView[] }).views();
+  const view = (id: string) => views().find(v => v.id === id)!;
 
-  afterEach(() => {
-    vi.useRealTimers();
+  beforeEach(() => {
     TestBed.resetTestingModule();
+    options.ignoreZones = false;
+    options.acLayout = 'rows';
+    options.ac.trackedDevices = [];
+    for (const k of Object.keys(meta)) delete meta[k];
   });
 
-  it('subscribes to the ac path tree', async () => {
-    await setup();
-    const descriptor = getElectricalWidgetFamilyDescriptor('widget-ac');
-    expect(dataServiceMock.subscribePathTreeWithInitial).toHaveBeenCalledWith(`${descriptor?.selfRootPath}.*`);
-    expect(dataServiceMock.subscribePathTreeWithInitial).toHaveBeenCalledTimes(1);
+  it('discovers AC sources and names them from their id', async () => {
+    await create(boat);
+    expect(data.subscribePathTreeWithInitial).toHaveBeenCalledWith('self.electrical.ac.*');
+    expect(views().map(v => [v.id, v.name])).toEqual([['generator', 'Generator'], ['shore', 'Shore']]);
   });
 
-  it('filters visible buses by trackedDevices', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.ac.bus1.line1.voltage', 120),
-        makeUpdate('self.electrical.ac.bus2.line1.voltage', 121)
-      ],
-      { ac: { trackedDevices: [{ id: 'bus1', source: 'default', key: 'bus1||default' }] } }
-    );
-
-    const visible = (component as unknown as { visibleBusKeys: () => string[] }).visibleBusKeys();
-    expect(visible).toEqual(['bus1||default']);
+  it('shows power, and current against the limit set in Signal K', async () => {
+    meta[`${SHORE}.phase.A.current`] = { displayScale: { lower: 0, upper: 16 } };
+    await create(boat);
+    const shore = view('shore');
+    expect([shore.powerText, shore.powerUnit]).toEqual([(3.24).toLocaleString(undefined, { minimumFractionDigits: 2 }), 'kW']);
+    expect(shore.currentText).toBe((14.1).toLocaleString(undefined, { minimumFractionDigits: 1 }));
+    expect(shore.limitText).toBe('16 A');
+    expect(shore.fraction).toBeCloseTo(14.1 / 16);
+    expect(shore.multiPhase).toBe(false);
   });
 
-  it('shows all discovered buses when no trackedDevices are configured', async () => {
-    await setup([
-      makeUpdate('self.electrical.ac.bus1.line1.voltage', 120),
-      makeUpdate('self.electrical.ac.bus2.line1.voltage', 121)
-    ]);
-
-    const visible = (component as unknown as { visibleBuses: () => { id: string }[] }).visibleBuses();
-    expect(visible.map(v => v.id).sort()).toEqual(['bus1', 'bus2']);
+  it('bands the current bar with its zones and colours the readings in the zone colour', async () => {
+    meta[`${SHORE}.phase.A.current`] = {
+      displayScale: { lower: 0, upper: 16 },
+      zones: [{ lower: 13, upper: 15, state: 'warn' }, { lower: 15, upper: 16, state: 'alarm' }]
+    };
+    await create(boat);
+    const shore = view('shore');
+    expect(shore.stateText).toBe('');
+    expect(shore.inZone).toBe(true);
+    expect(shore.valueColor).toBe(theme.zoneWarn);
+    expect(shore.barColor).toBe(theme.zoneWarn);
+    expect(shore.bands.map(b => [Math.round(b.left * 10) / 10, Math.round(b.width * 10) / 10])).toEqual([[81.3, 12.5], [93.8, 6.3]]);
   });
 
-  it('falls back to showing all buses when trackedDevices is cleared after being set', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.ac.bus1.line1.voltage', 120),
-        makeUpdate('self.electrical.ac.bus2.line1.voltage', 121)
-      ],
-      { ac: { trackedDevices: [{ id: 'bus1', source: 'default', key: 'bus1||default' }] } }
-    );
-
-    let visible = (component as unknown as { visibleBuses: () => { id: string }[] }).visibleBuses();
-    expect(visible.map(v => v.id)).toEqual(['bus1']);
-
-    runtimeMock.options.mockReturnValue({ ac: { trackedDevices: [] } });
-    (component as unknown as { applyConfig: (cfg: unknown) => void }).applyConfig(
-      { ac: { trackedDevices: [] } }
-    );
-
-    visible = (component as unknown as { visibleBuses: () => { id: string }[] }).visibleBuses();
-    expect(visible.map(v => v.id).sort()).toEqual(['bus1', 'bus2']);
+  it('shows L1-L3 for a three-phase source, with total power', async () => {
+    await create(boat);
+    const gen = view('generator');
+    expect(gen.multiPhase).toBe(true);
+    expect(gen.lines.map(l => l.label)).toEqual(['L1', 'L2', 'L3']);
+    expect(gen.lines.map(l => l.voltageText)).toEqual(['231', '229', '230']);
+    expect([gen.powerText, gen.powerUnit]).toEqual([(5.62).toLocaleString(undefined, { minimumFractionDigits: 2 }), 'kW']);
+    expect(gen.frequencyText).toBe((50.1).toLocaleString(undefined, { minimumFractionDigits: 1 }));
   });
 
-  it('materializes separate cards for same id across different sources', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.ac.bus1.line1.voltage', 120),
-        makeUpdate('self.electrical.ac.bus1.line1.current', 10)
-      ],
-      {
-        ac: {
-          trackedDevices: [
-            { id: 'bus1', source: 'sourceA', key: 'bus1||sourceA' },
-            { id: 'bus1', source: 'sourceB', key: 'bus1||sourceB' }
-          ]
-        }
-      }
-    );
-
-    const visible = (component as unknown as { visibleBuses: () => { id: string; source?: string | null; deviceKey?: string }[] }).visibleBuses();
-    expect(visible).toHaveLength(2);
-    expect(visible.find(v => v.deviceKey === 'bus1||sourceA')).toBeDefined();
-    expect(visible.find(v => v.deviceKey === 'bus1||sourceB')).toBeDefined();
-
-    const models = (component as unknown as { displayModels: () => Record<string, { busText: string }> }).displayModels();
-    expect(models['bus1||sourceA']?.busText).toBe('sourceA');
-    expect(models['bus1||sourceB']?.busText).toBe('sourceB');
+  it('without a range, scales the bar to the highest current seen, rounded up to 5 A', async () => {
+    await create(boat);
+    const shore = view('shore');
+    expect(shore.limitText).toBe('');
+    // 14.1 A * 1.1 = 15.5, rounded up to 20 A
+    expect(shore.fraction).toBeCloseTo(14.1 / 20);
   });
 
-  it('uses configured trackedDevices even when they are missing from discovered ids', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.ac.bus1.line1.voltage', 120)
-      ],
-      { ac: { trackedDevices: [{ id: '0', source: 'default', key: '0||default' }] } }
-    );
-
-    const visible = (component as unknown as { visibleBusKeys: () => string[] }).visibleBusKeys();
-    expect(visible).toEqual(['0||default']);
+  it('marks a source with no supply as off', async () => {
+    await create([update(`${SHORE}.phase.A.lineNeutralVoltage`, 0), update(`${SHORE}.phase.A.current`, 0)]);
+    const shore = view('shore');
+    expect(shore.off).toBe(true);
+    expect(shore.stateText).toBe('Off');
+    expect(shore.fraction).toBe(0);
   });
 
-  it('ignores reserved aggregate ids in trackedDevices', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.ac.outletA.phase.A.current', 3.4)
-      ],
-      {
-        ac: {
-          trackedDevices: [
-            { id: 'totalCurrent', source: 'default', key: 'totalCurrent||default' },
-            { id: 'totalPower', source: 'default', key: 'totalPower||default' },
-            { id: 'outletA', source: 'default', key: 'outletA||default' }
-          ]
-        }
-      }
-    );
-
-    const visible = (component as unknown as { visibleBusKeys: () => string[] }).visibleBusKeys();
-    expect(visible).toEqual(['outletA||default']);
+  it('shows the device mode when nothing is in a zone', async () => {
+    await create([...boat, update('self.electrical.ac.inverter.voltage', 229), update('self.electrical.ac.inverter.current', 3.1),
+      update('self.electrical.ac.inverter.mode', 'inverting')]);
+    const inverter = view('inverter');
+    expect(inverter.stateText).toBe('Inverting');
+    expect(inverter.inZone).toBe(false);
   });
 
-  it('parses line voltage/current/frequency keys', async () => {
-    await setup([
-      makeUpdate('self.electrical.ac.bus1.line1.voltage', 120),
-      makeUpdate('self.electrical.ac.bus1.line1.current', 10),
-      makeUpdate('self.electrical.ac.bus1.line1.frequency', 60)
-    ]);
-
-    const map = (component as unknown as {
-      busesByKey: () => Record<string, { line1Voltage?: number | null; line1Current?: number | null; line1Frequency?: number | null }>;
-    }).busesByKey();
-
-    expect(map.bus1?.line1Voltage).toBe(120);
-    expect(map.bus1?.line1Current).toBe(10);
-    expect(map.bus1?.line1Frequency).toBe(60);
+  it('prefers the Signal K display name, then the published name', async () => {
+    meta[`${SHORE}.phase.A.current`] = { displayName: 'Pontoon 12' };
+    await create([...boat, update(`${GEN}.name`, 'Onan 9 kW')]);
+    expect(view('shore').name).toBe('Pontoon 12');
+    expect(view('generator').name).toBe('Onan 9 kW');
   });
 
-  it('supports flat ac paths for numeric ids', async () => {
-    await setup([
-      makeUpdate('self.electrical.ac.0.voltage', 230),
-      makeUpdate('self.electrical.ac.0.current', 4.2),
-      makeUpdate('self.electrical.ac.1.voltage', 231),
-      makeUpdate('self.electrical.ac.1.frequency', 50)
-    ]);
-
-    const map = (component as unknown as {
-      busesByKey: () => Record<string, { line1Voltage?: number | null; line1Current?: number | null; line1Frequency?: number | null }>;
-    }).busesByKey();
-
-    expect(map['0']?.line1Voltage).toBe(230);
-    expect(map['0']?.line1Current).toBe(4.2);
-    expect(map['1']?.line1Voltage).toBe(231);
-    expect(map['1']?.line1Frequency).toBe(50);
-
-    const visibleIds = (component as unknown as { visibleBusKeys: () => string[] }).visibleBusKeys();
-    expect(visibleIds).toEqual(['0', '1']);
+  it('ignores zones when asked', async () => {
+    options.ignoreZones = true;
+    await create(boat);
+    expect(view('shore').inZone).toBe(false);
+    expect(view('shore').valueColor).toBe(theme.blue);
+    expect(view('shore').barColor).toBe(theme.blue);
   });
 
-  it('ignores non-self electrical ac prefix', async () => {
-    await setup([
-      makeUpdate('electrical.ac.0.voltage', 230),
-      makeUpdate('electrical.ac.1.current', 4.5)
-    ]);
-
-    const map = (component as unknown as {
-      busesByKey: () => Record<string, { line1Voltage?: number | null; line1Current?: number | null }>;
-    }).busesByKey();
-
-    expect(map['0']?.line1Voltage).toBeUndefined();
-    expect(map['1']?.line1Current).toBeUndefined();
-
-    const visibleIds = (component as unknown as { visibleBusKeys: () => string[] }).visibleBusKeys();
-    expect(visibleIds).toEqual([]);
+  it('shows only the tracked sources', async () => {
+    options.ac.trackedDevices = [{ id: 'shore', source: 'default', key: 'shore||default' }];
+    await create(boat);
+    expect(views().map(v => v.id)).toEqual(['shore']);
   });
 
-  it('maps phase schema metrics into line metrics', async () => {
-    await setup([
-      makeUpdate('self.electrical.ac.outletA.phase.A.lineNeutralVoltage', 229.8),
-      makeUpdate('self.electrical.ac.outletA.phase.A.current', 3.2),
-      makeUpdate('self.electrical.ac.outletA.phase.A.frequency', 50.1),
-      makeUpdate('self.electrical.ac.outletA.phase.B.current', 1.5),
-      makeUpdate('self.electrical.ac.outletA.phase.C.current', 2.5)
-    ]);
-
-    const map = (component as unknown as {
-      busesByKey: () => Record<string, { line1Voltage?: number | null; line1Current?: number | null; line1Frequency?: number | null; line2Current?: number | null; line3Current?: number | null }>;
-    }).busesByKey();
-
-    expect(map.outletA?.line1Voltage).toBe(229.8);
-    expect(map.outletA?.line1Current).toBe(3.2);
-    expect(map.outletA?.line1Frequency).toBe(50.1);
-    expect(map.outletA?.line2Current).toBe(1.5);
-    expect(map.outletA?.line3Current).toBe(2.5);
+  it('shows a source that publishes only power and frequency, or only a total power', async () => {
+    await create([update('self.electrical.ac.pv.phase.A.realPower', 640), update('self.electrical.ac.pv.phase.A.frequency', 50),
+      update('self.electrical.ac.grid.total.realPower', 1200)]);
+    expect(views().map(v => v.id)).toEqual(['grid', 'pv']);
+    expect([view('pv').powerText, view('pv').powerUnit]).toEqual(['640', 'W']);
+    expect(view('pv').currentText).toBe('--');
+    expect([view('grid').powerText, view('grid').powerUnit]).toEqual([(1.2).toLocaleString(undefined, { minimumFractionDigits: 2 }), 'kW']);
   });
 
-  it('does not materialize a bus for unsupported AC child paths', async () => {
-    await setup([
-      makeUpdate('self.electrical.ac.outletA.phase.neutral.current', 3.2),
-      makeUpdate('self.electrical.ac.outletA.metadata.vendorName', 'Victron')
-    ]);
-
-    const visibleBuses = (component as unknown as {
-      visibleBuses: () => { id: string; line1Current?: number | null }[];
-    }).visibleBuses();
-
-    expect(visibleBuses).toHaveLength(0);
+  it('maps phases numbered 0/1/2 to L1-L3, whatever order they arrive in', async () => {
+    const id = 'self.electrical.ac.gen';
+    await create([update(`${id}.phase.1.lineNeutralVoltage`, 229), update(`${id}.phase.2.lineNeutralVoltage`, 230),
+      update(`${id}.phase.0.lineNeutralVoltage`, 231)]);
+    expect(view('gen').lines.map(l => [l.label, l.voltageText])).toEqual([['L1', '231'], ['L2', '229'], ['L3', '230']]);
   });
 
-  it('discovers a bus from per-plug total paths even without phase metrics', async () => {
-    await setup([
-      makeUpdate('self.electrical.ac.outletA.total.realPower', 720)
-    ]);
-
-    const visibleIds = (component as unknown as { visibleBusKeys: () => string[] }).visibleBusKeys();
-    expect(visibleIds).toEqual(['outletA']);
-
-    const visibleBuses = (component as unknown as {
-      visibleBuses: () => { id: string; power?: number | null }[];
-    }).visibleBuses();
-
-    expect(visibleBuses).toHaveLength(1);
-    expect(visibleBuses[0]?.id).toBe('outletA');
-    expect(visibleBuses[0]?.power).toBe(720);
+  it('keeps phases numbered 1/2/3 on L1-L3, and 2/3 alone on L2/L3', async () => {
+    const id = 'self.electrical.ac.gen';
+    await create([update(`${id}.phase.3.lineNeutralVoltage`, 230), update(`${id}.phase.2.lineNeutralVoltage`, 229)]);
+    expect(view('gen').lines.map(l => [l.label, l.voltageText])).toEqual([['L2', '229'], ['L3', '230']]);
   });
 
-  it('tracks per-plug totals and ignores global totals paths', async () => {
-    await setup([
-      makeUpdate('self.electrical.ac.outletA.total.realPower', 720),
-      makeUpdate('self.electrical.ac.totalCurrent', 15.3),
-      makeUpdate('self.electrical.ac.totalPower', 2200)
-    ]);
-
-    const map = (component as unknown as { busesByKey: () => Record<string, { power?: number | null }> }).busesByKey();
-    expect(map.outletA?.power).toBe(720);
-
-    const visibleIds = (component as unknown as { visibleBusKeys: () => string[] }).visibleBusKeys();
-    expect(visibleIds).toEqual(['outletA']);
+  it('prefers lineNeutralVoltage over voltage and realPower over power, whatever order they arrive in', async () => {
+    const id = 'self.electrical.ac.shore';
+    await create([update(`${id}.phase.A.lineNeutralVoltage`, 230), update(`${id}.phase.A.voltage`, 400),
+      update(`${id}.phase.A.realPower`, 500), update(`${id}.phase.A.power`, 900)]);
+    expect(view('shore').voltageText).toBe('230');
+    live.next(update(`${id}.phase.A.voltage`, 401));
+    live.next(update(`${id}.phase.A.power`, 901));
+    await new Promise(r => setTimeout(r, 600));
+    expect(view('shore').voltageText).toBe('230');
+    expect(view('shore').powerText).toBe('500');
   });
 
-  it('batches live updates after the first flush', async () => {
-    vi.useFakeTimers();
-    await setup();
-
-    liveSubject.next(makeUpdate('self.electrical.ac.bus1.line1.voltage', 120));
-    const visible = (component as unknown as {
-      visibleBuses: () => { id: string; line1Voltage?: number | null; line1Current?: number | null }[];
-    }).visibleBuses();
-    expect(visible[0]).toMatchObject({ id: 'bus1', line1Voltage: 120 });
-
-    liveSubject.next(makeUpdate('self.electrical.ac.bus1.line1.current', 10));
-    await vi.advanceTimersByTimeAsync(499);
-    const visibleBeforeBatch = (component as unknown as {
-      visibleBuses: () => { line1Current?: number | null }[];
-    }).visibleBuses();
-    expect(visibleBeforeBatch[0]?.line1Current).toBeUndefined();
-
-    await vi.advanceTimersByTimeAsync(1);
-    const visibleAfterBatch = (component as unknown as {
-      visibleBuses: () => { line1Current?: number | null }[];
-    }).visibleBuses();
-    expect(visibleAfterBatch[0]?.line1Current).toBe(10);
+  it('takes the name from a fixed line, not the busiest one', async () => {
+    meta[`${GEN}.phase.A.current`] = { displayName: 'Genset' };
+    meta[`${GEN}.phase.C.current`] = { displayName: 'Other' };
+    await create(boat);
+    expect(view('generator').name).toBe('Genset');
   });
 
-  it('uses compact mode metrics when display mode is compact', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.ac.bus1.line1.voltage', 120),
-        makeUpdate('self.electrical.ac.bus1.line1.current', 10),
-        makeUpdate('self.electrical.ac.bus1.line2.voltage', 121),
-        makeUpdate('self.electrical.ac.bus1.line3.current', 9)
-      ],
-      {
-        ac: {
-          trackedDevices: [{ id: 'bus1', source: 'default', key: 'bus1||default' }],
-          cardMode: {
-            displayMode: 'compact',
-            metrics: ['line1Voltage', 'line2Voltage', 'line3Current']
-          }
-        }
-      }
-    );
-
-    const models = (component as unknown as {
-      displayModels: () => Record<string, { metricsLineOne: string; metricsLineTwo: string }>;
-    }).displayModels();
-
-    const metricText = `${models['bus1||default']?.metricsLineOne ?? ''} ${models['bus1||default']?.metricsLineTwo ?? ''}`;
-    expect(metricText).toContain('L1V');
-    expect(metricText).toContain('L2V');
-    expect(metricText).toContain('L3A');
+  it('counts a mode in an alarm zone in the source colour', async () => {
+    await create([...boat, update(`${SHORE}.mode`, 'fault', States.Alarm)]);
+    expect(view('shore').valueColor).toBe(theme.zoneAlarm);
   });
 
-  it('uses the same metric rows in full mode and card mode for the same configured metrics', async () => {
-    const updates = [
-      makeUpdate('self.electrical.ac.bus1.line1.voltage', 120),
-      makeUpdate('self.electrical.ac.bus1.line1.current', 10),
-      makeUpdate('self.electrical.ac.bus1.line2.voltage', 121),
-      makeUpdate('self.electrical.ac.bus1.line3.current', 9)
-    ];
-    const metrics = ['line1Voltage', 'line2Voltage', 'line3Current'];
-
-    await setup(
-      updates,
-      {
-        ac: {
-          trackedDevices: [{ id: 'bus1', source: 'default', key: 'bus1||default' }],
-          cardMode: {
-            displayMode: 'full',
-            metrics
-          }
-        }
-      }
-    );
-
-    const fullModeModels = (component as unknown as {
-      displayModels: () => Record<string, { metricsLineOne: string; metricsLineTwo: string }>;
-    }).displayModels();
-
-    const fullModeLines = [
-      fullModeModels['bus1||default']?.metricsLineOne,
-      fullModeModels['bus1||default']?.metricsLineTwo
-    ];
-
-    runtimeMock.options.mockReturnValue({
-      ac: {
-        trackedDevices: [{ id: 'bus1', source: 'default', key: 'bus1||default' }],
-        cardMode: {
-          displayMode: 'compact',
-          metrics
-        }
-      }
-    });
-    (component as unknown as { applyConfig: (cfg: unknown) => void }).applyConfig(
-      {
-        ac: {
-          trackedDevices: [{ id: 'bus1', source: 'default', key: 'bus1||default' }],
-          cardMode: {
-            displayMode: 'compact',
-            metrics
-          }
-        }
-      }
-    );
-
-    const cardModeModels = (component as unknown as {
-      displayModels: () => Record<string, { metricsLineOne: string; metricsLineTwo: string }>;
-    }).displayModels();
-
-    expect([
-      cardModeModels['bus1||default']?.metricsLineOne,
-      cardModeModels['bus1||default']?.metricsLineTwo
-    ]).toEqual(fullModeLines);
-  });
-
-  it('does not process paths with wrong family prefix', async () => {
-    await setup([
-      makeUpdate('self.electrical.chargers.c1.voltage', 28)
-    ]);
-
-    const map = (component as unknown as { busesByKey: () => Record<string, unknown> }).busesByKey();
-    expect(map.c1).toBeUndefined();
+  it('maps phase names and parses paths', () => {
+    expect(['A', 'b', 'L3', '1'].map(WidgetAcComponent.lineOf)).toEqual(['line1', 'line2', 'line3', 'line1']);
+    expect(WidgetAcComponent.parsePath('self.electrical.ac.shore.phase.A.current')).toEqual({ id: 'shore', key: 'phase.A.current' });
+    expect(WidgetAcComponent.parsePath('self.electrical.ac.shore')).toBeNull();
   });
 });

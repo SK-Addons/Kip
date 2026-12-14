@@ -1,305 +1,403 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetInverterComponent } from './widget-inverter.component';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { UnitsService } from '../../core/services/units.service';
-import { States } from '../../core/interfaces/signalk-interfaces';
+import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import type { ITheme } from '../../core/services/app-service';
-import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
-
-const themeMock = {
-  contrast: '#fff',
-  dim: '#ccc',
-  dimmer: '#999',
-  color: '#fff',
-  zoneNominal: '#00ff00',
-  zoneWarn: '#ffaa00',
-  zoneAlarm: '#ff0000',
-  zoneAlert: '#ff00ff'
-} as unknown as ITheme;
-
-const makeUpdate = (
-  path: string,
-  value: unknown,
-  state = States.Normal
-): IPathUpdateWithPath => ({
-  path,
-  update: {
-    data: { value, timestamp: new Date('2026-01-01T00:00:00.000Z') },
-    state
-  }
-});
+import type { InverterView } from './widget-inverter.types';
 
 describe('WidgetInverterComponent', () => {
   let fixture: ComponentFixture<WidgetInverterComponent>;
   let component: WidgetInverterComponent;
-  let liveSubject: Subject<IPathUpdateWithPath>;
+  let live: Subject<IPathUpdateWithPath>;
 
-  const dataServiceMock = { subscribePathTreeWithInitial: vi.fn() };
-  const runtimeMock = { options: vi.fn() };
-  const unitsMock = {
-    convertToUnit: (_unit: string, value: unknown) => value,
-    getDefaults: () => ({ Temperature: 'celsius' })
+  const options = {
+    color: 'blue',
+    ignoreZones: false,
+    inverterLayout: 'flow' as string,
+    inverterRatedPowerW: null as number | null,
+    inverterShowAcPv: false,
+    inverterPvRatedPowerW: null as number | null,
+    paths: { acPvPower: { path: '' } } as Record<string, { path: string }>,
+    inverter: { trackedDevices: [] as { id: string; source: string; key: string }[], optionsById: {} }
   };
+  const meta: Record<string, unknown> = {};
+  const data = { subscribePathTreeWithInitial: vi.fn(), getPathMeta: vi.fn((path: string) => meta[path] ?? null) };
+  const units = {
+    convertToUnit: (unit: string, v: number) => unit === 'celsius' ? v - 273.15 : v,
+    getDefaults: () => ({ Temperature: 'celsius' }),
+    getSymbol: (unit: string) => unit === 'celsius' ? '°C' : unit
+  };
+  const theme = {
+    contrast: '#fff', contrastDim: '#aaa', contrastDimmer: '#555',
+    blue: '#4c9bff', blueDim: '#6fa2e4', blueDimmer: '#253e5f', green: '#3cc46b',
+    zoneNominal: '#4c9bff', zoneAlert: '#f2c230', zoneWarn: '#ff8a3d', zoneAlarm: '#f0524d', zoneEmergency: '#ff2d2d'
+  } as unknown as ITheme;
 
-  const setup = async (
-    initialUpdates: IPathUpdateWithPath[] = [],
-    options: Record<string, unknown> = {}
-  ) => {
-    liveSubject = new Subject<IPathUpdateWithPath>();
-    runtimeMock.options.mockReturnValue(options);
-    dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
-      initial: initialUpdates,
-      live$: liveSubject.asObservable()
-    });
+  const update = (path: string, value: unknown, state: TState = States.Normal): IPathUpdateWithPath => ({
+    path,
+    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state }
+  });
+  const MULTI = 'self.electrical.inverters.multi';
+  const boat = [
+    update(`${MULTI}.name`, 'MultiPlus'),
+    update(`${MULTI}.inverterMode`, 'inverting'),
+    update(`${MULTI}.dc.voltage`, 12.8),
+    update(`${MULTI}.dc.current`, -58),
+    update(`${MULTI}.acout.voltage`, 230),
+    update(`${MULTI}.acout.current`, 3.1),
+    update(`${MULTI}.acout.frequency`, 50),
+    update(`${MULTI}.acout.power`, 710),
+    update(`${MULTI}.temperature`, 311.15),
+  ];
 
+  let pvInitial: IPathUpdateWithPath[] = [];
+  let streamCallback: ((u: { data: { value: unknown } }) => void) | null = null;
+  const streams = { observe: (_name: string, cb: (u: { data: { value: unknown } }) => void) => { streamCallback = cb; } };
+  const create = async (initial: IPathUpdateWithPath[]) => {
+    live = new Subject<IPathUpdateWithPath>();
+    data.subscribePathTreeWithInitial.mockImplementation((pattern: string) => ({
+      initial: pattern.includes('chargers') ? [] : pattern.includes('pvinverter') ? pvInitial : initial, live$: live.asObservable() }));
     await TestBed.configureTestingModule({
       imports: [WidgetInverterComponent],
       providers: [
-        { provide: DataService, useValue: dataServiceMock },
-        { provide: WidgetRuntimeDirective, useValue: runtimeMock },
-        { provide: UnitsService, useValue: unitsMock }
+        { provide: DataService, useValue: data },
+        { provide: WidgetRuntimeDirective, useValue: { options: () => options } },
+        { provide: WidgetStreamsDirective, useValue: streams },
+        { provide: UnitsService, useValue: units },
       ]
     }).compileComponents();
-
     fixture = TestBed.createComponent(WidgetInverterComponent);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('id', 'w-inverter-1');
+    fixture.componentRef.setInput('id', 'w-inv');
     fixture.componentRef.setInput('type', 'widget-inverter');
-    fixture.componentRef.setInput('theme', themeMock);
+    fixture.componentRef.setInput('theme', theme);
     fixture.detectChanges();
   };
+  const views = () => (component as unknown as { views: () => InverterView[] }).views();
+  const view = (id = 'multi') => views().find(v => v.id === id)!;
+  const n = (v: number, d: number) => v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
 
-  afterEach(() => {
-    vi.useRealTimers();
+  beforeEach(() => {
     TestBed.resetTestingModule();
+    options.ignoreZones = false;
+    options.inverter.trackedDevices = [];
+    options.inverterRatedPowerW = null;
+    options.inverterPvRatedPowerW = null;
+    options.inverterShowAcPv = false;
+    options.paths = { acPvPower: { path: '' } };
+    streamCallback = null;
+    pvInitial = [];
+    for (const k of Object.keys(meta)) delete meta[k];
   });
 
-  it('subscribes to the inverter path tree', async () => {
-    await setup();
-    const descriptor = getElectricalWidgetFamilyDescriptor('widget-inverter');
-    expect(dataServiceMock.subscribePathTreeWithInitial).toHaveBeenNthCalledWith(1, `${descriptor?.selfRootPath}.*`);
-    expect(dataServiceMock.subscribePathTreeWithInitial).toHaveBeenCalledTimes(1);
+  it('discovers inverters and uses the published name', async () => {
+    await create(boat);
+    expect(data.subscribePathTreeWithInitial).toHaveBeenCalledWith('self.electrical.inverters.*');
+    expect(views().map(v => [v.id, v.name])).toEqual([['multi', 'MultiPlus']]);
   });
 
-  it('filters visible inverters by trackedDevices', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.inverters.i1.dc.voltage', 48),
-        makeUpdate('self.electrical.inverters.i2.dc.voltage', 50)
-      ],
-      { inverter: { trackedDevices: [{ id: 'i1', source: 'default', key: 'i1||default' }] } }
-    );
-
-    const visible = (component as unknown as { visibleInverterKeys: () => string[] }).visibleInverterKeys();
-    expect(visible).toEqual(['i1||default']);
+  it('shows battery in, AC power out, and the mode', async () => {
+    await create(boat);
+    const v = view();
+    expect([v.powerText, v.powerUnit]).toEqual(['710', 'W']);
+    expect(v.dcMain).toBe(`${n(12.8, 1)} V`);
+    expect(v.dcParts.join(' · ')).toBe(`${n(-58, 1)} A · ${n(742, 0)} W`);
+    expect([v.acMain, v.acSub]).toEqual(['230 V', `${n(50, 1)} Hz`]);
+    expect(v.stateText).toBe('Inverting');
+    expect(v.temperatureText).toBe('38 °C');
   });
 
-  it('shows all discovered inverters when no trackedDevices are configured', async () => {
-    await setup([
-      makeUpdate('self.electrical.inverters.i1.dc.voltage', 48),
-      makeUpdate('self.electrical.inverters.i2.dc.voltage', 50)
-    ]);
-
-    const visible = (component as unknown as { visibleInverters: () => { id: string }[] }).visibleInverters();
-    expect(visible.map(v => v.id).sort()).toEqual(['i1', 'i2']);
+  it('fills the output current against the rating set in Signal K, with its zones', async () => {
+    meta[`${MULTI}.acout.current`] = {
+      displayScale: { lower: 0, upper: 13 },
+      zones: [{ lower: 11, upper: 13, state: 'warn' }]
+    };
+    await create(boat);
+    const v = view();
+    expect(v.loadText).toBe(`${n(3.1, 1)} / 13 A`);
+    expect(v.fraction).toBeCloseTo(3.1 / 13);
+    expect(v.bands).toHaveLength(1);
   });
 
-  it('falls back to showing all inverters when trackedDevices is cleared after being set', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.inverters.i1.dc.voltage', 48),
-        makeUpdate('self.electrical.inverters.i2.dc.voltage', 50)
-      ],
-      { inverter: { trackedDevices: [{ id: 'i1', source: 'default', key: 'i1||default' }] } }
-    );
-
-    // Verify only i1 is visible with tracking active
-    let visible = (component as unknown as { visibleInverters: () => { id: string }[] }).visibleInverters();
-    expect(visible.map(v => v.id)).toEqual(['i1']);
-
-    // Clear tracking — all inverters should now be visible
-    runtimeMock.options.mockReturnValue({ inverter: { trackedDevices: [] } });
-    (component as unknown as { applyConfig: (cfg: unknown) => void }).applyConfig(
-      { inverter: { trackedDevices: [] } }
-    );
-
-    visible = (component as unknown as { visibleInverters: () => { id: string }[] }).visibleInverters();
-    expect(visible.map(v => v.id).sort()).toEqual(['i1', 'i2']);
+  it('without a rating, scales to the highest current seen', async () => {
+    await create(boat);
+    expect(view().loadText).toBe(`${n(3.1, 1)} A`);
+    expect(view().fraction).toBeCloseTo(3.1 / 5);
   });
 
-  it('parses dc.voltage and dc.current path keys', async () => {
-    await setup([
-      makeUpdate('self.electrical.inverters.i1.dc.voltage', 48),
-      makeUpdate('self.electrical.inverters.i1.dc.current', 10)
-    ]);
-
-    const map = (component as unknown as { invertersByKey: () => Record<string, { dcVoltage?: number | null; dcCurrent?: number | null }> }).invertersByKey();
-    expect(map['i1']?.dcVoltage).toBe(48);
-    expect(map['i1']?.dcCurrent).toBe(10);
+  it('colours a reading in a zone with the zone colour, keeping the mode', async () => {
+    await create([...boat, update(`${MULTI}.temperature`, 345, States.Warn)]);
+    let v = view();
+    expect(v.stateText).toBe('Inverting');
+    expect(v.temperatureColor).toBe(theme.zoneWarn);
+    expect(v.valueColor).toBe(theme.blue);
+    TestBed.resetTestingModule();
+    await create([...boat, update(`${MULTI}.acout.current`, 12, States.Alarm)]);
+    v = view();
+    expect(v.valueColor).toBe(theme.zoneAlarm);
+    expect(v.barColor).toBe(theme.zoneAlarm);
   });
 
-  it('parses ac.voltage, ac.current, and ac.frequency path keys', async () => {
-    await setup([
-      makeUpdate('self.electrical.inverters.i1.ac.voltage', 120),
-      makeUpdate('self.electrical.inverters.i1.ac.current', 8),
-      makeUpdate('self.electrical.inverters.i1.ac.frequency', 60)
-    ]);
-
-    const map = (component as unknown as { invertersByKey: () => Record<string, { acVoltage?: number | null; acCurrent?: number | null; acFrequency?: number | null }> }).invertersByKey();
-    expect(map['i1']?.acVoltage).toBe(120);
-    expect(map['i1']?.acCurrent).toBe(8);
-    expect(map['i1']?.acFrequency).toBe(60);
+  it('colours a charging mode green and a fault in the alarm colour', async () => {
+    await create([...boat.filter(u => !u.path.endsWith('inverterMode')), update(`${MULTI}.inverterMode`, 'charging')]);
+    expect(view().stateColor).toBe(theme.green);
+    TestBed.resetTestingModule();
+    await create([...boat.filter(u => !u.path.endsWith('inverterMode')), update(`${MULTI}.inverterMode`, 'fault')]);
+    expect(view().stateColor).toBe(theme.zoneAlarm);
   });
 
-  it('derives dcPower from dcVoltage * dcCurrent', async () => {
-    vi.useFakeTimers();
-    await setup();
-
-    liveSubject.next(makeUpdate('self.electrical.inverters.i1.dc.voltage', 48));
-    liveSubject.next(makeUpdate('self.electrical.inverters.i1.dc.current', 10));
-    await vi.advanceTimersByTimeAsync(500);
-
-    const map = (component as unknown as { invertersByKey: () => Record<string, { dcPower?: number | null }> }).invertersByKey();
-    expect(map['i1']?.dcPower).toBe(480);
+  it('marks an inverter that is off', async () => {
+    await create([...boat.filter(u => !u.path.endsWith('inverterMode')), update(`${MULTI}.inverterMode`, 'off')]);
+    const v = view();
+    expect(v.off).toBe(true);
+    expect(v.powerText).toBe('0');
+    expect(v.fraction).toBe(0);
   });
 
-  it('flushes the first live inverter update immediately, then batches subsequent updates', async () => {
-    vi.useFakeTimers();
-    await setup();
-
-    liveSubject.next(makeUpdate('self.electrical.inverters.i1.dc.voltage', 48));
-
-    let visible = (component as unknown as { visibleInverters: () => { id: string; dcVoltage?: number | null; dcCurrent?: number | null }[] }).visibleInverters();
-    expect(visible.map(item => item.id)).toEqual(['i1']);
-
-    liveSubject.next(makeUpdate('self.electrical.inverters.i1.dc.current', 10));
-
-    await vi.advanceTimersByTimeAsync(499);
-    visible = (component as unknown as { visibleInverters: () => { id: string; dcVoltage?: number | null; dcCurrent?: number | null }[] }).visibleInverters();
-    expect(visible[0]).toMatchObject({ id: 'i1', dcVoltage: 48 });
-    expect(visible[0]?.dcCurrent).toBeUndefined();
-
-    await vi.advanceTimersByTimeAsync(1);
-    visible = (component as unknown as { visibleInverters: () => { id: string; dcVoltage?: number | null; dcCurrent?: number | null; dcPower?: number | null }[] }).visibleInverters();
-    expect(visible[0]).toMatchObject({ id: 'i1', dcVoltage: 48, dcCurrent: 10, dcPower: 480 });
+  it('fills the output bar against the rating set in the widget', async () => {
+    options.inverterRatedPowerW = 3000;
+    await create(boat);
+    expect(view().loadText).toBe(`710 / ${n(3000, 0)} W`);
+    expect(view().fraction).toBeCloseTo(710 / 3000);
   });
 
-  it('renders after live data arrives once svg is initialized', async () => {
-    vi.useFakeTimers();
-    await setup();
+  it('takes the output rating from a display range on acout.power in Signal K', async () => {
+    meta[`${MULTI}.acout.power`] = { displayScale: { lower: 0, upper: 3000 } };
+    await create(boat);
+    expect(view().loadText).toBe(`710 / ${n(3000, 0)} W`);
+  });
 
-    liveSubject.next(makeUpdate('self.electrical.inverters.i1.name', 'Main Inverter'));
-    liveSubject.next(makeUpdate('self.electrical.inverters.i1.dc.voltage', 48));
-    liveSubject.next(makeUpdate('self.electrical.inverters.i1.dc.current', 10));
+  it('prefers each inverter\'s own range in Signal K over the rating set in the widget', async () => {
+    meta[`${MULTI}.acout.power`] = { displayScale: { lower: 0, upper: 3000 } };
+    options.inverterRatedPowerW = 5000;
+    await create([...boat, update('self.electrical.inverters.0.acout.voltage', 230), update('self.electrical.inverters.0.acout.power', 500)]);
+    expect(view().loadText).toBe(`710 / ${n(3000, 0)} W`);
+    // The widget rating stays the fallback for an inverter without a range of its own.
+    expect(view('0').loadText).toBe(`500 / ${n(5000, 0)} W`);
+  });
 
-    await vi.advanceTimersByTimeAsync(500);
-    await vi.runAllTimersAsync();
+  it('shows -- for the load without a power reading, and 0 while off', async () => {
+    options.inverterRatedPowerW = 3000;
+    await create(boat.filter(u => !u.path.endsWith('acout.power') && !u.path.endsWith('acout.current')));
+    expect(view().loadText).toBe(`-- / ${n(3000, 0)} W`);
+    TestBed.resetTestingModule();
+    await create([...boat.filter(u => !u.path.endsWith('inverterMode')), update(`${MULTI}.inverterMode`, 'off')]);
+    expect(view().loadText).toBe(`0 / ${n(3000, 0)} W`);
+    expect(view().fraction).toBe(0);
+  });
+
+  it('shows AC PV once, on the first inverter, and only uses it for that inverter\'s feed-in', async () => {
+    options.inverterShowAcPv = true;
+    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 320)];
+    const second = 'self.electrical.inverters.zz';
+    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -50),
+      update(`${second}.acout.voltage`, 230), update(`${second}.acout.power`, -50)]);
+    expect(views().map(v => v.id)).toEqual(['multi', 'zz']);
+    expect(view().pv!.text).toBe('320 W');
+    expect(view().feedingIn).toBe(true);
+    expect(view('zz').pv).toBeNull();
+    expect(view('zz').feedingIn).toBe(false);
+  });
+
+  it('takes the AC PV rating from a display range on the PV power path in Signal K', async () => {
+    options.inverterShowAcPv = true;
+    meta['self.electrical.pvinverter.100.l1.power'] = { displayScale: { lower: 0, upper: 600 } };
+    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 320)];
+    await create(boat);
+    expect(view().pv).toEqual(expect.objectContaining({ text: '320 / 600 W' }));
+    expect(view().pv!.fraction).toBeCloseTo(320 / 600);
+  });
+
+  it('takes the AC PV rating from the range on the path set in the options', async () => {
+    options.inverterShowAcPv = true;
+    options.paths = { acPvPower: { path: 'self.electrical.ac.pv.phase.A.realPower' } };
+    meta['self.electrical.ac.pv.phase.A.realPower'] = { displayScale: { lower: 0, upper: 800 } };
+    await create(boat);
+    streamCallback!({ data: { value: 400 } });
+    expect(view().pv!.text).toBe('400 / 800 W');
+  });
+
+  it('keeps the sign on readings but never fills a bar below zero', async () => {
+    options.inverterRatedPowerW = 4000;
+    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -350),
+      update(`${MULTI}.acin.voltage`, 230), update(`${MULTI}.acin.current`, -1.5), update(`${MULTI}.acin.currentLimit`, 16)]);
+    const v = view();
+    expect(v.powerText).toBe(n(-350, 0));
+    expect(v.loadText).toBe(`0 / ${n(4000, 0)} W`);
+    expect(v.fraction).toBe(0);
+    expect(v.feedingIn).toBe(true);
+    expect(v.shore!.text).toBe(`${n(-1.5, 1)} / 16 A`);
+    expect(v.shore!.fraction).toBe(0);
+  });
+
+  it('shows AC PV as a bar against its rating, and feeds in only while it produces', async () => {
+    options.inverterShowAcPv = true;
+    options.inverterPvRatedPowerW = 600;
+    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 320)];
+    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -150)]);
+    const v = view();
+    expect(v.pv).toEqual(expect.objectContaining({ producing: true, text: `320 / 600 W` }));
+    expect(v.pv!.fraction).toBeCloseTo(320 / 600);
+    expect(v.feedingIn).toBe(true);
+  });
+
+  it('ignores a small reverse reading while the AC PV is idle', async () => {
+    options.inverterShowAcPv = true;
+    options.inverterPvRatedPowerW = 600;
+    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 0)];
+    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -50)]);
+    expect(view().pv).toEqual(expect.objectContaining({ producing: false, text: '0 / 600 W', fraction: 0 }));
+    expect(view().feedingIn).toBe(false);
+  });
+
+  it('still shows clearly negative output as feeding in when the PV meter reads 0', async () => {
+    options.inverterShowAcPv = true;
+    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 0)];
+    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -150)]);
+    expect(view().feedingIn).toBe(true);
+  });
+
+  it('keeps AC PV hidden unless switched on, even when Signal K has a PV inverter', async () => {
+    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 320)];
+    await create(boat);
+    expect(view().pv).toBeNull();
+  });
+
+  it('finds PV under the plural name and adds up three-phase lines', async () => {
+    options.inverterShowAcPv = true;
+    pvInitial = [update('self.electrical.pvinverters.1.l1.power', 100), update('self.electrical.pvinverters.1.l2.power', 110),
+      update('self.electrical.pvinverters.1.l3.power', 90)];
+    await create(boat);
+    expect(view().pv!.text).toBe('300 W');
+  });
+
+  it('uses the AC PV path set in the options instead of finding one', async () => {
+    options.inverterShowAcPv = true;
+    options.paths = { acPvPower: { path: 'self.electrical.ac.pv.phase.A.realPower' } };
+    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 999)];
+    await create(boat);
+    streamCallback!({ data: { value: 410 } });
+    expect(view().pv!.text).toBe('410 W');
+  });
+
+  it('without PV data, needs clearly negative output to count as feeding in', async () => {
+    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -60)]);
+    expect(view().pv).toBeNull();
+    expect(view().feedingIn).toBe(false);
+  });
+
+  it('does not treat a few watts either side of zero as feeding in', async () => {
+    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -8)]);
+    expect(view().feedingIn).toBe(false);
+  });
+
+  it('shows the shore input as a bar against its current limit', async () => {
+    await create([...boat, update(`${MULTI}.acin.voltage`, 229), update(`${MULTI}.acin.current`, 6.2), update(`${MULTI}.acin.currentLimit`, 16)]);
+    expect(view().shore).toEqual(expect.objectContaining({ connected: true, text: `${n(6.2, 1)} / 16 A` }));
+    expect(view().shore!.fraction).toBeCloseTo(6.2 / 16);
+  });
+
+  it('greys out the shore bar when shore power is not connected', async () => {
+    await create([...boat, update(`${MULTI}.acin.voltage`, 0), update(`${MULTI}.acState.acIn1Available`, 0)]);
+    expect(view().shore).toEqual(expect.objectContaining({ connected: false, text: 'Not connected', fraction: 0 }));
+  });
+
+  it('shows the shore input as not connected while the inverter ignores it', async () => {
+    await create([...boat, update(`${MULTI}.acin.voltage`, 229), update(`${MULTI}.acin.current`, 0), update(`${MULTI}.acState.ignoreAcIn1.state`, 1)]);
+    expect(view().shore).toEqual(expect.objectContaining({ connected: false, text: 'Not connected', fraction: 0 }));
+  });
+
+  it('has no shore bar on an inverter without an input', async () => {
+    await create(boat);
+    expect(view().shore).toBeNull();
+  });
+
+  it('reads the battery from the charger half of an inverter/charger, and shows charging', async () => {
+    const charger = 'self.electrical.chargers.276';
+    data.subscribePathTreeWithInitial.mockImplementation((pattern: string) => ({
+      initial: pattern.includes('chargers') ? [update(`${charger}.voltage`, 13.25), update(`${charger}.current`, 8.1),
+        update(`${charger}.power`, 116), update(`${charger}.capacity.stateOfCharge`, 0.52)]
+        : [update('self.electrical.inverters.276.inverterMode', 'bulk'), update('self.electrical.inverters.276.acout.voltage', 243),
+          update('self.electrical.inverters.276.acout.power', -120)],
+      live$: new Subject<IPathUpdateWithPath>().asObservable()
+    }));
+    await TestBed.configureTestingModule({
+      imports: [WidgetInverterComponent],
+      providers: [
+        { provide: DataService, useValue: data },
+        { provide: WidgetRuntimeDirective, useValue: { options: () => options } },
+        { provide: UnitsService, useValue: units },
+      ]
+    }).compileComponents();
+    fixture = TestBed.createComponent(WidgetInverterComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('id', 'w-inv');
+    fixture.componentRef.setInput('type', 'widget-inverter');
+    fixture.componentRef.setInput('theme', theme);
     fixture.detectChanges();
-
-    const visible = (component as unknown as { visibleInverters: () => { id: string; name?: string | null }[] }).visibleInverters();
-    expect(visible).toHaveLength(1);
-    expect(visible[0]).toMatchObject({ id: 'i1', name: 'Main Inverter' });
+    const v = view('276');
+    expect(v.dcMain).toBe(`${n(13.25, 1)} V`);
+    expect(v.dcParts.join(' · ')).toBe(`52% · ${n(8.1, 1)} A · ${n(107, 0)} W`);
+    expect(v.dcParts).toEqual(['52%', `${n(8.1, 1)} A`, `${n(107, 0)} W`]);
+    expect(v.charging).toBe(true);
+    // Negative output power (AC-coupled PV pushing back) keeps its sign; the AC arrow reverses.
+    expect(v.powerText).toBe(n(-120, 0));
+    expect(v.feedingIn).toBe(true);
+    expect(v.fraction).toBe(0);
+    expect(views().map(x => x.id)).toEqual(['276']);
   });
 
-  it('derives display colors from per-metric states', async () => {
-    await setup([
-      makeUpdate('self.electrical.inverters.i1.dc.voltage', 48, States.Warn),
-      makeUpdate('self.electrical.inverters.i1.dc.current', 10, States.Alarm),
-      makeUpdate('self.electrical.inverters.i1.temperature', 40, States.Normal)
-    ]);
-
-    const models = (component as unknown as {
-      displayModels: () => Record<string, {
-        stateBarColor: string;
-        primaryMetricsTextColor: string;
-        secondaryMetricsTextColor: string;
-      }>;
-    }).displayModels();
-
-    expect(models['i1']?.stateBarColor).toBeTruthy();
-    expect(models['i1']?.primaryMetricsTextColor).toBeTruthy();
-    expect(models['i1']?.secondaryMetricsTextColor).toBeTruthy();
+  it('reads plain ac.* as the output on devices without acout', async () => {
+    await create([update('self.electrical.inverters.0.dc.voltage', 24.6), update('self.electrical.inverters.0.ac.voltage', 120),
+      update('self.electrical.inverters.0.ac.current', 8)]);
+    const v = view('0');
+    expect(v.acMain).toBe('120 V');
+    expect([v.powerText, v.powerUnit]).toEqual([n(960, 0), 'W']);
   });
 
-  it('uses compact mode metrics when display mode is compact', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.inverters.i1.dc.voltage', 48),
-        makeUpdate('self.electrical.inverters.i1.dc.current', 10),
-        makeUpdate('self.electrical.inverters.i1.ac.voltage', 120),
-        makeUpdate('self.electrical.inverters.i1.ac.frequency', 60)
-      ],
-      {
-        inverter: {
-          trackedDevices: [{ id: 'i1', source: 'default', key: 'i1||default' }],
-          cardMode: {
-            displayMode: 'compact',
-            metrics: ['dcVoltage', 'acVoltage']
-          }
-        }
-      }
-    );
-
-    const models = (component as unknown as { displayModels: () => Record<string, { metricsLineOne: string; metricsLineTwo: string }> }).displayModels();
-    expect(models['i1||default']?.metricsLineOne).toContain('DC V ');
-    expect(models['i1||default']?.metricsLineOne).toContain('AC V ');
+  it('prefers acout.* over ac.* whatever order they arrive in', async () => {
+    const id = 'self.electrical.inverters.0';
+    await create([update(`${id}.acout.voltage`, 230), update(`${id}.ac.voltage`, 120), update(`${id}.ac.current`, 8)]);
+    expect(view('0').acMain).toBe('230 V');
+    live.next(update(`${id}.ac.voltage`, 118));
+    live.next(update(`${id}.acout.current`, 2));
+    await new Promise(r => setTimeout(r, 600));
+    expect(view('0').acMain).toBe('230 V');
+    expect([view('0').powerText, view('0').powerUnit]).toEqual(['460', 'W']);
   });
 
-  it('does not create a snapshot for unrecognized path keys', async () => {
-    await setup([
-      makeUpdate('self.electrical.inverters.i9.customMetric', 12)
-    ]);
-
-    const map = (component as unknown as { invertersByKey: () => Record<string, unknown> }).invertersByKey();
-    expect(map['i9']).toBeUndefined();
+  it('prefers acin.1.currentLimit over acin.currentLimit', async () => {
+    await create([...boat, update(`${MULTI}.acin.voltage`, 229), update(`${MULTI}.acin.current`, 6.2),
+      update(`${MULTI}.acin.1.currentLimit`, 30), update(`${MULTI}.acin.currentLimit`, 16)]);
+    expect(view().shore!.text).toBe(`${n(6.2, 1)} / 30 A`);
   });
 
-  it('materializes separate cards for same id across different sources', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.inverters.i1.dc.voltage', 48),
-        makeUpdate('self.electrical.inverters.i1.dc.current', 10)
-      ],
-      {
-        inverter: {
-          trackedDevices: [
-            { id: 'i1', source: 'sourceA', key: 'i1||sourceA' },
-            { id: 'i1', source: 'sourceB', key: 'i1||sourceB' }
-          ]
-        }
-      }
-    );
-
-    const visible = (component as unknown as { visibleInverters: () => { id: string; source?: string | null; deviceKey?: string }[] }).visibleInverters();
-    expect(visible).toHaveLength(2);
-    expect(visible.find(v => v.deviceKey === 'i1||sourceA')).toBeDefined();
-    expect(visible.find(v => v.deviceKey === 'i1||sourceB')).toBeDefined();
-
-    const models = (component as unknown as { displayModels: () => Record<string, { busText: string }> }).displayModels();
-    expect(models['i1||sourceA']?.busText).toBe('sourceA');
-    expect(models['i1||sourceB']?.busText).toBe('sourceB');
+  it('prefers inverterMode over mode', async () => {
+    await create([...boat, update(`${MULTI}.mode`, 'charging')]);
+    expect(view().stateText).toBe('Inverting');
   });
 
-  it('does not create a snapshot from root-node paths (no key segment after id)', async () => {
-    await setup([
-      makeUpdate('self.electrical.inverters.i7', { name: 'Main Inverter' })
-    ]);
-
-    const visible = (component as unknown as { visibleInverters: () => { id: string }[] }).visibleInverters();
-    expect(visible.length).toBe(0);
+  it('ignores chargers that are not inverters', async () => {
+    await create(boat);
+    const before = views();
+    live.next(update('self.electrical.chargers.solo.voltage', 13.1));
+    await new Promise(r => setTimeout(r, 600));
+    expect(views()).toBe(before);
   });
 
+  it('shows only the tracked inverters', async () => {
+    options.inverter.trackedDevices = [{ id: '0', source: 'default', key: '0||default' }];
+    await create([...boat, update('self.electrical.inverters.0.dc.voltage', 24.6)]);
+    expect(views().map(v => v.id)).toEqual(['0']);
+  });
 
-
-  it('does not process paths with wrong family prefix', async () => {
-    await setup([
-      makeUpdate('self.electrical.chargers.c1.dc.voltage', 48)
-    ]);
-
-    const map = (component as unknown as { invertersByKey: () => Record<string, unknown> }).invertersByKey();
-    expect(map['c1']).toBeUndefined();
+  it('parses inverter paths', () => {
+    expect(WidgetInverterComponent.parsePath('self.electrical.inverters.multi.acout.current')).toEqual({ id: 'multi', key: 'acout.current' });
+    expect(WidgetInverterComponent.parsePath('self.electrical.inverters.multi')).toBeNull();
   });
 });

@@ -40,7 +40,8 @@ export class ElectricalFamilySetupComponent implements OnInit, OnDestroy {
   private readonly data = inject(DataService);
   private readonly destroyRef = inject(DestroyRef);
 
-  private static readonly SOURCE_AWARE_FAMILIES = new Set(['charger', 'inverter', 'alternator', 'ac']);
+  // AC and Inverter track devices by id only (one entry per device, whatever its source).
+  private static readonly SOURCE_AWARE_FAMILIES = new Set(['charger', 'alternator']);
 
   protected familyFormGroup!: UntypedFormGroup;
   protected trackedDevicesControl!: UntypedFormControl;
@@ -298,22 +299,19 @@ export class ElectricalFamilySetupComponent implements OnInit, OnDestroy {
 
     const devices = new Map<string, ElectricalTrackedDevice>();
     value.forEach(item => {
-      if (typeof item === 'string') {
-        const id = item.trim();
-        if (!id) {
-          return;
-        }
-        const key = `${id}||default`;
-        devices.set(key, { id, source: 'default', key });
+      if (typeof item !== 'string' && (!item || typeof item !== 'object')) {
         return;
       }
 
-      if (!item || typeof item !== 'object') {
+      const candidate = typeof item === 'string' ? null : item as { id?: unknown; source?: unknown; key?: unknown };
+      const rawId = candidate ? candidate.id : item;
+      const id = typeof rawId === 'string' ? rawId.trim() : '';
+      // Plain id strings, and every entry of a family tracked by id only, keep one default entry per
+      // id, so older picks with a source still match.
+      if (!candidate || !this.isSourceAwareFamily()) {
+        if (id) devices.set(`${id}||default`, { id, source: 'default', key: `${id}||default` });
         return;
       }
-
-      const candidate = item as { id?: unknown; source?: unknown; key?: unknown };
-      const id = typeof candidate.id === 'string' ? candidate.id.trim() : '';
       const source = typeof candidate.source === 'string' ? candidate.source.trim() : 'default';
       if (!id || !source) {
         return;

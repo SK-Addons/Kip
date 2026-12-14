@@ -1,8 +1,110 @@
-<widget-title [text]="displayLabel()" [color]="labelColor()" />
-<svg #acSvg class="ac-svg" aria-hidden="false"></svg>
-@if (!hasBuses()) {
-  <div class="ac-empty">
-    <div class="ac-empty-title">No AC buses detected</div>
-    <div class="ac-empty-sub">Check Signal K AC paths or select buses in widget settings.</div>
+<widget-title text="AC Power" [color]="labelColor()" />
+@if (hasSources()) {
+  <div class="elec" [style.--items]="views().length">
+    @switch (layout()) {
+
+      <!-- Cards: an arc of current (or the busiest phase) against its limit -->
+      @case ('cards') {
+        <div class="elec-cards">
+          @for (v of views(); track v.id) {
+            <div class="ecard center" [class.off]="v.off">
+              <span class="name">{{ v.name }}</span>
+              <div class="arc">
+                <svg viewBox="0 0 100 92" aria-hidden="true">
+                  <path class="arc-track" pathLength="100" [attr.d]="arcPath" />
+                  @for (b of v.bands; track $index) {
+                    <path class="arc-band" pathLength="100" [attr.d]="arcPath" [attr.stroke]="b.color"
+                      [attr.stroke-dasharray]="'0 ' + b.left + ' ' + b.width + ' 100'" />
+                  }
+                  <path class="arc-value" pathLength="100" [attr.d]="arcPath" [attr.stroke]="v.barColor"
+                    [attr.stroke-dasharray]="(v.fraction * 100) + ' 100'" />
+                </svg>
+                <div class="arc-text">
+                  @if (v.multiPhase) {
+                    <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="unit" [style.color]="v.unitColor">{{ v.powerUnit }}</span></span>
+                    <span class="muted">{{ v.lines.length }} phase</span>
+                  } @else {
+                    <span class="big" [style.color]="v.valueColor">{{ v.currentText }}<span class="unit" [style.color]="v.unitColor">A</span></span>
+                    @if (v.limitText) { <span class="muted">of {{ v.limitText }}</span> }
+                  }
+                </div>
+              </div>
+              @if (v.stateText) { <span class="chip">{{ v.stateText }}</span> }
+              <span class="details">
+                @if (!v.multiPhase) { {{ v.powerText }} {{ v.powerUnit }} · }{{ v.voltageText }} V · {{ v.frequencyText }} Hz
+              </span>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Compact strip: one line per source -->
+      @case ('compact') {
+        <div class="ac-strip" role="list">
+          @for (v of views(); track v.id) {
+            <div class="strip-row" role="listitem" [class.off]="v.off">
+              <span class="name">{{ v.name }}</span>
+              <span class="strip-power" [style.color]="v.valueColor">{{ v.powerText }}<span class="unit" [style.color]="v.unitColor">{{ v.powerUnit }}</span></span>
+              <ng-container *ngTemplateOutlet="bar; context: { $implicit: v.fraction, color: v.barColor, bands: v.bands }" />
+              <span class="side">
+                @if (v.off) { Off }
+                @else if (v.multiPhase) { {{ v.frequencyText }} Hz }
+                @else { <b>{{ v.currentText }}</b>{{ v.limitText ? ' / ' + v.limitText : ' A' }} }
+              </span>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Rows: power, current against the limit, then volts and Hz; L1-L3 for three phases -->
+      @default {
+        <div class="elec-rows ac-rows" [style.grid-template-rows]="rowsTemplate()" [style.--em-total]="emTotal()">
+          @for (v of views(); track v.id) {
+            <div class="erow" [class.off]="v.off">
+              <div class="erow-head">
+                <span class="name">{{ v.name }}</span>
+                @if (v.stateText) { <span class="chip">{{ v.stateText }}</span> }
+              </div>
+              <div class="erow-main">
+                <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="unit" [style.color]="v.unitColor">{{ v.powerUnit }}</span></span>
+                <span class="side">
+                  @if (v.multiPhase) {
+                    <span class="side-strong">{{ v.frequencyText }}</span> Hz
+                  } @else {
+                    <span class="side-strong" [style.color]="v.inZone ? v.valueColor : null">{{ v.currentText }}</span>{{ v.limitText ? ' / ' + v.limitText : ' A' }}
+                  }
+                </span>
+              </div>
+              @if (v.multiPhase) {
+                <div class="phases">
+                  @for (l of v.lines; track l.label) {
+                    <span class="phase-label">{{ l.label }}</span>
+                    <ng-container *ngTemplateOutlet="bar; context: { $implicit: l.fraction, color: l.barColor, bands: l.bands }" />
+                    <span class="phase-value">{{ l.voltageText }} V</span>
+                    <span class="phase-value">{{ l.currentText }} A</span>
+                  }
+                </div>
+              } @else {
+                <ng-container *ngTemplateOutlet="bar; context: { $implicit: v.fraction, color: v.barColor, bands: v.bands }" />
+                <span class="details">{{ v.voltageText }} V · {{ v.frequencyText }} Hz</span>
+              }
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+} @else {
+  <div class="elec elec-empty">
+    <div class="elec-empty-title">No AC sources detected</div>
+    <div class="elec-empty-sub">Shore power, generator and inverter output appear here when Signal K publishes electrical.ac data, or choose sources in the widget settings.</div>
   </div>
 }
+
+<!-- Current bar: zone bands on the track, the fill on top -->
+<ng-template #bar let-fraction let-color="color" let-bands="bands">
+  <div class="bar">
+    @for (b of bands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }
+    <i [style.width.%]="fraction * 100" [style.background]="color"></i>
+  </div>
+</ng-template>

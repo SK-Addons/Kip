@@ -413,10 +413,10 @@ export class WidgetService {
       requiredPlugins: [],
       selector: 'widget-alternator',
       componentClassName: 'WidgetAlternatorComponent'
-    },
+    } */
     {
       name: 'Inverter',
-      description: 'Monitor inverter input and output with AC voltage, current, power, and temperature metrics. Track real-time inverter state and mode. Manage multiple linked inverter units with grouped device configuration.',
+      description: 'Inverters and inverter/chargers: battery DC in, AC power out, output current against the inverter rating, shore input with its current limit, temperature and mode. Units are found automatically; ratings and alerts come from Signal K.',
       icon: 'inverter',
       minWidth: 2,
       minHeight: 2,
@@ -429,7 +429,7 @@ export class WidgetService {
     },
     {
       name: 'AC Monitor',
-      description: 'Monitor AC bus and line-level loads with real-time voltage, current, frequency, and power metrics.',
+      description: 'Shore power, generator and inverter output: power, current against your breaker or inverter limit, volts and frequency, per phase for three-phase sources. Sources are found automatically; limits and alerts come from Signal K.',
       icon: 'acMonitor',
       minWidth: 2,
       minHeight: 2,
@@ -439,7 +439,7 @@ export class WidgetService {
       requiredPlugins: [],
       selector: 'widget-ac',
       componentClassName: 'WidgetAcComponent'
-    }, */
+    },
     {
       name: 'Windsteer',
       description: 'A wind steering display that combines wind, wind sectors, heading, course over ground and next waypoint information.',
