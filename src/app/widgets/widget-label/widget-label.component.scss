@@ -1,5 +1,6 @@
 // A static text, centred and as large as the tile allows, on an optional background colour.
-// With Word wrap, it wraps between words inside the text area; otherwise it stays on one line.
+// With Word wrap, it wraps between words; otherwise it stays on one line.
+// Text size and lines: widget-fit-text, shared with the single-reading widgets.
 :host {
   display: block;
   width: 100%;
@@ -14,22 +15,7 @@
 }
 
 // Text area: twice the standard padding from each edge, as KIP's canvas label.
-.area {
+widget-fit-text {
   position: absolute;
   inset: calc(2 * var(--kip-widget-card-padding));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.text {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-weight: bold;
-  line-height: 1.15;
-  text-align: center;
-  // Lines are built by the component; the browser never wraps them.
-  white-space: nowrap;
 }

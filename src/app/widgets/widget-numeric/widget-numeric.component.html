@@ -2,10 +2,10 @@
   <minichart [theme]="theme()" />
 }
 <widget-title [text]="displayName()" [color]="labelColor()" />
-<span class="value" [style.color]="valueColor()" [style.--w]="valueWidth()">{{ valueText() }}</span>
+<widget-fit-text [candidates]="[[valueText()]]" [color]="valueColor()" />
 @if (unit()) {
-  <span class="unit" [style.color]="unitColor()" [style.--w]="unitWidth()">{{ unit() }}</span>
+  <span class="unit" [style.color]="unitColor()">{{ unit() }}</span>
 }
 @if (minMaxText()) {
-  <span class="minmax" [style.color]="unitColor()" [style.--w]="minMaxWidth()">{{ minMaxText() }}</span>
+  <span class="minmax" [style.color]="unitColor()">{{ minMaxText() }}</span>
 }

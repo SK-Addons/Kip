@@ -6,15 +6,15 @@ import { WidgetStreamsDirective } from '../../core/directives/widget-streams.dir
 import { IPathUpdate } from '../../core/services/data.service';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
-import { fitSize, textWidthEm } from '../../core/utils/widget-text.util';
-import { KipResizeObserverDirective } from '../../core/directives/kip-resize-observer.directive';
+import { wrapCandidates } from '../../core/utils/widget-text.util';
+import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/widget-fit-text.component';
 
 
 @Component({
   selector: 'widget-text',
   templateUrl: './widget-text.component.html',
   styleUrls: ['./widget-text.component.scss'],
-  imports: [WidgetTitleComponent, KipResizeObserverDirective]
+  imports: [WidgetTitleComponent, WidgetFitTextComponent]
 })
 export class WidgetTextComponent {
   public id = input.required<string>();
@@ -45,8 +45,6 @@ export class WidgetTextComponent {
     return paths?.stringPath;
   });
 
-  /** Size of the text area under the title, in px. */
-  protected readonly areaSize = signal({ width: 0, height: 0 });
   private readonly dataValue = signal<string | null>(null);
   private streamRegistered = false;
 
@@ -57,27 +55,10 @@ export class WidgetTextComponent {
   protected readonly valueColor = computed(() => this.palette().color);
 
   /**
-   * Line count and font size: the largest text that fits the area, on one line, or wrapped
-   * onto two or three lines when that makes it larger (long texts). Each line holds about
-   * an equal share of the text.
+   * Line arrangements for widget-fit-text: the text on one line, or spread over two or three
+   * (long texts) when that makes it larger.
    */
-  protected readonly layout = computed(() => {
-    const { width, height } = this.areaSize();
-    const text = this.valueText();
-    const em = textWidthEm(text, 'bold');
-    if (!width || !height || !em) return { lines: 1, size: 0 };
-    const words = text.trim().split(/\s+/);
-    // Lines only break between words: the longest word must fit on a line.
-    const longestEm = Math.max(...words.map(w => textWidthEm(w, 'bold')));
-    let best = { lines: 1, size: 0 };
-    for (let lines = 1; lines <= Math.min(3, words.length); lines++) {
-      // Wrapped lines are uneven: allow 15% more width than an equal share.
-      const lineEm = Math.max(longestEm, em / lines * (lines > 1 ? 1.15 : 1));
-      const size = fitSize(lines, lineEm, width, height);
-      if (size > best.size * 1.05) best = { lines, size };
-    }
-    return { lines: best.lines, size: Math.floor(best.size) };
-  });
+  protected readonly candidates = computed(() => wrapCandidates(this.valueText(), 3));
 
   constructor() {
     effect(() => {

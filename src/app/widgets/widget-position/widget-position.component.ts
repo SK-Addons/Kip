@@ -5,13 +5,13 @@ import { WidgetStreamsDirective } from '../../core/directives/widget-streams.dir
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
-import { readingWidthEm } from '../../core/utils/widget-text.util';
+import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/widget-fit-text.component';
 
 @Component({
   selector: 'widget-position',
   templateUrl: './widget-position.component.html',
   styleUrls: ['./widget-position.component.scss'],
-  imports: [WidgetTitleComponent]
+  imports: [WidgetTitleComponent, WidgetFitTextComponent]
 })
 export class WidgetPositionComponent {
   // Functional Host2 inputs provided by dashboard container
@@ -67,9 +67,8 @@ export class WidgetPositionComponent {
   private readonly palette = computed(() => getColors(this.normalizedConfig().color ?? 'contrast', this.theme()));
   protected readonly labelColor = computed(() => this.palette().dim);
   protected readonly valueColor = computed(() => this.palette().color);
-  /** Widest line in em (digits measured as 8, so the size doesn't jump), for the fit-to-width size. */
-  protected readonly valueEm = computed(() => Math.max(1,
-    ...[this.latPos() || '--', this.longPos() || '--'].map(text => readingWidthEm(text, 'bold'))));
+  /** Line arrangement for widget-fit-text: latitude over longitude. */
+  protected readonly candidates = computed(() => [[this.latPos() || '--', this.longPos() || '--']]);
 
   constructor() {
     // Observe longitude path
