@@ -114,30 +114,20 @@ export class WidgetGaugeNgRadialComponent {
     return formatFixed(v, cfg.numInt ?? 1, cfg.numDecimal ?? 0);
   });
 
-  /** Zone colour for the current state (like KIP's canvas gauge), or the given colour. */
-  private zoneColorFor(base: string): string {
-    return resolveZoneAwareColor(this.pathDataState(), base, this.theme(), !!this.normalizedConfig().ignoreZones);
-  }
-
   /** Shades of the widget colour; null until the theme is known. */
   private palette = computed(() => {
     const theme = this.theme();
     return theme ? getColors(this.normalizedConfig().color ?? 'contrast', theme) : null;
   });
 
-  /** Bar and needle: the widget colour, dimmed for capacity rings. */
-  protected barColor = computed(() => {
+  /** Bar, needle and value: the zone colour for the current state, or the widget colour. */
+  protected readingColor = computed(() => {
     const palette = this.palette();
-    return palette ? this.zoneColorFor(this.isCapacity() ? palette.dim : palette.color) : '';
+    return palette ? resolveZoneAwareColor(this.pathDataState(), palette.color, this.theme(), !!this.normalizedConfig().ignoreZones) : '';
   });
 
   /** Ring around the dial face: dim shade of the widget colour. */
   protected scaleColor = computed(() => this.palette()?.dim ?? '');
-
-  protected valueColor = computed(() => {
-    const palette = this.palette();
-    return palette ? this.zoneColorFor(palette.color) : '';
-  });
 
   protected animationMs = computed(() => gaugeTweenMs(this.gaugePathConfig()?.sampleTime));
 
