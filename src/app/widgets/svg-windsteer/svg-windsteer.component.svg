@@ -1,5 +1,5 @@
-<!-- Viewbox margin (~1.4% each side) keeps the dial off the tile edges, like the gauge dials -->
-<svg viewBox="-14 -14 1028 1028">
+<!-- Viewbox cropped to the bezel (r 499); the styles keep the space to the tile edges -->
+<svg viewBox="1 1 998 998">
   <defs
      id="defs1">
     <linearGradient id="ws-bezel" x1="0" y1="0" x2="0" y2="1">

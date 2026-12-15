@@ -10,13 +10,15 @@
 }
 
 // The dial starts below the band that holds the heading (sized by the component), so it never
-// covers it.
+// covers it. The standard tile padding is left on the dial's other sides.
 svg {
   position: absolute;
   top: var(--heading-band, 0);
-  left: 0;
-  width: 100%;
-  height: calc(100% - var(--heading-band, 0px));
+  left: var(--kip-widget-card-padding);
+  width: calc(100% - 2 * var(--kip-widget-card-padding));
+  height: calc(100% - var(--heading-band, 0px) - var(--kip-widget-card-padding));
+  // Markers may reach slightly past the bezel.
+  overflow: visible;
 }
 
 // Thin outer ring at the end of the ticks, the same colour as on Wind Steer.
