@@ -5,6 +5,7 @@ paths:
   - "src/app/core/services/history-*.ts"
   - "src/app/core/services/kip-series-api-client.service*.ts"
   - "src/app/core/services/widget-dataset-orchestrator.service*.ts"
+  - "src/app/core/components/dashboard/**"
   - "src/app/core/components/widget-history-chart-dialog/**"
   - "src/app/core/contracts/electrical-history-chart.contract.ts"
 ---
@@ -15,10 +16,11 @@ Implementation detail: skills `kip-dataset-orchestration` and `kip-history-serie
 
 Datasets
 - Only `WidgetDatasetOrchestratorService` creates, edits or removes datasets. Widgets and dashboard flows call its helpers.
-- Cleanup is by owner widget UUID (`uuid` and `uuid-*`, see `removeOwnedDatasets`). No selector-specific cleanup branches.
+- Cleanup is by owner widget UUID (`uuid` and `uuid-*`), and ownership includes widgets nested in groups. No selector- or label-specific cleanup branches, including at startup.
 
 Series reconciliation
 - Pipeline: `DashboardService` → `DashboardHistorySeriesSyncService` → `KipSeriesApiClientService` → `/plugins/kip/series/reconcile`. Reconcile payloads are built only in the sync and API client services.
+- Reconcile is declarative: each call sends the full desired set of series from all dashboards (group children included), and the plugin deletes what is missing. A partial set deletes series.
 - Keep the plugin endpoint contract (`kip-series-contract.ts`) stable.
 
 History mapping

@@ -3,7 +3,7 @@
 KIP is a marine instrument panel (MFD) for Signal K: an Angular 22 web app plus a Signal K server plugin. Widgets show Signal K paths on user dashboards.
 
 - App: `src/app/` (core services, components, directives in `core/`; widgets in `widgets/`; widget setup UIs in `widget-config/`).
-- Plugin: `kip-plugin/src/` (TypeScript, built to `plugin/`), serves the history series API under `/plugins/kip/`.
+- Plugin: `kip-plugin/src/` (TypeScript, built to the generated `plugin/` folder). Under `/plugins/kip/` it serves display remote control, history series and history reads; it also publishes AIS target status.
 - Stack: Angular 22 (standalone, signals, zoneless change detection), Angular Material, gridstack, Chart.js, d3, Vitest.
 - Base path is `/@mxtommy/kip/` in dev and build output. Keep it working.
 
@@ -20,21 +20,21 @@ CI runs lint, app tests, plugin tests and the production build. Run the ones tha
 
 ## Architecture anchors
 
-- Live data: `SignalKConnectionService` → `SignalKDeltaService` → `DataService` → widgets.
+- Live data: `SignalKConnectionService` → `SignalKDeltaService` → `DataService` → widgets. `DataService` hands out RxJS Observables: bridge them with `toSignal()`, or subscribe with `takeUntilDestroyed()`. No hand-written unsubscribe bookkeeping.
 - History series: `DashboardService` → `DashboardHistorySeriesSyncService` → `KipSeriesApiClientService` → plugin `/plugins/kip/series/reconcile`.
-- Datasets: `WidgetDatasetOrchestratorService` is the only write-owner (create/edit/remove). Cleanup is by owner widget UUID (`uuid` and `uuid-*`), never by selector.
+- Datasets: `WidgetDatasetOrchestratorService` is the only write-owner (create/edit/remove). Cleanup is by owner widget UUID (`uuid` and `uuid-*`, group children included), never by selector or label.
 - History values → chart datapoints: only in `HistoryToChartMapperService` (`DatasetStreamService` delegates to it).
 - Widgets use the Host2 contract (`WidgetHost2Component`, `WidgetRuntimeDirective`, `WidgetStreamsDirective`). `WidgetHost2Component` and `GroupWidgetComponent` extend gridstack's `BaseWidget`; that is expected. Do not bring back the old KIP base-widget inheritance in widgets.
 - Plugin config goes through `PluginConfigClientService`. Do not add plugin install/uninstall behaviour unless asked.
 - Keep Signal K and plugin API contracts stable unless the change is deliberate and coordinated on both sides.
 
-Background and rationale: `docs/architecture.md`.
+How the parts fit together and why: `docs/architecture.md`.
 
 ## Types: `interfaces/` vs `contracts/`
 
 Both folders stay; do not merge them.
-- `src/app/core/interfaces/`: app and widget typing. Widget config shapes live in `widgets-interface.ts`.
-- `src/app/core/contracts/`: stable cross-boundary contracts. `kip-series-contract.ts` is shared with the plugin.
+- `src/app/core/interfaces/`: widget config shapes (`widgets-interface.ts`) and app-internal types.
+- `src/app/core/contracts/`: stable contracts shared between app modules or with the plugin. The series contract's source is in the plugin; the app re-exports it.
 
 ## Code rules
 
@@ -51,8 +51,9 @@ Angular (v22)
 - Native control flow (`@if`, `@for`, `@switch`); `[class.x]` / `[style.x]` bindings, not `ngClass` / `ngStyle`.
 - Import only the directives and pipes a component uses, not `CommonModule`.
 - New singleton services: `@Service()`; existing `@Injectable({ providedIn: 'root' })` is fine.
-- Forms: existing forms are Reactive; Signal Forms are allowed for a new form.
+- Forms: most are Reactive, some are template-driven (`ngModel`). Keep a form's existing style; a new form is Reactive or Signal Forms.
 - Lazy-load routed pages with `loadComponent`.
+- Components use external template and style files (`templateUrl`, `styleUrl`).
 
 Some older files still break these rules (`standalone: true`, `@Input`, `ngClass`, `CommonModule`, `any`). Do not copy them; fix them only when the task covers that file.
 
@@ -68,9 +69,24 @@ Docs: JSDoc (purpose, params, return, example) on non-trivial public APIs. Lifec
 
 Changes: keep the diff to the task, keep backward compatibility (saved user configs too), and say so clearly when a change is breaking.
 
+## Documentation
+
+The repo holds only documentation that is true now and in use. Decision history lives on GitHub.
+
+- Docs describe the current state: how the code works, how to use it, and the reasons a rule still holds. No "before / after", "we used to", dated notes, migration diaries or plans.
+- Change the docs in the same change as the code they describe. When a feature goes, its docs go too; when a plan is done, delete it.
+- Decisions, alternatives, plans and their history go in GitHub issues, pull request descriptions and commit messages. Link to them if a doc needs the background.
+- `CHANGELOG.md` is the exception: it is the release history for users, updated with each release.
+- One topic, one place. Link to the owning doc instead of copying it. Where docs live:
+  - `README.md`: what KIP is, install, contributor setup.
+  - `src/assets/help-docs/`: in-app user help (listed in `menu.json`).
+  - `docs/`: contributor and architecture docs.
+  - `kip-plugin/README.md`: the plugin.
+  - `CLAUDE.md`, `.claude/rules/`, `.claude/skills/`: rules and guides for AI assistants and contributors.
+
 ## Area rules and skills
 
-Path-scoped rules in `.claude/rules/` load with the files they cover (widgets, widget config, electrical widgets, history and datasets, plugin and contracts).
+Path-scoped rules in `.claude/rules/` load with the files they cover (widgets, widget config, device widgets, history and datasets, plugin and contracts).
 
 Skills in `.claude/skills/`:
 - `kip-host2-widget`: change a widget's runtime or stream wiring.

@@ -9,6 +9,7 @@ paths:
   - "src/app/core/contracts/electrical-history-chart.contract.ts"
   - "src/app/core/contracts/kip-series-contract.ts"
   - "kip-plugin/src/history-series.service.ts"
+  - "src/app/core/components/widget-host2/**"
 ---
 
 # KIP History Series Reconcile
@@ -25,6 +26,7 @@ Rules live in `CLAUDE.md` and `.claude/rules/`; this skill adds implementation p
 ## Core Expectations
 
 - Preserve the reconciliation pipeline: dashboard state -> sync service -> API client -> plugin reconcile endpoint.
+- Reconcile is declarative: every call sends the full desired set of series from all dashboards (group children included); the plugin removes what is missing. Never send a partial set.
 - Route history response mapping behavior through `HistoryToChartMapperService`.
 - Keep plugin contract assumptions stable unless a deliberate API change is coordinated.
 - Keep reconciliation and mapping concerns separated.
@@ -35,7 +37,7 @@ Use this checklist when changing widget history dialog behavior that affects his
 
 - Keep dialog code as a read-only history consumer; do not add reconcile orchestration to dialog components.
 - Keep template/wildcard expansion deterministic and stable across repeated renders.
-- Keep dual-axis behavior centralized in shared helpers (classification, ordering, style, and axis config).
+- Keep dual-axis classification and axis config in the shared chart contract, and the dialog's style and ordering logic in one place, reused for every widget type.
 - Keep line/legend/tooltip stroke semantics sourced from the same dataset style logic.
 - Keep axis title coloring mapped to the corresponding axis metric color.
 

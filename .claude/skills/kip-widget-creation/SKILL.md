@@ -5,7 +5,8 @@ paths:
   - "tools/schematics/**"
   - "src/app/core/services/widget.service.ts"
   - "src/assets/svg/icons.svg"
-  - "src/assets/help-docs/**"
+  - "src/assets/help-docs/menu.json"
+  - "src/assets/help-docs/dashboards.md"
 ---
 
 # KIP Widget Creation
@@ -13,7 +14,7 @@ paths:
 Use this skill when creating a new KIP widget or formalizing widget scaffold + post-generation workflow.
 Rules live in `CLAUDE.md` and `.claude/rules/`; this skill adds the creation workflow.
 
-Companion to `.claude/rules/widgets.md`. Electrical widgets also follow `.claude/rules/electrical-widgets.md`.
+Companion to `.claude/rules/widgets.md`. Device widgets (electrical, engine, tanks) also follow `.claude/rules/device-widgets.md`.
 
 ## Use This Skill When
 
@@ -49,8 +50,7 @@ Before creating or changing a widget, the agent should:
 
 These edits are expected for a standard new widget flow unless the task explicitly scopes them out.
 
-1. Generate the widget scaffold:
-   - `npm run generate:widget -- --name <name> --title <title> --description <description> --icon <icon> --register-widget <category-or-no>`
+1. Generate the widget scaffold with `npm run generate:widget`. The options and their current names are in `docs/widget-schematic.md` and `tools/schematics/create-host2-widget/schema.json`; do not guess flags.
 2. Review generated files and complete implementation in the widget folder:
    - component
    - template

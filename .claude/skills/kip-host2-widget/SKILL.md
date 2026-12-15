@@ -24,7 +24,7 @@ Companion to `.claude/rules/widgets.md`.
 
 - Keep widget defaults complete in `DEFAULT_CONFIG`.
 - Guard `runtime.options()` and optional path keys before observing streams.
-- Register stream observations together in one effect and group observer registration in one `untracked()` block.
+- Register stream observations from effects that react to config, inside `untracked()`; keep the wiring in one place in the component.
 - Use deterministic explicit-path stream wiring by default.
 - Allow `DataService.subscribePathTree()` only for wildcard-based dynamic path discovery scenarios where path keys are not known ahead of time.
 - Keep `subscribePathTree()` usage scoped to discovery/aggregation flows and normalize discovered values into deterministic widget state.
@@ -34,9 +34,10 @@ Companion to `.claude/rules/widgets.md`.
 ## Avoid
 
 - Reintroducing legacy base-widget inheritance patterns.
-- Scattering `streams.observe(...)` registrations across multiple lifecycle locations.
+- Registering `streams.observe(...)` from lifecycle hooks or scattering it across the component.
 - Using `subscribePathTree()` as a generic replacement for deterministic explicit-path stream patterns.
 - Adding widget-local logic that bypasses existing runtime/stream directives.
+- Writing widget-local title, text-fitting, animation or colour code when a shared building block exists (see `.claude/rules/widgets.md`).
 
 ## References
 
