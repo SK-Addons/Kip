@@ -1,0 +1,37 @@
+name: Task
+description: For KIP maintainers and contributors only - planned project work (maintenance, refactoring, documentation, etc.)
+type: Task
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for planned project work. To report a problem or suggest a new feature, please use the Bug Report or Feature Request form instead.
+
+  - type: textarea
+    id: task-description
+    attributes:
+      label: Task Description
+      description: What needs to be done, and why?
+      placeholder: Describe the work and the reason for it...
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: What must be true for this task to be complete?
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: false
+
+  - type: textarea
+    id: notes-references
+    attributes:
+      label: Notes & References
+      description: Add any related issues, pull requests, links, screenshots or technical notes here.
+      placeholder: Paste links, issue numbers or notes...
+    validations:
+      required: false
