@@ -6,9 +6,9 @@ description: Create and scaffold new KIP Host2 widgets using the widget schemati
 # KIP Widget Creation
 
 Use this skill when creating a new KIP widget or formalizing widget scaffold + post-generation workflow.
-This skill defines implementation patterns only; policy authority remains in instruction files.
+Rules live in `CLAUDE.md` and `.claude/rules/`; this skill adds the creation workflow.
 
-Load `.github/instructions/project.instructions.md` first, then apply this skill as the implementation companion for `Widget Creation Domain Rules` and `Host2 Widget Contract`.
+Companion to `.claude/rules/widgets.md`. Electrical widgets also follow `.claude/rules/electrical-widgets.md`.
 
 ## Use This Skill When
 
@@ -22,7 +22,7 @@ Load `.github/instructions/project.instructions.md` first, then apply this skill
 - Prefer schematic-first creation for standard Host2 widgets.
 - Keep manual creation reserved for documented non-standard wiring or utility-component cases.
 - Keep `DEFAULT_CONFIG` complete and explicit (paths, units, sample time, widget options).
-- Preserve Host2 runtime/stream guardrails from `.agents/skills/kip-host2-widget/SKILL.md`.
+- Preserve Host2 runtime/stream guardrails from the `kip-host2-widget` skill.
 - Ensure widget registration consistency when `registerWidget` is enabled.
 - Update tests beyond instantiation checks with domain assertions.
 - Keep contributor and help documentation links aligned when introducing new widget patterns.
@@ -31,7 +31,7 @@ Load `.github/instructions/project.instructions.md` first, then apply this skill
 
 Before creating or changing a widget, the agent should:
 
-1. Load `.github/instructions/project.instructions.md` and `.agents/skills/kip-host2-widget/SKILL.md`.
+1. Read `.claude/rules/widgets.md` and the `kip-host2-widget` skill.
 2. Prefer schematic-first creation unless the task explicitly requires documented manual creation.
 3. Choose the widget name, title, description, icon ID, and registration category before generating files.
 4. Decide whether the widget is expected to support:
@@ -66,12 +66,12 @@ These edits are expected for a standard new widget flow unless the task explicit
    - guard runtime/path inputs
    - keep stream observation deterministic
    - use existing units / formatting helpers
-   - follow runtime/options guardrails from `.agents/skills/kip-host2-widget/SKILL.md`
+   - follow runtime/options guardrails from the `kip-host2-widget` skill
 7. Update docs when the widget becomes user-visible:
    - widget README in the widget folder
    - help docs under `src/assets/help-docs/` when needed
    - `src/assets/help-docs/menu.json` when a new help page is added
-   - widget catalog references in README.md and dashboards.md when applicable
+   - widget catalog references in `README.md` and `src/assets/help-docs/dashboards.md` when applicable
 
 ## Conditional Branches
 
@@ -119,8 +119,8 @@ Do not consider the widget work complete until the applicable gates pass.
    - zone colors follow theme-role expectations
    - `ignoreZones` disables zone behavior cleanly when supported
 7. Theme gate:
-   - Night Mode works with and without Red-Only mode
-   - High-Contrast theme remains legible and uses theme roles correctly
+   - Light, Dark and Night themes stay legible and use theme roles
+   - Night mode works with and without the red night mode
 8. Test gate:
    - tests go beyond instantiation-only coverage
    - tests cover path/config behavior plus at least one domain behavior relevant to the widget
@@ -143,15 +143,14 @@ Stop and resolve the issue before proceeding if any of the following occur:
 
 ## Avoid
 
-- Treating this skill as policy authority.
 - Reintroducing legacy base-widget inheritance.
-- Duplicating policy text from `.github/instructions/*.md` into skill docs.
+- Copying rule text from `CLAUDE.md` or `.claude/rules/` into skill docs.
 - Leaving generated tests at instantiation-only for non-trivial widget behavior.
 - Adding widget creation guidance in multiple places without cross-link ownership.
 
 ## References
 
-- `.github/instructions/project.instructions.md`
-- `.agents/skills/kip-host2-widget/SKILL.md`
+- `.claude/rules/widgets.md`
+- `kip-host2-widget` skill
 - `docs/widget-schematic.md`
-- `COPILOT.md` (architecture context, non-policy)
+- `docs/architecture.md`

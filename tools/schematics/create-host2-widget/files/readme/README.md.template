@@ -72,7 +72,7 @@ Inject with Angular `inject(ServiceClass)` or constructor injection (signals sty
 | Utility | Source | Purpose |
 |---------|--------|---------|
 | `getColors(themeKey, theme)` | `core/utils/themeColors.utils` | Returns palette variants (normal/dim/bright) for configured color key. |
-| `svg-animate.util` helpers | `widgets/utils/svg-animate.util` | Smooth rAF animations (rotation, angle transitions, sectors). |
+| `widget-tween.util` helpers | `core/utils/widget-tween.util` | Frame-capped d3 tweens for SVG and HTML widgets (needles, arcs, values). |
 | `zones-highlight.utils` | `core/utils/zones-highlight.utils` | Build highlight arrays for gauge / chart overlays from zones metadata. |
 
 ## Integrating Zones (If Enabled)

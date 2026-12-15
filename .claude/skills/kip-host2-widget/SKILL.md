@@ -6,9 +6,9 @@ description: Apply KIP Host2 widget contract patterns for widget component chang
 # KIP Host2 Widget
 
 Use this skill when creating or modifying KIP Host2 widgets.
-This skill defines implementation patterns only; policy authority remains in instruction files.
+Rules live in `CLAUDE.md` and `.claude/rules/`; this skill adds implementation patterns.
 
-Load `.github/instructions/project.instructions.md` first, then apply this skill as the detailed implementation companion for the `Host2 Widget Contract` section.
+Companion to `.claude/rules/widgets.md`.
 
 ## Use This Skill When
 
@@ -36,5 +36,5 @@ Load `.github/instructions/project.instructions.md` first, then apply this skill
 
 ## References
 
-- `.github/instructions/project.instructions.md`
-- `COPILOT.md` (Host2 widget contract and architecture notes)
+- `.claude/rules/widgets.md`
+- `docs/architecture.md`

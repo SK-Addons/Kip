@@ -3,8 +3,8 @@
 Use the custom schematic to scaffold a new Host2 architecture widget.
 
 See also:
-- Policy owner: `.github/instructions/project.instructions.md` (`Widget Creation Domain Rules`)
-- Implementation companions: `.agents/skills/kip-widget-creation/SKILL.md`, `.agents/skills/kip-host2-widget/SKILL.md`
+- Rules: `.claude/rules/widgets.md`
+- Guides: `.claude/skills/kip-widget-creation/SKILL.md`, `.claude/skills/kip-host2-widget/SKILL.md`
 
 ### Command
 

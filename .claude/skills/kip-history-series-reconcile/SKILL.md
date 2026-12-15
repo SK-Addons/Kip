@@ -6,7 +6,7 @@ description: Apply KIP history-series reconciliation and mapping constraints acr
 # KIP History Series Reconcile
 
 Use this skill when changing history-series reconciliation or history-to-chart mapping behavior.
-This skill defines implementation patterns only; policy authority remains in instruction files.
+Rules live in `CLAUDE.md` and `.claude/rules/`; this skill adds implementation patterns.
 
 ## Use This Skill When
 
@@ -49,5 +49,5 @@ Use this checklist when changing widget history dialog behavior that affects his
 
 ## References
 
-- `.github/instructions/project.instructions.md`
-- `COPILOT.md` (history-series and mapping architecture)
+- `.claude/rules/history-and-datasets.md`
+- `docs/architecture.md` (history-series and mapping architecture)

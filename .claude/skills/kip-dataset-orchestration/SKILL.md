@@ -6,7 +6,7 @@ description: Apply KIP dataset ownership and lifecycle rules for widget and dash
 # KIP Dataset Orchestration
 
 Use this skill when changing dataset creation, update, or cleanup behavior.
-This skill defines implementation patterns only; policy authority remains in instruction files.
+Rules live in `CLAUDE.md` and `.claude/rules/`; this skill adds implementation patterns.
 
 ## Use This Skill When
 
@@ -29,5 +29,5 @@ This skill defines implementation patterns only; policy authority remains in ins
 
 ## References
 
-- `.github/instructions/project.instructions.md`
-- `COPILOT.md` (dataset lifecycle and finalized architecture notes)
+- `.claude/rules/history-and-datasets.md`
+- `docs/architecture.md` (dataset lifecycle)
