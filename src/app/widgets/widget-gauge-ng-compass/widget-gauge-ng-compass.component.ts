@@ -62,7 +62,8 @@ export class WidgetGaugeNgCompassComponent {
     },
     enableTimeout: false,
     color: "contrast",
-    dataTimeout: 5
+    dataTimeout: 5,
+    ignoreZones: false
   };
 
   // Data/state
@@ -106,7 +107,7 @@ export class WidgetGaugeNgCompassComponent {
 
   protected valueColor = computed(() => {
     const palette = this.palette();
-    return palette ? resolveZoneAwareColor(this.currentState(), palette.color, this.theme(), false) : '';
+    return palette ? resolveZoneAwareColor(this.currentState(), palette.color, this.theme(), !!this.cfg().ignoreZones) : '';
   });
 
   protected animationMs = computed(() => gaugeTweenMs(this.gaugePathConfig()?.sampleTime, 50));

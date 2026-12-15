@@ -75,7 +75,7 @@ You can **Silence** or **Resolve** notifications.
   > **Tip:** If you want the Zones State Panel to be your primary “status board”, consider leaving the **visual** method off for non-critical zones to keep the Notifications menu focused on the items you truly need to acknowledge.
 
 - **Individual Widgets:**  
-  Widgets such as **Numeric**, **Simple Linear**, **Linear**, **Radial**, and **Steel Style** visually highlight relevant data ranges according to their configured zones and integrate notification states into their display. You can configure each widget to ignore zones if desired.
+  Widgets such as **Numeric**, **Simple Linear**, **Linear**, **Radial**, and **Steel Style** visually highlight relevant data ranges according to their configured zones and integrate notification states into their display. **Compass** has no zone ranges on its dial, but colors its value by zone state when the value is shown. You can configure each widget to ignore zones if desired.
 
 
 ## KIP Notification Configuration Override
