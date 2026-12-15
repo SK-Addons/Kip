@@ -1,6 +1,10 @@
 ---
 name: kip-dataset-orchestration
 description: Apply KIP dataset ownership and lifecycle rules for widget and dashboard flows, including centralized write paths and owner UUID cleanup behavior.
+paths:
+  - "src/app/core/services/widget-dataset-orchestrator.service*.ts"
+  - "src/app/core/services/dataset-stream.service*.ts"
+  - "src/app/core/services/dashboard*.ts"
 ---
 
 # KIP Dataset Orchestration

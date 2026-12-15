@@ -1,6 +1,11 @@
 ---
 name: kip-widget-creation
 description: Create and scaffold new KIP Host2 widgets using the widget schematic with consistent post-generation implementation, registration, tests, and documentation updates.
+paths:
+  - "tools/schematics/**"
+  - "src/app/core/services/widget.service.ts"
+  - "src/assets/svg/icons.svg"
+  - "src/assets/help-docs/**"
 ---
 
 # KIP Widget Creation
