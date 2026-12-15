@@ -19,6 +19,10 @@
   overflow: hidden;
 }
 
+.edit-mode {
+  outline: 1px dashed var(--mat-sys-outline);
+}
+
 .kip-widget-card-colors {
   background-color: var(--kip-widget-card-background-color);
 }

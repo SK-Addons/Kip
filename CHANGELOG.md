@@ -1,6 +1,9 @@
 # v5.0.0
 ## Improvements
 * The KIP plugin now publishes the AIS target status used by the AIS Radar widget. The sk-ais-status-plugin is no longer needed: if you installed it yourself, you can uninstall it from the App Store.
+* Dashboards now use the GridStack 14 format. KIP converts your configurations the first time you open this version. Shared configurations move to a new file on the server: KIP 4 keeps its own, so you can go back to it. Changes made in one version do not appear in the other. After the update, reload KIP on every display. If you use local storage, see Help, Configuration before you go back to KIP 4.
+* New Group widget: a titled frame that keeps related widgets together and moves them as one.
+* Dashboard editing on touch screens: hold a widget, or its edge, for a moment before you drag it. Quick touches no longer move widgets by accident.
 # v4.8.5
 ## Improvements
 * New Widgets help documentation section and AIS Radar Widget help documentation.

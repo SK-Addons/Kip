@@ -20,8 +20,21 @@ import { compare } from 'compare-versions';
 
 
 const defaultTheme = '';
-const configFileVersion = 11; // used to change the Signal K configuration storage file name (ie. 9.0.0.json) that contains the configuration definitions. Applies only to remote storage. Local storage has no file concept.
-const latestConfigVersion = 12; // used to set the configVersion property in the app config. This is used to manage config upgrades.
+/**
+ * Version of the file that holds the shared configurations on the Signal K server (13 is `13.0.0.json`).
+ * A format that older KIP versions cannot read needs a new file: they keep using theirs.
+ * Local storage has no file concept.
+ */
+export const CONFIG_FILE_VERSION = 13;
+/** The file KIP 3 and 4 use. Read only: its configurations are upgraded into the current file. */
+export const PREVIOUS_CONFIG_FILE_VERSION = 11;
+/** Current `configVersion` of a saved configuration (app, dashboards, theme). Older ones go through ConfigurationUpgradeService. */
+export const LATEST_CONFIG_VERSION = 13;
+/** True for the saved configuration versions that KIP upgrades by itself at startup. */
+export function isAutoUpgradable(version: number | undefined): version is number {
+  return version === 11 || version === 12;
+}
+const latestConnectionConfigVersion = 12; // connectionConfig (server URL, login) has its own version: it stays in the browser and is not part of a saved configuration.
 @Injectable({
   providedIn: 'root'
 })
@@ -59,12 +72,14 @@ export class SettingsService {
   private _dashboards: Dashboard[] = [];
   private dataSets: IDatasetServiceDatasetConfig[] = [];
   public configUpgrade = signal<boolean>(false);
+  /** True from startup to the reload that ends an automatic upgrade: the running app holds the old configuration and must not save it over the new one. */
+  private get savesPaused(): boolean { return isAutoUpgradable(this.configVersion); }
   private configVersion: number | undefined; // store actual config version from config version property in config
   private disablePathValidation = false; // used to disable path validation in path control component in widget options.
 
   constructor() {
     console.log("[AppSettings Service] Service startup...");
-    this.storage.activeConfigFileVersion = configFileVersion;
+    this.storage.activeConfigFileVersion = CONFIG_FILE_VERSION;
 
     if (!window.localStorage) {
       // REQUIRED BY APP - localStorage support
@@ -131,7 +146,7 @@ export class SettingsService {
   }
 
   private checkConfigUpgradeRequired(isLocalStorageConfig: boolean, storageVersion?: number): void {
-    if (storageVersion !== latestConfigVersion) {
+    if (storageVersion !== LATEST_CONFIG_VERSION) {
       this.configUpgrade.set(true);
     }
   }
@@ -175,7 +190,7 @@ export class SettingsService {
     }
 
     if(type === 'connectionConfig') {
-      if (config.configVersion !== latestConfigVersion) {
+      if (config.configVersion !== latestConnectionConfigVersion) {
         console.log(`[AppSettings Service] Invalid ${type} version. Force loading defaults`);
 
         switch (type) {
@@ -281,7 +296,7 @@ export class SettingsService {
   public setDefaultUnits(newDefaults: IUnitDefaults) {
     this.unitDefaults.next(newDefaults);
     if (this.useSharedConfig) {
-      this.storage.patchConfig('Array<IUnitDefaults>', newDefaults);
+      this.patchSharedConfig('Array<IUnitDefaults>', newDefaults);
 
     } else {
       this.saveAppConfigToLocalStorage();
@@ -345,7 +360,7 @@ export class SettingsService {
       const theme: IThemeConfig = {
         themeName: newTheme
       }
-      this.storage.patchConfig('IThemeConfig', theme)
+      this.patchSharedConfig('IThemeConfig', theme)
     } else {
       this.saveThemeConfigToLocalStorage();
     }
@@ -365,7 +380,7 @@ export class SettingsService {
     const appConf = this.buildAppStorageObject();
 
     if (this.useSharedConfig) {
-      this.storage.patchConfig('IAppConfig', appConf);
+      this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
     }
@@ -389,7 +404,7 @@ export class SettingsService {
     const appConf = this.buildAppStorageObject();
 
     if (this.useSharedConfig) {
-      this.storage.patchConfig('IAppConfig', appConf);
+      this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
     }
@@ -409,7 +424,7 @@ export class SettingsService {
     const appConf = this.buildAppStorageObject();
 
     if (this.useSharedConfig) {
-      this.storage.patchConfig('IAppConfig', appConf);
+      this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
     }
@@ -429,7 +444,7 @@ export class SettingsService {
     const appConf = this.buildAppStorageObject();
 
     if (this.useSharedConfig) {
-      this.storage.patchConfig('IAppConfig', appConf);
+      this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
     }
@@ -455,7 +470,7 @@ export class SettingsService {
     const appConf = this.buildAppStorageObject();
 
     if (this.useSharedConfig) {
-      this.storage.patchConfig('IAppConfig', appConf);
+      this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
     }
@@ -472,7 +487,7 @@ export class SettingsService {
     const appConf = this.buildAppStorageObject();
 
     if (this.useSharedConfig) {
-      this.storage.patchConfig('IAppConfig', appConf);
+      this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
     }
@@ -489,7 +504,7 @@ export class SettingsService {
     const appConf = this.buildAppStorageObject();
 
     if (this.useSharedConfig) {
-      this.storage.patchConfig('IAppConfig', appConf);
+      this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
     }
@@ -506,7 +521,7 @@ export class SettingsService {
     const appConf = this.buildAppStorageObject();
 
     if (this.useSharedConfig) {
-      this.storage.patchConfig('IAppConfig', appConf);
+      this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
     }
@@ -525,7 +540,7 @@ export class SettingsService {
     const appConf = this.buildAppStorageObject();
 
     if (this.useSharedConfig) {
-      this.storage.patchConfig('IAppConfig', appConf);
+      this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
     }
@@ -540,7 +555,7 @@ export class SettingsService {
     const appConf = this.buildAppStorageObject();
 
     if (this.useSharedConfig) {
-      this.storage.patchConfig('IAppConfig', appConf);
+      this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
     }
@@ -554,7 +569,7 @@ export class SettingsService {
   public saveDashboards(dashboards: Dashboard[]) {
     if (this.useSharedConfig) {
       if (this.storage.storageServiceReady$.getValue()) {
-        this.storage.patchConfig('Dashboards', dashboards);
+        this.patchSharedConfig('Dashboards', dashboards);
       }
     } else {
       this.saveLDashboardsConfigToLocalStorage(dashboards);
@@ -566,7 +581,7 @@ export class SettingsService {
   public saveDataSets(dataSets: IDatasetServiceDatasetConfig[]) {
     this.dataSets = dataSets;
     if (this.useSharedConfig) {
-      this.storage.patchConfig('Array<IDatasetDef>', dataSets);
+      this.patchSharedConfig('Array<IDatasetDef>', dataSets);
     } else {
       this.saveAppConfigToLocalStorage();
     }
@@ -585,7 +600,7 @@ export class SettingsService {
   public setNotificationConfig(notificationConfig: INotificationConfig) {
     this.kipKNotificationConfig.next(notificationConfig);
     if (this.useSharedConfig) {
-      this.storage.patchConfig('INotificationConfig', notificationConfig);
+      this.patchSharedConfig('INotificationConfig', notificationConfig);
     } else {
       this.saveAppConfigToLocalStorage();
     }
@@ -690,7 +705,7 @@ export class SettingsService {
   private buildAppStorageObject() {
 
     const storageObject: IAppConfig = {
-      configVersion: this.configVersion ?? latestConfigVersion,
+      configVersion: this.configVersion ?? LATEST_CONFIG_VERSION,
       autoNightMode: this.autoNightMode.getValue(),
       redNightMode: this.redNightMode.getValue(),
       nightModeBrightness: this.nightModeBrightness.getValue(),
@@ -710,7 +725,7 @@ export class SettingsService {
 
   private buildConnectionStorageObject() {
     const storageObject: IConnectionConfig = {
-      configVersion: this.configVersion ?? latestConfigVersion,
+      configVersion: latestConnectionConfigVersion,
       kipUUID: this.kipUUID,
       signalKUrl: this.signalkUrl?.url ?? '',
       proxyEnabled: this.proxyEnabled,
@@ -735,8 +750,14 @@ export class SettingsService {
     return storageObject;
   }
 
+  private patchSharedConfig(objType: string, value: unknown): void {
+    if (this.savesPaused) return;
+    this.storage.patchConfig(objType, value);
+  }
+
   // Calls build methods and saves to LocalStorage
   private saveAppConfigToLocalStorage() {
+    if (this.savesPaused) return;
     console.log("[AppSettings Service] Saving Application config to LocalStorage");
     localStorage.setItem('appConfig', JSON.stringify(this.buildAppStorageObject()));
   }
@@ -747,11 +768,13 @@ export class SettingsService {
   }
 
   private saveLDashboardsConfigToLocalStorage(dashboards: Dashboard[]) {
+    if (this.savesPaused) return;
     console.log("[AppSettings Service] Saving Dashboard config to LocalStorage");
     localStorage.setItem('dashboardsConfig', JSON.stringify(dashboards));
   }
 
   private  saveThemeConfigToLocalStorage() {
+    if (this.savesPaused) return;
     console.log("[AppSettings Service] Saving Theme config to LocalStorage");
     localStorage.setItem('themeConfig', JSON.stringify(this.buildThemeStorageObject()));
   }
@@ -761,7 +784,7 @@ export class SettingsService {
     const config: IAppConfig = DefaultAppConfig;
     config.notificationConfig = DefaultNotificationConfig;
     config.unitDefaults = DefaultUnitsConfig;
-    config['configVersion'] = latestConfigVersion;
+    config['configVersion'] = LATEST_CONFIG_VERSION;
     localStorage.setItem('appConfig', JSON.stringify(config));
     return config;
   }

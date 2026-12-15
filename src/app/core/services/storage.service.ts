@@ -522,7 +522,7 @@ export class StorageService {
    * @example
    * this.storage.bootstrapRemoteContext({
    *   sharedConfigName: 'myBoat',
-   *   configFileVersion: 11,
+   *   configFileVersion: 13,
    *   initConfig: remoteConfig
    * });
    */

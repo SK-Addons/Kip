@@ -4,7 +4,7 @@ import { UUID } from "../app/core/utils/uuid.util"
 
 // Demo Mode config settings file
 export const DemoAppConfig: IAppConfig = {
-  "configVersion": 12,
+  "configVersion": 13,
   "autoNightMode": false,
   "redNightMode": false,
   "nightModeBrightness": 0.27,
@@ -82,8 +82,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
         "w": 6,
         "h": 8,
         "id": "339698a7-2cff-4ab9-9b50-d8056f971471",
-        "selector": "widget-host2",
-        "input": {
+        "component": "widget-host2",
+        "props": {
           "widgetProperties": {
             "type": "widget-numeric",
             "uuid": "339698a7-2cff-4ab9-9b50-d8056f971471",
@@ -125,8 +125,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
         "w": 10,
         "h": 20,
         "id": "a44028e0-dfee-4492-895b-2b03a60f3a69",
-        "selector": "widget-host2",
-        "input": {
+        "component": "widget-host2",
+        "props": {
           "widgetProperties": {
             "type": "widget-wind-steer",
             "uuid": "a44028e0-dfee-4492-895b-2b03a60f3a69",
@@ -271,8 +271,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
         "w": 8,
         "h": 12,
         "id": "24406c15-7738-4dc1-a206-7a4862c2931d",
-        "selector": "widget-host2",
-        "input": {
+        "component": "widget-host2",
+        "props": {
           "widgetProperties": {
             "type": "widget-gauge-ng-radial",
             "uuid": "24406c15-7738-4dc1-a206-7a4862c2931d",
@@ -323,8 +323,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
         "w": 6,
         "h": 8,
         "id": "c6bcaa53-afa1-42c7-ad92-d5f7dba14734",
-        "selector": "widget-host2",
-        "input": {
+        "component": "widget-host2",
+        "props": {
           "widgetProperties": {
             "type": "widget-numeric",
             "uuid": "c6bcaa53-afa1-42c7-ad92-d5f7dba14734",
@@ -366,8 +366,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
         "w": 8,
         "h": 12,
         "id": "973c8804-be09-4923-bb5d-48c13b65db69",
-        "selector": "widget-host2",
-        "input": {
+        "component": "widget-host2",
+        "props": {
           "widgetProperties": {
             "type": "widget-data-chart",
             "uuid": "973c8804-be09-4923-bb5d-48c13b65db69",
@@ -416,8 +416,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
         "minW": 1,
         "minH": 1,
         "id": "5289a84d-18fd-4ee7-9724-72249af403f2",
-        "selector": "widget-host2",
-        "input": {
+        "component": "widget-host2",
+        "props": {
           "widgetProperties": {
             "type": "widget-position",
             "uuid": "5289a84d-18fd-4ee7-9724-72249af403f2",
@@ -459,8 +459,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
         "w": 10,
         "h": 4,
         "id": "1a7a3f79-2eb4-4092-a0c3-9a61db8a8586",
-        "selector": "widget-host2",
-        "input": {
+        "component": "widget-host2",
+        "props": {
           "widgetProperties": {
             "type": "widget-simple-linear",
             "uuid": "1a7a3f79-2eb4-4092-a0c3-9a61db8a8586",
@@ -515,8 +515,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
         "w": 12,
         "h": 6,
         "id": "26a2a150-5af8-4f1d-aaab-0cb2a406fc17",
-        "selector": "widget-host2",
-        "input": {
+        "component": "widget-host2",
+        "props": {
           "widgetProperties": {
             "type": "widget-gauge-ng-compass",
             "uuid": "26a2a150-5af8-4f1d-aaab-0cb2a406fc17",
@@ -557,8 +557,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
         "w": 12,
         "h": 6,
         "id": "caf9ca47-fcf6-4736-a314-2b5210edaf03",
-        "selector": "widget-host2",
-        "input": {
+        "component": "widget-host2",
+        "props": {
           "widgetProperties": {
             "type": "widget-datetime",
             "uuid": "caf9ca47-fcf6-4736-a314-2b5210edaf03",
@@ -590,8 +590,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
         "w": 24,
         "h": 18,
         "id": "daa21350-009e-4d99-8209-364f9b99caee",
-        "selector": "widget-host2",
-        "input": {
+        "component": "widget-host2",
+        "props": {
           "widgetProperties": {
             "type": "widget-autopilot",
             "uuid": "daa21350-009e-4d99-8209-364f9b99caee",

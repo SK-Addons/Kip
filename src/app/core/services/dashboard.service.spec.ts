@@ -18,7 +18,7 @@ describe('DashboardService', () => {
   it('gives every duplicated widget a new UUID, group children included', () => {
     const widget = (id: string, children?: NgGridStackWidget[]): NgGridStackWidget => ({
       id,
-      input: { widgetProperties: { type: 'x', uuid: id, config: {} } },
+      props: { widgetProperties: { type: 'x', uuid: id, config: {} } },
       ...(children ? { subGridOpts: { children } } : {})
     });
     service.dashboards.set([
@@ -35,7 +35,7 @@ describe('DashboardService', () => {
     expect(ids).not.toContain('group');
     expect(ids).not.toContain('child');
     expect(new Set(ids).size).toBe(3);
-    expect(child.input?.widgetProperties?.uuid).toBe(child.id);
+    expect(child.props?.widgetProperties?.uuid).toBe(child.id);
     const original = service.dashboards()[0].configuration as NgGridStackWidget[];
     expect((original[1].subGridOpts!.children![0] as NgGridStackWidget).id).toBe('child');
   });

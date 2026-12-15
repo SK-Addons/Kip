@@ -1,7 +1,7 @@
 /*
  * Builders for the KIP localStorage bundle that puts the app in anonymous,
  * local-config mode pointed at our mock Signal K server. Shapes are taken
- * verbatim from src/default-config/* and the widget registry (configVersion 12).
+ * verbatim from src/default-config/* and the widget registry (app configVersion 13).
  */
 export const SELF_URN = 'vessels.urn:mrn:signalk:uuid:11111111-1111-4111-8111-111111111111';
 
@@ -23,7 +23,7 @@ const DEFAULT_NOTIF = {
 
 export function appConfig(extra = {}) {
   return {
-    configVersion: 12, autoNightMode: false, redNightMode: false, nightModeBrightness: 0.27,
+    configVersion: 13, autoNightMode: false, redNightMode: false, nightModeBrightness: 0.27,
     isRemoteControl: false, instanceName: '', dataSets: [], unitDefaults: DEFAULT_UNITS,
     notificationConfig: DEFAULT_NOTIF, splitShellEnabled: false, splitShellSide: 'left',
     splitShellSwipeDisabled: false, splitShellWidth: 0.5, ...extra,
@@ -47,7 +47,7 @@ const uid = (p) => `${p}-0000-0000-0000-${String(++seq).padStart(12, '0')}`;
 
 function node(w, h, x, y, widgetProperties) {
   const id = widgetProperties.uuid;
-  return { x, y, w, h, id, selector: 'widget-host2', input: { widgetProperties } };
+  return { x, y, w, h, id, component: 'widget-host2', props: { widgetProperties } };
 }
 
 export function numericWidget({ path = 'self.navigation.speedOverGround', unit = 'knots', sampleTime = 500, miniChart = false } = {}) {

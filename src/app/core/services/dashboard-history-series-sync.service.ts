@@ -7,20 +7,12 @@ import { IKipSeriesDefinition, KipSeriesApiClientService } from './kip-series-ap
 import { IElectricalTrackedDeviceRef, IKipConcreteSeriesDefinition, IKipTemplateSeriesDefinition } from '../contracts/kip-series-contract';
 import { SignalKConnectionService } from './signalk-connection.service';
 import { PluginConfigClientService } from './plugin-config-client.service';
+import { SettingsService } from './settings.service';
 import { WidgetService } from './widget.service';
 import {
   ElectricalFamilyKey,
   getElectricalWidgetFamilyDescriptor,
 } from '../contracts/electrical-widget-family.contract';
-
-interface IGridWidgetNode extends NgGridStackWidget {
-  input?: {
-    widgetProperties?: IWidget;
-  };
-  subGridOpts?: {
-    children?: IGridWidgetNode[];
-  };
-}
 
 interface IBmsBankLike {
   memberIds?: unknown;
@@ -54,6 +46,7 @@ export class DashboardHistorySeriesSyncService {
   private readonly connection = inject(SignalKConnectionService);
   private readonly pluginConfig = inject(PluginConfigClientService);
   private readonly widgetService = inject(WidgetService);
+  private readonly settings = inject(SettingsService);
 
   private readonly serverEndpoint = toSignal(this.connection.serverServiceEndpoint$, {
     initialValue: null
@@ -70,6 +63,11 @@ export class DashboardHistorySeriesSyncService {
     effect(() => {
       const endpoint = this.serverEndpoint();
       const dashboards = this.dashboard.dashboards();
+
+      // Dashboards that still have to be upgraded give no series, and the plugin deletes the missing ones.
+      if (this.settings.configUpgrade()) {
+        return;
+      }
 
       if (!endpoint?.httpServiceUrl) {
         return;
@@ -222,9 +220,9 @@ export class DashboardHistorySeriesSyncService {
     return this.widgetService.getDefaultConfig(widgetType);
   }
 
-  private collectSeriesFromNodes(nodes: IGridWidgetNode[], sink: IKipSeriesDefinition[]): void {
+  private collectSeriesFromNodes(nodes: NgGridStackWidget[], sink: IKipSeriesDefinition[]): void {
     nodes.forEach(node => {
-      const widget = node?.input?.widgetProperties;
+      const widget = node?.props?.widgetProperties as IWidget | undefined;
       sink.push(...this.resolveSeriesForWidget(widget));
 
       const children = this.coerceNodeList(node?.subGridOpts?.children);
@@ -506,12 +504,12 @@ export class DashboardHistorySeriesSyncService {
     return value;
   }
 
-  private coerceNodeList(nodes: unknown): IGridWidgetNode[] {
+  private coerceNodeList(nodes: unknown): NgGridStackWidget[] {
     if (!Array.isArray(nodes)) {
       return [];
     }
 
-    return nodes as IGridWidgetNode[];
+    return nodes as NgGridStackWidget[];
   }
 
   /**

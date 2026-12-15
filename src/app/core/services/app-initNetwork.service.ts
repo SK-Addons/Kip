@@ -20,8 +20,8 @@ import { ConnectionState, ConnectionStateMachine } from './connection-state-mach
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
 import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
+import { CONFIG_FILE_VERSION, isAutoUpgradable, PREVIOUS_CONFIG_FILE_VERSION } from './settings.service';
 
-const configFileVersion = 11; // used to change the Signal K configuration storage file name (ie. 9.0.0.json) that contains the configuration definitions. Applies only to remote storage.
 const CONNECTION_CONFIG_KEY = 'connectionConfig';
 export type TBootstrapStatus = 'starting' | 'ready' | 'degraded';
 export type TBootstrapIssueReason = 'none' | 'missing-shared-config' | 'network-unreachable' | 'unauthorized' | 'unknown';
@@ -92,10 +92,10 @@ export class AppNetworkInitService implements OnDestroy {
         if (!storageReady) {
           throw new Error('[AppInit Network Service] StorageService did not become ready in time. Cannot bootstrap remote configuration.');
         } else {
-          const remoteConfig = await this.storage.getConfig('user', this.config.sharedConfigName, configFileVersion);
+          const remoteConfig = await this.loadSharedConfig(this.config.sharedConfigName);
           const bootstrapContext: IStorageRemoteBootstrapContext = {
             sharedConfigName: this.config.sharedConfigName,
-            configFileVersion,
+            configFileVersion: CONFIG_FILE_VERSION,
             initConfig: remoteConfig
           };
           this.storage.bootstrapRemoteContext(bootstrapContext);
@@ -228,6 +228,21 @@ export class AppNetworkInitService implements OnDestroy {
         resolve(state);
       });
     });
+  }
+
+  /**
+   * Gets the shared configuration from the current file. On the first start after an update from KIP 3 or 4
+   * it is only in the previous file: KIP then starts with that one, and upgrades it.
+   */
+  private async loadSharedConfig(sharedConfigName: string): Promise<IConfig> {
+    try {
+      return await this.storage.getConfig('user', sharedConfigName, CONFIG_FILE_VERSION);
+    } catch (error) {
+      if (this.getErrorStatus(error) !== 404) throw error;
+      const previous = await this.storage.getConfig('user', sharedConfigName, PREVIOUS_CONFIG_FILE_VERSION);
+      if (!isAutoUpgradable(previous?.app?.configVersion)) throw error;
+      return previous;
+    }
   }
 
   private async probeLegacyUpgradeAvailability(sharedConfigName: string): Promise<boolean> {

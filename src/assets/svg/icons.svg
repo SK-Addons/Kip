@@ -121,6 +121,19 @@
         y="4.0804214"
         ry="2.2514625" />
     </svg>
+    <svg id="groupWidget" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 32 32">
+      <rect
+        x="1.0804243"
+        y="3.7470884"
+        width="29.839151"
+        height="24.505823"
+        ry="2.2514625"
+        fill="currentColor"
+        fill-opacity="0.3"
+        stroke="currentColor"
+        stroke-width="3" />
+      <path fill="var(--mat-sys-primary)" d="M6 8h10v2H6zM6 13h9v11H6zM17 13h9v5h-9zM17 20h9v4h-9z" />
+    </svg>
     <svg id="textWidget" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 32 32">
       <path
         fill="var(--mat-sys-primary)"

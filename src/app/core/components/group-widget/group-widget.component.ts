@@ -1,12 +1,17 @@
-import { Component, inject, Input, OnInit } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, OnInit } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { WidgetTitleComponent } from '../widget-title/widget-title.component';
 import { DashboardService } from '../../services/dashboard.service';
-import { GestureDirective } from "../../directives/gesture.directive";
+import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from "../../directives/gesture.directive";
 import { IWidget, IWidgetSvcConfig } from '../../interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../directives/widget-runtime.directive';
 import { DialogService } from '../../services/dialog.service';
 import { WidgetHostBottomSheetComponent } from '../widget-host-bottom-sheet/widget-host-bottom-sheet.component';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { AppService } from '../../services/app-service';
+import { uiEventService } from '../../services/uiEvent.service';
+import { cancelPendingWidgetMove } from '../../utils/gridstack.util';
+import { getColors } from '../../utils/themeColors.utils';
 import { cloneDeep } from 'lodash-es';
 import { BaseWidget, NgCompInputs } from 'gridstack/dist/angular';
 
@@ -20,12 +25,17 @@ import { BaseWidget, NgCompInputs } from 'gridstack/dist/angular';
   ],
 })
 export class GroupWidgetComponent extends BaseWidget implements OnInit {
-  // Gridstack supplies a single widgetProperties object - does NOT support input signal yet
-  @Input({ required: true }) protected widgetProperties!: IWidget;
+  /** Set by gridstack from the widget's saved `props`. */
+  protected readonly widgetProperties = input.required<IWidget>();
+  protected readonly longPressMs = WIDGET_EDIT_LONG_PRESS_MS;
   protected readonly dashboard = inject(DashboardService);
+  private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly _uiEvent = inject(uiEventService);
   private readonly _dialog = inject(DialogService);
   private readonly _bottomSheet = inject(MatBottomSheet);
   protected readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly theme = toSignal(inject(AppService).cssThemeColorRoles$, { requireSync: true });
+  protected readonly titleColor = computed(() => getColors(this.runtime.options()?.color ?? 'contrast', this.theme()).dim);
 
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
     displayName: 'Gauge Label',
@@ -39,13 +49,13 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
   }
 
   ngOnInit(): void {
-    const shouldAutoOpenOptions = this.widgetProperties.autoOpenOptionsOnCreate === true;
+    const shouldAutoOpenOptions = this.widgetProperties().autoOpenOptionsOnCreate === true;
     if (shouldAutoOpenOptions) {
-      delete this.widgetProperties.autoOpenOptionsOnCreate;
+      delete this.widgetProperties().autoOpenOptionsOnCreate;
     }
 
     // Resolve default and user configuration
-    this.runtime?.initialize?.(GroupWidgetComponent.DEFAULT_CONFIG, this.widgetProperties.config);
+    this.runtime?.initialize?.(GroupWidgetComponent.DEFAULT_CONFIG, this.widgetProperties().config);
 
     if (shouldAutoOpenOptions) {
       queueMicrotask(() => this.openWidgetOptions(new Event('kip:auto-open-options')));
@@ -56,17 +66,17 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
    * Gridstack persistence hook. Ensures we always write the merged runtime options
    * (default + user) so external dashboard storage stays in sync.
    * Falls back to an empty object to avoid Gridstack serializing `undefined`.
-   * @returns Gridstack input mapping containing updated `widgetProperties`.
+   * @returns Gridstack props containing updated `widgetProperties`.
    */
   public override serialize(): NgCompInputs {
     const merged = this.runtime?.options();
     if (merged) {
-      this.widgetProperties.config = merged;
-    } else if (!this.widgetProperties.config) {
+      this.widgetProperties().config = merged;
+    } else if (!this.widgetProperties().config) {
       // As a final fallback ensure config is at least an empty object to avoid Gridstack persisting undefined
-      this.widgetProperties.config = {} as IWidgetSvcConfig;
+      this.widgetProperties().config = {} as IWidgetSvcConfig;
     }
-    return { widgetProperties: this.widgetProperties as IWidget } as NgCompInputs;
+    return { widgetProperties: this.widgetProperties() } as NgCompInputs;
   }
 
   /**
@@ -102,9 +112,10 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
     (e as Event).stopPropagation();
 
     if (!this.dashboard.isDashboardStatic()) {
-      if (this._sheetOpen) return;
+      if (this._sheetOpen || this._uiEvent.isDragging()) return;
 
       this._sheetOpen = true;
+      cancelPendingWidgetMove(this._host.nativeElement);
       const isLinuxFirefox = typeof navigator !== 'undefined' &&
         /Linux/.test(navigator.platform) &&
         /Firefox/.test(navigator.userAgent);
@@ -114,7 +125,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
 
         switch (action) {
           case 'delete':
-            this.dashboard.deleteWidget(this.widgetProperties.uuid);
+            this.dashboard.deleteWidget(this.widgetProperties().uuid);
             break;
           default:
             break;

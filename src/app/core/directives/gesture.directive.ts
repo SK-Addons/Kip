@@ -17,6 +17,11 @@
  */
 import { Directive, DestroyRef, ElementRef, inject, input, output } from '@angular/core';
 
+/**
+ * Touch long-press duration (ms) for widgets being edited. Gridstack arms a touch drag after a
+ * 300 ms hold: this leaves time to start moving before the widget menu opens.
+ */
+export const WIDGET_EDIT_LONG_PRESS_MS = 900;
 
 // Cancel handler metadata used for long-press cancellation listeners.
 type CancelTarget = 'el' | 'doc' | 'window';
@@ -672,6 +677,7 @@ export class GestureDirective {
           this.pressFired = true;
           const detail = { x: this.startX, y: this.startY, center: { x: this.startX, y: this.startY } };
           this.emitPressEvent(detail);
+          this.suppressTouchClick();
           // Immediately reset to release lane owners for this pointer sequence
           this.reset();
         }
@@ -713,6 +719,9 @@ export class GestureDirective {
     const cancel = (e: Event) => {
       this.debug('suppress ghost event', e.type);
       e.preventDefault();
+      // Gridstack and suppressTouchClick() wait for the touchend. It always goes to the element touched
+      // first, never to the dialog.
+      if (e.type === 'touchend') return;
       e.stopPropagation();
       const maybe = e as unknown as { stopImmediatePropagation?: () => void };
       if (typeof maybe.stopImmediatePropagation === 'function') maybe.stopImmediatePropagation();
@@ -724,6 +733,23 @@ export class GestureDirective {
     };
     types.forEach(t => document.addEventListener(t, cancel, opts));
     const timer = window.setTimeout(teardown, timeoutMs);
+  }
+
+  /**
+   * When the finger lifts, the browser still sends a click. If the double tap or long press opened a
+   * dialog or a menu, that click lands on the backdrop and closes it. Canceling the touchend cancels
+   * the click.
+   */
+  private suppressTouchClick(): void {
+    if (this.currentPointerType !== 'touch') return;
+    const opts: AddEventListenerOptions = { capture: true, passive: false };
+    const release = (e: Event) => {
+      if (e.type === 'touchend' && e.cancelable) e.preventDefault();
+      document.removeEventListener('touchend', release, opts);
+      document.removeEventListener('touchcancel', release, opts);
+    };
+    document.addEventListener('touchend', release, opts);
+    document.addEventListener('touchcancel', release, opts);
   }
 
   private onPointerMove = (ev: PointerEvent) => this.handlePointerMotion(ev, 'move');
@@ -904,6 +930,7 @@ export class GestureDirective {
       const dist = Math.hypot(ev.clientX - this.lastTapX, ev.clientY - this.lastTapY);
       if (dt <= this._doubleTapInterval && dist <= this._tapSlop) {
         this.emitDoubleTapEvent({ x: ev.clientX, y: ev.clientY, dt });
+        this.suppressTouchClick();
         this.lastTapTime = 0;
         this.potentialDoubleTap = false; // completed
       } else {

@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, DestroyRef, inject, OnDestroy, viewChild, ElementRef, computed, effect, untracked, signal } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, inject, OnDestroy, viewChild, computed, effect, untracked, signal } from '@angular/core';
 import { GestureDirective } from '../../directives/gesture.directive';
 import { GridstackComponent, NgGridStackNode, NgGridStackWidget, NgGridStackOptions, } from 'gridstack/dist/angular';
 import { GridItemHTMLElement, GridStackOptions } from 'gridstack';
@@ -23,11 +23,6 @@ import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-b
 import { PluginConfigClientService } from '../../services/plugin-config-client.service';
 
 interface PressGestureDetail { x?: number; y?: number; center?: { x: number; y: number }; }
-interface GridApi {
-  getRow?: () => number;
-  cellHeight?: (val: number) => void;
-  batchUpdate?: (flag?: boolean) => void;
-}
 
 @Component({
   selector: 'dashboard',
@@ -49,14 +44,11 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
   private readonly _pluginConfig = inject(PluginConfigClientService);
   protected readonly _router = inject(Router);
-  private readonly _hostEl = inject(ElementRef<HTMLElement>);
   protected isDashboardStatic = computed(() => this.dashboard.isDashboardStatic());
   protected readonly dashboardStaticView = computed(() => this.dashboard.isDashboardStatic());
   protected readonly gridIsEmpty = signal<boolean>(true);
   private readonly _gridstack = viewChild.required<GridstackComponent>('grid');
   private _previousIsStaticState = true;
-  /** Suppress starting a drag sequence right after a long-press add (until pointer released) */
-  private _suppressDrag = false;
 
 
   private subGridOptions: GridStackOptions = {
@@ -70,8 +62,9 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   protected readonly gridOptions = signal<NgGridStackOptions>({
     column: 24,
     row: 24,
+    cellHeight: 'fill', // the 24 rows always share the full height
     margin: 4,
-    float: true,
+    mode: 'float',
     resizable: { handles: 'all' },
     acceptWidgets: true,
     subGridDynamic: false,
@@ -79,15 +72,11 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     children: []
   });
   private _boundHandleKeyDown = this.handleKeyDown.bind(this);
-  private _resizeObserver?: ResizeObserver;
-  private _pendingResizeRaf: number | null = null;
-  private _lastContainerHeight = 0;
-  private _lastCellHeight = 0;
   private _addDialogOpen = false;
   private _clipboardSheetOpen = false;
 
   constructor() {
-    GridstackComponent.addComponentToSelectorType([
+    GridstackComponent.registerComponents([
       WidgetHost2Component,
       GroupWidgetComponent
     ]);
@@ -120,34 +109,10 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     this._gridstack().grid?.setStatic(this._previousIsStaticState);
     this.syncGridEmptyState();
-    this.resizeGridColumns();
-    this.setupResizeObserver();
     this._uiEvent.addHotkeyListener(
       this._boundHandleKeyDown,
       { ctrlKey: true, keys: ['arrowdown', 'arrowup'] } // Filter for arrow keys with Ctrl
     );
-
-    // Hook Gridstack drag lifecycle early to suppress long-press during slow drags
-    try {
-      const gridCmp = this._gridstack();
-      const grid = gridCmp.grid as { on: (event: string, cb: (...args: unknown[]) => void) => void } | undefined;
-      if (grid && typeof grid.on === 'function') {
-        grid.on('dragstart', () => {
-          this._uiEvent.isDragging.set(true);
-        });
-        grid.on('dragstop', () => {
-          // Slight delay ensures any pending pointerup has processed before clearing flag
-          setTimeout(() => this._uiEvent.isDragging.set(false), 0);
-        });
-        // Also handle resize interactions
-        grid.on('resizestart', () => {
-          this._uiEvent.isDragging.set(true);
-        });
-        grid.on('resizestop', () => {
-          setTimeout(() => this._uiEvent.isDragging.set(false), 0);
-        });
-      }
-    } catch { /* ignore grid hook errors */ }
 
     this.dashboard.widgetAction$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe((action: widgetOperation | null) => {
       if (action) {
@@ -188,58 +153,12 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private setupResizeObserver(): void {
-    if (this._resizeObserver) return;
-    const host = this._hostEl.nativeElement;
-    try {
-      this._resizeObserver = new ResizeObserver(() => {
-        if (this._pendingResizeRaf !== null) return; // throttle to next frame
-        this._pendingResizeRaf = requestAnimationFrame(() => {
-          this._pendingResizeRaf = null;
-          this.resizeGridColumns();
-        });
-      });
-      this._resizeObserver.observe(host);
-    } catch { /* ignore if ResizeObserver unsupported */ }
-  }
-
   private handleKeyDown(key: string): void {
     if (key === 'arrowdown') {
       this.previousDashboard();
     } else if (key === 'arrowup') {
       this.nextDashboard();
     }
-  }
-
-  protected resizeGridColumns(): void {
-    try {
-      const gridCmp = this._gridstack();
-      const baseGrid = gridCmp.grid;
-      if (!baseGrid) return;
-
-      const grid = baseGrid as GridApi;
-      const containerHeight = this._hostEl.nativeElement.clientHeight || window.innerHeight;
-      if (containerHeight === this._lastContainerHeight) {
-        // Host height unchanged; skip unless first run produced no cell height.
-        if (this._lastCellHeight > 0) return;
-      }
-      const rows = grid.getRow ? grid.getRow() : 0;
-      if (rows > 0 && grid.cellHeight) {
-        const rowCount: number = Number(rows) || 0;
-        let cellHeight = rowCount > 0 ? (containerHeight / rowCount) : 1;
-        cellHeight = Math.max(1, Math.round(cellHeight * 100) / 100); // keep 2-dec precision
-        if (this._lastCellHeight === cellHeight && this._lastContainerHeight === containerHeight) {
-          return; // nothing changed
-        }
-        grid.cellHeight(cellHeight as unknown as number);
-        if (grid.batchUpdate) {
-          grid.batchUpdate();
-          grid.batchUpdate(false);
-        }
-        this._lastContainerHeight = containerHeight;
-        this._lastCellHeight = cellHeight;
-      }
-    } catch { /* swallow errors silently */ }
   }
 
   /**
@@ -249,11 +168,15 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
    * @memberof DashboardComponent
    */
   private loadDashboard(dashboardId: number): void {
-    const dashboards = this.dashboard.dashboards();
-    const dashboard = dashboards[dashboardId];
+    if (this._destroyRef.destroyed) return;
+    const dashboard = this.dashboard.dashboards()[dashboardId];
+    if (!dashboard) {
+      console.error(`[Dashboard Component] No dashboard at index ${dashboardId}`);
+      return;
+    }
     const _gridstack = this._gridstack();
-    // If grid not yet ready (rare timing race), retry next microtask.
-    if (!_gridstack?.grid || !dashboard) {
+    // The first load can run before the grid is created: retry once this render is done.
+    if (!_gridstack.grid) {
       queueMicrotask(() => this.loadDashboard(dashboardId));
       return;
     }
@@ -263,6 +186,20 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     _gridstack.grid.load(dashboardConfiguration);
     _gridstack.grid.batchUpdate(false);
     this.syncGridEmptyState();
+  }
+
+  protected onInteractionStart(): void {
+    this._uiEvent.isDragging.set(true);
+  }
+
+  protected onInteractionStop(): void {
+    // Clear the flag once any pending pointerup has been processed.
+    setTimeout(() => this._uiEvent.isDragging.set(false), 0);
+  }
+
+  /** Gridstack sends no dragstop when a widget is dropped in another grid (in or out of a group). */
+  protected onPointerRelease(): void {
+    if (this._uiEvent.isDragging()) this.onInteractionStop();
   }
 
   protected onGridItemsChanged(): void {
@@ -494,50 +431,26 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
 
   private addWidgetToGrid(widget: WidgetDescription, x: number, y: number): void {
     const ID = UUID.create();
-    let newWidget: NgGridStackWidget = {};
-
-    if (widget.selector === 'group-widget') {
-      newWidget = {
-        x,
-        y,
-        w: 3,
-        h: 4,
-        id: ID,
-        selector: "group-widget",
-        input: {
-          widgetProperties: {
-            type: widget.selector,
-            uuid: ID,
-            config: {
-              displayName: "Group Widget",
-              color: "contrast"
-            },
-            autoOpenOptionsOnCreate: true
-          }
-        },
-        subGridOpts: {
-          children: []
-        },
-      };
-    } else {
-      newWidget = {
-        x,
-        y,
-        w: widget.defaultWidth,
-        h: widget.defaultHeight,
-        minW: widget.minWidth,
-        minH: widget.minHeight,
-        id: ID,
-        selector: "widget-host2",
-        input: {
-          widgetProperties: {
-            type: widget.selector,
-            uuid: ID,
-            autoOpenOptionsOnCreate: true,
-          }
+    const isGroup = widget.selector === 'group-widget';
+    const newWidget: NgGridStackWidget = {
+      x,
+      y,
+      w: widget.defaultWidth,
+      h: widget.defaultHeight,
+      minW: widget.minWidth,
+      minH: widget.minHeight,
+      id: ID,
+      component: isGroup ? 'group-widget' : 'widget-host2',
+      props: {
+        widgetProperties: {
+          type: widget.selector,
+          uuid: ID,
+          autoOpenOptionsOnCreate: true,
+          ...(isGroup && { config: { displayName: 'Group', color: 'contrast' } })
         }
-      };
-    }
+      },
+      ...(isGroup && { subGridOpts: { children: [] } })
+    };
 
     // NEW: if default doesn't fit, pick the biggest size that fits (between min and default)
     const gridCmp = this._gridstack();
@@ -567,7 +480,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     }
 
     const item = grid.addWidget(newWidget);
-    const node = item.gridstackNode;
+    const node = item?.gridstackNode;
     if (node?.subGrid && node.subGridOpts) {
       node.subGridOpts.row = node.subGridOpts.minRow = node.subGridOpts.maxRow = node.h; // Ensure subgrid rows match initial height
     }
@@ -603,55 +516,25 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     return best ? { w: best.w, h: best.h } : null;
   }
 
-  /** Cancel the active pointer sequence so gridstack won't treat subsequent movement (while still holding) as a drag */
-  private cancelPointerSequence(): void {
-    if (this._suppressDrag) return;
-    this._suppressDrag = true;
-    // Temporarily set grid static so internal pointermove handlers ignore drags
-    try {
-      const gridCmp = this._gridstack();
-      gridCmp.grid?.setStatic(true);
-    } catch { /* ignore if grid not ready */ }
-    ['pointerup', 'mouseup', 'touchend'].forEach(type => {
-      document.dispatchEvent(new Event(type, { bubbles: true }));
-    });
-  }
-
-  protected onPointerRelease(): void {
-    if (this._suppressDrag) {
-      this._suppressDrag = false;
-      // Restore original static (edit) state: if dashboard not static we re-enable drag
-      if (!this.dashboard.isDashboardStatic()) {
-        try {
-          const gridCmp = this._gridstack();
-          gridCmp.grid?.setStatic(false);
-        } catch { /* ignore if grid not ready */ }
-      }
-    }
-  }
-
   private duplicateWidget(item: GridItemHTMLElement): void {
     const ID = UUID.create();
-    type NodeWithWidgetInput = NgGridStackNode & {
-      selector?: string;
-      input?: { widgetProperties?: { type: string; config: unknown } };
-    };
-    const source = item.gridstackNode as NodeWithWidgetInput | undefined;
-    if (!source?.input?.widgetProperties) {
+    const source = item.gridstackNode as NgGridStackWidget | undefined;
+    const widgetProps = source?.props?.widgetProperties;
+    if (!source || !widgetProps) {
       return;
     }
-    const newItem = {
+    const newItem: NgGridStackWidget = {
       w: source.w, h: source.h,
       id: ID,
-      selector: source.selector,
-      input: {
+      component: source.component,
+      props: {
         widgetProperties: {
-          type: source.input.widgetProperties.type,
+          type: widgetProps.type,
           uuid: ID,
-          config: cloneDeep(source.input.widgetProperties.config)
+          config: cloneDeep(widgetProps.config)
         }
       }
-    } as NgGridStackWidget;
+    };
 
     const _gridstack = this._gridstack();
     const grid = _gridstack.grid;
@@ -676,23 +559,23 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     if (this.dashboard.isDashboardStatic()) return;
 
     const clipboard = this.dashboard.widgetClipboard();
-    const widgetProps = clipboard?.input?.widgetProperties;
+    const widgetProps = clipboard?.props?.widgetProperties;
     if (!clipboard || !widgetProps?.type) return;
 
     const ID = UUID.create();
-    const newItem = {
+    const newItem: NgGridStackWidget = {
       w: clipboard.w,
       h: clipboard.h,
       id: ID,
-      selector: clipboard.selector,
-      input: {
+      component: clipboard.component,
+      props: {
         widgetProperties: {
           type: widgetProps.type,
           uuid: ID,
           config: cloneDeep(widgetProps.config)
         }
       }
-    } as NgGridStackWidget;
+    };
 
     if (typeof x === 'number' && typeof y === 'number') {
       newItem.x = x;
@@ -767,24 +650,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    const _gridstack = this._gridstack();
-    if (_gridstack?.grid) {
-      _gridstack.grid.offAll(); // Ensure this cleans up event listeners
-      _gridstack.grid.destroy();
-    }
-
-    if (this._resizeObserver) {
-      try {
-        this._resizeObserver.disconnect();
-      } catch { /* ignore */ }
-      this._resizeObserver = undefined;
-    }
-
-    if (this._pendingResizeRaf !== null) {
-      cancelAnimationFrame(this._pendingResizeRaf);
-      this._pendingResizeRaf = null;
-    }
-
     this._uiEvent.removeHotkeyListener(this._boundHandleKeyDown);
   }
 }

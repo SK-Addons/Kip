@@ -33,8 +33,9 @@ In edit mode, widgets show dashed outlines.
 
 ### What You Can Do in Edit Mode
 - Add a widget (long press empty space → Add Widget)
-- Move a widget (drag)
-- Resize a widget (drag edges/corners)
+- Group related widgets (add a Group widget, then drag widgets into it)
+- Move a widget (drag). On a touch screen, hold the widget until it wiggles, then drag
+- Resize a widget (drag edges/corners). On a touch screen, hold the edge until the widget's outline blinks, then drag
 - Configure a widget (double tap/double click)
 - Duplicate a widget (long press → Duplicate)
 - Delete a widget (long press → Delete, then confirm)

@@ -10,8 +10,8 @@ export const DefaultDashboard: Dashboard[] = [
           "w": 24,
           "h": 24,
           "id": "d1d58e6f-f8b4-4a72-9597-7f92aa6776fc",
-          "selector": "widget-host2",
-          "input": {
+          "component": "widget-host2",
+          "props": {
             "widgetProperties": {
               "type": "widget-tutorial",
               "uuid": "d1d58e6f-f8b4-4a72-9597-7f92aa6776fc"

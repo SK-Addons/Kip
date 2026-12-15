@@ -1,7 +1,7 @@
-import { Component, inject, Type, ViewChild, ViewContainerRef, Input, effect, ComponentRef, OnDestroy, OnInit, untracked, inputBinding, computed, Signal } from '@angular/core';
+import { Component, inject, Type, ViewChild, ViewContainerRef, effect, ComponentRef, OnDestroy, OnInit, untracked, ElementRef, input, inputBinding, computed, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
-import { GestureDirective } from '../../directives/gesture.directive';
+import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../directives/gesture.directive';
 import { TwoFingerTapDirective } from '../../directives/two-finger-tap.directive';
 import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
 import { IWidget, IWidgetPath, IWidgetSvcConfig } from '../../interfaces/widgets-interface';
@@ -10,6 +10,7 @@ import { BaseWidget } from 'gridstack/dist/angular';
 import { WidgetStreamsDirective } from '../../directives/widget-streams.directive';
 import { WidgetMetadataDirective } from '../../directives/widget-metadata.directive';
 import { WidgetRuntimeDirective } from '../../directives/widget-runtime.directive';
+import { cancelPendingWidgetMove } from '../../utils/gridstack.util';
 import { unitColorVar } from '../../utils/themeColors.utils';
 import { DialogService } from '../../services/dialog.service';
 import { DashboardService } from '../../services/dashboard.service';
@@ -58,9 +59,11 @@ type TOverlayGate = 'history' | 'options' | 'sheet';
  * 6. Persisting the merged runtime config during serialize for Gridstack state.
  */
 export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestroy {
-  // Gridstack supplies a single widgetProperties object - does NOT support input signal yet
-  @Input({ required: true }) protected widgetProperties!: IWidget;
+  /** Set by gridstack from the widget's saved `props`. */
+  protected readonly widgetProperties = input.required<IWidget>();
+  protected readonly longPressMs = WIDGET_EDIT_LONG_PRESS_MS;
   @ViewChild('childOutlet', { read: ViewContainerRef, static: true }) private outlet!: ViewContainerRef;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dialog = inject(DialogService);
   protected readonly dashboard = inject(DashboardService);
   private readonly bottomSheet = inject(MatBottomSheet);
@@ -92,7 +95,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
 
   private acquireOverlay(kind: TOverlayGate): boolean {
     if (this.openOverlays.has(kind)) {
-      this.debug(`${kind} already open; ignoring`, { widgetId: this.widgetProperties?.uuid });
+      this.debug(`${kind} already open; ignoring`, { widgetId: this.widgetProperties().uuid });
       return false;
     }
 
@@ -119,11 +122,11 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   }
 
   ngOnInit(): void {
-    const type = this.widgetProperties.type;
+    const type = this.widgetProperties().type;
     if (!type) return;
-    const shouldAutoOpenOptions = this.widgetProperties.autoOpenOptionsOnCreate === true;
+    const shouldAutoOpenOptions = this.widgetProperties().autoOpenOptionsOnCreate === true;
     if (shouldAutoOpenOptions) {
-      delete this.widgetProperties.autoOpenOptionsOnCreate;
+      delete this.widgetProperties().autoOpenOptionsOnCreate;
     }
     // Widget components are lazy-loaded, so resolution is async. Kick it off; the child is created
     // once its chunk resolves (instant for an already-loaded type, a fetch on first use).
@@ -144,9 +147,9 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     const defaultCfg = this.getDefaultConfig();
 
     // Initialize runtime with merged config prior to creating the visual component so streams/meta can bind early.
-    this.runtime?.initialize?.(defaultCfg, this.widgetProperties.config);
+    this.runtime?.initialize?.(defaultCfg, this.widgetProperties().config);
     const merged = this.runtime?.options();
-    if (merged) this.widgetProperties.config = merged;
+    if (merged) this.widgetProperties().config = merged;
     // Initial diff-based streams wiring (registrations occur when child calls observe)
     this.streams?.applyStreamsConfigDiff?.(merged);
     this.meta?.applyMetaConfigDiff?.(merged);
@@ -154,8 +157,8 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     if (this.outlet && this.compType) {
       this.childRef = this.outlet.createComponent(this.compType, {
         bindings: [
-          inputBinding('id', () => this.widgetProperties.uuid),
-          inputBinding('type', () => this.widgetProperties.type),
+          inputBinding('id', () => this.widgetProperties().uuid),
+          inputBinding('type', () => this.widgetProperties().type),
           inputBinding('theme', this.theme)
         ]
       });
@@ -180,17 +183,17 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
    * Gridstack persistence hook. Ensures we always write the merged runtime options
    * (default + user) so external dashboard storage stays in sync.
    * Falls back to an empty object to avoid Gridstack serializing `undefined`.
-   * @returns Gridstack input mapping containing updated `widgetProperties`.
+   * @returns Gridstack props containing updated `widgetProperties`.
    */
   public override serialize(): NgCompInputs {
     const merged = this.runtime?.options();
     if (merged) {
-      this.widgetProperties.config = merged;
-    } else if (!this.widgetProperties.config) {
+      this.widgetProperties().config = merged;
+    } else if (!this.widgetProperties().config) {
       // As a final fallback ensure config is at least an empty object to avoid Gridstack persisting undefined
-      this.widgetProperties.config = {} as IWidgetSvcConfig;
+      this.widgetProperties().config = {} as IWidgetSvcConfig;
     }
-    return { widgetProperties: this.widgetProperties as IWidget } as NgCompInputs;
+    return { widgetProperties: this.widgetProperties() } as NgCompInputs;
   }
 
   /**
@@ -205,7 +208,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     }
     const runtimeCfg = this.runtime?.options();
     if (runtimeCfg) {
-      this.widgetProperties.config = runtimeCfg;
+      this.widgetProperties().config = runtimeCfg;
     }
 
     this.streams?.applyStreamsConfigDiff?.(runtimeCfg);
@@ -223,13 +226,13 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       const defaultCfg = this.getDefaultConfig();
       this.runtime?.initialize?.(defaultCfg, cloneDeep(saved));
       const merged = this.runtime?.options();
-      if (merged) this.widgetProperties.config = merged;
+      if (merged) this.widgetProperties().config = merged;
       this.streams?.applyStreamsConfigDiff?.(merged);
       this.meta?.applyMetaConfigDiff?.(merged);
-      // console.debug('[Host2] cancel revert applied', this.widgetProperties.uuid, { found: !!saved });
+      // console.debug('[Host2] cancel revert applied', this.widgetProperties().uuid, { found: !!saved });
     } catch (error) {
       console.error('[Host2] failed to reinitialize saved config', {
-        widgetId: this.widgetProperties?.uuid,
+        widgetId: this.widgetProperties().uuid,
         error
       });
     }
@@ -237,7 +240,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
 
   /**
    * Lookup the saved configuration for this widget from the active dashboard.
-   * Prefers Angular Gridstack input mapping; falls back to any legacy shape.
+   * Looks inside group widgets too.
    */
   private getSavedConfigForSelf(): IWidgetSvcConfig | undefined {
     try {
@@ -246,14 +249,17 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       if (activeIdx == null || activeIdx < 0) {
         return undefined;
       }
-      const dash = dashboards?.[activeIdx];
-      type NodeWithConfig = NgGridStackWidget & {
-        input?: { widgetProperties?: { config?: IWidgetSvcConfig } };
-        widgetProperties?: { config?: IWidgetSvcConfig };
+      const uuid = this.widgetProperties().uuid;
+      const findSelf = (nodes: NgGridStackWidget[]): NgGridStackWidget | undefined => {
+        for (const node of nodes) {
+          if (node?.id === uuid) return node;
+          const nested = findSelf((node?.subGridOpts?.children ?? []) as NgGridStackWidget[]);
+          if (nested) return nested;
+        }
+        return undefined;
       };
-      const nodes = (dash?.configuration as NgGridStackWidget[] | undefined) ?? [];
-      const node = nodes.find(n => n?.id === this.widgetProperties.uuid) as NodeWithConfig | undefined;
-      return node?.input?.widgetProperties?.config ?? node?.widgetProperties?.config ?? undefined;
+      const saved = findSelf((dashboards?.[activeIdx]?.configuration ?? []) as NgGridStackWidget[]);
+      return saved?.props?.widgetProperties?.config as IWidgetSvcConfig | undefined;
     } catch {
       return undefined;
     }
@@ -283,33 +289,28 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
    */
   public openWidgetOptions(e: Event | CustomEvent): void {
     (e as Event).stopPropagation();
-    this.debug('openWidgetOptions invoked', { widgetId: this.widgetProperties?.uuid, static: this.dashboard.isDashboardStatic() });
+    this.debug('openWidgetOptions invoked', { widgetId: this.widgetProperties().uuid, static: this.dashboard.isDashboardStatic() });
     if (!this.dashboard.isDashboardStatic()) {
       if (!this.acquireOverlay('options')) {
         return;
       }
-      if (!this.widgetProperties) {
-        this.releaseOverlay('options');
-        return;
-      }
-
       try {
         this.dialog.openWidgetOptions({
           title: 'Widget Options',
-          config: this.widgetProperties.config,
+          config: this.widgetProperties().config,
           confirmBtnText: 'Save',
           cancelBtnText: 'Cancel'
         }).afterClosed().subscribe(result => {
           this.releaseOverlay('options');
           if (result) {
-            this.debug('options saved', { widgetId: this.widgetProperties?.uuid });
+            this.debug('options saved', { widgetId: this.widgetProperties().uuid });
             this.applyRuntimeConfig(result);
           }
         });
       } catch (error) {
         this.releaseOverlay('options');
         console.error('[Host2] failed to open widget options', {
-          widgetId: this.widgetProperties?.uuid,
+          widgetId: this.widgetProperties().uuid,
           error
         });
       }
@@ -325,15 +326,16 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
    */
   public openBottomSheet(e: Event | CustomEvent): void {
     (e as Event).stopPropagation();
-    this.debug('openBottomSheet invoked', { widgetId: this.widgetProperties?.uuid, static: this.dashboard.isDashboardStatic() });
+    this.debug('openBottomSheet invoked', { widgetId: this.widgetProperties().uuid, static: this.dashboard.isDashboardStatic() });
     if (!this.dashboard.isDashboardStatic()) {
       if (this._uiEvent.isDragging()) {
-        this.debug('bottom sheet suppressed during drag', { widgetId: this.widgetProperties?.uuid });
+        this.debug('bottom sheet suppressed during drag', { widgetId: this.widgetProperties().uuid });
         return;
       }
       if (!this.acquireOverlay('sheet')) {
         return;
       }
+      cancelPendingWidgetMove(this.host.nativeElement);
       const isLinuxFirefox = typeof navigator !== 'undefined' &&
         /Linux/.test(navigator.platform) &&
         /Firefox/.test(navigator.userAgent);
@@ -342,19 +344,19 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
         const sheetRef = this.bottomSheet.open(WidgetHostBottomSheetComponent, isLinuxFirefox ? { disableClose: true, data: { showCancel: true } } : {});
         sheetRef.afterDismissed().subscribe((action) => {
           this.releaseOverlay('sheet');
-          this.debug('bottom sheet dismissed', { widgetId: this.widgetProperties?.uuid, action });
+          this.debug('bottom sheet dismissed', { widgetId: this.widgetProperties().uuid, action });
           switch (action) {
             case 'delete':
-              this.dashboard.deleteWidget(this.widgetProperties.uuid);
+              this.dashboard.deleteWidget(this.widgetProperties().uuid);
               break;
             case 'duplicate':
-              this.dashboard.duplicateWidget(this.widgetProperties.uuid);
+              this.dashboard.duplicateWidget(this.widgetProperties().uuid);
               break;
             case 'copy':
-              this.dashboard.copyWidget(this.widgetProperties.uuid);
+              this.dashboard.copyWidget(this.widgetProperties().uuid);
               break;
             case 'cut':
-              this.dashboard.cutWidget(this.widgetProperties.uuid);
+              this.dashboard.cutWidget(this.widgetProperties().uuid);
               break;
             default:
               break;
@@ -363,7 +365,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       } catch (error) {
         this.releaseOverlay('sheet');
         console.error('[Host2] failed to open bottom sheet', {
-          widgetId: this.widgetProperties?.uuid,
+          widgetId: this.widgetProperties().uuid,
           error
         });
       }
@@ -418,19 +420,19 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
 
     try {
       const seriesDefinitions = await this.resolveEffectiveSeriesDefinitions();
-      if (!this.isHistoryDialogEligible(this.widgetProperties, seriesDefinitions)) {
+      if (!this.isHistoryDialogEligible(this.widgetProperties(), seriesDefinitions)) {
         this.releaseOverlay('history');
         return;
       }
 
-      const familyDescriptor = getElectricalWidgetFamilyDescriptor(this.widgetProperties?.type);
-      const title = this.widgetProperties?.config?.displayName
+      const familyDescriptor = getElectricalWidgetFamilyDescriptor(this.widgetProperties().type);
+      const title = this.widgetProperties().config?.displayName
         || familyDescriptor?.displayTitle
         || 'Widget Data History';
 
       const dialogRef = await this.dialog.openWidgetHistoryDialog({
         title,
-        widget: this.widgetProperties,
+        widget: this.widgetProperties(),
         seriesDefinitions
       });
       dialogRef.afterClosed().subscribe(() => {
@@ -439,14 +441,14 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     } catch (error) {
       this.releaseOverlay('history');
       console.error('[Host2] failed to open history dialog', {
-        widgetId: this.widgetProperties?.uuid,
+        widgetId: this.widgetProperties().uuid,
         error
       });
     }
   }
 
   private async resolveEffectiveSeriesDefinitions(): Promise<IKipSeriesDefinition[]> {
-    const resolved = this.historySync.resolveSeriesForWidget(this.widgetProperties);
+    const resolved = this.historySync.resolveSeriesForWidget(this.widgetProperties());
     const hasTemplateSeries = resolved.some(isKipTemplateSeriesDefinition);
 
     if (!hasTemplateSeries) {
@@ -458,7 +460,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       return resolved;
     }
 
-    const widgetUuid = this.widgetProperties?.uuid;
+    const widgetUuid = this.widgetProperties().uuid;
     if (!widgetUuid) {
       return resolved;
     }

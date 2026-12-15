@@ -7,7 +7,7 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { WidgetHost2Component } from './widget-host2.component';
 import { WidgetRuntimeDirective } from '../../directives/widget-runtime.directive';
 import { DialogService } from '../../services/dialog.service';
-import { DashboardService } from '../../services/dashboard.service';
+import { Dashboard, DashboardService } from '../../services/dashboard.service';
 import { WidgetService } from '../../services/widget.service';
 import { AppService } from '../../services/app-service';
 import { DashboardHistorySeriesSyncService } from '../../services/dashboard-history-series-sync.service';
@@ -16,6 +16,7 @@ import { SettingsService } from '../../services/settings.service';
 import { UnitsService } from '../../services/units.service';
 import { KipSeriesApiClientService } from '../../services/kip-series-api-client.service';
 import { IWidget } from '../../interfaces/widgets-interface';
+import type { NgGridStackWidget } from 'gridstack/dist/angular';
 
 @Component({
     selector: 'test-host2-child',
@@ -45,7 +46,7 @@ function createPointerUpTouchEvent(init: PointerEventInit): PointerEvent {
 class DashboardServiceStub {
     public readonly isDashboardStatic = signal<boolean>(true);
     public readonly layoutEditCanceled = signal<number>(0);
-    public readonly dashboards = signal([]);
+    public readonly dashboards = signal<Dashboard[]>([]);
     public readonly activeDashboard = signal(0);
     public deleteWidget = vi.fn();
     public duplicateWidget = vi.fn();
@@ -169,9 +170,7 @@ describe('WidgetHost2Component', () => {
                 }
             }
         } as unknown as IWidget;
-        (component as unknown as {
-            widgetProperties: IWidget;
-        }).widgetProperties = testWidget;
+        fixture.componentRef.setInput('widgetProperties', testWidget);
     });
 
     it('opens history dialog from context menu when dashboard is locked', async () => {
@@ -398,6 +397,27 @@ describe('WidgetHost2Component', () => {
         });
 
         expect(testWidget.config).toEqual(configSnapshot);
+    });
+
+    it.each([
+        ['on the dashboard', (saved: NgGridStackWidget) => [saved]],
+        ['in a group', (saved: NgGridStackWidget) => [{ id: 'group-1', subGridOpts: { children: [saved] } }]]
+    ])('restores the saved config when layout editing is canceled, for a widget %s', async (_where, wrap) => {
+        const savedConfig = { displayName: 'Saved name' };
+        dashboard.dashboards.set([{
+            id: 'd-0',
+            configuration: wrap({ id: 'widget-1', props: { widgetProperties: { uuid: 'widget-1', type: 'widget-numeric', config: savedConfig } } })
+        }]);
+        widgetServiceMock.getComponentType.mockResolvedValue(TestHost2ChildComponent);
+        fixture.detectChanges();
+        const runtime = fixture.debugElement.injector.get(WidgetRuntimeDirective);
+        await vi.waitFor(() => expect(runtime.options()?.displayName).toBe('STW'));
+
+        runtime.setRuntimeConfig({ displayName: 'Unsaved edit' });
+        dashboard.layoutEditCanceled.set(1);
+        fixture.detectChanges();
+
+        expect(runtime.options()?.displayName).toBe('Saved name');
     });
 
     it('sets the unit symbol colour from the widget colour, and follows a change', () => {

@@ -34,6 +34,15 @@ When using "Login to Server" mode, you can save and retrieve configuration backu
 - **User Scope**: Each user has their own private storage space. Users cannot access or view each other's storage.
 - **Global Scope**: Accessible only to users with Signal K "Admin" permissions. This shared storage space allows configuration backups to be shared between users. To share configurations, both users must, at least temporarily, have admin permissions.
 
+### Going Back to KIP 4
+
+KIP 5 converts your KIP 4 configurations the first time you open it. KIP 4 cannot read a converted configuration.
+
+- **Login to Server mode**: KIP 5 saves its configurations in a new file, `13.0.0.json`, and never changes the KIP 4 file, `11.0.0.json`. If you reinstall KIP 4, it finds its configurations as you left them. Changes made in one version do not appear in the other. Both files are on the Signal K server, in `~/.signalk/applicationData/users/(username)/kip/` and `~/.signalk/applicationData/global/kip/`.
+- **Local storage**: the converted configuration replaces the old one in your browser. Before you open KIP 5, use **Download** to keep a copy that KIP 4 can load. KIP also keeps one in the local storage entry `configBackupV12`.
+
+Global configurations need Signal K "Admin" permissions: they are converted when a user who already has them opens KIP 5 for the first time.
+
 ## Planning Configurations
 
 If you log in with the same user credentials, your configuration will be consistent across all devices and browsers. 

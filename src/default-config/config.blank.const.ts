@@ -4,7 +4,7 @@ import { DefaultUnitsConfig } from "./config.blank.units.const";
 import { UUID } from "../app/core/utils/uuid.util";
 
 export const DefaultAppConfig: IAppConfig = {
-  "configVersion": 12,
+  "configVersion": 13,
   "autoNightMode": true,
   "redNightMode": false,
   "nightModeBrightness": 0.27,

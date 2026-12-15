@@ -8,8 +8,8 @@ export interface NgGridStackNode {
 }
 
 export interface NgGridStackWidget extends NgGridStackNode {
-  input?: NgCompInputs;
-  selector?: string;
+  props?: NgCompInputs;
+  component?: string;
   w?: number;
   h?: number;
   x?: number;
@@ -40,13 +40,6 @@ export class GridstackComponent {
       void flag;
       return undefined;
     },
-    on: (event: string, cb: (...args: unknown[]) => void) => {
-      void event;
-      void cb;
-      return undefined;
-    },
-    offAll: () => undefined,
-    destroy: () => undefined,
     getGridItems: () => [] as (HTMLElement & { gridstackNode?: Record<string, unknown> })[],
     getCellFromPixel: (point: { left: number; top: number }) => {
       void point;
@@ -77,14 +70,9 @@ export class GridstackComponent {
       void flag;
       return undefined;
     },
-    getRow: () => 24,
-    cellHeight: (value: number) => {
-      void value;
-      return undefined;
-    },
   };
 
-  public static addComponentToSelectorType(components: unknown[]): void {
+  public static registerComponents(components: unknown[]): void {
     void components;
     // no-op for tests
   }

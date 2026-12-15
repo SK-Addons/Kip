@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
 import { Router } from '@angular/router';
 
@@ -133,5 +133,32 @@ describe('AppNetworkInitService', () => {
         privateApi.getDatasetService();
 
         expect(mockDatasetOrchestrator.pruneOrphanDatasets).toHaveBeenCalledTimes(1);
+    });
+
+    describe('shared configuration file', () => {
+        const notFound = { status: 404 };
+        const load = (files: Record<number, unknown>) => {
+            mockStorage.getConfig.mockImplementation(async (_scope: string, _name: string, file: number) => {
+                if (!(file in files)) throw notFound;
+                return files[file];
+            });
+            return (service as unknown as { loadSharedConfig: (name: string) => Promise<unknown> }).loadSharedConfig('default');
+        };
+        const config = (configVersion: number) => ({ app: { configVersion } });
+
+        afterEach(() => mockStorage.getConfig.mockReset().mockResolvedValue({}));
+
+        it('uses the current file when it has the configuration', async () => {
+            await expect(load({ 11: config(12), 13: config(13) })).resolves.toEqual(config(13));
+        });
+
+        it('starts with the configuration of the previous file when there is none yet', async () => {
+            await expect(load({ 11: config(12) })).resolves.toEqual(config(12));
+        });
+
+        it('reports a missing configuration when no file has one that can be upgraded', async () => {
+            await expect(load({})).rejects.toBe(notFound);
+            await expect(load({ 11: config(0) })).rejects.toBe(notFound);
+        });
     });
 });

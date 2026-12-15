@@ -1,7 +1,7 @@
 import type { Mock } from "vitest";
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { Dashboard, DashboardService } from './dashboard.service';
 import { DashboardHistorySeriesSyncService } from './dashboard-history-series-sync.service';
@@ -9,6 +9,7 @@ import { IKipSeriesDefinition, KipSeriesApiClientService } from './kip-series-ap
 import { IEndpointStatus, SignalKConnectionService } from './signalk-connection.service';
 import { PluginConfigClientService } from './plugin-config-client.service';
 import { IWidget } from '../interfaces/widgets-interface';
+import { SettingsService } from './settings.service';
 import { WidgetService } from './widget.service';
 
 class DashboardServiceStub {
@@ -41,8 +42,8 @@ function createAutomaticNode(uuid: string, selector: string, options?: {
 
     return {
         id: uuid,
-        selector: 'widget-host2',
-        input: {
+        component: 'widget-host2',
+        props: {
             widgetProperties: {
                 uuid,
                 type: selector,
@@ -77,8 +78,8 @@ function createAutomaticNode(uuid: string, selector: string, options?: {
 function createArrayPathsNode(uuid: string, selector: string, supportAutomaticHistoricalSeries?: boolean): TWidgetNode {
     return {
         id: uuid,
-        selector: 'widget-host2',
-        input: {
+        component: 'widget-host2',
+        props: {
             widgetProperties: {
                 uuid,
                 type: selector,
@@ -113,8 +114,8 @@ function createArrayPathsNode(uuid: string, selector: string, supportAutomaticHi
 function createDataChartNode(uuid: string, path: string, period = 10): TWidgetNode {
     return {
         id: uuid,
-        selector: 'widget-host2',
-        input: {
+        component: 'widget-host2',
+        props: {
             widgetProperties: {
                 uuid,
                 type: 'widget-data-chart',
@@ -132,8 +133,8 @@ function createDataChartNode(uuid: string, path: string, period = 10): TWidgetNo
 function createWindTrendsNode(uuid: string): TWidgetNode {
     return {
         id: uuid,
-        selector: 'widget-host2',
-        input: {
+        component: 'widget-host2',
+        props: {
             widgetProperties: {
                 uuid,
                 type: 'widget-windtrends-chart',
@@ -148,8 +149,8 @@ function createWindTrendsNode(uuid: string): TWidgetNode {
 function createNonHistoryNode(uuid: string): TWidgetNode {
     return {
         id: uuid,
-        selector: 'widget-host2',
-        input: {
+        component: 'widget-host2',
+        props: {
             widgetProperties: {
                 uuid,
                 type: 'widget-gauge-ng-rpm',
@@ -176,6 +177,8 @@ describe('DashboardHistorySeriesSyncService', () => {
     };
     let reconcileSpy: Mock;
 
+    let configUpgrade: WritableSignal<boolean>;
+
     beforeEach(() => {
         historySeriesServiceEnabled = true;
         pluginConfigMock = {
@@ -197,6 +200,7 @@ describe('DashboardHistorySeriesSyncService', () => {
             getDefaultConfig: vi.fn().mockReturnValue(undefined)
         };
 
+        configUpgrade = signal(false);
         TestBed.configureTestingModule({
             providers: [
                 DashboardHistorySeriesSyncService,
@@ -204,6 +208,7 @@ describe('DashboardHistorySeriesSyncService', () => {
                 { provide: SignalKConnectionService, useClass: SignalKConnectionServiceStub },
                 { provide: PluginConfigClientService, useValue: pluginConfigMock },
                 { provide: WidgetService, useValue: widgetServiceMock },
+                { provide: SettingsService, useValue: { configUpgrade } },
                 {
                     provide: KipSeriesApiClientService,
                     useValue: {
@@ -289,6 +294,56 @@ describe('DashboardHistorySeriesSyncService', () => {
             sampleTime: 1200,
             enabled: true,
         });
+    });
+
+    it('should not reconcile dashboards that still have to be upgraded', async () => {
+        vi.useFakeTimers();
+        configUpgrade.set(true);
+        TestBed.inject(DashboardHistorySeriesSyncService);
+        connectionStub.serverServiceEndpoint$.next({
+            operation: 2,
+            message: 'Connected',
+            serverDescription: 'Signal K',
+            httpServiceUrl: 'http://localhost:3000/signalk/v1/api/',
+            WsServiceUrl: 'ws://localhost:3000/signalk/v1/stream'
+        });
+        dashboardStub.dashboards.set([{ id: 'dash-1', name: 'Dashboard 1', icon: 'dashboard-dashboard', configuration: [] }]);
+
+        await vi.advanceTimersByTimeAsync(800);
+
+        // An empty set would make the plugin delete every series.
+        expect(reconcileSpy).not.toHaveBeenCalled();
+    });
+
+    it('should include the series of widgets nested in a group', async () => {
+        vi.useFakeTimers();
+        TestBed.inject(DashboardHistorySeriesSyncService);
+        connectionStub.serverServiceEndpoint$.next({
+            operation: 2,
+            message: 'Connected',
+            serverDescription: 'Signal K',
+            httpServiceUrl: 'http://localhost:3000/signalk/v1/api/',
+            WsServiceUrl: 'ws://localhost:3000/signalk/v1/stream'
+        });
+
+        dashboardStub.dashboards.set([
+            {
+                id: 'dash-1',
+                name: 'Dashboard 1',
+                icon: 'dashboard-dashboard',
+                configuration: [{
+                    id: 'group-1',
+                    component: 'group-widget',
+                    props: { widgetProperties: { uuid: 'group-1', type: 'group-widget', config: {} } },
+                    subGridOpts: { children: [createDataChartNode('widget-data-1', 'navigation.speedThroughWater', 10)] }
+                }]
+            }
+        ]);
+
+        await vi.advanceTimersByTimeAsync(800);
+
+        const submitted = vi.mocked(reconcileSpy).mock.lastCall?.[0] ?? [];
+        expect(seriesIds(submitted)).toEqual(['widget-data-1:datachart']);
     });
 
     it('should preserve dedicated data chart and wind trends sync mappings', async () => {
@@ -449,7 +504,7 @@ describe('DashboardHistorySeriesSyncService', () => {
 
             const nextConfiguration = [...(dashboard.configuration ?? [])];
             const firstWidget = nextConfiguration[0] as unknown as {
-                input?: {
+                props?: {
                     widgetProperties?: {
                         config?: Record<string, unknown>;
                     };
@@ -458,14 +513,14 @@ describe('DashboardHistorySeriesSyncService', () => {
 
             const nextWidget = {
                 ...(nextConfiguration[0] as object),
-                input: {
-                    ...(firstWidget.input ?? {}),
+                props: {
+                    ...(firstWidget.props ?? {}),
                     widgetProperties: {
-                        ...(firstWidget.input?.widgetProperties ?? {}),
+                        ...(firstWidget.props?.widgetProperties ?? {}),
                         config: {
-                            ...(firstWidget.input?.widgetProperties?.config ?? {}),
+                            ...(firstWidget.props?.widgetProperties?.config ?? {}),
                             paths: {
-                                ...((firstWidget.input?.widgetProperties?.config?.paths as Record<string, unknown>) ?? {}),
+                                ...((firstWidget.props?.widgetProperties?.config?.paths as Record<string, unknown>) ?? {}),
                                 numericPath: {
                                     description: 'Numeric Data',
                                     path: 'navigation.speedOverGround',
@@ -554,8 +609,8 @@ describe('DashboardHistorySeriesSyncService', () => {
                 configuration: [
                     {
                         id: 'widget-dup',
-                        selector: 'widget-host2',
-                        input: {
+                        component: 'widget-host2',
+                        props: {
                             widgetProperties: {
                                 uuid: 'widget-dup',
                                 type: 'widget-numeric',
