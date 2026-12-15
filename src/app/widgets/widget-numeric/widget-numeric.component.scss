@@ -52,6 +52,8 @@ widget-fit-text {
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;
+  // The unit symbols' colour (widget colour, dimmed), but not their size: the unit has its own place.
+  color: var(--kip-unit-color, var(--kip-contrast-dim-color));
 }
 
 .unit {

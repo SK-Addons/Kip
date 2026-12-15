@@ -72,8 +72,6 @@ export interface AcView {
   bands: ElectricalBand[];
   /** Power / current colour: the zone colour while a reading is in a zone, dim when off. */
   valueColor: string;
-  /** Units, one tone below the value. */
-  unitColor: string;
   inZone: boolean;
   /** Status text: 'Off' with no supply, else the mode Signal K reports (Charging, Inverting...). */
   stateText: string;

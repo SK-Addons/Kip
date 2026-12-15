@@ -13,7 +13,7 @@ How KIP's main parts fit together and why the rules in `CLAUDE.md` and `.claude/
 ## Widgets
 
 - Widgets are Host2 widgets: the host provides config (`WidgetRuntimeDirective`) and data streams (`WidgetStreamsDirective`); the widget renders.
-- Widgets render in HTML layouts with shared KIP tokens, the KIP widget title and zone colours.
+- Widgets render in HTML or SVG with shared KIP tokens, the KIP widget title and zone colours. Which one to use, and the shared building blocks: `docs/widget-styling.md`.
 - New widgets start from the Host2 schematic (`npm run generate:widget`, see `docs/widget-schematic.md`). Manual creation is kept for widgets with non-standard runtime or stream wiring. The workflow is in the `kip-widget-creation` skill; Host2 runtime patterns are in the `kip-host2-widget` skill.
 - Device widgets (electrical families, engines, tanks) share one framework: shared config contracts and family descriptors, a shared device setup UI, and shared helpers for formatting, Signal K metadata and colours. Each family keeps its own parsing and rendering, so a family can change its layout without touching the others, and a fix in the shared framework reaches every family.
 

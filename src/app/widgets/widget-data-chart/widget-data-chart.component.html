@@ -7,7 +7,7 @@
       <span class="reading">
         <span class="value" [style.color]="valueColor()">{{ valueText() }}</span>
         @if (unitText()) {
-          <span class="unit" [class.degree]="unitText() === '°'" [style.color]="unitText() === '°' ? valueColor() : labelColor()">{{ unitText() }}</span>
+          <span [class.kip-degree]="unitText() === '°'" [class.kip-unit]="unitText() !== '°'">{{ unitText() }}</span>
         }
       </span>
     </div>

@@ -21,7 +21,7 @@ describe('BarGaugeComponent', () => {
   it('renders value and unit', () => {
     setInputs({ valueText: '62', unit: '%', value: 62 });
     expect(query('.value')?.textContent?.trim()).toBe('62');
-    expect(query('.unit')?.textContent?.trim()).toBe('%');
+    expect(query('.kip-unit')?.textContent?.trim()).toBe('%');
   });
 
   it('slides the fill to the value position on the scale', () => {

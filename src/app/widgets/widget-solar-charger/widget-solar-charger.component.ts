@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { chargeStageLabel, chargeStageStep } from '../shared/charge-stage';
 import { controlColors } from '../shared/control-colors';
-import { formatTemperature, unitColor } from '../shared/electrical-format';
+import { formatTemperature } from '../shared/electrical-format';
 import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
@@ -140,7 +140,6 @@ export class WidgetSolarChargerComponent implements OnDestroy {
         stateText: chargeStageLabel(mode),
         stateColor: charging ? widgetColor : dim,
         powerColor,
-        powerUnitColor: unitColor(powerColor, colors, theme),
         panelMainColor: zoneColor(s.panelVoltageState, widgetColor),
         panelSubColor: zoneColor(mostSevereState([s.panelCurrentState, s.panelTemperatureState]), dim),
         batteryMainColor: zoneColor(s.currentState, widgetColor),
@@ -621,9 +620,8 @@ interface ModernSolarItem {
   name: string;
   stateText: string;
   stateColor: string;
-  /** Zone-aware colours of the readings (the power's unit one tone lower). */
+  /** Zone-aware colours of the readings. */
   powerColor: string;
-  powerUnitColor: string;
   panelMainColor: string;
   panelSubColor: string;
   batteryMainColor: string;

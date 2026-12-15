@@ -29,6 +29,12 @@
   // the gap between tiles on the dashboard (Gridstack margin 4 px on each side).
   --kip-widget-card-gap: 8px;
 
+  // Unit symbols after a value (.kip-unit, .kip-degree): sizes and gap in value font sizes.
+  // Same numbers as UNIT_SCALE, UNIT_GAP and DEGREE_SCALE in widget-text.util.ts.
+  --kip-unit-scale: 0.4;
+  --kip-unit-gap: 0.12;
+  --kip-degree-scale: 0.6;
+
   --kip-blue-color: #{dark.$blue};
   --kip-blue-dim-color: #{dark.$blueDim};
   --kip-blue-dimmer-color: #{dark.$blueDimmer};
@@ -200,6 +206,32 @@ html {
     tertiary-fixed: var(--kip-contrast-color),
     tertiary-fixed-dim: var(--kip-contrast-color),
     ));
+}
+
+// Unit symbol after a value, in HTML or SVG: put it inside the value's element (or beside it, in an
+// element with the value's font size), so its size follows the value's. One tone lower than the
+// widget colour: the widget host sets --kip-unit-color; a part of a widget with its own colour sets
+// it again. Separate SVG <text> symbols are sized and placed by SvgValueLayout.
+.kip-unit,
+.kip-degree {
+  color: var(--kip-unit-color, var(--kip-contrast-dim-color));
+  fill: var(--kip-unit-color, var(--kip-contrast-dim-color));
+}
+
+// Letters and %: small, on the baseline.
+.kip-unit {
+  margin-left: calc(var(--kip-unit-gap) / var(--kip-unit-scale) * 1em);
+  font-size: calc(var(--kip-unit-scale) * 1em);
+  font-weight: 500;
+}
+
+// Degree sign: its top level with the top of the digits (0.711em high in Roboto). Offset with
+// top, which also works in a flex row, where vertical-align doesn't.
+.kip-degree {
+  position: relative;
+  top: calc(-0.711em * (1 / var(--kip-degree-scale) - 1));
+  font-size: calc(var(--kip-degree-scale) * 1em);
+  font-weight: 700;
 }
 
 // Set base app style

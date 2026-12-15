@@ -10,6 +10,7 @@ import { BaseWidget } from 'gridstack/dist/angular';
 import { WidgetStreamsDirective } from '../../directives/widget-streams.directive';
 import { WidgetMetadataDirective } from '../../directives/widget-metadata.directive';
 import { WidgetRuntimeDirective } from '../../directives/widget-runtime.directive';
+import { unitColorVar } from '../../utils/themeColors.utils';
 import { DialogService } from '../../services/dialog.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { WidgetHostBottomSheetComponent } from '../widget-host-bottom-sheet/widget-host-bottom-sheet.component';
@@ -75,6 +76,8 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private readonly settings = inject(SettingsService);
 
   protected theme = toSignal(this.app.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
+  /** Colour of the unit symbols in the widget: the dim shade of the widget colour. */
+  protected readonly unitColor = computed(() => unitColorVar(this.runtime?.options()?.color));
   protected readonly dashboardStaticView = computed(() => this.dashboard.isDashboardStatic());
   private childRef: ComponentRef<WidgetViewComponentBase> | null = null;
   private compType: Type<WidgetViewComponentBase> | undefined;

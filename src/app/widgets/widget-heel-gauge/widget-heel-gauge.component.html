@@ -22,7 +22,7 @@
     <text #labelEl class="label" [attr.x]="cx" y="93"></text>
     <!-- Text and size set by SvgValueLayout -->
     <text #valueEl class="value" [attr.x]="cx" y="142" [attr.fill]="color()"></text>
-    <!-- x set after the digits are measured -->
-    <text #unitEl class="value value-unit" [attr.x]="cx" y="142" [attr.fill]="unitColor()">@if (hasValue()) {°<tspan class="unit">{{ angleSide() }}</tspan>}</text>
+    <!-- Style, size and place set by SvgValueLayout; the side letter is put back on the baseline -->
+    <text #unitEl class="value-unit" [attr.x]="cx" y="142">@if (hasValue()) {°<tspan class="unit">{{ angleSide() }}</tspan>}</text>
   </svg>
 </div>

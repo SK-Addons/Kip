@@ -116,12 +116,12 @@
 </ng-template>
 
 <ng-template #rpmText let-v>
-  <span class="rpm" [style.color]="v.rpmColor">{{ v.rpmText }}<span class="unit" [style.color]="v.rpmUnitColor">{{ rpmUnit() }}</span></span>
+  <span class="rpm" [style.color]="v.rpmColor">{{ v.rpmText }}<span class="kip-unit">{{ rpmUnit() }}</span></span>
 </ng-template>
 
 <ng-template #readingBody let-r>
   <span class="label">{{ r.label }}</span>
-  <span class="value" [style.color]="r.valueColor">{{ r.valueText }}<span class="unit" [style.color]="r.unitColor">{{ r.unit }}</span></span>
+  <span class="value" [style.color]="r.valueColor">{{ r.valueText }}<span class="kip-unit">{{ r.unit }}</span></span>
 </ng-template>
 
 <ng-template #tach let-v>
@@ -143,7 +143,7 @@
   <svg-dial-gauge class="small-dial" [label]="r.label" [valueText]="r.valueText" [unit]="r.unit"
     [value]="r.value" [min]="r.scale.min" [max]="r.scale.max" [majorTicks]="r.scale.majorTicks" [minorTicks]="r.scale.minorTicks"
     [highlights]="r.scale.highlights" [color]="r.valueColor" [scaleColor]="widgetColors().dim" [valueColor]="r.valueColor"
-    [unitColor]="r.unitColor" [showBar]="dialShowBar()" [showNeedle]="dialShowNeedle()"
+    [showBar]="dialShowBar()" [showNeedle]="dialShowNeedle()"
     [needleStyle]="dialNeedleStyle()" [animationMs]="dialAnimationMs" />
 </ng-template>
 

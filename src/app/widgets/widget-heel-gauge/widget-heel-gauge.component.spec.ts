@@ -98,6 +98,10 @@ describe('WidgetHeelGaugeComponent', () => {
     expect(pointers[1].getAttribute('transform')).toMatch(/^translate\(200\.00 163\.39\) rotate\(0\.000\)$/);
     expect(el.querySelector('.value')?.textContent).toBe('0.0');
     expect(el.querySelector('.value-unit')?.textContent).toBe('°Level');
+    // Degree sign raised, side label back on the baseline.
+    const raise = Number(el.querySelector('.value-unit')?.getAttribute('dy'));
+    expect(raise).toBeLessThan(0);
+    expect(Number(el.querySelector('.value-unit tspan')?.getAttribute('dy'))).toBe(-raise);
   });
 
   it('should hide the pointers and show dashes for a missing or non-numeric reading', () => {

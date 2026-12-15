@@ -34,10 +34,9 @@ text {
   font-variant-numeric: tabular-nums;
 }
 
-// Degree sign: the value's size, one tone lower and medium weight, like the units of the other widgets.
+// Degree sign, then the side label.
 .value-unit {
   text-anchor: start;
-  font-weight: 500;
 }
 
 // Side label after the degree sign, like the compass's cardinal point.

@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, effect, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { dimColor, getColors } from '../../core/utils/themeColors.utils';
+import { getColors } from '../../core/utils/themeColors.utils';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
@@ -180,9 +180,6 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
   /** Pointers and degree sign show only with a reading and a colour to draw them in. */
   protected readonly hasValue = computed(() => this.angleDeg() != null && !!this.color());
 
-  /** Degree sign: one tone lower than the value, like the units of the radial and linear gauges. */
-  protected readonly unitColor = computed(() => dimColor(this.color(), this.theme()));
-
   protected readonly animationMs = computed(() => gaugeTweenMs(this.anglePathConfig()?.sampleTime));
 
   // Display name signal (fallback to Heel)
@@ -245,17 +242,17 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
   }
 
   /**
-   * Like the compass: the digits are centred and the degree sign follows them with no gap,
-   * then the side label. The value shrinks if it all doesn't fit above the coarse track.
+   * Like the compass: the digits are centred and the degree sign follows them, then the side
+   * label. The value and degree sign shrink if it all doesn't fit above the coarse track.
    */
   private placeValue(): void {
-    const layout = new SvgValueLayout({ centerX: CX, maxWidth: VALUE_MAX_WIDTH, minSize: VALUE_MIN_SIZE, gap: 0 });
+    const layout = new SvgValueLayout({ centerX: CX, maxWidth: VALUE_MAX_WIDTH, minSize: VALUE_MIN_SIZE });
     afterRenderEffect(() => {
       const value = this.valueEl().nativeElement;
       const unit = this.unitEl().nativeElement;
-      layout.place(value, unit, this.displayValue(), this.hasValue() ? `°${this.angleSide()}` : '', VALUE_SIZE);
-      // The degree sign is drawn at the value's size: it shrinks with it.
-      unit.style.fontSize = value.style.fontSize;
+      layout.place(value, unit, this.displayValue(), this.hasValue() ? '°' : '', VALUE_SIZE);
+      // The degree sign is raised: bring the side label after it back down to the baseline.
+      unit.querySelector('tspan')?.setAttribute('dy', String(-Number(unit.getAttribute('dy'))));
     });
   }
 

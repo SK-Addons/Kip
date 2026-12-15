@@ -1,6 +1,6 @@
 // Corner readouts of the steering dials (Wind Steer, Racesteer), in an HTML layer over the tile.
 // The component sets each corner's font size (the value's size) so the readout fills the room
-// left in its corner by the dial; label and unit (after the value) are sized from it.
+// left in its corner by the dial; the label and the unit symbol (.kip-unit) are sized from it.
 // Sizes match CORNER_HEIGHT_EM and cornerWidthEm() in corner-readout.ts. Colours stay in each widget.
 
 .corner {
@@ -24,16 +24,10 @@
 .c-reading {
   display: flex;
   align-items: baseline;
-  gap: 0.12em;
 }
 
 .c-value {
   font-size: 1em;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.c-unit {
-  font-size: 0.4em;
-  font-weight: 500;
 }

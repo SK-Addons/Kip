@@ -10,7 +10,7 @@
             </div>
             <div class="side-strong" [style.color]="item.stageColor">{{ item.stageText || '--' }}</div>
             <ng-container *ngTemplateOutlet="stages; context: { $implicit: item }" />
-            <div class="big" [style.color]="item.voltageColor">{{ item.voltageText }}<span class="unit" [style.color]="item.voltageUnitColor">V</span></div>
+            <div class="big" [style.color]="item.voltageColor">{{ item.voltageText }}<span class="kip-unit">V</span></div>
             <div class="side-strong amps" [style.color]="item.currentColor">{{ item.currentText }}</div>
             <div class="details" [style.color]="item.extraColor">{{ item.extraText }}</div>
           </div>
@@ -27,7 +27,7 @@
               }
             </div>
             <div class="erow-main">
-              <span class="big" [style.color]="item.voltageColor">{{ item.voltageText }}<span class="unit" [style.color]="item.voltageUnitColor">V</span></span>
+              <span class="big" [style.color]="item.voltageColor">{{ item.voltageText }}<span class="kip-unit">V</span></span>
               <span class="side">
                 <span class="side-strong amps" [style.color]="item.currentColor">{{ item.currentText }}</span><br />
                 <span class="muted" [style.color]="item.extraColor">{{ item.extraText }}</span>

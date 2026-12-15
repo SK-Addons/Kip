@@ -102,9 +102,9 @@ export class SvgCompassDialComponent implements OnDestroy {
     this.animate();
   }
 
-  /** The value shrinks if it and its unit don't fit between the card labels. */
+  /** The value and its unit shrink if they don't fit between the card labels. */
   private placeValue(): void {
-    const layout = new SvgValueLayout({ centerX: DIAL_CX, maxWidth: VALUE_MAX_WIDTH, minSize: VALUE_MIN_SIZE, gap: 0 });
+    const layout = new SvgValueLayout({ centerX: DIAL_CX, maxWidth: VALUE_MAX_WIDTH, minSize: VALUE_MIN_SIZE });
     afterRenderEffect(() => {
       const value = this.valueEl()?.nativeElement;
       const unit = this.unitEl()?.nativeElement;

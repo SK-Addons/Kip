@@ -20,8 +20,8 @@
   @if (showValue()) {
     <!-- Text and size set by SvgValueLayout -->
     <text #valueEl class="value" [attr.x]="cx" [attr.y]="cy + 16" [attr.fill]="valueColor()"></text>
-    <!-- x set after the digits are measured -->
-    <text #unitEl class="value value-unit" [attr.x]="cx" [attr.y]="cy + 16" [attr.fill]="valueColor()">{{ unit() }}</text>
+    <!-- Style, size and place set by SvgValueLayout -->
+    <text #unitEl class="value-unit" [attr.x]="cx" [attr.y]="cy + 16">{{ unit() }}</text>
     <text class="unit" [attr.x]="cx" [attr.y]="cy + 46">{{ direction() }}</text>
   }
 

@@ -36,7 +36,6 @@ const VALUE_MAX_WIDTH = 118;
 const VALUE_SIZE = 52;
 const VALUE_CAPACITY_SIZE = 60;
 const VALUE_MIN_SIZE = 20;
-const UNIT_GAP = 4;
 const TWEEN = 'value';
 
 /**
@@ -72,8 +71,6 @@ export class SvgDialGaugeComponent implements OnDestroy {
   /** Ring around the face (dim shade of the widget colour, like the compass). */
   public readonly scaleColor = input<string>('var(--kip-contrast-dim-color)');
   public readonly valueColor = input<string>('var(--kip-contrast-color)');
-  /** Unit after the value: one tone lower than the value. */
-  public readonly unitColor = input<string>('var(--kip-contrast-dim-color)');
   public readonly mode = input<DialGaugeMode>('measuring');
   /**
    * Measuring only: 'right' runs the scale from max on the left to min on the right;
@@ -153,9 +150,9 @@ export class SvgDialGaugeComponent implements OnDestroy {
     stopTween(this.svg().nativeElement, TWEEN);
   }
 
-  /** The value shrinks if it and its unit don't fit between the numerals. */
+  /** The value and its unit shrink if they don't fit between the numerals. */
   private placeValue(): void {
-    const layout = new SvgValueLayout({ centerX: DIAL_CX, maxWidth: VALUE_MAX_WIDTH, minSize: VALUE_MIN_SIZE, gap: UNIT_GAP });
+    const layout = new SvgValueLayout({ centerX: DIAL_CX, maxWidth: VALUE_MAX_WIDTH, minSize: VALUE_MIN_SIZE });
     afterRenderEffect(() => {
       const value = this.valueEl()?.nativeElement;
       const unit = this.unitEl()?.nativeElement;

@@ -31,6 +31,4 @@ export interface TankView {
   shapeColor: string;
   /** Percentage colour: contrast, or the zone colour in a zone. */
   valueColor: string;
-  /** Percent sign: one tone lower than the percentage. */
-  unitColor: string;
 }

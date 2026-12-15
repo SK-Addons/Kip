@@ -1,6 +1,8 @@
 @use '../shared/corner-readout';
 
+// Unit symbols follow the dial's own colours: white values, and one colour per corner (below).
 :host {
+  --kip-unit-color: var(--kip-contrast-dim-color);
   display: block;
   position: relative;
   width: 100%;
@@ -34,14 +36,17 @@ svg {
   stroke: var(--kip-port-color);
 }
 
-// Degree sign a step smaller than the heading digits, raised to sit at cap height.
+// Degree sign after the heading digits, sized and placed by SvgValueLayout.
 // Its own outline is thinner and it sits a little apart: the outline is painted after the
 // digit beside it, so a full-width one would eat into digits like 3 and 7.
-.heading-value.heading-degree {
-  font-size: 90px;
+.heading-degree {
+  // Exception to the dim symbols: the heading's degree sign is white, like its digits.
+  --kip-unit-color: var(--kip-contrast-color);
   text-anchor: start;
-  baseline-shift: 38px;
+  stroke: var(--kip-widget-card-background-color);
   stroke-width: 6px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 // Drift speed sits on the current arrow (which always crosses the centre): a knock-out
@@ -51,12 +56,6 @@ svg {
   stroke-width: 10px;
   stroke-linejoin: round;
   paint-order: stroke;
-}
-
-// Unit after the drift speed, smaller, in the same white as the number.
-.drift-unit {
-  font-size: 0.5em;
-  fill: var(--kip-contrast-color);
 }
 
 .heading-value {
@@ -103,23 +102,27 @@ svg {
 }
 
 .aws {
+  --kip-unit-color: var(--kip-orange-dim-color);
   .c-value { color: var(--kip-orange-color); }
-  .c-label, .c-unit { color: var(--kip-orange-dim-color); }
+  .c-label { color: var(--kip-orange-dim-color); }
 }
 
 .tws {
+  --kip-unit-color: var(--kip-yellow-dim-color);
   .c-value { color: var(--kip-yellow-color); }
-  .c-label, .c-unit { color: var(--kip-yellow-dim-color); }
+  .c-label { color: var(--kip-yellow-dim-color); }
 }
 
 .depth {
+  --kip-unit-color: var(--kip-blue-dim-color);
   .c-value { color: var(--kip-blue-color); }
-  .c-label, .c-unit { color: var(--kip-blue-dim-color); }
+  .c-label { color: var(--kip-blue-dim-color); }
 }
 
 .speed {
+  --kip-unit-color: var(--kip-contrast-dim-color);
   .c-value { color: var(--kip-contrast-color); }
-  .c-label, .c-unit { color: var(--kip-contrast-dim-color); }
+  .c-label { color: var(--kip-contrast-dim-color); }
 }
 
 .course-over-ground {

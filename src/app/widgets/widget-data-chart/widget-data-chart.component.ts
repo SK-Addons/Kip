@@ -11,7 +11,7 @@ import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dat
 
 import { Chart, ChartConfiguration, ChartData, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';
-import { readingWidthEm, textWidthEm } from '../../core/utils/widget-text.util';
+import { readingWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../shared/control-colors';
 
 interface AnnPlugin {
@@ -104,11 +104,9 @@ export class WidgetDataChartComponent implements OnDestroy {
   private readonly palette = computed(() => controlColors(this.runtime.options()?.color, this.theme()));
   protected readonly valueColor = computed(() => this.palette().color);
   protected readonly labelColor = computed(() => this.palette().dim);
-  /** Reading width in em (digits as 8; the unit at 0.36 em, a degree sign at 0.6 em), for its fit-to-width size. */
+  /** Reading width in em (digits as 8) with its unit, for its fit-to-width size. */
   protected readonly readingEm = computed(() => {
-    const unit = this.unitText();
-    const unitEm = !unit ? 0 : unit === '°' ? textWidthEm(unit) * 0.6 : 0.12 + textWidthEm(unit) * 0.36;
-    return Math.max(1, readingWidthEm(this.valueText(), '600') + unitEm);
+    return Math.max(1, readingWidthEm(this.valueText(), '600') + unitWidthEm(this.unitText()));
   });
 
   protected hasPath = computed<boolean>(() => {

@@ -37,7 +37,7 @@ Companion to `.claude/rules/widgets.md`.
 - Registering `streams.observe(...)` from lifecycle hooks or scattering it across the component.
 - Using `subscribePathTree()` as a generic replacement for deterministic explicit-path stream patterns.
 - Adding widget-local logic that bypasses existing runtime/stream directives.
-- Writing widget-local title, text-fitting, animation or colour code when a shared building block exists (see `.claude/rules/widgets.md`).
+- Writing widget-local title, text-fitting, animation or colour code when a shared building block exists (see `docs/widget-styling.md`).
 
 ## References
 

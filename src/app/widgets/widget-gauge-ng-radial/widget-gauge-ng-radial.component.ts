@@ -3,7 +3,7 @@ import type { IWidgetPath, IWidgetSvcConfig, IDataHighlight } from '../../core/i
 import { adjustLinearScaleAndMajorTicks, IScale } from '../../core/utils/dataScales.util';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { getHighlights } from '../../core/utils/zones-highlight.utils';
-import { dimColor, getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
@@ -138,9 +138,6 @@ export class WidgetGaugeNgRadialComponent {
     const palette = this.palette();
     return palette ? this.zoneColorFor(palette.color) : '';
   });
-
-  /** Unit: one tone lower than the value, following its colour (zones included). */
-  protected unitColor = computed(() => dimColor(this.valueColor(), this.theme()));
 
   protected animationMs = computed(() => gaugeTweenMs(this.gaugePathConfig()?.sampleTime));
 

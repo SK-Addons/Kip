@@ -271,7 +271,7 @@ The project's coding rules and AI assistant setup are written for Claude Code, a
 ### Key Priorities
 - **Widget Development**: Use Host2 patterns and scaffold with the `create-host2-widget` schematic (see `docs/widget-schematic.md`).
 - **Angular Patterns**: Use signals, standalone components, and modern control flow.
-- **Theming**: Follow KIP's theme system for consistent UI.
+- **Theming**: Follow KIP's theme system and reuse the shared building blocks (see `docs/widget-styling.md`).
 - **Code Quality**: Run `npm run lint` and `npm test` before commits (`npm run test:plugin` when the plugin changes).
 
 KIP is open-source under the MIT license, built by the community and 100% free. [Join the community](https://discord.gg/AMDYT2DQga) on Discord or contribute to the project on GitHub!

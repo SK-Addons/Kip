@@ -6,7 +6,7 @@ import { WidgetStreamsDirective } from '../../core/directives/widget-streams.dir
 import { IPathUpdate } from '../../core/services/data.service';
 import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
 import { ITheme } from '../../core/services/app-service';
-import { dimColor, getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { UnitsService } from '../../core/services/units.service';
 import { fontsVersion, readingPattern, textWidthEm } from '../../core/utils/widget-text.util';
@@ -90,15 +90,13 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   protected readonly displayName = computed(() => this.normalizedConfig().displayName ?? '');
   private readonly palette = computed(() => getColors(this.normalizedConfig().color ?? 'contrast', this.theme()));
   protected readonly labelColor = computed(() => this.palette().dim);
-  /** Widget colour: unit and min / max. */
+  /** Widget colour. */
   protected readonly baseColor = computed(() => this.palette().color);
   /** Value: zone colour for alert states; nominal keeps the widget colour, as in KIP. */
   protected readonly valueColor = computed(() => {
     const state = this.pathDataState();
     return resolveZoneAwareColor(state === States.Nominal ? null : state, this.baseColor(), this.theme(), !!this.normalizedConfig().ignoreZones);
   });
-  /** Unit and min / max: one tone lower than the widget colour. Zones colour the value only. */
-  protected readonly unitColor = computed(() => dimColor(this.baseColor(), this.theme()));
 
   protected readonly unit = computed(() => NO_UNIT_LABEL.includes(this.unitKey()) ? '' : this.unitsService.getSymbol(this.unitKey()));
 

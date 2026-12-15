@@ -120,7 +120,6 @@ describe('WidgetTanksComponent', () => {
     expect(fuel1.shapeColor).toBe(theme.yellow);
     expect(fuel0.shapeColor).toBe(theme.zoneAlert);
     expect(fuel0.valueColor).toBe(theme.zoneAlert);
-    expect(fuel0.unitColor).toBe(`color-mix(in srgb, ${theme.zoneAlert} 71%, transparent)`);
     expect(black.shapeColor).toBe(theme.zoneWarn);
   });
 

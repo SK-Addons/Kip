@@ -37,17 +37,43 @@ export function fitSvgText(el: SVGTextElement, text: string, maxWidth: number, m
 }
 
 /**
- * Lays out an SVG value with its unit: the digits stay centred on `centerX` and shrink to fit
- * `maxWidth` with the unit, which follows them on the right.
+ * Unit symbols after a value, in value font sizes: letters and % are small and on the baseline, a
+ * gap apart; the degree sign is larger, its top level with the top of the digits. Same numbers as
+ * the --kip-unit-* and --kip-degree-scale variables in styles.scss, which style them in HTML.
+ */
+export const UNIT_SCALE = 0.4;
+export const UNIT_GAP = 0.12;
+export const DEGREE_SCALE = 0.6;
+/** Height of the digits (Roboto), in em. */
+const DIGIT_HEIGHT_EM = 0.711;
+
+/**
+ * Width a unit symbol adds after a value, in value font sizes, its gap included: for the widgets
+ * that size their text to fit a box.
+ *
+ * @param unit Unit symbol; empty for none.
+ * @example const em = textWidthEm('12.3', 'bold') + unitWidthEm('kn');
+ */
+export function unitWidthEm(unit: string): number {
+  if (!unit) return 0;
+  return unit === '°' ? textWidthEm(unit, 'bold') * DEGREE_SCALE : UNIT_GAP + textWidthEm(unit) * UNIT_SCALE;
+}
+
+/**
+ * Lays out an SVG value with its unit: the digits stay centred on `centerX`, the unit follows them
+ * on the right, and both shrink together to fit `maxWidth`. The unit gets the shared symbol style
+ * (.kip-unit or .kip-degree) and its size, gap and height from the value's size.
  *
  * With tabular digits, a new value with the same digit pattern ('12.3' -> '45.6') has the same
  * width, so only its text changes and nothing is measured: most updates cost no layout.
  * Set the value and unit element texts here or in the template, not both: the value is set here.
+ * The unit element is a <text> with text-anchor: start, at the value's y.
  */
 export class SvgValueLayout {
   private lastKey = '';
 
-  constructor(private readonly opts: { centerX: number; maxWidth: number; minSize: number; gap: number }) {}
+  /** `gap`: room between value and unit on top of the standard one, in user units (e.g. for an outline). */
+  constructor(private readonly opts: { centerX: number; maxWidth: number; minSize: number; gap?: number }) {}
 
   public place(valueEl: SVGTextElement, unitEl: SVGTextElement, text: string, unit: string, size: number): void {
     const key = `${text.replace(/\d/g, '0')}|${unit}|${size}`;
@@ -55,12 +81,28 @@ export class SvgValueLayout {
       valueEl.textContent = text;
       return;
     }
-    const { centerX, maxWidth, minSize, gap } = this.opts;
+    const { centerX, maxWidth, minSize, gap = 0 } = this.opts;
+    const isDegree = unit === '°';
+    const scale = isDegree ? DEGREE_SCALE : UNIT_SCALE;
+    const gapEm = isDegree ? 0 : UNIT_GAP;
+    unitEl.classList.toggle('kip-degree', isDegree);
+    unitEl.classList.toggle('kip-unit', !isDegree);
+
     const measurable = typeof unitEl.getComputedTextLength === 'function';
-    const unitWidth = measurable && unit ? unitEl.getComputedTextLength() + gap : 0;
-    fitSvgText(valueEl, text, maxWidth - unitWidth, size, minSize);
+    unitEl.style.fontSize = `${size * scale}px`;
+    // What the unit takes at the full size; it shrinks with the value.
+    const unitWidth = measurable && unit ? unitEl.getComputedTextLength() + gapEm * size + gap : 0;
+    valueEl.textContent = text;
+    valueEl.style.fontSize = `${size}px`;
+    const fullWidth = measurable ? valueEl.getComputedTextLength() : 0;
+    const shrink = Math.max(minSize / size, Math.min(1, maxWidth / ((fullWidth + unitWidth) || 1)));
+    fitSvgText(valueEl, text, maxWidth - unitWidth * shrink, size, minSize);
+
+    const valueSize = parseFloat(valueEl.style.fontSize) || size;
     const width = measurable ? valueEl.getComputedTextLength() : 0;
-    unitEl.setAttribute('x', (centerX + width / 2 + gap).toFixed(2));
+    unitEl.style.fontSize = `${valueSize * scale}px`;
+    unitEl.setAttribute('x', (centerX + width / 2 + gapEm * valueSize + gap).toFixed(2));
+    unitEl.setAttribute('dy', isDegree ? (-DIGIT_HEIGHT_EM * (1 - scale) * valueSize).toFixed(2) : '0');
     // Remeasure next time if the value was cut or not measured (hidden widget, fonts loading).
     this.lastKey = width > 0 && valueEl.textContent === text ? key : '';
   }
@@ -238,14 +280,26 @@ export interface FitTextLayout {
  *
  * @param lines Lines as shown, one per row.
  * @param fontWeight CSS font weight of the text.
+ * @param symbols Unit symbols drawn smaller than the text: `degreeScale`, the size of the degree
+ *   signs in the lines (see DEGREE_SCALE); `unit`, a symbol after the last line.
  */
-export function measureTextLines(lines: string[], fontWeight = FIT_FONT_WEIGHT): TextLinesMeasure {
+export function measureTextLines(lines: string[], fontWeight = FIT_FONT_WEIGHT, symbols: { degreeScale?: number; unit?: string } = {}): TextLinesMeasure {
+  const { degreeScale = 1, unit = '' } = symbols;
   const readings = lines.map(readingPattern);
   const x = lines.map(line => inkX(line, fontWeight));
-  const width = Math.max(0, ...lines.map((line, i) => Math.max(
-    x[i]?.width ?? textWidthEm(line, fontWeight),
-    readings[i] === line ? 0 : inkX(readings[i], fontWeight)?.width ?? textWidthEm(readings[i], fontWeight))));
-  const shifts = x.map(m => m?.shift ?? 0);
+  // Smaller degree signs take that much less of their line.
+  const degreeCut = (line: string) => (line.split('°').length - 1) * (1 - degreeScale) * textWidthEm('°', fontWeight);
+  const last = lines.length - 1;
+  const width = Math.max(0, ...lines.map((line, i) => {
+    // With a unit after it, the line's text box is centred, not its glyphs.
+    if (unit && i === last) {
+      return Math.max(textWidthEm(line, fontWeight), textWidthEm(readings[i], fontWeight)) - degreeCut(line) + unitWidthEm(unit);
+    }
+    const shown = x[i]?.width ?? textWidthEm(line, fontWeight);
+    const reading = readings[i] === line ? 0 : inkX(readings[i], fontWeight)?.width ?? textWidthEm(readings[i], fontWeight);
+    return Math.max(shown, reading) - degreeCut(line);
+  }));
+  const shifts = x.map((m, i) => unit && i === last ? 0 : m?.shift ?? 0);
   // Digits as 8 reach at least as high and low as the digits shown; other characters are kept.
   const y = ['8', ...readings].map(t => inkY(t, fontWeight));
   if (y.some(m => !m)) return { lines, width, height: lines.length * FIT_LINE_HEIGHT, shifts, shiftY: 0 };

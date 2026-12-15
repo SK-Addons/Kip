@@ -1,11 +1,10 @@
 import { Component, ElementRef, input, viewChild, signal, effect, computed, untracked, OnDestroy, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { interpolateRgb } from 'd3-interpolate';
-import { textWidthEm, widgetCardPadding } from '../../core/utils/widget-text.util';
+import { textWidthEm, unitWidthEm, widgetCardPadding } from '../../core/utils/widget-text.util';
 import { angleTurn, interpolateAngle, interpolateValue, normalizeAngle, stopTween, tweenTo, tweenValue } from '../../core/utils/widget-tween.util';
 import { ringArc, rotate } from '../shared/dial-geometry';
 import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../shared/corner-readout';
-import { dimColor } from '../../core/utils/themeColors.utils';
 
 /** Wind sector edges and middle, in degrees. */
 interface ISectorAngles { min: number; mid: number; max: number; }
@@ -36,6 +35,10 @@ const HEADING_BASELINE_EM = 0.84;
 const HEADING_DIGIT_TOP_EM = 0.13;
 /** Heading size: this many times the corner values, within these shares of the tile's shorter side. */
 const HEADING_TO_CORNER = 1.2;
+/** Size of the T (true) after a bearing's degree sign (see .true-ref). */
+const TRUE_REF_SIZE_EM = 0.4;
+/** The same T in the small bearing line of the WPT VMG corner. */
+const SUB_REF_SIZE_EM = 0.7;
 const HEADING_MIN_SHARE = 0.09;
 const HEADING_MAX_SHARE = 0.2;
 
@@ -147,8 +150,6 @@ export class SvgRacesteerComponent implements OnDestroy {
   });
   /** Boat speed readout colour: the polar ratio's, as the speed line's. */
   protected readonly polarColor = computed(() => this.ratioColor(this.polarSpeedRatio()));
-  /** Speed unit: one tone lower than the speed, following its colour. */
-  protected readonly polarUnitColor = computed(() => dimColor(this.polarColor(), null));
   protected readonly waypointActive = computed(() => this.waypointEnabled() && Number.isFinite(this.waypointBearing()));
 
   // Laylines, wind sectors and the speed line: written to the DOM by the tweens (widget-tween),
@@ -177,7 +178,7 @@ export class SvgRacesteerComponent implements OnDestroy {
     const min = Math.min(width, height);
     const widths = this.cornerWidths();
     // Heading half width in heading ems: digits centred, then the degree sign and T on one side.
-    const headingHalfEm = textWidthEm('888', 'bold') / 2 + textWidthEm('°T', 'bold');
+    const headingHalfEm = textWidthEm('888', 'bold') / 2 + unitWidthEm('°') + (0.05 + textWidthEm('T')) * TRUE_REF_SIZE_EM;
     const sizeFor = (headingSize: number) => {
       const layout = this.layoutFor(width, height, headingSize);
       return { layout, corner: this.cornerSizeFor(layout, widths, headingHalfEm) };
@@ -223,10 +224,10 @@ export class SvgRacesteerComponent implements OnDestroy {
   /** Corner readout widths (value ems), measured once per digit pattern; the sizing searches reuse them. */
   private readonly cornerWidths = computed<ICornerWidths>(() => ({
     speed: cornerWidthEm('Speed', this.boatSpeedMask(), this.boatSpeedUnit()),
-    tack: cornerWidthEm('Tack / Gybe', '888°', ''),
+    tack: cornerWidthEm('Tack / Gybe', '888', '°'),
     tws: cornerWidthEm('TWS', this.trueWindSpeedMask(), this.trueWindSpeedUnit()),
     wpt: Math.max(cornerWidthEm('WPT VMG', this.vmgToWaypointMask(), this.vmgToWaypointUnit()),
-      textWidthEm('BRG 888°T') * CORNER_SUB_SIZE_EM),
+      (textWidthEm('BRG 888°') + (0.05 + textWidthEm('T')) * SUB_REF_SIZE_EM) * CORNER_SUB_SIZE_EM),
   }));
 
   /**

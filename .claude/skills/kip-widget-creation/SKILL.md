@@ -37,14 +37,15 @@ Companion to `.claude/rules/widgets.md`. Device widgets (electrical, engine, tan
 
 Before creating or changing a widget, the agent should:
 
-1. Read `.claude/rules/widgets.md` and the `kip-host2-widget` skill.
+1. Read `.claude/rules/widgets.md`, `docs/widget-styling.md` and the `kip-host2-widget` skill.
 2. Prefer schematic-first creation unless the task explicitly requires documented manual creation.
 3. Choose the widget name, title, description, icon ID, and registration category before generating files.
-4. Decide whether the widget is expected to support:
+4. Choose HTML or SVG, and the shared building blocks and model widget to start from (`docs/widget-styling.md`).
+5. Decide whether the widget is expected to support:
    - custom widget options
    - numeric-path history dialog behavior
    - Signal K zone state / color behavior
-5. Confirm whether an existing icon ID in `src/assets/svg/icons.svg` can be reused or whether a new icon entry is required.
+6. Confirm whether an existing icon ID in `src/assets/svg/icons.svg` can be reused or whether a new icon entry is required.
 
 ## Required Edits
 
@@ -155,5 +156,6 @@ Stop and resolve the issue before proceeding if any of the following occur:
 
 - `.claude/rules/widgets.md`
 - `kip-host2-widget` skill
+- `docs/widget-styling.md`
 - `docs/widget-schematic.md`
 - `docs/architecture.md`

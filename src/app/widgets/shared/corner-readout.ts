@@ -1,4 +1,4 @@
-import { textWidthEm } from '../../core/utils/widget-text.util';
+import { textWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
 
 /**
  * Corner readouts of the steering dials (Wind Steer, Racesteer): a small label above a value and
@@ -19,15 +19,15 @@ export function digitMask(value: number | null, decimals: number): string {
 
 /**
  * Width of a corner readout in value font sizes: the wider of the label and the value line
- * (value, then the unit after a 0.12em gap).
+ * (value, then its unit symbol).
  *
  * @param label Label text, drawn bold at 0.42em.
  * @param mask Value text as from digitMask().
- * @param unit Unit symbol, drawn at 0.4em; empty for none.
+ * @param unit Unit symbol, in the shared symbol style; empty for none.
  */
 export function cornerWidthEm(label: string, mask: string, unit: string): number {
   return Math.max(textWidthEm(label, 'bold') * 0.42,
-    textWidthEm(mask, 'bold') + (unit ? 0.12 + textWidthEm(unit) * 0.4 : 0));
+    textWidthEm(mask, 'bold') + unitWidthEm(unit));
 }
 
 /**

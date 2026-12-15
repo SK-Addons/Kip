@@ -1,6 +1,9 @@
 import { ITheme } from "../services/app-service";
 import { States, TState } from '../interfaces/signalk-interfaces';
 
+/** Colour names a widget can be set to. */
+const PALETTE_COLORS: readonly string[] = ['contrast', 'blue', 'green', 'pink', 'orange', 'purple', 'yellow', 'grey'];
+
 /**
  * Returns a set of color values (main, dim, and dimmer) from the theme palette
  * based on the provided color key.
@@ -98,20 +101,13 @@ export function resolveZoneAwareColor(state: TState | null | undefined, defaultC
 }
 
 /**
- * The KIP "one tone lower" shade of a colour, for units and symbols next to a value: the theme's
- * dim shade when the colour is a palette colour, otherwise the colour at the same opacity as
- * KIP's dim shades (about 71%), e.g. for zone or state colours.
+ * The --kip-unit-color value for a widget colour: the theme's dim shade of that colour, used by the
+ * unit symbols after a value (.kip-unit, .kip-degree). Follows theme changes by itself.
  *
- * @param color The value's colour (a palette colour, a zone colour or any CSS colour).
- * @param theme The current theme, to find the palette's dim shade.
+ * @param color The widget's colour name, as in its config.
+ * @returns A CSS variable reference, or null when the colour is not a palette colour.
+ * @example unitColorVar('blue') // 'var(--kip-blue-dim-color)'
  */
-export function dimColor(color: string, theme: ITheme | null): string {
-  if (!color) return color;
-  if (theme) {
-    for (const name of ['contrast', 'blue', 'green', 'pink', 'orange', 'purple', 'yellow', 'grey']) {
-      const palette = getColors(name, theme);
-      if (palette.color && palette.color.toLowerCase() === color.toLowerCase()) return palette.dim;
-    }
-  }
-  return `color-mix(in srgb, ${color} 71%, transparent)`;
+export function unitColorVar(color: string | undefined): string | null {
+  return color && PALETTE_COLORS.includes(color) ? `var(--kip-${color}-dim-color)` : null;
 }

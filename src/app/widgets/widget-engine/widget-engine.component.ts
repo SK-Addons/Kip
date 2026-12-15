@@ -14,7 +14,7 @@ import { adjustLinearScaleAndMajorTicks } from '../../core/utils/dataScales.util
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 import { SvgDialGaugeComponent, DialNeedleStyle } from '../svg-dial-gauge/svg-dial-gauge.component';
 import { controlColors } from '../shared/control-colors';
-import { type ElectricalBand, clamp01, formatNumber, unitColor } from '../shared/electrical-format';
+import { type ElectricalBand, clamp01, formatNumber } from '../shared/electrical-format';
 import { ElectricalMeta } from '../shared/electrical-meta';
 import { ENGINE_ICONS, EngineIconKind, EngineIconPart } from './engine-icons';
 import type { ITheme } from '../../core/services/app-service';
@@ -349,7 +349,6 @@ export class WidgetEngineComponent implements OnDestroy {
         valueText: fmt.text,
         unit: fmt.unit,
         valueColor,
-        unitColor: unitColor(valueColor, widget, theme),
         state: alerting ?? undefined,
         value: fmt.value,
         scale: range ? this.dialScale(e.id, key, fmt.unitKey, range, theme, ignoreZones, revision) : null
@@ -391,7 +390,6 @@ export class WidgetEngineComponent implements OnDestroy {
       rpmMaxK: rpmMax / 1000,
       rpmFraction: rpm == null ? 0 : clamp01(rpm / rpmMax),
       rpmColor,
-      rpmUnitColor: unitColor(rpmColor, widget, theme),
       rpmDial: layout === 'classic' || layout === 'dial' ? this.rpmDial(e.id, rpmMax, theme, ignoreZones, revision) : NO_RPM_DIAL,
       // The revs zones as bands on the revs bar (columns and compact).
       rpmBands: layout === 'columns' || layout === 'compact' ? this.meta.zoneBands(rpmPath, rpmMax, theme, ignoreZones, 'rpm') : NO_BANDS,
