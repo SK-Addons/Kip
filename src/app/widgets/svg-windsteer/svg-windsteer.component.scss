@@ -10,12 +10,15 @@
   container-type: size;
 }
 
+// The dial keeps the standard tile padding to the tile edges.
 svg {
   position: absolute;
-  height: 100%;
-  width: 100%;
-  left: 0;
-  top: 0;
+  top: var(--kip-widget-card-padding);
+  left: var(--kip-widget-card-padding);
+  width: calc(100% - 2 * var(--kip-widget-card-padding));
+  height: calc(100% - 2 * var(--kip-widget-card-padding));
+  // Markers may reach slightly past the bezel.
+  overflow: visible;
 }
 
 .fixed-dial-background {

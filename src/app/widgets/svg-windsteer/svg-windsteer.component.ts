@@ -14,8 +14,6 @@ type TurningElement = 'dial' | 'cog' | 'wpt' | 'awa' | 'twa' | 'set';
 /** Tween name, the same for every animated element. */
 const TWEEN = 'windsteer';
 
-/** Dial radius as a share of the tile's shorter side (bezel r 499 in the 1028 viewBox). */
-const DIAL_RADIUS_SHARE = 499 / 1028;
 /** Corner readout font sizes (px) by corner. */
 interface ICornerSizes { aws: number; tws: number; depth: number; speed: number; }
 
@@ -347,7 +345,8 @@ export class SvgWindsteerComponent implements OnDestroy {
   private fitCorner(width: number, height: number, pad: number, widthEm: number): number {
     if (!width || !height) return 0;
     const cx = width / 2, cy = height / 2;
-    const r = Math.min(width, height) * DIAL_RADIUS_SHARE + pad;
+    // The dial sits `pad` in from the tile edges too, so its radius plus `pad` is half the tile.
+    const r = Math.min(width, height) / 2;
     return largestFit(height, size => {
       const x2 = pad + widthEm * size, y2 = pad + CORNER_HEIGHT_EM * size;
       if (x2 > cx - pad / 2 || y2 > cy - pad / 2) return false;

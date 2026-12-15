@@ -18,11 +18,9 @@ interface ICornerWidths { speed: number; tack: number; tws: number; wpt: number;
 /** Tween name, the same for every animated element. */
 const TWEEN = 'racesteer';
 
-/** Drawing: dial centre, bezel radius and viewBox size (see the template). */
+/** Drawing: dial centre (see the template). */
 const CENTER_X = 600;
 const CENTER_Y = 620;
-const BEZEL_RADIUS = 548;
-const VIEWBOX_SIZE = 1126;
 /** Polar speed line: from the centre (ratio 0) up to this y (ratio 1). */
 const SPEED_LINE_TOP = 166;
 
@@ -33,6 +31,8 @@ const CORNER_SUB_EM = CORNER_SUB_SIZE_EM + 0.07;
 /** Heading text box (line-height 1, Roboto): baseline and top of the digits, in ems from the box top. */
 const HEADING_BASELINE_EM = 0.84;
 const HEADING_DIGIT_TOP_EM = 0.13;
+/** Space in px between the heading's baseline and the dial. */
+const HEADING_DIAL_GAP = 5;
 /** Heading size: this many times the corner values, within these shares of the tile's shorter side. */
 const HEADING_TO_CORNER = 1.2;
 /** Size of the T (true) after a bearing's degree sign (see .true-ref). */
@@ -44,9 +44,9 @@ const HEADING_MAX_SHARE = 0.2;
 
 /**
  * Tile layout in px: readout padding, heading size, the band above the dial kept for the heading,
- * the top of the dial, and the top of the heading box (just above the dial).
+ * the dial's radius and centre, and the top of the heading box (just above the dial).
  */
-interface ILayout { width: number; height: number; pad: number; headingSize: number; band: number; dialTop: number; headingTop: number; }
+interface ILayout { width: number; height: number; pad: number; headingSize: number; band: number; dialRadius: number; dialCenterY: number; headingTop: number; }
 
 @Component({
   selector: 'svg-racesteer',
@@ -199,20 +199,20 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly cornerSize = computed(() => this.sizing().corner);
 
   /**
-   * Tile layout for a heading size: the standard tile padding, and the band
-   * above the dial that keeps room for the heading, so the dial never covers it. The heading sits
-   * just above the top of the dial, wherever the dial is.
+   * Tile layout for a heading size. The heading's digits and the dial below them are one block: it
+   * fills the tile's height with the standard tile padding left above the digits and below the dial. In a
+   * narrow tile the width limits the dial, which is then centred in the room under the band; the
+   * heading stays just above it.
    */
   private layoutFor(width: number, height: number, size: number): ILayout {
     const pad = this.cardPad;
     const headingSize = Math.round(size);
-    const band = Math.round(pad / 2 + headingSize * 0.9);
-    const dialHeight = height - band;
-    const scale = Math.min(width, dialHeight) / VIEWBOX_SIZE;
-    // Bezel top: the viewBox starts 15 units above it (see the template).
-    const dialTop = band + (dialHeight - Math.min(width, dialHeight)) / 2 + 15 * scale;
-    const headingTop = Math.max(pad / 2, dialTop - pad / 2 - headingSize * HEADING_BASELINE_EM);
-    return { width, height, pad, headingSize, band, dialTop, headingTop };
+    const band = pad + headingSize * (HEADING_BASELINE_EM - HEADING_DIGIT_TOP_EM) + HEADING_DIAL_GAP;
+    const dialRoom = height - band - pad;
+    const dialRadius = Math.max(0, Math.min(width - 2 * pad, dialRoom) / 2);
+    const dialCenterY = band + dialRoom / 2;
+    const headingTop = dialCenterY - dialRadius - HEADING_DIAL_GAP - headingSize * HEADING_BASELINE_EM;
+    return { width, height, pad, headingSize, band, dialRadius, dialCenterY, headingTop };
   }
 
   // Corner values with every digit as 8: the widths below read these, so they only rerun when a
@@ -461,13 +461,12 @@ export class SvgRacesteerComponent implements OnDestroy {
    * (top corners) and of the tile's middle lines. Left and right corners have the same room.
    */
   private fitCorner(layout: ILayout, top: boolean, widthEm: number, heightEm: number, headingHalfEm: number): number {
-    const { width, height, pad, headingSize, band, headingTop } = layout;
+    const { width, height, pad, headingSize, dialRadius, dialCenterY, headingTop } = layout;
     if (!width || !height) return 0;
-    const dialHeight = height - band;
     const cx = width / 2;
     // Dial centre measured from the corner's own edge (top or bottom).
-    const cy = top ? band + dialHeight / 2 : dialHeight / 2;
-    const r = Math.min(width, dialHeight) * BEZEL_RADIUS / VIEWBOX_SIZE + pad;
+    const cy = top ? dialCenterY : height - dialCenterY;
+    const r = dialRadius + pad;
     const headingHalf = headingHalfEm * headingSize;
     return largestFit(height, size => {
       const x2 = pad + widthEm * size, y2 = pad + heightEm * size;

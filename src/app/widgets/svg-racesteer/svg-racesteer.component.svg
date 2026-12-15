@@ -1,5 +1,6 @@
-<!-- Viewbox cropped to the dial (bezel r 548 at 600,620) with a ~1.4% margin, like Wind Steer -->
-<svg viewBox="37 57 1126 1126">
+<!-- Viewbox cropped to the bezel (r 548 at 600,620), like Wind Steer; the styles keep the space
+     to the tile edges -->
+<svg viewBox="52 72 1096 1096">
   <defs
      id="defs1">
     <linearGradient id="rs-boat-gradient18">
