@@ -2,7 +2,7 @@ import { Directive, DestroyRef, inject, OnDestroy, signal } from '@angular/core'
 import { DataService, IPathUpdate } from '../services/data.service';
 import { UnitsService } from '../services/units.service';
 import { IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
-import { Observable, Observer, Subject, delayWhen, filter, map, retryWhen, sampleTime, tap, throwError, timeout, timer, takeUntil, take, merge, Subscription } from 'rxjs';
+import { Observable, Observer, Subject, delayWhen, filter, map, retryWhen, sampleTime, tap, connect, startWith, switchMap, timer, takeUntil, take, merge, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Directive({
@@ -200,14 +200,18 @@ export class WidgetStreamsDirective implements OnDestroy {
       );
     }
 
-    if (enableTimeout) {
+    if (enableTimeout && ['string', 'Date', 'number', 'multiple'].includes(pathType)) {
+      // Expire this widget only. Writing null to the shared path clears every
+      // other widget using it, and retrying can replay the stale value.
       data$ = data$.pipe(
-        timeout({
-          each: dataTimeout,
-          with: () => throwError(() => {
-            console.log(timeoutErrorMsg + normalizedPath);
-            this.dataService.timeoutPathObservable(normalizedPath, pathType);
-          })
+        connect(updates => {
+          const ticks = suppressBootstrapNull ? updates : updates.pipe(startWith(null));
+          const expired = ticks.pipe(
+            switchMap(() => timer(dataTimeout)),
+            tap(() => console.log(timeoutErrorMsg + normalizedPath)),
+            map((): IPathUpdate => ({ data: { value: null, timestamp: null }, state: 'normal' }))
+          );
+          return merge(updates, expired);
         }),
         retryWhen(error => error.pipe(
           tap(() => console.log(retryErrorMsg)),
