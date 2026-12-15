@@ -7,3 +7,5 @@ export type GridItemHTMLElement = HTMLElement & {
 export class GridStack {}
 
 export default GridStack;
+
+export { GridStackEngine } from '../../node_modules/gridstack/dist/gridstack-engine';

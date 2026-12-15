@@ -17,10 +17,10 @@ export interface Dashboard {
   configuration?: NgGridStackWidget[] | [];
 }
 
-export interface widgetOperation {
-  id: string;
-  operation: 'delete' | 'duplicate' | 'copy' | 'cut';
-}
+export type widgetOperation =
+  | { id: string; operation: 'delete' | 'duplicate' | 'copy' | 'cut' }
+  /** `point`: where, in pixels from the top left corner of the window. */
+  | { id: string; operation: 'add' | 'paste'; point: { x: number; y: number } };
 
 @Injectable({
   providedIn: 'root'
@@ -421,17 +421,49 @@ export class DashboardService {
   }
 
   /**
-   * Stores a sanitized widget snapshot for cross-dashboard paste.
+   * Emits an operation that puts a new or the copied widget in an empty area of a group.
+   * @param groupId The ID of the group.
+   * @param operation `add` to choose a new widget, `paste` for the copied one.
+   * @param point Where the press was, in pixels from the top left corner of the window.
+   * @example
+   * dashboardService.fillGroup(groupUuid, 'paste', { x: 120, y: 80 });
+   */
+  public fillGroup(groupId: string, operation: 'add' | 'paste', point: { x: number; y: number }): void {
+    this._widgetAction.next({ id: groupId, operation, point });
+  }
+
+  /**
+   * Stores a sanitized widget snapshot for cross-dashboard paste. A group keeps its widgets.
    * @param node The Gridstack widget node to copy.
    */
   public setWidgetClipboardFromNode(node: NgGridStackWidget): void {
+    const snapshot = this.snapshotWidget(node);
+    if (snapshot) this.widgetClipboard.set(snapshot);
+  }
+
+  /**
+   * Copies a widget, with new UUIDs for itself and, for a group, for all its widgets.
+   * @param source The widget to copy: a Gridstack node or the clipboard's content.
+   * @returns The copy, without a position, or `null` when the source is not a widget.
+   * @example
+   * const copy = dashboardService.createWidgetCopy(clipboard);
+   */
+  public createWidgetCopy(source: NgGridStackWidget): NgGridStackWidget | null {
+    const copy = this.snapshotWidget(source);
+    if (copy) this.assignNewWidgetUuids([copy]);
+    return copy;
+  }
+
+  private snapshotWidget(node: NgGridStackWidget): NgGridStackWidget | null {
     const widgetProps = node?.props?.widgetProperties;
     const type = widgetProps?.type;
-    if (!type) return;
+    if (!type) return null;
 
-    this.widgetClipboard.set({
+    return {
       w: node.w,
       h: node.h,
+      ...(node.minW && { minW: node.minW }),
+      ...(node.minH && { minH: node.minH }),
       component: node.component,
       props: {
         widgetProperties: {
@@ -439,8 +471,9 @@ export class DashboardService {
           uuid: 'clipboard',
           config: cloneDeep(widgetProps.config)
         }
-      }
-    } as NgGridStackWidget);
+      },
+      ...(node.subGridOpts && { subGridOpts: { children: cloneDeep(node.subGridOpts.children ?? []) } })
+    } as NgGridStackWidget;
   }
 
   /**

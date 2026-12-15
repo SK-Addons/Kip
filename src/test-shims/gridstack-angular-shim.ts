@@ -1,4 +1,4 @@
-import { Component, Input, Directive } from '@angular/core';
+import { Component, ComponentRef, Input, Directive } from '@angular/core';
 
 export type NgCompInputs = Record<string, unknown>;
 
@@ -23,8 +23,14 @@ export interface NgGridStackOptions {
 
 @Directive()
 export class BaseWidget {
+  public _compRef?: ComponentRef<BaseWidget>;
+
   public serialize(): NgCompInputs {
     return {};
+  }
+
+  public deserialize(widget: NgGridStackWidget): void {
+    Object.entries(widget.props ?? {}).forEach(([name, value]) => this._compRef?.setInput(name, value));
   }
 }
 

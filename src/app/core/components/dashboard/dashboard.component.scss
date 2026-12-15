@@ -17,15 +17,48 @@
   isolation: isolate; /* keeps gridstack's z-indexes (handles, dragged widget) under the dashboard buttons */
 }
 
-::ng-deep .grid-stack-sub-grid {
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: 8px;
-  div {
-    display: flex;
-    flex-direction: column;
-    .grid-stack {
-      flex: 1 1 auto;
-      min-height: 500px; /* give empty sub-grid a visible drop area */
+/* A group: its cells are the cells of the dashboard it covers, so a widget has the same size inside and
+   outside. The first row holds the title, if there is one. Nothing scrolls. */
+::ng-deep .grid-stack > .grid-stack-item.grid-stack-sub-grid {
+  outline: 1px solid transparent; /* shown when a touch makes the group ready to move or resize */
+  outline-offset: -2px;
+  border-radius: 12px;
+
+  /* The group is a raised surface. It is 1px inside its cells: side by side, two groups do
+     not touch. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border-radius: inherit;
+    background-color: var(--kip-group-background-color);
+    box-shadow: var(--mat-sys-level3);
+  }
+
+  > .grid-stack-item-content {
+    inset: 0; /* the cells start at the edge of the group */
+    overflow: clip;
+
+    > .grid-stack {
+      --gs-cell-height: inherit !important; /* the dashboard's: gridstack writes its own inline */
+      position: absolute;
+      inset: 0;
+      min-height: 0 !important; /* same */
+      transition: none; /* else it slides under the title, with its widgets, on each dashboard change */
+      z-index: 0; /* widgets under the handles of the group, see styles.scss */
+      pointer-events: none; /* an empty area is the group: move it, or add a widget there */
+
+      > .grid-stack-item > * {
+        pointer-events: auto;
+      }
+
+      &:has(.ui-draggable-dragging) {
+        z-index: 10000; /* as gridstack does for a moving widget: over the other groups too, at any depth */
+      }
+    }
+
+    > group-widget.has-title ~ .grid-stack {
+      top: var(--gs-cell-height);
     }
   }
 }

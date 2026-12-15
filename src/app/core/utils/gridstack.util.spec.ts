@@ -1,5 +1,9 @@
+import { Component, viewChild, ViewContainerRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { GridStack } from 'gridstack';
+import type { NgGridStackNode } from 'gridstack/dist/angular';
 import { describe, expect, it, vi } from 'vitest';
-import { cancelPendingWidgetMove } from './gridstack.util';
+import { adoptWidgetView, GroupGridEngine, cancelPendingWidgetMove, findGridItem, findNearestFreePlace, syncGroupCellHeight } from './gridstack.util';
 
 describe('cancelPendingWidgetMove', () => {
   function createItem(): { item: HTMLElement; content: HTMLElement; prepareDragDrop: ReturnType<typeof vi.fn> } {
@@ -24,5 +28,142 @@ describe('cancelPendingWidgetMove', () => {
 
   it('does nothing outside a grid', () => {
     expect(() => cancelPendingWidgetMove(document.createElement('div'))).not.toThrow();
+  });
+});
+
+describe('findGridItem', () => {
+  const createGrid = (nodes: { id: string; subGrid?: GridStack }[]): GridStack =>
+    ({ getGridItems: () => nodes.map(gridstackNode => ({ gridstackNode })) }) as unknown as GridStack;
+
+  it('finds a widget in the grid and in its groups', () => {
+    const grid = createGrid([{ id: 'group', subGrid: createGrid([{ id: 'child' }]) }, { id: 'top' }]);
+
+    expect(findGridItem(grid, 'top')?.gridstackNode?.id).toBe('top');
+    expect(findGridItem(grid, 'child')?.gridstackNode?.id).toBe('child');
+    expect(findGridItem(grid, 'other')).toBeUndefined();
+  });
+});
+
+describe('adoptWidgetView', () => {
+  @Component({ template: '<ng-container #container />' })
+  class GridStubComponent {
+    readonly container = viewChild.required('container', { read: ViewContainerRef });
+  }
+
+  @Component({ template: 'widget' })
+  class WidgetStubComponent {}
+
+  function setup() {
+    const createGrid = () => {
+      const fixture = TestBed.createComponent(GridStubComponent);
+      fixture.detectChanges();
+      return fixture;
+    };
+    const first = createGrid();
+    const second = createGrid();
+    const ref = first.componentInstance.container().createComponent(WidgetStubComponent);
+    const onDestroy = vi.fn();
+    ref.onDestroy(onDestroy);
+    // The widget as gridstack leaves it after a drop: shown by the second grid, its view still in the first.
+    const node = {
+      el: { _gridItemComp: { ref } },
+      grid: { el: { _gridComp: { container: second.componentInstance.container() } } }
+    } as unknown as NgGridStackNode;
+    return { first, second, ref, node, onDestroy };
+  }
+
+  it('makes the widget live and die with the grid that shows it', () => {
+    const { first, second, ref, node, onDestroy } = setup();
+
+    adoptWidgetView(node);
+
+    expect(second.nativeElement.contains(ref.location.nativeElement)).toBe(true);
+    first.destroy();
+    expect(onDestroy).not.toHaveBeenCalled();
+    second.destroy();
+    expect(onDestroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing when the view is already in the right grid', () => {
+    const { second, node } = setup();
+    adoptWidgetView(node);
+    const insert = vi.spyOn(second.componentInstance.container(), 'insert');
+
+    adoptWidgetView(node);
+
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('does nothing for an item without an Angular view', () => {
+    expect(() => adoptWidgetView({ id: 'plain' })).not.toThrow();
+  });
+});
+
+describe('findNearestFreePlace', () => {
+  /** A 10x10 grid with one widget. */
+  const createGrid = (widget: { x: number; y: number; w: number; h: number }): GridStack => ({
+    getColumn: () => 10,
+    opts: { maxRow: 10 },
+    isAreaEmpty: (x: number, y: number, w: number, h: number) =>
+      x >= widget.x + widget.w || x + w <= widget.x || y >= widget.y + widget.h || y + h <= widget.y
+  }) as unknown as GridStack;
+  const grid = createGrid({ x: 4, y: 0, w: 2, h: 10 });
+
+  it('keeps the wanted cell when the widget fits there', () => {
+    expect(findNearestFreePlace(grid, { x: 1, y: 3 }, { w: 3, h: 3 })).toEqual({ x: 1, y: 3 });
+  });
+
+  it('moves away from the edges of the grid', () => {
+    expect(findNearestFreePlace(grid, { x: 9, y: 9 }, { w: 3, h: 4 })).toEqual({ x: 7, y: 6 });
+  });
+
+  it('goes beside a widget instead of over it', () => {
+    expect(findNearestFreePlace(grid, { x: 3, y: 2 }, { w: 3, h: 3 })).toEqual({ x: 1, y: 2 });
+  });
+
+  it('finds nothing when no free place is large enough', () => {
+    expect(findNearestFreePlace(grid, { x: 0, y: 0 }, { w: 5, h: 2 })).toBeNull();
+  });
+
+  it('can be told to keep the wanted cell covered', () => {
+    const low = createGrid({ x: 0, y: 5, w: 10, h: 2 });
+
+    expect(findNearestFreePlace(low, { x: 2, y: 4 }, { w: 3, h: 3 }, true)).toEqual({ x: 2, y: 2 });
+    expect(findNearestFreePlace(low, { x: 2, y: 9 }, { w: 3, h: 4 })).toEqual({ x: 2, y: 1 });
+    expect(findNearestFreePlace(low, { x: 2, y: 9 }, { w: 3, h: 4 }, true)).toBeNull();
+  });
+});
+
+describe('syncGroupCellHeight', () => {
+  it('gives the cell height of the grid to its groups, and to the groups inside them', () => {
+    const createGrid = (subGrids: GridStack[], height = 0): GridStack => ({
+      engine: { nodes: [{}, ...subGrids.map(subGrid => ({ subGrid }))] },
+      getCellHeight: () => height,
+      cellHeight: vi.fn((value: number) => { height = value; })
+    }) as unknown as GridStack;
+    const inner = createGrid([]);
+    const outer = createGrid([inner]);
+
+    syncGroupCellHeight(createGrid([outer], 33.5));
+
+    expect(outer.getCellHeight()).toBe(33.5);
+    expect(inner.getCellHeight()).toBe(33.5);
+  });
+});
+
+describe('GroupGridEngine', () => {
+  it('keeps a widget where it was last put when the group gets back to an earlier width', () => {
+    const engine = new GroupGridEngine({ column: 12, mode: 'float' });
+    const node = engine.addNode({ id: 'widget', x: 0, y: 0, w: 3, h: 2 });
+    const resize = (from: number, to: number) => {
+      engine.column = to;
+      (engine as unknown as { columnChanged: (from: number, to: number, layout: string) => void }).columnChanged(from, to, 'none');
+    };
+
+    resize(12, 10);
+    engine.moveNode(node, { x: 5, y: 1, w: 4, h: 2 });
+    resize(10, 12);
+
+    expect(node).toMatchObject({ x: 5, y: 1, w: 4, h: 2 });
   });
 });

@@ -1,9 +1,10 @@
 import type { Mock } from "vitest";
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subject, of } from 'rxjs';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
+import { NgGridStackWidget } from 'gridstack/dist/angular';
 
 import { DashboardComponent } from './dashboard.component';
 import { DashboardService } from '../../services/dashboard.service';
@@ -12,6 +13,8 @@ import { PluginConfigClientService } from '../../services/plugin-config-client.s
 import { WidgetDatasetOrchestratorService } from '../../services/widget-dataset-orchestrator.service';
 import { DialogService } from '../../services/dialog.service';
 import { uiEventService } from '../../services/uiEvent.service';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
 
 interface DashboardComponentPrivateApi {
     saveDashboard: () => void;
@@ -43,6 +46,10 @@ describe('DashboardComponent', () => {
             setStatic: Mock;
             removeWidget: Mock;
             getCellFromPixel: Mock;
+            getColumn: Mock;
+            getCellHeight: Mock;
+            opts: { maxRow: number };
+            engine: { nodes: unknown[] };
         };
     };
 
@@ -56,6 +63,7 @@ describe('DashboardComponent', () => {
             navigateToPreviousDashboard: vi.fn().mockName("DashboardService.navigateToPreviousDashboard"),
             setWidgetClipboardFromNode: vi.fn().mockName("DashboardService.setWidgetClipboardFromNode"),
             clearWidgetClipboard: vi.fn().mockName("DashboardService.clearWidgetClipboard"),
+            createWidgetCopy: (source: NgGridStackWidget) => DashboardService.prototype.createWidgetCopy(source),
             isDashboardStatic: signal(true),
             activeDashboard: signal(0),
             dashboards: signal([{ id: 'd-0', configuration: [] }]),
@@ -113,7 +121,11 @@ describe('DashboardComponent', () => {
                 getGridItems: vi.fn().mockReturnValue([]),
                 setStatic: vi.fn(),
                 removeWidget: vi.fn(),
-                getCellFromPixel: vi.fn().mockReturnValue({ x: 1, y: 1 })
+                getCellFromPixel: vi.fn().mockReturnValue({ x: 1, y: 1 }),
+                getColumn: vi.fn().mockReturnValue(24),
+                getCellHeight: vi.fn().mockReturnValue(33),
+                opts: { maxRow: 24 },
+                engine: { nodes: [] }
             }
         };
 
@@ -190,8 +202,8 @@ describe('DashboardComponent', () => {
         };
 
         (component as unknown as {
-            addWidgetToGrid: (w: unknown, x: number, y: number) => void;
-        }).addWidgetToGrid(widget, 1, 1);
+            addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => void;
+        }).addWidgetToGrid(gridMock.grid, widget, 1, 1);
 
         const addedWidget = vi.mocked(gridMock.grid.addWidget).mock.lastCall?.[0];
         expect(addedWidget).toBeDefined();
@@ -209,12 +221,76 @@ describe('DashboardComponent', () => {
         };
 
         (component as unknown as {
-            addWidgetToGrid: (w: unknown, x: number, y: number) => void;
-        }).addWidgetToGrid(widget, 1, 1);
+            addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => void;
+        }).addWidgetToGrid(gridMock.grid, widget, 1, 1);
 
         const addedWidget = vi.mocked(gridMock.grid.addWidget).mock.lastCall?.[0];
         expect(addedWidget).toBeDefined();
         expect(addedWidget!.props.widgetProperties.autoOpenOptionsOnCreate).toBe(true);
+    });
+
+    it('should put a new widget higher when the press is just above another widget', () => {
+        // A widget takes the rows from 10: the press is on row 9, the last free one.
+        gridMock.grid.isAreaEmpty.mockImplementation((_x: number, y: number, _w: number, h: number) => y + h <= 10);
+        const label = { name: 'Label', selector: 'widget-label', minWidth: 2, minHeight: 2, defaultWidth: 6, defaultHeight: 4 };
+
+        (component as unknown as {
+            addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => void;
+        }).addWidgetToGrid(gridMock.grid, label, 3, 9);
+
+        expect(gridMock.grid.addWidget.mock.lastCall?.[0]).toMatchObject({ x: 3, y: 6, w: 6, h: 4 });
+    });
+
+    describe('adding a widget near the right edge', () => {
+        const label = { name: 'Label', selector: 'widget-label', minWidth: 2, minHeight: 2, defaultWidth: 6, defaultHeight: 4 };
+        const add = (widget: typeof label, x: number) => (component as unknown as {
+            addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => void;
+        }).addWidgetToGrid(gridMock.grid, widget, x, 0);
+
+        it('should start further left when there is room, at its default size', () => {
+            add(label, 21);
+
+            expect(gridMock.grid.addWidget.mock.lastCall?.[0]).toMatchObject({ x: 18, y: 0, w: 6, h: 4 });
+        });
+
+        it('should keep to the columns that are left when the others are taken', () => {
+            gridMock.grid.isAreaEmpty.mockImplementation((x: number) => x >= 21);
+
+            add(label, 21);
+
+            expect(gridMock.grid.addWidget.mock.lastCall?.[0]).toMatchObject({ x: 21, y: 0, w: 3, h: 4 });
+        });
+
+        it('should use the whole width of a container that is narrower than the default size', () => {
+            gridMock.grid.getColumn.mockReturnValue(8);
+
+            add({ ...label, minWidth: 8, defaultWidth: 10 }, 3);
+
+            expect(gridMock.grid.addWidget.mock.lastCall?.[0]).toMatchObject({ x: 0, y: 0, w: 8, h: 4 });
+        });
+
+        it('should refuse a widget that needs more columns', () => {
+            gridMock.grid.isAreaEmpty.mockImplementation((x: number) => x >= 21);
+
+            add({ ...label, minWidth: 4 }, 21);
+
+            expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
+            expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    it.each([
+        ['its group was deleted', undefined, false],
+        ['the edit has ended', {}, true]
+    ])('should tell the user instead of adding a widget when %s meanwhile', async (_, engine, isStatic) => {
+        mockDashboardService.isDashboardStatic.set(isStatic);
+
+        await (component as unknown as {
+            tryAddWidgetWithDependencyChecks: (grid: unknown, w: unknown, x: number, y: number) => Promise<void>;
+        }).tryAddWidgetWithDependencyChecks({ ...gridMock.grid, engine }, { name: 'Label', selector: 'widget-label' }, 0, 0);
+
+        expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
+        expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
     });
 
     it('should not mark duplicated widget for auto-open options', () => {
@@ -259,8 +335,8 @@ describe('DashboardComponent', () => {
         });
 
         (component as unknown as {
-            pasteCopiedWidget: (x?: number, y?: number) => void;
-        }).pasteCopiedWidget(1, 1);
+            pasteCopiedWidget: (grid: unknown, x: number, y: number) => void;
+        }).pasteCopiedWidget(gridMock.grid, 1, 1);
 
         const pastedWidget = vi.mocked(gridMock.grid.addWidget).mock.lastCall?.[0];
         expect(pastedWidget).toBeDefined();
@@ -273,8 +349,8 @@ describe('DashboardComponent', () => {
         }, 'addWidgetToGrid');
 
         (component as unknown as {
-            openAddWidgetDialog: (x: number, y: number) => void;
-        }).openAddWidgetDialog(1, 1);
+            openAddWidgetDialog: (grid: unknown, x: number, y: number) => void;
+        }).openAddWidgetDialog(gridMock.grid, 1, 1);
 
         expect((component as unknown as {
             addWidgetToGrid: Mock;
@@ -296,6 +372,312 @@ describe('DashboardComponent', () => {
 
         expect(mockDashboardService.setWidgetClipboardFromNode).toHaveBeenCalledWith(existingNode);
         expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
+    });
+
+    describe('widgets in a group', () => {
+        const widgetProps = (uuid: string, type = 'widget-label') => ({ widgetProperties: { type, uuid, config: { displayName: uuid } } });
+        const act = (id: string, operation: string) =>
+            (mockDashboardService.widgetAction$ as Subject<{ id: string; operation: string }>).next({ id, operation });
+        const children = [
+            { id: 'child-1', x: 0, y: 0, w: 5, h: 8, component: 'widget-host2', props: widgetProps('child-1') },
+            { id: 'child-2', x: 6, y: 4, w: 3, h: 4, component: 'widget-host2', props: widgetProps('child-2') }
+        ];
+        let subGrid: { getGridItems: Mock; willItFit: Mock; addWidget: Mock; removeWidget: Mock; save: Mock };
+        let childItem: { gridstackNode: unknown };
+        let groupItem: { gridstackNode: unknown };
+
+        beforeEach(() => {
+            subGrid = {
+                getGridItems: vi.fn(() => [childItem]),
+                willItFit: vi.fn().mockReturnValue(true),
+                addWidget: vi.fn(),
+                removeWidget: vi.fn(),
+                save: vi.fn(() => children)
+            };
+            childItem = { gridstackNode: { ...children[0], grid: subGrid } };
+            groupItem = {
+                gridstackNode: {
+                    id: 'group', w: 12, h: 10, component: 'group-widget', grid: gridMock.grid,
+                    props: widgetProps('group', 'group-widget'), subGrid, subGridOpts: { children: [] }
+                }
+            };
+            gridMock.grid.getGridItems.mockReturnValue([groupItem]);
+            component.ngAfterViewInit();
+        });
+
+        it('should duplicate a grouped widget in its group', () => {
+            act('child-1', 'duplicate');
+
+            const copy = subGrid.addWidget.mock.lastCall?.[0];
+            expect(copy.props.widgetProperties.config).toEqual({ displayName: 'child-1' });
+            expect(copy.id).not.toBe('child-1');
+            expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
+        });
+
+        it('should copy a grouped widget', () => {
+            act('child-1', 'copy');
+
+            expect(mockDashboardService.setWidgetClipboardFromNode).toHaveBeenCalledWith(childItem.gridstackNode);
+            expect(subGrid.removeWidget).not.toHaveBeenCalled();
+        });
+
+        it.each(['cut', 'delete'])('should %s a grouped widget from its group', operation => {
+            act('child-1', operation);
+
+            expect(mockDashboardService.setWidgetClipboardFromNode).toHaveBeenCalledTimes(operation === 'cut' ? 1 : 0);
+            expect(subGrid.removeWidget).toHaveBeenCalledExactlyOnceWith(childItem);
+            expect(gridMock.grid.removeWidget).not.toHaveBeenCalled();
+        });
+
+        describe('a press on an empty area of the group', () => {
+            const choose = (operation: 'add' | 'paste') =>
+                (mockDashboardService.widgetAction$ as Subject<unknown>).next({ id: 'group', operation, point: { x: 120, y: 80 } });
+
+            beforeEach(() => {
+                mockDashboardService.isDashboardStatic.set(false);
+                Object.assign(subGrid, {
+                    getCellFromPixel: vi.fn().mockReturnValue({ x: 3, y: 2 }),
+                    getColumn: () => 12,
+                    opts: { maxRow: 9 },
+                    engine: {},
+                    isAreaEmpty: () => true
+                });
+            });
+
+            it('should paste the copied widget there', () => {
+                mockDashboardService.widgetClipboard.set({ w: 4, h: 5, component: 'widget-host2', props: widgetProps('clipboard') });
+
+                choose('paste');
+
+                expect(subGrid.addWidget.mock.lastCall?.[0]).toMatchObject({ x: 3, y: 2, w: 4, h: 5 });
+                expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
+            });
+
+            it('should tell the user when the edit has ended before they paste', () => {
+                mockDashboardService.widgetClipboard.set({ w: 4, h: 5, component: 'widget-host2', props: widgetProps('clipboard') });
+                mockDashboardService.isDashboardStatic.set(true);
+
+                choose('paste');
+
+                expect(subGrid.addWidget).not.toHaveBeenCalled();
+                expect(mockDashboardService.clearWidgetClipboard).not.toHaveBeenCalled();
+                expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
+            });
+
+            it('should add a new widget there', async () => {
+                vi.mocked(TestBed.inject(DialogService).openFrameDialog).mockReturnValue(of({
+                    name: 'Label', selector: 'widget-label', minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 4
+                }) as unknown as ReturnType<DialogService['openFrameDialog']>);
+
+                choose('add');
+
+                await vi.waitFor(() => expect(subGrid.addWidget.mock.lastCall?.[0]).toMatchObject({ x: 3, y: 2, w: 4, h: 4 }));
+                expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
+            });
+        });
+
+        it('should duplicate a group with its current widgets, all with new UUIDs', () => {
+            act('group', 'duplicate');
+
+            const copy = gridMock.grid.addWidget.mock.lastCall?.[0];
+            const copies = copy.subGridOpts.children;
+            expect(copies.map(({ x, y, w, h }: typeof children[0]) => [x, y, w, h])).toEqual([[0, 0, 5, 8], [6, 4, 3, 4]]);
+            const ids = [copy.id, copies[0].id, copies[1].id];
+            expect(new Set([...ids, 'group', 'child-1', 'child-2']).size).toBe(6);
+            expect([copy, ...copies].map(widget => widget.props.widgetProperties.uuid)).toEqual(ids);
+            expect(children.map(child => child.id)).toEqual(['child-1', 'child-2']);
+        });
+
+        it('should give the clipboard the current widgets of a cut group, then remove it', () => {
+            act('group', 'cut');
+
+            const copied = vi.mocked(mockDashboardService.setWidgetClipboardFromNode).mock.lastCall?.[0];
+            expect(copied?.subGridOpts?.children).toEqual(children);
+            expect(gridMock.grid.removeWidget).toHaveBeenCalledExactlyOnceWith(groupItem);
+        });
+
+        it('should paste a group with its widgets, all with new UUIDs', () => {
+            mockDashboardService.isDashboardStatic.set(false);
+            mockDashboardService.widgetClipboard.set({
+                w: 12, h: 10, component: 'group-widget', props: widgetProps('clipboard', 'group-widget'), subGridOpts: { children }
+            });
+
+            (component as unknown as { pasteCopiedWidget: (grid: unknown, x: number, y: number) => void }).pasteCopiedWidget(gridMock.grid, 3, 4);
+
+            const pasted = gridMock.grid.addWidget.mock.lastCall?.[0];
+            expect(pasted).toMatchObject({ x: 3, y: 4, w: 12, h: 10 });
+            const ids = [pasted.id, ...pasted.subGridOpts.children.map((child: { id: string }) => child.id)];
+            expect(new Set([...ids, 'clipboard', 'child-1', 'child-2']).size).toBe(6);
+            expect(mockDashboardService.clearWidgetClipboard).toHaveBeenCalled();
+        });
+
+        it.each(['group', 'child-1'])('should not shrink %s when its copy does not fit, but tell the user', id => {
+            gridMock.grid.willItFit.mockReturnValue(false);
+            subGrid.willItFit.mockReturnValue(false);
+
+            act(id, 'duplicate');
+
+            expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
+            expect(subGrid.addWidget).not.toHaveBeenCalled();
+            expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('a widget moved over a group', () => {
+        const rect = (x: number, y: number, width: number, height: number) => () => new DOMRect(x, y, width, height);
+        const onKey = vi.fn();
+        let dragged: HTMLElement;
+        let group: { el: HTMLElement; subGrid: object; locked?: boolean };
+
+        const startDrag = (fits: boolean) => {
+            const canTake = vi.fn().mockReturnValue(fits);
+            vi.spyOn(component as unknown as { getGroup: () => unknown }, 'getGroup').mockReturnValue({ canTake });
+            (component as unknown as { onDragStart: (e: unknown) => void }).onDragStart({ el: dragged });
+        };
+
+        beforeEach(() => {
+            onKey.mockReset();
+            onKey.mockImplementation(() => dragged.classList.remove('ui-draggable-dragging')); // as gridstack does
+            document.addEventListener('keydown', onKey);
+            dragged = document.body.appendChild(document.createElement('div'));
+            dragged.className = 'ui-draggable-dragging';
+            group = { el: document.createElement('div'), subGrid: { engine: { nodes: [] }, cellHeight: vi.fn() } };
+            group.el.getBoundingClientRect = rect(0, 0, 200, 200);
+            Object.assign(gridMock.grid, { engine: { nodes: [group, { el: document.createElement('div') }] } });
+        });
+
+        afterEach(() => {
+            document.removeEventListener('keydown', onKey);
+            dragged.remove();
+        });
+
+        it('should go back to its place when the group has no room for it', async () => {
+            dragged.getBoundingClientRect = rect(50, 50, 100, 100);
+            startDrag(false);
+            expect(group.locked).toBe(true);
+
+            document.dispatchEvent(new Event('mouseup', { bubbles: true }));
+
+            expect(onKey.mock.calls.map(([event]) => event.key)).toEqual(['Escape']);
+            await vi.waitFor(() => expect(TestBed.inject(uiEventService).isDragging()).toBe(false));
+            expect(group.locked).toBeUndefined();
+        });
+
+        it('should push the group away when it is a group too', () => {
+            dragged.getBoundingClientRect = rect(50, 50, 100, 100);
+            Object.assign(dragged, { gridstackNode: { subGrid: {} } });
+            startDrag(false);
+            expect(group.locked).toBeUndefined();
+
+            document.dispatchEvent(new Event('mouseup', { bubbles: true }));
+
+            expect(onKey).not.toHaveBeenCalled();
+        });
+
+        it('should keep moving when another finger is lifted', () => {
+            dragged.getBoundingClientRect = rect(50, 50, 100, 100);
+            startDrag(false);
+
+            document.body.dispatchEvent(new Event('touchend', { bubbles: true }));
+
+            expect(onKey).not.toHaveBeenCalled();
+            expect(group.locked).toBe(true);
+            expect(TestBed.inject(uiEventService).isDragging()).toBe(true);
+
+            dragged.dispatchEvent(new Event('mouseup', { bubbles: true })); // gridstack's, for the finger that moves the widget
+            expect(onKey).toHaveBeenCalledTimes(1);
+        });
+
+        it('should go back when released over a full group inside a group that has room', () => {
+            const inner: typeof group = { el: document.createElement('div'), subGrid: { engine: { nodes: [] }, cellHeight: vi.fn() } };
+            inner.el.getBoundingClientRect = rect(0, 0, 150, 150);
+            group.subGrid = { engine: { nodes: [inner] }, cellHeight: vi.fn() };
+            dragged.getBoundingClientRect = rect(50, 50, 50, 50);
+            vi.spyOn(component as unknown as { getGroup: (el: HTMLElement) => unknown }, 'getGroup')
+                .mockImplementation(el => ({ canTake: () => el === group.el }));
+            (component as unknown as { onDragStart: (e: unknown) => void }).onDragStart({ el: dragged });
+            expect([group.locked, inner.locked]).toEqual([undefined, true]);
+
+            document.dispatchEvent(new Event('mouseup', { bubbles: true }));
+
+            expect(onKey).toHaveBeenCalledTimes(1);
+        });
+
+        it('should stay where it is released beside that group', () => {
+            dragged.getBoundingClientRect = rect(190, 50, 100, 100);
+            startDrag(false);
+
+            document.dispatchEvent(new Event('mouseup', { bubbles: true }));
+
+            expect(onKey).not.toHaveBeenCalled();
+        });
+
+        it('should be left to gridstack when the group has room for it', () => {
+            dragged.getBoundingClientRect = rect(50, 50, 100, 100);
+            startDrag(true);
+
+            document.dispatchEvent(new Event('mouseup', { bubbles: true }));
+
+            expect(group.locked).toBeUndefined();
+            expect(onKey).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('paste at a place that is too small', () => {
+        const paste = (x: number, y: number) =>
+            (component as unknown as { pasteCopiedWidget: (grid: unknown, x: number, y: number) => void }).pasteCopiedWidget(gridMock.grid, x, y);
+
+        beforeEach(() => {
+            mockDashboardService.isDashboardStatic.set(false);
+            mockDashboardService.widgetClipboard.set({
+                w: 4, h: 5, component: 'widget-host2',
+                props: { widgetProperties: { type: 'widget-label', uuid: 'clipboard', config: {} } }
+            });
+        });
+
+        it('should keep the size and use the nearest free place', () => {
+            paste(13, 22);
+
+            expect(gridMock.grid.addWidget.mock.lastCall?.[0]).toMatchObject({ x: 13, y: 19, w: 4, h: 5 });
+            expect(mockDashboardService.clearWidgetClipboard).toHaveBeenCalled();
+        });
+
+        it('should open the menus without checking the place first', () => {
+            gridMock.grid.isAreaEmpty.mockReturnValue(false);
+            const sheet = vi.spyOn(TestBed.inject(MatBottomSheet), 'open')
+                .mockReturnValueOnce({ afterDismissed: () => of(undefined) } as unknown as ReturnType<MatBottomSheet['open']>)
+                .mockReturnValueOnce({ afterDismissed: () => of('add') } as unknown as ReturnType<MatBottomSheet['open']>);
+            const press = () => (component as unknown as { addNewWidget: (e: Event) => void })
+                .addNewWidget(new CustomEvent('press', { detail: { x: 1, y: 1 } }));
+
+            press();
+            expect(sheet).toHaveBeenCalledExactlyOnceWith(DashboardClipboardBottomSheetComponent);
+            expect(TestBed.inject(ToastService).show).not.toHaveBeenCalled();
+
+            press();
+            expect(TestBed.inject(DialogService).openFrameDialog).toHaveBeenCalledTimes(1);
+            expect(TestBed.inject(ToastService).show).not.toHaveBeenCalled();
+        });
+
+        it('should keep the clipboard and tell the user when no place is free', () => {
+            gridMock.grid.isAreaEmpty.mockReturnValue(false);
+
+            paste(13, 22);
+
+            expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
+            expect(mockDashboardService.clearWidgetClipboard).not.toHaveBeenCalled();
+            expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    it('should move the view of a widget dropped in another grid to that grid', () => {
+        const hostView = {};
+        const container = { indexOf: vi.fn().mockReturnValue(-1), insert: vi.fn() };
+        const node = { el: { _gridItemComp: { ref: { hostView } } }, grid: { el: { _gridComp: { container } } } };
+
+        (component as unknown as { onGridItemsAdded: (e: unknown) => void }).onGridItemsAdded({ nodes: [node] });
+
+        expect(container.insert).toHaveBeenCalledExactlyOnceWith(hostView);
     });
 
     it('should render empty dashboard static state with customize action and help action', () => {
@@ -347,7 +729,7 @@ describe('DashboardComponent', () => {
         gridMock.grid.getGridItems.mockReturnValue([]);
 
         const openAddWidgetDialogSpy = vi.spyOn(component as unknown as {
-            openAddWidgetDialog: (x: number, y: number) => void;
+            openAddWidgetDialog: (grid: unknown, x: number, y: number) => void;
         }, 'openAddWidgetDialog').mockImplementation(() => undefined);
 
         fixture.detectChanges();
@@ -355,7 +737,7 @@ describe('DashboardComponent', () => {
         const overlay = fixture.nativeElement.querySelector('.dashboard-empty-state-container') as HTMLElement;
         overlay.dispatchEvent(new CustomEvent('press', { detail: { x: 120, y: 240 }, bubbles: true }));
 
-        expect(openAddWidgetDialogSpy).toHaveBeenCalledWith(1, 1);
+        expect(openAddWidgetDialogSpy).toHaveBeenCalledWith(gridMock.grid, 1, 1);
     });
 
     it('should ignore empty-state press in static mode', () => {
@@ -363,7 +745,7 @@ describe('DashboardComponent', () => {
         gridMock.grid.getGridItems.mockReturnValue([]);
 
         const openAddWidgetDialogSpy = vi.spyOn(component as unknown as {
-            openAddWidgetDialog: (x: number, y: number) => void;
+            openAddWidgetDialog: (grid: unknown, x: number, y: number) => void;
         }, 'openAddWidgetDialog').mockImplementation(() => undefined);
 
         fixture.detectChanges();

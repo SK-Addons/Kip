@@ -60,7 +60,7 @@
                 </mat-checkbox>
               }
               @if (($safeNavigationMigration(widgetConfig?.displayName) !== undefined)) {
-                @if ($safeNavigationMigration(widgetConfig?.showLabel) !== undefined) {
+                @if ($safeNavigationMigration(widgetConfig?.showLabel) !== undefined && $safeNavigationMigration(widgetConfig?.centerLabel) === undefined) {
                   <div class="flex-container options-grid-span2">
                     <div class="panel-group">
                       <mat-form-field class="full-width">
@@ -91,6 +91,14 @@
                       formControlName="displayName"
                     />
                   </mat-form-field>
+                  @if ($safeNavigationMigration(widgetConfig?.centerLabel) !== undefined) {
+                    <mat-checkbox name="showLabel" formControlName="showLabel">
+                      Show Label
+                    </mat-checkbox>
+                    <mat-checkbox name="centerLabel" formControlName="centerLabel">
+                      Center Label
+                    </mat-checkbox>
+                  }
                 }
               }
               @if (formMaster.get('displayScale')) {

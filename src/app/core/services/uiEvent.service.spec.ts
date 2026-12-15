@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { uiEventService } from './uiEvent.service';
 
 /**
@@ -26,6 +26,41 @@ describe('GestureService', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  describe('gesture listeners', () => {
+    const noop = () => undefined;
+    let target: HTMLElement;
+
+    beforeEach(() => {
+      target = document.body.appendChild(document.createElement('div'));
+      target.addEventListener('touchstart', event => event.stopPropagation());
+    });
+
+    afterEach(() => target.remove());
+
+    it('receive a touchstart that a widget stops, until they are removed', () => {
+      const onGesture = vi.spyOn(service, 'preventBrowserHistorySwipeGestures').mockImplementation(noop);
+      const touch = () => target.dispatchEvent(new Event('touchstart', { bubbles: true }));
+
+      service.addGestureListeners(noop, noop);
+      touch();
+      expect(onGesture).toHaveBeenCalledTimes(1);
+
+      service.removeGestureListeners(noop, noop);
+      touch();
+      expect(onGesture).toHaveBeenCalledTimes(1);
+    });
+
+    it('are removed with the service', () => {
+      const onGesture = vi.spyOn(service, 'preventBrowserHistorySwipeGestures').mockImplementation(noop);
+      service.addGestureListeners(noop, noop);
+
+      service.ngOnDestroy();
+      target.dispatchEvent(new Event('touchstart', { bubbles: true }));
+
+      expect(onGesture).not.toHaveBeenCalled();
+    });
   });
 });
 

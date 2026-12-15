@@ -14,6 +14,22 @@ describe('CanvasService', () => {
     expect(service).toBeTruthy();
   });
 
+  it.each([
+    [{}, 'left', 'top', 10, 10],
+    [{ y: true }, 'left', 'alphabetic', 10, 21],
+    [{ x: true, y: true }, 'center', 'alphabetic', 100, 21]
+  ])('draws a title centered as asked: %o', async (center, textAlign, textBaseline, x, y) => {
+    const ctx = {
+      font: '', clearRect: vi.fn(), save: vi.fn(), restore: vi.fn(), setTransform: vi.fn(), fillText: vi.fn(),
+      measureText: (text: string) => ({ width: text.length, actualBoundingBoxAscent: 12 })
+    } as unknown as CanvasRenderingContext2D;
+
+    service.drawTitle(ctx, 'Title', 'red', 'normal', 200, 30, 0.6, center);
+
+    await vi.waitFor(() => expect(ctx.fillText).toHaveBeenCalledWith('Title', x, y, 180));
+    expect(ctx).toMatchObject({ textAlign, textBaseline });
+  });
+
   it('memoizes calculateOptimalFontSize and skips the measureText search on repeat calls', () => {
     let measureCalls = 0;
     const ctx = {
