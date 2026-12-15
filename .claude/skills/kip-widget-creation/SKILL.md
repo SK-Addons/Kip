@@ -21,7 +21,7 @@ Companion to `.claude/rules/widgets.md`. Device widgets (electrical, engine, tan
 - Creating a new widget with `npm run generate:widget`.
 - Deciding between schematic-based scaffolding and manual creation.
 - Updating widget registration and baseline defaults after scaffolding.
-- Improving generated widget tests and README guidance.
+- Improving the generated widget tests.
 
 ## Core Expectations
 
@@ -56,7 +56,6 @@ These edits are expected for a standard new widget flow unless the task explicit
    - template
    - styles
    - spec
-   - README
 3. Keep `DEFAULT_CONFIG` complete and explicit:
    - path keys
    - units / `convertUnitTo`
@@ -73,7 +72,6 @@ These edits are expected for a standard new widget flow unless the task explicit
    - use existing units / formatting helpers
    - follow runtime/options guardrails from the `kip-host2-widget` skill
 7. Update docs when the widget becomes user-visible:
-   - widget README in the widget folder
    - help docs under `src/assets/help-docs/` when needed
    - `src/assets/help-docs/menu.json` when a new help page is added
    - widget catalog references in `README.md` and `src/assets/help-docs/dashboards.md` when applicable

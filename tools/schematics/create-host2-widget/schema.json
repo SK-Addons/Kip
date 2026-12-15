@@ -17,6 +17,16 @@
       "default": "Widget Label",
       "x-prompt": "The widget title is the descriptive title used in the Add Widget dialog.\nWidget title:"
     },
+    "description": {
+      "type": "string",
+      "description": "One-line description shown in the Add Widget dialog (widget.service.ts entry).",
+      "default": "TODO: Describe the widget for the Add Widget dialog."
+    },
+    "icon": {
+      "type": "string",
+      "description": "Icon symbol id from src/assets/svg/icons.svg for the Add Widget dialog.",
+      "default": "placeholder-icon"
+    },
     "registerWidget": {
       "type": "string",
       "description": "Register widget and make it available in the widget Add Options dialog",
@@ -50,11 +60,22 @@
       "description": "The default Signal K path the widget should use (if any)",
       "x-prompt": "Type the default Signal K path value for the widget (press enter for no default):"
     },
+    "convertUnitTo": {
+      "type": "string",
+      "description": "Display unit for a number path (DEFAULT_CONFIG convertUnitTo), e.g. knots. Ignored for other path types.",
+      "default": "unitless"
+    },
+    "sampleTime": {
+      "type": "integer",
+      "description": "Milliseconds between sampled path updates (DEFAULT_CONFIG sampleTime).",
+      "minimum": 100,
+      "default": 1000
+    },
     "zonesSupport": {
       "type": "boolean",
       "default": false,
-      "description": "Enable Signal K Zones metadata support.",
-      "x-prompt": "Enable Signal K Zones metadata support?"
+      "description": "Colour the reading by Signal K zone state, with an ignoreZones option.",
+      "x-prompt": "Colour the reading by Signal K zone state?"
     },
     "addSpec": {
       "type": "boolean",
@@ -65,14 +86,8 @@
     "todoBlock": {
       "type": "boolean",
       "default": true,
-      "description": "Include TODO guidance block in component.",
-      "x-prompt": "Include TODO guidance block in component?"
-    },
-    "readme": {
-      "type": "boolean",
-      "default": true,
-      "description": "Generate developer instruction README file in the widget's folder.",
-      "x-prompt": "Generate developer instruction README file in the widget's folder?"
+      "description": "Include TODO guidance comments in the component.",
+      "x-prompt": "Include TODO guidance comments in the component?"
     },
     "debugLogging": {
       "type": "boolean",

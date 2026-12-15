@@ -60,6 +60,9 @@ jobs:
         CI: '1'
       run: ng test --watch=false
 
+    - name: Run widget schematic tests
+      run: npm run test:schematics
+
   plugin-node-test:
     runs-on: ubuntu-latest
 

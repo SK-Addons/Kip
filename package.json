@@ -77,6 +77,7 @@
   },
   "scripts": {
     "test": "ng test --watch=false",
+    "test:schematics": "vitest run --config tools/schematics/vitest.config.mjs",
     "test:plugin": "npm run build:plugin && node --test --test-concurrency=1 kip-plugin/tests/index.test.cjs kip-plugin/tests/ais-status.test.cjs",
     "test:interactive": "ng test",
     "test:headless": "CI=1 ng test --watch=false",

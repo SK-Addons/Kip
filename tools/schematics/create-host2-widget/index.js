@@ -1,6 +1,6 @@
 const { apply, url, template, move, mergeWith, chain, noop } = require('@angular-devkit/schematics');
 const { strings } = require('@angular-devkit/core');
-const { appendImport, updateComponentMap, insertDefinitionObject } = require('./utils/formatting');
+const { updateComponentMap, insertDefinitionObject } = require('./utils/formatting');
 
 const WIDGETS_DIR = 'src/app/widgets';
 const WIDGET_SERVICE = 'src/app/core/services/widget.service.ts';
@@ -24,40 +24,28 @@ function createHost2Widget(options) {
     if (tree.exists(`${widgetFolder}/${selector}.component.ts`)) {
       throw new Error(`Widget already exists: ${selector}`);
     }
-    const tplSource = apply(url('./files/widget'), [
-      template({
-        ...strings,
-        ...options,
-        nameDashed,
-        selector,
-        className,
-        zonesSupport: !!options.zonesSupport,
-        // Hidden defaults
-        convertUnitTo: null,
-        sampleTime: 1000,
-        icon: 'placeholder-icon',
-        description: 'TODO: Add description',
-      }),
-      move(widgetFolder)
-    ]);
-    const commonTemplateCtx = { ...strings, ...options, nameDashed, selector, className, zonesSupport: !!options.zonesSupport };
-    const specSource = options.addSpec ? apply(url('./files/spec'), [
-      template(commonTemplateCtx), move(widgetFolder)
-    ]) : null;
-    const readmeSource = options.readme ? apply(url('./files/readme'), [
-      template({
-        ...commonTemplateCtx,
-        convertUnitTo: null,
-        sampleTime: 1000,
-        icon: 'placeholder-icon',
-        description: 'TODO: Add description'
-      }), move(widgetFolder)
-    ]) : null;
+    const isNumber = options.pathType === 'number';
+    const templateCtx = {
+      ...strings,
+      ...options,
+      nameDashed,
+      selector,
+      className,
+      sq: singleQuoted,
+      zonesSupport: !!options.zonesSupport,
+      todoBlock: options.todoBlock !== false,
+      pathDefault: options.pathDefault || null,
+      convertUnitTo: options.convertUnitTo || 'unitless',
+      sampleTime: options.sampleTime ?? 1000,
+      isNumber,
+      ...sampleFor(options.pathType),
+    };
+    const tplSource = apply(url('./files/widget'), [template(templateCtx), move(widgetFolder)]);
+    const specSource = options.addSpec !== false ? apply(url('./files/spec'), [template(templateCtx), move(widgetFolder)]) : null;
 
     return chain([
       mergeWith(tplSource),
       specSource ? mergeWith(specSource) : noop(),
-      readmeSource ? mergeWith(readmeSource) : noop(),
       stripTemplateSuffixRule(widgetFolder),
       !skip ? updateWidgetService(selector, className, { ...options, category: normalizedCategory, debugLogging: debug }) : noop(),
       logSummary(selector, className, normalizedCategory)
@@ -91,15 +79,12 @@ function updateWidgetService(selector, className, opts) {
     }
     if (opts.debugLogging) ctx.logger.info('[widget-schematic] Updating WidgetService for ' + className);
     let updated = tree.read(WIDGET_SERVICE).toString('utf-8');
-    const importStatement = `import { ${className} } from '../../widgets/${selector}/${selector}.component';`;
-    updated = appendImport(updated, importStatement);
-    if (opts.debugLogging) ctx.logger.info('[widget-schematic] After import insertion.');
-    updated = updateComponentMap(updated, className);
+    updated = updateComponentMap(updated, selector, className);
     if (opts.debugLogging) ctx.logger.info('[widget-schematic] After component map update.');
     updated = insertDefinitionObject(updated, selector, className, {
       title: opts.title || opts.name || className,
-      description: "TODO: Add description. Description is found in the item related to your widget as an item in array _widgetDefinition, found in file src/app/core/services/widget.service.ts. In this file you can also set the widget icon and other properties.",
-      icon: 'placeholder-icon', // TODO: Replace with proper icon key when you add an icon. See file src/assets/svg/icons.svg
+      description: opts.description || 'TODO: Describe the widget for the Add Widget dialog.',
+      icon: opts.icon || 'placeholder-icon',
       category: opts.category || 'Core',
       minWidth: 1,
       minHeight: 1,
@@ -110,6 +95,21 @@ function updateWidgetService(selector, className, opts) {
     tree.overwrite(WIDGET_SERVICE, updated);
     return tree;
   };
+}
+
+/** A JavaScript single-quoted string literal for generated code. */
+function singleQuoted(value) {
+  return `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+}
+
+/** A sample value for the path type and the text the generated widget shows for it, for the generated spec. */
+function sampleFor(pathType) {
+  switch (pathType) {
+    case 'string': return { valueType: 'string', sampleValue: "'Sample text'", sampleText: 'Sample text' };
+    case 'boolean': return { valueType: 'boolean', sampleValue: 'true', sampleText: 'true' };
+    case 'Date': return { valueType: 'string', sampleValue: "'2026-01-02T03:04:05.000Z'", sampleText: '2026-01-02T03:04:05.000Z' };
+    default: return { valueType: 'number', sampleValue: '12.34', sampleText: '12.3' };
+  }
 }
 
 function stripTemplateSuffixRule(widgetFolder) {

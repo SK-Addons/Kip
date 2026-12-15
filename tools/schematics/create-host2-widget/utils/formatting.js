@@ -1,5 +1,4 @@
 // JavaScript utility helpers for widget.service.ts mutation formatting & insertion logic
-// Converted from TypeScript version.
 
 function escapeSingle(str) {
   return str.replace(/'/g, "\\'");
@@ -7,9 +6,9 @@ function escapeSingle(str) {
 
 function buildWidgetDefinitionObject(selector, className, opts) {
   return `{
-    name: '${opts.title}',
+    name: '${escapeSingle(opts.title)}',
     description: '${escapeSingle(opts.description)}',
-    icon: '${opts.icon}', // TODO replace placeholder icon
+    icon: '${escapeSingle(opts.icon)}',
     minWidth: ${opts.minWidth},
     minHeight: ${opts.minHeight},
     defaultWidth: ${opts.defaultWidth},
@@ -21,99 +20,91 @@ function buildWidgetDefinitionObject(selector, className, opts) {
   },`;
 }
 
-function appendImport(src, importStatement) {
-  if (src.includes(importStatement)) return src;
-  const importBlockRegex = /^(?:import[^;]+;\s*)+/m;
-  if (importBlockRegex.test(src)) {
-    return src.replace(importBlockRegex, (block) => {
-      const normalized = block.replace(/\n*$/, '');
-      return normalized + '\n' + importStatement + '\n\n';
-    });
+/**
+ * Lazy loader entry for `_componentTypeMap`: the component is imported on first use, in its own chunk.
+ */
+function buildLazyLoaderEntry(selector, className) {
+  return `${className}: () => import('../../widgets/${selector}/${selector}.component').then(m => m.${className})`;
+}
+
+/**
+ * Adds the widget's lazy loader to `_componentTypeMap` in widget.service.ts.
+ * Throws when the map is not found, so a changed service shape fails loudly instead of skipping registration.
+ */
+function updateComponentMap(src, selector, className) {
+  const mapPattern = /(_componentTypeMap:[^{]*= {)([\s\S]*?)(\n[ \t]*};)/;
+  if (!mapPattern.test(src)) {
+    throw new Error('_componentTypeMap not found in widget.service.ts; update tools/schematics/create-host2-widget/utils/formatting.js');
   }
-  return importStatement + '\n\n' + src;
-}
-
-function updateComponentMap(src, className) {
-  const mapPattern = /_componentTypeMap: Record<string, Type<any>> = {([\s\S]*?)};/m;
-  return src.replace(mapPattern, (m, inner) => {
+  return src.replace(mapPattern, (m, open, inner, close) => {
     if (inner.includes(className + ':')) return m;
-    const lines = inner.split(/\n/);
+    const lines = inner.split('\n');
     while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const trimmed = lines[i].trim();
-      if (!trimmed) continue;
-      if (!trimmed.includes(':')) break;
-      if (!trimmed.endsWith(',')) lines[i] = lines[i] + ',';
-      break;
-    }
-    lines.push(`    ${className}: ${className}`);
-    // Replace inner content, then normalize closing brace indentation to two spaces
-    let replaced = m.replace(inner, lines.join('\n') + '\n');
-    replaced = replaced.replace(/\n *};/, '\n  };');
-    return replaced;
+    const last = lines.length - 1;
+    if (last >= 0 && lines[last].includes(':') && !lines[last].trimEnd().endsWith(',')) lines[last] = lines[last].trimEnd() + ',';
+    lines.push(`    ${buildLazyLoaderEntry(selector, className)}`);
+    return open + lines.join('\n') + close;
   });
 }
 
-function normalizeDefinitionFormatting(content, baseIndent) {
-  let rebuilt = content;
-  // Remove any blank line(s) between objects: ensure pattern `},\n{` with exactly one newline
-  rebuilt = rebuilt.replace(/},\n\n+(\s*{)/g, '},\n$1');
-  // Remove blank line before closing array
-  rebuilt = rebuilt.replace(/,\n\n(\s*])/g, ',\n$1');
-  // Remove stray duplicate blank lines inside objects
-  rebuilt = rebuilt.replace(/({\n)([ \t]*\n)+/g, '$1');
-  rebuilt = rebuilt.replace(/\n\s*\n(\s+\w+:)/g, '\n$1');
-  // Normalize opening brace indentation
-  rebuilt = rebuilt.replace(/^(\s*){(?=\n)/gm, baseIndent + '{');
-  // Collapse any 2+ blank lines to single newline
-  rebuilt = rebuilt.replace(/\n{2,}/g, '\n');
-  // Remove any trailing blank lines; do NOT force an extra newline because the array pattern supplies one before the closing ];
-  return rebuilt.replace(/\n\s*$/,'');
+/** Marks the lines inside block or line comments, so commented-out entries are left alone. */
+function commentedLines(lines) {
+  let inBlock = false;
+  return lines.map(line => {
+    const trimmed = line.trim();
+    const commented = inBlock || trimmed.startsWith('/*') || trimmed.startsWith('//');
+    if (!inBlock && line.includes('/*') && !line.slice(line.indexOf('/*')).includes('*/')) inBlock = true;
+    else if (inBlock && line.includes('*/')) inBlock = false;
+    return commented;
+  });
 }
 
+/**
+ * Inserts the widget's entry into `_widgetDefinition` in widget.service.ts: after the last entry
+ * of its category, or at the end. Only the inserted lines (and a missing comma on the entry
+ * before) change; the rest of the array, comments included, stays as written.
+ * Throws when the array is not found.
+ */
 function insertDefinitionObject(src, selector, className, opts) {
-  const defArrayPattern = /private readonly _widgetDefinition: readonly WidgetDescription\[] = \[(\s*[\s\S]*?)\n\s*];/m;
-  return src.replace(defArrayPattern, (m, inner) => {
-    if (inner.includes(`selector: '${selector}'`)) return m;
-    let defObj = buildWidgetDefinitionObject(selector, className, opts).trim();
-    defObj = defObj.startsWith('{') ? defObj : '{' + defObj;
-    defObj = defObj.replace(/\n{2,}/g, '\n');
-    const linesDef = defObj.split(/\n/).map(l => l.trimEnd());
-    const openIdx = 0; const closeIdx = linesDef.length - 1;
-    const indentMatch = inner.match(/^(\s*){/m);
-    const baseIndent = indentMatch ? indentMatch[1] : '    ';
-    const firstLine = baseIndent + '{';
-    const lastLine = baseIndent + linesDef[closeIdx].trim();
-    const middle = linesDef.slice(openIdx + 1, closeIdx).filter(l => l.trim().length > 0).map(l => baseIndent + '  ' + l.trim());
-    defObj = [firstLine, ...middle, lastLine].join('\n');
-    const objectRegex = /{[\s\S]*?},\n?/g;
-    const objects = inner.match(objectRegex) || [];
-    if (objects.length === 0) {
-      return m.replace(inner, defObj + '\n');
-    }
-    const metas = objects.map(o => ({ text: o, category: (o.match(/category: '([^']+)'/) || [])[1] }));
-    let insertAfter = -1;
-    for (let i = 0; i < metas.length; i++) {
-      if (metas[i].category === opts.category) insertAfter = i;
-    }
-    const formattedNew = defObj + '\n';
-    let rebuilt = '';
-    metas.forEach((meta, idx) => {
-      const normalized = meta.text.endsWith('\n') ? meta.text : meta.text + '\n';
-      rebuilt += normalized;
-      if (idx === insertAfter) rebuilt += formattedNew; // inserted immediately, no extra blank line expected
-    });
-    if (insertAfter === -1) rebuilt += formattedNew; // appended at end
-    rebuilt = normalizeDefinitionFormatting(rebuilt, baseIndent);
-    return m.replace(inner, rebuilt);
-  });
+  const head = /private readonly _widgetDefinition: readonly WidgetDescription\[] = \[\n/.exec(src);
+  const tail = head ? /\n\s*\];/.exec(src.slice(head.index + head[0].length)) : null;
+  if (!head || !tail) {
+    throw new Error('_widgetDefinition not found in widget.service.ts; update tools/schematics/create-host2-widget/utils/formatting.js');
+  }
+  const bodyStart = head.index + head[0].length;
+  const bodyEnd = bodyStart + tail.index;
+  const body = src.slice(bodyStart, bodyEnd);
+  if (body.includes(`selector: '${selector}'`)) return src;
+
+  const lines = body.split('\n');
+  const commented = commentedLines(lines);
+  const live = i => !commented[i];
+  const closesEntry = i => live(i) && /^\s*},?\s*$/.test(lines[i]);
+  const opener = lines.find((l, i) => live(i) && /^\s*{\s*$/.test(l));
+  const indent = opener ? opener.match(/^\s*/)[0] : '    ';
+
+  let after = -1;
+  const categoryLine = lines.map((l, i) => live(i) && l.includes(`category: '${opts.category}'`) ? i : -1).filter(i => i >= 0).pop();
+  if (categoryLine !== undefined) {
+    for (let i = categoryLine + 1; i < lines.length && after < 0; i++) if (closesEntry(i)) after = i;
+  }
+  if (after < 0) {
+    for (let i = lines.length - 1; i >= 0 && after < 0; i--) if (closesEntry(i)) after = i;
+  }
+  if (after >= 0 && !lines[after].trimEnd().endsWith(',')) lines[after] = lines[after].trimEnd() + ',';
+
+  const entry = buildWidgetDefinitionObject(selector, className, opts)
+    .split('\n')
+    .map((l, i, all) => (i === 0 || i === all.length - 1 ? indent : indent + '  ') + l.trim());
+  lines.splice(after + 1, 0, ...entry);
+  return src.slice(0, bodyStart) + lines.join('\n') + src.slice(bodyEnd);
 }
 
 module.exports = {
   escapeSingle,
   buildWidgetDefinitionObject,
-  appendImport,
+  buildLazyLoaderEntry,
   updateComponentMap,
   insertDefinitionObject,
-  normalizeDefinitionFormatting
+  commentedLines
 };

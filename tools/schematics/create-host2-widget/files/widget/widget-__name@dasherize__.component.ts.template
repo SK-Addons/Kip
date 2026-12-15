@@ -1,94 +1,90 @@
-<%# keep ejs tags intact %>
-import { AfterViewInit, Component, effect, inject, input, signal, untracked<% if (zonesSupport) { %>, computed<% } %> } from '@angular/core';
-import { IWidgetSvcConfig<% if (zonesSupport) { %>, IDataHighlight<% } %> } from '../../core/interfaces/widgets-interface';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';<% if (zonesSupport) { %>
-import { WidgetMetadataDirective } from '../../core/directives/widget-metadata.directive';
-import { getHighlights } from '../../core/utils/zones-highlight.utils';
-import { UnitsService } from '../../core/services/units.service';<% } %>
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { IPathUpdate } from '../../core/services/data.service';
 import { ITheme } from '../../core/services/app-service';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { getColors<% if (zonesSupport) { %>, resolveZoneAwareColor<% } %> } from '../../core/utils/themeColors.utils';<% if (zonesSupport) { %>
+import { States, TState } from '../../core/interfaces/signalk-interfaces';<% } %><% if (isNumber) { %>
+import { formatFixed } from '../../core/utils/number-format.util';<% } %>
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/widget-fit-text.component';
 
 @Component({
   selector: '<%= selector %>',
   templateUrl: './<%= selector %>.component.html',
-  styleUrls: ['./<%= selector %>.component.scss'],
-  imports: [WidgetTitleComponent]
+  styleUrl: './<%= selector %>.component.scss',
+  imports: [WidgetTitleComponent, WidgetFitTextComponent]
 })
-export class <%= className %> implements AfterViewInit {
+export class <%= className %> {
   public id = input.required<string>();
   public type = input.required<string>();
-  public theme = input.required<ITheme | null>();
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = { <%= todoBlock ? "// TODO: Update default configuration values as required. See IWidgetSvcConfig interface for all options." : "" %>
-    displayName: "My New Widget Label",
-    color: "contrast",
+  public theme = input.required<ITheme>();<% if (todoBlock) { %>
+  // TODO: Declare every option the widget uses here: the Options dialog only shows controls for keys that exist.<% } %>
+  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
+    displayName: <%= sq(title) %>,
+    filterSelfPaths: true,
     paths: {
-      "signalKPath": {
-        description: "My new widget Options path description",
-        path: <%= pathDefault === null ? 'null' : `'${pathDefault}'` %>,
+      signalKPath: {
+        description: <%= sq(title) %>,
+        path: <%= pathDefault ? sq(pathDefault) : 'null' %>,
         source: null,
         pathType: '<%= pathType %>',
-        isPathConfigurable: true,
-        pathRequired: true,
-        convertUnitTo: null,
-        showPathSkUnitsFilter: false,
-        pathSkUnitsFilter: null,
-        sampleTime: 1000
+        isPathConfigurable: true,<% if (isNumber) { %>
+        convertUnitTo: <%= sq(convertUnitTo) %>,
+        showPathSkUnitsFilter: true,
+        pathSkUnitsFilter: null,<% } %>
+        sampleTime: <%= sampleTime %>
       }
-    },
-    filterSelfPaths: true,
+    },<% if (isNumber) { %>
+    numDecimal: 1,<% } %>
+    color: 'contrast',
     enableTimeout: false,
     dataTimeout: 5<% if (zonesSupport) { %>,
-    ignoreZones: false<%= todoBlock ? " // TODO: Signal K Zones support: delete if disabling zones should not be a widget Option users can configure." : "" %><% } %>
+    ignoreZones: false<% } %>
   };
 
-  protected readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);<% if (zonesSupport) { %>
-  private readonly metadata = inject(WidgetMetadataDirective);
-  private readonly unitsService = inject(UnitsService);<% } %>
+  private readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly config = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? <%= className %>.DEFAULT_CONFIG);
+  private readonly pathConfig = computed<IWidgetPath | undefined>(() => {
+    const paths = this.config().paths as Record<string, IWidgetPath> | undefined;
+    return paths?.['signalKPath'];
+  });
+  private readonly value = signal<<%= valueType %> | null>(null);<% if (zonesSupport) { %>
+  private readonly state = signal<TState | null>(null);<% } %>
+  private streamRegistered = false;
 
-  protected titleColor = signal<string | undefined>(undefined);
-  protected pathValue = signal<number | null>(null);<% if (zonesSupport) { %>
-
-  protected highlights = computed<IDataHighlight[]>(() => {<%= todoBlock ? " // TODO: Signal K Zones support: Sample computed signal for zones highlights. Adjust depending on your widget needs." : "" %>
-    const zones = this.metadata.zones();
-    const cfg = this.runtime.options();
-    const theme = this.theme();
-
-    if (cfg?.ignoreZones || !zones?.length || !theme) return [];
-    const unit = cfg.paths['gaugePath'].convertUnitTo;
-    const min = cfg.displayScale.lower;
-    const max = cfg.displayScale.upper;
-    return getHighlights(zones, theme, unit, this.unitsService, min, max);
-  });<% } %>
+  protected readonly displayName = computed(() => this.config().displayName ?? '');
+  private readonly palette = computed(() => getColors(this.config().color ?? 'contrast', this.theme()));
+  protected readonly labelColor = computed(() => this.palette().dim);<% if (zonesSupport) { %>
+  /** Zone colour for alert states; nominal keeps the widget colour. */
+  protected readonly valueColor = computed(() => {
+    const state = this.state();
+    return resolveZoneAwareColor(state === States.Nominal ? null : state, this.palette().color, this.theme(), !!this.config().ignoreZones);
+  });<% } else { %>
+  protected readonly valueColor = computed(() => this.palette().color);<% } %>
+  protected readonly valueText = computed(() => {
+    const value = this.value();
+    if (value === null) return '--';<% if (isNumber) { %>
+    return formatFixed(value, 1, this.config().numDecimal ?? 1);<% } else { %>
+    return String(value);<% } %>
+  });
 
   constructor() {
     effect(() => {
-      const theme = this.theme();
-      const cfg = this.runtime.options();
-      if (!theme || !cfg) return;
-
+      const pathCfg = this.pathConfig();
       untracked(() => {
-        this.titleColor.set(getColors(this.runtime.options().color, theme).dim);<%= todoBlock ? " // TODO: Themes are either, Dark, Light or Red Night mode. Add signals to include more colors and variants in your template." : "" %>
+        // The streams directive follows later path changes itself: observe once.
+        if (this.streamRegistered || !pathCfg?.path) return;
+        this.streams.observe('signalKPath', (update: IPathUpdate) => {<% if (todoBlock) { %>
+          // TODO: Process the value as the widget needs.<% if (isNumber) { %> It arrives converted to convertUnitTo.<% } %><% } %>
+          const value = update.data.value as <%= valueType %> | null;
+          this.value.set(value ?? null);<% if (zonesSupport) { %>
+          this.state.set(update.state ?? null);<% } %>
+        });
+        this.streamRegistered = true;
       });
     });
-
-    effect(() => {<%= todoBlock ? " // React to widget Options configuration changes." : "" %>
-      const cfg = this.runtime.options();
-      untracked(() => {
-        const pathCfg = cfg.paths['signalKPath'];
-        if (pathCfg.path) {
-          this.streams.observe('signalKPath', path => {<%= todoBlock ? " // TODO: Update the signal with the latest path value and/or do more data processing as required." : "" %>
-            this.pathValue.set(path.data.value);
-          });<% if (zonesSupport) { %>
-          this.metadata.observe('signalKPath');<% } %>
-        }
-      });
-    });
-  }
-
-  // eslint-disable-next-line @angular-eslint/no-empty-lifecycle-method
-  ngAfterViewInit() {<%= todoBlock ? " // TODO: Add additional widget logic here (canvas drawing, animations, etc.) here or remove if not needed." : "" %>
   }
 }

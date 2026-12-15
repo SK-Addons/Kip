@@ -1,6 +1,6 @@
 ## Host2 Widget Schematic
 
-Use the custom schematic to scaffold a new Host2 architecture widget.
+The `create-host2-widget` schematic scaffolds a Host2 widget that shows one Signal K path as a single reading, and registers it in `WidgetService`.
 
 See also:
 - Rules: `.claude/rules/widgets.md`
@@ -9,112 +9,84 @@ See also:
 ### Command
 
 ```
-npx schematics ./tools/schematics/collection.json:create-host2-widget \
+npm run generate:widget -- \
   --name speed-over-ground \
   --title "Speed Over Ground" \
   --description "Displays SOG from navigation.speedOverGround" \
-  --icon navigation-speed \
-  --path-key numericPath \
-  --path-description "Speed Over Ground" \
+  --icon numericWidget \
+  --register-widget Core \
+  --path-type number \
+  --path-default self.navigation.speedOverGround \
   --convert-unit-to knots \
-  --sample-time 1000 \
-  --register-widget Core
+  --sample-time 1000
 ```
 
-Only the required flags are `--name`, `--title`, `--description`, and `--icon` when running non-interactively. By default `--dry-run=false` is applied via the npm script.
+`npm run generate:widget` runs `npx schematics ./tools/schematics/collection.json:create-host2-widget --dry-run=false`.
 
-### Prompting Behavior
+Flags are kebab-case and map to the camelCase options in `schema.json` (`--register-widget` → `registerWidget`). Boolean options take `--no-` to turn them off (`--no-add-spec`).
 
-The schematic now uses Angular schema `x-prompt` for both required and optional fields.
+### Prompts
 
-Modes:
-1. Non-interactive (default when values supplied or CLI run without `--interactive`): Only missing required fields will prompt; others use defaults.
-2. Interactive (`--interactive` or `--interactive=true`): Prompts sequentially for every field (required + optional) unless you provided it on the command line.
+In a terminal, the schematics CLI prompts for every option that has an `x-prompt` in `schema.json` and was not given on the command line. Pass `--interactive=false` to use the defaults instead (scripts, CI). `--description`, `--icon`, `--convert-unit-to` and `--sample-time` are never prompted.
 
-Flag naming: CLI flags must be kebab-case. Each dashed flag maps to camelCase schema properties (e.g. `--register-widget` → `registerWidget`, `--sample-time` → `sampleTime`). Using camelCase directly (e.g. `--registerWidget`) will fail with an "Unknown argument" error.
+### Options
 
-Examples:
-```
-# Minimal required (will prompt for any missing among required)
-npm run generate:widget -- --name depth --title Depth --description "Shows depth" --icon depth-icon --register-widget Core
-
-# Full guided session (asks optional too)
-npm run generate:widget -- --interactive --name aws --title "Apparent Wind" --description "Displays apparent wind" --icon wind --register-widget Core
-
-# Skip service registration
-npm run generate:widget -- --name scratch --title Scratch --description "Sandbox" --icon placeholder --register-widget no
-```
-
-### Important Options (subset)
-
-| Option | Default | Notes |
-| ------ | ------- | ----- |
-| name | (none) | Kebab-case base name without `widget-` prefix |
-| title | (none) | Display name inserted into widget definition |
-| description | (none) | One-line description for registry |
-| icon | (none) | Icon key placeholder (replace later) |
-| category | Core | One of Core, Gauge, Component, Racing |
-| pathKey (flag: --path-key) | signalKPath | Internal key used for data stream observation |
-| pathDescription (flag: --path-description) | My Path | Shown in config UIs (future) |
-| pathType (flag: --path-type) | number | number|string|boolean|Date |
-| convertUnitTo (flag: --convert-unit-to) | unitless | Target display unit (UnitsService) |
-| sampleTime (flag: --sample-time) | 1000 | ms between sampled updates |
-| registerWidget (flag: --register-widget) | (none) | Category (Core/Gauge/Component/Racing) or 'no' to skip service update |
-| addSpec | true | Generates a basic host test wrapper spec |
-| readme | true | Emits README.md with scaffold notes |
-| interactive | false | Use `--interactive` to have the CLI ask for any values you did not supply |
+| Option (flag) | Default | Notes |
+| ------------- | ------- | ----- |
+| `name` | (required) | Kebab-case base name; `widget-` is added to the selector and folder |
+| `title` | `Widget Label` | Widget name in the Add Widget dialog and the default `displayName` |
+| `description` (`--description`) | TODO text | Description in the Add Widget dialog |
+| `icon` (`--icon`) | `placeholder-icon` | Symbol id in `src/assets/svg/icons.svg` |
+| `registerWidget` (`--register-widget`) | (required) | `Core`, `Gauge`, `Component`, `Racing`, or `No` to skip `WidgetService` |
+| `pathType` (`--path-type`) | `number` | `number`, `string`, `boolean` or `Date` |
+| `pathDefault` (`--path-default`) | none | Default Signal K path, e.g. `self.navigation.speedOverGround` |
+| `convertUnitTo` (`--convert-unit-to`) | `unitless` | Display unit of a number path; ignored for other types |
+| `sampleTime` (`--sample-time`) | `1000` | Milliseconds between sampled updates |
+| `zonesSupport` (`--zones-support`) | `false` | Colours the reading by zone state and adds the `ignoreZones` option |
+| `addSpec` (`--add-spec`) | `true` | Generates the widget spec |
+| `todoBlock` (`--todo-block`) | `true` | Adds TODO guidance comments to the component |
+| `debugLogging` (`--debug-logging`) | `false` | Logs the schematic's steps |
 
 ### What Gets Generated
 
 ```
-src/app/widgets/widget-<name>/<name>.component.ts
-src/app/widgets/widget-<name>/<name>.component.html
-src/app/widgets/widget-<name>/<name>.component.scss
-src/app/widgets/widget-<name>/<name>.component.spec.ts (if --addSpec)
-src/app/widgets/widget-<name>/README.md (if --readme)
+src/app/widgets/widget-<name>/widget-<name>.component.ts
+src/app/widgets/widget-<name>/widget-<name>.component.html
+src/app/widgets/widget-<name>/widget-<name>.component.scss
+src/app/widgets/widget-<name>/widget-<name>.component.spec.ts (unless --no-add-spec)
 ```
 
-If `registerWidget` is not set to `no`, the schematic also updates `WidgetService`:
-1. Adds an import for the new component.
-2. Adds the component class to `_componentTypeMap`.
-3. Inserts a widget definition object into `_widgetDefinition` (automatically ordered within its category).
+The component follows `.claude/rules/widgets.md`: a complete `DEFAULT_CONFIG` with one path key, `signalKPath`; the stream observed from a config effect inside `untracked()`; the KIP widget title and `widget-fit-text` for the reading, placed with the `widgets/shared/title-area` partial; colours from the theme through `getColors` (and `resolveZoneAwareColor` with zones). Number readings use `formatFixed` and a `numDecimal` option.
+
+The spec renders the widget with fake runtime and stream directives and checks the placeholder, that no stream is observed without a path, the displayed value and, with zones, the zone colour and `ignoreZones`.
+
+Unless `registerWidget` is `No`, the schematic also updates `src/app/core/services/widget.service.ts`:
+1. Adds a lazy loader to `_componentTypeMap`: `WidgetXComponent: () => import('../../widgets/widget-x/widget-x.component').then(m => m.WidgetXComponent)`. There is no static import, so the widget ships in its own chunk.
+2. Adds the definition to `_widgetDefinition`, after the last entry of its category (or at the end).
+
+Only these lines are added; the rest of the file, commented-out entries included, is left as written. The schematic stops with an error if it cannot find either structure, and refuses to overwrite an existing widget folder.
 
 ### After Generation Checklist
 
-- Replace placeholder `icon` in the widget definition with a real SVG symbol id.
-- Adjust `DEFAULT_CONFIG.paths` if you need multiple paths (add entries & observers in one `untracked` block).
-- Implement formatting / unit display logic using existing helper services if needed.
-- Flesh out the spec with domain assertions (current spec only verifies instantiation).
+- Set a real `--icon`, or replace `placeholder-icon` in the definition with a symbol id from `src/assets/svg/icons.svg`.
+- Replace the TODO description if `--description` was not given.
+- Add paths or options to `DEFAULT_CONFIG` as needed (observe new paths in the same effect).
+- Extend the spec with the widget's own behaviour.
 
 ### Use Schematic vs Manual
 
-Use the schematic when:
-1. You are creating a new standard Host2 widget.
-2. You want baseline scaffold files, optional WidgetService registration, and starter test/readme output.
-3. You are iterating on a known widget pattern (numeric/gauge/component style variants).
-
-Use manual creation when:
-1. You need non-standard runtime/stream wiring that does not fit the scaffold.
-2. You are building a shared utility component instead of a widget entry.
-3. You are performing a targeted refactor of an existing widget where regeneration adds churn.
-
-Manual creation must still follow Host2 contract and project policy guidance.
+Use the schematic for a new standard Host2 widget. Create the widget by hand when it needs non-standard runtime or stream wiring, or when it is a shared component rather than a widget. Manual widgets follow the same Host2 rules and registration.
 
 ### Removing a Generated Widget
 
-Manual cleanup steps:
 1. Delete the folder `src/app/widgets/widget-<name>`.
-2. Remove the import, map entry, and definition block for the widget from `WidgetService`.
+2. Remove the widget's `_componentTypeMap` loader and `_widgetDefinition` entry from `WidgetService`.
 
-### Troubleshooting
+### Testing the Schematic
 
-| Symptom | Cause | Fix |
-| ------- | ----- | --- |
-| Duplicate README like `README<name>.md` | Older schematic version left name in filename | Delete the redundant file & upgrade schematic (already fixed) |
-| Widget already exists error | Folder collision | Choose a different `--name` or delete the existing widget |
-| No WidgetService update | Service path changed | Adjust `WIDGET_SERVICE` constant in schematic factory |
+`npm run test:schematics` runs `tools/schematics/create-host2-widget/test` with Vitest in Node. The test runs the schematic against the real `widget.service.ts`, so a change to the service's shape breaks it. CI runs it with the app tests.
 
 ### Development Notes
 
-- Template sources end with `.template`; a post-processing rule strips the suffix for final emission.
-- Config UI generation was intentionally removed; future re-introduction would require new templates.
+- Template files are EJS. Files that would otherwise be compiled or linted as source (`.ts`) end in `.template`; a rule strips the suffix after generation.
+- `utils/formatting.js` holds the `widget.service.ts` edits.

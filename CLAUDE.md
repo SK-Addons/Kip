@@ -14,9 +14,9 @@ KIP is a marine instrument panel (MFD) for Signal K: an Angular 22 web app plus 
 - `npm run lint`: ESLint (`no-explicit-any` is an error).
 - `npm run build:dev`: quick app build check after a change (use it where a guide says `ng build`; `angular.json` has no default configuration).
 - `npm run build:all`: plugin + production app.
-- `npm run generate:widget`: Host2 widget schematic (see `docs/widget-schematic.md`).
+- `npm run generate:widget`: Host2 widget schematic (see `docs/widget-schematic.md`). `npm run test:schematics`: its tests.
 
-CI runs lint, app tests, plugin tests and the production build. Run the ones that match your change before calling it done.
+CI runs lint, app tests, schematic tests, plugin tests and the production build. Run the ones that match your change before calling it done.
 
 ## Architecture anchors
 
