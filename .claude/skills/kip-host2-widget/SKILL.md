@@ -1,14 +1,18 @@
 ---
 name: kip-host2-widget
 description: Apply KIP Host2 widget contract patterns for widget component changes, including runtime/options guards, stream observation structure, and transient signal state handling.
+paths:
+  - "src/app/widgets/**"
+  - "src/app/core/components/widget-host2/**"
+  - "src/app/core/directives/widget-*.ts"
 ---
 
 # KIP Host2 Widget
 
 Use this skill when creating or modifying KIP Host2 widgets.
-This skill defines implementation patterns only; policy authority remains in instruction files.
+Rules live in `CLAUDE.md` and `.claude/rules/`; this skill adds implementation patterns.
 
-Load `.github/instructions/project.instructions.md` first, then apply this skill as the detailed implementation companion for the `Host2 Widget Contract` section.
+Companion to `.claude/rules/widgets.md`.
 
 ## Use This Skill When
 
@@ -20,7 +24,7 @@ Load `.github/instructions/project.instructions.md` first, then apply this skill
 
 - Keep widget defaults complete in `DEFAULT_CONFIG`.
 - Guard `runtime.options()` and optional path keys before observing streams.
-- Register stream observations together in one effect and group observer registration in one `untracked()` block.
+- Register stream observations from effects that react to config, inside `untracked()`; keep the wiring in one place in the component.
 - Use deterministic explicit-path stream wiring by default.
 - Allow `DataService.subscribePathTree()` only for wildcard-based dynamic path discovery scenarios where path keys are not known ahead of time.
 - Keep `subscribePathTree()` usage scoped to discovery/aggregation flows and normalize discovered values into deterministic widget state.
@@ -30,11 +34,12 @@ Load `.github/instructions/project.instructions.md` first, then apply this skill
 ## Avoid
 
 - Reintroducing legacy base-widget inheritance patterns.
-- Scattering `streams.observe(...)` registrations across multiple lifecycle locations.
+- Registering `streams.observe(...)` from lifecycle hooks or scattering it across the component.
 - Using `subscribePathTree()` as a generic replacement for deterministic explicit-path stream patterns.
 - Adding widget-local logic that bypasses existing runtime/stream directives.
+- Writing widget-local title, text-fitting, animation or colour code when a shared building block exists (see `.claude/rules/widgets.md`).
 
 ## References
 
-- `.github/instructions/project.instructions.md`
-- `COPILOT.md` (Host2 widget contract and architecture notes)
+- `.claude/rules/widgets.md`
+- `docs/architecture.md`

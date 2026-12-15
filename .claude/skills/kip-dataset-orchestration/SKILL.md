@@ -1,12 +1,17 @@
 ---
 name: kip-dataset-orchestration
 description: Apply KIP dataset ownership and lifecycle rules for widget and dashboard flows, including centralized write paths and owner UUID cleanup behavior.
+paths:
+  - "src/app/core/services/widget-dataset-orchestrator.service*.ts"
+  - "src/app/core/services/dataset-stream.service*.ts"
+  - "src/app/core/services/dashboard*.ts"
+  - "src/app/core/components/dashboard/**"
 ---
 
 # KIP Dataset Orchestration
 
 Use this skill when changing dataset creation, update, or cleanup behavior.
-This skill defines implementation patterns only; policy authority remains in instruction files.
+Rules live in `CLAUDE.md` and `.claude/rules/`; this skill adds implementation patterns.
 
 ## Use This Skill When
 
@@ -18,7 +23,7 @@ This skill defines implementation patterns only; policy authority remains in ins
 
 - Treat `WidgetDatasetOrchestratorService` as the write-owner for widget/dash dataset lifecycle operations.
 - Preserve stable widget UUID ownership semantics used for cleanup and reconciliation.
-- Keep cleanup behavior owner-UUID based; do not reintroduce selector-specific cleanup branches.
+- Keep cleanup behavior owner-UUID based, including widgets nested in groups; do not use selector- or label-specific cleanup branches.
 - Keep dataset lifecycle changes aligned with project service boundaries.
 
 ## Avoid
@@ -29,5 +34,5 @@ This skill defines implementation patterns only; policy authority remains in ins
 
 ## References
 
-- `.github/instructions/project.instructions.md`
-- `COPILOT.md` (dataset lifecycle and finalized architecture notes)
+- `.claude/rules/history-and-datasets.md`
+- `docs/architecture.md` (dataset lifecycle)

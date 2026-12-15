@@ -211,9 +211,7 @@ Run one simple command (example):
 ```
 npm run generate:widget
 ```
-or ask your AI to create a widget using the KIP project AI instructions.
-
-For deeper details you can still look at `COPILOT.md`, but you don’t need to in order to get started.
+or ask your AI assistant to create one: the project includes Claude Code instructions and skills (`CLAUDE.md`, `.claude/`).
 
 ### Why this separation matters
 
@@ -257,32 +255,24 @@ Once done with your work, from your fork's working branch, make a GitHub pull re
 
 ## Development Instructions & Guidelines Documentation
 
-For comprehensive development guidance, please refer to these instruction files:
+The project's coding rules and AI assistant setup are written for Claude Code, and are just as useful to read yourself:
 
-### Primary Instructions
-- **[Project Instructions](./.github/instructions/project.instructions.md)**: KIP policy owner for architecture/domain rules, including widget creation and Host2 contracts.
-- **[COPILOT.md](./COPILOT.md)**: Architecture context, rationale, and evolution notes (non-policy).
-- **[Angular Instructions](./.github/instructions/angular.instructions.md)**: Modern Angular v21+ coding standards, component patterns, and framework best practices.
-- **[Copilot Agent Instructions](./.github/copilot-instructions.md)**: Architecture details and coding-agent guardrails for this repository.
-
-### Development Workflow
-1. **Start Here**: Read `.github/instructions/project.instructions.md` for KIP policy contracts.
-2. **Angular Standards**: Follow `.github/instructions/angular.instructions.md` for modern Angular development.
-3. **Architecture Context**: Use `COPILOT.md` for rationale and dated architecture notes.
-4. **Setup & Build**: Use this README for project setup and build commands.
+- **[CLAUDE.md](./CLAUDE.md)**: commands, architecture anchors, Angular 22 and TypeScript rules.
+- **[.claude/rules/](./.claude/rules/)**: rules for specific areas (widgets, widget config, device widgets, history and datasets, plugin and contracts).
+- **[.claude/skills/](./.claude/skills/)**: step-by-step guides (Host2 widgets, widget creation, dataset orchestration, history series).
+- **[docs/architecture.md](./docs/architecture.md)**: how the main parts fit together and why the rules hold.
 
 ### Widget Creation Workflow
-1. Scaffold with `npm run generate:widget` (Host2 schematic-first path).
+1. Scaffold with `npm run generate:widget` (Host2 schematic).
 2. Use `docs/widget-schematic.md` for CLI flags, prompting behavior, and troubleshooting.
-3. Follow Host2 runtime/stream patterns in `.agents/skills/kip-host2-widget/SKILL.md`.
-4. Apply widget creation implementation checklist from `.agents/skills/kip-widget-creation/SKILL.md`.
-5. Keep enforceable behavior aligned with `.github/instructions/project.instructions.md` (`Widget Creation Domain Rules`).
+3. Follow the Host2 patterns in `.claude/skills/kip-host2-widget/SKILL.md` and the checklist in `.claude/skills/kip-widget-creation/SKILL.md`.
+4. Check the widget against `.claude/rules/widgets.md`.
 
 ### Key Priorities
 - **Widget Development**: Use Host2 patterns and scaffold with the `create-host2-widget` schematic (see `docs/widget-schematic.md`).
 - **Angular Patterns**: Use signals, standalone components, and modern control flow.
 - **Theming**: Follow KIP's theme system for consistent UI.
-- **Code Quality**: Run `npm run lint` before commits.
+- **Code Quality**: Run `npm run lint` and `npm test` before commits (`npm run test:plugin` when the plugin changes).
 
 KIP is open-source under the MIT license, built by the community and 100% free. [Join the community](https://discord.gg/AMDYT2DQga) on Discord or contribute to the project on GitHub!
 

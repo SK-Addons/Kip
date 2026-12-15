@@ -1,70 +1,115 @@
 import { SchematicTestRunner, UnitTestTree } from '@angular-devkit/schematics/testing';
 import { Tree } from '@angular-devkit/schematics';
-import * as path from 'path';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-// Path to collection.json
-const collectionPath = path.join(__dirname, '..', 'collection.json').replace(/test\/[.][.]/, '..');
+const collectionPath = path.join(__dirname, '..', '..', 'collection.json');
+const SERVICE = 'src/app/core/services/widget.service.ts';
+// The real service, so the test fails when its shape drifts from what the schematic edits.
+const serviceSource = readFileSync(path.join(__dirname, '..', '..', '..', '..', SERVICE), 'utf-8');
+const WIDGET = 'src/app/widgets/widget-alpha/widget-alpha.component';
 
 describe('create-host2-widget schematic', () => {
-    const runner = new SchematicTestRunner('kip-schematics', collectionPath);
-    let appTree: UnitTestTree;
+  const runner = new SchematicTestRunner('kip-schematics', collectionPath);
+  let appTree: UnitTestTree;
 
-    beforeEach(() => {
-        // Minimal host tree with widget.service.ts skeleton to exercise mutations
-        appTree = new UnitTestTree(Tree.empty());
-        appTree.create('src/app/core/services/widget.service.ts', `import { Type } from '@angular/core';\nexport interface WidgetDescription { selector: string; componentClassName: string; category: string; name: string; description: string; icon: string; minWidth: number; minHeight: number; defaultWidth: number; defaultHeight: number; requiredPlugins: string[]; }\nexport class WidgetService {\n  // eslint-disable-next-line @typescript-eslint/no-explicit-any\n  private readonly _componentTypeMap: Record<string, Type<any>> = {\n  };\n  private readonly _widgetDefinition: readonly WidgetDescription[] = [\n  ];\n}`);
-    });
+  beforeEach(() => {
+    appTree = new UnitTestTree(Tree.empty());
+    appTree.create(SERVICE, serviceSource);
+  });
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    function run(options: Record<string, any>) {
-        return runner.runSchematic('create-host2-widget', {
-            name: 'alpha', title: 'Alpha', registerWidget: 'Core',
-            pathType: 'number', pathDefault: null, ignoreZones: false,
-            addSpec: false, todoBlock: false, readme: false,
-            ...options
-        }, appTree);
+  function run(options: Record<string, unknown> = {}): Promise<UnitTestTree> {
+    return runner.runSchematic('create-host2-widget', {
+      name: 'alpha', title: 'Alpha', registerWidget: 'Core',
+      ...options
+    }, appTree);
+  }
+
+  function read(tree: UnitTestTree, file: string): string {
+    return tree.readContent(file);
+  }
+
+  it('generates the component, template, styles and spec, without a README', async () => {
+    const tree = await run();
+    for (const ext of ['ts', 'html', 'scss', 'spec.ts']) {
+      expect(tree.exists(`${WIDGET}.${ext}`)).toBe(true);
     }
+    expect(tree.files.some(f => f.includes('widget-alpha') && (f.endsWith('.template') || f.endsWith('README.md')))).toBe(false);
+  });
 
-    it('generates widget files', async () => {
-        const tree = await run({});
-        expect(tree.exists('src/app/widgets/widget-alpha/widget-alpha.component.ts')).toBe(true);
-    });
+  it('registers a lazy loader and no static import', async () => {
+    const service = read(await run(), SERVICE);
+    expect(service).toContain("WidgetAlphaComponent: () => import('../../widgets/widget-alpha/widget-alpha.component').then(m => m.WidgetAlphaComponent)");
+    expect(service).not.toMatch(/^import .*WidgetAlphaComponent/m);
+    expect(service).not.toContain('WidgetAlphaComponent: WidgetAlphaComponent');
+  });
 
-    it('updates service: import, map, definition', async () => {
-        const tree = await run({});
-        const service = tree.read('src/app/core/services/widget.service.ts')!.toString('utf-8');
-        expect(service).toContain("import { WidgetAlphaComponent } from '../../widgets/widget-alpha/widget-alpha.component'");
-        expect(service).toMatch(/_componentTypeMap[\s\S]*WidgetAlphaComponent: WidgetAlphaComponent/);
-        expect(service).toMatch(/selector: 'widget-alpha'/);
-    });
+  it('inserts the definition with the given description, icon and category', async () => {
+    const service = read(await run({ description: "Shows the boat's alpha", icon: 'numericWidget', registerWidget: 'Gauge' }), SERVICE);
+    const entry = service.slice(service.indexOf("name: 'Alpha'"), service.indexOf("selector: 'widget-alpha'"));
+    expect(entry).toContain("description: 'Shows the boat\\'s alpha'");
+    expect(entry).toContain("icon: 'numericWidget'");
+    expect(entry).toContain("category: 'Gauge'");
+  });
 
-    it('inserts second widget in same category after first', async () => {
-        let tree = await run({});
-        appTree = tree; // carry over
-        tree = await run({ name: 'beta', title: 'Beta' });
-        const service = tree.read('src/app/core/services/widget.service.ts')!.toString('utf-8');
-        const alphaIdx = service.indexOf("selector: 'widget-alpha'");
-        const betaIdx = service.indexOf("selector: 'widget-beta'");
-        expect(alphaIdx).toBeGreaterThan(-1);
-        expect(betaIdx).toBeGreaterThan(-1);
-        expect(betaIdx).toBeGreaterThan(alphaIdx); // inserted after
-    });
+  it('only adds lines to the service, leaving commented-out entries as they are', async () => {
+    const service = read(await run({ registerWidget: 'Gauge' }), SERVICE);
+    const withoutComma = (l: string) => l.replace(/,$/, '');
+    const result = service.split('\n').map(withoutComma);
+    let next = 0;
+    for (const line of serviceSource.split('\n').map(withoutComma)) {
+      next = result.indexOf(line, next) + 1;
+      expect(next, `missing line: ${line}`).toBeGreaterThan(0);
+    }
+    expect(result.length - serviceSource.split('\n').length).toBe(14); // 1 loader + 13 definition lines
+  });
 
-    it('is idempotent (running with same name does not duplicate)', async () => {
-        let tree = await run({});
-        appTree = tree;
-        tree = await run({});
-        const service = tree.read('src/app/core/services/widget.service.ts')!.toString('utf-8');
-        const occurrences = (service.match(/selector: 'widget-alpha'/g) || []).length;
-        expect(occurrences).toBe(1);
-    });
+  it('inserts a second widget of the same category after the first', async () => {
+    appTree = await run();
+    const service = read(await run({ name: 'beta', title: 'Beta' }), SERVICE);
+    const alphaIdx = service.indexOf("selector: 'widget-alpha'");
+    expect(alphaIdx).toBeGreaterThan(-1);
+    expect(service.indexOf("selector: 'widget-beta'")).toBeGreaterThan(alphaIdx);
+  });
 
-    it('skips registration when registerWidget = no', async () => {
-        const tree = await run({ name: 'gamma', title: 'Gamma', registerWidget: 'no' });
-        const service = tree.read('src/app/core/services/widget.service.ts')!.toString('utf-8');
-        expect(service).not.toContain('WidgetGammaComponent');
-        expect(service).not.toContain("selector: 'widget-gamma'");
-        // component file still generated
-        expect(tree.exists('src/app/widgets/widget-gamma/widget-gamma.component.ts')).toBe(true);
-    });
+  it('refuses to overwrite an existing widget', async () => {
+    appTree = await run();
+    await expect(run()).rejects.toThrow('Widget already exists: widget-alpha');
+  });
+
+  it('skips registration when registerWidget is No', async () => {
+    const tree = await run({ name: 'gamma', title: 'Gamma', registerWidget: 'No' });
+    expect(read(tree, SERVICE)).toBe(serviceSource);
+    expect(tree.exists('src/app/widgets/widget-gamma/widget-gamma.component.ts')).toBe(true);
+  });
+
+  it('fails loudly when the service no longer has the component map', async () => {
+    appTree.overwrite(SERVICE, 'export class WidgetService {}');
+    await expect(run()).rejects.toThrow('_componentTypeMap not found');
+  });
+
+  it('writes the number path options into DEFAULT_CONFIG', async () => {
+    const component = read(await run({ convertUnitTo: 'knots', sampleTime: 500, pathDefault: 'self.navigation.speedOverGround' }), `${WIDGET}.ts`);
+    expect(component).toContain("path: 'self.navigation.speedOverGround'");
+    expect(component).toContain("convertUnitTo: 'knots'");
+    expect(component).toContain('sampleTime: 500');
+    expect(component).toContain("displayName: 'Alpha'");
+    expect(component).not.toContain('ignoreZones');
+  });
+
+  it('leaves unit options out for a string path', async () => {
+    const component = read(await run({ pathType: 'string' }), `${WIDGET}.ts`);
+    expect(component).toContain("pathType: 'string'");
+    expect(component).not.toContain('convertUnitTo');
+    expect(component).toContain('signal<string | null>');
+  });
+
+  it('adds zone colouring and the ignoreZones option when zones are supported', async () => {
+    const tree = await run({ zonesSupport: true });
+    const component = read(tree, `${WIDGET}.ts`);
+    expect(component).toContain('ignoreZones: false');
+    expect(component).toContain('resolveZoneAwareColor');
+    expect(read(tree, `${WIDGET}.spec.ts`)).toContain('when zones are ignored');
+  });
 });

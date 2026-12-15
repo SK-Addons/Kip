@@ -1,0 +1,104 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { <%= className %> } from './<%= selector %>.component';
+import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { IPathUpdate } from '../../core/services/data.service';
+import type { TState } from '../../core/interfaces/signalk-interfaces';
+
+const THEME = {
+  contrast: '#ffffff',
+  contrastDim: '#cccccc',
+  contrastDimmer: '#999999',
+  zoneNominal: '#00ff00',
+  zoneWarn: '#ffff00',
+  zoneAlarm: '#ff0000',
+  zoneAlert: '#ff00ff',
+  zoneEmergency: '#0000ff'
+};
+
+function configWith(path: string | null, overrides: Partial<IWidgetSvcConfig> = {}): IWidgetSvcConfig {
+  const base = <%= className %>.DEFAULT_CONFIG;
+  const paths = base.paths as Record<string, object>;
+  return {
+    ...base,
+    displayName: 'Test Widget',
+    paths: { signalKPath: { ...paths['signalKPath'], path } },
+    ...overrides
+  } as IWidgetSvcConfig;
+}
+
+describe('<%= className %>', () => {
+  let fixture: ComponentFixture<<%= className %>>;
+  let options: ReturnType<typeof signal<IWidgetSvcConfig>>;
+  let observedKeys: string[];
+  let send: (value: unknown, state?: TState) => void;
+
+  function render(config: IWidgetSvcConfig): HTMLElement {
+    options = signal(config);
+    TestBed.configureTestingModule({
+      imports: [<%= className %>],
+      providers: [
+        { provide: WidgetRuntimeDirective, useValue: { options } },
+        {
+          provide: WidgetStreamsDirective,
+          useValue: {
+            observe: (key: string, cb: (update: IPathUpdate) => void) => {
+              observedKeys.push(key);
+              send = (value, state = 'normal' as TState) => cb({ data: { value, timestamp: new Date() }, state } as IPathUpdate);
+            }
+          }
+        }
+      ]
+    });
+    fixture = TestBed.createComponent(<%= className %>);
+    fixture.componentRef.setInput('id', 'test-id');
+    fixture.componentRef.setInput('type', '<%= selector %>');
+    fixture.componentRef.setInput('theme', THEME);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function reading(el: HTMLElement): HTMLElement {
+    return el.querySelector('widget-fit-text .value') as HTMLElement;
+  }
+
+  beforeEach(() => {
+    observedKeys = [];
+  });
+
+  it('shows the title and a placeholder until data arrives', () => {
+    const el = render(configWith('self.test.path'));
+    expect(el.querySelector('widget-title')).not.toBeNull();
+    expect(reading(el).textContent?.trim()).toBe('--');
+  });
+
+  it('does not observe the stream while no path is set', () => {
+    render(configWith(null));
+    expect(observedKeys).toEqual([]);
+  });
+
+  it('shows the latest path value', () => {
+    const el = render(configWith('self.test.path'));
+    expect(observedKeys).toEqual(['signalKPath']);
+    send(<%= sampleValue %>);
+    fixture.detectChanges();
+    expect(reading(el).textContent?.trim()).toBe(<%= sq(sampleText) %>);
+  });<% if (zonesSupport) { %>
+
+  it('colours the reading with the zone colour of an alarm state', () => {
+    const el = render(configWith('self.test.path'));
+    send(<%= sampleValue %>, 'alarm' as TState);
+    fixture.detectChanges();
+    expect(reading(el).style.color).toBe('rgb(255, 0, 0)');
+  });
+
+  it('keeps the widget colour when zones are ignored', () => {
+    const el = render(configWith('self.test.path', { ignoreZones: true }));
+    send(<%= sampleValue %>, 'alarm' as TState);
+    fixture.detectChanges();
+    expect(reading(el).style.color).toBe('rgb(255, 255, 255)');
+  });<% } %>
+});
