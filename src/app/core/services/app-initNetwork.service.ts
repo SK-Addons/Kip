@@ -311,69 +311,11 @@ export class AppNetworkInitService implements OnDestroy {
     }
   }
 
-  private preloadFonts (): void {
-    // Preload fonts else browser can delay and cause canvas font issues
-    const fonts = [
-      {
-        family: "Roboto",
-        src: "url(./assets/google-fonts/KFOlCnqEu92Fr1MmSU5fChc4AMP6lbBP.woff2)",
-        options: {
-          weight: "300",
-          style: "normal"
-        }
-      },
-      {
-        family: "Roboto",
-        src: "url(./assets/google-fonts/KFOlCnqEu92Fr1MmSU5fBBc4AMP6lQ.woff2)",
-        options: {
-          weight: "300",
-          style: "normal"
-        }
-      },
-      {
-        family: "Roboto",
-        src: "url(./assets/google-fonts/KFOmCnqEu92Fr1Mu7GxKKTU1Kvnz.woff2)",
-        options: {
-          weight: "400",
-          style: "normal"
-        }
-      },
-      {
-        family: "Roboto",
-        src: "url(./assets/google-fonts/KFOmCnqEu92Fr1Mu4mxKKTU1Kg.woff2)",
-        options: {
-          weight: "400",
-          style: "normal"
-        }
-      },
-    {
-        family: "Roboto",
-        src: "url(./assets/google-fonts/KFOlCnqEu92Fr1MmEU9fChc4AMP6lbBP.woff2)",
-        options: {
-          weight: "500",
-          style: "normal"
-        }
-      },
-      {
-        family: "Roboto",
-        src: "url(./assets/google-fonts/KFOlCnqEu92Fr1MmEU9fBBc4AMP6lQ.woff2)",
-        options: {
-          weight: "500",
-          style: "normal"
-        }
-      }
-    ];
-
-    for (const {family, src, options} of fonts) {
-      const font = new FontFace(family, src, options);
-      font.load()
-        .then(() =>
-          document.fonts.add(font)
-      )
-        .catch(err =>
-          console.log(`[AppInit Network Service] Error loading fonts: ${err}`)
-        );
-    }
+  private preloadFonts(): void {
+    // Load the fonts before the first canvas draw: canvas text does not trigger a repaint when a font arrives late.
+    ['300', '400', '500', '700'].forEach(weight =>
+      document.fonts.load(`${weight} 1em Roboto`).catch(err =>
+        console.log(`[AppInit Network Service] Error loading fonts: ${err}`)));
   }
 
   ngOnDestroy(): void {
