@@ -157,6 +157,6 @@ svg {
   stop-color: var(--kip-blue-color);
 }
 
-// Dial surfaces shared with the gauge dials (bezel, face).
+// Thin outer ring at the end of the ticks, the same colour as on Racesteer.
 .bezel-top,
-.bezel-bottom { stop-color: var(--mat-sys-background); }
+.bezel-bottom { stop-color: var(--kip-contrast-dimmer-color); }

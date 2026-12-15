@@ -19,8 +19,9 @@ svg {
   height: calc(100% - var(--heading-band, 0px));
 }
 
+// Thin outer ring at the end of the ticks, the same colour as on Wind Steer.
 .dial-bezel {
-  fill: var(--mat-sys-background);
+  fill: var(--kip-contrast-dimmer-color);
 }
 
 .dial-face {
