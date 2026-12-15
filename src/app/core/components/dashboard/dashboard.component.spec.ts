@@ -18,6 +18,7 @@ interface DashboardComponentPrivateApi {
     nextDashboard: () => void;
     previousDashboard: () => void;
     loadDashboard: (dashboardId: number) => void;
+    deleteWidget: (item: unknown) => void;
     _gridstack: () => {
         grid: {
             save: (saveContent: boolean, saveGridOpt: boolean) => unknown;
@@ -77,7 +78,8 @@ describe('DashboardComponent', () => {
             setPluginEnabled: vi.fn().mockName("PluginConfigClientService.setPluginEnabled")
         };
         const mockDatasetLifecycleService = {
-            removeOwnedDatasets: vi.fn().mockName("WidgetDatasetOrchestratorService.removeOwnedDatasets")
+            removeOwnedDatasets: vi.fn().mockName("WidgetDatasetOrchestratorService.removeOwnedDatasets"),
+            removeOwnedDatasetsForNodes: vi.fn().mockName("WidgetDatasetOrchestratorService.removeOwnedDatasetsForNodes")
         };
         const mockDialogService = {
             openFrameDialog: vi.fn().mockName("DialogService.openFrameDialog")
@@ -367,5 +369,56 @@ describe('DashboardComponent', () => {
         overlay.dispatchEvent(new CustomEvent('press', { detail: { x: 12, y: 24 }, bubbles: true }));
 
         expect(openAddWidgetDialogSpy).not.toHaveBeenCalled();
+    });
+
+    it('should remove datasets of a deleted group and its children', () => {
+        const lifecycle = TestBed.inject(WidgetDatasetOrchestratorService) as unknown as { removeOwnedDatasetsForNodes: Mock };
+        const groupItem = {
+            gridstackNode: {
+                id: 'group-1',
+                subGridOpts: { children: [{ id: 'child-chart' }, { id: 'child-wind' }] }
+            }
+        };
+
+        privateApi.deleteWidget(groupItem);
+
+        expect(gridMock.grid.removeWidget).toHaveBeenCalledWith(groupItem);
+        expect(lifecycle.removeOwnedDatasetsForNodes).toHaveBeenCalledWith([
+            { id: 'group-1', subGridOpts: { children: [{ id: 'child-chart' }, { id: 'child-wind' }] } }
+        ], [], true);
+    });
+
+    it('should read deleted group children from its live sub-grid', () => {
+        const lifecycle = TestBed.inject(WidgetDatasetOrchestratorService) as unknown as { removeOwnedDatasetsForNodes: Mock };
+        const groupItem = {
+            gridstackNode: {
+                id: 'group-1',
+                subGridOpts: { children: [] },
+                subGrid: { save: vi.fn().mockReturnValue([{ id: 'moved-in-chart' }]) }
+            }
+        };
+
+        privateApi.deleteWidget(groupItem);
+
+        expect(groupItem.gridstackNode.subGrid.save).toHaveBeenCalledWith(false, false);
+        expect(lifecycle.removeOwnedDatasetsForNodes).toHaveBeenCalledWith([
+            { id: 'group-1', subGridOpts: { children: [{ id: 'moved-in-chart' }] } }
+        ], [], true);
+    });
+
+    it('should pass the widgets of the other dashboards as still in use when deleting', () => {
+        const lifecycle = TestBed.inject(WidgetDatasetOrchestratorService) as unknown as { removeOwnedDatasetsForNodes: Mock };
+        const otherWidgets = [{ id: 'group-copy', subGridOpts: { children: [{ id: 'child-chart' }] } }];
+        mockDashboardService.dashboards.set([
+            { id: 'd-0', configuration: [] },
+            { id: 'd-1', configuration: otherWidgets }
+        ]);
+        const groupItem = { gridstackNode: { id: 'group-1', subGridOpts: { children: [{ id: 'child-chart' }] } } };
+
+        privateApi.deleteWidget(groupItem);
+
+        expect(lifecycle.removeOwnedDatasetsForNodes).toHaveBeenCalledWith([
+            { id: 'group-1', subGridOpts: { children: [{ id: 'child-chart' }] } }
+        ], otherWidgets, true);
     });
 });

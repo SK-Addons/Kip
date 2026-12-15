@@ -12,6 +12,7 @@ import { DataService } from './data.service';
 import { StorageService } from './storage.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
+import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 import { Injector } from '@angular/core';
 
 describe('AppNetworkInitService', () => {
@@ -56,10 +57,17 @@ describe('AppNetworkInitService', () => {
         waitUntilReady: vi.fn().mockResolvedValue(undefined)
     };
 
+    const mockDatasetOrchestrator = {
+        pruneOrphanDatasets: vi.fn()
+    };
+
     const mockInjector = {
         get: vi.fn().mockImplementation((token: unknown) => {
             if (token === DatasetStreamService) {
                 return mockDatasetService;
+            }
+            if (token === WidgetDatasetOrchestratorService) {
+                return mockDatasetOrchestrator;
             }
             return null;
         })
@@ -115,5 +123,15 @@ describe('AppNetworkInitService', () => {
 
         expect(mockConnectionStateMachine.getHttpRetryWindowMs).not.toHaveBeenCalled();
         expect(result).toBe(ConnectionState.PermanentFailure);
+    });
+
+    it('prunes orphan datasets once, when the dataset service is first created', () => {
+        mockDatasetOrchestrator.pruneOrphanDatasets.mockClear();
+        const privateApi = service as unknown as { getDatasetService: () => unknown };
+
+        expect(privateApi.getDatasetService()).toBe(mockDatasetService);
+        privateApi.getDatasetService();
+
+        expect(mockDatasetOrchestrator.pruneOrphanDatasets).toHaveBeenCalledTimes(1);
     });
 });
