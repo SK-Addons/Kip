@@ -6,7 +6,6 @@ import { HistoryApiClientService, IHistoryValuesResponse, IHistoryValuesQueryPar
 import { HistoryToChartMapperService } from './history-to-chart-mapper.service';
 import { UUID } from '../utils/uuid.util'
 import { cloneDeep } from 'lodash-es';
-import { NgGridStackWidget } from 'gridstack/dist/angular';
 
 
 export interface IDatasetServiceDatapoint {
@@ -87,66 +86,7 @@ export class DatasetStreamService implements OnDestroy {
 
   constructor() {
     this._svcDatasetConfigs = this.appSettings.getDataSets();
-    this.cleanupDatasets();
     this._startAllPromise = this.startAll();
-  }
-
-  private cleanupDatasets(): void {
-    if (this.appSettings.configUpgrade()) return; // Cleanup not needed if configUpgrade is enabled/required
-    const cfgVersion = this.appSettings.getAppConfig().configVersion;
-    if (cfgVersion < 12) return; // Cleanup only needed for versions 12 or greater
-
-    const dashboards = this.appSettings.getDashboardConfig();
-
-    // Collect all widget IDs from all dashboards
-    const widgetIds = new Set<string>();
-
-    dashboards.forEach(dash => {
-      if (dash.configuration?.length) {
-        dash.configuration?.forEach((widget: NgGridStackWidget) => {
-          if (widget?.id) widgetIds.add(widget.id);
-        });
-      }
-    });
-
-    // Helper to extract windtrends/speedtrends uuid from label
-    function extractTrendsUuid(label: string): string | null {
-      const match = label.match(/^(windtrends|speedtrends)-(.+)$/);
-      return match ? match[2] : null;
-    }
-
-    // Track removed datasets for logging
-    const removed: IDatasetServiceDatasetConfig[] = [];
-
-    // Filter datasets, collecting those removed
-    const filtered = [];
-    for (const ds of this._svcDatasetConfigs) {
-      const label = ds.label || "";
-      let keep = false;
-
-      if (label.startsWith("windtrends-") || label.startsWith("speedtrends-")) {
-        const trendsUuid = extractTrendsUuid(label);
-        keep = !!(trendsUuid && widgetIds.has(trendsUuid));
-      } else if (label.startsWith("simple-chart-")) {
-        keep = widgetIds.has(ds.uuid);
-      } else if ((label.match(/\|/g) || []).length === 4) {
-        keep = widgetIds.has(ds.uuid);
-      }
-
-      if (keep) {
-        filtered.push(ds);
-      } else {
-        removed.push(ds);
-      }
-    }
-
-    if (removed.length) {
-      removed.forEach(ds => {
-        console.warn(`[DatasetStreamService] Cleaned dataset: uuid=${ds.uuid}, label="${ds.label}"`);
-      });
-      this._svcDatasetConfigs = filtered;
-      this.appSettings.saveDataSets(this._svcDatasetConfigs);
-    }
   }
 
   /**
@@ -250,8 +190,11 @@ export class DatasetStreamService implements OnDestroy {
    */
   private async startAll(): Promise<void> {
     console.log("[DatasetStreamService] Auto Starting " + this._svcDatasetConfigs.length.toString() + " Datasets");
-    for (const config of this._svcDatasetConfigs) {
-      await this.start(config.uuid);
+    // Iterate a snapshot: datasets may be removed (orphan pruning) while earlier ones are seeding.
+    for (const uuid of this._svcDatasetConfigs.map(config => config.uuid)) {
+      if (this.getDatasetConfig(uuid)) {
+        await this.start(uuid);
+      }
     }
   }
 
@@ -567,9 +510,12 @@ export class DatasetStreamService implements OnDestroy {
     // Clean service data entries
     this._svcDatasetConfigs.splice(this._svcDatasetConfigs.findIndex(c => c.uuid === uuid), 1);
     // stop Subject Observers
-    const registration = this._svcSubjectObserverRegistry.find(r => r.datasetUuid === uuid);
-    registration?.rxjsSubject.complete();
-    this._svcSubjectObserverRegistry.splice(this._svcSubjectObserverRegistry.findIndex(r => r.datasetUuid === uuid), 1);
+    // A dataset that has not started yet has no registration.
+    const registrationIndex = this._svcSubjectObserverRegistry.findIndex(r => r.datasetUuid === uuid);
+    if (registrationIndex >= 0) {
+      this._svcSubjectObserverRegistry[registrationIndex].rxjsSubject.complete();
+      this._svcSubjectObserverRegistry.splice(registrationIndex, 1);
+    }
 
     if (serialize === true) this.appSettings.saveDataSets(this._svcDatasetConfigs);
     return true;

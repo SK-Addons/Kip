@@ -1,7 +1,7 @@
 import { TestBed, inject } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
-import { DatasetStreamService, TimeScaleFormat } from './dataset-stream.service';
+import { DatasetStreamService, IDatasetServiceDatasetConfig, TimeScaleFormat } from './dataset-stream.service';
 import { SettingsService } from './settings.service';
 import { IAppConfig } from '../interfaces/app-settings.interfaces';
 import { DataService } from './data.service';
@@ -21,7 +21,6 @@ describe('DatasetStreamService', () => {
 
         const appSettingsMock: Partial<SettingsService> = {
             getDataSets: () => [],
-            // Skip cleanup logic and avoid any persistence writes.
             configUpgrade: signal(true),
             getAppConfig: () => ({ configVersion: 999 } as IAppConfig),
             getDashboardConfig: () => [],
@@ -454,5 +453,51 @@ describe('DatasetStreamService', () => {
         // The .fast/.slow trend averages are absolute compass directions and must NOT be signed.
         expect(resolve('self.environment.wind.directionTrue.trend.fast', 'rad')).toBe('direction');
         expect(resolve('self.environment.wind.directionTrue.trend.slow', 'rad')).toBe('direction');
+    }));
+
+    it('still starts the remaining datasets when an already started one is removed during startup', inject([DatasetStreamService], async (service: DatasetStreamService) => {
+        const makeConfig = (uuid: string): IDatasetServiceDatasetConfig => ({
+            uuid,
+            path: `navigation.${uuid}`,
+            pathSource: 'default',
+            baseUnit: 'number',
+            timeScaleFormat: 'minute',
+            period: 10,
+            label: uuid
+        });
+        const privateApi = service as unknown as { _svcDatasetConfigs: IDatasetServiceDatasetConfig[]; startAll: () => Promise<void> };
+        privateApi._svcDatasetConfigs = [makeConfig('orphan'), makeConfig('second'), makeConfig('third')];
+
+        const started = privateApi.startAll();
+        service.remove('orphan', false);
+        await started;
+
+        expect(service.getDataSourceInfo('orphan')).toBeUndefined();
+        expect(service.getDataSourceInfo('second')).toBeDefined();
+        expect(service.getDataSourceInfo('third')).toBeDefined();
+    }));
+
+    it('keeps a started dataset streaming when a not-yet-started dataset is removed', inject([DatasetStreamService], async (service: DatasetStreamService) => {
+        const makeConfig = (uuid: string): IDatasetServiceDatasetConfig => ({
+            uuid,
+            path: `navigation.${uuid}`,
+            pathSource: 'default',
+            baseUnit: 'number',
+            timeScaleFormat: 'minute',
+            period: 10,
+            label: uuid
+        });
+        const privateApi = service as unknown as { _svcDatasetConfigs: IDatasetServiceDatasetConfig[]; startAll: () => Promise<void> };
+        privateApi._svcDatasetConfigs = [makeConfig('owned'), makeConfig('orphan')];
+
+        const started = privateApi.startAll(); // 'owned' is seeding, 'orphan' has not started
+        service.remove('orphan', false);
+        await started;
+
+        const owned$ = service.getDatasetObservable('owned');
+        expect(owned$).not.toBeNull();
+        const datapoint = await firstValueFrom(owned$!);
+        expect(datapoint.data.value).toBe(1);
+        expect(service.getDataSourceInfo('orphan')).toBeUndefined();
     }));
 });

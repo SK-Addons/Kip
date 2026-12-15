@@ -211,8 +211,9 @@ export class DashboardService {
    * Behavior:
    * - Deep clones the source dashboard (including its widget configuration).
    * - Generates a new UUID for the duplicated dashboard itself.
-   * - Generates a new UUID for every widget AND updates each widget's
-   *   input.widgetProperties.uuid to keep internal references consistent.
+   * - Generates a new UUID for every widget, widgets nested in groups included, AND updates each
+   *   widget's input.widgetProperties.uuid to keep internal references consistent. Datasets and
+   *   history series derive from widget UUIDs, so the copy gets its own and shares none.
    * - Name and icon are replaced with the provided values (icon defaults to 'dashboard-dashboard' if empty).
    * - collapseSplitShell flag explicitly set from the provided parameter (falls back to false if undefined),
    *   rather than inheriting the original value silently. Caller decides whether to retain or change it.
@@ -248,14 +249,7 @@ export class DashboardService {
     newDashboard.collapseSplitShell = collapseSplitShell ?? false;
 
     if (Array.isArray(newDashboard.configuration)) {
-      newDashboard.configuration.forEach((widget: NgGridStackWidget) => {
-        if (widget && widget.input?.widgetProperties) {
-          widget.id = UUID.create();
-          widget.input.widgetProperties.uuid = widget.id;
-        } else {
-          console.error("Dashboard Service] Widget configuration is missing required properties:", widget);
-        }
-      });
+      this.assignNewWidgetUuids(newDashboard.configuration);
     } else {
       console.error("Dashboard Service] Dashboard configuration is not an array:", newDashboard.configuration);
       newDashboard.configuration = [];
@@ -268,6 +262,21 @@ export class DashboardService {
       return updated;
     });
     return newIndex;
+  }
+
+  private assignNewWidgetUuids(widgets: NgGridStackWidget[]): void {
+    widgets.forEach(widget => {
+      if (widget && widget.input?.widgetProperties) {
+        widget.id = UUID.create();
+        widget.input.widgetProperties.uuid = widget.id;
+      } else {
+        console.error("Dashboard Service] Widget configuration is missing required properties:", widget);
+      }
+      const children = widget?.subGridOpts?.children;
+      if (Array.isArray(children)) {
+        this.assignNewWidgetUuids(children as NgGridStackWidget[]);
+      }
+    });
   }
 
   /**

@@ -19,6 +19,7 @@ import { IStorageRemoteBootstrapContext, StorageService } from './storage.servic
 import { ConnectionState, ConnectionStateMachine } from './connection-state-machine.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
+import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 
 const configFileVersion = 11; // used to change the Signal K configuration storage file name (ie. 9.0.0.json) that contains the configuration definitions. Applies only to remote storage.
 const CONNECTION_CONFIG_KEY = 'connectionConfig';
@@ -193,6 +194,8 @@ export class AppNetworkInitService implements OnDestroy {
   private getDatasetService(): DatasetStreamService {
     if (!this.datasetService) {
       this.datasetService = this.injector.get(DatasetStreamService);
+      // Prune right after creation: orphans other than the first one never start, and one that did is stopped.
+      this.injector.get(WidgetDatasetOrchestratorService).pruneOrphanDatasets();
     }
     return this.datasetService;
   }

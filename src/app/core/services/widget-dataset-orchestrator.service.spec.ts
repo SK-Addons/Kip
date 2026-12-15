@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 import { DatasetStreamService, IDatasetServiceDatasetConfig } from './dataset-stream.service';
 import { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import { SettingsService } from './settings.service';
+import { IAppConfig } from '../interfaces/app-settings.interfaces';
+import { Dashboard } from './dashboard.service';
+import { signal } from '@angular/core';
 
 describe('WidgetDatasetOrchestratorService', () => {
     let service: WidgetDatasetOrchestratorService;
@@ -13,6 +17,13 @@ describe('WidgetDatasetOrchestratorService', () => {
         removeIfExists: ReturnType<typeof vi.fn>;
         list: ReturnType<typeof vi.fn>;
     };
+    let settingsMock: {
+        configUpgrade: ReturnType<typeof signal<boolean>>;
+        getAppConfig: () => IAppConfig;
+        getDashboardConfig: () => Dashboard[];
+    };
+    let configVersion: number;
+    let dashboards: Dashboard[];
 
     beforeEach(() => {
         datasetSpy = {
@@ -23,10 +34,19 @@ describe('WidgetDatasetOrchestratorService', () => {
             list: vi.fn().mockName("DatasetStreamService.list")
         };
 
+        configVersion = 12;
+        dashboards = [];
+        settingsMock = {
+            configUpgrade: signal(false),
+            getAppConfig: () => ({ configVersion } as IAppConfig),
+            getDashboardConfig: () => dashboards
+        };
+
         TestBed.configureTestingModule({
             providers: [
                 WidgetDatasetOrchestratorService,
-                { provide: DatasetStreamService, useValue: datasetSpy }
+                { provide: DatasetStreamService, useValue: datasetSpy },
+                { provide: SettingsService, useValue: settingsMock }
             ]
         });
 
@@ -108,14 +128,99 @@ describe('WidgetDatasetOrchestratorService', () => {
 
         service.removeOwnedDatasets('widget-abc', true);
 
-        expect(datasetSpy.removeIfExists).toHaveBeenCalledWith('widget-abc', true);
-        expect(datasetSpy.removeIfExists).toHaveBeenCalledWith('widget-abc-twd', true);
-        expect(datasetSpy.removeIfExists).not.toHaveBeenCalledWith('widget-other', true);
+        expect(datasetSpy.removeIfExists.mock.calls).toEqual([
+            ['widget-abc', false],
+            ['widget-abc-twd', true]
+        ]);
     });
 
     it('forwards removeDatasetIfExists to DatasetStreamService', () => {
         service.removeDatasetIfExists('widget-9', false);
 
         expect(datasetSpy.removeIfExists).toHaveBeenCalledWith('widget-9', false);
+    });
+
+    it('removes datasets owned by a group and its nested children', () => {
+        datasetSpy.list.mockReturnValue([
+            { uuid: 'group-1' } as IDatasetServiceDatasetConfig,
+            { uuid: 'child-chart' } as IDatasetServiceDatasetConfig,
+            { uuid: 'child-wind-twd' } as IDatasetServiceDatasetConfig,
+            { uuid: 'child-wind-tws' } as IDatasetServiceDatasetConfig,
+            { uuid: 'other-widget' } as IDatasetServiceDatasetConfig
+        ]);
+
+        service.removeOwnedDatasetsForNodes([
+            { id: 'group-1', subGridOpts: { children: [{ id: 'child-chart' }, { id: 'child-wind' }] } }
+        ]);
+
+        expect(datasetSpy.removeIfExists.mock.calls).toEqual([
+            ['group-1', false],
+            ['child-chart', false],
+            ['child-wind-twd', false],
+            ['child-wind-tws', true]
+        ]);
+    });
+
+    it('keeps datasets whose owner is still in use elsewhere', () => {
+        datasetSpy.list.mockReturnValue([
+            { uuid: 'child-chart' } as IDatasetServiceDatasetConfig,
+            { uuid: 'child-wind-twd' } as IDatasetServiceDatasetConfig
+        ]);
+
+        service.removeOwnedDatasetsForNodes(
+            [{ id: 'group-1', subGridOpts: { children: [{ id: 'child-chart' }, { id: 'child-wind' }] } }],
+            [{ id: 'group-copy', subGridOpts: { children: [{ id: 'child-chart' }] } }]
+        );
+
+        expect(datasetSpy.removeIfExists.mock.calls).toEqual([['child-wind-twd', true]]);
+    });
+
+    describe('pruneOrphanDatasets', () => {
+        beforeEach(() => {
+            dashboards = [
+                {
+                    id: 'd-1',
+                    name: 'Main',
+                    configuration: [
+                        { id: 'top-chart' },
+                        { id: 'group-1', subGridOpts: { children: [{ id: 'child-chart' }, { id: 'child-wind' }] } }
+                    ]
+                } as Dashboard
+            ];
+            datasetSpy.list.mockReturnValue([
+                { uuid: 'top-chart', label: 'navigation.speedOverGround|m/s|default|minute|10' } as IDatasetServiceDatasetConfig,
+                { uuid: 'child-chart', label: 'simple-chart-child-chart' } as IDatasetServiceDatasetConfig,
+                { uuid: 'child-wind-twd', label: 'windtrends-child-wind' } as IDatasetServiceDatasetConfig,
+                { uuid: 'child-wind-tws', label: 'speedtrends-child-wind' } as IDatasetServiceDatasetConfig,
+                { uuid: 'deleted-widget', label: 'navigation.headingTrue|rad|default|minute|10' } as IDatasetServiceDatasetConfig,
+                { uuid: 'deleted-wind-twd', label: 'windtrends-deleted-wind' } as IDatasetServiceDatasetConfig
+            ]);
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        });
+
+        it('keeps datasets of top-level and group-nested widgets and removes orphans, persisting once', () => {
+            service.pruneOrphanDatasets();
+
+            expect(datasetSpy.removeIfExists.mock.calls).toEqual([
+                ['deleted-widget', false],
+                ['deleted-wind-twd', true]
+            ]);
+        });
+
+        it('does nothing while a configuration upgrade is pending', () => {
+            settingsMock.configUpgrade.set(true);
+
+            service.pruneOrphanDatasets();
+
+            expect(datasetSpy.removeIfExists).not.toHaveBeenCalled();
+        });
+
+        it('does nothing for configurations older than version 12', () => {
+            configVersion = 11;
+
+            service.pruneOrphanDatasets();
+
+            expect(datasetSpy.removeIfExists).not.toHaveBeenCalled();
+        });
     });
 });

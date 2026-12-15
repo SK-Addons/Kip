@@ -722,13 +722,28 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
 
   private deleteWidget(item: GridItemHTMLElement): void {
     const ngNode = item.gridstackNode as NgGridStackNode;
+    // Read the group's children before removal: gridstack tears the sub-grid down with it.
+    const removedNode: NgGridStackWidget | null = ngNode?.id
+      ? { id: ngNode.id, subGridOpts: { children: this.getGroupChildren(ngNode) } }
+      : null;
 
     const gridCmp = this._gridstack();
     gridCmp.grid?.removeWidget(item);
 
-    if (ngNode?.id) {
-      this.datasetLifecycle.removeOwnedDatasets(ngNode.id, true);
+    if (removedNode) {
+      // Dashboards duplicated before nested widgets got new UUIDs can share them: keep those datasets.
+      const otherDashboardsWidgets = this.dashboard.dashboards()
+        .filter((_, index) => index !== this.dashboard.activeDashboard())
+        .flatMap(dashboard => dashboard.configuration ?? []);
+      this.datasetLifecycle.removeOwnedDatasetsForNodes([removedNode], otherDashboardsWidgets, true);
     }
+  }
+
+  private getGroupChildren(node: NgGridStackNode): NgGridStackWidget[] {
+    if (node.subGrid) {
+      return node.subGrid.save(false, false) as NgGridStackWidget[];
+    }
+    return (node.subGridOpts?.children ?? []) as NgGridStackWidget[];
   }
 
   protected nextDashboard(): void {
