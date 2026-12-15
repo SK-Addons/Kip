@@ -41,7 +41,7 @@ export class SvgAutopilotComponent implements OnDestroy {
   private readonly rudderShown: { stb: number | null; prt: number | null } = { stb: null, prt: null };
 
   /** Corner readout of the mode: cross-track error on a route, apparent wind in wind mode. */
-  protected readonly apModeReadout = computed<{ value: string; annotation: string; direction: string }>(() => {
+  protected readonly apModeReadout = computed<{ value: string; unit: string; side: string; direction: string }>(() => {
     const state = this.apMode();
     switch (state) {
       case "auto":
@@ -50,17 +50,17 @@ export class SvgAutopilotComponent implements OnDestroy {
         const direction = xteValue < 0 ? ' Port' : xteValue > 0 ? ' Stbd' : '';
         const xte = Math.abs(xteValue);
         return xte > 185
-          ? { value: (xte / 1852).toFixed(1), annotation: ' nm', direction }
-          : { value: xte.toFixed(0), annotation: ' m', direction };
+          ? { value: (xte / 1852).toFixed(1), unit: 'nm', side: '', direction }
+          : { value: xte.toFixed(0), unit: 'm', side: '', direction };
       }
       case "wind": {
         const awaRaw = this.appWindAngle();
         const awa = Number.isFinite(awaRaw) ? Math.round(awaRaw) : 0;
         // The degree sign is drawn after the value, smaller (see the template).
-        return { value: String(Math.abs(awa)), annotation: awa ? awa > 0 ? 'S' : 'P' : '', direction: '' };
+        return { value: String(Math.abs(awa)), unit: '', side: awa ? awa > 0 ? 'S' : 'P' : '', direction: '' };
       }
       default:
-        return { value: '', annotation: '', direction: '' };
+        return { value: '', unit: '', side: '', direction: '' };
     }
   });
 

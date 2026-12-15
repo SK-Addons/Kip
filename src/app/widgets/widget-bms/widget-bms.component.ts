@@ -11,7 +11,7 @@ import { TState } from '../../core/interfaces/signalk-interfaces';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
 import type { BmsBankSummary, BmsBatterySnapshot, BmsReadingStates } from './widget.bms.types';
 import { controlColors } from '../shared/control-colors';
-import { formatTemperature, unitColor } from '../shared/electrical-format';
+import { formatTemperature } from '../shared/electrical-format';
 import type { ITheme } from '../../core/services/app-service';
 
 @Component({
@@ -547,9 +547,8 @@ export class WidgetBmsComponent implements OnDestroy {
     const pct = soc == null ? null : Math.round(soc * 100);
     return {
       id, name, isBank, stateText, stateColor, socColor, voltsText, ampsText, details,
-      socUnitColor: unitColor(socColor, colors, theme),
-      voltsColor, voltsUnitColor: unitColor(voltsColor, colors, theme),
-      ampsColor, ampsUnitColor: unitColor(ampsColor, colors, theme),
+      voltsColor,
+      ampsColor,
       detailsColor: zoneColor(states.temperature, 'var(--kip-contrast-dim-color)'),
       socValue: pct == null ? '--' : `${pct}`,
       // Segment i is lit from (i + 1) * 10 - 5 %: 75-84 % lights 8 of 10.
@@ -622,16 +621,13 @@ interface ModernBatteryItem {
   /** Lit segments of the 10-segment charge bar, 0-10. */
   litSegments: number;
   ringDash: string;
-  socUnitColor: string;
   stateText: string;
   stateColor: string;
   /** Voltage and signed current, without units ('' when not reported), in their zone-aware colours. */
   voltsText: string;
   voltsColor: string;
-  voltsUnitColor: string;
   ampsText: string;
   ampsColor: string;
-  ampsUnitColor: string;
   /** Power and temperature; in the temperature's zone colour while it is in a zone. */
   details: string;
   detailsColor: string;

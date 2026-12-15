@@ -602,7 +602,7 @@
        style="font-style:normal;font-variant:normal;font-stretch:normal;font-size:66.6667px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none"
        x="499.78842"
        y="523.55145"
-      >{{ (driftFlow() | number:'1.1-1') ?? '--' }}<tspan class="drift-unit" dx="6">{{ driftUnit() }}</tspan></text>
+      >{{ (driftFlow() | number:'1.1-1') ?? '--' }}<tspan class="kip-unit" dx="0.3em">{{ driftUnit() }}</tspan></text>
   </g>
   <g id="layerIndicators"
     style="display:inline">
@@ -669,7 +669,7 @@
   <g id="layerHeading" [style.display]="headingEnabled() ? 'inline' : 'none'">
     <!-- Digits centred on the dial; the degree sign follows them (placed by SvgValueLayout) -->
     <text #headingText class="heading-value" x="500" y="160"></text>
-    <text #headingDegree class="heading-value heading-degree" x="500" y="160">°</text>
+    <text #headingDegree class="heading-degree" x="500" y="160">°</text>
   </g>
 </svg>
 
@@ -679,25 +679,25 @@
   @if (awsEnabled()) {
     <div class="corner top left aws" [style.font-size.px]="cornerSizes().aws">
       <span class="c-label">AWS</span>
-      <span class="c-reading"><span class="c-value">{{ appWindSpeed() | number:'1.1-1' }}</span><span class="c-unit">{{ appWindSpeedUnit() }}</span></span>
+      <span class="c-reading"><span class="c-value">{{ appWindSpeed() | number:'1.1-1' }}</span><span class="kip-unit">{{ appWindSpeedUnit() }}</span></span>
     </div>
   }
   @if (twsEnabled()) {
     <div class="corner top right tws" [style.font-size.px]="cornerSizes().tws">
       <span class="c-label">TWS</span>
-      <span class="c-reading"><span class="c-value">{{ trueWindSpeed() | number:'1.1-1' }}</span><span class="c-unit">{{ trueWindSpeedUnit() }}</span></span>
+      <span class="c-reading"><span class="c-value">{{ trueWindSpeed() | number:'1.1-1' }}</span><span class="kip-unit">{{ trueWindSpeedUnit() }}</span></span>
     </div>
   }
   @if (depthEnabled()) {
     <div class="corner bottom left depth" [style.font-size.px]="cornerSizes().depth">
       <span class="c-label">Depth</span>
-      <span class="c-reading"><span class="c-value">{{ depth() | number:'1.1-1' }}</span><span class="c-unit">{{ depthUnit() }}</span></span>
+      <span class="c-reading"><span class="c-value">{{ depth() | number:'1.1-1' }}</span><span class="kip-unit">{{ depthUnit() }}</span></span>
     </div>
   }
   @if (speedEnabled()) {
     <div class="corner bottom right speed" [style.font-size.px]="cornerSizes().speed">
       <span class="c-label">{{ speedLabel() }}</span>
-      <span class="c-reading"><span class="c-value">{{ speed() | number:'1.1-1' }}</span><span class="c-unit">{{ speedUnit() }}</span></span>
+      <span class="c-reading"><span class="c-value">{{ speed() | number:'1.1-1' }}</span><span class="kip-unit">{{ speedUnit() }}</span></span>
     </div>
   }
 </div>

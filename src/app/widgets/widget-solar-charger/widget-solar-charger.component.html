@@ -14,7 +14,7 @@
                 <path class="arc-value" d="M 14 100 A 86 86 0 0 1 186 100" pathLength="100" [style.stroke]="item.powerColor" [attr.stroke-dasharray]="item.arcPct + ' 100'" />
               </svg>
               <div class="arc-text">
-                <span class="big" [class.long]="item.powerText.length > 3" [style.color]="item.powerColor">{{ item.powerText }}<span class="unit" [style.color]="item.powerUnitColor">W</span></span>
+                <span class="big" [class.long]="item.powerText.length > 3" [style.color]="item.powerColor">{{ item.powerText }}<span class="kip-unit">W</span></span>
                 @if (item.scaleText) {
                   <span class="muted">{{ item.scaleText }}</span>
                 }
@@ -43,7 +43,7 @@
               <ng-container *ngTemplateOutlet="panel; context: { $implicit: item, cls: 'node' }" />
               <span class="flow-arrow"></span>
               <div class="node node-power">
-                <span class="big" [style.color]="item.powerColor">{{ item.powerText }}<span class="unit" [style.color]="item.powerUnitColor">W</span></span>
+                <span class="big" [style.color]="item.powerColor">{{ item.powerText }}<span class="kip-unit">W</span></span>
                 @if (item.ratedText) {
                   <span class="muted">{{ item.ratedText }}</span>
                 }

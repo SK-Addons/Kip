@@ -1,4 +1,5 @@
 :host {
+  --kip-unit-color: var(--kip-contrast-dim-color);
   display: block;
   width: 100%;
   font-family: Roboto, sans-serif;
@@ -35,7 +36,10 @@ svg {
   stroke: var(--kip-contrast-dim-color);
 }
 
+// The unit symbols in the drawing follow its own colours, not a widget colour. Degree signs are raised
+// with dy in the template (tspans take no CSS offset): 0.711 x 0.4 of the value's font size.
 .awa-text {
+  --kip-unit-color: var(--kip-orange-dim-color);
   fill: var(--kip-orange-color);
   stroke: var(--kip-orange-color);
 }
@@ -73,10 +77,4 @@ svg {
   stroke-width: 1px;
   vector-effect: non-scaling-stroke;
   shape-rendering: crispEdges;
-}
-
-// Degree sign on the HDG / AWA readouts: smaller than the number, top aligned with it.
-.corner-degree {
-  font-size: 38px;
-  font-weight: 400;
 }

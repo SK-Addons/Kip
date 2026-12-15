@@ -11,7 +11,7 @@ import { mostSevereState } from '../../core/utils/zone-state.util';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 import type { ITheme } from '../../core/services/app-service';
 import { controlColors } from '../shared/control-colors';
-import { autoScale, clamp01, formatNumber, formatPower, titleCase, unitColor } from '../shared/electrical-format';
+import { autoScale, clamp01, formatNumber, formatPower, titleCase } from '../shared/electrical-format';
 import { ElectricalMeta, ValueAliases } from '../shared/electrical-meta';
 import type { AcLine, AcLineSnapshot, AcLineView, AcSnapshot, AcView } from './widget-ac.types';
 
@@ -327,7 +327,6 @@ export class WidgetAcComponent implements OnDestroy {
       barColor: busiest.view.barColor,
       bands: busiest.view.bands,
       valueColor,
-      unitColor: unitColor(valueColor, colors, theme),
       inZone: !off && valueColor !== color,
       stateText: off ? 'Off' : titleCase(s.mode ?? ''),
     };

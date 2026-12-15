@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { <%= className %> } from './<%= selector %>.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+<% if (isNumber) { %>import { UnitsService } from '../../core/services/units.service';
+<% } %>import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { IPathUpdate } from '../../core/services/data.service';
 import type { TState } from '../../core/interfaces/signalk-interfaces';
 
@@ -41,7 +42,8 @@ describe('<%= className %>', () => {
     TestBed.configureTestingModule({
       imports: [<%= className %>],
       providers: [
-        { provide: WidgetRuntimeDirective, useValue: { options } },
+        { provide: WidgetRuntimeDirective, useValue: { options } },<% if (isNumber) { %>
+        { provide: UnitsService, useValue: { getSymbol: () => 'kn' } },<% } %>
         {
           provide: WidgetStreamsDirective,
           useValue: {
@@ -72,7 +74,7 @@ describe('<%= className %>', () => {
   it('shows the title and a placeholder until data arrives', () => {
     const el = render(configWith('self.test.path'));
     expect(el.querySelector('widget-title')).not.toBeNull();
-    expect(reading(el).textContent?.trim()).toBe('--');
+    expect(reading(el).textContent?.trim()).toBe(<%= isNumber ? "'--kn'" : "'--'" %>);
   });
 
   it('does not observe the stream while no path is set', () => {
@@ -85,7 +87,8 @@ describe('<%= className %>', () => {
     expect(observedKeys).toEqual(['signalKPath']);
     send(<%= sampleValue %>);
     fixture.detectChanges();
-    expect(reading(el).textContent?.trim()).toBe(<%= sq(sampleText) %>);
+    expect(reading(el).textContent?.trim()).toBe(<%= sq(isNumber ? sampleText + 'kn' : sampleText) %>);<% if (isNumber) { %>
+    expect(reading(el).querySelector('.kip-unit')?.textContent).toBe('kn');<% } %>
   });<% if (zonesSupport) { %>
 
   it('colours the reading with the zone colour of an alarm state', () => {

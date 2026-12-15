@@ -136,14 +136,6 @@ widget-title {
   white-space: nowrap;
 }
 
-// Units one tone below their value; templates bind the dim shade of the value's colour.
-.unit {
-  margin-left: 0.15em;
-  font-size: 0.4em;
-  font-weight: 500;
-  color: var(--kip-contrast-dim-color);
-}
-
 // Small text stacked beside a big reading.
 .meta {
   min-width: 0;
@@ -200,9 +192,13 @@ widget-title {
   }
 }
 
-// A device that is off (no supply, no output): its name dims.
-.off .name {
-  color: var(--kip-contrast-dim-color);
+// A device that is off (no supply, no output): its name and unit symbols dim, like its readings.
+.off {
+  --kip-unit-color: var(--kip-contrast-dim-color);
+
+  .name {
+    color: var(--kip-contrast-dim-color);
+  }
 }
 
 // 10-segment level bar (state of charge).

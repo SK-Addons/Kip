@@ -363,10 +363,10 @@
       [class]="apMode() == 'wind' ? 'awa-text' : 'contrast-text'"
       style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:73.3333px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none"
       x="907.84814"
-      y="160.33212">{{ apModeReadout().value }}@if (apMode() === 'wind') {<tspan class="corner-degree" dy="-23">°</tspan>}<tspan
-        [attr.dy]="apMode() === 'wind' ? 23 : null"
+      y="160.33212">{{ apModeReadout().value }}@if (apMode() === 'wind') {<tspan class="kip-degree" dy="-20.9">°</tspan><tspan
+        dy="20.9"
         style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:34.6667px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal"
-        >{{ apModeReadout().annotation }}</tspan></text>
+        >{{ apModeReadout().side }}</tspan>} @else {<tspan class="kip-unit" dx="0.3em">{{ apModeReadout().unit }}</tspan>}</text>
     <text xml:space="preserve"
         [attr.display]="apMode() == 'route' ? 'inline' : 'none'"
         class="contrast-text"
@@ -382,8 +382,8 @@
       class="contrast-text"
       style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:73.3333px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none"
       x="109.25"
-      y="160.33212">{{ compassAngle() ?? '--' }}<tspan class="corner-degree" dy="-23">°</tspan><tspan
-        dy="23"
+      y="160.33212">{{ compassAngle() ?? '--' }}<tspan class="kip-degree" dy="-20.9">°</tspan><tspan
+        dy="20.9"
         style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:34.6667px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal"
         >{{ hdgDirectionTrue() }}</tspan></text>
   </g>
@@ -392,12 +392,12 @@
       class="contrast-text"
       style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:240px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke: none"
       x="523.93127"
-  y="480">{{ lockedHdg() ?? '--' }}<tspan style="font-weight:normal;font-size:180px" dy="-38">°</tspan></text>
+  y="480">{{ lockedHdg() ?? '--' }}<tspan class="kip-degree" dy="-68.3">°</tspan></text>
     <text
        xml:space="preserve"
        class="contrast-text-dim"
        style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:46px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;display:inline;fill-opacity:1;stroke:none"
-       x="730"
+       x="752"
        y="484">{{ lockedHdgAnnotation() }}</text>
     <text
       xml:space="preserve"

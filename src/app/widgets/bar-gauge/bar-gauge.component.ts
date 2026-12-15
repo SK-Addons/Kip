@@ -2,6 +2,7 @@ import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, input, u
 import { IDataHighlight } from '../../core/interfaces/widgets-interface';
 import { formatTicks } from '../../core/utils/dataScales.util';
 import { interpolateValue, stopTween, tweenTo } from '../../core/utils/widget-tween.util';
+import { fontsVersion, unitWidthEm } from '../../core/utils/widget-text.util';
 
 export type BarGaugeOrientation = 'horizontal' | 'vertical';
 
@@ -9,6 +10,8 @@ interface IBarSegment { start: number; size: number; color: string; }
 interface IBarTick { pos: number; text: string; }
 interface IBarMark { pos: number; minor: boolean; }
 
+/** Width of a Roboto tabular digit, in em. */
+const DIGIT_WIDTH_EM = 0.56;
 /** Zone strip thickness in px per unit of the highlightsWidth setting (5 -> 4px). */
 const ZONE_WIDTH_SCALE = 0.8;
 const TWEEN = 'value';
@@ -42,8 +45,6 @@ export class BarGaugeComponent implements OnDestroy {
   public readonly zoneWidth = input<number>(5);
   /** Fill, marker and value colour. */
   public readonly color = input<string>('var(--kip-contrast-color)');
-  /** Unit after the value: one tone lower than the value. */
-  public readonly unitColor = input<string>('var(--kip-contrast-dim-color)');
   public readonly orientation = input<BarGaugeOrientation>('horizontal');
   public readonly showTicks = input<boolean>(false);
   /** Marker mode: draw a pointer at the value instead of filling the bar. */
@@ -86,12 +87,13 @@ export class BarGaugeComponent implements OnDestroy {
 
   /**
    * Reading width in digit widths (Roboto tabular digits), for the fit-to-width font size:
-   * digits count 1, separators less, the unit (drawn at 0.36em) about 0.4 a character plus the gap.
+   * digits count 1, separators less, plus the unit symbol.
    */
   protected readonly readingChars = computed(() => {
+    fontsVersion();
     const value = [...this.valueText()].reduce((n, ch) =>
       n + (/\d/.test(ch) ? 1 : /[.,]/.test(ch) ? 0.45 : ch === '-' ? 0.6 : 1.1), 0);
-    const unit = this.unit() ? this.unit().length * 0.4 + 0.3 : 0;
+    const unit = unitWidthEm(this.unit()) / DIGIT_WIDTH_EM;
     return Math.max(2.5, value + unit);
   });
 

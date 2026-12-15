@@ -417,8 +417,8 @@
   <!-- Wind VMG below the centre, over the speed line -->
   <g id="windVmgCounter" class="center-readout">
     <text class="center-label" x="600" y="770">Wind VMG</text>
-    <text class="center-value" x="600" y="860" [style.fill]="targetVMGOffsetRatioColor()">{{ targetVMG() | number:'1.1-1' }}<tspan class="center-unit" dx="6">{{ vmgUnit() }}</tspan></text>
-    <text class="center-offset" x="600" y="905" [style.fill]="targetVMGOffsetRatioColor()">{{ targetVMGOffset() }}<tspan class="center-unit" dx="6">{{ vmgUnit() }}</tspan></text>
+    <text class="center-value" x="600" y="860" [style.fill]="targetVMGOffsetRatioColor()">{{ targetVMG() | number:'1.1-1' }}<tspan class="kip-unit" dx="0.3em">{{ vmgUnit() }}</tspan></text>
+    <text class="center-offset" x="600" y="905" [style.fill]="targetVMGOffsetRatioColor()">{{ targetVMGOffset() }}<tspan class="kip-unit" dx="0.3em">{{ vmgUnit() }}</tspan></text>
   </g>
   <!-- Drift on top of everything: the current arrow, then its speed -->
   <g id="layerDrift" transform="translate(0, 20)"
@@ -429,7 +429,7 @@
       style="fill:url(#rs-drift-gradient)"
       d="m 663.93337,580.60403 -64.4901,-94.9673 -63.37665,95.71396 58.48691,-30.71299 0.77713,133.08346 c 0.0992,16.99331 2.52916,30.65913 5.44822,30.64209 2.91911,-0.0171 5.18926,-13.71032 5.09001,-30.70362 l -0.77782,-133.20444 z" />
     <text id="text11" class="contrast-text drift-value" x="600" y="623.55145"
-      >{{ (driftFlow() | number:'1.1-1') ?? '--' }}<tspan class="drift-unit" dx="6">{{ driftUnit() }}</tspan></text>
+      >{{ (driftFlow() | number:'1.1-1') ?? '--' }}<tspan class="kip-unit" dx="0.3em">{{ driftUnit() }}</tspan></text>
   </g>
 </svg>
 
@@ -439,24 +439,24 @@
 <div class="readouts" [style.--corner-pad.px]="layout().pad">
   <!-- Heading digits centred on the tile; the degree sign and T follow them -->
   <div class="heading" [style.font-size.px]="layout().headingSize" [style.top.px]="layout().headingTop">
-    <span class="heading-digits">{{ headingValue() }}<span class="heading-suffix">°<span class="heading-ref">T</span></span></span>
+    <span class="heading-digits">{{ headingValue() }}<span class="heading-suffix"><span class="kip-degree">°</span><span class="true-ref">T</span></span></span>
   </div>
   @if (twsEnabled()) {
     <div class="corner top left tws" [style.font-size.px]="cornerSize()">
       <span class="c-label">TWS</span>
-      <span class="c-reading"><span class="c-value">{{ trueWindSpeed() == null ? '--' : (trueWindSpeed() | number:'1.1-1') }}</span><span class="c-unit">{{ trueWindSpeedUnit() }}</span></span>
+      <span class="c-reading"><span class="c-value">{{ trueWindSpeed() == null ? '--' : (trueWindSpeed() | number:'1.1-1') }}</span><span class="kip-unit">{{ trueWindSpeedUnit() }}</span></span>
     </div>
   }
   @if (speedEnabled()) {
     <div class="corner top right speed" [style.font-size.px]="cornerSize()">
       <span class="c-label">Speed</span>
-      <span class="c-reading"><span class="c-value" [style.color]="polarColor()">{{ boatSpeed() == null ? '--' : (boatSpeed() | number:'1.1-1') }}</span><span class="c-unit" [style.color]="polarUnitColor()">{{ boatSpeedUnit() }}</span></span>
+      <span class="c-reading"><span class="c-value" [style.color]="polarColor()">{{ boatSpeed() == null ? '--' : (boatSpeed() | number:'1.1-1') }}</span><span class="kip-unit">{{ boatSpeedUnit() }}</span></span>
     </div>
   }
   @if (tackEnabled()) {
     <div class="corner bottom left tack" [style.font-size.px]="cornerSize()">
       <span class="c-label">Tack / Gybe</span>
-      <span class="c-reading"><span class="c-value">{{ nextTargetDirection() | number:'1.0-0' }}<span class="c-deg">°</span></span></span>
+      <span class="c-reading"><span class="c-value">{{ nextTargetDirection() | number:'1.0-0' }}<span class="kip-degree">°</span></span></span>
       <!-- Empty line the height of WPT VMG's heading line, so both corners' titles and values line up -->
       @if (waypointVmgShown()) {
         <span class="c-sub" aria-hidden="true">&nbsp;</span>
@@ -466,8 +466,8 @@
   @if (waypointVmgShown()) {
     <div class="corner bottom right wpt" [style.font-size.px]="cornerSize()">
       <span class="c-label">WPT VMG</span>
-      <span class="c-reading"><span class="c-value">{{ vmgToWaypoint() == null ? '--' : (vmgToWaypoint() | number:'1.1-1') }}</span><span class="c-unit">{{ vmgToWaypointUnit() }}</span></span>
-      <span class="c-sub">BRG {{ waypointBearing() == null ? '--' : (waypointBearing() | number:'1.0-0') }}°T</span>
+      <span class="c-reading"><span class="c-value">{{ vmgToWaypoint() == null ? '--' : (vmgToWaypoint() | number:'1.1-1') }}</span><span class="kip-unit">{{ vmgToWaypointUnit() }}</span></span>
+      <span class="c-sub">BRG {{ waypointBearing() == null ? '--' : (waypointBearing() | number:'1.0-0') }}°<span class="true-ref">T</span></span>
     </div>
   }
 </div>

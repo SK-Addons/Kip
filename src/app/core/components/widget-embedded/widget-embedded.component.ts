@@ -1,10 +1,11 @@
-import { Component, inject, Type, ViewChild, ViewContainerRef, Input, effect, ComponentRef, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, Type, ViewChild, ViewContainerRef, Input, computed, effect, ComponentRef, OnInit, OnDestroy } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
 import { IWidget, IWidgetSvcConfig } from '../../interfaces/widgets-interface';
 import { WidgetStreamsDirective } from '../../directives/widget-streams.directive';
 import { WidgetMetadataDirective } from '../../directives/widget-metadata.directive';
 import { WidgetRuntimeDirective } from '../../directives/widget-runtime.directive';
+import { unitColorVar } from '../../utils/themeColors.utils';
 import { WidgetService } from '../../services/widget.service';
 import { AppService, ITheme } from '../../services/app-service';
 import { Signal } from '@angular/core';
@@ -86,6 +87,8 @@ export class WidgetEmbeddedComponent implements OnInit, OnDestroy {
   private readonly _widgetService = inject(WidgetService);
   private readonly _app = inject(AppService);
   protected theme = toSignal(this._app.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
+  /** Colour of the unit symbols in the widget: the dim shade of the widget colour. */
+  protected readonly unitColor = computed(() => unitColorVar(this._runtime?.options()?.color));
   private childRef: ComponentRef<WidgetViewComponentBase> | null = null;
   private compType: Type<WidgetViewComponentBase> | undefined;
   private _destroyed = false;

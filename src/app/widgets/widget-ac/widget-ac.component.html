@@ -21,10 +21,10 @@
                 </svg>
                 <div class="arc-text">
                   @if (v.multiPhase) {
-                    <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="unit" [style.color]="v.unitColor">{{ v.powerUnit }}</span></span>
+                    <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="kip-unit">{{ v.powerUnit }}</span></span>
                     <span class="muted">{{ v.lines.length }} phase</span>
                   } @else {
-                    <span class="big" [style.color]="v.valueColor">{{ v.currentText }}<span class="unit" [style.color]="v.unitColor">A</span></span>
+                    <span class="big" [style.color]="v.valueColor">{{ v.currentText }}<span class="kip-unit">A</span></span>
                     @if (v.limitText) { <span class="muted">of {{ v.limitText }}</span> }
                   }
                 </div>
@@ -44,7 +44,7 @@
           @for (v of views(); track v.id) {
             <div class="strip-row" role="listitem" [class.off]="v.off">
               <span class="name">{{ v.name }}</span>
-              <span class="strip-power" [style.color]="v.valueColor">{{ v.powerText }}<span class="unit" [style.color]="v.unitColor">{{ v.powerUnit }}</span></span>
+              <span class="strip-power" [style.color]="v.valueColor">{{ v.powerText }}<span class="kip-unit">{{ v.powerUnit }}</span></span>
               <ng-container *ngTemplateOutlet="bar; context: { $implicit: v.fraction, color: v.barColor, bands: v.bands }" />
               <span class="side">
                 @if (v.off) { Off }
@@ -66,7 +66,7 @@
                 @if (v.stateText) { <span class="chip">{{ v.stateText }}</span> }
               </div>
               <div class="erow-main">
-                <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="unit" [style.color]="v.unitColor">{{ v.powerUnit }}</span></span>
+                <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="kip-unit">{{ v.powerUnit }}</span></span>
                 <span class="side">
                   @if (v.multiPhase) {
                     <span class="side-strong">{{ v.frequencyText }}</span> Hz

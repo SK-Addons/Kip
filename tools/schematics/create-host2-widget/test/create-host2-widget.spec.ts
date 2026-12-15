@@ -98,11 +98,20 @@ describe('create-host2-widget schematic', () => {
     expect(component).not.toContain('ignoreZones');
   });
 
+  it('shows the unit of a number path after the reading', async () => {
+    const tree = await run();
+    expect(read(tree, `${WIDGET}.ts`)).toContain('this.units.getSymbol(');
+    expect(read(tree, `${WIDGET}.html`)).toContain('[unit]="unit()"');
+  });
+
   it('leaves unit options out for a string path', async () => {
-    const component = read(await run({ pathType: 'string' }), `${WIDGET}.ts`);
+    const tree = await run({ pathType: 'string' });
+    const component = read(tree, `${WIDGET}.ts`);
     expect(component).toContain("pathType: 'string'");
     expect(component).not.toContain('convertUnitTo');
     expect(component).toContain('signal<string | null>');
+    expect(component).not.toContain('UnitsService');
+    expect(read(tree, `${WIDGET}.html`)).not.toContain('[unit]');
   });
 
   it('adds zone colouring and the ignoreZones option when zones are supported', async () => {

@@ -1,0 +1,77 @@
+# Styling widgets
+
+What to reuse when a widget needs colours, text, spacing or a drawing. This page names the building blocks; each one's own comments hold the details.
+
+## HTML or SVG
+
+| Use | When | Why |
+| --- | ---- | --- |
+| HTML | Readings, rows, cards, bars, buttons | Text and layout adapt to the tile's shape, and controls stay accessible |
+| SVG | Dials, compasses, pointers, arcs: anything round or that turns | The drawing scales as one piece, stays sharp at any size, and takes theme colours from CSS |
+| Canvas | Charts only, through Chart.js | Many points redrawn often. Steel gauges and Horizon also use it, through the steelseries library |
+
+Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corners.
+
+## Which building block
+
+| I need | I use |
+| ------ | ----- |
+| The widget's title | `<widget-title>` |
+| One large reading that fills the tile | `<widget-fit-text>`, with its `unit` input for the symbol |
+| The area under the title | `shared/_title-area.scss` |
+| A linear gauge | `<bar-gauge>` |
+| A round gauge | `<svg-dial-gauge>` |
+| A compass | `<svg-compass-dial>` |
+| Another dial | `shared/_dial-surface.scss` and `shared/dial-geometry.ts` |
+| Readouts in the corners of a dial | `shared/_corner-readout.scss` and `shared/corner-readout.ts` |
+| Rows or cards of devices | `shared/_electrical-modern.scss` |
+| A panel of controls, its buttons | `shared/_control-panel.scss`, `shared/_panel-button.scss` |
+| A racing tile | `shared/_racing-tile.scss` |
+| The unit after a value | `.kip-unit`, or `.kip-degree` for `°` |
+| A moving needle, bar or value | `core/utils/widget-tween.util.ts` |
+
+`shared/` is `src/app/widgets/shared/`. Components without a path are in `src/app/widgets/` or `src/app/core/components/`.
+
+## Colours
+
+- The user picks one widget colour. `getColors(color, theme)` gives its three tones: `color` for the value, `dim` for titles and secondary text, `dimmer` for backgrounds and fills.
+- In SCSS, the same tones are `--kip-<name>-color`, `--kip-<name>-dim-color` and `--kip-<name>-dimmer-color`. `contrast` is the neutral one: white on dark themes, black on light.
+- Zone states: `resolveZoneAwareColor()`, which also handles `ignoreZones`. Zones colour the value; titles and unit symbols keep the widget colour.
+- Tile background: `--kip-widget-card-background-color`. Unfilled part of a bar or ring: `--mat-sys-background`.
+
+## Spacing and text size
+
+- Padding inside the tile: `--kip-widget-card-padding`. Space between rows or keys: `--kip-widget-card-gap`.
+- A tile can have any size or shape. Size HTML text from the tile with container units (`cqw`, `cqh`), not fixed pixels or the window's size. Size an SVG drawing with its `viewBox`.
+- To fit a text in code, use `core/utils/widget-text.util.ts` rather than a new measuring function.
+
+## Light, dark and night
+
+`AppService` switches the theme and the night mode for the whole app. A widget has no night code of its own:
+
+- Dimmed night mode is a filter over the whole app: nothing to do.
+- Red night mode and the light theme change the colour variables: a widget that uses them, or the `theme` input, follows.
+- A canvas keeps the colours it was drawn with: redraw it when the `theme` input changes.
+
+## Drawing in SVG
+
+- Write the drawing in the component's template (an `.svg` file for a full dial), with a fixed `viewBox`. Angular creates the elements; signals bind what changes rarely (labels, colours, ticks, visibility).
+- D3 does the maths and the motion, not the structure. Use it through the shared helpers: `dial-geometry.ts` for arcs, ticks and pointers, `widget-tween.util.ts` for animation. If a shape is missing there, add it there.
+- Import the D3 module you need (`d3-shape`, `d3-interpolate`), never the whole `d3` package.
+- An animated attribute is written by the tween only: do not also bind it in the template, and do not animate it with CSS or `requestAnimationFrame`.
+- Place a value and its unit with `SvgValueLayout`; shrink a long label with `fitSvgText`.
+- Colour with CSS classes and theme variables, not colours pasted from a drawing tool.
+
+AIS Radar and Alternator create their elements with D3 selections. AIS Radar needs it because its targets come and go; do not take either as a model for a gauge.
+
+## Widgets to take as a model
+
+| Kind | Model |
+| ---- | ----- |
+| Single reading | A widget from `npm run generate:widget` |
+| Linear gauge | `widget-simple-linear` |
+| Round gauge | `widget-gauge-ng-radial` |
+| SVG drawing of its own | `widget-heel-gauge` |
+| Dial with corner readouts | `svg-windsteer` |
+| Devices | `widget-bms` |
+| Chart | `widget-data-chart` |

@@ -5,6 +5,7 @@ import { Component, input, signal } from '@angular/core';
 import { of } from 'rxjs';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { WidgetHost2Component } from './widget-host2.component';
+import { WidgetRuntimeDirective } from '../../directives/widget-runtime.directive';
 import { DialogService } from '../../services/dialog.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { WidgetService } from '../../services/widget.service';
@@ -397,5 +398,22 @@ describe('WidgetHost2Component', () => {
         });
 
         expect(testWidget.config).toEqual(configSnapshot);
+    });
+
+    it('sets the unit symbol colour from the widget colour, and follows a change', () => {
+        const runtime = fixture.debugElement.injector.get(WidgetRuntimeDirective);
+        const unitColor = () => (fixture.nativeElement.querySelector('.widget-container') as HTMLElement).style.getPropertyValue('--kip-unit-color');
+
+        runtime.setRuntimeConfig({ color: 'blue' });
+        fixture.detectChanges();
+        expect(unitColor()).toBe('var(--kip-blue-dim-color)');
+
+        runtime.setRuntimeConfig({ color: 'orange' });
+        fixture.detectChanges();
+        expect(unitColor()).toBe('var(--kip-orange-dim-color)');
+
+        runtime.setRuntimeConfig({});
+        fixture.detectChanges();
+        expect(unitColor()).toBe('');
     });
 });

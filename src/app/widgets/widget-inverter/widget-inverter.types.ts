@@ -94,8 +94,6 @@ export interface InverterView {
   dcColor: string;
   /** Power colour: the zone colour while an output reading is in a zone, dim when off. */
   valueColor: string;
-  /** Units, one tone below the value. */
-  unitColor: string;
   /** Status text: the inverter mode, else 'Off'. */
   stateText: string;
   stateColor: string;

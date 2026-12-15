@@ -1,6 +1,8 @@
 @use '../shared/corner-readout';
 
+// Unit symbols follow the dial's own colours, not a widget colour.
 :host {
+  --kip-unit-color: var(--kip-contrast-dim-color);
   display: block;
   position: relative;
   width: 100%;
@@ -106,11 +108,6 @@ svg {
   paint-order: stroke;
 }
 
-// Unit after the drift speed, smaller, in the same colour as the number.
-.drift-unit {
-  font-size: 0.5em;
-}
-
 // ---- Wind VMG (centre of the dial) -------------------------------------------
 
 .center-readout text {
@@ -132,11 +129,6 @@ svg {
   font-size: 96px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.center-unit {
-  font-size: 0.4em;
-  font-weight: 500;
 }
 
 .center-offset {
@@ -161,6 +153,8 @@ svg {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--kip-contrast-color);
+  // Exception to the dim symbols: the heading's degree sign is white, like its digits.
+  --kip-unit-color: var(--kip-contrast-color);
 }
 
 // Digits centred on the tile; the degree sign and T hang after them.
@@ -177,15 +171,22 @@ svg {
   white-space: nowrap;
 }
 
-.heading-ref {
+// The T (true) after a bearing's degree sign: sized like a unit symbol, in dim white
+// (TRUE_REF_SIZE_EM in the component).
+.true-ref {
   margin-left: 0.05em;
   font-size: 0.4em;
   font-weight: 500;
+  color: var(--kip-contrast-dim-color);
+}
+
+// Larger in the small bearing line, where 0.4em is too small to read (SUB_REF_SIZE_EM).
+.c-sub .true-ref {
+  font-size: 0.7em;
 }
 
 // Corner layout in _corner-readout.scss; labels and units in the shared grey.
 .c-label,
-.c-unit,
 .c-sub {
   color: var(--kip-contrast-dim-color);
 }
@@ -200,14 +201,14 @@ svg {
   font-weight: 500;
 }
 
-// Labels and units stay in the shared grey; values are white except the tack value (and speed, by polar ratio).
+// Labels and units are in the shared grey; values are white except the tack value (and speed, by polar ratio).
 .tack .c-value {
   color: var(--kip-yellow-color);
 }
 
-// Units and symbols are one tone lower than their value: the tack degree sign in dim yellow.
-.tack .c-deg {
-  color: var(--kip-yellow-dim-color);
+// The tack degree sign in dim yellow, like its value.
+.tack {
+  --kip-unit-color: var(--kip-yellow-dim-color);
 }
 
 // Drift arrow outline: drawn under the fill (paint-order), so about 3 units show around the whole arrow.

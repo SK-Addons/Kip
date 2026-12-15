@@ -28,8 +28,8 @@
 
   <!-- Text and size set by SvgValueLayout -->
   <text #valueEl class="value" [attr.x]="cx" [attr.y]="valueY()" [attr.fill]="valueColor()"></text>
-  <!-- x set after the digits are measured -->
-  <text #unitEl class="value-unit" [attr.fill]="unitColor()" [attr.x]="cx" [attr.y]="valueY()">{{ unit() }}</text>
+  <!-- Style, size and place set by SvgValueLayout -->
+  <text #unitEl class="value-unit" [attr.x]="cx" [attr.y]="valueY()">{{ unit() }}</text>
 
   <!-- Drawn last so the needle stays on top of everything. Position set by the tween. -->
   @if (showNeedle()) {

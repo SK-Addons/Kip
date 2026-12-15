@@ -14,7 +14,7 @@ import { WidgetTitleComponent } from '../../core/components/widget-title/widget-
 import type { ITheme } from '../../core/services/app-service';
 import { controlColors } from '../shared/control-colors';
 import { chargeStageStep } from '../shared/charge-stage';
-import { autoScale, clamp01, formatNumber, formatPower, formatTemperature, positiveOrNull, ratingOf, titleCase, unitColor } from '../shared/electrical-format';
+import { autoScale, clamp01, formatNumber, formatPower, formatTemperature, positiveOrNull, ratingOf, titleCase } from '../shared/electrical-format';
 import { ElectricalMeta, ValueAliases } from '../shared/electrical-meta';
 import type { InverterPvView, InverterShoreView, InverterSnapshot, InverterView } from './widget-inverter.types';
 
@@ -460,7 +460,6 @@ export class WidgetInverterComponent implements OnDestroy {
       temperatureColor: zone(s.temperatureState, offColor),
       dcColor: zone(mostSevereState([s.dcVoltageState, s.dcCurrentState]), 'var(--kip-contrast-color)'),
       valueColor,
-      unitColor: unitColor(valueColor, colors, theme),
       stateText: modeLabel || (off ? 'Off' : ''),
       stateColor: modeLabel ? this.modeColor(mode, theme, color) : offColor,
     };

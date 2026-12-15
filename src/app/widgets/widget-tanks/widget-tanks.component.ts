@@ -6,7 +6,7 @@ import { DataService, IPathUpdateWithPath } from '../../core/services/data.servi
 import { UnitsService } from '../../core/services/units.service';
 import { IWidgetSvcConfig, TankLayout } from '../../core/interfaces/widgets-interface';
 import { TState } from '../../core/interfaces/signalk-interfaces';
-import { dimColor, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 import { IControlColors, controlColors } from '../shared/control-colors';
 import { clamp01, formatNumber } from '../shared/electrical-format';
@@ -270,7 +270,6 @@ export class WidgetTanksComponent implements OnDestroy {
       volumeText: this.volumeText(t, level, volume),
       shapeColor,
       valueColor,
-      unitColor: dimColor(valueColor, theme),
     };
   }
 

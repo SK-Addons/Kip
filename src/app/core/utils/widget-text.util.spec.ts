@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { balancedLines, fitBestTextLayout, fitTextLines, fitSvgText, FIT_LINE_HEIGHT, measureTextLines, textWidthEm, widgetCardPadding, wrapCandidates } from './widget-text.util';
+import { balancedLines, DEGREE_SCALE, fitBestTextLayout, fitTextLines, fitSvgText, FIT_LINE_HEIGHT, measureTextLines, SvgValueLayout, textWidthEm, UNIT_GAP, UNIT_SCALE, unitWidthEm, widgetCardPadding, wrapCandidates } from './widget-text.util';
 
 /** Text element whose measured width is 0.5 × font size per character. */
 function textElement(): SVGTextElement {
@@ -33,6 +34,67 @@ describe('fitSvgText', () => {
   });
 });
 
+describe('unit symbol sizes', () => {
+  it('are the same in styles.scss', () => {
+    const scss = readFileSync('src/styles.scss', 'utf8');
+    const cssNumber = (name: string) => Number(new RegExp(`${name}:\\s*([\\d.]+);`).exec(scss)?.[1]);
+    expect(cssNumber('--kip-unit-scale')).toBe(UNIT_SCALE);
+    expect(cssNumber('--kip-unit-gap')).toBe(UNIT_GAP);
+    expect(cssNumber('--kip-degree-scale')).toBe(DEGREE_SCALE);
+  });
+});
+
+describe('unitWidthEm', () => {
+  it('counts the gap for letters, none for the degree sign, nothing without a unit', () => {
+    expect(unitWidthEm('')).toBe(0);
+    expect(unitWidthEm('kn')).toBeCloseTo(UNIT_GAP + textWidthEm('kn') * UNIT_SCALE);
+    expect(unitWidthEm('°')).toBeCloseTo(textWidthEm('°', 'bold') * DEGREE_SCALE);
+  });
+});
+
+describe('SvgValueLayout', () => {
+  const place = (text: string, unit: string, opts: { maxWidth: number; minSize?: number }) => {
+    const value = textElement();
+    const unitEl = textElement();
+    unitEl.textContent = unit;
+    new SvgValueLayout({ centerX: 100, maxWidth: opts.maxWidth, minSize: opts.minSize ?? 10 }).place(value, unitEl, text, unit, 50);
+    return { value, unitEl, valueSize: parseFloat(value.style.fontSize), unitSize: parseFloat(unitEl.style.fontSize) };
+  };
+
+  it('puts letters after the value, small and on the baseline', () => {
+    const { unitEl, valueSize, unitSize } = place('12.3', 'kn', { maxWidth: 500 }); // value 100 wide
+    expect(valueSize).toBe(50);
+    expect(unitSize).toBeCloseTo(50 * UNIT_SCALE);
+    expect(Number(unitEl.getAttribute('x'))).toBeCloseTo(150 + 50 * UNIT_GAP);
+    expect(Number(unitEl.getAttribute('dy'))).toBe(0);
+    expect(unitEl.classList.contains('kip-unit')).toBe(true);
+  });
+
+  it('raises the degree sign, right after the value', () => {
+    const { unitEl, unitSize } = place('245', '°', { maxWidth: 500 }); // value 75 wide
+    expect(unitSize).toBeCloseTo(50 * DEGREE_SCALE);
+    expect(Number(unitEl.getAttribute('x'))).toBeCloseTo(137.5);
+    expect(Number(unitEl.getAttribute('dy'))).toBeLessThan(0);
+    expect(unitEl.classList.contains('kip-degree')).toBe(true);
+    expect(unitEl.classList.contains('kip-unit')).toBe(false);
+  });
+
+  it('shrinks the value and its unit together so both fit', () => {
+    const { value, unitEl, valueSize, unitSize } = place('12345', 'rpm', { maxWidth: 100 });
+    expect(valueSize).toBeLessThan(50);
+    expect(unitSize).toBeCloseTo(valueSize * UNIT_SCALE);
+    expect(value.textContent).toBe('12345');
+    expect(value.getComputedTextLength() + UNIT_GAP * valueSize + unitEl.getComputedTextLength()).toBeLessThanOrEqual(100);
+  });
+
+  it('cuts the value when it is still too wide at the smallest size', () => {
+    const { value, unitEl, valueSize, unitSize } = place('1234567890', 'rpm', { maxWidth: 100, minSize: 30 });
+    expect(valueSize).toBe(30);
+    expect(unitSize).toBeCloseTo(30 * UNIT_SCALE);
+    expect(value.textContent?.endsWith('…')).toBe(true);
+    expect(value.getComputedTextLength() + UNIT_GAP * valueSize + unitEl.getComputedTextLength()).toBeLessThanOrEqual(100);
+  });
+});
 
 describe('textWidthEm', () => {
   it('is empty for no text and grows with the text', () => {
@@ -67,6 +129,22 @@ describe('fitTextLines', () => {
 
   it('has no size before the box is measured', () => {
     expect(fitTextLines(measureTextLines(['12']), 0, 0).size).toBe(0);
+  });
+});
+
+describe('measureTextLines', () => {
+  it('takes less width with smaller degree signs', () => {
+    const full = measureTextLines(["45° 12.34' N"]);
+    const small = measureTextLines(["45° 12.34' N"], 'bold', { degreeScale: DEGREE_SCALE });
+    expect(full.width - small.width).toBeCloseTo((1 - DEGREE_SCALE) * textWidthEm('°', 'bold'));
+  });
+});
+
+describe('measureTextLines with a unit', () => {
+  it('counts the unit on the last line only', () => {
+    expect(measureTextLines(['12.3'], 'bold', { unit: 'kn' }).width).toBeCloseTo(textWidthEm('12.3', 'bold') + unitWidthEm('kn'));
+    // The first line is the wider one: the unit after the second doesn't count.
+    expect(measureTextLines(['1234567890', '1'], 'bold', { unit: 'm' }).width).toBeCloseTo(measureTextLines(['1234567890', '1']).width);
   });
 });
 

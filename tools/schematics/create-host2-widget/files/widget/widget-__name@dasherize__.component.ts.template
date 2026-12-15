@@ -6,6 +6,7 @@ import { IPathUpdate } from '../../core/services/data.service';
 import { ITheme } from '../../core/services/app-service';
 import { getColors<% if (zonesSupport) { %>, resolveZoneAwareColor<% } %> } from '../../core/utils/themeColors.utils';<% if (zonesSupport) { %>
 import { States, TState } from '../../core/interfaces/signalk-interfaces';<% } %><% if (isNumber) { %>
+import { UnitsService } from '../../core/services/units.service';
 import { formatFixed } from '../../core/utils/number-format.util';<% } %>
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/widget-fit-text.component';
@@ -45,7 +46,8 @@ export class <%= className %> {
   };
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetStreamsDirective);<% if (isNumber) { %>
+  private readonly units = inject(UnitsService);<% } %>
   private readonly config = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? <%= className %>.DEFAULT_CONFIG);
   private readonly pathConfig = computed<IWidgetPath | undefined>(() => {
     const paths = this.config().paths as Record<string, IWidgetPath> | undefined;
@@ -69,7 +71,8 @@ export class <%= className %> {
     if (value === null) return '--';<% if (isNumber) { %>
     return formatFixed(value, 1, this.config().numDecimal ?? 1);<% } else { %>
     return String(value);<% } %>
-  });
+  });<% if (isNumber) { %>
+  protected readonly unit = computed(() => this.units.getSymbol(this.pathConfig()?.convertUnitTo));<% } %>
 
   constructor() {
     effect(() => {

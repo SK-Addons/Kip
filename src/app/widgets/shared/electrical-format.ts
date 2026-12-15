@@ -1,7 +1,4 @@
-import type { ITheme } from '../../core/services/app-service';
 import type { UnitsService } from '../../core/services/units.service';
-import { dimColor } from '../../core/utils/themeColors.utils';
-import type { IControlColors } from './control-colors';
 
 /** A zone band on a bar or arc, in percent of its length. */
 export interface ElectricalBand {
@@ -17,14 +14,6 @@ export interface ElectricalBand {
 export function formatTemperature(units: UnitsService, value: number | null | undefined, decimals: number): string {
   if (value == null || !Number.isFinite(value)) return '';
   return `${value.toFixed(decimals)} ${units.getSymbol(units.getDefaults().Temperature)}`;
-}
-
-/**
- * Colour of a reading's unit, one tone below the reading: the widget palette's dim shade while
- * the reading is in the widget colour, else the dim shade of its zone colour.
- */
-export function unitColor(color: string, widget: IControlColors, theme: ITheme | null): string {
-  return color === widget.color ? widget.dim : dimColor(color, theme);
 }
 
 /** One number formatter per number of decimals, in the user's locale. */

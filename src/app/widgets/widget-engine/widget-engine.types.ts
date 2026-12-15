@@ -69,8 +69,6 @@ export interface EngineReadingView {
   unit: string;
   /** Value, bar and needle colour: the zone colour in a zone, else the widget colour. */
   valueColor: string;
-  /** Unit colour: one tone lower than the value. */
-  unitColor: string;
   /** Alerting state (zone or matching alarm), when any. */
   state?: TState;
   /** Value in display units. */
@@ -102,7 +100,6 @@ export interface EngineView {
   rpmFraction: number;
   /** Revs value, bar and needle colour: the zone colour in a zone, else the widget colour. */
   rpmColor: string;
-  rpmUnitColor: string;
   /** Tachometer ticks and zones (classic and dial layouts; empty on the others). */
   rpmDial: EngineRpmDial;
   /** Zone bands on the revs bar, in percent of its length (columns and compact layouts; empty on the others). */

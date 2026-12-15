@@ -1,5 +1,5 @@
 <span class="value" [style.color]="color()" [style.font-size.px]="layout().size" [style.font-weight]="fontWeight" [style.line-height]="lineHeight" [style.max-width.px]="maxWidth()" [style.translate]="'0 ' + layout().shiftY + 'px'">
   @for (line of layout().lines; track $index) {
-    <span class="line" [style.translate.px]="line.shift">{{ line.text }}</span>
+    <span class="line" [style.translate.px]="line.shift">@if (degreeSymbols()) {@for (part of degreeParts(line.text); track $index) {@if (!$first) {<span class="kip-degree">°</span>}{{ part }}}} @else {{{ line.text }}}@if ($last && unit()) {<span [class.kip-degree]="unit() === '°'" [class.kip-unit]="unit() !== '°'">{{ unit() }}</span>}</span>
   }
 </span>

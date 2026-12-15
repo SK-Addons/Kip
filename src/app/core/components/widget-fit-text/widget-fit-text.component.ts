@@ -2,7 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { KipResizeObserverDirective } from '../../directives/kip-resize-observer.directive';
-import { FIT_FONT_WEIGHT, FIT_LINE_HEIGHT, fitBestTextLayout, fontsVersion, measureTextLines, textWidthEm } from '../../utils/widget-text.util';
+import { DEGREE_SCALE, FIT_FONT_WEIGHT, FIT_LINE_HEIGHT, fitBestTextLayout, fontsVersion, measureTextLines, textWidthEm, unitWidthEm } from '../../utils/widget-text.util';
 
 /**
  * A reading shown as large as its box allows, on one or more centred lines: the shared text
@@ -12,6 +12,7 @@ import { FIT_FONT_WEIGHT, FIT_LINE_HEIGHT, fitBestTextLayout, fontsVersion, meas
  *
  * @example
  * <widget-fit-text [candidates]="[[text], [date, time]]" [color]="valueColor()" />
+ * <widget-fit-text [candidates]="[['12.3']]" unit="kn" [color]="valueColor()" />
  */
 @Component({
   selector: 'widget-fit-text',
@@ -31,6 +32,11 @@ export class WidgetFitTextComponent {
    */
   public readonly ellipsis = input(false);
 
+  /** Unit symbol after the reading, in the shared symbol style (.kip-unit, .kip-degree); empty for none. */
+  public readonly unit = input('');
+  /** Draw the degree signs in the text as unit symbols (.kip-degree): smaller, raised and dimmed. */
+  public readonly degreeSymbols = input(false);
+
   protected readonly lineHeight = FIT_LINE_HEIGHT;
   protected readonly fontWeight = FIT_FONT_WEIGHT;
   private readonly boxSize = toSignal(inject(KipResizeObserverDirective, { self: true }).kipResize.pipe(
@@ -42,13 +48,19 @@ export class WidgetFitTextComponent {
   /** Text measures (em): only when the text or the fonts change, not on each resize. */
   private readonly measures = computed(() => {
     fontsVersion();
-    return this.candidates().map(lines => measureTextLines(lines, FIT_FONT_WEIGHT));
+    const symbols = { degreeScale: this.degreeSymbols() ? DEGREE_SCALE : 1, unit: this.unit() };
+    return this.candidates().map(lines => measureTextLines(lines, FIT_FONT_WEIGHT, symbols));
   });
 
   protected readonly layout = computed(() => {
     const { width, height } = this.boxSize();
     return fitBestTextLayout(this.measures(), width, height);
   });
+
+  /** A line's text between its degree signs. */
+  protected degreeParts(text: string): string[] {
+    return text.split('°');
+  }
 
   /**
    * Widest text box (px) before the ellipsis cuts a line, when on: the box width, or a fitted
@@ -59,6 +71,6 @@ export class WidgetFitTextComponent {
   protected readonly maxWidth = computed(() => {
     if (!this.ellipsis()) return null;
     const { lines, size } = this.layout();
-    return Math.max(this.boxSize().width, ...lines.map(line => textWidthEm(line.text, FIT_FONT_WEIGHT) * size)) + 1;
+    return Math.max(this.boxSize().width, ...lines.map(line => (textWidthEm(line.text, FIT_FONT_WEIGHT) + unitWidthEm(this.unit())) * size)) + 1;
   });
 }

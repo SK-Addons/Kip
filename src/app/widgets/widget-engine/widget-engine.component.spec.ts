@@ -146,15 +146,13 @@ describe('WidgetEngineComponent', () => {
     expect(views()[0].readings.map(r => r.kind)).toEqual(['temp']);
   });
 
-  it('colours a reading in a zone with the zone colour, and its unit one tone lower', async () => {
+  it('colours a reading in a zone with the zone colour', async () => {
     await create(portFull);
     const [v] = views();
     const temp = v.readings.find(r => r.kind === 'temp')!;
     expect(temp.state).toBe(States.Warn);
     expect(temp.valueColor).toBe(theme.zoneWarn);
-    expect(temp.unitColor).toBe(`color-mix(in srgb, ${theme.zoneWarn} 71%, transparent)`);
-    const oil = v.readings.find(r => r.kind === 'oil')!;
-    expect(oil.unitColor).toBe(theme.blueDim);
+    expect(v.readings.find(r => r.kind === 'oil')!.valueColor).toBe(theme.blue);
     expect(v.lamps).toEqual([]);
   });
 

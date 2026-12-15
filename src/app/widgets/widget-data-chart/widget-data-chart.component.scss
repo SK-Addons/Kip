@@ -42,7 +42,6 @@
   margin-left: auto;
   display: flex;
   align-items: baseline;
-  gap: 0.12em;
   white-space: nowrap;
   line-height: 1;
   font-size: min(22cqh, calc(60cqw / var(--reading-em)), 56px);
@@ -51,18 +50,6 @@
 .value {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-.unit {
-  font-size: 0.36em;
-  font-weight: 500;
-  // Colour set in the template: the widget colour's dim tone, like the label.
-
-  // A degree sign belongs to the number: larger, raised, in the value's colour.
-  &.degree {
-    font-size: 0.6em;
-    align-self: flex-start;
-  }
 }
 
 // Chart.js sizes the canvas to this box (responsive, no fixed aspect ratio).

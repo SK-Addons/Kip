@@ -14,7 +14,7 @@ import type { ITheme } from '../../core/services/app-service';
 import type { ChargerSnapshot } from './widget-charger.types';
 import { CHARGE_STAGES, chargeStageLabel, chargeStageStep } from '../shared/charge-stage';
 import { controlColors } from '../shared/control-colors';
-import { formatTemperature, unitColor } from '../shared/electrical-format';
+import { formatTemperature } from '../shared/electrical-format';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -132,7 +132,6 @@ export class WidgetChargerComponent implements OnDestroy {
         stageIndex,
         stageColor: fault ? resolveZoneAwareColor(States.Alarm, widgetColor, theme, false) : stageIndex >= 0 ? widgetColor : 'var(--kip-contrast-dim-color)',
         voltageColor,
-        voltageUnitColor: unitColor(voltageColor, colors, theme),
         currentColor,
         extraColor: resolveZoneAwareColor(mostSevereState([c.powerState, c.temperatureState]), 'var(--kip-contrast-dim-color)', theme, ignoreZones),
         voltageText: voltage == null ? '--' : voltage.toFixed(1),
@@ -609,9 +608,8 @@ interface ModernChargerItem {
   /** Step on the strip (see chargeStageStep): 0-2, 3 for stages after float, -1 for off / inverting / ... */
   stageIndex: number;
   stageColor: string;
-  /** Zone-aware colours of the readings (and the dim tone for the voltage unit). */
+  /** Zone-aware colours of the readings. */
   voltageColor: string;
-  voltageUnitColor: string;
   currentColor: string;
   extraColor: string;
   voltageText: string;

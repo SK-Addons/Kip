@@ -12,7 +12,7 @@
                 <circle class="ring-value" cx="50" cy="50" r="42" [attr.stroke-dasharray]="item.ringDash" />
               </svg>
               <div class="ring-text">
-                <span class="big" [style.color]="item.socColor">{{ item.socValue }}<span class="unit" [style.color]="item.socUnitColor">%</span></span>
+                <span class="big" [style.color]="item.socColor">{{ item.socValue }}<span class="kip-unit">%</span></span>
                 @if (item.stateText) {
                   <span class="chip" [style.--chip-color]="item.stateColor">{{ item.stateText }}</span>
                 }
@@ -23,8 +23,8 @@
             }
             @if (item.voltsText || item.ampsText) {
               <div class="va center">
-                @if (item.voltsText) {<span [style.color]="item.voltsColor">{{ item.voltsText }}<span class="unit" [style.color]="item.voltsUnitColor">V</span></span>}
-                @if (item.ampsText) {<span [style.color]="item.ampsColor">{{ item.ampsText }}<span class="unit" [style.color]="item.ampsUnitColor">A</span></span>}
+                @if (item.voltsText) {<span [style.color]="item.voltsColor">{{ item.voltsText }}<span class="kip-unit">V</span></span>}
+                @if (item.ampsText) {<span [style.color]="item.ampsColor">{{ item.ampsText }}<span class="kip-unit">A</span></span>}
               </div>
             }
             @if (item.details) {
@@ -54,15 +54,15 @@
                 <span class="muted">{{ item.timeText || 'State of charge' }}</span>
                 @if (item.voltsText || item.ampsText) {
                   <span class="va">
-                    @if (item.voltsText) {<span [style.color]="item.voltsColor">{{ item.voltsText }}<span class="unit" [style.color]="item.voltsUnitColor">V</span></span>}
-                    @if (item.ampsText) {<span [style.color]="item.ampsColor">{{ item.ampsText }}<span class="unit" [style.color]="item.ampsUnitColor">A</span></span>}
+                    @if (item.voltsText) {<span [style.color]="item.voltsColor">{{ item.voltsText }}<span class="kip-unit">V</span></span>}
+                    @if (item.ampsText) {<span [style.color]="item.ampsColor">{{ item.ampsText }}<span class="kip-unit">A</span></span>}
                   </span>
                 }
                 @if (item.details) {
                   <span class="details" [style.color]="item.detailsColor">{{ item.details }}</span>
                 }
               </div>
-              <span class="big" [style.color]="item.socColor">{{ item.socValue }}<span class="unit" [style.color]="item.socUnitColor">%</span></span>
+              <span class="big" [style.color]="item.socColor">{{ item.socValue }}<span class="kip-unit">%</span></span>
             </div>
             <div class="seg" [style.--seg-color]="item.socColor" aria-hidden="true">
               @for (i of segmentSteps; track i) {

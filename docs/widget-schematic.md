@@ -4,6 +4,7 @@ The `create-host2-widget` schematic scaffolds a Host2 widget that shows one Sign
 
 See also:
 - Rules: `.claude/rules/widgets.md`
+- Styles, theme and shared building blocks: `docs/widget-styling.md`
 - Guides: `.claude/skills/kip-widget-creation/SKILL.md`, `.claude/skills/kip-host2-widget/SKILL.md`
 
 ### Command
@@ -56,7 +57,7 @@ src/app/widgets/widget-<name>/widget-<name>.component.scss
 src/app/widgets/widget-<name>/widget-<name>.component.spec.ts (unless --no-add-spec)
 ```
 
-The component follows `.claude/rules/widgets.md`: a complete `DEFAULT_CONFIG` with one path key, `signalKPath`; the stream observed from a config effect inside `untracked()`; the KIP widget title and `widget-fit-text` for the reading, placed with the `widgets/shared/title-area` partial; colours from the theme through `getColors` (and `resolveZoneAwareColor` with zones). Number readings use `formatFixed` and a `numDecimal` option.
+The component follows `.claude/rules/widgets.md`: a complete `DEFAULT_CONFIG` with one path key, `signalKPath`; the stream observed from a config effect inside `untracked()`; the KIP widget title and `widget-fit-text` for the reading, placed with the `widgets/shared/title-area` partial; colours from the theme through `getColors` (and `resolveZoneAwareColor` with zones). Number readings use `formatFixed`, a `numDecimal` option, and show the path's unit after the value.
 
 The spec renders the widget with fake runtime and stream directives and checks the placeholder, that no stream is observed without a path, the displayed value and, with zones, the zone colour and `ignoreZones`.
 

@@ -11,7 +11,7 @@ import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dat
 
 import { Chart, ChartConfiguration, ChartData, ChartArea, Scale } from 'chart.js';
 import 'chartjs-adapter-date-fns';
-import { dimColor, getColors } from '../../core/utils/themeColors.utils';
+import { getColors } from '../../core/utils/themeColors.utils';
 import { textWidthEm } from '../../core/utils/widget-text.util';
 import { normalizeAngle } from '../../core/utils/widget-tween.util';
 
@@ -167,8 +167,6 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   });
   protected readonly labelColor = computed(() => this.palette().dim);
   protected readonly valueColor = computed(() => this.palette().color);
-  /** Unit and degree sign: one tone lower than the value. */
-  protected readonly unitColor = computed(() => dimColor(this.valueColor(), this.theme()));
 
   // Paint background under grid lines (chartArea only) so it appears beneath grids
   private gridBackgroundPlugin = {

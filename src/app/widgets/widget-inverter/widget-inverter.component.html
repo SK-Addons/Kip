@@ -12,7 +12,7 @@
           @if (layout() === 'rows') {
             <!-- Rows: AC power with the battery side beside it -->
             <div class="erow-main">
-              <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="unit" [style.color]="v.unitColor">{{ v.powerUnit }}</span></span>
+              <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="kip-unit">{{ v.powerUnit }}</span></span>
               <span class="side"><span class="side-strong" [style.color]="v.dcColor">{{ v.dcMain }}</span>
                 @if (v.dcParts.length) { <span class="muted">{{ v.dcParts.join(' · ') }}</span> }
               </span>
@@ -25,7 +25,7 @@
               </div>
               <span class="flow-arrow" [class.idle]="v.off && !v.charging" [class.reverse]="v.charging"></span>
               <div class="node node-power">
-                <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="unit" [style.color]="v.unitColor">{{ v.powerUnit }}</span></span>
+                <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="kip-unit">{{ v.powerUnit }}</span></span>
                 @if (v.feedingIn) { <span class="muted">Feeding in</span> }
               </div>
               <span class="flow-arrow" [class.idle]="v.off && !v.feedingIn" [class.reverse]="v.feedingIn"></span>

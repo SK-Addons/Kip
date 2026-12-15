@@ -1,2 +1,2 @@
 <widget-title [text]="displayName()" [color]="labelColor()" />
-<widget-fit-text [candidates]="[[valueText()]]" [color]="valueColor()"<% if (!isNumber) { %> [ellipsis]="true"<% } %> />
+<widget-fit-text [candidates]="[[valueText()]]" [color]="valueColor()"<% if (isNumber) { %> [unit]="unit()"<% } %><% if (!isNumber) { %> [ellipsis]="true"<% } %> />

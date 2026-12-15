@@ -11,12 +11,11 @@ import {
 import {WidgetRuntimeDirective} from '../../core/directives/widget-runtime.directive';
 import {WidgetStreamsDirective} from '../../core/directives/widget-streams.directive';
 import type {IWidgetPath, IWidgetSvcConfig} from '../../core/interfaces/widgets-interface';
-import {dimColor} from '../../core/utils/themeColors.utils';
 import {DashboardService} from '../../core/services/dashboard.service';
 import {SignalkRequestsService} from '../../core/services/signalk-requests.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {ITheme} from '../../core/services/app-service';
-import { readingWidthEm, textWidthEm } from '../../core/utils/widget-text.util';
+import { readingWidthEm, textWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../shared/control-colors';
 import { formatClock, playBeep } from '../shared/racing';
 import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
@@ -172,8 +171,6 @@ export class WidgetRacerLineComponent {
     if (dts < 20) return theme.zoneAlert;
     return color;
   });
-  /** Unit: one tone lower than the value. */
-  protected readonly dtsUnitColor = computed(() => dimColor(this.dtsColor(), this.theme()));
 
   protected readonly displayName = computed(() => this.cfg().displayName || 'DTS');
   protected readonly dtsText = computed(() => {
@@ -181,8 +178,8 @@ export class WidgetRacerLineComponent {
     return value === null ? '--' : value.toFixed(this.cfg().numDecimal ?? 0);
   });
   protected readonly dtsUnit = computed(() => this.units.getSymbol(this.paths()['dtsPath']?.convertUnitTo || 'm'));
-  /** Distance and unit width in em (digits measured as 8; the unit at 0.32 em after a 0.08 em gap), for the fit-to-width size. */
-  protected readonly readingEm = computed(() => readingWidthEm(this.dtsText(), 'bold') + 0.08 + textWidthEm(this.dtsUnit()) * 0.32);
+  /** Distance and unit width in em (digits measured as 8), for the fit-to-width size. */
+  protected readonly readingEm = computed(() => readingWidthEm(this.dtsText(), 'bold') + unitWidthEm(this.dtsUnit()));
   protected readonly ttlText = computed(() => formatClock(this.ttl() ?? 0));
   protected readonly ttbText = computed(() => formatClock(this.ttb() ?? 0));
   /** Widest time line (caption at 0.6 em, a 0.4 em gap, the time; digits as 8) in em, for the fit-to-width size. */
