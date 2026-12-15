@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { SettingsService } from './settings.service';
 import { StorageService } from './storage.service';
@@ -85,6 +85,74 @@ describe('SettingsService', () => {
 
       expect(storageMock.setConfig).not.toHaveBeenCalled();
       expect(service.reloadApp).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('startup with a configuration to upgrade', () => {
+    const connection = {
+      configVersion: 12, kipUUID: 'kip-1', signalKUrl: 'http://boat.local:3000', proxyEnabled: false, signalKSubscribeAll: false,
+      useDeviceToken: false, loginName: 'skipper', loginPassword: 'secret', sharedConfigName: 'default'
+    };
+    const dashboards = [{ id: 'd-0', name: 'Main', configuration: [] }];
+    let patchConfig: ReturnType<typeof vi.fn>;
+
+    const start = (configVersion: number, useSharedConfig: boolean): SettingsService => {
+      const app = { configVersion, notificationConfig: {}, unitDefaults: {}, dataSets: [] };
+      localStorage.setItem('connectionConfig', JSON.stringify({ ...connection, useSharedConfig }));
+      localStorage.setItem('appConfig', JSON.stringify(app));
+      localStorage.setItem('dashboardsConfig', JSON.stringify(dashboards));
+      localStorage.setItem('themeConfig', JSON.stringify({ themeName: '' }));
+      patchConfig = vi.fn();
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: StorageService, useValue: {
+              activeConfigFileVersion: 0,
+              storageServiceReady$: new BehaviorSubject<boolean>(true),
+              isRemoteContextBootstrapped: () => true,
+              initConfig: { app, dashboards, theme: { themeName: '' } },
+              patchConfig
+            }
+          },
+          { provide: MatSnackBar, useValue: { open: vi.fn() } }
+        ]
+      });
+      return TestBed.inject(SettingsService);
+    };
+
+    afterEach(() => localStorage.clear());
+
+    it.each([12, 13])('keeps the server URL and login with a version %i configuration', version => {
+      const service = start(version, true);
+
+      expect(service.configUpgrade()).toBe(version === 12);
+      expect(service.getConnectionConfig()).toMatchObject({ configVersion: 12, signalKUrl: 'http://boat.local:3000', loginName: 'skipper' });
+    });
+
+    it('does not save the old shared configuration over the upgraded one', () => {
+      const service = start(12, true);
+
+      service.saveDashboards([]);
+      service.setInstanceName('Helm');
+
+      expect(patchConfig).not.toHaveBeenCalled();
+    });
+
+    it('does not save the old local configuration over the upgraded one', () => {
+      const service = start(12, false);
+
+      service.saveDashboards([]);
+
+      expect(JSON.parse(localStorage.getItem('dashboardsConfig')!)).toEqual(dashboards);
+    });
+
+    it('saves as usual with a current configuration', () => {
+      const service = start(13, true);
+      patchConfig.mockClear();
+
+      service.saveDashboards([]);
+
+      expect(patchConfig).toHaveBeenCalledWith('Dashboards', []);
     });
   });
 });

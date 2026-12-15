@@ -212,7 +212,7 @@ export class DashboardService {
    * - Deep clones the source dashboard (including its widget configuration).
    * - Generates a new UUID for the duplicated dashboard itself.
    * - Generates a new UUID for every widget, widgets nested in groups included, AND updates each
-   *   widget's input.widgetProperties.uuid to keep internal references consistent. Datasets and
+   *   widget's props.widgetProperties.uuid to keep internal references consistent. Datasets and
    *   history series derive from widget UUIDs, so the copy gets its own and shares none.
    * - Name and icon are replaced with the provided values (icon defaults to 'dashboard-dashboard' if empty).
    * - collapseSplitShell flag explicitly set from the provided parameter (falls back to false if undefined),
@@ -221,7 +221,7 @@ export class DashboardService {
    * Safety / Validation:
    * - Returns -1 and logs an error if itemIndex is out of bounds.
    * - If the original configuration is not an array, logs an error and replaces with [] in the duplicate.
-   * - Logs an error if any widget lacks the expected input.widgetProperties structure.
+   * - Logs an error if any widget lacks the expected props.widgetProperties structure.
    *
    * Freeboard Shell Flag Semantics (collapseSplitShell):
    * - true  => When global Freeboard Shell Mode is enabled, the Freeboard panel is forced collapsed & locked
@@ -266,9 +266,9 @@ export class DashboardService {
 
   private assignNewWidgetUuids(widgets: NgGridStackWidget[]): void {
     widgets.forEach(widget => {
-      if (widget && widget.input?.widgetProperties) {
+      if (widget && widget.props?.widgetProperties) {
         widget.id = UUID.create();
-        widget.input.widgetProperties.uuid = widget.id;
+        widget.props.widgetProperties.uuid = widget.id;
       } else {
         console.error("Dashboard Service] Widget configuration is missing required properties:", widget);
       }
@@ -425,15 +425,15 @@ export class DashboardService {
    * @param node The Gridstack widget node to copy.
    */
   public setWidgetClipboardFromNode(node: NgGridStackWidget): void {
-    const widgetProps = node?.input?.widgetProperties;
+    const widgetProps = node?.props?.widgetProperties;
     const type = widgetProps?.type;
     if (!type) return;
 
     this.widgetClipboard.set({
       w: node.w,
       h: node.h,
-      selector: node.selector,
-      input: {
+      component: node.component,
+      props: {
         widgetProperties: {
           type,
           uuid: 'clipboard',

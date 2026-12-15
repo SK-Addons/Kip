@@ -22,8 +22,6 @@ interface DashboardComponentPrivateApi {
     _gridstack: () => {
         grid: {
             save: (saveContent: boolean, saveGridOpt: boolean) => unknown;
-            offAll: () => void;
-            destroy: () => void;
         };
     };
 }
@@ -36,18 +34,13 @@ describe('DashboardComponent', () => {
     let gridMock: {
         grid: {
             save: Mock;
-            offAll: Mock;
-            destroy: Mock;
             load: Mock;
             batchUpdate: Mock;
             addWidget: Mock;
             willItFit: Mock;
             isAreaEmpty: Mock;
             getGridItems: Mock;
-            getRow: Mock;
-            cellHeight: Mock;
             setStatic: Mock;
-            on: Mock;
             removeWidget: Mock;
             getCellFromPixel: Mock;
         };
@@ -112,18 +105,13 @@ describe('DashboardComponent', () => {
         gridMock = {
             grid: {
                 save: vi.fn().mockReturnValue([]),
-                offAll: vi.fn(),
-                destroy: vi.fn(),
                 load: vi.fn(),
                 batchUpdate: vi.fn(),
                 addWidget: vi.fn().mockReturnValue({ gridstackNode: { subGrid: null, subGridOpts: {} } }),
                 willItFit: vi.fn().mockReturnValue(true),
                 isAreaEmpty: vi.fn().mockReturnValue(true),
                 getGridItems: vi.fn().mockReturnValue([]),
-                getRow: vi.fn().mockReturnValue(24),
-                cellHeight: vi.fn(),
                 setStatic: vi.fn(),
-                on: vi.fn(),
                 removeWidget: vi.fn(),
                 getCellFromPixel: vi.fn().mockReturnValue({ x: 1, y: 1 })
             }
@@ -152,6 +140,19 @@ describe('DashboardComponent', () => {
         const loadedConfiguration = vi.mocked(gridMock.grid.load).mock.lastCall?.[0];
         expect(loadedConfiguration).toEqual(configuration);
         expect(loadedConfiguration).not.toBe(configuration);
+    });
+
+    it('should not load, nor retry, a dashboard that does not exist', () => {
+        const retry = vi.spyOn(globalThis, 'queueMicrotask');
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+        privateApi.loadDashboard(5);
+
+        expect(gridMock.grid.load).not.toHaveBeenCalled();
+        expect(retry).not.toHaveBeenCalled();
+        expect(error).toHaveBeenCalled();
+        retry.mockRestore();
+        error.mockRestore();
     });
 
     it('should navigate to next dashboard when static', () => {
@@ -194,7 +195,7 @@ describe('DashboardComponent', () => {
 
         const addedWidget = vi.mocked(gridMock.grid.addWidget).mock.lastCall?.[0];
         expect(addedWidget).toBeDefined();
-        expect(addedWidget!.input.widgetProperties.autoOpenOptionsOnCreate).toBe(true);
+        expect(addedWidget!.props.widgetProperties.autoOpenOptionsOnCreate).toBe(true);
     });
 
     it('should mark newly added group widget to auto-open options on create', () => {
@@ -213,7 +214,7 @@ describe('DashboardComponent', () => {
 
         const addedWidget = vi.mocked(gridMock.grid.addWidget).mock.lastCall?.[0];
         expect(addedWidget).toBeDefined();
-        expect(addedWidget!.input.widgetProperties.autoOpenOptionsOnCreate).toBe(true);
+        expect(addedWidget!.props.widgetProperties.autoOpenOptionsOnCreate).toBe(true);
     });
 
     it('should not mark duplicated widget for auto-open options', () => {
@@ -222,8 +223,8 @@ describe('DashboardComponent', () => {
             gridstackNode: {
                 w: 2,
                 h: 2,
-                selector: 'widget-host2',
-                input: {
+                component: 'widget-host2',
+                props: {
                     widgetProperties: {
                         type: 'widget-numeric',
                         config: sourceConfig
@@ -238,7 +239,9 @@ describe('DashboardComponent', () => {
 
         const duplicatedWidget = vi.mocked(gridMock.grid.addWidget).mock.lastCall?.[0];
         expect(duplicatedWidget).toBeDefined();
-        expect(duplicatedWidget!.input.widgetProperties.autoOpenOptionsOnCreate).toBeUndefined();
+        expect(duplicatedWidget!.component).toBe('widget-host2');
+        expect(duplicatedWidget!.props.widgetProperties.config).toEqual(sourceConfig);
+        expect(duplicatedWidget!.props.widgetProperties.autoOpenOptionsOnCreate).toBeUndefined();
     });
 
     it('should not mark pasted widget for auto-open options', () => {
@@ -246,8 +249,8 @@ describe('DashboardComponent', () => {
         mockDashboardService.widgetClipboard.set({
             w: 2,
             h: 3,
-            selector: 'widget-host2',
-            input: {
+            component: 'widget-host2',
+            props: {
                 widgetProperties: {
                     type: 'widget-numeric',
                     config: { displayName: 'Clipboard' }
@@ -261,7 +264,7 @@ describe('DashboardComponent', () => {
 
         const pastedWidget = vi.mocked(gridMock.grid.addWidget).mock.lastCall?.[0];
         expect(pastedWidget).toBeDefined();
-        expect(pastedWidget!.input.widgetProperties.autoOpenOptionsOnCreate).toBeUndefined();
+        expect(pastedWidget!.props.widgetProperties.autoOpenOptionsOnCreate).toBeUndefined();
     });
 
     it('should not add a widget when add-widget dialog is canceled', () => {
@@ -369,6 +372,16 @@ describe('DashboardComponent', () => {
         overlay.dispatchEvent(new CustomEvent('press', { detail: { x: 12, y: 24 }, bubbles: true }));
 
         expect(openAddWidgetDialogSpy).not.toHaveBeenCalled();
+    });
+
+    it('should end the drag on pointer release, as gridstack sends no dragstop for a drop in another grid', async () => {
+        const uiEvents = TestBed.inject(uiEventService);
+        (component as unknown as { onInteractionStart: () => void }).onInteractionStart();
+        expect(uiEvents.isDragging()).toBe(true);
+
+        document.dispatchEvent(new Event('mouseup'));
+
+        await vi.waitFor(() => expect(uiEvents.isDragging()).toBe(false));
     });
 
     it('should remove datasets of a deleted group and its children', () => {

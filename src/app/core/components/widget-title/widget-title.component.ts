@@ -10,6 +10,8 @@ import { CanvasService } from '../../services/canvas.service';
 export class WidgetTitleComponent implements AfterViewInit, OnChanges, OnDestroy {
   protected text = input.required<string>();
   protected color = input.required<string>();
+  /** Text height, as a fraction of this element's height. */
+  protected readonly textFraction = input(0.1);
   protected canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private canvas = inject(CanvasService);
   private canvasElement: HTMLCanvasElement | null = null;
@@ -49,7 +51,7 @@ export class WidgetTitleComponent implements AfterViewInit, OnChanges, OnDestroy
 
   protected drawTitle() {
     if (!this.isReady || !this.canvasCtx) return;
-    this.canvas.drawTitle(this.canvasCtx, this.text(), this.color(), 'normal', this.cssWidth, this.cssHeight);
+    this.canvas.drawTitle(this.canvasCtx, this.text(), this.color(), 'normal', this.cssWidth, this.cssHeight, this.textFraction());
   }
 
   ngOnDestroy(): void {

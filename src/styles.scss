@@ -314,6 +314,46 @@ body {
   height: 32px;
 }
 
+/* Touch editing: once a hold has made a widget ready, its outline shows it until the movement starts:
+   steady while the widget wiggles, ready to move; blinking when ready to resize. Gridstack sets the armed
+   classes; a group draws its outline as a border. */
+.grid-stack-item.ui-draggable-armed > .grid-stack-item-content > widget-host2 > .widget-container {
+  outline-color: var(--kip-contrast-color);
+}
+
+.grid-stack-item.grid-stack-sub-grid.ui-draggable-armed {
+  border-color: var(--kip-contrast-color);
+}
+
+.grid-stack-item:has(> .ui-resizable-armed) > .grid-stack-item-content > widget-host2 > .widget-container,
+.grid-stack-item.grid-stack-sub-grid:has(> .ui-resizable-armed) {
+  animation: kip-edit-ready-outline 0.3s ease-in-out infinite alternate;
+}
+
+/* Ready to resize: the widget's corner arrows blink with the outline. Gridstack draws them as an image of
+   a fixed grey, so the same arrow becomes a mask over a theme colour. */
+.grid-stack-item:has(> .ui-resizable-armed) > :is(.ui-resizable-ne, .ui-resizable-nw, .ui-resizable-se, .ui-resizable-sw) {
+  background-image: none;
+  mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 20 20"><path d="m10 3 2 2H8l2-2v14l-2-2h4l-2 2"/></svg>') center / contain no-repeat;
+  animation: kip-resize-ready-arrow 0.3s ease-in-out infinite alternate;
+}
+
+@keyframes kip-resize-ready-arrow {
+  from { background-color: var(--mat-sys-outline); }
+  to { background-color: var(--kip-contrast-color); }
+}
+
+@keyframes kip-edit-ready-outline {
+  from {
+    outline-color: var(--mat-sys-outline);
+    border-color: var(--mat-sys-outline);
+  }
+  to {
+    outline-color: var(--kip-contrast-color);
+    border-color: var(--kip-contrast-color);
+  }
+}
+
 /*************************************************************************
 *  Loading Spinner styles. Used during app bootstrap process (while
 *  executing app-initNetwork.service but before Angular has fully loaded)

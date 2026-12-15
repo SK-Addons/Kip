@@ -170,6 +170,20 @@ export class WidgetService {
       componentClassName: 'WidgetNumericComponent'
     },
     {
+      // Created by the dashboard grid itself, not through Host2, so it has no lazy loader.
+      name: 'Group',
+      description: 'A titled frame that keeps related widgets together, such as everything about the house batteries. Add it, then drag widgets into it. Moving the group moves its widgets too.',
+      icon: 'groupWidget',
+      minWidth: 3,
+      minHeight: 4,
+      defaultWidth: 8,
+      defaultHeight: 12,
+      category: 'Core',
+      requiredPlugins: [],
+      selector: 'group-widget',
+      componentClassName: 'GroupWidgetComponent'
+    },
+    {
       name: 'Text',
       description: 'Displays text data with a customizable color formatting option.',
       icon: 'textWidget',

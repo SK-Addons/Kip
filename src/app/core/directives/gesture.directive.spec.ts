@@ -78,6 +78,13 @@ function createPointerEvent(type: string, init: PointerEventInit): PointerEvent 
     return event;
 }
 
+/** Lifts the finger: the browser sends no click when the returned event is canceled. */
+function releaseTouch(el: Element): Event {
+    const event = new Event('touchend', { bubbles: true, cancelable: true });
+    el.dispatchEvent(event);
+    return event;
+}
+
 function dispatchPointerEvent(el: Element, type: string, init: PointerEventInit): void {
     el.dispatchEvent(createPointerEvent(type, init));
 }
@@ -140,6 +147,9 @@ describe('GestureDirective', () => {
         vi.useRealTimers();
 
         expect(pressCount).toBe(1);
+        // The browser click that follows would close a menu opened by the press.
+        expect(releaseTouch(hostEl).defaultPrevented).toBe(true);
+        expect(releaseTouch(hostEl).defaultPrevented).toBe(false);
     });
 
     it('emits swiperight for horizontal swipe', () => {
@@ -224,6 +234,10 @@ describe('GestureDirective', () => {
         });
 
         expect(doubleTapCount).toBe(1);
+
+        // The browser click that follows would close a dialog opened by the double tap.
+        expect(releaseTouch(hostEl).defaultPrevented).toBe(true);
+        expect(releaseTouch(hostEl).defaultPrevented).toBe(false);
     });
 
     it('suppresses long-press when movement exceeds press slop', async () => {

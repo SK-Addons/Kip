@@ -26,6 +26,12 @@ describe('WidgetService', () => {
     expect(selectors).not.toContain('widget-alternator');
   });
 
+  it('offers the group widget in the widget list', () => {
+    const group = service.kipWidgets.find(widget => widget.selector === 'group-widget');
+
+    expect(group).toMatchObject({ category: 'Core', requiredPlugins: [] });
+  });
+
   it('lazily resolves a component type as a promise and dedupes concurrent lookups', async () => {
     const p1 = service.getComponentType('widget-text');
     const p2 = service.getComponentType('widget-text');
