@@ -294,6 +294,8 @@ export class CanvasService {
    * @param fontWeight Font weight (e.g., 'normal', 'bold').
    * @param canvasWidth The width of the canvas in CSS pixels.
    * @param canvasHeight The height of the canvas in CSS pixels.
+   * @param titleFraction Text height, as a fraction of the canvas height.
+   * @param center Center the text across (`x`) or down (`y`) the canvas. By default it starts at the top left.
   *
   * Units: `canvasWidth`/`canvasHeight` are expected to be CSS pixels. If the
   * provided context has already been transformed for device pixels (e.g. via
@@ -307,7 +309,8 @@ export class CanvasService {
     fontWeight = 'normal',
     canvasWidth: number,
     canvasHeight: number,
-    titleFraction = 0.1 // default for widgets
+    titleFraction = 0.1, // default for widgets
+    center: { x?: boolean; y?: boolean } = {}
   ): void {
     if (!ctx) return;
     const runDraw = () => {
@@ -329,12 +332,12 @@ export class CanvasService {
           try { ctx.save(); ctx.setTransform(this.scaleFactor, 0, 0, this.scaleFactor, 0, 0); restored = true; } catch { /* ignore */ }
         }
 
-        this.drawTitleInternal(ctx, text, color, fontWeight, canvasWidth, canvasHeight, titleFraction);
+        this.drawTitleInternal(ctx, text, color, fontWeight, canvasWidth, canvasHeight, titleFraction, center);
 
         if (restored) ctx.restore();
       } catch (err) {
         console.warn('[CanvasService] drawTitle failed', err);
-        try { this.drawTitleInternal(ctx, text, color, fontWeight, canvasWidth, canvasHeight, titleFraction); } catch { /* ignore */ }
+        try { this.drawTitleInternal(ctx, text, color, fontWeight, canvasWidth, canvasHeight, titleFraction, center); } catch { /* ignore */ }
       }
     };
 
@@ -358,7 +361,8 @@ export class CanvasService {
     fontWeight = 'normal',
     canvasWidth: number,
     canvasHeight: number,
-    titleFraction: number
+    titleFraction: number,
+    center: { x?: boolean; y?: boolean } = {}
   ): void {
     if (!ctx) return;
 
@@ -369,9 +373,16 @@ export class CanvasService {
     ctx.clearRect(0, 0, canvasWidth, canvasHeight);
     ctx.font = `${fontWeight} ${fontSize}px ${this.DEFAULT_FONT}`;
     ctx.fillStyle = color;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(text, this.EDGE_BUFFER, this.EDGE_BUFFER, maxWidth);
+    ctx.textAlign = center.x ? 'center' : 'left';
+    const x = center.x ? canvasWidth / 2 : this.EDGE_BUFFER;
+    if (center.y) {
+      // Center the capitals, as the eye does: the 'middle' baseline makes room for accents and leaves them too high.
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(text, x, (canvasHeight + ctx.measureText('H').actualBoundingBoxAscent) / 2, maxWidth);
+    } else {
+      ctx.textBaseline = 'top';
+      ctx.fillText(text, x, this.EDGE_BUFFER, maxWidth);
+    }
   }
 
   /**

@@ -34,10 +34,10 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 
 ## Colours
 
-- The user picks one widget colour. `getColors(color, theme)` gives its three tones: `color` for the value, `dim` for titles and secondary text, `dimmer` for backgrounds and fills.
+- The user picks one widget colour. `getColors(color, theme)` gives its three tones: `color` for the value, `dim` for titles and secondary text (a container's title uses `color`: it stands on its own surface), `dimmer` for backgrounds and fills.
 - In SCSS, the same tones are `--kip-<name>-color`, `--kip-<name>-dim-color` and `--kip-<name>-dimmer-color`. `contrast` is the neutral one: white on dark themes, black on light.
 - Zone states: `resolveZoneAwareColor()`, which also handles `ignoreZones`. Zones colour the value; titles and unit symbols keep the widget colour.
-- Tile background: `--kip-widget-card-background-color`. Unfilled part of a bar or ring: `--mat-sys-background`.
+- Tile background: `--kip-widget-card-background-color`. Group background: `--kip-group-background-color`. Unfilled part of a bar or ring: `--mat-sys-background`.
 
 ## Spacing and text size
 

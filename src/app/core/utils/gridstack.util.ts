@@ -1,4 +1,14 @@
-import type { GridItemHTMLElement } from 'gridstack';
+import { GridStackEngine, type GridItemHTMLElement, type GridStack, type GridStackNode } from 'gridstack';
+import type { GridCompHTMLElement, GridItemCompHTMLElement, NgGridStackNode } from 'gridstack/dist/angular';
+
+/**
+ * Engine of a group's grid. Gridstack remembers the widgets' places for each number of columns, and brings
+ * them back when a grid gets that width again. In a group, widgets stay where the user last put them.
+ */
+export class GroupGridEngine extends GridStackEngine {
+  public override cacheLayout(): this { return this; }
+  public override cacheOneLayout(): this { return this; }
+}
 
 /**
  * Drops the move that gridstack has ready for a widget while the finger or mouse button is still down.
@@ -14,4 +24,99 @@ export function cancelPendingWidgetMove(element: Element): void {
   if (!item) return;
   // Gridstack has no cancel call: setting up the widget's drag and drop again ends the current one.
   item.gridstackNode?.grid?.prepareDragDrop(item, true);
+}
+
+/**
+ * Finds a widget of a running grid by its id, in the grid itself or in any group inside it.
+ *
+ * @param grid The grid to search.
+ * @param id The widget's id (its UUID).
+ * @returns The widget's grid item, or `undefined` when the grid has no such widget.
+ * @example
+ * const item = findGridItem(dashboardGrid, uuid);
+ */
+export function findGridItem(grid: GridStack, id: string): GridItemHTMLElement | undefined {
+  for (const item of grid.getGridItems()) {
+    const node = item.gridstackNode;
+    if (node?.id === id) return item;
+    const nested = node?.subGrid && findGridItem(node.subGrid, id);
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
+/**
+ * Lists the groups of a grid, with the groups inside them. A group always comes before the groups it holds.
+ *
+ * @param grid The grid to search.
+ * @returns The groups' nodes.
+ * @example
+ * const groups = findGroups(dashboardGrid);
+ */
+export function findGroups(grid: GridStack): GridStackNode[] {
+  return grid.engine.nodes.flatMap(node => node.subGrid ? [node, ...findGroups(node.subGrid)] : []);
+}
+
+/**
+ * Gives the Angular view of a widget to the grid that shows it. Gridstack only moves the element when
+ * a widget is dropped in another grid: the view stays with the first grid, and lives and dies with it.
+ * Does nothing when the view is already in the right grid.
+ *
+ * @param node The widget's node, in the grid that shows it now.
+ * @example
+ * nodes.forEach(adoptWidgetView); // nodes of gridstack's `added` event
+ */
+export function adoptWidgetView(node: NgGridStackNode): void {
+  const view = (node.el as GridItemCompHTMLElement | undefined)?._gridItemComp?.ref?.hostView;
+  const container = (node.grid?.el as GridCompHTMLElement | undefined)?._gridComp?.container;
+  if (!view || !container || container.indexOf(view) !== -1) return;
+  container.insert(view);
+}
+
+/**
+ * Finds the free place nearest to a cell for a widget that keeps its size, without pushing other widgets.
+ *
+ * @param grid The grid to search. It must have a fixed number of rows.
+ * @param near The wanted cell, for the widget's top left corner.
+ * @param size The widget's size in cells.
+ * @param mustCover `true` to take only a place where the widget covers the wanted cell.
+ * @returns The place's top left cell, or `null` when the grid has no free place of that size.
+ * @example
+ * const place = findNearestFreePlace(grid, { x: 3, y: 20 }, { w: 4, h: 5 });
+ */
+export function findNearestFreePlace(
+  grid: GridStack,
+  near: { x: number; y: number },
+  size: { w: number; h: number },
+  mustCover = false
+): { x: number; y: number } | null {
+  const firstX = mustCover ? Math.max(0, near.x - size.w + 1) : 0;
+  const firstY = mustCover ? Math.max(0, near.y - size.h + 1) : 0;
+  const lastX = Math.min(grid.getColumn() - size.w, mustCover ? near.x : Infinity);
+  const lastY = Math.min((grid.opts.maxRow ?? 0) - size.h, mustCover ? near.y : Infinity);
+  let nearest: { x: number; y: number } | null = null;
+  let nearestDistance = Infinity;
+  for (let y = firstY; y <= lastY; y++) {
+    for (let x = firstX; x <= lastX; x++) {
+      const distance = Math.hypot(x - near.x, y - near.y);
+      if (distance < nearestDistance && grid.isAreaEmpty(x, y, size.w, size.h)) {
+        nearest = { x, y };
+        nearestDistance = distance;
+      }
+    }
+  }
+  return nearest;
+}
+
+/**
+ * Tells the groups of a grid the height of its cells. The styles already draw both with the same height,
+ * but gridstack keeps its own number in each grid to turn pointer moves into cells.
+ *
+ * @param grid The grid that holds the groups.
+ * @example
+ * syncGroupCellHeight(dashboardGrid); // before a drag or a resize
+ */
+export function syncGroupCellHeight(grid: GridStack): void {
+  const height = grid.getCellHeight(true);
+  findGroups(grid).forEach(({ subGrid }) => subGrid?.cellHeight(height));
 }

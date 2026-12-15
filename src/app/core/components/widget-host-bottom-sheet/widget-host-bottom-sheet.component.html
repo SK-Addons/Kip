@@ -1,4 +1,17 @@
 <mat-action-list>
+  @if (data?.emptyArea; as emptyArea) {
+    <button mat-list-item (click)="clickAction('add')">
+      <mat-icon matListItemIcon>add_circle</mat-icon>
+      <span>Add Widget</span>
+    </button>
+    @if (emptyArea.canPaste) {
+      <button mat-list-item (click)="clickAction('paste')">
+        <mat-icon matListItemIcon>content_paste</mat-icon>
+        <span>Paste</span>
+      </button>
+    }
+    <div mat-subheader>Widget Container</div>
+  }
   <button mat-list-item (click)="clickAction('duplicate')">
     <mat-icon matListItemIcon>add_to_photos</mat-icon>
     <span>Duplicate</span>

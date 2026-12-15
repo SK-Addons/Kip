@@ -39,4 +39,32 @@ describe('DashboardService', () => {
     const original = service.dashboards()[0].configuration as NgGridStackWidget[];
     expect((original[1].subGridOpts!.children![0] as NgGridStackWidget).id).toBe('child');
   });
+
+  it('keeps its own copy of the widgets of a copied group', () => {
+    const child: NgGridStackWidget = {
+      id: 'child', x: 2, y: 3, w: 4, h: 5,
+      props: { widgetProperties: { type: 'widget-label', uuid: 'child', config: { displayName: 'Child' } } }
+    };
+    const group: NgGridStackWidget = {
+      id: 'group', w: 6, h: 8, minW: 3, minH: 4, component: 'group-widget',
+      props: { widgetProperties: { type: 'group-widget', uuid: 'group', config: { displayName: 'Group' } } },
+      subGridOpts: { children: [child] }
+    };
+
+    service.setWidgetClipboardFromNode(group);
+    child.props!.widgetProperties!.config.displayName = 'Edited later';
+
+    const [copied] = service.widgetClipboard()!.subGridOpts!.children as NgGridStackWidget[];
+    expect(copied).toMatchObject({ x: 2, y: 3, w: 4, h: 5 });
+    expect(copied.props?.widgetProperties?.config.displayName).toBe('Child');
+    expect(service.widgetClipboard()).toMatchObject({ w: 6, h: 8, minW: 3, minH: 4 });
+  });
+
+  it('does not make a group of a copied widget', () => {
+    service.setWidgetClipboardFromNode({
+      id: 'widget', props: { widgetProperties: { type: 'widget-label', uuid: 'widget', config: {} } }
+    });
+
+    expect(service.widgetClipboard()).not.toHaveProperty('subGridOpts');
+  });
 });

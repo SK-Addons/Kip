@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, inject, input, OnChanges, SimpleChanges, viewChild, OnDestroy } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, inject, input, OnChanges, viewChild, OnDestroy } from '@angular/core';
 import { CanvasService } from '../../services/canvas.service';
 
 @Component({
@@ -12,6 +12,10 @@ export class WidgetTitleComponent implements AfterViewInit, OnChanges, OnDestroy
   protected color = input.required<string>();
   /** Text height, as a fraction of this element's height. */
   protected readonly textFraction = input(0.1);
+  /** Centers the text across this element, instead of starting it at the left. */
+  protected readonly centerX = input(false);
+  /** Centers the text down this element, instead of keeping it at the top. */
+  protected readonly centerY = input(false);
   protected canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private canvas = inject(CanvasService);
   private canvasElement: HTMLCanvasElement | null = null;
@@ -43,15 +47,13 @@ export class WidgetTitleComponent implements AfterViewInit, OnChanges, OnDestroy
     this.drawTitle();
   }
 
-  ngOnChanges(changes: SimpleChanges) {
-    if (changes['text'] || changes['color']) {
-      this.drawTitle();
-    }
+  ngOnChanges() {
+    this.drawTitle();
   }
 
   protected drawTitle() {
     if (!this.isReady || !this.canvasCtx) return;
-    this.canvas.drawTitle(this.canvasCtx, this.text(), this.color(), 'normal', this.cssWidth, this.cssHeight, this.textFraction());
+    this.canvas.drawTitle(this.canvasCtx, this.text(), this.color(), 'normal', this.cssWidth, this.cssHeight, this.textFraction(), { x: this.centerX(), y: this.centerY() });
   }
 
   ngOnDestroy(): void {

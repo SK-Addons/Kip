@@ -1,12 +1,23 @@
-<widget-title
-  [text]="runtime.options()?.displayName ?? ''"
-  [color]="titleColor()"
-  [textFraction]="0.6">
-</widget-title>
+@if (hasTitle(runtime.options())) {
+  <widget-title
+    [text]="runtime.options()?.displayName ?? ''"
+    [color]="titleColor()"
+    [textFraction]="0.55"
+    [centerX]="runtime.options()?.centerLabel === true"
+    [centerY]="true">
+  </widget-title>
+}
 @if (!dashboard.isDashboardStatic()) {
   <div class="widgetOverlay"
     kipGestures mode="press" [longPressMs]="longPressMs"
     (doubletap)="openWidgetOptions($event)"
-    (press)="openBottomSheet($event)">
+    (press)="openEmptyAreaMenu($event)">
   </div>
+  @if (hasTitle(runtime.options())) {
+    <div class="widgetOverlay titleOverlay"
+      kipGestures mode="press" [longPressMs]="longPressMs"
+      (doubletap)="openWidgetOptions($event)"
+      (press)="openBottomSheet($event)">
+    </div>
+  }
 }

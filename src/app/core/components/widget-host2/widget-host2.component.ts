@@ -3,18 +3,16 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
 import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../directives/gesture.directive';
 import { TwoFingerTapDirective } from '../../directives/two-finger-tap.directive';
-import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
 import { IWidget, IWidgetPath, IWidgetSvcConfig } from '../../interfaces/widgets-interface';
 import type { NgCompInputs, NgGridStackWidget } from 'gridstack/dist/angular';
 import { BaseWidget } from 'gridstack/dist/angular';
 import { WidgetStreamsDirective } from '../../directives/widget-streams.directive';
 import { WidgetMetadataDirective } from '../../directives/widget-metadata.directive';
 import { WidgetRuntimeDirective } from '../../directives/widget-runtime.directive';
-import { cancelPendingWidgetMove } from '../../utils/gridstack.util';
 import { unitColorVar } from '../../utils/themeColors.utils';
 import { DialogService } from '../../services/dialog.service';
 import { DashboardService } from '../../services/dashboard.service';
-import { WidgetHostBottomSheetComponent } from '../widget-host-bottom-sheet/widget-host-bottom-sheet.component';
+import { WidgetMenuService } from '../../services/widget-menu.service';
 import { WidgetService } from '../../services/widget.service';
 import { AppService, ITheme } from '../../services/app-service';
 import { DashboardHistorySeriesSyncService } from '../../services/dashboard-history-series-sync.service';
@@ -23,18 +21,17 @@ import { isKipSeriesEnabled, isKipTemplateSeriesDefinition } from '../../contrac
 import { getElectricalWidgetFamilyDescriptor } from '../../contracts/electrical-widget-family.contract';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { SettingsService } from '../../services/settings.service';
-import { uiEventService } from '../../services/uiEvent.service';
 
 // Base shape expected from view components (optional defaultConfig)
 // NOTE: Widgets should expose a static DEFAULT_CONFIG to avoid temporary instantiation.
 // If absent, Host2 will create & immediately destroy a temp instance to read instance.defaultConfig.
 interface WidgetViewComponentBase { defaultConfig?: IWidgetSvcConfig }
 
-type TOverlayGate = 'history' | 'options' | 'sheet';
+type TOverlayGate = 'history' | 'options';
 
 @Component({
   selector: 'widget-host2',
-  imports: [MatCardModule, MatBottomSheetModule, GestureDirective, TwoFingerTapDirective],
+  imports: [MatCardModule, GestureDirective, TwoFingerTapDirective],
   templateUrl: './widget-host2.component.html',
   styleUrl: './widget-host2.component.scss',
   hostDirectives: [
@@ -66,7 +63,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dialog = inject(DialogService);
   protected readonly dashboard = inject(DashboardService);
-  private readonly bottomSheet = inject(MatBottomSheet);
+  private readonly widgetMenu = inject(WidgetMenuService);
   private readonly streams = inject(WidgetStreamsDirective, { optional: true });
   private readonly meta = inject(WidgetMetadataDirective, { optional: true });
   private readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
@@ -74,7 +71,6 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private readonly app = inject(AppService);
   private readonly historySync = inject(DashboardHistorySeriesSyncService);
   private readonly kipSeries = inject(KipSeriesApiClientService);
-  private readonly _uiEvent = inject(uiEventService);
 
   private readonly settings = inject(SettingsService);
 
@@ -327,49 +323,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   public openBottomSheet(e: Event | CustomEvent): void {
     (e as Event).stopPropagation();
     this.debug('openBottomSheet invoked', { widgetId: this.widgetProperties().uuid, static: this.dashboard.isDashboardStatic() });
-    if (!this.dashboard.isDashboardStatic()) {
-      if (this._uiEvent.isDragging()) {
-        this.debug('bottom sheet suppressed during drag', { widgetId: this.widgetProperties().uuid });
-        return;
-      }
-      if (!this.acquireOverlay('sheet')) {
-        return;
-      }
-      cancelPendingWidgetMove(this.host.nativeElement);
-      const isLinuxFirefox = typeof navigator !== 'undefined' &&
-        /Linux/.test(navigator.platform) &&
-        /Firefox/.test(navigator.userAgent);
-
-      try {
-        const sheetRef = this.bottomSheet.open(WidgetHostBottomSheetComponent, isLinuxFirefox ? { disableClose: true, data: { showCancel: true } } : {});
-        sheetRef.afterDismissed().subscribe((action) => {
-          this.releaseOverlay('sheet');
-          this.debug('bottom sheet dismissed', { widgetId: this.widgetProperties().uuid, action });
-          switch (action) {
-            case 'delete':
-              this.dashboard.deleteWidget(this.widgetProperties().uuid);
-              break;
-            case 'duplicate':
-              this.dashboard.duplicateWidget(this.widgetProperties().uuid);
-              break;
-            case 'copy':
-              this.dashboard.copyWidget(this.widgetProperties().uuid);
-              break;
-            case 'cut':
-              this.dashboard.cutWidget(this.widgetProperties().uuid);
-              break;
-            default:
-              break;
-          }
-        });
-      } catch (error) {
-        this.releaseOverlay('sheet');
-        console.error('[Host2] failed to open bottom sheet', {
-          widgetId: this.widgetProperties().uuid,
-          error
-        });
-      }
-    }
+    this.widgetMenu.open(this.host.nativeElement, this.widgetProperties().uuid);
   }
 
   /**

@@ -136,7 +136,8 @@ export class uiEventService implements OnDestroy {
     }
     document.addEventListener('openLeftSidenav', onSwipeLeft);
     document.addEventListener('openRightSidenav', onSwipeRight);
-    document.addEventListener('touchstart', this.boundPreventGestures, { passive: false });
+    // Capture: a group stops the touchstart of its widgets before it bubbles up to the document.
+    document.addEventListener('touchstart', this.boundPreventGestures, { passive: false, capture: true });
     document.addEventListener('touchmove', this.boundPreventGestures, { passive: false });
     document.addEventListener('touchend', this.boundPreventGestures);
     document.addEventListener('touchcancel', this.boundPreventGestures);
@@ -146,7 +147,7 @@ export class uiEventService implements OnDestroy {
     document.removeEventListener('openLeftSidenav', onSwipeLeft);
     document.removeEventListener('openRightSidenav', onSwipeRight);
     if (this.boundPreventGestures) {
-      document.removeEventListener('touchstart', this.boundPreventGestures);
+      document.removeEventListener('touchstart', this.boundPreventGestures, { capture: true });
       document.removeEventListener('touchmove', this.boundPreventGestures);
       document.removeEventListener('touchend', this.boundPreventGestures);
       document.removeEventListener('touchcancel', this.boundPreventGestures);
@@ -234,7 +235,7 @@ export class uiEventService implements OnDestroy {
     this.noSleep = null;
     // Remove any globally added gesture listeners if still present
     if (this.boundPreventGestures) {
-      document.removeEventListener('touchstart', this.boundPreventGestures);
+      document.removeEventListener('touchstart', this.boundPreventGestures, { capture: true });
       document.removeEventListener('touchmove', this.boundPreventGestures);
       document.removeEventListener('touchend', this.boundPreventGestures);
       document.removeEventListener('touchcancel', this.boundPreventGestures);
