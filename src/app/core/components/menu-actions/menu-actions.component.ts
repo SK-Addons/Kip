@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, inject, input, OnDestroy, computed } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, inject, input, OnDestroy, computed, viewChild, viewChildren } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { DashboardService } from '../../services/dashboard.service';
@@ -35,6 +35,8 @@ export class MenuActionsComponent implements AfterViewInit, OnDestroy {
   protected dashboard = inject(DashboardService);
   protected app = inject(AppService);
   private _settings = inject(SettingsService);
+  private readonly _tileContainer = viewChild.required<ElementRef<HTMLElement>>('tileContainer');
+  private readonly _tiles = viewChildren<unknown, ElementRef<HTMLElement>>('tile', { read: ElementRef });
   protected isAutoNightMode = toSignal(this._settings.getAutoNightModeAsO(), { requireSync: true });
 
   // Reactive signal: true when URL is '/', '/dashboard', or any '/dashboard/*'
@@ -78,6 +80,20 @@ export class MenuActionsComponent implements AfterViewInit, OnDestroy {
       label: d.name || `Dashboard ${i + 1}`
     }));
   });
+
+  /**
+   * Scrolls the list to put the active dashboard in the middle, or as near as the ends of the list allow.
+   * Call it when the sidebar starts to open: the list has no size while the sidebar is closed.
+   * @example
+   * <mat-sidenav (openedStart)="menuActions.centerActiveTile()">
+   */
+  public centerActiveTile(): void {
+    const list = this._tileContainer().nativeElement;
+    const tile = this._tiles()[this.dashboard.activeDashboard() ?? 0]?.nativeElement;
+    if (!tile) return;
+    // Not scrollIntoView(): it would also scroll the page to the sidebar, which is still out of the screen.
+    list.scrollTo({ top: tile.offsetTop - (list.clientHeight - tile.offsetHeight) / 2, behavior: 'instant' });
+  }
 
   ngAfterViewInit(): void {
     this.uiEvent.addHotkeyListener(

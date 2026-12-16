@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppHelpComponent } from './app-help.component';
 import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -10,6 +10,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { BehaviorSubject } from 'rxjs';
+import { DashboardService } from '../../services/dashboard.service';
 
 type NavArgs = [
     unknown
@@ -40,6 +41,7 @@ describe('AppHelpComponent', () => {
     let component: AppHelpComponent;
     let fixture: import('@angular/core/testing').ComponentFixture<AppHelpComponent>;
     let router: MockRouter;
+    const dashboard = { navigateToActive: vi.fn() };
     let activatedRoute: MockActivatedRoute;
     let httpMock: HttpTestingController;
     let appRef: ApplicationRef;
@@ -56,12 +58,14 @@ describe('AppHelpComponent', () => {
     ];
 
     beforeEach(async () => {
+        vi.clearAllMocks();
         router = new MockRouter();
         activatedRoute = new MockActivatedRoute();
         await TestBed.configureTestingModule({
             imports: [AppHelpComponent],
             providers: [
                 { provide: Router, useValue: router },
+                { provide: DashboardService, useValue: dashboard },
                 { provide: ActivatedRoute, useValue: activatedRoute },
                 provideHttpClient(withXhr(), withInterceptorsFromDi()),
                 provideHttpClientTesting()
@@ -175,11 +179,10 @@ describe('AppHelpComponent', () => {
         expect(component['helpFiles']().length).toBe(0);
     });
 
-    it('should navigate to dashboard on closePage', async () => {
+    it('goes back to the active dashboard when it is closed', async () => {
         fixture.detectChanges();
         await flushMenu();
         component['closePage']();
-        expect(router.navigateCalls.length).toBe(1);
-        expect(router.navigateCalls[0][0]).toEqual(['/dashboard']);
+        expect(dashboard.navigateToActive).toHaveBeenCalledTimes(1);
     });
 });

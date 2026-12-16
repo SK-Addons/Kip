@@ -14,6 +14,7 @@ describe('WidgetInverterComponent', () => {
   let fixture: ComponentFixture<WidgetInverterComponent>;
   let component: WidgetInverterComponent;
   let live: Subject<IPathUpdateWithPath>;
+  let metaEvents: Subject<string>;
 
   const options = {
     color: 'blue',
@@ -27,6 +28,11 @@ describe('WidgetInverterComponent', () => {
   };
   const meta: Record<string, unknown> = {};
   const data = { subscribePathTreeWithInitial: vi.fn(), getPathMeta: vi.fn((path: string) => meta[path] ?? null) };
+  /** Signal K metadata arriving after the values: DataService emits the path on the tree's meta$. */
+  const setMeta = (path: string, value: unknown) => {
+    meta[path] = value;
+    metaEvents.next(path);
+  };
   const units = {
     convertToUnit: (unit: string, v: number) => unit === 'celsius' ? v - 273.15 : v,
     getDefaults: () => ({ Temperature: 'celsius' }),
@@ -60,8 +66,9 @@ describe('WidgetInverterComponent', () => {
   const streams = { observe: (_name: string, cb: (u: { data: { value: unknown } }) => void) => { streamCallback = cb; } };
   const create = async (initial: IPathUpdateWithPath[]) => {
     live = new Subject<IPathUpdateWithPath>();
+    metaEvents = new Subject<string>();
     data.subscribePathTreeWithInitial.mockImplementation((pattern: string) => ({
-      initial: pattern.includes('chargers') ? [] : pattern.includes('pvinverter') ? pvInitial : initial, live$: live.asObservable() }));
+      initial: pattern.includes('chargers') ? [] : pattern.includes('pvinverter') ? pvInitial : initial, live$: live.asObservable(), meta$: metaEvents.asObservable() }));
     await TestBed.configureTestingModule({
       imports: [WidgetInverterComponent],
       providers: [
@@ -222,6 +229,35 @@ describe('WidgetInverterComponent', () => {
     expect(view().pv!.text).toBe('400 / 800 W');
   });
 
+  it('updates the name, the rating and the zones when the Signal K metadata arrives after the values', async () => {
+    await create(boat);
+    expect([view().name, view().loadText, view().bands.length]).toEqual(['MultiPlus', `${n(3.1, 1)} A`, 0]);
+
+    setMeta(`${MULTI}.acout.current`, {
+      displayName: 'Main inverter', displayScale: { lower: 0, upper: 13 }, zones: [{ lower: 11, upper: 13, state: 'warn' }]
+    });
+    expect([view().name, view().loadText, view().bands.length]).toEqual(['Main inverter', `${n(3.1, 1)} / 13 A`, 1]);
+
+    setMeta(`${MULTI}.acout.power`, { displayScale: { lower: 0, upper: 3000 } });
+    expect(view().loadText).toBe(`710 / ${n(3000, 0)} W`);
+  });
+
+  it.each([
+    { from: 'found', path: 'self.electrical.pvinverter.100.power', option: '' },
+    { from: 'set in the options', path: 'self.electrical.ac.pv.phase.A.realPower', option: 'self.electrical.ac.pv.phase.A.realPower' }
+  ])('updates the AC PV rating when its metadata arrives after the values, on the path $from', async ({ path, option }) => {
+    options.inverterShowAcPv = true;
+    options.paths = { acPvPower: { path: option } };
+    pvInitial = [update('self.electrical.pvinverter.100.power', 400)];
+    await create(boat);
+    streamCallback?.({ data: { value: 400 } });
+    expect(view().pv!.text).toBe('400 W');
+
+    setMeta(path, { displayScale: { lower: 0, upper: 800 } });
+
+    expect(view().pv!.text).toBe('400 / 800 W');
+  });
+
   it('keeps the sign on readings but never fills a bar below zero', async () => {
     options.inverterRatedPowerW = 4000;
     await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -350),
@@ -324,7 +360,8 @@ describe('WidgetInverterComponent', () => {
         update(`${charger}.power`, 116), update(`${charger}.capacity.stateOfCharge`, 0.52)]
         : [update('self.electrical.inverters.276.inverterMode', 'bulk'), update('self.electrical.inverters.276.acout.voltage', 243),
           update('self.electrical.inverters.276.acout.power', -120)],
-      live$: new Subject<IPathUpdateWithPath>().asObservable()
+      live$: new Subject<IPathUpdateWithPath>().asObservable(),
+      meta$: new Subject<string>().asObservable()
     }));
     await TestBed.configureTestingModule({
       imports: [WidgetInverterComponent],

@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PageHeaderComponent } from './page-header.component';
+import { DashboardService } from '../../services/dashboard.service';
 import { ensureTestIconsReady } from '../../../../test-helpers/icon-test-utils';
 
 describe('PageHeaderComponent', () => {
@@ -26,5 +27,13 @@ describe('PageHeaderComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('goes back to the active dashboard when it is closed', () => {
+    const navigateToActive = vi.spyOn(TestBed.inject(DashboardService), 'navigateToActive').mockReturnValue();
+
+    [...fixture.nativeElement.querySelectorAll('button')].at(-1).click();
+
+    expect(navigateToActive).toHaveBeenCalledTimes(1);
   });
 });

@@ -301,14 +301,14 @@
                   True Wind Speed ({{ raceSteerOptions ? 'top left' : 'top right' }})
                 </mat-checkbox>
               }
-              @if (($safeNavigationMigration(widgetConfig?.depthEnable) !== undefined)) {
-                <mat-checkbox name="depthEnable" formControlName="depthEnable">
-                  Depth (bottom left)
-                </mat-checkbox>
-              }
               @if (($safeNavigationMigration(widgetConfig?.speedEnable) !== undefined)) {
                 <mat-checkbox name="speedEnable" formControlName="speedEnable">
-                  Boat Speed ({{ raceSteerOptions ? 'top right' : 'bottom right' }})
+                  Boat Speed ({{ raceSteerOptions ? 'top right' : 'bottom left' }})
+                </mat-checkbox>
+              }
+              @if (($safeNavigationMigration(widgetConfig?.depthEnable) !== undefined)) {
+                <mat-checkbox name="depthEnable" formControlName="depthEnable">
+                  Depth (bottom right)
                 </mat-checkbox>
               }
               @if (($safeNavigationMigration(widgetConfig?.tackEnable) !== undefined)) {

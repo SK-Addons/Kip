@@ -8,7 +8,7 @@ import { DialogService } from '../../services/dialog.service';
 import { ToastService } from '../../services/toast.service';
 import { WidgetMenuService } from '../../services/widget-menu.service';
 import { cloneDeep } from 'lodash-es';
-import type { GridItemHTMLElement, GridStackNode } from 'gridstack';
+import type { GridItemHTMLElement, GridStack, GridStackNode } from 'gridstack';
 import { BaseWidget, NgCompInputs, NgGridStackNode, NgGridStackWidget } from 'gridstack/dist/angular';
 
 /**
@@ -138,13 +138,29 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
     this.fitGridToGroup();
   }
 
-  /** A group without a title can use all its rows: a new title then needs one of them back. */
-  private hasRoomForTitle(config: IWidgetSvcConfig): boolean {
+  /**
+   * A group without a title can use all its rows: a new title then needs the last or the first one back.
+   * With the last one, the widgets keep their cells: to hide the title and show it again changes nothing.
+   */
+  private makeRoomForTitle(config: IWidgetSvcConfig): boolean {
     const node = this.node;
-    if (!node?.h || !node.subGrid || !this.hasTitle(config)) return true;
-    if (node.subGrid.engine.getRow() < node.h) return true;
-    this._toast.show('The label needs a free row in the container. Make the container larger or move its widgets, then show the label.', 0, false, 'error');
+    const subGrid = node?.subGrid;
+    if (!node?.h || !subGrid || !this.hasTitle(config) || this.titleRows) return true;
+    if (subGrid.engine.getRow() < node.h) return true;
+    if (subGrid.engine.nodes.every(({ y = 0 }) => y > 0)) {
+      this.moveWidgetsUp(subGrid);
+      return true;
+    }
+    this._toast.show('The label needs the first or the last row of the container to be free. Make the container larger or move its widgets, then show the label.', 5000, false, 'error');
     return false;
+  }
+
+  /** Moves all the widgets one row up, the highest first: each one then goes to a free place. */
+  private moveWidgetsUp(subGrid: GridStack): void {
+    const widgets = [...subGrid.engine.nodes].sort((a, b) => (a.y ?? 0) - (b.y ?? 0));
+    subGrid.batchUpdate();
+    widgets.forEach(({ el, y = 0 }) => { if (el) subGrid.update(el, { y: y - 1 }); });
+    subGrid.batchUpdate(false);
   }
 
   /** Copies the runtime config to the widget's props, which Duplicate and Copy read. */
@@ -196,7 +212,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
       }).afterClosed().subscribe(result => {
         this._optionsOpen = false;
         if (result) {
-          this.runtime.setRuntimeConfig(this.hasRoomForTitle(result) ? result : { ...result, showLabel: false });
+          this.runtime.setRuntimeConfig(this.makeRoomForTitle(result) ? result : { ...result, showLabel: false });
           this.syncConfigToWidget();
           this.fitGridToGroup();
         }

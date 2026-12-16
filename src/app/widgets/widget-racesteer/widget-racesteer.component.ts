@@ -10,6 +10,11 @@ import { normalizeAngle } from '../../core/utils/widget-tween.util';
 
 interface IWindDirSample { timestamp: number; windDirection: number; }
 
+/** Marker angles are drawn to the degree: rounded first, a smaller change does not start their animation again. */
+function roundOrNull(angle: number | null): number | null {
+  return angle == null ? null : Math.round(angle);
+}
+
 @Component({
   selector: 'widget-racesteer',
   templateUrl: './widget-racesteer.component.html',
@@ -64,19 +69,23 @@ export class WidgetRacesteerComponent implements OnDestroy {
 
   // Signals for display state
   protected readonly currentHeading = signal(0);
+  protected readonly hasHeading = signal(false);
 
-  protected readonly trueWindAngle = signal(0);
+  /** True wind as received: an angle to the bow or a compass direction, as the path gives it. Null without data. */
+  private readonly trueWindAngle = signal<number | null>(null);
   /** Null until the path sends a value: the corner then shows '--'. */
   protected readonly trueWindSpeed = signal<number | null>(null);
-  protected readonly driftFlow = signal(0);
-  protected readonly driftSet = signal(0);
+  /** Current: its speed, and the compass direction it sets to; null without data. */
+  protected readonly driftFlow = signal<number | null>(null);
+  protected readonly driftSet = signal<number | null>(null);
   /** True waypoint bearing, 0-359; null without a waypoint. */
   protected readonly waypointBearing = signal<number | null>(null);
   protected readonly vmgToWaypoint = signal<number | null>(null);
   protected readonly tackTrue = signal(0);
   protected readonly polarSpeedRatio = signal(0);
   protected readonly boatSpeed = signal<number | null>(null);
-  protected readonly targetAngle = signal(0);
+  /** Null until the path sends a value, so that its marker does not sweep in from the bow. */
+  protected readonly targetAngle = signal<number | null>(null);
   protected readonly optimalWindAngle = signal(0);
   protected readonly targetVMG = signal(0);
   protected readonly VMG = signal(0);
@@ -84,8 +93,6 @@ export class WidgetRacesteerComponent implements OnDestroy {
   protected readonly trueWindMinHistoric = signal<number | undefined>(undefined);
   protected readonly trueWindMidHistoric = signal<number | undefined>(undefined);
   protected readonly trueWindMaxHistoric = signal<number | undefined>(undefined);
-  /** Wind directions are AWA + heading: no sample is kept before the heading is known. */
-  private headingReceived = false;
   protected readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetRacesteerComponent.DEFAULT_CONFIG);
   protected readonly driftEnabledValue = computed<boolean>(() => this.normalizedConfig().driftEnable ?? false);
   protected readonly waypointEnabledValue = computed<boolean>(() => this.normalizedConfig().waypointEnable ?? false);
@@ -96,8 +103,21 @@ export class WidgetRacesteerComponent implements OnDestroy {
   protected readonly laylineEnabledValue = computed<boolean>(() => this.normalizedConfig().laylineEnable ?? true);
   protected readonly windSectorEnabledValue = computed<boolean>(() => this.normalizedConfig().windSectorEnable ?? true);
 
-  /** Short unit symbols of the paths, e.g. 'kn'. */
+  private readonly sectorWindowSeconds = computed(() => this.normalizedConfig().windSectorWindowSeconds ?? 5);
+
   private readonly paths = computed(() => this.normalizedConfig().paths as IPathArray | undefined);
+  /**
+   * True wind as an angle to the bow, where its marker is drawn; null without data. `angleTrueWater` and
+   * `angleTrueGround` already are one. Other paths are compass directions: it is what is left after the heading.
+   */
+  protected readonly trueWindBowAngle = computed(() => {
+    const path = this.paths()?.['trueWindAngle']?.path ?? '';
+    const value = this.trueWindAngle();
+    if (value == null) return null;
+    if (path.includes('angleTrueWater') || path.includes('angleTrueGround')) return Math.round(value);
+    return this.hasHeading() ? Math.round(normalizeAngle(value - this.currentHeading())) : null;
+  });
+  /** Short unit symbols of the paths, e.g. 'kn'. */
   protected readonly trueWindSpeedUnit = computed(() => this.symbol('trueWindSpeed'));
   protected readonly vmgUnit = computed(() => this.symbol('targetVMG'));
   protected readonly boatSpeedUnit = computed(() => this.symbol('boatSpeed'));
@@ -115,47 +135,41 @@ export class WidgetRacesteerComponent implements OnDestroy {
 
   constructor() {
     this.bind('headingPath', () => true, v => {
-      if (v != null) this.headingReceived = true;
-      this.currentHeading.set(v ?? 0);
+      this.hasHeading.set(v != null);
+      if (v == null) this.clearWindHistory();
+      else this.currentHeading.set(v);
     }, this.normalizedConfig);
-    this.bind('drift', cfg => !!cfg.driftEnable, v => this.driftFlow.set(v ?? 0));
-    this.bind('set', cfg => !!cfg.driftEnable, v => this.driftSet.set(this.addHeading(-this.currentHeading(), v ?? 0)));
+    this.bind('drift', cfg => !!cfg.driftEnable, v => this.driftFlow.set(v));
+    this.bind('set', cfg => !!cfg.driftEnable, v => this.driftSet.set(roundOrNull(v)));
     this.bind('nextWaypointBearing', cfg => !!cfg.waypointEnable,
       v => this.waypointBearing.set(v == null ? null : Math.round(v < 0 ? 360 + v : v) % 360));
-    // Apparent Wind Angle: feeds the wind sectors, its only use
-    // Samples start once both the heading and the wind angle are known, so the first sector isn't
-    // stretched between a heading of 0 and the real one.
-    this.bind('appWindAngle', cfg => !!cfg.windSectorEnable, (v, cfg) => {
-      if (v == null || !this.headingReceived) return;
-      this.addHistoricalWindDirection(this.addHeading(this.currentHeading(), v), cfg.windSectorWindowSeconds ?? 5);
+    // Apparent Wind Angle: feeds the wind sectors, its only use. The sectors are on the compass card: a sample is
+    // the wind angle plus the heading, and needs both.
+    this.bind('appWindAngle', cfg => !!cfg.windSectorEnable, v => {
+      if (v == null) this.clearWindHistory();
+      else if (this.hasHeading()) this.addHistoricalWindDirection(normalizeAngle(this.currentHeading() + v));
     });
     this.bind('tackTrue', () => true, v => this.tackTrue.set(v == null ? 0 : Math.round(v)));
     this.bind('polarSpeedRatio', () => true, v => this.polarSpeedRatio.set(v ?? 0));
     // Boat speed (top-right readout)
     this.bind('boatSpeed', () => true, v => this.boatSpeed.set(v ?? null));
     // Target Angle (switches automatically from beat to run angles depending on boat direction and wind angle)
-    this.bind('targetAngle', () => true, v => this.targetAngle.set(v ?? 0));
+    this.bind('targetAngle', () => true, v => this.targetAngle.set(roundOrNull(v)));
     this.bind('optimalWindAngle', () => true, v => this.optimalWindAngle.set(v ?? 0));
     // Target VMG (switches automatically from beat to run angles depending on boat direction and wind angle)
     this.bind('targetVMG', () => true, v => this.targetVMG.set(v == null ? 0 : Math.round(v * 10) / 10));
     this.bind('VMG', () => true, v => this.VMG.set(v == null ? 0 : Math.round(v * 10) / 10));
     this.bind('vmgToWaypoint', () => true, v => this.vmgToWaypoint.set(v == null ? null : Math.round(v * 10) / 10));
     this.bind('trueWindSpeed', cfg => !!cfg.twsEnable, v => this.trueWindSpeed.set(v ?? null));
-    // True Wind Angle (may be +/-180 or absolute 0-360 depending on path); always on: it drives
-    // the true wind marker and the laylines (twsEnable only shows the TWS readout).
-    this.bind('trueWindAngle', () => true, (v, _cfg, path) => {
-      const value = v ?? 0;
-      this.trueWindAngle.set(path.includes('angleTrueWater') || path.includes('angleTrueGround')
-        ? this.addHeading(this.currentHeading(), value)
-        : value < 0 ? 360 + value : value);
-    });
+    // True wind; always on: it drives the true wind marker and the laylines (twsEnable only shows the TWS readout).
+    this.bind('trueWindAngle', () => true, v => this.trueWindAngle.set(v));
 
     // Start / stop wind sectors interval
     effect(() => {
       const cfg = this.normalizedConfig();
       if (cfg.windSectorEnable) {
         if (!this.windSectorSub) {
-          untracked(() => this.windSectorSub = interval(500).subscribe(() => this.historicalCleanup(cfg.windSectorWindowSeconds ?? 5)));
+          untracked(() => this.windSectorSub = interval(500).subscribe(() => this.historicalCleanup()));
         }
       } else {
         this.windSectorSub?.unsubscribe();
@@ -166,14 +180,14 @@ export class WidgetRacesteerComponent implements OnDestroy {
 
   /**
    * Observes a path while its config has one and `enabled` holds, passing each value (null when the
-   * path sends none) to `onValue`, with the config and path it was registered with.
+   * path sends none) to `onValue`.
    *
    * @param config Config signal read: the widget options (nothing until set), or the normalized config.
    */
   private bind(
     key: string,
     enabled: (cfg: IWidgetSvcConfig) => boolean,
-    onValue: (value: number | null, cfg: IWidgetSvcConfig, path: string) => void,
+    onValue: (value: number | null) => void,
     config: () => IWidgetSvcConfig | undefined = this.runtime.options
   ): void {
     effect(() => {
@@ -181,7 +195,7 @@ export class WidgetRacesteerComponent implements OnDestroy {
       if (!cfg || !enabled(cfg)) return;
       const path = (cfg.paths as IPathArray | undefined)?.[key]?.path;
       if (!path) return;
-      untracked(() => this.streams.observe(key, pkt => onValue((pkt?.data?.value as number | null) ?? null, cfg, path)));
+      untracked(() => this.streams.observe(key, pkt => onValue((pkt?.data?.value as number | null) ?? null)));
     });
   }
 
@@ -189,9 +203,14 @@ export class WidgetRacesteerComponent implements OnDestroy {
     return this.unitsService.getSymbol(this.paths()?.[key]?.convertUnitTo);
   }
 
-  private addHistoricalWindDirection(windDirection: number, windowSeconds: number) {
+  private addHistoricalWindDirection(windDirection: number) {
     this.historicalWindDirection.push({ timestamp: Date.now(), windDirection });
-    this.historicalCleanup(windowSeconds);
+    this.historicalCleanup();
+  }
+
+  private clearWindHistory() {
+    this.historicalWindDirection = [];
+    this.historicalCleanup();
   }
 
   private arcForAngles(data: number[]): { min: number; max: number; mid: number } {
@@ -212,8 +231,8 @@ export class WidgetRacesteerComponent implements OnDestroy {
   }
 
   /** Drops samples older than the window and updates the sector; no samples hides it. */
-  private historicalCleanup(windowSeconds: number) {
-    const n = Date.now() - (windowSeconds * 1000);
+  private historicalCleanup() {
+    const n = Date.now() - (this.sectorWindowSeconds() * 1000);
     this.historicalWindDirection = this.historicalWindDirection.filter(d => d.timestamp >= n);
     if (!this.historicalWindDirection.length) {
       this.trueWindMinHistoric.set(undefined);
@@ -225,10 +244,6 @@ export class WidgetRacesteerComponent implements OnDestroy {
     this.trueWindMinHistoric.set(arc.min);
     this.trueWindMaxHistoric.set(arc.max);
     this.trueWindMidHistoric.set(arc.mid);
-  }
-
-  private addHeading(h1: number, h2: number) {
-    return normalizeAngle(h1 + h2);
   }
 
   ngOnDestroy() {

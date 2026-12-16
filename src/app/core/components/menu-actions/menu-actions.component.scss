@@ -51,6 +51,7 @@
 }
 
 .menu-item-container {
+  position: relative;       // the tiles give their place in the list, see centerActiveTile()
   display: flex;
   flex-direction: column;
   flex-wrap: nowrap;

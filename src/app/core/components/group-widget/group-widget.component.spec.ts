@@ -32,6 +32,8 @@ describe('GroupWidgetComponent', () => {
     getColumn: () => subGrid.columns,
     column: vi.fn((count: number) => { subGrid.columns = count; }),
     willItFit: vi.fn(() => true),
+    batchUpdate: vi.fn(),
+    update: vi.fn((el: HTMLElement, { y }: { y: number }) => { subGrid.engine.nodes.find(node => node.el === el)!.y = y; }),
     updateOptions: vi.fn(({ row }: { row?: number }) => { if (row) subGrid.opts.maxRow = row; })
   };
 
@@ -177,6 +179,41 @@ describe('GroupWidgetComponent', () => {
       expect(subGrid.opts.maxRow).toBe(10);
       expect(fixture.nativeElement.classList).not.toContain('has-title');
       expect(toast.show).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives its free first row to a new title when a widget uses the last one', () => {
+      saveOptions({ showLabel: false });
+      const createNode = (y: number, h: number): GridStackNode => ({ x: 0, y, w: 5, h, el: document.createElement('div') });
+      const low = createNode(6, 4);
+      const high = createNode(1, 5);
+      subGrid.engine.nodes = [low, high];
+
+      saveOptions({ showLabel: true });
+
+      // The highest first: the other way, gridstack would push it.
+      expect(subGrid.update.mock.calls).toEqual([[high.el, { y: 0 }], [low.el, { y: 5 }]]);
+      expect(subGrid.opts.maxRow).toBe(9);
+      expect(fixture.nativeElement.classList).toContain('has-title');
+      expect(toast.show).not.toHaveBeenCalled();
+    });
+
+    it('keeps its widgets in their cells when its title is hidden, then shown again', () => {
+      subGrid.engine.nodes = [{ x: 0, y: 1, w: 5, h: 8, el: document.createElement('div') }];
+
+      saveOptions({ showLabel: false });
+      saveOptions({ showLabel: true });
+
+      expect(subGrid.update).not.toHaveBeenCalled();
+      expect(subGrid.opts.maxRow).toBe(9);
+      expect(fixture.nativeElement.classList).toContain('has-title');
+    });
+
+    it('does not move its widgets when the options of a group with a title change', () => {
+      subGrid.engine.nodes = [{ x: 0, y: 3, w: 5, h: 4, el: document.createElement('div') }];
+
+      saveOptions({ showLabel: true, displayName: 'Engines' });
+
+      expect(subGrid.update).not.toHaveBeenCalled();
     });
 
     it('follows the size of the group', () => {

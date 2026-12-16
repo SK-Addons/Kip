@@ -83,19 +83,6 @@
       <rect x="365" y="52" width="270" height="122" rx="40" fill="black" filter="url(#ws-heading-mask-blur)" />
     </mask>
   </defs>
-  <g id="layerBackground"
-     style="display:inline">
-    <g id="boat"
-       style="display:inline">
-      <path id="portSide"
-         style="fill:none;fill-opacity:1;stroke:url(#linearGradient19);stroke-width:5.821;stroke-linecap:round;stroke-miterlimit:0;stroke-dasharray:none"
-         d="M 498.75049,208.89453 A 267.09439,554.67401 0 0 1 678.45974,767.81661" />
-      <path id="starboardSide"
-         style="fill:none;fill-opacity:1;stroke:url(#linearGradient17);stroke-width:5.821;stroke-linecap:round;stroke-miterlimit:0;stroke-dasharray:none"
-         d="m -499.13846,208.89453 a 267.09439,554.67401 0 0 1 179.70925,558.92208"
-         transform="scale(-1,1)" />
-    </g>
-  </g>
   <g id="layerCompass">
     <g id="fixedDial">
       <circle class="dial-bezel" cx="500" cy="500" r="499" fill="url(#ws-bezel)" />
@@ -115,6 +102,18 @@
     <!-- Fixed copy of the card's backplate: the mask below fades only the card's ticks and
          numerals, not its background -->
     <circle class="rotating-dial-Backplate" cx="500" cy="500" r="404" />
+    <!-- The boat, bow up: on the background, under the compass card and the markers -->
+    <g id="boat"
+       transform="translate(0, 52)"
+       style="display:inline">
+      <path id="portSide"
+         style="fill:none;fill-opacity:1;stroke:url(#linearGradient19);stroke-width:5.821;stroke-linecap:round;stroke-miterlimit:0;stroke-dasharray:none"
+         d="M 498.75049,208.89453 A 267.09439,554.67401 0 0 1 678.45974,767.81661" />
+      <path id="starboardSide"
+         style="fill:none;fill-opacity:1;stroke:url(#linearGradient17);stroke-width:5.821;stroke-linecap:round;stroke-miterlimit:0;stroke-dasharray:none"
+         d="m -499.13846,208.89453 a 267.09439,554.67401 0 0 1 179.70925,558.92208"
+         transform="scale(-1,1)" />
+    </g>
     <!-- Not rotated, so its mask stays put: the compass card fades out behind the heading -->
     <g [attr.mask]="headingEnabled() ? 'url(#ws-heading-mask)' : null">
     <g #rotatingDial>
@@ -265,12 +264,13 @@
           style="fill:none;fill-opacity:0;stroke-width:15;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0;stroke-dasharray:none"
           d="M 501.50816,18.016286 V 43.119307"
           id="path177" />
+        <!-- Cuts the inner ends of the ticks. Only a ring: the boat shows in the middle -->
         <circle
-          class="rotating-dial-Backplate"
+          class="rotating-dial-Backplate ring"
           cx="500"
           cy="500"
           r="404" />
-        @if (compassModeEnabled()) {
+        @if (compassMarkersVisible()) {
         <g id="dialLabelsCompass">
           <text
             xml:space="preserve"
@@ -416,7 +416,7 @@
               x="500.15503"
               y="101.96342">N</tspan></text>
         </g>
-        } @else {
+        } @else if (!compassModeEnabled()) {
         <g id="dialLabelsPortStbd">
           <text
             xml:space="preserve"
@@ -564,7 +564,8 @@
         </g>
         }
       </g>
-      <!-- Moved inside rotating dial so they rotate passively with the boat -->
+    </g>
+      <!-- Not on the turning dial: close-hauled lines and sectors keep their angles to the bow during a turn -->
       <g id="LayerLayline" [style.display]="closeHauledLineEnabled() && awaEnabled() ? 'inline' : 'none'">
         <!-- Path data written by the layline tween (widget-tween) -->
         <path id="PortLayline" #stbdLayline
@@ -586,12 +587,11 @@
           style="fill-opacity:0.5;stroke:none" />
      </g>
       <g #setIndicator
-        [style.display]="driftEnabled() && compassModeEnabled() ? 'inline' : 'none'">
+        [style.display]="driftEnabled() && compassMarkersVisible() ? 'inline' : 'none'">
         <path id="setArrow"
           style="fill:url(#linearGradient14);stroke:none;stroke-width:1.18648"
           d="m 563.93337,480.60403 -64.4901,-94.9673 -63.37665,95.71396 58.48691,-30.71299 0.77713,133.08346 c 0.0992,16.99331 2.52916,30.65913 5.44822,30.64209 2.91911,-0.0171 5.18926,-13.71032 5.09001,-30.70362 l -0.77782,-133.20444 z" />
       </g>
-    </g>
     </g>
   </g>
   <g id="layerCurrent"
@@ -607,13 +607,13 @@
   <g id="layerIndicators"
     style="display:inline">
     <g #cogIndicator
-      [attr.display]="courseOverGroundEnabled() && compassModeEnabled() ? 'inline' : 'none'">
+      [attr.display]="courseOverGroundEnabled() && compassMarkersVisible() ? 'inline' : 'none'">
       <!-- COG: a pink pointer on the outer edge of the dial, pointing in at the course -->
       <path class="course-over-ground" d="M 500 93 L 452 1 L 548 1 Z" />
     </g>
     <!-- Next waypoint above the course over ground, under the wind markers -->
     <g #wptIndicator
-      [attr.display]="waypointActive() && compassModeEnabled() ? 'inline' : 'none'">
+      [attr.display]="waypointActive() && compassMarkersVisible() ? 'inline' : 'none'">
       <!-- Pulled ~22 units towards the centre (scaled about it, so the arc stays concentric)
            so the marker sits just under the heading when the waypoint is dead ahead -->
       <g transform="matrix(0.932,0,0,0.932,34,34)">
@@ -674,7 +674,7 @@
 </svg>
 
 <!-- Corner readouts: pinned to the tile's corners (not the dial's), each as large as fits in its
-     corner without touching the dial or the other readouts. Top: wind speeds. Bottom: depth and boat speed. -->
+     corner without touching the dial or the other readouts. Top: wind speeds. Bottom: boat speed and depth. -->
 <div class="corners" [style.--corner-pad.px]="cornerPad()">
   @if (awsEnabled()) {
     <div class="corner top left aws" [style.font-size.px]="cornerSizes().aws">
@@ -688,16 +688,16 @@
       <span class="c-reading"><span class="c-value">{{ trueWindSpeed() | number:'1.1-1' }}</span><span class="kip-unit">{{ trueWindSpeedUnit() }}</span></span>
     </div>
   }
-  @if (depthEnabled()) {
-    <div class="corner bottom left depth" [style.font-size.px]="cornerSizes().depth">
-      <span class="c-label">Depth</span>
-      <span class="c-reading"><span class="c-value">{{ depth() | number:'1.1-1' }}</span><span class="kip-unit">{{ depthUnit() }}</span></span>
-    </div>
-  }
   @if (speedEnabled()) {
-    <div class="corner bottom right speed" [style.font-size.px]="cornerSizes().speed">
+    <div class="corner bottom left speed" [style.font-size.px]="cornerSizes().speed">
       <span class="c-label">{{ speedLabel() }}</span>
       <span class="c-reading"><span class="c-value">{{ speed() | number:'1.1-1' }}</span><span class="kip-unit">{{ speedUnit() }}</span></span>
+    </div>
+  }
+  @if (depthEnabled()) {
+    <div class="corner bottom right depth" [style.font-size.px]="cornerSizes().depth">
+      <span class="c-label">DPT</span>
+      <span class="c-reading"><span class="c-value">{{ depth() | number:'1.1-1' }}</span><span class="kip-unit">{{ depthUnit() }}</span></span>
     </div>
   }
 </div>

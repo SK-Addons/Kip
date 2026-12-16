@@ -13,6 +13,7 @@ describe('WidgetAcComponent', () => {
   let fixture: ComponentFixture<WidgetAcComponent>;
   let component: WidgetAcComponent;
   let live: Subject<IPathUpdateWithPath>;
+  let metaEvents: Subject<string>;
 
   const options = {
     color: 'blue',
@@ -22,6 +23,11 @@ describe('WidgetAcComponent', () => {
   };
   const meta: Record<string, unknown> = {};
   const data = { subscribePathTreeWithInitial: vi.fn(), getPathMeta: vi.fn((path: string) => meta[path] ?? null) };
+  /** Signal K metadata arriving after the values: DataService emits the path on the tree's meta$. */
+  const setMeta = (path: string, value: unknown) => {
+    meta[path] = value;
+    metaEvents.next(path);
+  };
   const units = { convertToUnit: (_unit: string, v: number) => v };
   const theme = {
     contrast: '#fff', contrastDim: '#aaa', contrastDimmer: '#555',
@@ -53,7 +59,8 @@ describe('WidgetAcComponent', () => {
 
   const create = async (initial: IPathUpdateWithPath[]) => {
     live = new Subject<IPathUpdateWithPath>();
-    data.subscribePathTreeWithInitial.mockReturnValue({ initial, live$: live.asObservable() });
+    metaEvents = new Subject<string>();
+    data.subscribePathTreeWithInitial.mockReturnValue({ initial, live$: live.asObservable(), meta$: metaEvents.asObservable() });
     await TestBed.configureTestingModule({
       imports: [WidgetAcComponent],
       providers: [
@@ -150,6 +157,19 @@ describe('WidgetAcComponent', () => {
     await create([...boat, update(`${GEN}.name`, 'Onan 9 kW')]);
     expect(view('shore').name).toBe('Pontoon 12');
     expect(view('generator').name).toBe('Onan 9 kW');
+  });
+
+  it('updates the name, the limit and the zones when the Signal K metadata arrives after the values', async () => {
+    await create(boat);
+    expect([view('shore').name, view('shore').limitText, view('shore').bands.length]).toEqual(['Shore', '', 0]);
+
+    setMeta(`${SHORE}.phase.A.current`, {
+      displayName: 'Pontoon 12', displayScale: { lower: 0, upper: 16 }, zones: [{ lower: 13, upper: 16, state: 'warn' }]
+    });
+    expect([view('shore').name, view('shore').limitText, view('shore').bands.length]).toEqual(['Pontoon 12', '16 A', 1]);
+
+    setMeta(`${SHORE}.phase.A.current`, { displayScale: { lower: 0, upper: 32 } });
+    expect([view('shore').name, view('shore').limitText, view('shore').bands.length]).toEqual(['Shore', '32 A', 0]);
   });
 
   it('ignores zones when asked', async () => {

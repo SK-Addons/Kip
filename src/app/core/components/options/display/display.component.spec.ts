@@ -55,6 +55,7 @@ class SettingsServiceMock {
     public setSplitShellSide(): void { }
     public setSplitShellSwipeDisabled(): void { }
     public setWidgetHistoryDisabled(): void { }
+    public setDisablePathValidation(): void { }
 }
 
 class PluginConfigClientServiceMock {

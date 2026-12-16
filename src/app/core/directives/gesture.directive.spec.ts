@@ -16,6 +16,7 @@ import { GestureDirective } from './gesture.directive';
       [swipeMinDistance]="swipeMinDistance"
       [swipeMaxDuration]="swipeMaxDuration"
       [enableDoubleTap]="enableDoubleTap">
+      <div data-no-swipe><span id="control"></span></div>
     </div>
   `
 })
@@ -189,6 +190,28 @@ describe('GestureDirective', () => {
         expect(swipeRightCount).toBe(1);
         expect(swipeLeftCount).toBe(0);
     });
+
+    it.each([{ mode: 'horizontal', to: { clientX: 200, clientY: 60 } }, { mode: 'dashboard', to: { clientX: 50, clientY: 210 } }] as const)(
+        'does not take the drag of a control with data-no-swipe for a swipe: $mode', ({ mode, to }) => {
+            component.mode = mode;
+            syncFixture();
+            now = 3000;
+            const onSwipe = vi.fn();
+            ['swipeleft', 'swiperight', 'swipeup', 'swipedown'].forEach(type => hostEl.addEventListener(type, onSwipe));
+            const swipeFrom = (el: Element) => {
+                const pointer = { pointerId: POINTER_ID, pointerType: 'touch' };
+                dispatchPointerEvent(el, 'pointerdown', { clientX: 50, clientY: 60, ...pointer });
+                dispatchPointerEvent(el, 'pointermove', { ...to, ...pointer });
+                now += 200;
+                dispatchPointerEvent(el, 'pointerup', { ...to, ...pointer });
+            };
+
+            swipeFrom(hostEl.querySelector('#control')!);
+            expect(onSwipe).not.toHaveBeenCalled();
+
+            swipeFrom(hostEl);
+            expect(onSwipe).toHaveBeenCalledTimes(1);
+        });
 
     it('emits doubletap for two taps within interval', () => {
         component.mode = 'press';

@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { TileLargeIconComponent } from '../tile-large-icon/tile-large-icon.component';
 import { MatDividerModule } from "@angular/material/divider";
 import { AppService } from '../../services/app-service';
+import { DashboardService } from '../../services/dashboard.service';
 import { DashboardsEditorComponent } from "../dashboards-editor/dashboards-editor.component";
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -17,6 +18,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 })
 export class SettingsComponent {
   private readonly _router = inject(Router);
+  private readonly _dashboard = inject(DashboardService);
   protected readonly app = inject(AppService);
   private readonly _responsive = inject(BreakpointObserver);
   private readonly _isPhonePortrait = toSignal(this._responsive.observe(Breakpoints.HandsetPortrait), { initialValue: { matches: false, breakpoints: {} } });
@@ -25,7 +27,7 @@ export class SettingsComponent {
   protected isPhoneLandscape = computed(() => this._isPhoneLandscape()?.matches ?? false);
 
   protected closePage() {
-    this._router.navigate(['/dashboard']);
+    this._dashboard.navigateToActive();
   }
 
   protected onActionItem(action: string): void {

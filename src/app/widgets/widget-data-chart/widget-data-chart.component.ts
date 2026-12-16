@@ -100,6 +100,11 @@ export class WidgetDataChartComponent implements OnDestroy {
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'contrast');
   protected readonly showLabel = computed(() => this.runtime.options()?.showLabel ?? true);
+  /** The value scale is shown beside the chart. A vertical chart has it above. */
+  protected readonly scaleBeside = computed(() => {
+    const cfg = this.runtime.options();
+    return !!cfg?.showYScale && !cfg.verticalChart;
+  });
   protected readonly unitText = computed(() => this.unitsService.getSymbol(this.runtime.options()?.convertUnitTo));
   /** Reading width in em (digits as 8) with its unit, for its fit-to-width size. */
   protected readonly readingEm = computed(() => {

@@ -13,7 +13,7 @@
   display: flex;
   align-items: baseline;
   white-space: nowrap;
-  line-height: 1;
+  line-height: 0.75; // about the height of the digits: no blank part above and below them
   font-size: min(22cqh, calc(60cqw / var(--reading-em)), 56px);
 }
 
@@ -26,6 +26,12 @@
 .chart {
   position: relative;
   min-height: 0;
+
+  // Chart.js keeps room above the first grid line for half of its number: half of the gap under the
+  // header is then enough, else the line is much lower than the top of a chart without a scale.
+  &.scale-beside {
+    margin-top: calc(-0.5 * var(--kip-widget-card-gap));
+  }
 }
 
 .empty-state {

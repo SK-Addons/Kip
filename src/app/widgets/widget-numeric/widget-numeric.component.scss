@@ -40,6 +40,11 @@ widget-fit-text,
 .unit {
   font-size: var(--unit-size);
   font-weight: bold;
+
+  // The degree sign, shown beside the value: its place stays, for a value as high as with the other units.
+  &.hidden {
+    visibility: hidden;
+  }
 }
 
 .minmax {

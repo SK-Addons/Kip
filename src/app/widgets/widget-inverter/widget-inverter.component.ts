@@ -76,6 +76,8 @@ export class WidgetInverterComponent implements OnDestroy {
   private static readonly CHARGER_PATTERN = 'self.electrical.chargers.*';
   /** AC-coupled PV inverters (Victron publishes them as electrical.pvinverter.<id>). */
   private static readonly PV_PATTERNS = ['self.electrical.pvinverter.*', 'self.electrical.pvinverters.*'];
+  /** AC PV power of a PV inverter: its total, or one line's. */
+  private static readonly PV_POWER_PATH = /^self\.electrical\.pvinverters?\.([^.]+)\.(?:(l[123])\.)?power$/;
   private static readonly PATH_BATCH_WINDOW_MS = 500;
   /** Below this the output counts as off. */
   private static readonly OFF_VOLTS = 50;
@@ -105,6 +107,8 @@ export class WidgetInverterComponent implements OnDestroy {
   private readonly maxCurrentSeen = new Map<string, number>();
   /** Highest AC PV power seen: its bar's scale without a rating. It never shrinks. */
   private maxPvSeen = 0;
+  /** Bumped when Signal K metadata changes on an output or on the AC PV power: recomputes the views. */
+  private readonly metaRevision = signal(0);
 
   protected readonly discoveredIds = signal<string[]>([]);
   protected readonly trackedIds = signal<string[]>([]);
@@ -135,6 +139,7 @@ export class WidgetInverterComponent implements OnDestroy {
   protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
 
   protected readonly views = computed<InverterView[]>(() => {
+    this.metaRevision();
     const theme = this.theme();
     const map = this.inverters();
     // AC PV can't be tied to a given inverter (neither the PV inverters found nor the path set in the
@@ -162,6 +167,12 @@ export class WidgetInverterComponent implements OnDestroy {
       this.initialPathPaintDone = true;
     }
     tree.live$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update => this.enqueuePathUpdate(update));
+    // The name, the ratings and the zones set in Signal K on an output can arrive or change after the values.
+    tree.meta$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(path => {
+      const match = WidgetInverterComponent.parsePath(path);
+      const field = match && INVERTER_FIELDS.fieldOf(match.key);
+      if (field && PATH_FIELDS[field] && this.inverters()[match.id]) this.metaChanged();
+    });
 
     const chargers = this.data.subscribePathTreeWithInitial(WidgetInverterComponent.CHARGER_PATTERN);
     for (const update of chargers.initial) this.enqueueChargerUpdate(update, true);
@@ -177,6 +188,9 @@ export class WidgetInverterComponent implements OnDestroy {
           const pv = this.data.subscribePathTreeWithInitial(pattern);
           for (const update of pv.initial) this.enqueuePvUpdate(update, true);
           subscriptions.add(pv.live$.subscribe(update => this.enqueuePvUpdate(update)));
+          subscriptions.add(pv.meta$.subscribe(path => {
+            if (WidgetInverterComponent.PV_POWER_PATH.test(path)) this.metaChanged();
+          }));
         }
         this.flushPendingPathUpdates();
       });
@@ -192,11 +206,15 @@ export class WidgetInverterComponent implements OnDestroy {
 
     // Set by hand: the AC PV power path in the widget options (any path, in W). Observed again whenever
     // the path changes: the streams helper drops the registration while the path is empty.
-    effect(() => {
+    effect(onCleanup => {
       const path = this.pvManualPath();
       untracked(() => {
         this.pvManual.set(null);
         if (!path) return;
+        const metaChanges = this.data.subscribePathTreeWithInitial(path).meta$.subscribe(changed => {
+          if (changed === path) this.metaChanged();
+        });
+        onCleanup(() => metaChanges.unsubscribe());
         this.streams?.observe('acPvPower', update => {
           const value = update?.data?.value;
           this.pvManual.set(typeof value === 'number' && Number.isFinite(value) ? value : null);
@@ -210,6 +228,10 @@ export class WidgetInverterComponent implements OnDestroy {
       clearTimeout(this.pathBatchTimerId);
       this.pathBatchTimerId = null;
     }
+  }
+
+  private metaChanged(): void {
+    this.metaRevision.update(v => v + 1);
   }
 
   private normalizeTracked(cfg: IWidgetSvcConfig): string[] {
@@ -257,7 +279,7 @@ export class WidgetInverterComponent implements OnDestroy {
 
   /** AC PV power per PV inverter: a total `power`, or `l1/l2/l3.power` per line (three-phase). */
   private enqueuePvUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
-    const match = /^self\.electrical\.pvinverters?\.([^.]+)\.(?:(l[123])\.)?power$/.exec(update.path);
+    const match = WidgetInverterComponent.PV_POWER_PATH.exec(update.path);
     if (!match) return;
     const [, id, line] = match;
     this.enqueue(`pv::${update.path}`, { kind: 'pv', id, line: line ?? null, path: update.path, value: update.update?.data?.value ?? null }, fromInitial);

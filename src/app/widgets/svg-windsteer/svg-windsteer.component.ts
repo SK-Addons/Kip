@@ -44,12 +44,13 @@ export class SvgWindsteerComponent implements OnDestroy {
 
   protected readonly compassHeading = input.required<number>();
   protected readonly compassModeEnabled = input.required<boolean>();
-  /** Heading has data; when false the heading readout is hidden. */
+  /** Heading has data; when false, the heading readout, the compass labels and the markers set to a compass direction are hidden. */
   protected readonly headingEnabled = input<boolean>(true);
   /** Apparent wind angle has data; when false its indicator and laylines are hidden. */
   protected readonly awaEnabled = input<boolean>(true);
   protected readonly courseOverGroundAngle = input<number | undefined>(undefined);
   protected readonly courseOverGroundEnabled = input.required<boolean>();
+  /** True wind, as an angle to the bow. */
   protected readonly trueWindAngle = input.required<number>();
   protected readonly twsEnabled = input.required<boolean>();
   protected readonly twaEnabled = input.required<boolean>();
@@ -59,11 +60,11 @@ export class SvgWindsteerComponent implements OnDestroy {
   protected readonly awsEnabled = input.required<boolean>();
   protected readonly appWindSpeed = input.required<number>();
   protected readonly appWindSpeedUnit = input.required<string>();
-  /** Bottom-left depth readout; shown when enabled (path set and data arriving). */
+  /** Bottom-right depth readout; shown when enabled (path set and data arriving). */
   protected readonly depth = input<number>(0);
   protected readonly depthUnit = input<string>('');
   protected readonly depthEnabled = input<boolean>(false);
-  /** Bottom-right boat speed readout (STW or SOG). */
+  /** Bottom-left boat speed readout (STW or SOG). */
   protected readonly speed = input<number>(0);
   protected readonly speedUnit = input<string>('');
   protected readonly speedLabel = input<string>('STW');
@@ -104,7 +105,7 @@ export class SvgWindsteerComponent implements OnDestroy {
     return {
       aws: fit('AWS', this.awsMask(), this.appWindSpeedUnit()),
       tws: fit('TWS', this.twsMask(), this.trueWindSpeedUnit()),
-      depth: fit('Depth', this.depthMask(), this.depthUnit()),
+      depth: fit('DPT', this.depthMask(), this.depthUnit()),
       speed: fit(this.speedLabel(), this.speedMask(), this.speedUnit()),
     };
   });
@@ -112,14 +113,22 @@ export class SvgWindsteerComponent implements OnDestroy {
   protected readonly headingValue = signal<string>('--');
   protected readonly waypointActive = computed(() => this.waypointEnabled() && Number.isFinite(this.waypointAngle()));
   protected readonly sectorsVisible = signal(false);
+  /** Without heading data, the dial labels and the markers set to a compass direction (course, waypoint, current) have no right place. */
+  protected readonly compassMarkersVisible = computed(() => this.compassModeEnabled() && this.headingEnabled());
 
-  /** Angle each element is drawn at now; null until drawn, so the next value is drawn at once. */
+  /** Angle each element is drawn at now; null while it is not shown, so it is then drawn at once, not swept in. */
   private readonly shown: Record<TurningElement, number | null> = { dial: null, cog: null, wpt: null, awa: null, twa: null, set: null };
-  /** Latest dial heading (0 when compass mode is off) and apparent wind angle: laylines and sectors are drawn from them. */
-  private dialHeading = 0;
+  /**
+   * Heading the dial is turned to: 0 when compass mode is off, or without heading data. Only the dial turns: a
+   * marker set to a compass direction (course, waypoint, current) is drawn at its angle to this heading, so it
+   * follows it too.
+   */
+  private readonly dialHeading = computed(() => {
+    const heading = this.compassHeading();
+    return this.compassMarkersVisible() && Number.isFinite(heading) ? Math.round(heading) : 0;
+  });
+  /** Latest apparent wind angle: laylines and sectors are drawn from it. */
   private awaAngle = 0;
-  /** Compass mode at the last heading, to redraw laylines and sectors when it changes. */
-  private lastModeEnabled: boolean | null = null;
 
   // Laylines (close-hauled lines) and wind sectors: their paths are written to the DOM by the
   // tweens (widget-tween), not bound in the template. Null when not drawn.
@@ -141,6 +150,16 @@ export class SvgWindsteerComponent implements OnDestroy {
     });
   }
 
+  /** Turns a marker to its angle while it is shown. Hidden or without an angle (NaN), it is stopped: the next angle is drawn at once. */
+  private placeMarker(key: TurningElement, marker: ElementRef<SVGGElement>, isShown: boolean, angle: number): void {
+    if (isShown && Number.isFinite(angle)) {
+      this.turn(key, marker.nativeElement, Math.round(angle));
+      return;
+    }
+    stopTween(marker.nativeElement, TWEEN);
+    this.shown[key] = null;
+  }
+
   constructor() {
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(entries => {
@@ -150,81 +169,82 @@ export class SvgWindsteerComponent implements OnDestroy {
       this.resizeObserver.observe(this.host.nativeElement);
     }
 
-    // Heading: the digits stay centred; the degree sign goes right after them, as on the compass dial.
+    // Heading: the digits stay centred; the degree sign goes right after them, as on the compass dial. Their
+    // width can only be measured while they are shown.
     afterRenderEffect(() => {
+      if (!this.headingEnabled()) return;
       this.headingLayout.place(this.headingText().nativeElement, this.headingDegree().nativeElement, this.headingValue(), '°', 132);
     });
 
     effect(() => {
-      const modeEnabled = this.compassModeEnabled();
-      const rawHeading = this.compassHeading();
-      if (!Number.isFinite(rawHeading)) return;
-      const heading = Math.round(rawHeading);
-
-      untracked(() => {
-        this.dialHeading = modeEnabled ? heading : 0;
-        this.headingValue.set(heading.toString());
-        this.turn('dial', this.rotatingDial().nativeElement, -this.dialHeading);
-        // Laylines and sectors are drawn in dial-local angles that include the heading in compass
-        // mode: redraw them at once when it moves, or when the mode changes.
-        if (modeEnabled || modeEnabled !== this.lastModeEnabled) {
-          this.updateCloseHauledLines(false);
-          this.updateWindSectors(false);
-        }
-        this.lastModeEnabled = modeEnabled;
-      });
+      const heading = this.compassHeading();
+      if (Number.isFinite(heading)) this.headingValue.set((Math.round(heading) % 360).toString());
     });
 
     effect(() => {
-      const raw = this.courseOverGroundAngle();
-      const modeEnabled = this.compassModeEnabled();
-      if (raw == null || !Number.isFinite(raw)) return;
-      const cogAngle = Math.round(raw);
-
-      untracked(() => this.turn('cog', this.cogIndicator().nativeElement, cogAngle - (modeEnabled ? this.dialHeading : 0)));
-    });
-
-    effect(() => {
-      const bearing = this.waypointAngle();
-      // Tracked too, so the marker appears as soon as waypoint data starts (not on the next bearing change).
-      const active = this.waypointActive();
-      // The marker sits in the fixed indicator layer (above the wind markers), so like COG it is
-      // drawn relative to the heading, and follows heading changes as well as bearing changes.
-      const heading = this.compassModeEnabled() ? this.compassHeading() : 0;
-
+      const dialHeading = this.dialHeading();
+      // Fixed with compass mode off or without heading data. The first heading after that is drawn at once, as
+      // the markers are: they always turn together.
+      const isTurning = this.compassMarkersVisible();
       untracked(() => {
-        const el = this.wptIndicator().nativeElement;
-        if (!active || bearing == null) {
-          // Hidden: shown again later, it is drawn at once at the new bearing.
-          stopTween(el, TWEEN);
-          this.shown.wpt = null;
+        const dial = this.rotatingDial().nativeElement;
+        if (isTurning) {
+          this.turn('dial', dial, -dialHeading);
           return;
         }
-        this.turn('wpt', el, Math.round(bearing - (Number.isFinite(heading) ? heading : 0)));
+        stopTween(dial, TWEEN);
+        rotate(dial, 0, this.CENTER, this.CENTER);
+        this.shown.dial = null;
       });
     });
 
     effect(() => {
-      const raw = this.appWindAngle();
-      if (!Number.isFinite(raw)) return;
-      const appWindAngle = Math.round(raw);
+      const isShown = this.courseOverGroundEnabled() && this.compassMarkersVisible();
+      const course = this.courseOverGroundAngle();
+      const dialHeading = this.dialHeading();
+
+      untracked(() => this.placeMarker('cog', this.cogIndicator(), isShown, (course ?? NaN) - dialHeading));
+    });
+
+    effect(() => {
+      // Tracked too, so the marker appears as soon as waypoint data starts (not on the next bearing change).
+      const isShown = this.waypointActive() && this.compassMarkersVisible();
+      const bearing = this.waypointAngle();
+      const dialHeading = this.dialHeading();
+
+      untracked(() => this.placeMarker('wpt', this.wptIndicator(), isShown, (bearing ?? NaN) - dialHeading));
+    });
+
+    effect(() => {
+      const isShown = this.awaEnabled();
+      const appWindAngle = this.appWindAngle();
 
       untracked(() => {
         const first = this.shown.awa == null;
-        this.awaAngle = appWindAngle;
-        this.turn('awa', this.awaIndicator().nativeElement, appWindAngle);
+        this.placeMarker('awa', this.awaIndicator(), isShown, appWindAngle);
+        if (!Number.isFinite(appWindAngle)) return;
+        this.awaAngle = Math.round(appWindAngle);
         // Laylines align to apparent wind; recompute on AWA
         this.updateCloseHauledLines(!first);
+        // With compass mode off, the sectors are drawn from it too.
+        if (!this.compassModeEnabled()) this.updateWindSectors(!first);
       });
     });
 
     effect(() => {
-      const raw = this.trueWindAngle();
-      const modeEnabled = this.compassModeEnabled();
-      if (!Number.isFinite(raw)) return;
-      const trueWindAngle = Math.round(raw);
+      const isShown = this.twaEnabled();
+      const trueWindAngle = this.trueWindAngle();
 
-      untracked(() => this.turn('twa', this.twaIndicator().nativeElement, trueWindAngle - (modeEnabled ? this.dialHeading : 0)));
+      untracked(() => this.placeMarker('twa', this.twaIndicator(), isShown, trueWindAngle));
+    });
+
+    // Compass mode changes what laylines and sectors are drawn from: both at once, to stay together.
+    effect(() => {
+      void this.compassModeEnabled();
+      untracked(() => {
+        this.updateCloseHauledLines(false);
+        this.updateWindSectors(false);
+      });
     });
 
     // Laylines follow the layline angle; hidden, they are drawn at once when shown again.
@@ -244,23 +264,21 @@ export class SvgWindsteerComponent implements OnDestroy {
     });
 
     effect(() => {
-      const raw = this.driftSet();
-      if (raw == null || !Number.isFinite(raw)) return;
-      const driftSet = Math.round(raw);
+      const isShown = this.driftEnabled() && this.compassMarkersVisible();
+      const driftSet = this.driftSet();
+      const dialHeading = this.dialHeading();
 
-      untracked(() => this.turn('set', this.setIndicator().nativeElement, driftSet));
+      untracked(() => this.placeMarker('set', this.setIndicator(), isShown, (driftSet ?? NaN) - dialHeading));
     });
 
-    // Ensure wind sectors update on min/mid/max or layline changes, and clear when disabled
+    // Ensure wind sectors update on min/mid/max or layline changes, and clear when disabled or without wind history
     effect(() => {
       const enabled = this.windSectorEnabled();
-      void this.trueWindMinHistoric();
-      void this.trueWindMidHistoric();
-      void this.trueWindMaxHistoric();
+      const history = [this.trueWindMinHistoric(), this.trueWindMidHistoric(), this.trueWindMaxHistoric()];
       void this.laylineAngle();
 
       untracked(() => {
-        if (!enabled) {
+        if (!enabled || history.some(angle => angle == null)) {
           // Stop any running sector animation and hide the sectors.
           stopTween(this.portSector().nativeElement, TWEEN);
           this.sectorsVisible.set(false);
@@ -276,16 +294,14 @@ export class SvgWindsteerComponent implements OnDestroy {
   private updateCloseHauledLines(animate = true): void {
     if (!this.closeHauledLineEnabled()) return;
 
-    // Dial-local angle must include heading so that dial rotation (-heading) yields boat-relative result
-    const modeEnabled = this.compassModeEnabled();
-    const heading = modeEnabled ? this.dialHeading : 0;
-    const boatBase = modeEnabled ? this.awaAngle : 0;
+    // Angles to the bow: either side of the apparent wind, or of the bow when compass mode is off.
+    const middle = this.compassModeEnabled() ? this.awaAngle : 0;
     const lay = Number(this.laylineAngle()) || 0;
-    this.animateLayline('port', normalizeAngle(heading + boatBase - lay), animate);
-    this.animateLayline('stbd', normalizeAngle(heading + boatBase + lay), animate);
+    this.animateLayline('port', normalizeAngle(middle - lay), animate);
+    this.animateLayline('stbd', normalizeAngle(middle + lay), animate);
   }
 
-  /** Animates a layline to a dial angle (shortest way round), or draws it at once. */
+  /** Animates a layline to an angle to the bow (shortest way round), or draws it at once. */
   private animateLayline(side: 'port' | 'stbd', to: number, withAnim: boolean): void {
     const el = (side === 'port' ? this.portLayline() : this.stbdLayline()).nativeElement;
     const from = this.laylineShown[side];
@@ -296,7 +312,7 @@ export class SvgWindsteerComponent implements OnDestroy {
     });
   }
 
-  /** Straight line from the dial centre out to the layline radius, at a dial angle. */
+  /** Straight line from the dial centre out to the layline radius, at an angle to the bow. */
   private laylinePath(angleDeg: number): string {
     const radian = (angleDeg * Math.PI) / 180;
     const x = Math.floor(this.RADIUS * Math.sin(radian) + this.CENTER);
@@ -311,7 +327,10 @@ export class SvgWindsteerComponent implements OnDestroy {
     const max = this.trueWindMaxHistoric();
     if (!this.windSectorEnabled() || min == null || mid == null || max == null) return;
 
-    const to: ISectorAngles = { min, mid, max };
+    // Angles to the bow of the apparent wind. With compass mode off, the laylines are either side of the bow,
+    // not of the wind, and the sectors stay on them.
+    const base = this.compassModeEnabled() ? 0 : -this.awaAngle;
+    const to: ISectorAngles = { min: normalizeAngle(min + base), mid: normalizeAngle(mid + base), max: normalizeAngle(max + base) };
     const from = this.sectorShown;
     this.sectorsVisible.set(true);
     const smallMove = from == null || (
@@ -377,15 +396,7 @@ export class SvgWindsteerComponent implements OnDestroy {
   private computeSectorPath(state: ISectorAngles, isPort: boolean): string {
     const lay = Number(this.laylineAngle()) || 0;
     const offset = lay * (isPort ? -1 : 1);
-    const modeEnabled = this.compassModeEnabled();
-    const heading = modeEnabled ? this.dialHeading : 0;
-    // Dial-local = heading + boat-relative (AWA min/mid/max + lay offset)
-    // When compass mode is off, position sectors relative to laylines (remove AWA base)
-    const toDial = (a: number) => modeEnabled
-      ? normalizeAngle(heading + a + offset)
-      : normalizeAngle(offset + a - this.awaAngle);
-    const mid = toDial(state.mid);
-    const signed = (a: number) => angleTurn(mid, toDial(a));
-    return ringArc(0, this.RADIUS, mid + signed(state.min), mid + signed(state.max));
+    const mid = normalizeAngle(state.mid + offset);
+    return ringArc(0, this.RADIUS, mid + angleTurn(state.mid, state.min), mid + angleTurn(state.mid, state.max));
   }
 }

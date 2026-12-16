@@ -215,15 +215,20 @@ export class WidgetWindComponent implements OnDestroy {
   protected courseOverGroundAngle = signal(0);
   protected appWindAngle = signal(0);
   protected appWindSpeed = signal(0);
-  protected trueWindAngle = signal(0);
+  /** True wind as received: an angle to the bow or a compass direction, as the path gives it. */
+  private readonly trueWindAngle = signal(0);
   protected trueWindSpeed = signal(0);
   protected driftFlow = signal(0);
   protected driftSet = signal(0);
   protected waypointAngle = signal(0);
   protected depth = signal(0);
   protected speed = signal(0);
-  /** Short unit symbols of the paths, e.g. 'kn'. */
   private readonly paths = computed(() => this.cfg().paths as IPathArray | undefined);
+  private readonly trueWindPath = computed(() => this.paths()?.['trueWindAngle']?.path ?? '');
+  protected readonly trueWindBowAngle = computed(() => trueWindToBow(this.trueWindPath(), this.trueWindAngle(), this.currentHeading()));
+  /** A true wind given as a compass direction needs the heading too. */
+  protected readonly hasTrueWindBowAngle = computed(() => this.hasTWA() && (this.hasHeading() || !isCompassDirection(this.trueWindPath())));
+  /** Short unit symbols of the paths, e.g. 'kn'. */
   protected readonly appWindSpeedUnit = computed(() => this.symbol('appWindSpeed'));
   protected readonly trueWindSpeedUnit = computed(() => this.symbol('trueWindSpeed'));
   protected readonly driftUnit = computed(() => this.symbol('drift'));
@@ -300,12 +305,14 @@ export class WidgetWindComponent implements OnDestroy {
     }
   };
   private onAppWindAngle = (u: IPathUpdate) => {
-    if (this.noData(u, this.hasAWA)) return;
+    if (this.noData(u, this.hasAWA)) {
+      this.clearWindHistory();
+      return;
+    }
     const next = normalizeAngle(u.data.value);
     if (!this.hasAWA() || this.angleDelta(this.appWindAngle(), next) >= this.DEG_EPSILON) {
       this.appWindAngle.set(next); this.hasAWA.set(true);
-      const cfg = this.runtime.options();
-      if (cfg?.windSectorEnable) this.addHistoricalWindDirection(next);
+      this.addHistoricalWindDirection(next);
     }
   };
   private onAppWindSpeed = (u: IPathUpdate) => {
@@ -324,10 +331,7 @@ export class WidgetWindComponent implements OnDestroy {
   };
   private onTrueWindAngle = (u: IPathUpdate) => {
     if (this.noData(u, this.hasTWA)) return;
-    const cfg = this.cfg();
-    const path = ((cfg.paths as IPathArray | undefined)?.['trueWindAngle']?.path) || '';
-    const base = computeTrueWindBaseAngle(path, u.data.value, this.currentHeading(), !!cfg?.compassModeEnabled);
-    const next = normalizeAngle(base);
+    const next = normalizeAngle(u.data.value);
     if (!this.hasTWA() || this.angleDelta(this.trueWindAngle(), next) >= this.DEG_EPSILON) {
       this.trueWindAngle.set(next); this.hasTWA.set(true);
     }
@@ -369,26 +373,30 @@ export class WidgetWindComponent implements OnDestroy {
   }
 
   private startWindSectors() {
+    this.clearWindHistory();
+    if (!this.cfg().windSectorEnable) return;
+
+    if (this.hasAWA()) this.addHistoricalWindDirection(this.appWindAngle());
+    this.windSectorObservableSub = interval(1000).subscribe(() => {
+      this.historicalCleanup();
+    });
+  }
+
+  /** Forgets the wind history: the sectors are hidden until the next apparent wind angle. */
+  private clearWindHistory() {
     this.windSamples = [];
     this.windMinDeque = [];
     this.windMaxDeque = [];
     this.windSampleIndex = 0;
     this.lastUnwrapped = null;
     this.lastSector = {};
-
-    if (!this.cfg().windSectorEnable) {
-      this.trueWindMinHistoric.set(undefined);
-      this.trueWindMidHistoric.set(undefined);
-      this.trueWindMaxHistoric.set(undefined);
-      return;
-    }
-
-    this.windSectorObservableSub = interval(1000).subscribe(() => {
-      this.historicalCleanup();
-    });
+    this.trueWindMinHistoric.set(undefined);
+    this.trueWindMidHistoric.set(undefined);
+    this.trueWindMaxHistoric.set(undefined);
   }
 
   private addHistoricalWindDirection(absAngle: number) {
+    if (!this.cfg().windSectorEnable) return;
     const now = Date.now();
     const u = this.unwrapAngle(absAngle);
     const i = this.windSampleIndex++;
@@ -401,27 +409,23 @@ export class WidgetWindComponent implements OnDestroy {
       this.windMaxDeque.pop();
     }
     this.windMaxDeque.push({ i, u });
+    this.historicalCleanup();
   }
 
+  /**
+   * Drops the angles older than the sector duration, then updates the sectors. A sample is a change of angle:
+   * the wind keeps it until the next one, so it only is too old when the next one is.
+   */
   private historicalCleanup() {
-    if (!this.cfg().windSectorEnable) return;
     const cutoff = Date.now() - (this.cfg().windSectorWindowSeconds ?? 5) * 1000;
-    while (this.windSamples.length && this.windSamples[0].t < cutoff) {
+    while (this.windSamples.length > 1 && this.windSamples[1].t < cutoff) {
       const removed = this.windSamples.shift();
       if (!removed) break;
       if (this.windMinDeque.length && this.windMinDeque[0].i === removed.i) this.windMinDeque.shift();
       if (this.windMaxDeque.length && this.windMaxDeque[0].i === removed.i) this.windMaxDeque.shift();
     }
 
-    if (!this.windSamples.length || !this.windMinDeque.length || !this.windMaxDeque.length) {
-      if (this.trueWindMinHistoric() !== undefined || this.trueWindMidHistoric() !== undefined || this.trueWindMaxHistoric() !== undefined) {
-        this.trueWindMinHistoric.set(undefined);
-        this.trueWindMidHistoric.set(undefined);
-        this.trueWindMaxHistoric.set(undefined);
-        this.lastSector = {};
-      }
-      return;
-    }
+    if (!this.windMinDeque.length || !this.windMaxDeque.length) return;
 
     const minU = this.windMinDeque[0].u;
     const maxU = this.windMaxDeque[0].u;
@@ -473,16 +477,25 @@ export class WidgetWindComponent implements OnDestroy {
 
 }
 
+/** Signal K names tell the two kinds of true wind apart: `direction...` is a compass direction, others are angles to the bow. */
+function isCompassDirection(path: string): boolean {
+  return /direction/i.test(path);
+}
+
 /**
- * Resolves the base angle to display for the configured true-wind path.
+ * The true wind as an angle to the bow, where its marker is drawn.
  *
- * `angleTrueWater` / `angleTrueGround` are boat-relative (true wind ANGLE). In enhanced/compass
- * mode the dial rotates with heading, so for those paths the heading is added to convert the angle
- * into a compass-frame true wind DIRECTION before rendering. In simple (bow-fixed) mode the dial
- * does not rotate, so the angle must stay boat-relative - matching apparent wind - otherwise it is
- * displaced by the heading (#1066, #1063). Direction-style paths are always passed through unchanged.
+ * For a compass direction (`directionTrue`, `directionMagnetic`), it is what is left after the heading. Others,
+ * such as `angleTrueWater` and `angleTrueGround`, already are angles to the bow: the heading has no part in
+ * them (#1066, #1063).
+ *
+ * @param path Signal K path of the true wind.
+ * @param value Value of the path, in degrees.
+ * @param heading Heading of the boat, in degrees.
+ * @returns The angle to the bow, in degrees.
+ * @example
+ * trueWindToBow('self.environment.wind.directionTrue', 135, 90); // 45
  */
-export function computeTrueWindBaseAngle(path: string, value: number, heading: number, compassModeEnabled: boolean): number {
-  const isBoatRelativeTrueWind = path.includes('angleTrueWater') || path.includes('angleTrueGround');
-  return isBoatRelativeTrueWind && compassModeEnabled ? normalizeAngle(heading + value) : value;
+export function trueWindToBow(path: string, value: number, heading: number): number {
+  return isCompassDirection(path) ? normalizeAngle(value - heading) : value;
 }

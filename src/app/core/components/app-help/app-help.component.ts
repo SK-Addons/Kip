@@ -8,6 +8,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
+import { DashboardService } from '../../services/dashboard.service';
 
 // Prism (code highlighting) and ClipboardJS (code copy buttons) are used ONLY by the markdown
 // help pages. They are imported here, in this lazily-loaded route component, so they ship in the
@@ -49,6 +50,7 @@ interface RawHelpMenuEntry {
 export class AppHelpComponent {
   protected readonly pageTitle = 'Help';
   private readonly _router = inject(Router);
+  private readonly _dashboard = inject(DashboardService);
   private readonly _route = inject(ActivatedRoute);
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _isMobileMenuMode = signal<boolean>(this.detectMobileMenuMode());
@@ -131,7 +133,7 @@ export class AppHelpComponent {
   }
 
   protected closePage(): void {
-    this._router.navigate(['/dashboard']);
+    this._dashboard.navigateToActive();
   }
 
   private resolveSelectedFile(page: string | null, files: HelpMenuEntry[]): string {

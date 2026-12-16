@@ -2,7 +2,7 @@ import { Component, effect, ElementRef, inject, OnDestroy, OnInit, signal, viewC
 import { DashboardService } from '../../core/services/dashboard.service';
 import { Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { debounceTime, distinctUntilChanged, map } from 'rxjs/operators';
+import { debounceTime } from 'rxjs/operators';
 import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
@@ -13,7 +13,7 @@ import { WidgetLayoutComponent } from '../../core/components/widget-layout/widge
 
 /** Keyboard step as a share of the range. */
 const KEY_STEP = 0.01;
-/** Longest wait for a PUT answer before server values move the knob again. */
+/** Longest wait for a PUT to show in the server value, before any server value moves the knob again. */
 const PUT_TIMEOUT_MS = 5000;
 const KEY_PAGE_STEP = 0.1;
 
@@ -100,16 +100,25 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
   protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
 
   private isDragging = false;
-  /** The user's value wins over server values from the change until its PUT is answered (or times out). */
+  /** Last value from the server, also when it did not move the knob. */
+  private serverValue: number | null = null;
+  /**
+   * Until then, the knob stays where the user put it, not to jump back: no server value moves it before the PUT
+   * is answered, then only a changed one. A device can take some time to give its new value.
+   */
   private holdUntil = 0;
+  private isAnswered = true;
   private pendingRequestId: string | null = null;
-  private valueChange$ = new Subject<number>();
+  /** Last value sent in the current drag or key press, not to send it twice. Each new one can send any value. */
+  private sentValue: number | null = null;
+  /** The user's value, on each move and key press: it is sent when they pause. */
+  private readonly userValue$ = new Subject<number>();
 
   constructor() {
     this.signalkRequestsService.subscribeRequest()
       .pipe(takeUntilDestroyed())
       .subscribe(request => {
-        if (request.requestId === this.pendingRequestId && request.state !== 'PENDING') this.releaseHold();
+        if (request.requestId === this.pendingRequestId && request.state !== 'PENDING') this.onAnswer(request.statusCode === 200);
       });
 
     effect(() => {
@@ -117,44 +126,61 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
       if (!gaugePath?.path) return; // nothing to observe yet
 
       untracked(() => {
-        this.streams.observe('gaugePath', (newValue) => {
-          if (this.isDragging || performance.now() < this.holdUntil) return;
-          const v = newValue?.data?.value as number | null | undefined;
-          this.fraction.set(this.toFraction(v ?? this.displayScale().lower));
-        });
+        this.streams.observe('gaugePath', (newValue) => this.onServerValue((newValue?.data?.value as number | null | undefined) ?? null));
       });
     });
   }
 
   ngOnInit(): void {
-    this.valueChange$
-      .pipe(
-        map((value) => {
-          const scale = this.displayScale();
-          // Snap to the exact bounds within 1% of either end.
-          if (this.isWithinMargin(value, scale.lower)) {
-            return scale.lower;
-          } else if (this.isWithinMargin(value, scale.upper)) {
-            return scale.upper;
-          }
-          // Round like the knob shows it (at least 2 decimals).
-          return parseFloat(value.toFixed(Math.max(2, this.cfg().numDecimal ?? 2)));
-        }),
-        debounceTime(200),
-        distinctUntilChanged()
-      )
-      .subscribe((value) => {
-        this.sendValue(value);
-      });
+    this.userValue$.pipe(debounceTime(200)).subscribe(value => this.sendValue(value));
   }
 
-  public sendValue(value: unknown): void {
+  private onServerValue(value: number | null): void {
+    const isChanged = value !== this.serverValue;
+    this.serverValue = value;
+    const isHeld = performance.now() < this.holdUntil && !(this.isAnswered && isChanged);
+    if (this.isDragging || isHeld) return;
+    this.holdUntil = 0;
+    this.showServerValue();
+  }
+
+  private showServerValue(): void {
+    this.fraction.set(this.toFraction(this.serverValue ?? this.displayScale().lower));
+  }
+
+  private onAnswer(isAccepted: boolean): void {
+    this.pendingRequestId = null;
+    this.isAnswered = true;
+    if (isAccepted) return;
+    this.holdUntil = 0;
+    if (!this.isDragging && this.serverValue !== null) this.showServerValue();
+  }
+
+  /** Keeps the knob where the user put it until the server has the value. */
+  private hold(): void {
+    this.pendingRequestId = null;
+    this.isAnswered = false;
+    this.holdUntil = performance.now() + PUT_TIMEOUT_MS;
+  }
+
+  /** Sends the user's value, unless the current drag or key press has already sent it. */
+  private sendValue(value: number): void {
     const path = this.gaugePathConfig()?.path;
-    if (!path) {
-      return;
-    }
+    if (!path || value === this.sentValue) return;
+    this.sentValue = value;
+    this.hold();
     this.pendingRequestId = this.signalkRequestsService.putRequest(path, value, this.id());
-    if (!this.pendingRequestId) this.releaseHold();
+    if (!this.pendingRequestId) this.onAnswer(false);
+  }
+
+  private valueToSend(): number {
+    const value = this.value();
+    const scale = this.displayScale();
+    // Snap to the exact bounds within 1% of either end.
+    if (this.isWithinMargin(value, scale.lower)) return scale.lower;
+    if (this.isWithinMargin(value, scale.upper)) return scale.upper;
+    // Round like the knob shows it (at least 2 decimals).
+    return parseFloat(value.toFixed(Math.max(2, this.cfg().numDecimal ?? 2)));
   }
 
   // --- pointer ------------------------------------------------------------
@@ -163,6 +189,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     // Edit mode: the dashboard owns the gestures (resize, move, double tap for options).
     if (!this.dashboard.isDashboardStatic()) return;
     this.isDragging = true;
+    this.sentValue = null;
     (e.currentTarget as Element | null)?.setPointerCapture?.(e.pointerId);
     this.updateFromPointer(e);
     e.stopPropagation();
@@ -177,7 +204,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
   protected onPointerEnd(): void {
     if (!this.isDragging) return;
     this.isDragging = false;
-    this.userChange();
+    this.sendValue(this.valueToSend());
   }
 
   // --- keyboard -----------------------------------------------------------
@@ -195,30 +222,20 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     if (next === null) return;
     e.preventDefault();
     this.fraction.set(clamp01(next));
-    this.userChange();
-  }
-
-  /** Queues the user's value for the debounced PUT and holds it against server values meanwhile. */
-  private userChange(): void {
-    this.pendingRequestId = null;
-    this.holdUntil = performance.now() + PUT_TIMEOUT_MS;
-    this.valueChange$.next(this.value());
-  }
-
-  private releaseHold(): void {
-    this.pendingRequestId = null;
-    this.holdUntil = 0;
+    this.sentValue = null;
+    this.hold(); // already before the PUT: no server value between two key presses
+    this.userValue$.next(this.valueToSend());
   }
 
   ngOnDestroy(): void {
-    this.valueChange$.complete();
+    this.userValue$.complete();
   }
 
   private updateFromPointer(e: PointerEvent): void {
     const rect = this.track().nativeElement.getBoundingClientRect();
     if (!rect.width) return;
     this.fraction.set(clamp01((e.clientX - rect.left) / rect.width));
-    this.valueChange$.next(this.value());
+    this.userValue$.next(this.valueToSend());
   }
 
   private toFraction(v: number): number {
