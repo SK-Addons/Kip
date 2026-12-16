@@ -4,6 +4,7 @@ widget-title {
   position: absolute;
   inset: 1px 0 auto;
   height: var(--band);
+  margin: 0;
   padding: 0 var(--kip-widget-card-padding);
   line-height: var(--band); /* centers the text in the band */
   /* The size of all the titles, or a share of the band. The band is one row of the dashboard: too low for the

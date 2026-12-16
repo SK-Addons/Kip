@@ -505,6 +505,7 @@ export class SettingsService {
     return this.widgetTitleSize.getValue();
   }
   public setWidgetTitleSize(size: WidgetTitleSize | undefined): void {
+    if (size === this.getWidgetTitleSize()) return; // nothing to save
     this.widgetTitleSize.next(size);
     const appConf = this.buildAppStorageObject();
 

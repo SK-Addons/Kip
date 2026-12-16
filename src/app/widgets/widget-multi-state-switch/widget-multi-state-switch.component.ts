@@ -80,7 +80,7 @@ export class WidgetMultiStateSwitchComponent {
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.cfg().color ?? 'contrast');
   /** Widget colours from the KIP theme palette: selected state and off state. */
-  protected readonly colors = computed(() => controlColors(this.cfg().color, this.theme()));
+  protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
 
   protected readonly currentValue = signal<unknown>(null);
 

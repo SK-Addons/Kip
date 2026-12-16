@@ -20,6 +20,7 @@
   flex: none;
   display: flex;
   align-items: flex-start;
+  justify-content: flex-end; // without a title, what is beside it stays at the right
   gap: var(--kip-widget-card-gap);
 
   // No title and nothing beside it: the body takes the whole tile.
@@ -30,8 +31,6 @@
 
 widget-title {
   flex: 1 1 0;
-  // The room above the capitals in the line of text: without it, the title looks lower than the padding.
-  margin-top: -0.1em;
 }
 
 // A size container of its own: in the content, 100cqw and 100cqh are the space under the title. A single

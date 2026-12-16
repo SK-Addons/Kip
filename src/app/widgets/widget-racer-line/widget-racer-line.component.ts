@@ -152,7 +152,7 @@ export class WidgetRacerLineComponent {
   private readonly ttb = signal<number | null>(null);
   private readonly displayLineIndex = signal(0);
   private readonly lines = signal<string[]>([]);
-  /** Named line in use (none for the default line), shown in the title band. */
+  /** Named line in use (none for the default line), shown beside the title. */
   protected readonly startLineName = signal<string | null>(null);
   protected mode = signal<number>(0);
 

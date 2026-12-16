@@ -1,6 +1,7 @@
 // Shared look for the modern electrical layouts (battery monitor, charger, solar, AC, inverter):
 // rows or cards in a widget-layout, whose text scales with the space under the title via container
-// query units. The host sets --items to the number of rows / cards. Sizes are capped but have no floor, so the widgets keep shrinking with the tile.
+// query units. The host sets --items to the number of rows / cards. Sizes are capped but have no
+// floor, so the widgets keep shrinking with the tile.
 :host {
   display: block;
   height: 100%;
@@ -10,14 +11,11 @@
 
 // The space under the title: rows or cards stacked from the top.
 .elec {
-  min-height: 0;
   display: flex;
   --items: 1;
   // Unfilled part of bars, segments and rings: the same grey as the boxes.
   --elec-track: var(--mat-sys-background);
   flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
   gap: var(--kip-widget-card-gap);
   color: var(--kip-contrast-color);
   overflow: hidden;

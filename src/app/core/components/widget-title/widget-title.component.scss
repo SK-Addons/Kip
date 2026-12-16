@@ -6,6 +6,8 @@
   font-size: var(--kip-title-size, 10cqh);
   font-weight: 400;
   line-height: 1.2;
+  // The room above the capitals in the line: without it, the title looks lower than the padding.
+  margin-top: -0.1em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

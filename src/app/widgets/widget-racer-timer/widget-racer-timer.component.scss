@@ -1,8 +1,9 @@
 @use '../shared/panel-button' as *;
 @use '../shared/racing-tile' as *;
 
-// Racer time to start, under the title: a large reading centred in the space above the keys, and a row of keys (control mode key first). Keys use the panel
-// button shared with the control widgets, in KIP's colours, as on the Countdown Timer.
+// Racer time to start, under the title: a large reading centred in the space above the keys, and a
+// row of keys (control mode key first). Keys use the panel button shared with the control widgets,
+// in KIP's colours, as on the Countdown Timer.
 :host {
   @include racing-host;
 }
@@ -15,12 +16,8 @@
 
 // OCS: beside the title.
 .pill-ocs {
-  flex: none;
-  align-self: center;
-  font-size: min(7cqh, 9cqw);
-  font-weight: 700;
-  line-height: 1;
-  color: var(--kip-zone-alarm-color);
+  @include racing-mark;
+  @include racing-ocs;
 }
 
 // The digits are centred in the row: between the title and the keys.

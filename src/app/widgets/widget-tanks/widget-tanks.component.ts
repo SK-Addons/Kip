@@ -91,7 +91,6 @@ export class WidgetTanksComponent implements OnDestroy {
       return colors;
     };
   });
-  /** Title in the contrast colour's dim tone, as other KIP widgets (tanks take their type colours). */
   protected readonly percentUnit = computed(() => this.units.getSymbol('percent'));
 
   protected readonly views = computed<TankView[]>(() => {

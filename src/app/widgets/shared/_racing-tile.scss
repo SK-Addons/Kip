@@ -13,16 +13,27 @@
   container-type: size;
 }
 
-// The tile grid: standard padding and gap tokens. Each widget sets its rows and --accent, and its padding
-// when it has no widget-layout.
+// The tile grid, with the standard gap. Each widget sets its rows and --accent.
 @mixin racing-tile {
-  --pad-x: var(--kip-widget-card-padding);
-  --pad-y: var(--kip-widget-card-padding);
   --gap: var(--kip-widget-card-gap);
   box-sizing: border-box;
   height: 100%;
   display: grid;
   gap: var(--gap);
+}
+
+// A mark beside the title (OCS, the line in use), sized from the tile.
+@mixin racing-mark {
+  align-self: center;
+  font-size: min(7cqh, 9cqw);
+  line-height: 1;
+}
+
+// OCS: over the line before the start.
+@mixin racing-ocs {
+  flex: none;
+  font-weight: 700;
+  color: var(--kip-zone-alarm-color);
 }
 
 // The reading's row: its content centred, in the --accent colour, sized from the row (container).

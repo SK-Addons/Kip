@@ -1,13 +1,15 @@
 <widget-layout [titleText]="displayName()" [color]="colorRole()">
   <!-- Beside the title: OCS when over the line, and the named line in use -->
-  <span widgetHeaderEnd class="marks">
-    @if (overLine()) {
-      <span class="mark-ocs">OCS</span>
-    }
-    @if (startLineName()) {
-      <span class="mark-line">{{ startLineName() }}</span>
-    }
-  </span>
+  @if (overLine() || startLineName()) {
+    <span widgetHeaderEnd class="marks">
+      @if (overLine()) {
+        <span class="mark-ocs">OCS</span>
+      }
+      @if (startLineName()) {
+        <span class="mark-line">{{ startLineName() }}</span>
+      }
+    </span>
+  }
   <div class="tile" [style.--accent]="dtsColor()" [style.--reading-em]="readingEm()" [style.--times-em]="timesEm()">
     <div class="reading">
       <span class="fit"><span class="value">{{ dtsText() }}</span><span class="kip-unit">{{ dtsUnit() }}</span></span>

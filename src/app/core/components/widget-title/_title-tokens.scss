@@ -16,7 +16,4 @@
   --kip-title-size: clamp(1.5rem, min(1rem + 3.15vmin, 2.125rem + 0.85vmin), 3.125rem);
 }
 
-// Unset: each title takes its size from its own tile.
-.kip-titles-proportional {
-  --kip-title-size: initial;
-}
+// kip-titles-proportional sets nothing: each title then takes its size from its own tile.

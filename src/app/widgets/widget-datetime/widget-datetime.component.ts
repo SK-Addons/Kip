@@ -82,8 +82,7 @@ export class WidgetDatetimeComponent {
   constructor() {
     effect(() => {
       const cfg = this.runtime.options();
-      const theme = this.theme();
-      if (!cfg || !theme) return;
+      if (!cfg) return;
       untracked(() => {
         const pathCfg = (cfg.paths as Record<string, IWidgetPath> | undefined)?.['gaugePath'];
         if (!pathCfg?.path) return; // wait for path

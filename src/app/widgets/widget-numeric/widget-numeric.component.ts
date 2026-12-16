@@ -24,8 +24,6 @@ const PREFORMATTED = ['latitudeSec', 'latitudeMin', 'longitudeSec', 'longitudeMi
   styleUrls: ['./widget-numeric.component.scss'],
   imports: [MinichartComponent, WidgetLayoutComponent, WidgetFitTextComponent],
   host: {
-    '[class.has-unit]': '!!unit()',
-    '[class.has-minmax]': '!!minMaxText()',
     '[style.--unit-em]': 'unitEm()',
     '[style.--minmax-em]': 'minMaxEm()'
   }

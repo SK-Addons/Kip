@@ -95,7 +95,6 @@ export class WidgetBmsComponent implements OnDestroy {
   protected readonly single = computed(() => this.modernItems().length === 1);
   /** Widget colour (charge, readings) and its dim tone, from the KIP palette. */
   protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
-  /** Title in the widget colour's dim tone, as other KIP widgets. */
 
   protected readonly hasBatteries = computed(() => this.visibleBatteries().length > 0);
   /** Steps of the 10-segment charge bar; a segment is lit while its step is below the item's litSegments. */

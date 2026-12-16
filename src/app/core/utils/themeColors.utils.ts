@@ -123,5 +123,5 @@ export function paletteColorVar(color: string | undefined, shade: 'full' | 'dim'
  * @example unitColorVar('blue') // 'var(--kip-blue-dim-color)'
  */
 export function unitColorVar(color: string | undefined): string | null {
-  return color && PALETTE_COLORS.includes(color) ? `var(--kip-${color}-dim-color)` : null;
+  return color && PALETTE_COLORS.includes(color) ? paletteColorVar(color, 'dim') : null;
 }

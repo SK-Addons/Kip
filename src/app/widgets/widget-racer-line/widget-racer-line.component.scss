@@ -1,7 +1,8 @@
 @use '../shared/racing-tile' as *;
 
-// Racer start line: OCS / line marks beside the title, then a large distance to the line, time to the line and time to burn, then a row of keys (control mode key first). Keys use
-// the panel button shared with the control widgets, in KIP's colours, as on the Racer timer.
+// Racer start line: OCS / line marks beside the title, then a large distance to the line, time to
+// the line and time to burn, then a row of keys (control mode key first). Keys use the panel button
+// shared with the control widgets, in KIP's colours, as on the Racer timer.
 :host {
   @include racing-host;
 }
@@ -14,19 +15,15 @@
 
 // Beside the title: OCS (alarm colour) and the named line in use.
 .marks {
-  align-self: center;
+  @include racing-mark;
   max-width: 50%;
   display: flex;
   align-items: center;
   gap: 0.5em;
-  font-size: min(7cqh, 9cqw);
-  line-height: 1;
 }
 
 .mark-ocs {
-  flex: none;
-  font-weight: 700;
-  color: var(--kip-zone-alarm-color);
+  @include racing-ocs;
 }
 
 .mark-line {

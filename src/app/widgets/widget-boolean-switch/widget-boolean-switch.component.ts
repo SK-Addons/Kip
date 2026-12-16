@@ -47,6 +47,7 @@ export class WidgetBooleanSwitchComponent {
   public switchControls = signal<IDynamicControl[]>([]);
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.runtime?.options()?.color ?? 'contrast');
+  protected readonly displayName = computed(() => this.runtime?.options()?.displayName ?? '');
   protected readonly showTitle = computed(() => this.runtime?.options()?.showLabel !== false);
 
   constructor() {

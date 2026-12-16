@@ -97,7 +97,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
 
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.cfg().color ?? 'contrast');
-  protected readonly colors = computed(() => controlColors(this.cfg().color, this.theme()));
+  protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
 
   private isDragging = false;
   /** The user's value wins over server values from the change until its PUT is answered (or times out). */

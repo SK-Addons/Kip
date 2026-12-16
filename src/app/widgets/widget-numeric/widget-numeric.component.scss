@@ -23,7 +23,7 @@ widget-fit-text,
 // by the component). Min / max takes the width left beside the unit, a padding apart: they never overlap.
 .foot {
   --unit-size: min(1em, 100cqw / max(var(--unit-em), 1));
-  --minmax-size: min(1em, 100cqw / max(var(--minmax-em), 1));
+  --minmax-size: max(0px, min(1em, (100cqw - var(--kip-widget-card-padding) - var(--unit-size) * var(--unit-em)) / max(var(--minmax-em), 0.01)));
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -35,10 +35,6 @@ widget-fit-text,
   pointer-events: none;
   // The unit symbols' colour (widget colour, dimmed), but not their size: the unit has its own place.
   color: var(--kip-unit-color, var(--kip-contrast-dim-color));
-}
-
-:host(.has-unit.has-minmax) .foot {
-  --minmax-size: max(0px, min(1em, (100cqw - var(--kip-widget-card-padding) - var(--unit-size) * var(--unit-em)) / max(var(--minmax-em), 0.01)));
 }
 
 .unit {

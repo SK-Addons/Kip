@@ -1,7 +1,8 @@
 @use '../shared/electrical-modern';
 
-// Tanks: gauge-like columns or horizontal rows under the title (shared .elec container). Text scales with the tile via container query units; sizes are capped but have
-// no floor, so the widget keeps shrinking with the tile.
+// Tanks: gauge-like columns or horizontal rows under the title (shared .elec container). Text
+// scales with the tile via container query units; sizes are capped but have no floor, so the widget
+// keeps shrinking with the tile.
 
 // Percentages are in the contrast colour (the bars show the tank type): so are their symbols, dimmed.
 :host {
