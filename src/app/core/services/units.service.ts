@@ -131,6 +131,7 @@ export class UnitsService implements OnDestroy {
     { group: 'Fuel Distance', units: [
       { measure: 'm/m3', description: "Meters per cubic meter (base)"},
       { measure: 'nm/l', description: "Nautical Miles per liter"},
+      { measure: 'l/nm', description: "Liters per nautical mile"},
       { measure: 'nm/g', description: "Nautical Miles per gallon"},
       { measure: 'km/l', description: "Kilometers per liter"},
       { measure: 'mpg', description: "Miles per Gallon"},
@@ -481,6 +482,8 @@ export class UnitsService implements OnDestroy {
 //  fuel consumption
     'm/m3': function(v) { return v; },
     'nm/l': Qty.swiftConverter('m/m^3', 'naut-mile/liter'),
+    // Convert metres per cubic metre to litres per nautical mile (1852 m, 1000 L).
+    'l/nm': (v: number) => Number.isFinite(v) && v > 0 ? 1_852_000 / v : null,
     'nm/g': Qty.swiftConverter('m/m^3', 'naut-mile/gallon'),
     'km/l': Qty.swiftConverter('m/m^3', 'km/liter'),
     'mpg': Qty.swiftConverter('m/m^3', 'mile/gallon'),
