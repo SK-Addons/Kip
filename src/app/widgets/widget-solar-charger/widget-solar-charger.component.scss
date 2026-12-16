@@ -4,7 +4,7 @@
 
 // A single unit has much more room: scale type up from the shared row size.
 .elec-rows:has(.solar:only-child) {
-  font-size: min(5.2cqh, 5cqw, 24px);
+  font-size: min(6.4cqh, 5.3cqw, 24px);
 }
 
 .node-label {

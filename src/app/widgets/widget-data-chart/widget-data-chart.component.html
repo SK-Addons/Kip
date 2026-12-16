@@ -1,20 +1,15 @@
 @if (hasPath()) {
-  <div class="tile" [style.--reading-em]="readingEm()">
-    <div class="head">
-      @if (showLabel()) {
-        <span class="label" [style.color]="labelColor()">{{ displayName() }}</span>
+  <widget-layout [titleText]="showLabel() ? displayName() : ''" [color]="colorRole()">
+    <span widgetHeaderEnd class="reading" [style.--reading-em]="readingEm()">
+      <span class="value">{{ valueText() }}</span>
+      @if (unitText()) {
+        <span [class.kip-degree]="unitText() === '°'" [class.kip-unit]="unitText() !== '°'">{{ unitText() }}</span>
       }
-      <span class="reading">
-        <span class="value" [style.color]="valueColor()">{{ valueText() }}</span>
-        @if (unitText()) {
-          <span [class.kip-degree]="unitText() === '°'" [class.kip-unit]="unitText() !== '°'">{{ unitText() }}</span>
-        }
-      </span>
-    </div>
+    </span>
     <div class="chart">
       <canvas #widgetDataChart></canvas>
     </div>
-  </div>
+  </widget-layout>
 } @else {
   <div class="empty-state">
     <p>Ready to configure</p>

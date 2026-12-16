@@ -36,12 +36,6 @@
   align-items: flex-end;
 }
 
-.label {
-  font-size: min(8.5cqmin, 20px);
-  font-weight: 500;
-  line-height: 1.2;
-}
-
 // Each reading gets half the width (about four characters).
 .reading {
   display: flex;

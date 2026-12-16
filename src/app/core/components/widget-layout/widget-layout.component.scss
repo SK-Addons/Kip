@@ -1,0 +1,46 @@
+// The title on top, the content in the space left. The host is the tile's size container: the sizes
+// of the header are shares of the tile.
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+}
+
+.tile {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kip-widget-card-gap);
+  padding: var(--kip-widget-card-padding);
+}
+
+.header {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kip-widget-card-gap);
+
+  // No title and nothing beside it: the body takes the whole tile.
+  &:empty {
+    display: none;
+  }
+}
+
+widget-title {
+  flex: 1 1 0;
+  // The room above the capitals in the line of text: without it, the title looks lower than the padding.
+  margin-top: -0.1em;
+}
+
+// A size container of its own: in the content, 100cqw and 100cqh are the space under the title. A single
+// element fills it; with more, the first takes the space that the others leave.
+.body {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}

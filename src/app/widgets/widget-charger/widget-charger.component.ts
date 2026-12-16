@@ -7,7 +7,7 @@ import { mostSevereState } from '../../core/utils/zone-state.util';
 import { UnitsService } from '../../core/services/units.service';
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { NgTemplateOutlet } from '@angular/common';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
 import type { ElectricalTrackedDevice, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../core/services/app-service';
@@ -24,7 +24,7 @@ function escapeRegex(value: string): string {
   selector: 'widget-charger',
   templateUrl: './widget-charger.component.html',
   styleUrl: './widget-charger.component.scss',
-  imports: [NgTemplateOutlet, WidgetTitleComponent],
+  imports: [NgTemplateOutlet, WidgetLayoutComponent],
 })
 export class WidgetChargerComponent implements OnDestroy {
   private static readonly CHARGER_DESCRIPTOR = getElectricalWidgetFamilyDescriptor('widget-charger');
@@ -152,9 +152,8 @@ export class WidgetChargerComponent implements OnDestroy {
 
     return this.resolveTitleText(chargers[0]);
   });
-  /** Widget colour (readings, stages) and its dim tone (title), from the KIP palette. */
+  /** Widget colour (readings, stages) and its dim tone, from the KIP palette. */
   protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
-  protected readonly labelColor = computed(() => this.colors().dim);
 
   /** What the titles depend on, so they rebuild only when a name, id or source changes, not on every reading. */
   private readonly titleSources = computed(

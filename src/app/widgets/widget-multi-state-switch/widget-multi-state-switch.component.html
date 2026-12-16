@@ -1,9 +1,6 @@
-<div class="panel" [class.with-title]="showLabel()" [style.--rows]="optionsCount() || 1" [style.--ctrl-color]="colors().color" [style.--ctrl-dim]="colors().dim" [style.--ctrl-on-color]="colors().onColor">
-  @if (showLabel()) {
-    <widget-title class="panel-title" [text]="displayName()" [color]="colors().color"></widget-title>
-  }
+<widget-layout [titleText]="showLabel() ? displayName() : ''" [color]="colorRole()">
   @if (hasOptions()) {
-    <div class="controls" role="radiogroup" [attr.aria-label]="displayName()" [attr.aria-disabled]="!canPut()">
+    <div class="controls" [style.--rows]="optionsCount() || 1" [style.--ctrl-color]="colors().color" [style.--ctrl-dim]="colors().dim" [style.--ctrl-on-color]="colors().onColor" role="radiogroup" [attr.aria-label]="displayName()" [attr.aria-disabled]="!canPut()">
       @for (opt of sortedOptions(); track opt.raw.value) {
         <button
           type="button"
@@ -33,7 +30,7 @@
   } @else {
     <p class="empty">No states available for this path.</p>
   }
-</div>
+</widget-layout>
 @if (!dashboard.isDashboardStatic()) {
   <div class="widgetOverlay"></div>
 }

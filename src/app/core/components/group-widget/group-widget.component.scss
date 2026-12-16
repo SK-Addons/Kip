@@ -1,9 +1,18 @@
 /* All the room above the widgets, from the edge of the group to the first widget: their margin too. */
 widget-title {
+  --band: calc(var(--gs-cell-height) + var(--gs-item-margin-top) - 1px);
   position: absolute;
   inset: 1px 0 auto;
-  height: calc(var(--gs-cell-height) + var(--gs-item-margin-top) - 1px);
-  z-index: auto; /* under the overlays */
+  height: var(--band);
+  padding: 0 var(--kip-widget-card-padding);
+  line-height: var(--band); /* centers the text in the band */
+  /* The size of all the titles, or a share of the band. The band is one row of the dashboard: too low for the
+     large size on a small screen. */
+  font-size: min(var(--kip-title-size, calc(0.55 * var(--band))), 0.8 * var(--band));
+
+  &.centered {
+    text-align: center;
+  }
 }
 
 /* Behind the widgets: the empty areas of the group. */

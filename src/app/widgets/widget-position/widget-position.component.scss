@@ -1,16 +1,7 @@
-@use '../shared/title-area' as *;
-
-// KIP layout: title band at the top (widget-title), latitude over longitude centred below, as large as it fits.
+// Latitude over longitude under the title, as large as they fit.
 // Text size and lines: widget-fit-text, shared with the other single-reading widgets.
 :host {
   display: block;
   width: 100%;
   height: 100%;
-  position: relative;
-  overflow: hidden;
-}
-
-// Space under the title band.
-widget-fit-text {
-  @include value-area-under-title;
 }

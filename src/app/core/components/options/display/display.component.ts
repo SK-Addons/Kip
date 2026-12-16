@@ -17,6 +17,8 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatRadioModule } from '@angular/material/radio';
 import { SignalKConnectionService } from '../../../services/signalk-connection.service';
 import { compare } from 'compare-versions';
+import { WidgetTitleComponent } from '../../widget-title/widget-title.component';
+import type { WidgetTitleSize } from '../../../interfaces/app-settings.interfaces';
 
 
 @Component({
@@ -32,7 +34,8 @@ import { compare } from 'compare-versions';
         MatInputModule,
         MatSlideToggleModule,
         MatSelectModule,
-        MatRadioModule
+        MatRadioModule,
+        WidgetTitleComponent
     ],
 })
 export class SettingsDisplayComponent implements OnInit {
@@ -56,6 +59,14 @@ export class SettingsDisplayComponent implements OnInit {
   protected hasDayNightSource = this.app.hasDayNightSource;
   protected isRedNightMode = model<boolean>(false);
   protected isLightTheme = model<boolean>(false);
+  /** Nothing is selected until the user chooses; the titles are then medium. */
+  protected widgetTitleSize = model<WidgetTitleSize | undefined>(undefined);
+  protected readonly widgetTitleSizes: { value: WidgetTitleSize; label: string }[] = [
+    { value: 'small', label: 'Small' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'large', label: 'Large' },
+    { value: 'proportional', label: 'Proportional' }
+  ];
   protected isRemoteControl = model<boolean>(false);
   protected instanceName = model<string>('');
   protected splitShellEnabled = model<boolean>(false);
@@ -77,6 +88,7 @@ export class SettingsDisplayComponent implements OnInit {
     this.autoNightMode.set(this.settings.getAutoNightMode());
     this.isLightTheme.set(this.settings.getThemeName() === this.LIGHT_THEME_NAME);
     this.isRedNightMode.set(this.settings.getRedNightMode());
+    this.widgetTitleSize.set(this.settings.getWidgetTitleSize());
     this.isRemoteControl.set(this.settings.getIsRemoteControl());
     this.instanceName.set(this.settings.getInstanceName());
     this.splitShellEnabled.set(this.settings.getSplitShellEnabled());
@@ -124,6 +136,7 @@ export class SettingsDisplayComponent implements OnInit {
     } else {
       this.settings.setThemeName("");
     }
+    this.settings.setWidgetTitleSize(this.widgetTitleSize());
     this.settings.setSplitShellEnabled(this.splitShellEnabled());
     this.settings.setSplitShellSide(this.splitShellSide());
     this.settings.setSplitShellSwipeDisabled(this.splitShellSwipeDisabled());

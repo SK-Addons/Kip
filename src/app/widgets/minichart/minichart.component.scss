@@ -1,9 +1,6 @@
 :host {
   display: block;
-  width: 100%;
-  // Below the title (its band is the top 10% plus the 10 px padding), with the same 10 px gap.
-  height: calc(90% - 2 * var(--kip-widget-card-padding));
   position: absolute;
-  left: 0;
-  bottom: 0;
+  // All the space under the title, to the edges of the tile: over the padding of widget-layout.
+  inset: 0 calc(-1 * var(--kip-widget-card-padding)) calc(-1 * var(--kip-widget-card-padding));
 }

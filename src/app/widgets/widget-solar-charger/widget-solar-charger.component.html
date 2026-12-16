@@ -1,71 +1,72 @@
-<widget-title [text]="displayLabel()" [color]="labelColor()" />
-@if (hasChargers()) {
-  <div class="elec" [style.--items]="modernItems().length || 1" [style.--accent]="colors().color">
-    @if (layout() === 'arc') {
-      <div class="elec-cards" role="list">
-        @for (item of modernItems(); track item.key) {
-          <div class="ecard arc-card" role="listitem">
-            @if (!single()) {
-              <div class="name">{{ item.name }}</div>
-            }
-            <div class="arc">
-              <svg viewBox="0 0 200 108" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
-                <path class="arc-track" d="M 14 100 A 86 86 0 0 1 186 100" pathLength="100" />
-                <path class="arc-value" d="M 14 100 A 86 86 0 0 1 186 100" pathLength="100" [style.stroke]="item.powerColor" [attr.stroke-dasharray]="item.arcPct + ' 100'" />
-              </svg>
-              <div class="arc-text">
-                <span class="big" [class.long]="item.powerText.length > 3" [style.color]="item.powerColor">{{ item.powerText }}<span class="kip-unit">W</span></span>
-                @if (item.scaleText) {
-                  <span class="muted">{{ item.scaleText }}</span>
-                }
-                <ng-container *ngTemplateOutlet="chips; context: { $implicit: item }" />
-              </div>
-            </div>
-            <div class="boxes">
-              <ng-container *ngTemplateOutlet="panel; context: { $implicit: item, cls: 'box' }" />
-              <ng-container *ngTemplateOutlet="battery; context: { $implicit: item, cls: 'box' }" />
-            </div>
-            <ng-container *ngTemplateOutlet="yields; context: { $implicit: item }" />
-          </div>
-        }
-      </div>
-    } @else {
-      <div class="elec-rows" role="list">
-        @for (item of modernItems(); track item.key) {
-          <div class="erow solar" role="listitem">
-            @if (!single()) {
-              <div class="erow-head">
-                <span class="name">{{ item.name }}</span>
-                <ng-container *ngTemplateOutlet="chips; context: { $implicit: item }" />
-              </div>
-            }
-            <div class="flow" aria-hidden="true">
-              <ng-container *ngTemplateOutlet="panel; context: { $implicit: item, cls: 'node' }" />
-              <span class="flow-arrow"></span>
-              <div class="node node-power">
-                <span class="big" [style.color]="item.powerColor">{{ item.powerText }}<span class="kip-unit">W</span></span>
-                @if (item.ratedText) {
-                  <span class="muted">{{ item.ratedText }}</span>
-                }
-                @if (single()) {
+<widget-layout [titleText]="displayLabel()" [color]="colorRole()">
+  @if (hasChargers()) {
+    <div class="elec" [style.--items]="modernItems().length || 1" [style.--accent]="colors().color">
+      @if (layout() === 'arc') {
+        <div class="elec-cards" role="list">
+          @for (item of modernItems(); track item.key) {
+            <div class="ecard arc-card" role="listitem">
+              @if (!single()) {
+                <div class="name">{{ item.name }}</div>
+              }
+              <div class="arc">
+                <svg viewBox="0 0 200 108" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+                  <path class="arc-track" d="M 14 100 A 86 86 0 0 1 186 100" pathLength="100" />
+                  <path class="arc-value" d="M 14 100 A 86 86 0 0 1 186 100" pathLength="100" [style.stroke]="item.powerColor" [attr.stroke-dasharray]="item.arcPct + ' 100'" />
+                </svg>
+                <div class="arc-text">
+                  <span class="big" [class.long]="item.powerText.length > 3" [style.color]="item.powerColor">{{ item.powerText }}<span class="kip-unit">W</span></span>
+                  @if (item.scaleText) {
+                    <span class="muted">{{ item.scaleText }}</span>
+                  }
                   <ng-container *ngTemplateOutlet="chips; context: { $implicit: item }" />
-                }
+                </div>
               </div>
-              <span class="flow-arrow"></span>
-              <ng-container *ngTemplateOutlet="battery; context: { $implicit: item, cls: 'node' }" />
+              <div class="boxes">
+                <ng-container *ngTemplateOutlet="panel; context: { $implicit: item, cls: 'box' }" />
+                <ng-container *ngTemplateOutlet="battery; context: { $implicit: item, cls: 'box' }" />
+              </div>
+              <ng-container *ngTemplateOutlet="yields; context: { $implicit: item }" />
             </div>
-            <ng-container *ngTemplateOutlet="yields; context: { $implicit: item }" />
-          </div>
-        }
-      </div>
-    }
-  </div>
-} @else {
-  <div class="elec elec-empty">
-    <div class="elec-empty-title">No solar chargers detected</div>
-    <div class="elec-empty-sub">Check Signal K solar paths or select chargers in widget settings.</div>
-  </div>
-}
+          }
+        </div>
+      } @else {
+        <div class="elec-rows" role="list">
+          @for (item of modernItems(); track item.key) {
+            <div class="erow solar" role="listitem">
+              @if (!single()) {
+                <div class="erow-head">
+                  <span class="name">{{ item.name }}</span>
+                  <ng-container *ngTemplateOutlet="chips; context: { $implicit: item }" />
+                </div>
+              }
+              <div class="flow" aria-hidden="true">
+                <ng-container *ngTemplateOutlet="panel; context: { $implicit: item, cls: 'node' }" />
+                <span class="flow-arrow"></span>
+                <div class="node node-power">
+                  <span class="big" [style.color]="item.powerColor">{{ item.powerText }}<span class="kip-unit">W</span></span>
+                  @if (item.ratedText) {
+                    <span class="muted">{{ item.ratedText }}</span>
+                  }
+                  @if (single()) {
+                    <ng-container *ngTemplateOutlet="chips; context: { $implicit: item }" />
+                  }
+                </div>
+                <span class="flow-arrow"></span>
+                <ng-container *ngTemplateOutlet="battery; context: { $implicit: item, cls: 'node' }" />
+              </div>
+              <ng-container *ngTemplateOutlet="yields; context: { $implicit: item }" />
+            </div>
+          }
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="elec elec-empty">
+      <div class="elec-empty-title">No solar chargers detected</div>
+      <div class="elec-empty-sub">Check Signal K solar paths or select chargers in widget settings.</div>
+    </div>
+  }
+</widget-layout>
 
 <!-- Charging state -->
 <ng-template #chips let-item>

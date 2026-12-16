@@ -13,14 +13,8 @@
   container-type: size;
 }
 
-// widget-title fills the host and draws the title in its top band; taps go through to the keys.
-@mixin racing-title {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-// The tile grid: standard padding and gap tokens. Each widget sets its rows, padding and --accent.
+// The tile grid: standard padding and gap tokens. Each widget sets its rows and --accent, and its padding
+// when it has no widget-layout.
 @mixin racing-tile {
   --pad-x: var(--kip-widget-card-padding);
   --pad-y: var(--kip-widget-card-padding);

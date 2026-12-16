@@ -20,6 +20,11 @@ export interface IConfig {
   dashboards: Dashboard[];
 }
 
+/** Size of the widget titles: the same in all widgets, or a share of each tile (`proportional`). */
+export const WIDGET_TITLE_SIZES = ['small', 'medium', 'large', 'proportional'] as const;
+export type WidgetTitleSize = typeof WIDGET_TITLE_SIZES[number];
+export const DEFAULT_WIDGET_TITLE_SIZE: WidgetTitleSize = 'medium';
+
 export interface IAppConfig {
   configVersion: number;
   autoNightMode: boolean;
@@ -35,6 +40,8 @@ export interface IAppConfig {
   splitShellSwipeDisabled?: boolean;
   splitShellWidth?: number;
   widgetHistoryDisabled?: boolean;
+  /** Not set until the user chooses: the titles then have DEFAULT_WIDGET_TITLE_SIZE. */
+  widgetTitleSize?: WidgetTitleSize;
 }
 
 export interface IThemeConfig {

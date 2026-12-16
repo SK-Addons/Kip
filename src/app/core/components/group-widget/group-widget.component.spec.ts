@@ -4,7 +4,6 @@ import { By } from '@angular/platform-browser';
 import { GridStackNode } from 'gridstack';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppService } from '../../services/app-service';
 import { DashboardService } from '../../services/dashboard.service';
 import { DialogService } from '../../services/dialog.service';
 import { ToastService } from '../../services/toast.service';
@@ -44,8 +43,7 @@ describe('GroupWidgetComponent', () => {
         { provide: DashboardService, useValue: dashboard },
         { provide: DialogService, useValue: dialog },
         { provide: ToastService, useValue: toast },
-        { provide: WidgetMenuService, useValue: widgetMenu },
-        { provide: AppService, useValue: { cssThemeColorRoles$: of({ blue: 'blue', green: 'green' }) } }
+        { provide: WidgetMenuService, useValue: widgetMenu }
       ]
     })
     .compileComponents();
@@ -76,9 +74,7 @@ describe('GroupWidgetComponent', () => {
   afterEach(() => groupContent.parentElement?.remove());
 
   it('shows the title in the colour of the group', () => {
-    const { titleColor } = component as unknown as { titleColor: () => string };
-
-    expect(titleColor()).toBe('blue');
+    expect(fixture.nativeElement.querySelector('widget-title').style.color).toBe('var(--kip-blue-color)');
   });
 
   it('opens its menu on itself', () => {
@@ -134,14 +130,12 @@ describe('GroupWidgetComponent', () => {
 
   it('restores the saved title and colour when the edit is canceled', () => {
     dialog.openWidgetOptions.mockReturnValue({ afterClosed: () => of({ displayName: 'Engines', color: 'green' }) });
-    const { titleColor, runtime } = component as unknown as {
-      titleColor: () => string;
-      runtime: { options: () => { displayName: string } };
-    };
+    const { runtime } = component as unknown as { runtime: { options: () => { displayName: string } } };
+    const titleColor = () => fixture.nativeElement.querySelector('widget-title').style.color;
     component.openWidgetOptions(new Event('doubletap'));
     fixture.detectChanges();
     expect(runtime.options().displayName).toBe('Engines');
-    expect(titleColor()).toBe('green');
+    expect(titleColor()).toBe('var(--kip-green-color)');
 
     // Gridstack gives the saved widget back when the dashboard loads its saved layout.
     component.deserialize({
@@ -150,7 +144,7 @@ describe('GroupWidgetComponent', () => {
     fixture.detectChanges();
 
     expect(runtime.options().displayName).toBe('Batteries');
-    expect(titleColor()).toBe('blue');
+    expect(titleColor()).toBe('var(--kip-blue-color)');
   });
 
   describe('its grid', () => {

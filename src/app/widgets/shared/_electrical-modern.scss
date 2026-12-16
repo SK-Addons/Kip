@@ -1,28 +1,17 @@
 // Shared look for the modern electrical layouts (battery monitor, charger, solar, AC, inverter):
-// KIP's widget title (<widget-title>) in the top band, then rows or cards under it whose text
-// scales with the tile via container query units. The host sets --items to the number of
-// rows / cards. Sizes are capped but have no floor, so the widgets keep shrinking with the tile.
-@use 'title-area' as *;
-
+// rows or cards in a widget-layout, whose text scales with the space under the title via container
+// query units. The host sets --items to the number of rows / cards. Sizes are capped but have no floor, so the widgets keep shrinking with the tile.
 :host {
   display: block;
   height: 100%;
   width: 100%;
-  position: relative;
   overflow: hidden;
-  container-type: size;
 }
 
-// Title canvas over the whole tile, as in other KIP widgets; content sits under its band.
-widget-title {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-// Space under the title band, inside the standard padding: rows or cards stacked from the top.
+// The space under the title: rows or cards stacked from the top.
 .elec {
-  @include area-under-title;
+  min-height: 0;
+  display: flex;
   --items: 1;
   // Unfilled part of bars, segments and rings: the same grey as the boxes.
   --elec-track: var(--mat-sys-background);
@@ -32,7 +21,6 @@ widget-title {
   gap: var(--kip-widget-card-gap);
   color: var(--kip-contrast-color);
   overflow: hidden;
-  pointer-events: auto;
 }
 
 // No device found: a centred message in place of the rows / cards.
@@ -59,7 +47,7 @@ widget-title {
   display: grid;
   grid-template-rows: repeat(var(--items), minmax(0, 1fr));
   row-gap: var(--kip-widget-card-gap);
-  font-size: min(calc(100cqh / var(--items) * 0.13), 4.6cqw, 22px);
+  font-size: min(calc(100cqh / var(--items) * 0.16), 4.9cqw, 22px);
 }
 
 .erow {
@@ -261,7 +249,7 @@ widget-title {
   grid-template-columns: repeat(var(--items), minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr);
   gap: var(--kip-widget-card-gap);
-  font-size: min(calc(100cqw / var(--items) * 0.08), 5.5cqh, 22px);
+  font-size: min(calc(100cqw / var(--items) * 0.085), 6.7cqh, 22px);
 }
 
 .ecard {

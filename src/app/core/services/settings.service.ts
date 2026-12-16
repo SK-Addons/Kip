@@ -6,7 +6,7 @@ import { IWidget } from '../interfaces/widgets-interface';
 import { IUnitDefaults } from './units.service';
 import { UUID } from '../utils/uuid.util';
 
-import { IConfig, IAppConfig, IConnectionConfig, IThemeConfig, INotificationConfig, ISignalKUrl } from "../interfaces/app-settings.interfaces";
+import { IConfig, IAppConfig, IConnectionConfig, IThemeConfig, INotificationConfig, ISignalKUrl, WIDGET_TITLE_SIZES, WidgetTitleSize } from "../interfaces/app-settings.interfaces";
 import { DefaultAppConfig, DefaultConnectionConfig as DefaultConnectionConfig, DefaultThemeConfig } from '../../../default-config/config.blank.const';
 import { DefaultUnitsConfig } from '../../../default-config/config.blank.units.const'
 import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
@@ -56,6 +56,7 @@ export class SettingsService {
   private splitShellSwipeDisabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
   private splitShellWidth: BehaviorSubject<number> = new BehaviorSubject<number>(0.5);
   private widgetHistoryDisabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
+  private widgetTitleSize: BehaviorSubject<WidgetTitleSize | undefined> = new BehaviorSubject<WidgetTitleSize | undefined>(undefined);
 
   public proxyEnabled = false;
   public signalKSubscribeAll = false;
@@ -214,6 +215,9 @@ export class SettingsService {
     this.dataSets = appConfig.dataSets;
     this.unitDefaults.next(appConfig.unitDefaults);
     this.kipKNotificationConfig.next(appConfig.notificationConfig);
+    // Read before the settings below: a missing one is saved at once, with all the others as they are then.
+    // Not saved itself when missing: the user has not chosen yet. An unknown value counts as no choice.
+    this.widgetTitleSize.next(WIDGET_TITLE_SIZES.find(size => size === appConfig.widgetTitleSize));
 
     if (appConfig.autoNightMode === undefined) {
       this.setAutoNightMode(false);
@@ -493,6 +497,24 @@ export class SettingsService {
     }
   }
 
+  public getWidgetTitleSizeAsO() {
+    return this.widgetTitleSize.asObservable();
+  }
+  /** The size the user chose for the widget titles; `undefined` when they have not chosen. */
+  public getWidgetTitleSize(): WidgetTitleSize | undefined {
+    return this.widgetTitleSize.getValue();
+  }
+  public setWidgetTitleSize(size: WidgetTitleSize | undefined): void {
+    this.widgetTitleSize.next(size);
+    const appConf = this.buildAppStorageObject();
+
+    if (this.useSharedConfig) {
+      this.patchSharedConfig('IAppConfig', appConf);
+    } else {
+      this.saveAppConfigToLocalStorage();
+    }
+  }
+
     public getWidgetHistoryDisabledAsO() {
     return this.widgetHistoryDisabled.asObservable();
   }
@@ -718,7 +740,8 @@ export class SettingsService {
       splitShellSide: this.splitShellSide.getValue() ?? 'right',
       splitShellWidth: this.splitShellWidth.getValue() ?? 0.5,
       splitShellSwipeDisabled: this.splitShellSwipeDisabled.getValue(),
-      widgetHistoryDisabled: this.widgetHistoryDisabled.getValue()
+      widgetHistoryDisabled: this.widgetHistoryDisabled.getValue(),
+      widgetTitleSize: this.widgetTitleSize.getValue()
     }
     return storageObject;
   }

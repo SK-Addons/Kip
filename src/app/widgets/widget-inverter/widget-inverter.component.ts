@@ -10,7 +10,7 @@ import { InverterLayout, IWidgetSvcConfig } from '../../core/interfaces/widgets-
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import type { ITheme } from '../../core/services/app-service';
 import { controlColors } from '../shared/control-colors';
 import { chargeStageStep } from '../shared/charge-stage';
@@ -33,7 +33,7 @@ type PendingUpdate =
   selector: 'widget-inverter',
   templateUrl: './widget-inverter.component.html',
   styleUrl: './widget-inverter.component.scss',
-  imports: [NgTemplateOutlet, WidgetTitleComponent]
+  imports: [NgTemplateOutlet, WidgetLayoutComponent]
 })
 export class WidgetInverterComponent implements OnDestroy {
   public id = input.required<string>();
@@ -129,9 +129,10 @@ export class WidgetInverterComponent implements OnDestroy {
   });
   protected readonly layout = computed<InverterLayout>(() => this.runtime.options()?.inverterLayout === 'rows' ? 'rows' : 'flow');
   protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
-  /** Widget colour (readings, bars) and its dim tone (title, units), from the KIP palette. */
-  protected readonly colors = computed(() => controlColors(this.runtime.options()?.color ?? 'blue', this.theme()));
-  protected readonly labelColor = computed(() => this.colors().dim);
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'blue');
+  /** Widget colour (readings, bars) and its dim tone (units), from the KIP palette. */
+  protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
 
   protected readonly views = computed<InverterView[]>(() => {
     const theme = this.theme();

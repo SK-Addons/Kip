@@ -11,8 +11,8 @@ import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dat
 
 import { Chart, ChartConfiguration, ChartData, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { readingWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
-import { controlColors } from '../shared/control-colors';
 
 interface AnnPlugin {
   annotation?: {
@@ -34,6 +34,7 @@ interface IDataSetRow { x: number, y: number }
   selector: 'widget-data-chart',
   templateUrl: './widget-data-chart.component.html',
   styleUrl: './widget-data-chart.component.scss',
+  imports: [WidgetLayoutComponent]
 })
 export class WidgetDataChartComponent implements OnDestroy {
   // Host2 functional inputs supplied by host container
@@ -95,15 +96,13 @@ export class WidgetDataChartComponent implements OnDestroy {
   private lastAverageValue: number | null = null;
   private lastMinimumValue: number | null = null;
   private lastMaximumValue: number | null = null;
-  // Header (label, current value, unit) is HTML so it scales with the tile like the other widgets.
+  // Header (title, current value, unit) is HTML so it scales with the tile like the other widgets.
   protected readonly valueText = signal('--');
   protected readonly displayName = computed(() => this.runtime.options()?.displayName ?? '');
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'contrast');
   protected readonly showLabel = computed(() => this.runtime.options()?.showLabel ?? true);
   protected readonly unitText = computed(() => this.unitsService.getSymbol(this.runtime.options()?.convertUnitTo));
-  /** Header colours: the value in the widget colour, the label in its dim tone, as on the other tiles. */
-  private readonly palette = computed(() => controlColors(this.runtime.options()?.color, this.theme()));
-  protected readonly valueColor = computed(() => this.palette().color);
-  protected readonly labelColor = computed(() => this.palette().dim);
   /** Reading width in em (digits as 8) with its unit, for its fit-to-width size. */
   protected readonly readingEm = computed(() => {
     return Math.max(1, readingWidthEm(this.valueText(), '600') + unitWidthEm(this.unitText()));

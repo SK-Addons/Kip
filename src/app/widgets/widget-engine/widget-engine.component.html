@@ -1,115 +1,116 @@
-<widget-title [text]="displayLabel()" [color]="widgetColors().dim" />
-@if (hasEngines()) {
-  <div [class]="'elec engine layout-' + layout()" [style.--items]="views().length || 1">
-    @switch (layout()) {
+<widget-layout [titleText]="displayLabel()" [color]="colorRole()">
+  @if (hasEngines()) {
+    <div [class]="'elec engine layout-' + layout()" [style.--items]="views().length || 1">
+      @switch (layout()) {
 
-      <!-- Classic: tachometer with hour meter and alarm lamps, plus small dials -->
-      @case ('classic') {
-        @if (classicSides(); as sides) {
-          @let v = views()[0];
-          <div class="classic-single">
-            <div class="side">
-              @for (r of sides.left; track r.kind) { <ng-container *ngTemplateOutlet="smallDial; context: { $implicit: r }" /> }
+        <!-- Classic: tachometer with hour meter and alarm lamps, plus small dials -->
+        @case ('classic') {
+          @if (classicSides(); as sides) {
+            @let v = views()[0];
+            <div class="classic-single">
+              <div class="side">
+                @for (r of sides.left; track r.kind) { <ng-container *ngTemplateOutlet="smallDial; context: { $implicit: r }" /> }
+              </div>
+              <ng-container *ngTemplateOutlet="tach; context: { $implicit: v }" />
+              <div class="side">
+                @for (r of sides.right; track r.kind) { <ng-container *ngTemplateOutlet="smallDial; context: { $implicit: r }" /> }
+              </div>
             </div>
-            <ng-container *ngTemplateOutlet="tach; context: { $implicit: v }" />
-            <div class="side">
-              @for (r of sides.right; track r.kind) { <ng-container *ngTemplateOutlet="smallDial; context: { $implicit: r }" /> }
+          } @else {
+            <div class="engine-columns">
+              @for (v of views(); track v.id) {
+                <div class="classic-col">
+                  <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
+                  <ng-container *ngTemplateOutlet="tach; context: { $implicit: v }" />
+                  <div class="small-row" [style.--n]="smallDialSlots()">
+                    @for (r of v.readings; track r.kind) { <ng-container *ngTemplateOutlet="smallDial; context: { $implicit: r }" /> }
+                  </div>
+                </div>
+              }
             </div>
-          </div>
-        } @else {
+          }
+        }
+
+        <!-- Dial: rev arc with lamps inside, then the readings -->
+        @case ('dial') {
           <div class="engine-columns">
             @for (v of views(); track v.id) {
-              <div class="classic-col">
-                <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
-                <ng-container *ngTemplateOutlet="tach; context: { $implicit: v }" />
-                <div class="small-row" [style.--n]="smallDialSlots()">
-                  @for (r of v.readings; track r.kind) { <ng-container *ngTemplateOutlet="smallDial; context: { $implicit: r }" /> }
+              <div class="dial-col" [class.named]="showNames()">
+                @if (showNames()) {
+                  <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
+                }
+                <div class="dial-wrap rev-dial">
+                  <svg-dial-gauge label="RPM" [valueText]="v.rpmText" [value]="v.rpmK" [min]="0"
+                    [max]="v.rpmMaxK" [majorTicks]="v.rpmDial.majorTicks" [highlights]="v.rpmDial.highlights"
+                    [color]="v.rpmColor" [scaleColor]="widgetColors().dim" [valueColor]="v.rpmColor"
+                    [showTicks]="false" [animationMs]="dialAnimationMs" />
+                  <div class="dial-extra">
+                    <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
+                  </div>
+                </div>
+                <div class="reading-grid">
+                  @for (r of v.readings; track r.kind) {
+                    <div class="reading-cell">
+                      <ng-container *ngTemplateOutlet="readingBody; context: { $implicit: r }" />
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Columns: one column per engine with reading rows -->
+        @case ('columns') {
+          <div class="engine-columns">
+            @for (v of views(); track v.id) {
+              <div class="col" [class.single]="!showNames()">
+                @if (showNames()) {
+                  <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
+                }
+                <div class="rpm-line">
+                  <ng-container *ngTemplateOutlet="rpmText; context: { $implicit: v }" />
+                  <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
+                </div>
+                <ng-container *ngTemplateOutlet="rpmBar; context: { $implicit: v }" />
+                <div class="reading-rows">
+                  @for (r of v.readings; track r.kind) {
+                    <div class="reading-row">
+                      <ng-container *ngTemplateOutlet="readingBody; context: { $implicit: r }" />
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Compact: one row per engine, lamps only when something needs attention -->
+        @case ('compact') {
+          <div class="compact-rows" role="list">
+            @for (v of views(); track v.id) {
+              <div class="compact-row" role="listitem">
+                @if (showNames()) {
+                  <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
+                }
+                <div class="rpm-line">
+                  <ng-container *ngTemplateOutlet="rpmText; context: { $implicit: v }" />
+                  <ng-container *ngTemplateOutlet="rpmBar; context: { $implicit: v }" />
+                  <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
                 </div>
               </div>
             }
           </div>
         }
       }
-
-      <!-- Dial: rev arc with lamps inside, then the readings -->
-      @case ('dial') {
-        <div class="engine-columns">
-          @for (v of views(); track v.id) {
-            <div class="dial-col" [class.named]="showNames()">
-              @if (showNames()) {
-                <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
-              }
-              <div class="dial-wrap rev-dial">
-                <svg-dial-gauge label="RPM" [valueText]="v.rpmText" [value]="v.rpmK" [min]="0"
-                  [max]="v.rpmMaxK" [majorTicks]="v.rpmDial.majorTicks" [highlights]="v.rpmDial.highlights"
-                  [color]="v.rpmColor" [scaleColor]="widgetColors().dim" [valueColor]="v.rpmColor"
-                  [showTicks]="false" [animationMs]="dialAnimationMs" />
-                <div class="dial-extra">
-                  <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
-                </div>
-              </div>
-              <div class="reading-grid">
-                @for (r of v.readings; track r.kind) {
-                  <div class="reading-cell">
-                    <ng-container *ngTemplateOutlet="readingBody; context: { $implicit: r }" />
-                  </div>
-                }
-              </div>
-            </div>
-          }
-        </div>
-      }
-
-      <!-- Columns: one column per engine with reading rows -->
-      @case ('columns') {
-        <div class="engine-columns">
-          @for (v of views(); track v.id) {
-            <div class="col" [class.single]="!showNames()">
-              @if (showNames()) {
-                <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
-              }
-              <div class="rpm-line">
-                <ng-container *ngTemplateOutlet="rpmText; context: { $implicit: v }" />
-                <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
-              </div>
-              <ng-container *ngTemplateOutlet="rpmBar; context: { $implicit: v }" />
-              <div class="reading-rows">
-                @for (r of v.readings; track r.kind) {
-                  <div class="reading-row">
-                    <ng-container *ngTemplateOutlet="readingBody; context: { $implicit: r }" />
-                  </div>
-                }
-              </div>
-            </div>
-          }
-        </div>
-      }
-
-      <!-- Compact: one row per engine, lamps only when something needs attention -->
-      @case ('compact') {
-        <div class="compact-rows" role="list">
-          @for (v of views(); track v.id) {
-            <div class="compact-row" role="listitem">
-              @if (showNames()) {
-                <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
-              }
-              <div class="rpm-line">
-                <ng-container *ngTemplateOutlet="rpmText; context: { $implicit: v }" />
-                <ng-container *ngTemplateOutlet="rpmBar; context: { $implicit: v }" />
-                <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
-              </div>
-            </div>
-          }
-        </div>
-      }
-    }
-  </div>
-} @else {
-  <div class="elec elec-empty">
-    <div class="elec-empty-title">No engines detected</div>
-    <div class="elec-empty-sub">Engine data appears here when Signal K publishes propulsion values, or choose engines in the widget settings.</div>
-  </div>
-}
+    </div>
+  } @else {
+    <div class="elec elec-empty">
+      <div class="elec-empty-title">No engines detected</div>
+      <div class="elec-empty-sub">Engine data appears here when Signal K publishes propulsion values, or choose engines in the widget settings.</div>
+    </div>
+  }
+</widget-layout>
 
 <ng-template #engineHead let-v>
   <div class="engine-head"><span class="name">{{ v.name }}</span></div>

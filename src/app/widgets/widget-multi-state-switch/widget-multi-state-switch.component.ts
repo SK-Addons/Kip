@@ -6,7 +6,7 @@ import { ISkPossibleValue } from '../../core/interfaces/signalk-interfaces';
 import { controlColors } from '../shared/control-colors';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { MatIconModule } from '@angular/material/icon';
 import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
 import { WidgetMetadataDirective } from '../../core/directives/widget-metadata.directive';
@@ -34,7 +34,7 @@ interface UiOption {
   selector: 'widget-multi-state-switch',
   templateUrl: './widget-multi-state-switch.component.html',
   styleUrl: './widget-multi-state-switch.component.scss',
-  imports: [WidgetTitleComponent, MatIconModule]
+  imports: [WidgetLayoutComponent, MatIconModule]
 })
 export class WidgetMultiStateSwitchComponent {
   public id = input.required<string>();
@@ -77,7 +77,9 @@ export class WidgetMultiStateSwitchComponent {
   protected readonly showLabel = computed(() => this.cfg().showLabel ?? true);
   private readonly controlPath = computed(() => this.getControlPath(this.cfg()));
 
-  /** Widget colours from the KIP theme palette: title, selected state and off state. */
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.cfg().color ?? 'contrast');
+  /** Widget colours from the KIP theme palette: selected state and off state. */
   protected readonly colors = computed(() => controlColors(this.cfg().color, this.theme()));
 
   protected readonly currentValue = signal<unknown>(null);

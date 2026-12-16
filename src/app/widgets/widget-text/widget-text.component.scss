@@ -1,17 +1,8 @@
-@use '../shared/title-area' as *;
-
-// KIP layout: title band at the top (widget-title), the text centred below, as large as it fits: short texts stay on one
-// line; long ones spread over up to three lines.
+// The text under the title, as large as it fits: short texts stay on one line, long ones spread over up
+// to three lines.
 // Text size and lines: widget-fit-text, shared with the other single-reading widgets.
 :host {
   display: block;
   width: 100%;
   height: 100%;
-  position: relative;
-  overflow: hidden;
-}
-
-// Space under the title band.
-widget-fit-text {
-  @include value-area-under-title;
 }

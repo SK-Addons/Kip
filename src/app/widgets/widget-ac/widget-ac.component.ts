@@ -8,7 +8,7 @@ import { AcLayout, IWidgetSvcConfig } from '../../core/interfaces/widgets-interf
 import { TState } from '../../core/interfaces/signalk-interfaces';
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import type { ITheme } from '../../core/services/app-service';
 import { controlColors } from '../shared/control-colors';
 import { autoScale, clamp01, formatNumber, formatPower, titleCase } from '../shared/electrical-format';
@@ -25,7 +25,7 @@ import type { AcLine, AcLineSnapshot, AcLineView, AcSnapshot, AcView } from './w
   selector: 'widget-ac',
   templateUrl: './widget-ac.component.html',
   styleUrl: './widget-ac.component.scss',
-  imports: [NgTemplateOutlet, WidgetTitleComponent]
+  imports: [NgTemplateOutlet, WidgetLayoutComponent]
 })
 export class WidgetAcComponent implements OnDestroy {
   public id = input.required<string>();
@@ -76,9 +76,10 @@ export class WidgetAcComponent implements OnDestroy {
     return layout === 'cards' || layout === 'compact' ? layout : 'rows';
   });
   protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
-  /** Widget colour (readings, bars) and its dim tone (title, units), from the KIP palette. */
-  protected readonly colors = computed(() => controlColors(this.runtime.options()?.color ?? 'blue', this.theme()));
-  protected readonly labelColor = computed(() => this.colors().dim);
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'blue');
+  /** Widget colour (readings, bars) and its dim tone (units), from the KIP palette. */
+  protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
 
   protected readonly views = computed<AcView[]>(() => {
     const theme = this.theme();

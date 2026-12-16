@@ -1,4 +1,4 @@
-<div #tile class="tile" [class.vertical]="isVertical()" [style.--reading-chars]="readingChars()" [style.--zone-size]="zoneSize()"
+<div #tile class="tile" [class.vertical]="isVertical()" [class.with-ticks]="ticks().length > 0" [style.--reading-chars]="readingChars()" [style.--zone-size]="zoneSize()"
   role="meter" [attr.aria-valuemin]="min()" [attr.aria-valuemax]="max()" [attr.aria-valuenow]="value()"
   [attr.aria-valuetext]="valueText() + ' ' + unit()">
   <div class="info">
@@ -10,7 +10,7 @@
     </div>
   </div>
 
-  <div class="scale" [class.with-ticks]="ticks().length > 0">
+  <div class="scale">
     <div class="rail">
       <div class="track">
         @if (!showNeedle()) {

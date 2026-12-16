@@ -5,7 +5,7 @@ import { Injectable } from '@angular/core';
 })
 export class CanvasService {
   public readonly DEFAULT_FONT = 'Roboto';
-  /** Margin of canvas titles and text; the same as the --kip-widget-card-padding token (styles.scss). */
+  /** Margin of canvas text; the same as the --kip-widget-card-padding token (styles.scss). */
   public readonly EDGE_BUFFER = 10;
   /** Enable verbose canvas diagnostics (dev only) */
   public debug = false;
@@ -285,107 +285,6 @@ export class CanvasService {
   }
 
   /**
-   * Draws the widget title on the canvas with optimal font size.
-   * Used by the widget title component to render the title text.
-   *
-   * @param ctx The canvas rendering context.
-   * @param text Text to be drawn on the canvas.
-   * @param color Text color.
-   * @param fontWeight Font weight (e.g., 'normal', 'bold').
-   * @param canvasWidth The width of the canvas in CSS pixels.
-   * @param canvasHeight The height of the canvas in CSS pixels.
-   * @param titleFraction Text height, as a fraction of the canvas height.
-   * @param center Center the text across (`x`) or down (`y`) the canvas. By default it starts at the top left.
-  *
-  * Units: `canvasWidth`/`canvasHeight` are expected to be CSS pixels. If the
-  * provided context has already been transformed for device pixels (e.g. via
-  * `ctx.setTransform(scale,0,0,scale,0,0)`), this method writes coordinates
-  * in CSS pixel units (the service avoids multiplying offsets by DPR).
-   */
-  public drawTitle(
-    ctx: CanvasRenderingContext2D,
-    text: string,
-    color: string,
-    fontWeight = 'normal',
-    canvasWidth: number,
-    canvasHeight: number,
-    titleFraction = 0.1, // default for widgets
-    center: { x?: boolean; y?: boolean } = {}
-  ): void {
-    if (!ctx) return;
-    const runDraw = () => {
-      // The service contract: canvasWidth/canvasHeight are CSS pixels.
-      // Ensure the context is in CSS-pixel user-space while measuring/drawing.
-      let restored = false;
-      try {
-        const maybeCtx = ctx as CanvasRenderingContext2D & { getTransform?: () => DOMMatrix };
-        if (typeof maybeCtx.getTransform === 'function') {
-          const m = maybeCtx.getTransform();
-          const currentScale = (m && m.a) ? m.a : 1;
-          if (Math.abs(currentScale - this.scaleFactor) > 1e-6) {
-            ctx.save();
-            ctx.setTransform(this.scaleFactor, 0, 0, this.scaleFactor, 0, 0);
-            restored = true;
-          }
-        } else {
-          // Best-effort when getTransform isn't available: set transform
-          try { ctx.save(); ctx.setTransform(this.scaleFactor, 0, 0, this.scaleFactor, 0, 0); restored = true; } catch { /* ignore */ }
-        }
-
-        this.drawTitleInternal(ctx, text, color, fontWeight, canvasWidth, canvasHeight, titleFraction, center);
-
-        if (restored) ctx.restore();
-      } catch (err) {
-        console.warn('[CanvasService] drawTitle failed', err);
-        try { this.drawTitleInternal(ctx, text, color, fontWeight, canvasWidth, canvasHeight, titleFraction, center); } catch { /* ignore */ }
-      }
-    };
-
-    if (this.areFontsLoaded()) {
-      this.fontsReadyPromise.then(() => requestAnimationFrame(runDraw)).catch(() => requestAnimationFrame(runDraw));
-    } else {
-      // If fonts not ready, schedule draw once fonts settle (and still use RAF)
-      this.fontsReadyPromise
-        .then(() => requestAnimationFrame(runDraw))
-        .catch((err) => {
-          console.warn(`[CanvasService] Font readiness failed: ${err}`);
-          requestAnimationFrame(runDraw);
-        });
-    }
-  }
-
-  private drawTitleInternal(
-    ctx: CanvasRenderingContext2D,
-    text: string,
-    color: string,
-    fontWeight = 'normal',
-    canvasWidth: number,
-    canvasHeight: number,
-    titleFraction: number,
-    center: { x?: boolean; y?: boolean } = {}
-  ): void {
-    if (!ctx) return;
-
-    const maxWidth = canvasWidth - 2 * this.EDGE_BUFFER;
-    const maxHeight = Math.round(canvasHeight * titleFraction);
-    const fontSize = this.calculateOptimalFontSize(ctx, text, maxWidth, maxHeight, fontWeight);
-
-    ctx.clearRect(0, 0, canvasWidth, canvasHeight);
-    ctx.font = `${fontWeight} ${fontSize}px ${this.DEFAULT_FONT}`;
-    ctx.fillStyle = color;
-    ctx.textAlign = center.x ? 'center' : 'left';
-    const x = center.x ? canvasWidth / 2 : this.EDGE_BUFFER;
-    if (center.y) {
-      // Center the capitals, as the eye does: the 'middle' baseline makes room for accents and leaves them too high.
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillText(text, x, (canvasHeight + ctx.measureText('H').actualBoundingBoxAscent) / 2, maxWidth);
-    } else {
-      ctx.textBaseline = 'top';
-      ctx.fillText(text, x, this.EDGE_BUFFER, maxWidth);
-    }
-  }
-
-  /**
    * Clears the entire canvas.
    *
    * @param ctx The canvas rendering context.
@@ -503,59 +402,6 @@ export class CanvasService {
     }
     this._fontSizeCache.set(cacheKey, maxFontSize);
     return maxFontSize;
-  }
-
-  /**
-   * Creates an offscreen canvas bitmap containing a title, matching the widget-title visual proportion.
-   * The title occupancy is determined by drawTitle's default titleFraction.
-   * The bitmap is allocated at device-pixel size for sharpness.
-   *
-   * @param text The title text to render.
-   * @param color The color of the text.
-   * @param fontWeight The font weight (e.g., 'normal', 'bold').
-   * @param cssWidth The width of the widget (CSS pixels).
-   * @param cssHeight The height of the widget (CSS pixels).
-   * @returns The offscreen canvas element containing the rendered title.
-  *
-  * Units/contract: `cssWidth`/`cssHeight` are CSS pixels. The returned
-  * canvas is backed by a device-pixel-sized backing store (its `.width` and
-  * `.height` equal `css * devicePixelRatio`). The offscreen context is scaled
-  * so drawing functions receive CSS-pixel coordinates.
-   */
-  public createTitleBitmap(
-    text: string,
-    color: string,
-    fontWeight: string,
-    cssWidth: number,
-    cssHeight: number,
-    titleFraction = 0.1
-  ): HTMLCanvasElement {
-    const offscreen = document.createElement('canvas');
-    offscreen.width = Math.round(cssWidth * this.scaleFactor);
-    offscreen.height = Math.round(cssHeight * this.scaleFactor);
-    offscreen.style.width = `${cssWidth}px`;
-    offscreen.style.height = `${cssHeight}px`;
-
-    const offCtx = offscreen.getContext('2d');
-    if (offCtx) {
-      offCtx.setTransform(this.scaleFactor, 0, 0, this.scaleFactor, 0, 0);
-      // Use provided titleFraction (defaults to 0.1) for consistent appearance.
-      // receive a visible bitmap even if web fonts are still loading.
-      this.drawTitleInternal(offCtx, text, color, fontWeight, cssWidth, cssHeight, titleFraction);
-      // If fonts are not yet ready, schedule a re-render when they load so
-      // the offscreen bitmap updates with correct metrics. Widgets that cache
-      // the returned canvas should redraw when they detect the bitmap changed.
-      if (!this.areFontsLoaded()) {
-        this.fontsReadyPromise.then(() => {
-          try {
-            // re-scale in case DPR changed
-            offCtx.setTransform(this.scaleFactor, 0, 0, this.scaleFactor, 0, 0);
-            this.drawTitleInternal(offCtx, text, color, fontWeight, cssWidth, cssHeight, titleFraction);
-          } catch { /* ignore */ }
-        }).catch(() => { /* ignore */ });
-      }
-    }
-    return offscreen;
   }
 
   /**

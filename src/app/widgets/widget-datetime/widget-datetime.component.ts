@@ -1,11 +1,10 @@
 import { Component, effect, inject, signal, input, computed, untracked } from '@angular/core';
 import { formatDate } from '@angular/common';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { getColors } from '../../core/utils/themeColors.utils';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { ITheme } from '../../core/services/app-service';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { balancedLines, FIT_FONT_WEIGHT } from '../../core/utils/widget-text.util';
 import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/widget-fit-text.component';
 
@@ -13,7 +12,7 @@ import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/wi
   selector: 'widget-datetime',
   templateUrl: './widget-datetime.component.html',
   styleUrls: ['./widget-datetime.component.scss'],
-  imports: [WidgetTitleComponent, WidgetFitTextComponent]
+  imports: [WidgetLayoutComponent, WidgetFitTextComponent]
 })
 export class WidgetDatetimeComponent {
   public id = input.required<string>();
@@ -51,9 +50,8 @@ export class WidgetDatetimeComponent {
   protected dateTimezone = computed(() => this.runtime.options()?.dateTimezone ?? 'System Timezone -');
   /** Timezone for formatDate: the configured zone's abbreviation or GMT offset ('' for the system zone). */
   private readonly timeZoneGMT = computed(() => this.getGMTOffset(this.dateTimezone()));
-  private readonly palette = computed(() => getColors(this.runtime.options()?.color ?? 'contrast', this.theme()));
-  protected readonly labelColor = computed(() => this.palette().dim);
-  protected readonly valueColor = computed(() => this.palette().color);
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'contrast');
 
   /** The date / time in the configured format and timezone. */
   protected readonly valueText = computed(() => {

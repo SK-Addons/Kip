@@ -18,7 +18,7 @@ const TWEEN = 'value';
 
 /**
  * Presentational bar gauge: large value and unit (the widget shows its title with
- * widget-title), then a rounded bar with a thin zone strip and optional scale labels. Horizontal or vertical.
+ * widget-layout), then a rounded bar with a thin zone strip and optional scale labels. Horizontal or vertical.
  * Positions are percentages of the scale, so the bar scales with the tile;
  * text sizes use container query units.
  *

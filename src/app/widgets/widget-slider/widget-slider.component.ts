@@ -9,7 +9,7 @@ import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.dir
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { ITheme } from '../../core/services/app-service';
 import { controlColors } from '../shared/control-colors';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 
 /** Keyboard step as a share of the range. */
 const KEY_STEP = 0.01;
@@ -21,7 +21,7 @@ const KEY_PAGE_STEP = 0.1;
   selector: 'widget-slider',
   templateUrl: './widget-slider.component.html',
   styleUrl: './widget-slider.component.scss',
-  imports: [WidgetTitleComponent],
+  imports: [WidgetLayoutComponent],
 })
 export class WidgetSliderComponent implements OnInit, OnDestroy {
   public id = input.required<string>();
@@ -95,8 +95,9 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     return s.lower + (s.upper - s.lower) * this.fraction();
   });
 
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.cfg().color ?? 'contrast');
   protected readonly colors = computed(() => controlColors(this.cfg().color, this.theme()));
-  protected readonly labelColor = computed(() => this.colors().dim);
 
   private isDragging = false;
   /** The user's value wins over server values from the change until its PUT is answered (or times out). */

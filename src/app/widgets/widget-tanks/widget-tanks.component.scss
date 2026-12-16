@@ -1,7 +1,6 @@
 @use '../shared/electrical-modern';
 
-// Tanks: KIP title band, then gauge-like columns or horizontal rows under it (shared .elec
-// container). Text scales with the tile via container query units; sizes are capped but have
+// Tanks: gauge-like columns or horizontal rows under the title (shared .elec container). Text scales with the tile via container query units; sizes are capped but have
 // no floor, so the widget keeps shrinking with the tile.
 
 // Percentages are in the contrast colour (the bars show the tank type): so are their symbols, dimmed.
@@ -34,7 +33,7 @@
   grid-template-columns: repeat(var(--items), minmax(0, 1fr));
   // Tanks use their share of the width (bar and type grow) rather than leaving it as space between them.
   gap: var(--kip-widget-card-gap);
-  font-size: min(calc(100cqw / var(--items) * 0.19), 6.2cqh, 30px);
+  font-size: min(calc(100cqw / var(--items) * 0.2), 7.6cqh, 30px);
 }
 
 .tank-col {

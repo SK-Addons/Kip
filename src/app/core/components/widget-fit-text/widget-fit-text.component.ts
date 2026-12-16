@@ -11,7 +11,7 @@ import { DEGREE_SCALE, FIT_FONT_WEIGHT, FIT_LINE_HEIGHT, fitBestTextLayout, font
  * the largest is shown, its glyphs reaching the box's sides, or its top and bottom.
  *
  * @example
- * <widget-fit-text [candidates]="[[text], [date, time]]" [color]="valueColor()" />
+ * <widget-fit-text [candidates]="[[text], [date, time]]" />
  * <widget-fit-text [candidates]="[['12.3']]" unit="kn" [color]="valueColor()" />
  */
 @Component({
@@ -24,7 +24,8 @@ import { DEGREE_SCALE, FIT_FONT_WEIGHT, FIT_LINE_HEIGHT, fitBestTextLayout, font
 export class WidgetFitTextComponent {
   /** Line arrangements of the reading, in order of preference (fewer lines first). */
   public readonly candidates = input.required<string[][]>();
-  public readonly color = input.required<string>();
+  /** Colour of the reading; without it, the colour of the widget, inherited from widget-layout. */
+  public readonly color = input<string>();
   /**
    * Cut a line that still overflows the box with an ellipsis (…), a safety net for free text:
    * the fitted size already makes the lines fit, so it changes neither the size nor the place

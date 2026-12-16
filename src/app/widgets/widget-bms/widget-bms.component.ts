@@ -2,7 +2,7 @@ import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, sign
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { BmsBankConfig, BmsBankConnectionMode, BmsWidgetConfig, ElectricalTrackedDevice, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
@@ -18,7 +18,7 @@ import type { ITheme } from '../../core/services/app-service';
   selector: 'widget-bms',
   templateUrl: './widget-bms.component.html',
   styleUrl: './widget-bms.component.scss',
-  imports: [WidgetTitleComponent]
+  imports: [WidgetLayoutComponent]
 })
 export class WidgetBmsComponent implements OnDestroy {
   private static readonly BMS_DESCRIPTOR = getElectricalWidgetFamilyDescriptor('widget-bms');
@@ -96,7 +96,6 @@ export class WidgetBmsComponent implements OnDestroy {
   /** Widget colour (charge, readings) and its dim tone, from the KIP palette. */
   protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
   /** Title in the widget colour's dim tone, as other KIP widgets. */
-  protected readonly labelColor = computed(() => this.colors().dim);
 
   protected readonly hasBatteries = computed(() => this.visibleBatteries().length > 0);
   /** Steps of the 10-segment charge bar; a segment is lit while its step is below the item's litSegments. */

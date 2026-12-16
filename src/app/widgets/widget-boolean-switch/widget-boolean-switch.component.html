@@ -1,13 +1,10 @@
-<div class="panel" [class.with-title]="showTitle()" [style.--rows]="switchControls().length || 1">
-  @if (showTitle()) {
-    <widget-title class="panel-title" [text]="runtime?.options()?.displayName ?? ''" [color]="labelColor()"></widget-title>
-  }
-  <div class="controls" role="group" [attr.aria-label]="runtime?.options()?.displayName ?? ''">
+<widget-layout [titleText]="showTitle() ? (runtime?.options()?.displayName ?? '') : ''" [color]="colorRole()">
+  <div class="controls" [style.--rows]="switchControls().length || 1" role="group" [attr.aria-label]="runtime?.options()?.displayName ?? ''">
     @for (ctrl of switchControls(); track ctrl.pathID) {
       <boolean-control class="control" [control]="ctrl" [theme]="theme()" (toggleClick)="toggle($event)" />
     }
   </div>
-</div>
+</widget-layout>
 @if (!dashboard.isDashboardStatic()) {
   <div class="widgetOverlay"></div>
 }

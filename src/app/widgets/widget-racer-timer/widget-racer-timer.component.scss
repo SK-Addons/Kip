@@ -1,35 +1,23 @@
 @use '../shared/panel-button' as *;
 @use '../shared/racing-tile' as *;
 
-// Racer time to start: KIP title band (widget-title), a large reading centred in the space
-// between the title and the keys, and a row of keys (control mode key first). Keys use the panel
+// Racer time to start, under the title: a large reading centred in the space above the keys, and a row of keys (control mode key first). Keys use the panel
 // button shared with the control widgets, in KIP's colours, as on the Countdown Timer.
 :host {
   @include racing-host;
 }
 
-.tile-title {
-  @include racing-title;
-}
-
 .tile {
   @include racing-tile;
   --accent: var(--kip-contrast-color);
-  position: relative;
   grid-template-rows: minmax(0, 1fr) minmax(0, 0.45fr);
-  // Under the title band, like the other widgets with a title.
-  padding: calc(15cqh + var(--gap)) var(--pad-x) var(--pad-y);
 }
 
-// OCS: in the title band, right corner.
+// OCS: beside the title.
 .pill-ocs {
-  position: absolute;
-  top: 0;
-  right: var(--pad-x);
-  height: 15cqh;
-  display: flex;
-  align-items: center;
-  font-size: 7cqh;
+  flex: none;
+  align-self: center;
+  font-size: min(7cqh, 9cqw);
   font-weight: 700;
   line-height: 1;
   color: var(--kip-zone-alarm-color);
@@ -43,8 +31,6 @@
 
   .fit {
     @include racing-reading-fit(0.85);
-    // Raised a little: the title text sits high in its band, so true centring looks low.
-    translate: 0 -4cqh;
   }
 }
 
@@ -52,7 +38,7 @@
   min-height: 0;
   display: flex;
   gap: var(--gap);
-  font-size: min(8cqh, 5.5cqw, 24px);
+  font-size: min(10cqh, 5.8cqw, 24px);
 }
 
 // Keys in the KIP blue (dim at rest, full when pressed), with the main actions in red as in KIP.

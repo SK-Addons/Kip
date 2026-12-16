@@ -67,6 +67,42 @@
       <mat-expansion-panel>
         <mat-expansion-panel-header>
           <mat-panel-title>
+            Widget Titles
+          </mat-panel-title>
+          @if (!isPhonePortrait().matches) {
+            <mat-panel-description>
+              Choose the size of the widget titles.
+            </mat-panel-description>
+          }
+        </mat-expansion-panel-header>
+        <p id="widget-title-size-helper">
+          Small, Medium and Large give all the titles the same size, adapted to each screen. Proportional
+          follows the size of each widget. The examples show the size on this screen.
+        </p>
+        <mat-radio-group class="title-sizes"
+          name="widgetTitleSize"
+          aria-label="Size of the widget titles"
+          aria-describedby="widget-title-size-helper"
+          [(ngModel)]="widgetTitleSize">
+          @for (option of widgetTitleSizes; track option.value) {
+            <mat-radio-button class="title-size" [value]="option.value">
+              <span [class]="'title-preview kip-titles-' + option.value" aria-hidden="true">
+                <widget-title text="Aa" />
+                @if (option.value === 'proportional') {
+                  <widget-title text="Aa" />
+                }
+              </span>
+              {{ option.label }}
+            </mat-radio-button>
+          }
+        </mat-radio-group>
+      </mat-expansion-panel>
+    </mat-accordion>
+    <br />
+    <mat-accordion>
+      <mat-expansion-panel>
+        <mat-expansion-panel-header>
+          <mat-panel-title>
             Chartplotter Mode
           </mat-panel-title>
           @if (!isPhonePortrait().matches) {

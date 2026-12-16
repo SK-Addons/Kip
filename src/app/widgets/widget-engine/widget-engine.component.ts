@@ -11,7 +11,7 @@ import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { getHighlights } from '../../core/utils/zones-highlight.utils';
 import { adjustLinearScaleAndMajorTicks } from '../../core/utils/dataScales.util';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { SvgDialGaugeComponent, DialNeedleStyle } from '../svg-dial-gauge/svg-dial-gauge.component';
 import { controlColors } from '../shared/control-colors';
 import { type ElectricalBand, clamp01, formatNumber } from '../shared/electrical-format';
@@ -33,7 +33,7 @@ import type {
   selector: 'widget-engine',
   templateUrl: './widget-engine.component.html',
   styleUrl: './widget-engine.component.scss',
-  imports: [WidgetTitleComponent, SvgDialGaugeComponent, NgTemplateOutlet]
+  imports: [WidgetLayoutComponent, SvgDialGaugeComponent, NgTemplateOutlet]
 })
 export class WidgetEngineComponent implements OnDestroy {
   public id = input.required<string>();
@@ -124,8 +124,10 @@ export class WidgetEngineComponent implements OnDestroy {
     return Number.isFinite(max) && max > 0 ? Math.max(1000, max) : 4000;
   });
   protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
-  /** Widget colour; its dim shade is the title colour and the dial face ring, as in other KIP widgets. */
-  protected readonly widgetColors = computed(() => controlColors(this.runtime.options()?.color ?? 'blue', this.theme()));
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'blue');
+  /** Widget colour; its dim shade is the dial face ring, as in other KIP widgets. */
+  protected readonly widgetColors = computed(() => controlColors(this.colorRole(), this.theme()));
   protected readonly rpmUnit = computed(() => this.units.getSymbol('rpm'));
   /** Lamp icon parts by kind (keyed by string: the lamp template's context is untyped). */
   protected readonly icons: Readonly<Record<string, EngineIconPart[]>> = ENGINE_ICONS;

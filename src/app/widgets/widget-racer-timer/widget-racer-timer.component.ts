@@ -20,13 +20,13 @@ import {FormsModule} from '@angular/forms';
 import { readingWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../shared/control-colors';
 import { formatClock, playBeep } from '../shared/racing';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 
 @Component({
   selector: 'widget-racer-timer',
   templateUrl: './widget-racer-timer.component.html',
   styleUrls: ['./widget-racer-timer.component.scss'],
-  imports: [FormsModule, WidgetTitleComponent]
+  imports: [FormsModule, WidgetLayoutComponent]
 })
 export class WidgetRacerTimerComponent {
   // Functional inputs
@@ -65,8 +65,9 @@ export class WidgetRacerTimerComponent {
   /** Distance to the start line, used for OCS. */
   private readonly dtsValue = signal<number | null>(null);
   private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetRacerTimerComponent.DEFAULT_CONFIG);
-  private readonly palette = computed(() => controlColors(this.normalizedConfig().color, this.theme()));
-  protected readonly labelColor = computed(() => this.palette().dim);
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.normalizedConfig().color ?? 'contrast');
+  private readonly palette = computed(() => controlColors(this.colorRole(), this.theme()));
   /**
    * Reading colour: widget colour, then Alert under 60 s, Warn under 10 s, Alarm when over the
    * line; and OCS: over the start line (distance to the line negative) in the final seconds or at the start.
