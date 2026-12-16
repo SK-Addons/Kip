@@ -336,11 +336,12 @@ export class DashboardService {
   }
 
   /**
-   * Navigates the router to the currently active dashboard.
+   * Navigates the router to the currently active dashboard, or to the first one when none is active yet
+   * (KIP was opened or reloaded on another page).
    * This updates the browser URL and triggers Angular routing.
    */
   public navigateToActive(): void {
-    this._router.navigate(['/dashboard', this.activeDashboard()]);
+    this._router.navigate(['/dashboard', this.activeDashboard() ?? 0]);
   }
 
   /**

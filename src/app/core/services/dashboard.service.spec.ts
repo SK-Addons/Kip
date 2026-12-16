@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Router } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { DashboardService } from './dashboard.service';
 
@@ -13,6 +14,15 @@ describe('DashboardService', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  it.each([{ active: 2, opened: 2 }, { active: null, opened: 0 }])('goes to the active dashboard, or to the first one without any: %o', ({ active, opened }) => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    service.activeDashboard.set(active);
+
+    service.navigateToActive();
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/dashboard', opened]);
   });
 
   it('gives every duplicated widget a new UUID, group children included', () => {

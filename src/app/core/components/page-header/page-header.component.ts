@@ -2,6 +2,7 @@ import { Component, inject, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
+import { DashboardService } from '../../services/dashboard.service';
 
 @Component({
   selector: 'page-header',
@@ -14,12 +15,13 @@ export class PageHeaderComponent {
   protected readonly pageTitle = input.required<string>();
   protected readonly svgIconId = input.required<string>();
   private _router = inject(Router);
+  private readonly _dashboard = inject(DashboardService);
 
   protected backPage() {
     this._router.navigate(['/settings']);
   }
 
   protected closePage() {
-    this._router.navigate(['/dashboard']);
+    this._dashboard.navigateToActive();
   }
 }
