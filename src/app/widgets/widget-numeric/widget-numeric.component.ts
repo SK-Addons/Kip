@@ -94,6 +94,8 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   });
 
   protected readonly unit = computed(() => NO_UNIT_LABEL.includes(this.unitKey()) ? '' : this.unitsService.getSymbol(this.unitKey()));
+  /** The degree sign is shown beside the value, as in the other widgets, not under it. */
+  protected readonly isDegree = computed(() => this.unit() === '°');
 
   protected readonly valueText = computed(() => {
     const v = this.dataValue();
