@@ -6,7 +6,7 @@
         <span [class.kip-degree]="unitText() === '°'" [class.kip-unit]="unitText() !== '°'">{{ unitText() }}</span>
       }
     </span>
-    <div class="chart">
+    <div class="chart" [class.scale-beside]="scaleBeside()">
       <canvas #widgetDataChart></canvas>
     </div>
   </widget-layout>
