@@ -62,6 +62,8 @@ export class WidgetAcComponent implements OnDestroy {
   private readonly pendingPathUpdates = new Map<string, { id: string; key: string; path: string; value: unknown; state: TState | null }>();
   /** Highest current seen per "<id>.<phase name>", the bar's scale when Signal K sets no range. It never shrinks. */
   private readonly maxCurrentSeen = new Map<string, number>();
+  /** Bumped when Signal K metadata changes on a source's current: recomputes the views. */
+  private readonly metaRevision = signal(0);
 
   protected readonly discoveredIds = signal<string[]>([]);
   protected readonly trackedIds = signal<string[]>([]);
@@ -82,6 +84,7 @@ export class WidgetAcComponent implements OnDestroy {
   protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
 
   protected readonly views = computed<AcView[]>(() => {
+    this.metaRevision();
     const theme = this.theme();
     const map = this.sources();
     return this.visibleIds()
@@ -114,6 +117,11 @@ export class WidgetAcComponent implements OnDestroy {
       this.initialPathPaintDone = true;
     }
     tree.live$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update => this.enqueuePathUpdate(update));
+    // The name, the limit and the zones set in Signal K on a current can arrive or change after the values.
+    tree.meta$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(path => {
+      const match = WidgetAcComponent.parsePath(path);
+      if (match && /(^|\.)current$/.test(match.key) && this.sources()[match.id]) this.metaRevision.update(v => v + 1);
+    });
   }
 
   ngOnDestroy(): void {
