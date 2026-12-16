@@ -1,10 +1,10 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
+import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../core/services/app-service';
 import type { IPathUpdate } from '../../core/services/data.service';
 import { UnitsService } from '../../core/services/units.service';
@@ -29,17 +29,12 @@ describe('trueWindToBow (#1066, #1063)', () => {
 });
 
 describe('WidgetWindComponent', () => {
-  it.each([
-    { name: 'an angle to the bow', path: ANGLE, received: [45, 5], compassModeEnabled: true },
-    { name: 'a compass direction', path: DIRECTION, received: [135, 135], compassModeEnabled: true },
-    { name: 'a compass direction, compass mode off', path: DIRECTION, received: [135, 135], compassModeEnabled: false }
-  ])('keeps the true wind marker right when the boat turns in a steady wind: $name', ({ path, received, compassModeEnabled }) => {
+  /** The widget with a true wind path, the values sent to it, and what its dial is given. */
+  const create = (trueWindPath: string, config: IWidgetSvcConfig) => {
     const callbacks: Record<string, (update: IPathUpdate) => void> = {};
-    const send = (key: string, value: number) => callbacks[key]({ data: { value, timestamp: null }, state: 'normal' } as IPathUpdate);
     const { trueWindAngle, ...paths } = WidgetWindComponent.DEFAULT_CONFIG.paths as Record<string, IWidgetPath>;
-    const options = signal({
-      ...WidgetWindComponent.DEFAULT_CONFIG, windSectorEnable: false, compassModeEnabled,
-      paths: { ...paths, trueWindAngle: { ...trueWindAngle, path } }
+    const options = signal<IWidgetSvcConfig>({
+      ...WidgetWindComponent.DEFAULT_CONFIG, ...config, paths: { ...paths, trueWindAngle: { ...trueWindAngle, path: trueWindPath } }
     });
     TestBed.configureTestingModule({
       imports: [WidgetWindComponent],
@@ -54,17 +49,77 @@ describe('WidgetWindComponent', () => {
     fixture.componentRef.setInput('type', 'widget-wind-steer');
     fixture.componentRef.setInput('theme', {} as ITheme);
     fixture.detectChanges();
-    const marker = () => {
-      fixture.detectChanges();
-      return (fixture.debugElement.query(By.directive(SvgWindsteerComponent)).componentInstance as unknown as { trueWindAngle: () => number }).trueWindAngle();
+    const dial = fixture.debugElement.query(By.directive(SvgWindsteerComponent)).componentInstance as unknown as Record<string, () => number | undefined>;
+    return {
+      options,
+      send: (key: string, value: number | null) => callbacks[key]({ data: { value, timestamp: null }, state: 'normal' } as IPathUpdate),
+      dialInput: (name: string) => {
+        fixture.detectChanges();
+        return dial[name]();
+      }
     };
+  };
+
+  it.each([
+    { name: 'an angle to the bow', path: ANGLE, received: [45, 5], compassModeEnabled: true },
+    { name: 'a compass direction', path: DIRECTION, received: [135, 135], compassModeEnabled: true },
+    { name: 'a compass direction, compass mode off', path: DIRECTION, received: [135, 135], compassModeEnabled: false }
+  ])('keeps the true wind marker right when the boat turns in a steady wind: $name', ({ path, received, compassModeEnabled }) => {
+    const { send, dialInput } = create(path, { windSectorEnable: false, compassModeEnabled });
 
     send('headingPath', 90);
     send('trueWindAngle', received[0]);
-    expect(marker()).toBe(45);
+    expect(dialInput('trueWindAngle')).toBe(45);
 
     send('headingPath', 130);
     send('trueWindAngle', received[1]);
-    expect(marker()).toBe(5);
+    expect(dialInput('trueWindAngle')).toBe(5);
+  });
+
+  describe('the wind history of the sectors', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const createWithSectors = () => {
+      const widget = create(ANGLE, { windSectorEnable: true, windSectorWindowSeconds: 5 });
+      const range = () => [widget.dialInput('trueWindMinHistoric'), widget.dialInput('trueWindMaxHistoric')];
+      return { ...widget, range };
+    };
+
+    it('covers the steady wind before a shift, then only the new wind once the shift is too old', () => {
+      const { send, range } = createWithSectors();
+      send('appWindAngle', 30);
+      vi.advanceTimersByTime(20_000);
+      expect(range()).toEqual([30, 30]);
+
+      send('appWindAngle', 40);
+      expect(range()).toEqual([30, 40]);
+      vi.advanceTimersByTime(4000);
+      expect(range()).toEqual([30, 40]);
+
+      vi.advanceTimersByTime(3000);
+      expect(range()).toEqual([40, 40]);
+    });
+
+    it('is empty when the wind data stops, and starts again without the old wind', () => {
+      const { send, range } = createWithSectors();
+      send('appWindAngle', 30);
+      send('appWindAngle', 40);
+
+      send('appWindAngle', null);
+      expect(range()).toEqual([undefined, undefined]);
+
+      send('appWindAngle', 100);
+      expect(range()).toEqual([100, 100]);
+    });
+
+    it('starts from the present wind when the options change', () => {
+      const { send, range, options } = createWithSectors();
+      send('appWindAngle', 30);
+
+      options.update(config => ({ ...config, windSectorWindowSeconds: 10 }));
+
+      expect(range()).toEqual([30, 30]);
+    });
   });
 });

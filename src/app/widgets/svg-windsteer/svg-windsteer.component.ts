@@ -208,6 +208,8 @@ export class SvgWindsteerComponent implements OnDestroy {
         this.turn('awa', this.awaIndicator().nativeElement, appWindAngle);
         // Laylines align to apparent wind; recompute on AWA
         this.updateCloseHauledLines(!first);
+        // With compass mode off, the sectors are drawn from it too.
+        if (!this.compassModeEnabled()) this.updateWindSectors(!first);
       });
     });
 
@@ -251,16 +253,14 @@ export class SvgWindsteerComponent implements OnDestroy {
       untracked(() => this.turn('set', this.setIndicator().nativeElement, Math.round(raw) - dialHeading));
     });
 
-    // Ensure wind sectors update on min/mid/max or layline changes, and clear when disabled
+    // Ensure wind sectors update on min/mid/max or layline changes, and clear when disabled or without wind history
     effect(() => {
       const enabled = this.windSectorEnabled();
-      void this.trueWindMinHistoric();
-      void this.trueWindMidHistoric();
-      void this.trueWindMaxHistoric();
+      const history = [this.trueWindMinHistoric(), this.trueWindMidHistoric(), this.trueWindMaxHistoric()];
       void this.laylineAngle();
 
       untracked(() => {
-        if (!enabled) {
+        if (!enabled || history.some(angle => angle == null)) {
           // Stop any running sector animation and hide the sectors.
           stopTween(this.portSector().nativeElement, TWEEN);
           this.sectorsVisible.set(false);
@@ -309,7 +309,10 @@ export class SvgWindsteerComponent implements OnDestroy {
     const max = this.trueWindMaxHistoric();
     if (!this.windSectorEnabled() || min == null || mid == null || max == null) return;
 
-    const to: ISectorAngles = { min, mid, max };
+    // Angles to the bow of the apparent wind. With compass mode off, the laylines are either side of the bow,
+    // not of the wind, and the sectors stay on them.
+    const base = this.compassModeEnabled() ? 0 : -this.awaAngle;
+    const to: ISectorAngles = { min: normalizeAngle(min + base), mid: normalizeAngle(mid + base), max: normalizeAngle(max + base) };
     const from = this.sectorShown;
     this.sectorsVisible.set(true);
     const smallMove = from == null || (
@@ -375,12 +378,7 @@ export class SvgWindsteerComponent implements OnDestroy {
   private computeSectorPath(state: ISectorAngles, isPort: boolean): string {
     const lay = Number(this.laylineAngle()) || 0;
     const offset = lay * (isPort ? -1 : 1);
-    // Angles to the bow: the apparent wind (min / mid / max) and the layline offset. With compass mode
-    // off, the laylines are either side of the bow, and the sectors stay on them.
-    const base = this.compassModeEnabled() ? offset : offset - this.awaAngle;
-    const toBow = (a: number) => normalizeAngle(base + a);
-    const mid = toBow(state.mid);
-    const signed = (a: number) => angleTurn(mid, toBow(a));
-    return ringArc(0, this.RADIUS, mid + signed(state.min), mid + signed(state.max));
+    const mid = normalizeAngle(state.mid + offset);
+    return ringArc(0, this.RADIUS, mid + angleTurn(state.mid, state.min), mid + angleTurn(state.mid, state.max));
   }
 }

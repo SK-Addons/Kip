@@ -302,12 +302,14 @@ export class WidgetWindComponent implements OnDestroy {
     }
   };
   private onAppWindAngle = (u: IPathUpdate) => {
-    if (this.noData(u, this.hasAWA)) return;
+    if (this.noData(u, this.hasAWA)) {
+      this.clearWindHistory();
+      return;
+    }
     const next = normalizeAngle(u.data.value);
     if (!this.hasAWA() || this.angleDelta(this.appWindAngle(), next) >= this.DEG_EPSILON) {
       this.appWindAngle.set(next); this.hasAWA.set(true);
-      const cfg = this.runtime.options();
-      if (cfg?.windSectorEnable) this.addHistoricalWindDirection(next);
+      this.addHistoricalWindDirection(next);
     }
   };
   private onAppWindSpeed = (u: IPathUpdate) => {
@@ -368,26 +370,30 @@ export class WidgetWindComponent implements OnDestroy {
   }
 
   private startWindSectors() {
+    this.clearWindHistory();
+    if (!this.cfg().windSectorEnable) return;
+
+    if (this.hasAWA()) this.addHistoricalWindDirection(this.appWindAngle());
+    this.windSectorObservableSub = interval(1000).subscribe(() => {
+      this.historicalCleanup();
+    });
+  }
+
+  /** Forgets the wind history: the sectors are hidden until the next apparent wind angle. */
+  private clearWindHistory() {
     this.windSamples = [];
     this.windMinDeque = [];
     this.windMaxDeque = [];
     this.windSampleIndex = 0;
     this.lastUnwrapped = null;
     this.lastSector = {};
-
-    if (!this.cfg().windSectorEnable) {
-      this.trueWindMinHistoric.set(undefined);
-      this.trueWindMidHistoric.set(undefined);
-      this.trueWindMaxHistoric.set(undefined);
-      return;
-    }
-
-    this.windSectorObservableSub = interval(1000).subscribe(() => {
-      this.historicalCleanup();
-    });
+    this.trueWindMinHistoric.set(undefined);
+    this.trueWindMidHistoric.set(undefined);
+    this.trueWindMaxHistoric.set(undefined);
   }
 
   private addHistoricalWindDirection(absAngle: number) {
+    if (!this.cfg().windSectorEnable) return;
     const now = Date.now();
     const u = this.unwrapAngle(absAngle);
     const i = this.windSampleIndex++;
@@ -400,27 +406,23 @@ export class WidgetWindComponent implements OnDestroy {
       this.windMaxDeque.pop();
     }
     this.windMaxDeque.push({ i, u });
+    this.historicalCleanup();
   }
 
+  /**
+   * Drops the angles older than the sector duration, then updates the sectors. A sample is a change of angle:
+   * the wind keeps it until the next one, so it only is too old when the next one is.
+   */
   private historicalCleanup() {
-    if (!this.cfg().windSectorEnable) return;
     const cutoff = Date.now() - (this.cfg().windSectorWindowSeconds ?? 5) * 1000;
-    while (this.windSamples.length && this.windSamples[0].t < cutoff) {
+    while (this.windSamples.length > 1 && this.windSamples[1].t < cutoff) {
       const removed = this.windSamples.shift();
       if (!removed) break;
       if (this.windMinDeque.length && this.windMinDeque[0].i === removed.i) this.windMinDeque.shift();
       if (this.windMaxDeque.length && this.windMaxDeque[0].i === removed.i) this.windMaxDeque.shift();
     }
 
-    if (!this.windSamples.length || !this.windMinDeque.length || !this.windMaxDeque.length) {
-      if (this.trueWindMinHistoric() !== undefined || this.trueWindMidHistoric() !== undefined || this.trueWindMaxHistoric() !== undefined) {
-        this.trueWindMinHistoric.set(undefined);
-        this.trueWindMidHistoric.set(undefined);
-        this.trueWindMaxHistoric.set(undefined);
-        this.lastSector = {};
-      }
-      return;
-    }
+    if (!this.windMinDeque.length || !this.windMaxDeque.length) return;
 
     const minU = this.windMinDeque[0].u;
     const maxU = this.windMaxDeque[0].u;

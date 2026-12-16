@@ -121,6 +121,43 @@ describe('SvgWindsteerComponent', () => {
         });
     });
 
+    describe('wind sectors', () => {
+        const draw = (inputs: Record<string, unknown>) => {
+            Object.entries(inputs).forEach(([key, value]) => fixture.componentRef.setInput(key, value));
+            fixture.detectChanges();
+        };
+        const layer = () => fixture.nativeElement.querySelector('#LayerWindShift') as SVGGElement;
+        const sector = () => component['stbdSector']().nativeElement.getAttribute('d');
+        /** The sector drawn for a wind from `min` to `max` to starboard of the bow, with no close-hauled angle. */
+        const history = (min: number, max: number) => ({ trueWindMinHistoric: min, trueWindMidHistoric: (min + max) / 2, trueWindMaxHistoric: max });
+
+        beforeEach(() => {
+            Object.assign(component, { ANIMATION_DURATION: 0 });
+            setRequiredInputs({ windSectorEnabled: true, laylineAngle: 0, appWindAngle: 30, ...history(28, 40) });
+            fixture.detectChanges();
+        });
+
+        it('are hidden when there is no wind history left, and shown again with a new one', () => {
+            expect(layer().style.display).toBe('inline');
+
+            draw({ trueWindMinHistoric: undefined, trueWindMidHistoric: undefined, trueWindMaxHistoric: undefined });
+            expect(layer().style.display).toBe('none');
+
+            draw(history(50, 60));
+            expect(layer().style.display).toBe('inline');
+        });
+
+        it('follow the apparent wind at once with compass mode off, as they are drawn from it', () => {
+            draw({ compassModeEnabled: false });
+            draw({ appWindAngle: 35 });
+            const followed = sector();
+
+            // The same angles to the wind, -7 to +5, drawn from nothing.
+            draw({ appWindAngle: 50, ...history(43, 55) });
+            expect(followed).toBe(sector());
+        });
+    });
+
     it('treats waypoint angle 0 as valid data', () => {
         setRequiredInputs({ waypointAngle: 0, waypointEnabled: true });
         fixture.detectChanges();
