@@ -69,6 +69,18 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 - Red night mode and the light theme change the colour variables: a widget that uses them, or the `theme` input, follows.
 - A canvas keeps the colours it was drawn with: redraw it when the `theme` input changes.
 
+## Edit mode
+
+A widget has no edit mode style of its own. Each layer has one job:
+
+| Layer | Where | Gives |
+| ----- | ----- | ----- |
+| Material tokens | `src/themes/`, applied in `src/styles.scss` | The colours of each theme |
+| Edit mode look | `src/styles-common/_grid-edit.scss` | Outlines, resize handles and the ready state, for widgets and groups. Its `--kip-edit-*` tokens take their colours from the theme, and it overrides gridstack's own styles |
+| Components | Their own style file | What is the same in both modes: a widget's card, a group's surface, layout and title |
+
+To change how edit mode looks, change `_grid-edit.scss` only.
+
 ## Drawing in SVG
 
 - Write the drawing in the component's template (an `.svg` file for a full dial), with a fixed `viewBox`. Angular creates the elements; signals bind what changes rarely (labels, colours, ticks, visibility).

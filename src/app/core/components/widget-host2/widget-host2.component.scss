@@ -11,9 +11,6 @@
   height: 100%;
   margin: 0px;
   padding: 0px;
-  // Edit mode dashed outline: drawn inside the card and taking no room, so widgets reach the
-  // card's edges in both modes.
-  outline-offset: -1px;
   // Clip the widget to the card's rounded corners (e.g. the Numeric minichart, which reaches the
   // card's edges).
   overflow: hidden;
@@ -22,10 +19,6 @@
 .widget-content {
   // Only carries `inert`: no box of its own, so the widget is laid out by the card.
   display: contents;
-}
-
-.edit-mode {
-  outline: 1px dashed var(--mat-sys-outline);
 }
 
 .kip-widget-card-colors {

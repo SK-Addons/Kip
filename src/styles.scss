@@ -11,6 +11,8 @@
 
 // Import GridStack styles
 @use "gridstack/dist/gridstack.min.css";
+// KIP's look of edit mode: after GridStack, which it overrides
+@use './styles-common/grid-edit';
 
 @use '@angular/material' as mat;
 
@@ -312,139 +314,6 @@ body {
 }
 .ng-valid[required], .ng-valid.required  {
   border-left: 5px solid var(--kip-green-color);
-}
-
-/* Resize handles. They start at the very edge of the widget's cells, margin included, so the corner itself can
-   be grabbed. Gridstack turns the corner handles by 45 degrees, which leaves the corner out: they stay straight
-   here, and the arrow is drawn diagonally. The arrow is a mask over a theme colour. */
-.grid-stack-item > .ui-resizable-handle {
-  --kip-handle-inset: 0px;
-  --kip-handle-corner: 28px;
-  --kip-handle-edge: 16px;
-  --kip-handle-arrow: 16px;
-  --kip-handle-arrow-inset: 5px;
-}
-
-/* The outer edge of a group belongs to the group, over the widgets inside: their handles start after it. */
-.grid-stack-item.grid-stack-sub-grid > .ui-resizable-handle {
-  --kip-handle-inset: -8px;
-  --kip-handle-corner: 22px;
-  --kip-handle-edge: 18px;
-  --kip-handle-arrow: 13px;
-  --kip-handle-arrow-inset: 10px;
-}
-
-.grid-stack-item.grid-stack-sub-grid > .ui-resizable-n {
-  --kip-handle-edge: 12px; /* leaves the title free: it opens the menu of the group */
-}
-
-/* With a mouse, gridstack removes the handles of the group while a widget inside is under the pointer. Keep
-   them there, to be found at the edge of the group, but without their arrows: only the widget shows its own. */
-.grid-stack-item.grid-stack-sub-grid:not(.ui-resizable-disabled):hover > .ui-resizable-handle {
-  display: block;
-}
-
-@media (hover: hover) {
-  .grid-stack-item.grid-stack-sub-grid:has(.grid-stack-item:hover) > .ui-resizable-handle {
-    background: none;
-  }
-}
-
-.grid-stack-nested > .grid-stack-item:not(.grid-stack-sub-grid) > .ui-resizable-handle {
-  --kip-handle-inset: 13px;
-  --kip-handle-corner: 24px;
-  --kip-handle-arrow-inset: 1px;
-}
-
-/* Fingers need more: 44px corners. A group takes them half outside, to leave room for the widgets inside. */
-@media (any-pointer: coarse) {
-  .grid-stack-item > .ui-resizable-handle {
-    --kip-handle-corner: 44px;
-    --kip-handle-edge: 24px;
-  }
-
-  .grid-stack-item.grid-stack-sub-grid > .ui-resizable-handle {
-    --kip-handle-inset: -16px;
-    --kip-handle-corner: 44px;
-    --kip-handle-edge: 26px;
-    --kip-handle-arrow-inset: 18px;
-  }
-
-  .grid-stack-item.grid-stack-sub-grid > .ui-resizable-n {
-    --kip-handle-edge: 20px;
-  }
-
-  .grid-stack-nested > .grid-stack-item:not(.grid-stack-sub-grid) > .ui-resizable-handle {
-    --kip-handle-corner: 44px;
-    --kip-handle-arrow-inset: 10px;
-  }
-}
-
-.grid-stack-item > :is(.ui-resizable-n, .ui-resizable-ne, .ui-resizable-nw) { top: var(--kip-handle-inset); }
-.grid-stack-item > :is(.ui-resizable-s, .ui-resizable-se, .ui-resizable-sw) { bottom: var(--kip-handle-inset); }
-.grid-stack-item > :is(.ui-resizable-e, .ui-resizable-ne, .ui-resizable-se) { right: var(--kip-handle-inset); }
-.grid-stack-item > :is(.ui-resizable-w, .ui-resizable-nw, .ui-resizable-sw) { left: var(--kip-handle-inset); }
-.grid-stack-item > :is(.ui-resizable-n, .ui-resizable-s) { height: min(var(--kip-handle-edge), 20%); }
-.grid-stack-item > :is(.ui-resizable-e, .ui-resizable-w) { width: min(var(--kip-handle-edge), 20%); }
-
-.grid-stack-item > :is(.ui-resizable-ne, .ui-resizable-nw, .ui-resizable-se, .ui-resizable-sw) {
-  width: min(var(--kip-handle-corner), 35%); /* a small widget keeps room to be moved */
-  height: min(var(--kip-handle-corner), 35%);
-  transform: none;
-  background: var(--mat-sys-outline);
-  mask-size: var(--kip-handle-arrow);
-  mask-repeat: no-repeat;
-}
-
-.grid-stack-item > :is(.ui-resizable-nw, .ui-resizable-se) {
-  mask-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 16 16"><path d="M2 2l12 12M2 7V2h5M14 9v5H9"/></svg>');
-}
-.grid-stack-item > :is(.ui-resizable-ne, .ui-resizable-sw) {
-  mask-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 16 16"><path d="M14 2L2 14M9 2h5v5M7 14H2V9"/></svg>');
-}
-.grid-stack-item > .ui-resizable-nw { mask-position: left var(--kip-handle-arrow-inset) top var(--kip-handle-arrow-inset); }
-.grid-stack-item > .ui-resizable-ne { mask-position: right var(--kip-handle-arrow-inset) top var(--kip-handle-arrow-inset); }
-.grid-stack-item > .ui-resizable-sw { mask-position: left var(--kip-handle-arrow-inset) bottom var(--kip-handle-arrow-inset); }
-.grid-stack-item > .ui-resizable-se { mask-position: right var(--kip-handle-arrow-inset) bottom var(--kip-handle-arrow-inset); }
-
-/* Gridstack looks for the grid under the centre of a moving widget: the widgets of a moving group must not hide it. */
-.grid-stack-item.ui-draggable-dragging * {
-  pointer-events: none !important;
-}
-
-/* Touch editing: once a hold has made a widget ready, its outline shows it until the movement starts:
-   steady while the widget wiggles, ready to move; blinking when ready to resize. Gridstack sets the armed
-   classes. */
-.grid-stack-item.ui-draggable-armed > .grid-stack-item-content > widget-host2 > .widget-card {
-  outline-color: var(--kip-contrast-color);
-}
-
-.grid-stack-item.grid-stack-sub-grid.ui-draggable-armed {
-  outline-color: var(--kip-contrast-color);
-}
-
-.grid-stack-item:has(> .ui-resizable-armed) > .grid-stack-item-content > widget-host2 > .widget-card,
-.grid-stack-item.grid-stack-sub-grid:has(> .ui-resizable-armed) {
-  animation: kip-edit-ready-outline 0.3s ease-in-out infinite alternate;
-}
-
-/* Ready to resize: the widget's corner arrows blink with the outline. */
-.grid-stack-item:has(> .ui-resizable-armed) > :is(.ui-resizable-ne, .ui-resizable-nw, .ui-resizable-se, .ui-resizable-sw) {
-  animation: kip-resize-ready-arrow 0.3s ease-in-out infinite alternate;
-}
-
-@keyframes kip-resize-ready-arrow {
-  from { background-color: var(--mat-sys-outline); }
-  to { background-color: var(--kip-contrast-color); }
-}
-
-@keyframes kip-edit-ready-outline {
-  from {
-    outline-color: var(--mat-sys-outline);
-  }
-  to {
-    outline-color: var(--kip-contrast-color);
-  }
 }
 
 /*************************************************************************
