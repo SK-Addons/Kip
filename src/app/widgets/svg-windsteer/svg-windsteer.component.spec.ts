@@ -121,6 +121,21 @@ describe('SvgWindsteerComponent', () => {
         });
     });
 
+    it('hides the markers set to a compass direction without heading data, and keeps the wind', () => {
+        const isShown = (marker: 'cogIndicator' | 'wptIndicator' | 'setIndicator' | 'awaIndicator' | 'twaIndicator') => {
+            const element = component[marker]().nativeElement;
+            return (element.getAttribute('display') ?? element.style.display) !== 'none';
+        };
+        setRequiredInputs({ headingEnabled: false });
+        fixture.detectChanges();
+        expect([isShown('cogIndicator'), isShown('wptIndicator'), isShown('setIndicator')]).toEqual([false, false, false]);
+        expect([isShown('awaIndicator'), isShown('twaIndicator')]).toEqual([true, true]);
+
+        fixture.componentRef.setInput('headingEnabled', true);
+        fixture.detectChanges();
+        expect([isShown('cogIndicator'), isShown('wptIndicator'), isShown('setIndicator')]).toEqual([true, true, true]);
+    });
+
     describe('wind sectors', () => {
         const draw = (inputs: Record<string, unknown>) => {
             Object.entries(inputs).forEach(([key, value]) => fixture.componentRef.setInput(key, value));

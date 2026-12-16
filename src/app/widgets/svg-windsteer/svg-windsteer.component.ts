@@ -44,7 +44,7 @@ export class SvgWindsteerComponent implements OnDestroy {
 
   protected readonly compassHeading = input.required<number>();
   protected readonly compassModeEnabled = input.required<boolean>();
-  /** Heading has data; when false the heading readout is hidden. */
+  /** Heading has data; when false, the heading readout and the markers set to a compass direction are hidden. */
   protected readonly headingEnabled = input<boolean>(true);
   /** Apparent wind angle has data; when false its indicator and laylines are hidden. */
   protected readonly awaEnabled = input<boolean>(true);
@@ -113,6 +113,8 @@ export class SvgWindsteerComponent implements OnDestroy {
   protected readonly headingValue = signal<string>('--');
   protected readonly waypointActive = computed(() => this.waypointEnabled() && Number.isFinite(this.waypointAngle()));
   protected readonly sectorsVisible = signal(false);
+  /** The markers set to a compass direction (course, waypoint, current) have no right place without the heading. */
+  protected readonly compassMarkersVisible = computed(() => this.compassModeEnabled() && this.headingEnabled());
 
   /** Angle each element is drawn at now; null until drawn, so the next value is drawn at once. */
   private readonly shown: Record<TurningElement, number | null> = { dial: null, cog: null, wpt: null, awa: null, twa: null, set: null };

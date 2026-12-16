@@ -587,7 +587,7 @@
           style="fill-opacity:0.5;stroke:none" />
      </g>
       <g #setIndicator
-        [style.display]="driftEnabled() && compassModeEnabled() ? 'inline' : 'none'">
+        [style.display]="driftEnabled() && compassMarkersVisible() ? 'inline' : 'none'">
         <path id="setArrow"
           style="fill:url(#linearGradient14);stroke:none;stroke-width:1.18648"
           d="m 563.93337,480.60403 -64.4901,-94.9673 -63.37665,95.71396 58.48691,-30.71299 0.77713,133.08346 c 0.0992,16.99331 2.52916,30.65913 5.44822,30.64209 2.91911,-0.0171 5.18926,-13.71032 5.09001,-30.70362 l -0.77782,-133.20444 z" />
@@ -607,13 +607,13 @@
   <g id="layerIndicators"
     style="display:inline">
     <g #cogIndicator
-      [attr.display]="courseOverGroundEnabled() && compassModeEnabled() ? 'inline' : 'none'">
+      [attr.display]="courseOverGroundEnabled() && compassMarkersVisible() ? 'inline' : 'none'">
       <!-- COG: a pink pointer on the outer edge of the dial, pointing in at the course -->
       <path class="course-over-ground" d="M 500 93 L 452 1 L 548 1 Z" />
     </g>
     <!-- Next waypoint above the course over ground, under the wind markers -->
     <g #wptIndicator
-      [attr.display]="waypointActive() && compassModeEnabled() ? 'inline' : 'none'">
+      [attr.display]="waypointActive() && compassMarkersVisible() ? 'inline' : 'none'">
       <!-- Pulled ~22 units towards the centre (scaled about it, so the arc stays concentric)
            so the marker sits just under the heading when the waypoint is dead ahead -->
       <g transform="matrix(0.932,0,0,0.932,34,34)">

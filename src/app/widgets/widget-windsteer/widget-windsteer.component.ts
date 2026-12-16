@@ -224,7 +224,10 @@ export class WidgetWindComponent implements OnDestroy {
   protected depth = signal(0);
   protected speed = signal(0);
   private readonly paths = computed(() => this.cfg().paths as IPathArray | undefined);
-  protected readonly trueWindBowAngle = computed(() => trueWindToBow(this.paths()?.['trueWindAngle']?.path ?? '', this.trueWindAngle(), this.currentHeading()));
+  private readonly trueWindPath = computed(() => this.paths()?.['trueWindAngle']?.path ?? '');
+  protected readonly trueWindBowAngle = computed(() => trueWindToBow(this.trueWindPath(), this.trueWindAngle(), this.currentHeading()));
+  /** A true wind given as a compass direction needs the heading too. */
+  protected readonly hasTrueWindBowAngle = computed(() => this.hasTWA() && (this.hasHeading() || !isCompassDirection(this.trueWindPath())));
   /** Short unit symbols of the paths, e.g. 'kn'. */
   protected readonly appWindSpeedUnit = computed(() => this.symbol('appWindSpeed'));
   protected readonly trueWindSpeedUnit = computed(() => this.symbol('trueWindSpeed'));
@@ -474,12 +477,17 @@ export class WidgetWindComponent implements OnDestroy {
 
 }
 
+/** Signal K names tell the two kinds of true wind apart: `direction...` is a compass direction, others are angles to the bow. */
+function isCompassDirection(path: string): boolean {
+  return /direction/i.test(path);
+}
+
 /**
  * The true wind as an angle to the bow, where its marker is drawn.
  *
- * Signal K names tell the two kinds of true wind apart. `directionTrue` and `directionMagnetic` are compass
- * directions: the angle to the bow is what is left after the heading. Others, such as `angleTrueWater` and
- * `angleTrueGround`, already are angles to the bow: the heading has no part in them (#1066, #1063).
+ * For a compass direction (`directionTrue`, `directionMagnetic`), it is what is left after the heading. Others,
+ * such as `angleTrueWater` and `angleTrueGround`, already are angles to the bow: the heading has no part in
+ * them (#1066, #1063).
  *
  * @param path Signal K path of the true wind.
  * @param value Value of the path, in degrees.
@@ -489,5 +497,5 @@ export class WidgetWindComponent implements OnDestroy {
  * trueWindToBow('self.environment.wind.directionTrue', 135, 90); // 45
  */
 export function trueWindToBow(path: string, value: number, heading: number): number {
-  return /direction/i.test(path) ? normalizeAngle(value - heading) : value;
+  return isCompassDirection(path) ? normalizeAngle(value - heading) : value;
 }

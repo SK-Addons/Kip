@@ -76,6 +76,19 @@ describe('WidgetWindComponent', () => {
     expect(dialInput('trueWindAngle')).toBe(5);
   });
 
+  it.each([{ name: 'an angle to the bow', path: ANGLE, shown: true }, { name: 'a compass direction', path: DIRECTION, shown: false }])(
+    'without heading data, shows the true wind marker only for an angle to the bow: $name', ({ path, shown }) => {
+      const { send, dialInput } = create(path, { windSectorEnable: false });
+      send('trueWindAngle', 45);
+      expect(dialInput('twaEnabled')).toBe(shown);
+
+      send('headingPath', 90);
+      expect(dialInput('twaEnabled')).toBe(true);
+
+      send('headingPath', null);
+      expect(dialInput('twaEnabled')).toBe(shown);
+    });
+
   describe('the wind history of the sectors', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
