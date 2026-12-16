@@ -32,7 +32,7 @@ export class WidgetEditService {
    * this.widgetEdit.openMenu(this.host.nativeElement, this.widgetProperties().uuid);
    */
   public openMenu(element: Element, uuid: string, emptyArea?: { x: number; y: number }): void {
-    if (this._dashboard.isDashboardStatic() || this._uiEvent.isDragging() || this._isOpen) return;
+    if (!this._dashboard.isEditMode() || this._uiEvent.isDragging() || this._isOpen) return;
 
     cancelPendingWidgetMove(element);
     const isLinuxFirefox = /Linux/.test(navigator.platform) && /Firefox/.test(navigator.userAgent);
@@ -61,7 +61,7 @@ export class WidgetEditService {
    * this.widgetEdit.openOptions(this.runtime.options(), saved => this.applyRuntimeConfig(saved));
    */
   public openOptions(config: IWidgetSvcConfig | undefined, save: (config: IWidgetSvcConfig) => void): void {
-    if (!config || this._dashboard.isDashboardStatic() || this._isOpen) return;
+    if (!config || !this._dashboard.isEditMode() || this._isOpen) return;
 
     const dialog = this._dialog.openWidgetOptions(cloneDeep(config));
     this._isOpen = true;

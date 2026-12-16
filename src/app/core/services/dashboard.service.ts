@@ -33,7 +33,8 @@ export class DashboardService {
   public readonly activeDashboard = signal<number | null>(null);
   private _widgetAction = new BehaviorSubject<widgetOperation | null>(null);
   public widgetAction$ = this._widgetAction.asObservable();
-  public isDashboardStatic = signal<boolean>(true);
+  /** The active dashboard is being edited. Its widgets take no input: see `WidgetHost2Component`. */
+  public isEditMode = signal<boolean>(false);
   public widgetClipboard = signal<NgGridStackWidget | null>(null);
 
   public readonly layoutEditSaved = signal<number>(0);
@@ -478,11 +479,11 @@ export class DashboardService {
   }
 
   /**
-   * Sets the static/fixed state of the dashboard layout.
-   * @param isStatic Whether the dashboard should be static.
+   * Starts or ends the editing of the active dashboard.
+   * @param isEditMode `true` to unlock the dashboard, `false` to lock it.
    */
-  public setStaticDashboard(isStatic: boolean): void {
-    this.isDashboardStatic.set(isStatic);
+  public setEditMode(isEditMode: boolean): void {
+    this.isEditMode.set(isEditMode);
   }
 
   public notifyLayoutEditSaved(): void {

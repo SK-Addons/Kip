@@ -45,7 +45,7 @@ function createPointerUpTouchEvent(init: PointerEventInit): PointerEvent {
 }
 
 class DashboardServiceStub {
-    public readonly isDashboardStatic = signal<boolean>(true);
+    public readonly isEditMode = signal<boolean>(false);
     public readonly layoutEditCanceled = signal<number>(0);
     public readonly dashboards = signal<Dashboard[]>([]);
     public readonly activeDashboard = signal(0);
@@ -182,18 +182,18 @@ describe('WidgetHost2Component', () => {
         const content = card.querySelector('test-host2-child')?.parentElement as HTMLElement;
         expect(content.inert).toBe(false);
 
-        dashboard.isDashboardStatic.set(false);
+        dashboard.isEditMode.set(true);
         fixture.detectChanges();
         expect(content.inert).toBe(true);
         expect(card.inert).not.toBe(true);
 
-        dashboard.isDashboardStatic.set(true);
+        dashboard.isEditMode.set(false);
         fixture.detectChanges();
         expect(content.inert).toBe(false);
     });
 
     it('opens the options and the widget menu from gestures on the card in edit mode', () => {
-        dashboard.isDashboardStatic.set(false);
+        dashboard.isEditMode.set(true);
         fixture.detectChanges();
         const card = fixture.debugElement.query(By.css('.widget-card'));
 
@@ -205,7 +205,7 @@ describe('WidgetHost2Component', () => {
     });
 
     it('opens history dialog from context menu when dashboard is locked', async () => {
-        dashboard.isDashboardStatic.set(true);
+        dashboard.isEditMode.set(false);
         const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
 
         component.openWidgetHistoryDialog(event);
@@ -220,7 +220,7 @@ describe('WidgetHost2Component', () => {
     });
 
     it('does not open history dialog from context menu when dashboard is unlocked', async () => {
-        dashboard.isDashboardStatic.set(false);
+        dashboard.isEditMode.set(true);
         const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
 
         component.openWidgetHistoryDialog(event);
@@ -233,7 +233,7 @@ describe('WidgetHost2Component', () => {
     it('closes the history dialog when edit mode started while it was loading', async () => {
         const close = vi.fn();
         dialogServiceMock.openWidgetHistoryDialog.mockImplementation(async () => {
-            dashboard.isDashboardStatic.set(false);
+            dashboard.isEditMode.set(true);
             return { afterClosed: () => of(null), close };
         });
 
@@ -243,7 +243,7 @@ describe('WidgetHost2Component', () => {
     });
 
     it('ignores options dialog open request when dashboard is locked', () => {
-        dashboard.isDashboardStatic.set(true);
+        dashboard.isEditMode.set(false);
 
         component.openOptions(new Event('dblclick'));
 
@@ -251,7 +251,7 @@ describe('WidgetHost2Component', () => {
     });
 
     it('opens history dialog from explicit two-finger tap when dashboard is locked', async () => {
-        dashboard.isDashboardStatic.set(true);
+        dashboard.isEditMode.set(false);
 
         component.onHistoryTwoFingerTap(createPointerUpTouchEvent({
             pointerId: 10,
@@ -267,7 +267,7 @@ describe('WidgetHost2Component', () => {
     });
 
     it('does not open history dialog when widget has no numeric paths', async () => {
-        dashboard.isDashboardStatic.set(true);
+        dashboard.isEditMode.set(false);
         testWidget.config.paths = {
             textPath: {
                 description: 'State',
@@ -286,7 +286,7 @@ describe('WidgetHost2Component', () => {
     });
 
     it('does not open history dialog when supportAutomaticHistoricalSeries is false', async () => {
-        dashboard.isDashboardStatic.set(true);
+        dashboard.isEditMode.set(false);
         testWidget.config.supportAutomaticHistoricalSeries = false;
 
         component.openWidgetHistoryDialog(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
@@ -296,7 +296,7 @@ describe('WidgetHost2Component', () => {
     });
 
     it('does not open history dialog when resolved series is inactive', async () => {
-        dashboard.isDashboardStatic.set(true);
+        dashboard.isEditMode.set(false);
         historySyncMock.resolveSeriesForWidget.mockReturnValue([
             {
                 seriesId: 'widget-1:auto:navigation-speedthroughwater:default',
@@ -317,7 +317,7 @@ describe('WidgetHost2Component', () => {
     });
 
     it('opens history dialog for widget-bms using effective plugin-expanded series', async () => {
-        dashboard.isDashboardStatic.set(true);
+        dashboard.isEditMode.set(false);
         testWidget.type = 'widget-bms';
         testWidget.config = {
             displayName: 'BMS',
@@ -354,7 +354,7 @@ describe('WidgetHost2Component', () => {
     });
 
     it('opens history dialog for widget-solar-charger using effective plugin-expanded series', async () => {
-        dashboard.isDashboardStatic.set(true);
+        dashboard.isEditMode.set(false);
         testWidget.type = 'widget-solar-charger';
         testWidget.config = {
             displayName: 'Solar Charger',
@@ -395,7 +395,7 @@ describe('WidgetHost2Component', () => {
     });
 
     it('suppresses bottom sheet opening while dragging', () => {
-        dashboard.isDashboardStatic.set(false);
+        dashboard.isEditMode.set(true);
         const uiEvents = TestBed.inject(uiEventService);
         uiEvents.isDragging.set(true);
 
@@ -405,7 +405,7 @@ describe('WidgetHost2Component', () => {
     });
 
     it('auto-opens options once on init for brand-new widgets', async () => {
-        dashboard.isDashboardStatic.set(false);
+        dashboard.isEditMode.set(true);
         testWidget.autoOpenOptionsOnCreate = true;
         widgetServiceMock.getComponentType.mockResolvedValue(TestHost2ChildComponent);
 
@@ -418,7 +418,7 @@ describe('WidgetHost2Component', () => {
     });
 
     it('does not auto-open options on init when create flag is absent (duplicate/paste flows)', async () => {
-        dashboard.isDashboardStatic.set(false);
+        dashboard.isEditMode.set(true);
 
         fixture.detectChanges();
         await Promise.resolve();
@@ -427,7 +427,7 @@ describe('WidgetHost2Component', () => {
     });
 
     it('keeps widget config unchanged when auto-open options dialog is canceled', async () => {
-        dashboard.isDashboardStatic.set(false);
+        dashboard.isEditMode.set(true);
         testWidget.autoOpenOptionsOnCreate = true;
         widgetServiceMock.getComponentType.mockResolvedValue(TestHost2ChildComponent);
         const configSnapshot = JSON.parse(JSON.stringify(testWidget.config));

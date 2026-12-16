@@ -144,10 +144,10 @@ export class WidgetFreeboardskComponent implements AfterViewInit, OnDestroy {
       // A swipe in it must not leave that dashboard.
       switch (event.data.gesture) {
         case 'swipeup':
-          if (this.dashboard.isDashboardStatic()) this.dashboard.navigateToPreviousDashboard();
+          if (!this.dashboard.isEditMode()) this.dashboard.navigateToPreviousDashboard();
           break;
         case 'swipedown':
-          if (this.dashboard.isDashboardStatic()) this.dashboard.navigateToNextDashboard();
+          if (!this.dashboard.isEditMode()) this.dashboard.navigateToNextDashboard();
           break;
         case 'swipeleft':
           window.document.dispatchEvent(new Event('openLeftSidenav', { bubbles: true, cancelable: true }));

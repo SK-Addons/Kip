@@ -1,11 +1,11 @@
-<mat-card kipGestures mode="press" [longPressMs]="longPressMs" appearance="raised" class="widget-card kip-widget-card-colors" [style.--kip-unit-color]="unitColor()" [class.edit-mode]="editMode()"
+<mat-card kipGestures mode="press" [longPressMs]="longPressMs" appearance="raised" class="widget-card kip-widget-card-colors" [style.--kip-unit-color]="unitColor()" [class.edit-mode]="dashboard.isEditMode()"
   twoFingerTap
-  [twoFingerTapEnabled]="!editMode()"
+  [twoFingerTapEnabled]="!dashboard.isEditMode()"
   (twoFingerTap)="onHistoryTwoFingerTap($event)"
   (doubletap)="openOptions($event)"
   (press)="openMenu($event)"
   (contextmenu)="openWidgetHistoryDialog($event)">
-  <div class="widget-content" [inert]="editMode()">
+  <div class="widget-content" [inert]="dashboard.isEditMode()">
     <ng-container #childOutlet></ng-container>
   </div>
 </mat-card>

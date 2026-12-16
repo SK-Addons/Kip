@@ -145,7 +145,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
       });
 
     effect(() => {
-      const shouldShowBadge = this.dashboardVisible() && this._dashboard.isDashboardStatic() && (this.notificationsInfo()?.alarmCount ?? 0) > 0;
+      const shouldShowBadge = this.dashboardVisible() && !this._dashboard.isEditMode() && (this.notificationsInfo()?.alarmCount ?? 0) > 0;
       const sidenavOpen = this.notificationsSidenavOpened();
 
       // If sidenav is open, immediately close overlay and cancel any scheduled open
@@ -307,7 +307,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected onSwipeRight(): void {
-    if (this._dashboard.isDashboardStatic() && !this._uiEvent.isDragging()) {
+    if (!this._dashboard.isEditMode() && !this._uiEvent.isDragging()) {
       if (this.isPhonePortrait().matches) {
         this.actionsSidenavOpened.set(false);
         this.notificationsSidenavOpened.set(true);
@@ -324,7 +324,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected onSwipeLeft(): void {
-    if (this._dashboard.isDashboardStatic() && !this._uiEvent.isDragging()) {
+    if (!this._dashboard.isEditMode() && !this._uiEvent.isDragging()) {
       if (this.isPhonePortrait().matches) {
         this.notificationsSidenavOpened.set(false);
         this.actionsSidenavOpened.set(true);

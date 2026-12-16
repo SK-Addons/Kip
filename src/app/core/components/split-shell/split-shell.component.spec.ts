@@ -49,7 +49,7 @@ class MockDashboardService {
         collapseSplitShell?: boolean;
     }[] { return this._dashboards(); }
     activeDashboard() { return 0; }
-    isDashboardStatic() { return true; }
+    isEditMode() { return false; }
     public widgetAction$ = new BehaviorSubject<widgetOperation>(null as unknown as widgetOperation).asObservable();
     public layoutEditSaved() { return 0; }
     public layoutEditCanceled() { return 0; }

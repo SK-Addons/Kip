@@ -14,7 +14,7 @@ describe('GroupWidgetComponent', () => {
   const widgetEdit = { openMenu: vi.fn(), openOptions: vi.fn<WidgetEditService['openOptions']>() };
   const toast = { show: vi.fn() };
   const dashboard = {
-    isDashboardStatic: signal(false)
+    isEditMode: signal(true)
   };
   /** The group's element in gridstack's markup: the group's item, then its content, then its sub-grid. */
   let groupContent: HTMLElement;

@@ -56,7 +56,7 @@ describe('DashboardComponent', () => {
     beforeEach(async () => {
         mockDashboardService = {
             updateConfiguration: vi.fn().mockName("DashboardService.updateConfiguration"),
-            setStaticDashboard: vi.fn().mockName("DashboardService.setStaticDashboard"),
+            setEditMode: vi.fn().mockName("DashboardService.setEditMode"),
             notifyLayoutEditSaved: vi.fn().mockName("DashboardService.notifyLayoutEditSaved"),
             notifyLayoutEditCanceled: vi.fn().mockName("DashboardService.notifyLayoutEditCanceled"),
             navigateToNextDashboard: vi.fn().mockName("DashboardService.navigateToNextDashboard"),
@@ -64,7 +64,7 @@ describe('DashboardComponent', () => {
             setWidgetClipboardFromNode: vi.fn().mockName("DashboardService.setWidgetClipboardFromNode"),
             clearWidgetClipboard: vi.fn().mockName("DashboardService.clearWidgetClipboard"),
             createWidgetCopy: (source: NgGridStackWidget) => DashboardService.prototype.createWidgetCopy(source),
-            isDashboardStatic: signal(true),
+            isEditMode: signal(false),
             activeDashboard: signal(0),
             dashboards: signal([{ id: 'd-0', configuration: [] }]),
             widgetClipboard: signal(null),
@@ -167,24 +167,24 @@ describe('DashboardComponent', () => {
         error.mockRestore();
     });
 
-    it('should navigate to next dashboard when static', () => {
-        mockDashboardService.isDashboardStatic.set(true);
+    it('should navigate to next dashboard when locked', () => {
+        mockDashboardService.isEditMode.set(false);
 
         privateApi.nextDashboard();
 
         expect(mockDashboardService.navigateToNextDashboard).toHaveBeenCalled();
     });
 
-    it('should navigate to previous dashboard when static', () => {
-        mockDashboardService.isDashboardStatic.set(true);
+    it('should navigate to previous dashboard when locked', () => {
+        mockDashboardService.isEditMode.set(false);
 
         privateApi.previousDashboard();
 
         expect(mockDashboardService.navigateToPreviousDashboard).toHaveBeenCalled();
     });
 
-    it('should not navigate when dashboard is not static', () => {
-        mockDashboardService.isDashboardStatic.set(false);
+    it('should not navigate in edit mode', () => {
+        mockDashboardService.isEditMode.set(true);
 
         privateApi.nextDashboard();
 
@@ -280,10 +280,10 @@ describe('DashboardComponent', () => {
     });
 
     it.each([
-        ['its group was deleted', undefined, false],
-        ['the edit has ended', {}, true]
-    ])('should tell the user instead of adding a widget when %s meanwhile', async (_, engine, isStatic) => {
-        mockDashboardService.isDashboardStatic.set(isStatic);
+        ['its group was deleted', undefined, true],
+        ['the edit has ended', {}, false]
+    ])('should tell the user instead of adding a widget when %s meanwhile', async (_, engine, isEditMode) => {
+        mockDashboardService.isEditMode.set(isEditMode);
 
         await (component as unknown as {
             tryAddWidgetWithDependencyChecks: (grid: unknown, w: unknown, x: number, y: number) => Promise<void>;
@@ -321,7 +321,7 @@ describe('DashboardComponent', () => {
     });
 
     it('should not mark pasted widget for auto-open options', () => {
-        mockDashboardService.isDashboardStatic.set(false);
+        mockDashboardService.isEditMode.set(true);
         mockDashboardService.widgetClipboard.set({
             w: 2,
             h: 3,
@@ -434,7 +434,7 @@ describe('DashboardComponent', () => {
                 (mockDashboardService.widgetAction$ as Subject<unknown>).next({ id: 'group', operation, point: { x: 120, y: 80 } });
 
             beforeEach(() => {
-                mockDashboardService.isDashboardStatic.set(false);
+                mockDashboardService.isEditMode.set(true);
                 Object.assign(subGrid, {
                     getCellFromPixel: vi.fn().mockReturnValue({ x: 3, y: 2 }),
                     getColumn: () => 12,
@@ -455,7 +455,7 @@ describe('DashboardComponent', () => {
 
             it('should tell the user when the edit has ended before they paste', () => {
                 mockDashboardService.widgetClipboard.set({ w: 4, h: 5, component: 'widget-host2', props: widgetProps('clipboard') });
-                mockDashboardService.isDashboardStatic.set(true);
+                mockDashboardService.isEditMode.set(false);
 
                 choose('paste');
 
@@ -497,7 +497,7 @@ describe('DashboardComponent', () => {
         });
 
         it('should paste a group with its widgets, all with new UUIDs', () => {
-            mockDashboardService.isDashboardStatic.set(false);
+            mockDashboardService.isEditMode.set(true);
             mockDashboardService.widgetClipboard.set({
                 w: 12, h: 10, component: 'group-widget', props: widgetProps('clipboard', 'group-widget'), subGridOpts: { children }
             });
@@ -628,7 +628,7 @@ describe('DashboardComponent', () => {
             (component as unknown as { pasteCopiedWidget: (grid: unknown, x: number, y: number) => void }).pasteCopiedWidget(gridMock.grid, x, y);
 
         beforeEach(() => {
-            mockDashboardService.isDashboardStatic.set(false);
+            mockDashboardService.isEditMode.set(true);
             mockDashboardService.widgetClipboard.set({
                 w: 4, h: 5, component: 'widget-host2',
                 props: { widgetProperties: { type: 'widget-label', uuid: 'clipboard', config: {} } }
@@ -680,8 +680,8 @@ describe('DashboardComponent', () => {
         expect(container.insert).toHaveBeenCalledExactlyOnceWith(hostView);
     });
 
-    it('should render empty dashboard static state with customize action and help action', () => {
-        mockDashboardService.isDashboardStatic.set(true);
+    it('should render empty locked dashboard with customize action and help action', () => {
+        mockDashboardService.isEditMode.set(false);
         gridMock.grid.getGridItems.mockReturnValue([]);
 
         fixture.detectChanges();
@@ -697,7 +697,7 @@ describe('DashboardComponent', () => {
     });
 
     it('should render empty dashboard edit state long-press guidance and hide customize button', () => {
-        mockDashboardService.isDashboardStatic.set(false);
+        mockDashboardService.isEditMode.set(true);
         gridMock.grid.getGridItems.mockReturnValue([]);
 
         fixture.detectChanges();
@@ -710,8 +710,8 @@ describe('DashboardComponent', () => {
         expect(customizeButton).toBeFalsy();
     });
 
-    it('should navigate dashboards on empty-state swipe gestures in static mode', () => {
-        mockDashboardService.isDashboardStatic.set(true);
+    it('should navigate dashboards on empty-state swipe gestures when locked', () => {
+        mockDashboardService.isEditMode.set(false);
         gridMock.grid.getGridItems.mockReturnValue([]);
 
         fixture.detectChanges();
@@ -725,7 +725,7 @@ describe('DashboardComponent', () => {
     });
 
     it('should open add widget flow on empty-state press in edit mode', () => {
-        mockDashboardService.isDashboardStatic.set(false);
+        mockDashboardService.isEditMode.set(true);
         gridMock.grid.getGridItems.mockReturnValue([]);
 
         const openAddWidgetDialogSpy = vi.spyOn(component as unknown as {
@@ -740,8 +740,8 @@ describe('DashboardComponent', () => {
         expect(openAddWidgetDialogSpy).toHaveBeenCalledWith(gridMock.grid, 1, 1);
     });
 
-    it('should ignore empty-state press in static mode', () => {
-        mockDashboardService.isDashboardStatic.set(true);
+    it('should ignore empty-state press when locked', () => {
+        mockDashboardService.isEditMode.set(false);
         gridMock.grid.getGridItems.mockReturnValue([]);
 
         const openAddWidgetDialogSpy = vi.spyOn(component as unknown as {

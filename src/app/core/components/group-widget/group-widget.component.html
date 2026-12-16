@@ -5,7 +5,7 @@
     [dim]="false"
     [class.centered]="runtime.options()?.centerLabel === true" />
 }
-@if (!dashboard.isDashboardStatic()) {
+@if (dashboard.isEditMode()) {
   <div class="group-surface"
     kipGestures mode="press" [longPressMs]="longPressMs"
     (doubletap)="openOptions($event)"

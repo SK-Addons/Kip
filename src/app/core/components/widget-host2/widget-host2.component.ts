@@ -60,7 +60,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   @ViewChild('childOutlet', { read: ViewContainerRef, static: true }) private outlet!: ViewContainerRef;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dialog = inject(DialogService);
-  private readonly dashboard = inject(DashboardService);
+  protected readonly dashboard = inject(DashboardService);
   private readonly widgetEdit = inject(WidgetEditService);
   private readonly streams = inject(WidgetStreamsDirective, { optional: true });
   private readonly meta = inject(WidgetMetadataDirective, { optional: true });
@@ -75,7 +75,6 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   protected theme = toSignal(this.app.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
   /** Colour of the unit symbols in the widget: the dim shade of the widget colour. */
   protected readonly unitColor = computed(() => unitColorVar(this.runtime?.options()?.color));
-  protected readonly editMode = computed(() => !this.dashboard.isDashboardStatic());
   private childRef: ComponentRef<WidgetViewComponentBase> | null = null;
   private compType: Type<WidgetViewComponentBase> | undefined;
   private _hasInitialized = false;
@@ -310,7 +309,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       return;
     }
 
-    if (this.editMode() || this.historyOpen) {
+    if (this.dashboard.isEditMode() || this.historyOpen) {
       return;
     }
     this.historyOpen = true;
@@ -336,7 +335,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
         this.historyOpen = false;
       });
       // Edit mode may have started while the series and the dialog were loading.
-      if (this.editMode()) dialogRef.close();
+      if (this.dashboard.isEditMode()) dialogRef.close();
     } catch (error) {
       this.historyOpen = false;
       console.error('[Host2] failed to open history dialog', {

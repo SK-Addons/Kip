@@ -51,7 +51,7 @@ export class SplitShellComponent implements OnDestroy {
     return this.handset().matches && !this.panelCollapsed();
   });
   public canResize = computed(() => {
-    return !this._dashboard.isDashboardStatic() && !this.panelCollapsed();
+    return this._dashboard.isEditMode() && !this.panelCollapsed();
   });
 
   // Resize state
@@ -88,18 +88,10 @@ export class SplitShellComponent implements OnDestroy {
       setTimeout(() => window.dispatchEvent(new Event('resize')), 0);
     });
 
-    // Track transitions into edit mode to snapshot original ratio
+    // Entering edit mode: keep the original ratio. The save and cancel events below decide what becomes of it.
     effect(() => {
-      const isStatic = this._dashboard.isDashboardStatic();
-      if (!isStatic) {
-        // entering edit mode
-        if (this.originalPanelRatio === null) {
-          this.originalPanelRatio = this.panelRatio();
-        }
-      }
-      if (isStatic && this.originalPanelRatio !== null) {
-        // leaving edit mode (save or cancel) handled by explicit events below
-        // do nothing here; explicit events decide persistence or revert
+      if (this._dashboard.isEditMode() && this.originalPanelRatio === null) {
+        this.originalPanelRatio = this.panelRatio();
       }
     });
 

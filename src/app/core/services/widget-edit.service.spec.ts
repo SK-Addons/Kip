@@ -11,7 +11,7 @@ import { WidgetEditService } from './widget-edit.service';
 
 describe('WidgetEditService', () => {
   const actions = { deleteWidget: vi.fn(), duplicateWidget: vi.fn(), copyWidget: vi.fn(), cutWidget: vi.fn(), fillGroup: vi.fn() };
-  const isDashboardStatic = signal(false);
+  const isEditMode = signal(true);
   const isDragging = signal(false);
   const widgetClipboard = signal<object | null>(null);
   const openSheet = vi.fn();
@@ -23,7 +23,7 @@ describe('WidgetEditService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    isDashboardStatic.set(false);
+    isEditMode.set(true);
     isDragging.set(false);
     widgetClipboard.set(null);
     dismissed = new Subject();
@@ -32,7 +32,7 @@ describe('WidgetEditService', () => {
     openSheet.mockReturnValue({ afterDismissed: () => dismissed });
     TestBed.configureTestingModule({
       providers: [
-        { provide: DashboardService, useValue: { ...actions, isDashboardStatic, widgetClipboard } },
+        { provide: DashboardService, useValue: { ...actions, isEditMode, widgetClipboard } },
         { provide: uiEventService, useValue: { isDragging } },
         { provide: DialogService, useValue: { openWidgetOptions: openDialog } },
         { provide: MatBottomSheet, useValue: { open: openSheet } }
@@ -107,9 +107,9 @@ describe('WidgetEditService', () => {
   });
 
   it('does not open on a locked dashboard, nor during a move', () => {
-    isDashboardStatic.set(true);
+    isEditMode.set(false);
     open();
-    isDashboardStatic.set(false);
+    isEditMode.set(true);
     isDragging.set(true);
     open();
 
@@ -154,7 +154,7 @@ describe('WidgetEditService', () => {
     });
 
     it('do not open on a locked dashboard', () => {
-      isDashboardStatic.set(true);
+      isEditMode.set(false);
 
       service.openOptions(config, save);
 
