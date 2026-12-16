@@ -564,7 +564,8 @@
         </g>
         }
       </g>
-      <!-- Moved inside rotating dial so they rotate passively with the boat -->
+    </g>
+      <!-- Not on the turning dial: close-hauled lines and sectors keep their angles to the bow during a turn -->
       <g id="LayerLayline" [style.display]="closeHauledLineEnabled() && awaEnabled() ? 'inline' : 'none'">
         <!-- Path data written by the layline tween (widget-tween) -->
         <path id="PortLayline" #stbdLayline
@@ -591,7 +592,6 @@
           style="fill:url(#linearGradient14);stroke:none;stroke-width:1.18648"
           d="m 563.93337,480.60403 -64.4901,-94.9673 -63.37665,95.71396 58.48691,-30.71299 0.77713,133.08346 c 0.0992,16.99331 2.52916,30.65913 5.44822,30.64209 2.91911,-0.0171 5.18926,-13.71032 5.09001,-30.70362 l -0.77782,-133.20444 z" />
       </g>
-    </g>
     </g>
   </g>
   <g id="layerCurrent"

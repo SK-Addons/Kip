@@ -71,6 +71,56 @@ describe('SvgWindsteerComponent', () => {
         expect(rafSpy).toHaveBeenCalled();
     });
 
+    describe('when the boat turns and only the heading changes', () => {
+        /** Last angle given to each element, at once: the tween runs in its own tests. */
+        const angleOf = (element: Element): number =>
+            Number(/rotate\(([\d.]+)/.exec(element.getAttribute('transform') ?? '')?.[1]);
+        const drawAtOnce = () => Object.assign(component, { ANIMATION_DURATION: 0 });
+        const turnTo = (compassHeading: number) => {
+            fixture.componentRef.setInput('compassHeading', compassHeading);
+            fixture.detectChanges();
+        };
+
+        beforeEach(() => {
+            drawAtOnce();
+            setRequiredInputs({
+                compassHeading: 90, courseOverGroundAngle: 95, waypointAngle: 110, driftSet: 180,
+                appWindAngle: 36, trueWindAngle: 45, closeHauledLineEnabled: true, laylineAngle: 40
+            });
+            fixture.detectChanges();
+        });
+
+        it('keeps the compass directions on the dial: course, waypoint and current', () => {
+            turnTo(130);
+
+            expect(angleOf(component['rotatingDial']().nativeElement)).toBe(230);
+            expect(angleOf(component['cogIndicator']().nativeElement)).toBe(325);
+            expect(angleOf(component['wptIndicator']().nativeElement)).toBe(340);
+            expect(angleOf(component['setIndicator']().nativeElement)).toBe(50);
+        });
+
+        it('keeps the angles to the bow: winds and close-hauled lines', () => {
+            const lines = () => [component['portLayline'](), component['stbdLayline']()].map(line => line.nativeElement.getAttribute('d'));
+            const before = lines();
+
+            turnTo(130);
+
+            expect(angleOf(component['awaIndicator']().nativeElement)).toBe(36);
+            expect(angleOf(component['twaIndicator']().nativeElement)).toBe(45);
+            expect(lines()).toEqual(before);
+            expect(component['rotatingDial']().nativeElement.contains(component['stbdLayline']().nativeElement)).toBe(false);
+            expect(component['rotatingDial']().nativeElement.contains(component['stbdSector']().nativeElement)).toBe(false);
+        });
+
+        it('does not turn the dial nor the markers with compass mode off', () => {
+            fixture.componentRef.setInput('compassModeEnabled', false);
+            turnTo(130);
+
+            expect(angleOf(component['rotatingDial']().nativeElement)).toBe(0);
+            expect(angleOf(component['twaIndicator']().nativeElement)).toBe(45);
+        });
+    });
+
     it('treats waypoint angle 0 as valid data', () => {
         setRequiredInputs({ waypointAngle: 0, waypointEnabled: true });
         fixture.detectChanges();
