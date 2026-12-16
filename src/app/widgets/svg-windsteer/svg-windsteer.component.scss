@@ -29,6 +29,10 @@ svg {
   stroke: var(--kip-widget-card-background-color);
   fill: var(--kip-widget-card-background-color);
   stroke-width: 95;
+
+  &.ring {
+    fill: none;
+  }
 }
 
 .starboard  {

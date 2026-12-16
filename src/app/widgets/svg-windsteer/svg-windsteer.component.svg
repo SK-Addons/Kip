@@ -83,19 +83,6 @@
       <rect x="365" y="52" width="270" height="122" rx="40" fill="black" filter="url(#ws-heading-mask-blur)" />
     </mask>
   </defs>
-  <g id="layerBackground"
-     style="display:inline">
-    <g id="boat"
-       style="display:inline">
-      <path id="portSide"
-         style="fill:none;fill-opacity:1;stroke:url(#linearGradient19);stroke-width:5.821;stroke-linecap:round;stroke-miterlimit:0;stroke-dasharray:none"
-         d="M 498.75049,208.89453 A 267.09439,554.67401 0 0 1 678.45974,767.81661" />
-      <path id="starboardSide"
-         style="fill:none;fill-opacity:1;stroke:url(#linearGradient17);stroke-width:5.821;stroke-linecap:round;stroke-miterlimit:0;stroke-dasharray:none"
-         d="m -499.13846,208.89453 a 267.09439,554.67401 0 0 1 179.70925,558.92208"
-         transform="scale(-1,1)" />
-    </g>
-  </g>
   <g id="layerCompass">
     <g id="fixedDial">
       <circle class="dial-bezel" cx="500" cy="500" r="499" fill="url(#ws-bezel)" />
@@ -115,6 +102,18 @@
     <!-- Fixed copy of the card's backplate: the mask below fades only the card's ticks and
          numerals, not its background -->
     <circle class="rotating-dial-Backplate" cx="500" cy="500" r="404" />
+    <!-- The boat, bow up: on the background, under the compass card and the markers -->
+    <g id="boat"
+       transform="translate(0, 52)"
+       style="display:inline">
+      <path id="portSide"
+         style="fill:none;fill-opacity:1;stroke:url(#linearGradient19);stroke-width:5.821;stroke-linecap:round;stroke-miterlimit:0;stroke-dasharray:none"
+         d="M 498.75049,208.89453 A 267.09439,554.67401 0 0 1 678.45974,767.81661" />
+      <path id="starboardSide"
+         style="fill:none;fill-opacity:1;stroke:url(#linearGradient17);stroke-width:5.821;stroke-linecap:round;stroke-miterlimit:0;stroke-dasharray:none"
+         d="m -499.13846,208.89453 a 267.09439,554.67401 0 0 1 179.70925,558.92208"
+         transform="scale(-1,1)" />
+    </g>
     <!-- Not rotated, so its mask stays put: the compass card fades out behind the heading -->
     <g [attr.mask]="headingEnabled() ? 'url(#ws-heading-mask)' : null">
     <g #rotatingDial>
@@ -265,8 +264,9 @@
           style="fill:none;fill-opacity:0;stroke-width:15;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0;stroke-dasharray:none"
           d="M 501.50816,18.016286 V 43.119307"
           id="path177" />
+        <!-- Cuts the inner ends of the ticks. Only a ring: the boat shows in the middle -->
         <circle
-          class="rotating-dial-Backplate"
+          class="rotating-dial-Backplate ring"
           cx="500"
           cy="500"
           r="404" />
