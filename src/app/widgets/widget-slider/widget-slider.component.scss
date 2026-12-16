@@ -30,11 +30,6 @@
   touch-action: none;
   outline: none;
 
-  // Edit mode: the control takes no input; taps go to the widget (move, resize, options).
-  &.locked {
-    pointer-events: none;
-  }
-
   &:focus-visible .knob {
     box-shadow: 0 0 0 calc(var(--knob) * 0.06) var(--kip-widget-card-background-color), 0 0 0 calc(var(--knob) * 0.06 + 3px) var(--mat-sys-primary);
   }
@@ -82,11 +77,4 @@
   line-height: 1;
   white-space: nowrap;
   color: var(--kip-contrast-color);
-}
-
-.widgetOverlay {
-  position: absolute;
-  inset: 0;
-  color: transparent;
-  z-index: 21;
 }

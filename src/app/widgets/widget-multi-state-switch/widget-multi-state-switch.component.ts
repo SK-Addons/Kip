@@ -1,5 +1,4 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { DashboardService } from './../../core/services/dashboard.service';
 import { ITheme } from '../../core/services/app-service';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ISkPossibleValue } from '../../core/interfaces/signalk-interfaces';
@@ -71,7 +70,6 @@ export class WidgetMultiStateSwitchComponent {
   private readonly meta = inject(WidgetMetadataDirective);
 
   private readonly signalkRequestsService = inject(SignalkRequestsService);
-  protected readonly dashboard = inject(DashboardService);
   protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetMultiStateSwitchComponent.DEFAULT_CONFIG);
   protected readonly displayName = computed(() => this.cfg().displayName ?? 'Switch Label');
   protected readonly showLabel = computed(() => this.cfg().showLabel ?? true);
@@ -138,17 +136,11 @@ export class WidgetMultiStateSwitchComponent {
     this.signalkRequestsService.putRequest(path, option.value, this.id());
   }
 
-  protected selectUi(option: UiOption): void {
-    // Edit mode: options can still get keyboard focus; they must not operate devices.
-    if (!this.dashboard.isDashboardStatic()) return;
-    this.select(option.raw);
-  }
-
   protected onOptionKey(event: Event, option: UiOption): void {
     event.preventDefault();
     // A held key repeats: select once per press.
     if ((event as KeyboardEvent).repeat || !this.canPut()) return;
-    this.selectUi(option);
+    this.select(option.raw);
   }
 
   protected onPointerDown(event: PointerEvent): void {
@@ -164,7 +156,7 @@ export class WidgetMultiStateSwitchComponent {
   protected onPointerUp(event: PointerEvent, option: UiOption): void {
     if (!this.canPut()) return;
     if (!this.swipeGuard.onPointerUp(event)) return;
-    this.selectUi(option);
+    this.select(option.raw);
   }
 
   protected onPointerCancel(event: PointerEvent): void {

@@ -251,14 +251,14 @@ export class GestureDirective {
           allowP = allowP || evt.type === 'press';
           allowDT = allowDT || evt.type === 'doubletap';
         }
-        // Do not rebroadcast press/doubletap that originated from a widget container
-        // when this host is not that widget container (prevents grid from handling widget press)
+        // Do not rebroadcast press/doubletap that originated from a widget card
+        // when this host is not that widget card (prevents grid from handling widget press)
         if ((evt.type === 'press' || evt.type === 'doubletap')) {
           const hostEl = this.host.nativeElement as Element;
           const widgetEl = targetEl && typeof (targetEl as Element).closest === 'function'
-            ? (targetEl as Element).closest('.widget-container')
+            ? (targetEl as Element).closest('.widget-card')
             : null;
-          // If the event target is within a widget container and this host is not that widget, skip
+          // If the event target is within a widget card and this host is not that widget, skip
           if (widgetEl && widgetEl !== hostEl) {
             allowP = false;
             allowDT = false;
@@ -452,13 +452,13 @@ export class GestureDirective {
     const allowV = !noSwipe && this.modeAllowsVertical();
     let allowPress = this.modeAllowsPress();
     let allowDT = this.modeAllowsDoubleTap();
-    // Prefer child widgets for press/doubletap when the target is inside a widget container and
-    // this host is not that widget container. Applies across modes so widget long-press wins.
+    // Prefer child widgets for press/doubletap when the target is inside a widget card and
+    // this host is not that widget card. Applies across modes so widget long-press wins.
     {
       const targetEl = ev.target as Element | null;
       const hostEl = this.host.nativeElement as Element;
       const widgetEl = targetEl && typeof (targetEl as Element).closest === 'function'
-        ? (targetEl as Element).closest('.widget-container')
+        ? (targetEl as Element).closest('.widget-card')
         : null;
       if (widgetEl && widgetEl !== hostEl) {
         allowPress = false;

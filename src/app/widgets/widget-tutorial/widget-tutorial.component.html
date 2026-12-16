@@ -1,5 +1,5 @@
 <div class="tutorial-container">
-  @if (dashboard.isDashboardStatic()) {
+  @if (!dashboard.isEditMode()) {
     <h3>Getting Started</h3>
   <p>Welcome to KIP! Here are some basic gestures to help you navigate the application. Access the <a routerLink="/help">KIP Help</a> documentation to learn more about KIP.</p>
     <table class="nav-table">

@@ -22,7 +22,6 @@ interface FreeboardCommandMessage {
 @Component({
   selector: 'widget-freeboardsk',
   templateUrl: './widget-freeboardsk.component.html',
-  styleUrl: './widget-freeboardsk.component.scss',
   imports: [SafePipe]
 })
 export class WidgetFreeboardskComponent implements AfterViewInit, OnDestroy {
@@ -141,12 +140,14 @@ export class WidgetFreeboardskComponent implements AfterViewInit, OnDestroy {
 
     const instanceId = this.id();
     if (event.data.gesture && event.data.eventData?.instanceId === instanceId) {
+      // The Chartplotter panel has no widget host: it stays usable while the dashboard next to it is edited.
+      // A swipe in it must not leave that dashboard.
       switch (event.data.gesture) {
         case 'swipeup':
-          if (this.dashboard.isDashboardStatic()) this.dashboard.navigateToPreviousDashboard();
+          if (!this.dashboard.isEditMode()) this.dashboard.navigateToPreviousDashboard();
           break;
         case 'swipedown':
-          if (this.dashboard.isDashboardStatic()) this.dashboard.navigateToNextDashboard();
+          if (!this.dashboard.isEditMode()) this.dashboard.navigateToNextDashboard();
           break;
         case 'swipeleft':
           window.document.dispatchEvent(new Event('openLeftSidenav', { bubbles: true, cancelable: true }));

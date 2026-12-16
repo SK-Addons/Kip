@@ -12,7 +12,6 @@ import { DialogAisTargetComponent } from './dialog-ais-target/dialog-ais-target.
 import { UnitsService } from '../../core/services/units.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { ToastService } from '../../core/services/toast.service';
-import { DashboardService } from '../../core/services/dashboard.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -140,7 +139,6 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   private readonly units = inject(UnitsService);
   private readonly settings = inject(SettingsService);
   private readonly toast = inject(ToastService);
-  protected readonly dashboard = inject(DashboardService);
 
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
     filterSelfPaths: false,

@@ -14,7 +14,6 @@ import {WidgetStreamsDirective} from '../../core/directives/widget-streams.direc
 import type {IPathArray, IWidgetSvcConfig} from '../../core/interfaces/widgets-interface';
 import {ITheme} from '../../core/services/app-service';
 import {SignalkRequestsService} from '../../core/services/signalk-requests.service';
-import {DashboardService} from '../../core/services/dashboard.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import { readingWidthEm } from '../../core/utils/widget-text.util';
@@ -56,7 +55,6 @@ export class WidgetRacerTimerComponent {
   protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetStreamsDirective);
   private readonly signalk = inject(SignalkRequestsService);
-  protected readonly dashboard = inject(DashboardService);
   private readonly destroyRef = inject(DestroyRef);
 
   // Signals

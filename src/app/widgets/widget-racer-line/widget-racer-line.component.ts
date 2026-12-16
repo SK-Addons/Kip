@@ -11,7 +11,6 @@ import {
 import {WidgetRuntimeDirective} from '../../core/directives/widget-runtime.directive';
 import {WidgetStreamsDirective} from '../../core/directives/widget-streams.directive';
 import type {IWidgetPath, IWidgetSvcConfig} from '../../core/interfaces/widgets-interface';
-import {DashboardService} from '../../core/services/dashboard.service';
 import {SignalkRequestsService} from '../../core/services/signalk-requests.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {ITheme} from '../../core/services/app-service';
@@ -36,7 +35,6 @@ export class WidgetRacerLineComponent {
   // Host2 directives/services
   protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetStreamsDirective);
-  protected readonly dashboard = inject(DashboardService);
   private readonly signalk = inject(SignalkRequestsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly units = inject(UnitsService);

@@ -32,10 +32,3 @@ export interface DialogDashboardPageEditorData {
   cancelBtnText: string;
   collapseSplitShell?: boolean;
 }
-
-export interface DialogWidgetOptionsData {
-  title: string;
-  config: object;
-  confirmBtnText: string;
-  cancelBtnText: string;
-}

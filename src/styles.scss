@@ -415,7 +415,7 @@ body {
 /* Touch editing: once a hold has made a widget ready, its outline shows it until the movement starts:
    steady while the widget wiggles, ready to move; blinking when ready to resize. Gridstack sets the armed
    classes. */
-.grid-stack-item.ui-draggable-armed > .grid-stack-item-content > widget-host2 > .widget-container {
+.grid-stack-item.ui-draggable-armed > .grid-stack-item-content > widget-host2 > .widget-card {
   outline-color: var(--kip-contrast-color);
 }
 
@@ -423,7 +423,7 @@ body {
   outline-color: var(--kip-contrast-color);
 }
 
-.grid-stack-item:has(> .ui-resizable-armed) > .grid-stack-item-content > widget-host2 > .widget-container,
+.grid-stack-item:has(> .ui-resizable-armed) > .grid-stack-item-content > widget-host2 > .widget-card,
 .grid-stack-item.grid-stack-sub-grid:has(> .ui-resizable-armed) {
   animation: kip-edit-ready-outline 0.3s ease-in-out infinite alternate;
 }
@@ -796,15 +796,5 @@ widget-ais-radar {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-  }
-
-  .widgetOverlay {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    right: 0;
-    bottom: 0;
-    color: transparent;
-    z-index: 21;
   }
 }

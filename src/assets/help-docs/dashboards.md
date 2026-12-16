@@ -29,7 +29,7 @@ Choose icons that reflect each dashboard’s purpose (e.g. compass for navigatio
 2. Open the Actions menu.
 3. Tap the Unlock/Lock button at the bottom to toggle edit mode.
 
-In edit mode, widgets show dashed outlines.
+In edit mode, widgets show dashed outlines and their controls (buttons, switches, sliders, embedded pages) do not respond. The Chartplotter panel stays usable.
 
 ### What You Can Do in Edit Mode
 - Add a widget (long press empty space → Add Widget)

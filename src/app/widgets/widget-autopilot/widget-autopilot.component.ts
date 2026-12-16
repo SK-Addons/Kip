@@ -27,7 +27,6 @@ import { HttpClient } from '@angular/common/http';
 import { TitleCasePipe } from '@angular/common';
 import { IWidget, IWidgetSvcConfig, IPathArray } from '../../core/interfaces/widgets-interface';
 import { SvgAutopilotComponent } from '../svg-autopilot/svg-autopilot.component';
-import { DashboardService } from '../../core/services/dashboard.service';
 import { SignalkRequestsService, skRequest } from '../../core/services/signalk-requests.service';
 import { isEqual } from 'lodash-es';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -284,7 +283,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
 
   private readonly _requests = inject(SignalkRequestsService);
   private readonly http = inject(HttpClient);
-  protected readonly dashboard = inject(DashboardService);
   private readonly _destroyRef = inject(DestroyRef);
 
   private apiEndpoints!: IV2ApiEndpoints;

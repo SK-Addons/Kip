@@ -1,4 +1,4 @@
-import { Component, effect, ElementRef, inject, OnDestroy, signal, viewChild, input, untracked } from '@angular/core';
+import { Component, effect, ElementRef, inject, OnDestroy, signal, viewChild, input } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { generateSwipeScript } from '../../core/utils/iframe-inputs-inject.utils';
@@ -31,20 +31,8 @@ export class WidgetIframeComponent implements OnDestroy {
   // Optional: the iframe only exists while a URL is set ("Empty or bad URL" otherwise).
   protected iframe = viewChild<ElementRef<HTMLIFrameElement>>('plainIframe');
   protected widgetUrl = signal<SafeResourceUrl | null>(null);
-  protected displayTransparentOverlay = signal<string>('block');
 
   constructor() {
-    // Effect to derive overlay state from dashboard edit/static + config.allowInput
-    effect(() => {
-      const cfg = this.runtime.options();
-      const dashIsStatic = this._dashboard.isDashboardStatic();
-      if (!cfg) return;
-      untracked(() => {
-        if (!dashIsStatic) this.displayTransparentOverlay.set('block');
-        else this.displayTransparentOverlay.set(cfg.allowInput ? 'none' : 'block');
-      });
-    });
-
     // Effect to resolve URL when config changes
     effect(() => {
       const url = this.runtime.options()?.widgetUrl;

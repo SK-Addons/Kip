@@ -6,7 +6,6 @@ import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.dir
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../core/services/app-service';
-import { DashboardService } from '../../core/services/dashboard.service';
 import { IPathUpdate } from '../../core/services/data.service';
 import { SignalkRequestsService, skRequest } from '../../core/services/signalk-requests.service';
 import { WidgetSliderComponent } from './widget-slider.component';
@@ -49,7 +48,6 @@ describe('WidgetSliderComponent', () => {
             }
           }
         },
-        { provide: DashboardService, useValue: { isDashboardStatic: signal(true) } },
         { provide: SignalkRequestsService, useValue: { putRequest, subscribeRequest: () => answers } }
       ]
     }).compileComponents();

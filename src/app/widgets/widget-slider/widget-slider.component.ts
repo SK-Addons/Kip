@@ -1,5 +1,4 @@
 import { Component, effect, ElementRef, inject, OnDestroy, OnInit, signal, viewChild, input, untracked, computed } from '@angular/core';
-import { DashboardService } from '../../core/services/dashboard.service';
 import { Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime } from 'rxjs/operators';
@@ -59,7 +58,6 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
   };
   protected readonly runtime = inject(WidgetRuntimeDirective); // public for template access
   private readonly streams = inject(WidgetStreamsDirective);
-  protected readonly dashboard = inject(DashboardService);
   private readonly signalkRequestsService = inject(SignalkRequestsService);
   private readonly track = viewChild.required<ElementRef<HTMLElement>>('track');
 
@@ -186,8 +184,6 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
   // --- pointer ------------------------------------------------------------
 
   protected onPointerDown(e: PointerEvent): void {
-    // Edit mode: the dashboard owns the gestures (resize, move, double tap for options).
-    if (!this.dashboard.isDashboardStatic()) return;
     this.isDragging = true;
     this.sentValue = null;
     (e.currentTarget as Element | null)?.setPointerCapture?.(e.pointerId);
@@ -210,7 +206,6 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
   // --- keyboard -----------------------------------------------------------
 
   protected onKeyDown(e: KeyboardEvent): void {
-    if (!this.dashboard.isDashboardStatic()) return;
     const steps: Record<string, number> = {
       ArrowRight: KEY_STEP, ArrowUp: KEY_STEP, ArrowLeft: -KEY_STEP, ArrowDown: -KEY_STEP,
       PageUp: KEY_PAGE_STEP, PageDown: -KEY_PAGE_STEP,

@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Observable } from 'rxjs';
-import { DialogComponentData, DialogConfirmationData, DialogNameData, DialogDashboardPageEditorData, DialogWidgetOptionsData } from '../interfaces/dialog-data';
+import { DialogComponentData, DialogConfirmationData, DialogNameData, DialogDashboardPageEditorData } from '../interfaces/dialog-data';
+import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { DialogFrameComponent } from '../components/dialog-frame/dialog-frame.component';
 import { DialogConfirmationComponent } from '../components/dialog-confirmation/dialog-confirmation.component';
 import { DialogNameComponent } from '../components/dialog-name/dialog-name.component';
@@ -89,10 +90,10 @@ export class DialogService {
     );
   }
 
-  public openWidgetOptions(data: DialogWidgetOptionsData): MatDialogRef<RootModalWidgetConfigComponent> {
+  public openWidgetOptions(config: IWidgetSvcConfig): MatDialogRef<RootModalWidgetConfigComponent> {
     return this.dialog.open(RootModalWidgetConfigComponent,
       {
-        data: data.config,
+        data: config,
         minWidth: "50vw",
         maxWidth: "90vw",
         closeOnNavigation: true,

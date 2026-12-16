@@ -21,6 +21,7 @@ Implementation patterns: skill `kip-host2-widget`. New widgets: skill `kip-widge
 - Guard `runtime.options()` and optional path keys before using them.
 - Observe streams from effects that react to config, inside `untracked()`, never from lifecycle hooks. Keep the wiring in one place in the component.
 - Transient UI state in signals; never mutate the merged config object.
+- Edit mode belongs to the host: `WidgetHost2Component` makes the widget `inert`, so no touch, click or key reaches it. Do not add overlays or edit mode checks to a widget. Read `DashboardService.isEditMode` only to show other content in edit mode.
 - Units and number formatting through `UnitsService` and the existing format helpers, not hand-written conversions.
 - Widgets that keep chart or trend datasets use the orchestrator's sync helpers; the widget UUID owns its datasets and must stay stable.
 

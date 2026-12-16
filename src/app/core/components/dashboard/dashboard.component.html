@@ -1,5 +1,5 @@
-@let dashboardStatic = dashboardStaticView() ?? true;
-<gridstack kipGestures [mode]="dashboardStatic === true ? 'dashboard' : 'editor'" [enablePress]="dashboardStatic === false" [enableDoubleTap]="false" #grid
+@let editMode = dashboard.isEditMode();
+<gridstack kipGestures [mode]="editMode ? 'editor' : 'dashboard'" [enablePress]="editMode" [enableDoubleTap]="false" #grid
   [isEmpty]="false"
   [options]="gridOptions()"
   (addedCB)="onGridItemsAdded($event)"
@@ -18,8 +18,8 @@
   <div
     class="dashboard-empty-state-container"
     kipGestures
-    [mode]="dashboardStatic === true ? 'dashboard' : 'editor'"
-    [enablePress]="dashboardStatic === false"
+    [mode]="editMode ? 'editor' : 'dashboard'"
+    [enablePress]="editMode"
     [enableDoubleTap]="false"
     (swipeup)="previousDashboard()"
     (swipedown)="nextDashboard()"
@@ -27,7 +27,7 @@
   >
     <div class="dashboard-empty-state-action">
       <mat-icon class="empty-state-icon">dashboard</mat-icon>
-      @if (!dashboardStatic) {
+      @if (editMode) {
         <p class="empty-state-text"><strong>Long press/click and hold anywhere</strong> to add widgets</p>
         <mat-icon class="touch-icon">touch_app</mat-icon>
       } @else {
@@ -48,7 +48,7 @@
     </div>
   </div>
 }
-@if (!dashboardStatic) {
+@if (editMode) {
   <div class="edit-layout-close-icon">
     <button
       mat-fab

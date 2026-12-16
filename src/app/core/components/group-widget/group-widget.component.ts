@@ -4,9 +4,8 @@ import { DashboardService } from '../../services/dashboard.service';
 import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from "../../directives/gesture.directive";
 import { IWidget, IWidgetSvcConfig } from '../../interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../directives/widget-runtime.directive';
-import { DialogService } from '../../services/dialog.service';
 import { ToastService } from '../../services/toast.service';
-import { WidgetMenuService } from '../../services/widget-menu.service';
+import { WidgetEditService } from '../../services/widget-edit.service';
 import { cloneDeep } from 'lodash-es';
 import type { GridItemHTMLElement, GridStack, GridStackNode } from 'gridstack';
 import { BaseWidget, NgCompInputs, NgGridStackNode, NgGridStackWidget } from 'gridstack/dist/angular';
@@ -44,8 +43,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
   protected readonly longPressMs = WIDGET_EDIT_LONG_PRESS_MS;
   protected readonly dashboard = inject(DashboardService);
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly _dialog = inject(DialogService);
-  private readonly _widgetMenu = inject(WidgetMenuService);
+  private readonly _widgetEdit = inject(WidgetEditService);
   private readonly _toast = inject(ToastService);
   protected readonly runtime = inject(WidgetRuntimeDirective);
 
@@ -55,7 +53,6 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
     centerLabel: false,
     color: 'contrast'
   };
-  private _optionsOpen = false;
   /** The group's own smallest size, while a resize uses the room its widgets take. */
   private _ownMinSize: Pick<NgGridStackNode, 'minW' | 'minH'> | null = null;
 
@@ -179,7 +176,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
     this.runtime?.initialize?.(GroupWidgetComponent.DEFAULT_CONFIG, this.widgetProperties().config);
 
     if (shouldAutoOpenOptions) {
-      queueMicrotask(() => this.openWidgetOptions(new Event('kip:auto-open-options')));
+      queueMicrotask(() => this.openOptions());
     }
   }
 
@@ -194,30 +191,16 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
   }
 
   /**
-  * Open the widget options dialog (skips when dashboard is static).
-  * @param e Event used to stop propagation (click/context menu/etc.).
-  */
-  public openWidgetOptions(e: Event | CustomEvent): void {
-    (e as Event).stopPropagation();
-    if (!this.dashboard.isDashboardStatic()) {
-      if (this._optionsOpen) return;
-
-      this._optionsOpen = true;
-
-      this._dialog.openWidgetOptions({
-        title: 'Widget Options',
-        config: cloneDeep(this.runtime.options() ?? {}),
-        confirmBtnText: 'Save',
-        cancelBtnText: 'Cancel'
-      }).afterClosed().subscribe(result => {
-        this._optionsOpen = false;
-        if (result) {
-          this.runtime.setRuntimeConfig(this.makeRoomForTitle(result) ? result : { ...result, showLabel: false });
-          this.syncConfigToWidget();
-          this.fitGridToGroup();
-        }
-      });
-    }
+   * Opens the group's options in edit mode, and applies them when the user saves.
+   * @param event The gesture, kept from also reaching the dashboard.
+   */
+  public openOptions(event?: Event): void {
+    event?.stopPropagation();
+    this._widgetEdit.openOptions(this.runtime.options(), saved => {
+      this.runtime.setRuntimeConfig(this.makeRoomForTitle(saved) ? saved : { ...saved, showLabel: false });
+      this.syncConfigToWidget();
+      this.fitGridToGroup();
+    });
   }
 
   /**
@@ -227,15 +210,15 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
   protected openEmptyAreaMenu(e: CustomEvent<{ x: number; y: number }>): void {
     e.stopPropagation();
     const { x, y } = e.detail;
-    this._widgetMenu.open(this._host.nativeElement, this.widgetProperties().uuid, { x, y });
+    this._widgetEdit.openMenu(this._host.nativeElement, this.widgetProperties().uuid, { x, y });
   }
 
   /**
-   * Open the bottom sheet for widget management (duplicate / copy / cut / delete actions).
-   * @param e Event used to stop propagation.
+   * Opens the group's own menu in edit mode.
+   * @param event The gesture, kept from also reaching the dashboard.
    */
-  public openBottomSheet(e: Event | CustomEvent): void {
-    (e as Event).stopPropagation();
-    this._widgetMenu.open(this._host.nativeElement, this.widgetProperties().uuid);
+  public openMenu(event: Event): void {
+    event.stopPropagation();
+    this._widgetEdit.openMenu(this._host.nativeElement, this.widgetProperties().uuid);
   }
 }

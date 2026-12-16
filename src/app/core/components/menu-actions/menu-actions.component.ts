@@ -133,7 +133,7 @@ export class MenuActionsComponent implements AfterViewInit, OnDestroy {
         this._router.navigate(['/settings']);
         break;
       case 'layout':
-        this.dashboard.setStaticDashboard(false);
+        this.dashboard.setEditMode(true);
         break;
       case 'nightMode':
         this.app.isNightMode.set(!this.app.isNightMode());

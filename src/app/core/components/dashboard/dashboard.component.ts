@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, DestroyRef, inject, OnDestroy, viewChild, computed, effect, untracked, signal } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, inject, OnDestroy, viewChild, effect, untracked, signal } from '@angular/core';
 import { GestureDirective } from '../../directives/gesture.directive';
 import { GridstackComponent, NgGridStackNode, NgGridStackWidget, NgGridStackOptions, elementCB, GridItemCompHTMLElement, nodesCB } from 'gridstack/dist/angular';
 import { GridItemHTMLElement, GridStack, GridStackNode, GridStackOptions } from 'gridstack';
@@ -45,11 +45,9 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
   private readonly _pluginConfig = inject(PluginConfigClientService);
   protected readonly _router = inject(Router);
-  protected isDashboardStatic = computed(() => this.dashboard.isDashboardStatic());
-  protected readonly dashboardStaticView = computed(() => this.dashboard.isDashboardStatic());
   protected readonly gridIsEmpty = signal<boolean>(true);
   private readonly _gridstack = viewChild.required<GridstackComponent>('grid');
-  private _previousIsStaticState = true;
+  private _previousEditMode = false;
 
 
   private subGridOptions: GridStackOptions = {
@@ -93,14 +91,14 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     ]);
 
     effect(() => {
-      const isStatic = this.dashboard.isDashboardStatic();
+      const isEditMode = this.dashboard.isEditMode();
 
       untracked(() => {
-        if (this._previousIsStaticState !== isStatic) {
-          this._previousIsStaticState = isStatic;
+        if (this._previousEditMode !== isEditMode) {
+          this._previousEditMode = isEditMode;
           try {
             const gridCmp = this._gridstack();
-            gridCmp.grid?.setStatic(isStatic);
+            gridCmp.grid?.setStatic(!isEditMode);
           } catch { /* ignore if grid not ready */ }
         }
       });
@@ -118,7 +116,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
-    this._gridstack().grid?.setStatic(this._previousIsStaticState);
+    this._gridstack().grid?.setStatic(!this._previousEditMode);
     this.syncGridEmptyState();
     this._uiEvent.addHotkeyListener(
       this._boundHandleKeyDown,
@@ -293,7 +291,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   protected saveLayoutChanges(): void {
-    this.dashboard.setStaticDashboard(true);
+    this.dashboard.setEditMode(false);
     this.saveDashboard();
     this.dashboard.notifyLayoutEditSaved();
   }
@@ -303,12 +301,12 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     if (activeDashboard !== null && activeDashboard !== undefined) {
       this.loadDashboard(activeDashboard);
     }
-    this.dashboard.setStaticDashboard(true);
+    this.dashboard.setEditMode(false);
     this.dashboard.notifyLayoutEditCanceled();
   }
 
   protected addNewWidget(e: Event | CustomEvent): void {
-    if (!this.dashboard.isDashboardStatic() && (e as CustomEvent).detail !== undefined) {
+    if (this.dashboard.isEditMode() && (e as CustomEvent).detail !== undefined) {
       const detail = ((e as CustomEvent).detail || {}) as PressGestureDetail;
       const inputX = detail.center?.x ?? detail.x ?? 0;
       const inputY = detail.center?.y ?? detail.y ?? 0;
@@ -396,7 +394,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
 
   /** Tells the user when a place they chose is gone. A grid that gridstack has destroyed has no engine. */
   private isStillEditable(grid: GridStack): boolean {
-    if (grid.engine && !this.dashboard.isDashboardStatic()) return true;
+    if (grid.engine && this.dashboard.isEditMode()) return true;
     this.toast.show('The widget was not added: its place is no longer there. Add it again in edit mode.', 0, false, 'warn');
     return false;
   }
@@ -636,19 +634,19 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   protected nextDashboard(): void {
-    if (this.dashboard.isDashboardStatic()) {
+    if (!this.dashboard.isEditMode()) {
       this.dashboard.navigateToNextDashboard();
     }
   }
 
   protected previousDashboard(): void {
-    if (this.dashboard.isDashboardStatic()) {
+    if (!this.dashboard.isEditMode()) {
       this.dashboard.navigateToPreviousDashboard();
     }
   }
 
   protected editDashboard(): void {
-    this.dashboard.setStaticDashboard(false);
+    this.dashboard.setEditMode(true);
   }
 
   protected navigateToHelp(): void {
