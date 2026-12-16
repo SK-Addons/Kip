@@ -1,43 +1,29 @@
 @use '../shared/racing-tile' as *;
 
-// Racer start line: KIP title band (widget-title) with OCS / line marks, a large distance to the
-// line, time to the line and time to burn, then a row of keys (control mode key first). Keys use
-// the panel button shared with the control widgets, in KIP's colours, as on the Racer timer.
+// Racer start line: OCS / line marks beside the title, then a large distance to the line, time to
+// the line and time to burn, then a row of keys (control mode key first). Keys use the panel button
+// shared with the control widgets, in KIP's colours, as on the Racer timer.
 :host {
   @include racing-host;
-}
-
-.tile-title {
-  @include racing-title;
 }
 
 .tile {
   @include racing-tile;
   --accent: var(--kip-contrast-color);
-  position: relative;
   grid-template-rows: minmax(0, 1fr) auto minmax(0, 0.4fr);
-  // Under the title band, like the other widgets with a title.
-  padding: calc(15cqh + var(--gap)) var(--pad-x) var(--pad-y);
 }
 
-// Title band, right corner: OCS (alarm colour) and the named line in use.
+// Beside the title: OCS (alarm colour) and the named line in use.
 .marks {
-  position: absolute;
-  top: 0;
-  right: var(--pad-x);
+  @include racing-mark;
   max-width: 50%;
-  height: 15cqh;
   display: flex;
   align-items: center;
   gap: 0.5em;
-  font-size: 7cqh;
-  line-height: 1;
 }
 
 .mark-ocs {
-  flex: none;
-  font-weight: 700;
-  color: var(--kip-zone-alarm-color);
+  @include racing-ocs;
 }
 
 .mark-line {
@@ -50,15 +36,13 @@
 }
 
 // Distance to the line: the digits fill about 91% of the row's height (bold digits are ~0.76 em
-// tall), or the distance and its unit fill the width. Raised a little, as on the Racer timer:
-// the title text sits high in its band, so true centring looks low.
+// tall), or the distance and its unit fill the width.
 .reading {
   @include racing-reading;
 
   .fit {
     @include racing-reading-fit(0.85);
     white-space: nowrap;
-    translate: 0 -4cqh;
   }
 }
 
@@ -72,7 +56,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--gap);
   // From the height, or so the longer time line fits its half of the width.
-  font-size: min(8cqh, 30px, calc((100cqw - 2 * var(--pad-x) - var(--gap)) / 2 * 0.95 / var(--times-em)));
+  font-size: min(10cqh, 30px, calc((100cqw - var(--gap)) / 2 * 0.95 / var(--times-em)));
 }
 
 .time {
@@ -101,7 +85,7 @@
   min-height: 0;
   display: flex;
   gap: var(--gap);
-  font-size: min(7cqh, 5cqw, 24px);
+  font-size: min(9cqh, 5.3cqw, 24px);
 }
 
 // KIP's colours: blue mode and line keys, red port (pin) end, green starboard (boat) end, the

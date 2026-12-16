@@ -1,50 +1,50 @@
-<widget-title class="tile-title" [text]="displayName()" [color]="labelColor()" />
-<div class="tile" [style.--accent]="valueStateColor()" [style.--reading-em]="readingEm()">
-  <!-- Over the line before the start: OCS, in the title band's right corner -->
+<widget-layout [titleText]="displayName()" [color]="colorRole()">
+  <!-- Over the line before the start: OCS, beside the title -->
   @if (ocs()) {
-    <span class="pill-ocs">OCS</span>
+    <span widgetHeaderEnd class="pill-ocs">OCS</span>
   }
+  <div class="tile" [style.--accent]="valueStateColor()" [style.--reading-em]="readingEm()">
+    <div class="reading" role="timer" aria-live="off"><span class="fit">{{ valueText() }}</span></div>
 
-  <div class="reading" role="timer" aria-live="off"><span class="fit">{{ valueText() }}</span></div>
-
-  <div class="keys">
-    <button type="button" class="key key-mode" title="Change controls" aria-label="Change controls" (click)="toggleMode()">
-      <svg viewBox="0 0 6 20" aria-hidden="true"><circle cx="3" cy="3" r="2.2" /><circle cx="3" cy="10" r="2.2" /><circle cx="3" cy="17" r="2.2" /></svg>
-    </button>
-    @switch (mode()) {
-      @case (0) {
-        <div class="start-at">
-          <span class="start-at-group">
-            <span class="start-at-caption">Start time</span>
-            <span class="start-at-time">{{ startAtTime() }}</span>
-          </span>
-        </div>
+    <div class="keys">
+      <button type="button" class="key key-mode" title="Change controls" aria-label="Change controls" (click)="toggleMode()">
+        <svg viewBox="0 0 6 20" aria-hidden="true"><circle cx="3" cy="3" r="2.2" /><circle cx="3" cy="10" r="2.2" /><circle cx="3" cy="17" r="2.2" /></svg>
+      </button>
+      @switch (mode()) {
+        @case (0) {
+          <div class="start-at">
+            <span class="start-at-group">
+              <span class="start-at-caption">Start time</span>
+              <span class="start-at-time">{{ startAtTime() }}</span>
+            </span>
+          </div>
+        }
+        @case (1) {
+          <button type="button" class="key key-main key-wide" title="Start the race timer" (click)="sendStartTimerCommand('start')">Start</button>
+          <button type="button" class="key" title="Remove 1 minute" (click)="adjustStartTime(-60)">−1m</button>
+          <button type="button" class="key" title="Add 1 minute" (click)="adjustStartTime(+60)">+1m</button>
+        }
+        @case (2) {
+          <button type="button" class="key key-main key-wide" title="Sync the timer to the nearest minute" (click)="sendStartTimerCommand('sync')">Sync</button>
+          <button type="button" class="key" title="Stop and reset the timer" (click)="sendStartTimerCommand('reset')">Reset</button>
+        }
+        @case (3) {
+          <button type="button" class="key key-main" title="Remove 1 minute" (click)="adjustStartTime(-60)">−1m</button>
+          <button type="button" class="key" title="Remove 1 second" (click)="adjustStartTime(-1)">−1s</button>
+          <button type="button" class="key" title="Add 1 second" (click)="adjustStartTime(+1)">+1s</button>
+          <button type="button" class="key key-main" title="Add 1 minute" (click)="adjustStartTime(+60)">+1m</button>
+        }
+        @case (4) {
+          <label class="set-start">
+            <span class="set-start-label">Set start time</span>
+            <input class="time-input" type="time" step="1" title="Set an absolute start time"
+              [(ngModel)]="startAtTimeEdit" (change)="setStartTime()">
+          </label>
+        }
       }
-      @case (1) {
-        <button type="button" class="key key-main key-wide" title="Start the race timer" (click)="sendStartTimerCommand('start')">Start</button>
-        <button type="button" class="key" title="Remove 1 minute" (click)="adjustStartTime(-60)">−1m</button>
-        <button type="button" class="key" title="Add 1 minute" (click)="adjustStartTime(+60)">+1m</button>
-      }
-      @case (2) {
-        <button type="button" class="key key-main key-wide" title="Sync the timer to the nearest minute" (click)="sendStartTimerCommand('sync')">Sync</button>
-        <button type="button" class="key" title="Stop and reset the timer" (click)="sendStartTimerCommand('reset')">Reset</button>
-      }
-      @case (3) {
-        <button type="button" class="key key-main" title="Remove 1 minute" (click)="adjustStartTime(-60)">−1m</button>
-        <button type="button" class="key" title="Remove 1 second" (click)="adjustStartTime(-1)">−1s</button>
-        <button type="button" class="key" title="Add 1 second" (click)="adjustStartTime(+1)">+1s</button>
-        <button type="button" class="key key-main" title="Add 1 minute" (click)="adjustStartTime(+60)">+1m</button>
-      }
-      @case (4) {
-        <label class="set-start">
-          <span class="set-start-label">Set start time</span>
-          <input class="time-input" type="time" step="1" title="Set an absolute start time"
-            [(ngModel)]="startAtTimeEdit" (change)="setStartTime()">
-        </label>
-      }
-    }
+    </div>
   </div>
-</div>
+</widget-layout>
 @if (!dashboard.isDashboardStatic()) {
   <div class="widgetOverlay">
   </div>

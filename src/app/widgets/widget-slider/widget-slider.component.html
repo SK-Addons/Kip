@@ -1,31 +1,32 @@
-<widget-title [text]="displayNameSafe()" [color]="labelColor()" />
-<div class="slider" [style.--pos]="fraction() * 100 + '%'" [style.--ctrl-color]="colors().color"
-  [style.--chars]="knobChars()">
-  <div
-    #track
-    class="track-area"
-    [class.locked]="!dashboard.isDashboardStatic()"
-    role="slider"
-    [attr.tabindex]="dashboard.isDashboardStatic() ? 0 : -1"
-    [attr.aria-label]="displayNameSafe()"
-    aria-valuemin="0"
-    aria-valuemax="100"
-    [attr.aria-valuenow]="percent()"
-    [attr.aria-valuetext]="ariaValueText()"
-    (pointerdown)="onPointerDown($event)"
-    (pointermove)="onPointerMove($event)"
-    (pointerup)="onPointerEnd()"
-    (pointercancel)="onPointerEnd()"
-    (lostpointercapture)="onPointerEnd()"
-    (keydown)="onKeyDown($event)">
-    <div class="track"><div class="fill"></div></div>
-    <div class="knob">
-      @if (knobText()) {
-        <span class="knob-text">{{ knobText() }}</span>
-      }
+<widget-layout [titleText]="displayNameSafe()" [color]="colorRole()">
+  <div class="slider" [style.--pos]="fraction() * 100 + '%'" [style.--ctrl-color]="colors().color"
+    [style.--chars]="knobChars()">
+    <div
+      #track
+      class="track-area"
+      [class.locked]="!dashboard.isDashboardStatic()"
+      role="slider"
+      [attr.tabindex]="dashboard.isDashboardStatic() ? 0 : -1"
+      [attr.aria-label]="displayNameSafe()"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      [attr.aria-valuenow]="percent()"
+      [attr.aria-valuetext]="ariaValueText()"
+      (pointerdown)="onPointerDown($event)"
+      (pointermove)="onPointerMove($event)"
+      (pointerup)="onPointerEnd()"
+      (pointercancel)="onPointerEnd()"
+      (lostpointercapture)="onPointerEnd()"
+      (keydown)="onKeyDown($event)">
+      <div class="track"><div class="fill"></div></div>
+      <div class="knob">
+        @if (knobText()) {
+          <span class="knob-text">{{ knobText() }}</span>
+        }
+      </div>
     </div>
   </div>
-</div>
+</widget-layout>
 @if (!dashboard.isDashboardStatic()) {
   <div class="widgetOverlay"></div>
 }

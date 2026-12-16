@@ -1,73 +1,74 @@
-<widget-title text="Inverter" [color]="labelColor()" />
-@if (hasInverters()) {
-  <div [class]="'elec layout-' + layout()" [style.--items]="views().length">
-    <div class="elec-rows">
-      @for (v of views(); track v.id) {
-        <div class="erow" [class.off]="v.off">
-          <div class="erow-head">
-            <span class="name">{{ v.name }}</span>
-            @if (v.stateText) { <span class="chip" [style.--chip-color]="v.stateColor">{{ v.stateText }}</span> }
-          </div>
-
-          @if (layout() === 'rows') {
-            <!-- Rows: AC power with the battery side beside it -->
-            <div class="erow-main">
-              <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="kip-unit">{{ v.powerUnit }}</span></span>
-              <span class="side"><span class="side-strong" [style.color]="v.dcColor">{{ v.dcMain }}</span>
-                @if (v.dcParts.length) { <span class="muted">{{ v.dcParts.join(' · ') }}</span> }
-              </span>
+<widget-layout titleText="Inverter" [color]="colorRole()">
+  @if (hasInverters()) {
+    <div [class]="'elec layout-' + layout()" [style.--items]="views().length">
+      <div class="elec-rows">
+        @for (v of views(); track v.id) {
+          <div class="erow" [class.off]="v.off">
+            <div class="erow-head">
+              <span class="name">{{ v.name }}</span>
+              @if (v.stateText) { <span class="chip" [style.--chip-color]="v.stateColor">{{ v.stateText }}</span> }
             </div>
-          } @else {
-            <!-- Flow: battery -> inverter power -> AC out -->
-            <div class="flow" aria-hidden="true">
-              <div class="node"><span class="node-label">Battery</span><span class="side-strong" [style.color]="v.dcColor">{{ v.dcMain }}</span>
-                @if (v.dcParts.length) { <span class="muted parts">@for (p of v.dcParts; track $index) { <span>{{ p }}</span> }</span> }
-              </div>
-              <span class="flow-arrow" [class.idle]="v.off && !v.charging" [class.reverse]="v.charging"></span>
-              <div class="node node-power">
+
+            @if (layout() === 'rows') {
+              <!-- Rows: AC power with the battery side beside it -->
+              <div class="erow-main">
                 <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="kip-unit">{{ v.powerUnit }}</span></span>
-                @if (v.feedingIn) { <span class="muted">Feeding in</span> }
+                <span class="side"><span class="side-strong" [style.color]="v.dcColor">{{ v.dcMain }}</span>
+                  @if (v.dcParts.length) { <span class="muted">{{ v.dcParts.join(' · ') }}</span> }
+                </span>
               </div>
-              <span class="flow-arrow" [class.idle]="v.off && !v.feedingIn" [class.reverse]="v.feedingIn"></span>
-              <div class="node"><span class="node-label">AC out</span><span class="side-strong">{{ v.acMain }}</span><span class="muted">{{ v.acSub }}</span></div>
-            </div>
-          }
+            } @else {
+              <!-- Flow: battery -> inverter power -> AC out -->
+              <div class="flow" aria-hidden="true">
+                <div class="node"><span class="node-label">Battery</span><span class="side-strong" [style.color]="v.dcColor">{{ v.dcMain }}</span>
+                  @if (v.dcParts.length) { <span class="muted parts">@for (p of v.dcParts; track $index) { <span>{{ p }}</span> }</span> }
+                </div>
+                <span class="flow-arrow" [class.idle]="v.off && !v.charging" [class.reverse]="v.charging"></span>
+                <div class="node node-power">
+                  <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="kip-unit">{{ v.powerUnit }}</span></span>
+                  @if (v.feedingIn) { <span class="muted">Feeding in</span> }
+                </div>
+                <span class="flow-arrow" [class.idle]="v.off && !v.feedingIn" [class.reverse]="v.feedingIn"></span>
+                <div class="node"><span class="node-label">AC out</span><span class="side-strong">{{ v.acMain }}</span><span class="muted">{{ v.acSub }}</span></div>
+              </div>
+            }
 
-          @if (v.loadText || v.shore || v.pv) {
-            <!-- Output load against the rating, then the shore input against its current limit, then AC PV -->
-            <div class="bars">
-              @if (v.loadText) {
-                <span class="bar-label">Output</span>
-                <ng-container *ngTemplateOutlet="bar; context: { $implicit: v.fraction, color: v.barColor, bands: v.bands }" />
-                <span class="load-text">{{ v.loadText }}</span>
-              }
-              @if (v.shore; as shore) {
-                <span class="bar-label" [class.dim]="!shore.connected">Shore</span>
-                <ng-container *ngTemplateOutlet="bar; context: { $implicit: shore.fraction, color: shore.barColor, idle: !shore.connected }" />
-                <span class="load-text" [class.dim]="!shore.connected">{{ shore.text }}</span>
-              }
-              @if (v.pv; as pv) {
-                <span class="bar-label" [class.dim]="!pv.producing">AC PV</span>
-                <ng-container *ngTemplateOutlet="bar; context: { $implicit: pv.fraction, color: colors().color, idle: !pv.producing }" />
-                <span class="load-text" [class.dim]="!pv.producing">{{ pv.text }}</span>
-              }
-            </div>
-          }
-          @if (layout() === 'rows') {
-            <span class="details">@if (v.feedingIn) { Feeding in · }{{ v.acMain }}@if (v.acSub) { · {{ v.acSub }} }@if (v.temperatureText) { · <span [style.color]="v.temperatureColor">{{ v.temperatureText }}</span> }</span>
-          } @else if (v.temperatureText) {
-            <span class="details"><span [style.color]="v.temperatureColor">{{ v.temperatureText }}</span></span>
-          }
-        </div>
-      }
+            @if (v.loadText || v.shore || v.pv) {
+              <!-- Output load against the rating, then the shore input against its current limit, then AC PV -->
+              <div class="bars">
+                @if (v.loadText) {
+                  <span class="bar-label">Output</span>
+                  <ng-container *ngTemplateOutlet="bar; context: { $implicit: v.fraction, color: v.barColor, bands: v.bands }" />
+                  <span class="load-text">{{ v.loadText }}</span>
+                }
+                @if (v.shore; as shore) {
+                  <span class="bar-label" [class.dim]="!shore.connected">Shore</span>
+                  <ng-container *ngTemplateOutlet="bar; context: { $implicit: shore.fraction, color: shore.barColor, idle: !shore.connected }" />
+                  <span class="load-text" [class.dim]="!shore.connected">{{ shore.text }}</span>
+                }
+                @if (v.pv; as pv) {
+                  <span class="bar-label" [class.dim]="!pv.producing">AC PV</span>
+                  <ng-container *ngTemplateOutlet="bar; context: { $implicit: pv.fraction, color: colors().color, idle: !pv.producing }" />
+                  <span class="load-text" [class.dim]="!pv.producing">{{ pv.text }}</span>
+                }
+              </div>
+            }
+            @if (layout() === 'rows') {
+              <span class="details">@if (v.feedingIn) { Feeding in · }{{ v.acMain }}@if (v.acSub) { · {{ v.acSub }} }@if (v.temperatureText) { · <span [style.color]="v.temperatureColor">{{ v.temperatureText }}</span> }</span>
+            } @else if (v.temperatureText) {
+              <span class="details"><span [style.color]="v.temperatureColor">{{ v.temperatureText }}</span></span>
+            }
+          </div>
+        }
+      </div>
     </div>
-  </div>
-} @else {
-  <div class="elec elec-empty">
-    <div class="elec-empty-title">No inverters detected</div>
-    <div class="elec-empty-sub">Inverters appear here when Signal K publishes electrical.inverters data, or choose inverters in the widget settings.</div>
-  </div>
-}
+  } @else {
+    <div class="elec elec-empty">
+      <div class="elec-empty-title">No inverters detected</div>
+      <div class="elec-empty-sub">Inverters appear here when Signal K publishes electrical.inverters data, or choose inverters in the widget settings.</div>
+    </div>
+  }
+</widget-layout>
 
 <!-- Bar: zone bands on the track, the fill on top; greyed out while idle -->
 <ng-template #bar let-fraction let-color="color" let-bands="bands" let-idle="idle">

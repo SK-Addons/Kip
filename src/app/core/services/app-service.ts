@@ -3,6 +3,7 @@ import { MatIconRegistry } from '@angular/material/icon';
 import { DomSanitizer } from '@angular/platform-browser';
 import { BehaviorSubject } from 'rxjs';
 import { SettingsService } from './settings.service';
+import { DEFAULT_WIDGET_TITLE_SIZE, WIDGET_TITLE_SIZES } from '../interfaces/app-settings.interfaces';
 import { DataService } from './data.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import packageInfo from '../../../../package.json';
@@ -116,6 +117,7 @@ export class AppService {
   private _useAutoNightMode = toSignal(this._settings.getAutoNightModeAsO(), { requireSync: true });
   private _theme = toSignal(this._settings.getThemeNameAsO(), { requireSync: true });
   private _redNightMode = toSignal(this._settings.getRedNightModeAsO(), { requireSync: true });
+  private _widgetTitleSize = toSignal(this._settings.getWidgetTitleSizeAsO(), { requireSync: true });
   private _environmentMode = toSignal(this._data.subscribePath(this.MODE_PATH, 'default'));
   private _environmentSun = toSignal(this._data.subscribePath(this.SUN_PATH, 'default'));
 
@@ -143,6 +145,14 @@ export class AppService {
       this.isNightMode();
       this.isTwilight();
       untracked(() => this.toggleDayNightMode());
+    });
+
+    // Size of the widget titles: a class that sets it for all of them (widget-title/_title-tokens.scss).
+    effect(() => {
+      const chosen = this._widgetTitleSize() ?? DEFAULT_WIDGET_TITLE_SIZE;
+      for (const size of WIDGET_TITLE_SIZES) {
+        document.body.classList.toggle(`kip-titles-${size}`, size === chosen);
+      }
     });
 
     // Auto mode: the sun phase (when published) gives three steps, day -> twilight -> night;

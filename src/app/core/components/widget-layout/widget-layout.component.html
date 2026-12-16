@@ -1,0 +1,11 @@
+<div class="tile" [style.color]="cssColor()">
+  <header class="header">
+    @if (titleText()) {
+      <widget-title [text]="titleText()" [color]="color()" />
+    }
+    <ng-content select="[widgetHeaderEnd]" />
+  </header>
+  <div class="body">
+    <ng-content />
+  </div>
+</div>

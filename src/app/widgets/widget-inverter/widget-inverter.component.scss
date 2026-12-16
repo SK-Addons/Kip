@@ -3,12 +3,11 @@
 // Inverters: the shared electrical rows, with a battery -> power -> AC out flow (like the solar
 // charger's) or a compact row, then the output current against the inverter's rating.
 
-// Type scales so every row fits: the height left under the title band (.elec: 90% of the tile
-// less three paddings) and between the rows, divided by the ems a row needs (--row-em per
-// layout), capped by the tile width.
+// Type scales so every row fits: the height left between the rows, divided by the ems a row needs
+// (--row-em per layout), capped by the width.
 .elec-rows {
   --row-gaps: calc((var(--items) - 1) * var(--kip-widget-card-gap));
-  font-size: min(calc((90cqh - 3 * var(--kip-widget-card-padding) - var(--row-gaps)) / (var(--items) * var(--row-em))), 5.5cqw, 22px);
+  font-size: min(calc((100cqh - var(--row-gaps)) / (var(--items) * var(--row-em))), 5.8cqw, 22px);
 }
 
 .layout-flow { --row-em: 9.4; }

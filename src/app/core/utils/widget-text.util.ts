@@ -159,9 +159,8 @@ function measureContext(fontWeight: string): CanvasRenderingContext2D | null {
 
 /**
  * Width of a text in em for the app font (Roboto), measured once with a canvas.
- * HTML widgets size text to fit a box with it: font-size = min(maxHeight, maxWidth / em),
- * the same rule as CanvasService.calculateOptimalFontSize. Falls back to an estimate
- * (tabular digits 0.56em) where canvas text measuring isn't available, as in unit tests.
+ * HTML widgets size text to fit a box with it: font-size = min(maxHeight, maxWidth / em).
+ * Falls back to an estimate (tabular digits 0.56em) where canvas text measuring isn't available, as in unit tests.
  *
  * @param text Text to measure.
  * @param fontWeight CSS font weight, e.g. 'normal' or 'bold'.

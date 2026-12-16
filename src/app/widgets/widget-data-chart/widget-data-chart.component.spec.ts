@@ -43,7 +43,6 @@ vi.doMock('chart.js', () => {
 
 import type { WidgetDataChartComponent as WidgetDataChartComponentType } from './widget-data-chart.component';
 import { DatasetStreamService } from '../../core/services/dataset-stream.service';
-import { CanvasService } from '../../core/services/canvas.service';
 import { UnitsService } from '../../core/services/units.service';
 import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
@@ -108,11 +107,6 @@ describe('WidgetDataChartComponent', () => {
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const canvasServiceStub: any = {
-      releaseCanvas: () => {},
-    };
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const unitsServiceStub: any = {
       convertToUnit: (_unit: string, value: number) => value,
       getSymbol: (unit: string | null | undefined) => unit ?? '',
@@ -124,7 +118,6 @@ describe('WidgetDataChartComponent', () => {
         { provide: WidgetRuntimeDirective, useValue: runtimeStub },
         { provide: DatasetStreamService, useValue: datasetServiceStub },
         { provide: WidgetDatasetOrchestratorService, useValue: datasetLifecycleStub },
-        { provide: CanvasService, useValue: canvasServiceStub },
         { provide: UnitsService, useValue: unitsServiceStub },
       ],
     }).compileComponents();

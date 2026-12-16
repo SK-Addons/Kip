@@ -24,7 +24,7 @@ export function buildRadarScene() {
   const targets = [];
   for (const r of [3, 7]) for (const b of [0, 45, 90, 135, 180, 225, 270, 315]) targets.push({ mmsi: mmsi++, ...radianPlace(own, b, r) });
   for (const b of [30, 210]) targets.push({ mmsi: mmsi++, ...radianPlace(own, b, 20, { sog: 9 }) });
-  return { own, targets };
+  return { ownShip: own, targets };
 }
 
 /**

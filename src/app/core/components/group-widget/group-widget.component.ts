@@ -1,5 +1,4 @@
-import { afterNextRender, Component, computed, ElementRef, inject, input, OnInit } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { afterNextRender, Component, ElementRef, inject, input, OnInit } from '@angular/core';
 import { WidgetTitleComponent } from '../widget-title/widget-title.component';
 import { DashboardService } from '../../services/dashboard.service';
 import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from "../../directives/gesture.directive";
@@ -8,8 +7,6 @@ import { WidgetRuntimeDirective } from '../../directives/widget-runtime.directiv
 import { DialogService } from '../../services/dialog.service';
 import { ToastService } from '../../services/toast.service';
 import { WidgetMenuService } from '../../services/widget-menu.service';
-import { AppService } from '../../services/app-service';
-import { getColors } from '../../utils/themeColors.utils';
 import { cloneDeep } from 'lodash-es';
 import type { GridItemHTMLElement, GridStackNode } from 'gridstack';
 import { BaseWidget, NgCompInputs, NgGridStackNode, NgGridStackWidget } from 'gridstack/dist/angular';
@@ -51,8 +48,6 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
   private readonly _widgetMenu = inject(WidgetMenuService);
   private readonly _toast = inject(ToastService);
   protected readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly theme = toSignal(inject(AppService).cssThemeColorRoles$, { requireSync: true });
-  protected readonly titleColor = computed(() => getColors(this.runtime.options()?.color ?? 'contrast', this.theme()).color);
 
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
     displayName: 'Gauge Label',

@@ -14,6 +14,7 @@ export const DemoAppConfig: IAppConfig = {
   "splitShellSide": "left",
   "splitShellSwipeDisabled": false,
   "splitShellWidth": 0.7,
+  "widgetTitleSize": "medium",
   "dataSets": [
     {
       "uuid": "339698a7-2cff-4ab9-9b50-d8056f971471",

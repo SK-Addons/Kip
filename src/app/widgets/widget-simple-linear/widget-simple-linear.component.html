@@ -1,14 +1,15 @@
-<widget-title [text]="displayName()" [color]="labelColor()" />
-@if (shouldRenderGauge()) {
-  <bar-gauge class="gauge"
-    [valueText]="valueText()"
-    [unit]="unit()"
-    [value]="value() ?? min()"
-    [min]="min()"
-    [max]="max()"
-    [highlights]="highlights()"
-    [color]="barColor()"
-    orientation="horizontal"
-    [animationMs]="animationMs()"
-  />
-}
+<widget-layout [titleText]="displayName()">
+  @if (shouldRenderGauge()) {
+    <bar-gauge
+      [valueText]="valueText()"
+      [unit]="unit()"
+      [value]="value() ?? min()"
+      [min]="min()"
+      [max]="max()"
+      [highlights]="highlights()"
+      [color]="barColor()"
+      orientation="horizontal"
+      [animationMs]="animationMs()"
+    />
+  }
+</widget-layout>

@@ -96,8 +96,8 @@ describe('SettingsService', () => {
     const dashboards = [{ id: 'd-0', name: 'Main', configuration: [] }];
     let patchConfig: ReturnType<typeof vi.fn>;
 
-    const start = (configVersion: number, useSharedConfig: boolean): SettingsService => {
-      const app = { configVersion, notificationConfig: {}, unitDefaults: {}, dataSets: [] };
+    const start = (configVersion: number, useSharedConfig: boolean, appExtra: Record<string, unknown> = {}): SettingsService => {
+      const app = { configVersion, notificationConfig: {}, unitDefaults: {}, dataSets: [], ...appExtra };
       localStorage.setItem('connectionConfig', JSON.stringify({ ...connection, useSharedConfig }));
       localStorage.setItem('appConfig', JSON.stringify(app));
       localStorage.setItem('dashboardsConfig', JSON.stringify(dashboards));
@@ -153,6 +153,25 @@ describe('SettingsService', () => {
       service.saveDashboards([]);
 
       expect(patchConfig).toHaveBeenCalledWith('Dashboards', []);
+    });
+
+    it.each([{}, { widgetTitleSize: 'huge' }])('has no widget title size until the user chooses one: %o', appExtra => {
+      expect(start(13, false, appExtra).getWidgetTitleSize()).toBeUndefined();
+    });
+
+    it('keeps the widget title size when it saves the settings missing from the configuration', () => {
+      const service = start(13, false, { widgetTitleSize: 'large' });
+
+      expect(service.getWidgetTitleSize()).toBe('large');
+      expect(JSON.parse(localStorage.getItem('appConfig')!).widgetTitleSize).toBe('large');
+    });
+
+    it('saves the widget title size the user chooses', () => {
+      const service = start(13, false);
+
+      service.setWidgetTitleSize('proportional');
+
+      expect(JSON.parse(localStorage.getItem('appConfig')!).widgetTitleSize).toBe('proportional');
     });
   });
 });

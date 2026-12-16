@@ -1,11 +1,11 @@
 @use '../shared/electrical-modern';
 
-// Engine panel: KIP title band, then the layout under it (shared .elec container). Dials size to
+// Engine panel: the layout under the title (shared .elec container). Dials size to
 // the space they get; text scales with the tile via container query units. Sizes are capped
 // but have no floor, so the widget keeps shrinking with the tile.
 
 .engine {
-  font-size: min(4.2cqw, 6cqh, 32px);
+  font-size: min(4.5cqw, 7.3cqh, 32px);
 }
 
 .engine-head {
@@ -150,7 +150,7 @@ svg-dial-gauge {
 // Readings sit three across under each engine's dial, so the text follows the column width,
 // not the whole tile: a lone engine gets larger readings.
 .layout-dial {
-  font-size: min(calc(6cqw / var(--items)), 6cqh, 36px);
+  font-size: min(calc(6.4cqw / var(--items)), 7.3cqh, 36px);
 }
 
 .reading-grid {
@@ -182,7 +182,7 @@ svg-dial-gauge {
 // Text follows each engine's column width (a lone engine gets larger text); the height cap
 // keeps revs, bar and six readings inside the tile.
 .layout-columns {
-  font-size: min(max(4.2cqw, calc(8cqw / var(--items))), 7cqh, 36px);
+  font-size: min(max(4.5cqw, calc(8.5cqw / var(--items))), 8.5cqh, 36px);
 }
 
 .col {

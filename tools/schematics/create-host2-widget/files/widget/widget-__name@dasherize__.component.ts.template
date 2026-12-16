@@ -3,19 +3,19 @@ import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widget
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { IPathUpdate } from '../../core/services/data.service';
-import { ITheme } from '../../core/services/app-service';
-import { getColors<% if (zonesSupport) { %>, resolveZoneAwareColor<% } %> } from '../../core/utils/themeColors.utils';<% if (zonesSupport) { %>
+import { ITheme } from '../../core/services/app-service';<% if (zonesSupport) { %>
+import { paletteColorVar, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';<% } %><% if (isNumber) { %>
 import { UnitsService } from '../../core/services/units.service';
 import { formatFixed } from '../../core/utils/number-format.util';<% } %>
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/widget-fit-text.component';
 
 @Component({
   selector: '<%= selector %>',
   templateUrl: './<%= selector %>.component.html',
   styleUrl: './<%= selector %>.component.scss',
-  imports: [WidgetTitleComponent, WidgetFitTextComponent]
+  imports: [WidgetLayoutComponent, WidgetFitTextComponent]
 })
 export class <%= className %> {
   public id = input.required<string>();
@@ -58,14 +58,13 @@ export class <%= className %> {
   private streamRegistered = false;
 
   protected readonly displayName = computed(() => this.config().displayName ?? '');
-  private readonly palette = computed(() => getColors(this.config().color ?? 'contrast', this.theme()));
-  protected readonly labelColor = computed(() => this.palette().dim);<% if (zonesSupport) { %>
+  /** Name of the widget's colour: widget-layout gives it to the title and the content. */
+  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');<% if (zonesSupport) { %>
   /** Zone colour for alert states; nominal keeps the widget colour. */
   protected readonly valueColor = computed(() => {
     const state = this.state();
-    return resolveZoneAwareColor(state === States.Nominal ? null : state, this.palette().color, this.theme(), !!this.config().ignoreZones);
-  });<% } else { %>
-  protected readonly valueColor = computed(() => this.palette().color);<% } %>
+    return resolveZoneAwareColor(state === States.Nominal ? null : state, paletteColorVar(this.colorRole()), this.theme(), !!this.config().ignoreZones);
+  });<% } %>
   protected readonly valueText = computed(() => {
     const value = this.value();
     if (value === null) return '--';<% if (isNumber) { %>

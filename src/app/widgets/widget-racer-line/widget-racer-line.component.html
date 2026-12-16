@@ -1,72 +1,74 @@
-<widget-title class="tile-title" [text]="displayName()" [color]="labelColor()" />
-<div class="tile" [style.--accent]="dtsColor()" [style.--reading-em]="readingEm()" [style.--times-em]="timesEm()">
-  <!-- Title band, right corner: OCS when over the line, and the named line in use -->
-  <span class="marks">
-    @if (overLine()) {
-      <span class="mark-ocs">OCS</span>
-    }
-    @if (startLineName()) {
-      <span class="mark-line">{{ startLineName() }}</span>
-    }
-  </span>
+<widget-layout [titleText]="displayName()" [color]="colorRole()">
+  <!-- Beside the title: OCS when over the line, and the named line in use -->
+  @if (overLine() || startLineName()) {
+    <span widgetHeaderEnd class="marks">
+      @if (overLine()) {
+        <span class="mark-ocs">OCS</span>
+      }
+      @if (startLineName()) {
+        <span class="mark-line">{{ startLineName() }}</span>
+      }
+    </span>
+  }
+  <div class="tile" [style.--accent]="dtsColor()" [style.--reading-em]="readingEm()" [style.--times-em]="timesEm()">
+    <div class="reading">
+      <span class="fit"><span class="value">{{ dtsText() }}</span><span class="kip-unit">{{ dtsUnit() }}</span></span>
+    </div>
 
-  <div class="reading">
-    <span class="fit"><span class="value">{{ dtsText() }}</span><span class="kip-unit">{{ dtsUnit() }}</span></span>
-  </div>
+    <div class="times">
+      <div class="time"><span class="caption">TTL</span><span class="time-value">{{ ttlText() }}</span></div>
+      <div class="time"><span class="caption">TTB</span><span class="time-value">{{ ttbText() }}</span></div>
+    </div>
 
-  <div class="times">
-    <div class="time"><span class="caption">TTL</span><span class="time-value">{{ ttlText() }}</span></div>
-    <div class="time"><span class="caption">TTB</span><span class="time-value">{{ ttbText() }}</span></div>
+    <div class="keys">
+      <button type="button" class="key key-mode" title="Change controls" aria-label="Change controls" (click)="toggleMode()">
+        <svg viewBox="0 0 6 20" aria-hidden="true"><circle cx="3" cy="3" r="2.2" /><circle cx="3" cy="10" r="2.2" /><circle cx="3" cy="17" r="2.2" /></svg>
+      </button>
+      @switch (mode()) {
+        @case (0) {
+          <!-- Line bias at each end, and the line length between them -->
+          <div class="line-info">
+            <span class="bias port" title="Bias at the port (pin) end">{{ portBiasValue() }}</span>
+            <span class="length">
+              <span class="flag port">⚑</span>
+              <span class="length-line"></span>
+              <span class="length-value">{{ lineLengthValue() }}</span>
+              <span class="length-line"></span>
+              <span class="flag stbd">⚑</span>
+            </span>
+            <span class="bias stbd" title="Bias at the starboard (boat) end">{{ stbBiasValue() }}</span>
+          </div>
+        }
+        @case (1) {
+          <button type="button" class="key key-port" title="Set the port (pin) end of the line to the current position" (click)="setLineEnd('port')">Port end</button>
+          <button type="button" class="key key-stbd" title="Set the starboard (boat) end of the line to the current position" (click)="setLineEnd('stb')">Stbd end</button>
+        }
+        @case (2) {
+          <button type="button" class="key key-port" title="Lengthen the line by 5 m at the port (pin) end" (click)="adjustLineEnd('port', 5, 0)">+5m</button>
+          <button type="button" class="key key-port" title="Shorten the line by 5 m at the port (pin) end" (click)="adjustLineEnd('port', -5, 0)">−5m</button>
+          <button type="button" class="key key-stbd" title="Shorten the line by 5 m at the starboard (boat) end" (click)="adjustLineEnd('stb', -5, 0)">−5m</button>
+          <button type="button" class="key key-stbd" title="Lengthen the line by 5 m at the starboard (boat) end" (click)="adjustLineEnd('stb', 5, 0)">+5m</button>
+        }
+        @case (3) {
+          <button type="button" class="key key-port" title="Rotate the line: port (pin) end 1° clockwise" (click)="adjustLineEnd('port', 0, toRadians(1))">↑1°</button>
+          <button type="button" class="key key-port" title="Rotate the line: port (pin) end 1° counter-clockwise" (click)="adjustLineEnd('port', 0, toRadians(-1))">↓1°</button>
+          <button type="button" class="key key-stbd" title="Rotate the line: starboard (boat) end 1° counter-clockwise" (click)="adjustLineEnd('stb', 0, toRadians(1))">↓1°</button>
+          <button type="button" class="key key-stbd" title="Rotate the line: starboard (boat) end 1° clockwise" (click)="adjustLineEnd('stb', 0, toRadians(-1))">↑1°</button>
+        }
+        @case (4) {
+          <button type="button" class="key key-narrow key-blue" title="Show the next named line" (click)="nextDisplayLineName()">Line</button>
+          <button type="button" class="key key-wide key-line" [class.key-current]="isDisplayLineCurrent()"
+            [title]="'Use the ' + getDisplayLineName() + ' line'" (click)="setStartLine(getDisplayLineName())">
+            @if (isDisplayLineCurrent()) {
+              <svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 L10 17.5 L19 7" /></svg>
+            }
+            {{ getDisplayLineName() }}
+          </button>
+        }
+      }
+    </div>
   </div>
-
-  <div class="keys">
-    <button type="button" class="key key-mode" title="Change controls" aria-label="Change controls" (click)="toggleMode()">
-      <svg viewBox="0 0 6 20" aria-hidden="true"><circle cx="3" cy="3" r="2.2" /><circle cx="3" cy="10" r="2.2" /><circle cx="3" cy="17" r="2.2" /></svg>
-    </button>
-    @switch (mode()) {
-      @case (0) {
-        <!-- Line bias at each end, and the line length between them -->
-        <div class="line-info">
-          <span class="bias port" title="Bias at the port (pin) end">{{ portBiasValue() }}</span>
-          <span class="length">
-            <span class="flag port">⚑</span>
-            <span class="length-line"></span>
-            <span class="length-value">{{ lineLengthValue() }}</span>
-            <span class="length-line"></span>
-            <span class="flag stbd">⚑</span>
-          </span>
-          <span class="bias stbd" title="Bias at the starboard (boat) end">{{ stbBiasValue() }}</span>
-        </div>
-      }
-      @case (1) {
-        <button type="button" class="key key-port" title="Set the port (pin) end of the line to the current position" (click)="setLineEnd('port')">Port end</button>
-        <button type="button" class="key key-stbd" title="Set the starboard (boat) end of the line to the current position" (click)="setLineEnd('stb')">Stbd end</button>
-      }
-      @case (2) {
-        <button type="button" class="key key-port" title="Lengthen the line by 5 m at the port (pin) end" (click)="adjustLineEnd('port', 5, 0)">+5m</button>
-        <button type="button" class="key key-port" title="Shorten the line by 5 m at the port (pin) end" (click)="adjustLineEnd('port', -5, 0)">−5m</button>
-        <button type="button" class="key key-stbd" title="Shorten the line by 5 m at the starboard (boat) end" (click)="adjustLineEnd('stb', -5, 0)">−5m</button>
-        <button type="button" class="key key-stbd" title="Lengthen the line by 5 m at the starboard (boat) end" (click)="adjustLineEnd('stb', 5, 0)">+5m</button>
-      }
-      @case (3) {
-        <button type="button" class="key key-port" title="Rotate the line: port (pin) end 1° clockwise" (click)="adjustLineEnd('port', 0, toRadians(1))">↑1°</button>
-        <button type="button" class="key key-port" title="Rotate the line: port (pin) end 1° counter-clockwise" (click)="adjustLineEnd('port', 0, toRadians(-1))">↓1°</button>
-        <button type="button" class="key key-stbd" title="Rotate the line: starboard (boat) end 1° counter-clockwise" (click)="adjustLineEnd('stb', 0, toRadians(1))">↓1°</button>
-        <button type="button" class="key key-stbd" title="Rotate the line: starboard (boat) end 1° clockwise" (click)="adjustLineEnd('stb', 0, toRadians(-1))">↑1°</button>
-      }
-      @case (4) {
-        <button type="button" class="key key-narrow key-blue" title="Show the next named line" (click)="nextDisplayLineName()">Line</button>
-        <button type="button" class="key key-wide key-line" [class.key-current]="isDisplayLineCurrent()"
-          [title]="'Use the ' + getDisplayLineName() + ' line'" (click)="setStartLine(getDisplayLineName())">
-          @if (isDisplayLineCurrent()) {
-            <svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 L10 17.5 L19 7" /></svg>
-          }
-          {{ getDisplayLineName() }}
-        </button>
-      }
-    }
-  </div>
-</div>
+</widget-layout>
 @if (!dashboard.isDashboardStatic()) {
   <div class="widgetOverlay"></div>
 }

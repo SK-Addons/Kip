@@ -1,11 +1,10 @@
 import { Component, effect, inject, signal, input, untracked, computed } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { getColors } from '../../core/utils/themeColors.utils';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { IPathUpdate } from '../../core/services/data.service';
 import { ITheme } from '../../core/services/app-service';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { wrapCandidates } from '../../core/utils/widget-text.util';
 import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/widget-fit-text.component';
 
@@ -14,7 +13,7 @@ import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/wi
   selector: 'widget-text',
   templateUrl: './widget-text.component.html',
   styleUrls: ['./widget-text.component.scss'],
-  imports: [WidgetTitleComponent, WidgetFitTextComponent]
+  imports: [WidgetLayoutComponent, WidgetFitTextComponent]
 })
 export class WidgetTextComponent {
   public id = input.required<string>();
@@ -50,9 +49,8 @@ export class WidgetTextComponent {
 
   protected readonly displayName = computed(() => this.normalizedConfig().displayName ?? 'Gauge Label');
   protected readonly valueText = computed(() => this.dataValue() ?? '--');
-  private readonly palette = computed(() => getColors(this.normalizedConfig().color ?? 'contrast', this.theme()));
-  protected readonly labelColor = computed(() => this.palette().dim);
-  protected readonly valueColor = computed(() => this.palette().color);
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.normalizedConfig().color ?? 'contrast');
 
   /**
    * Line arrangements for widget-fit-text: the text on one line, or spread over two or three

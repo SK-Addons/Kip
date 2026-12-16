@@ -18,14 +18,14 @@ import {ITheme} from '../../core/services/app-service';
 import { readingWidthEm, textWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../shared/control-colors';
 import { formatClock, playBeep } from '../shared/racing';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { UnitsService } from '../../core/services/units.service';
 
 @Component({
   selector: 'widget-racer-line',
   templateUrl: './widget-racer-line.component.html',
   styleUrls: ['./widget-racer-line.component.scss'],
-  imports: [WidgetTitleComponent]
+  imports: [WidgetLayoutComponent]
 })
 export class WidgetRacerLineComponent {
   // Functional inputs (Host2 contract)
@@ -152,14 +152,15 @@ export class WidgetRacerLineComponent {
   private readonly ttb = signal<number | null>(null);
   private readonly displayLineIndex = signal(0);
   private readonly lines = signal<string[]>([]);
-  /** Named line in use (none for the default line), shown in the title band. */
+  /** Named line in use (none for the default line), shown beside the title. */
   protected readonly startLineName = signal<string | null>(null);
   protected mode = signal<number>(0);
 
   private readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetRacerLineComponent.DEFAULT_CONFIG);
   private readonly paths = computed<Record<string, IWidgetPath>>(() => (this.cfg().paths as Record<string, IWidgetPath> | undefined) ?? {});
-  private readonly palette = computed(() => controlColors(this.cfg().color, this.theme()));
-  protected readonly labelColor = computed(() => this.palette().dim);
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.cfg().color ?? 'contrast');
+  private readonly palette = computed(() => controlColors(this.colorRole(), this.theme()));
   /** Reading colour: widget colour, then Alert under 20, Warn under 10, Alarm when over the line. */
   protected readonly dtsColor = computed(() => {
     const theme = this.theme();

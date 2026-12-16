@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRaceTimerComponent } from './widget-race-timer.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { TimersService } from '../../core/services/timers.service';
-import { CanvasService } from '../../core/services/canvas.service';
 import type { ITheme } from '../../core/services/app-service';
 
 const themeMock = {
@@ -21,14 +20,6 @@ describe('WidgetRaceTimerComponent timer subscription lifecycle', () => {
   let timers: TimersService;
 
   const runtimeMock = { options: vi.fn() };
-  const canvasMock = {
-    registerCanvas: vi.fn(),
-    unregisterCanvas: vi.fn(),
-    clearCanvas: vi.fn(),
-    calculateOptimalFontSize: vi.fn().mockReturnValue(10),
-    drawRectangle: vi.fn(),
-    drawText: vi.fn()
-  };
 
   const setup = async (options: Record<string, unknown> = { timerLength: -300, color: 'contrast' }) => {
     runtimeMock.options.mockReturnValue(options);
@@ -36,7 +27,6 @@ describe('WidgetRaceTimerComponent timer subscription lifecycle', () => {
       imports: [WidgetRaceTimerComponent],
       providers: [
         { provide: WidgetRuntimeDirective, useValue: runtimeMock },
-        { provide: CanvasService, useValue: canvasMock },
         TimersService
       ]
     }).compileComponents();

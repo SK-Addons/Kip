@@ -7,7 +7,7 @@ import { UnitsService } from '../../core/services/units.service';
 import { IWidgetSvcConfig, TankLayout } from '../../core/interfaces/widgets-interface';
 import { TState } from '../../core/interfaces/signalk-interfaces';
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { IControlColors, controlColors } from '../shared/control-colors';
 import { clamp01, formatNumber } from '../shared/electrical-format';
 import { ElectricalMeta } from '../shared/electrical-meta';
@@ -22,7 +22,7 @@ import type { TankSnapshot, TankView } from './widget-tanks.types';
   selector: 'widget-tanks',
   templateUrl: './widget-tanks.component.html',
   styleUrl: './widget-tanks.component.scss',
-  imports: [WidgetTitleComponent, NgTemplateOutlet]
+  imports: [WidgetLayoutComponent, NgTemplateOutlet]
 })
 export class WidgetTanksComponent implements OnDestroy {
   public id = input.required<string>();
@@ -91,8 +91,6 @@ export class WidgetTanksComponent implements OnDestroy {
       return colors;
     };
   });
-  /** Title in the contrast colour's dim tone, as other KIP widgets (tanks take their type colours). */
-  protected readonly labelColor = computed(() => controlColors('contrast', this.theme()).dim);
   protected readonly percentUnit = computed(() => this.units.getSymbol('percent'));
 
   protected readonly views = computed<TankView[]>(() => {

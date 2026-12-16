@@ -28,7 +28,7 @@ export const scenarios = [
   },
   {
     label: 'delta-storm-30x10',
-    note: 'sustained ingestion: 30 paths @ 10Hz over a numeric+gauge dashboard (rank 2, delta coalescing)',
+    note: 'sustained ingestion: 30 paths @ 10Hz over a dashboard of 20 numeric widgets (rank 2, delta coalescing)',
     subscribeAll: false, durationMs: 12000, warmupMs: 2000,
     dashboards: () => numericGrid(20),
     generateScreenshot: true,
@@ -48,7 +48,7 @@ export const scenarios = [
   },
   {
     label: 'resize-storm',
-    note: '28 canvas widgets + repeated viewport resizes: shared ResizeObserver reallocates every canvas in one task (rank 1, the fullscreen enter/exit storm)',
+    note: '28 numeric widgets + repeated viewport resizes: every widget lays out and fits its text again (rank 1, the fullscreen enter/exit storm)',
     subscribeAll: false, durationMs: 7000, warmupMs: 2500,
     dashboards: () => numericGrid(28),
     control: { rateHz: 2, selfPaths: POOL, ais: { count: 0, churnPerSec: 0 } },
@@ -68,7 +68,7 @@ export const scenarios = [
   },
   {
     label: 'gauges-24',
-    note: '24 radial ng-canvas-gauges @ 4Hz (rank 7, animation duty cycle)',
+    note: '24 SVG radial gauges @ 4Hz (rank 7, animation duty cycle)',
     subscribeAll: false, durationMs: 10000, warmupMs: 2000,
     dashboards: () => gaugeGrid(24),
     generateScreenshot: true,

@@ -3,9 +3,8 @@ import { SignalkRequestsService } from '../../core/services/signalk-requests.ser
 import { ITheme } from '../../core/services/app-service';
 import { IWidgetSvcConfig, IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
 import { DashboardService } from '../../core/services/dashboard.service';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { BooleanControlComponent } from '../boolean-control/boolean-control.component';
-import { getColors } from '../../core/utils/themeColors.utils';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 
@@ -13,7 +12,7 @@ import { WidgetStreamsDirective } from '../../core/directives/widget-streams.dir
   selector: 'widget-boolean-switch',
   templateUrl: './widget-boolean-switch.component.html',
   styleUrls: ['./widget-boolean-switch.component.scss'],
-  imports: [BooleanControlComponent, WidgetTitleComponent]
+  imports: [BooleanControlComponent, WidgetLayoutComponent]
 })
 export class WidgetBooleanSwitchComponent {
   // Host2 functional inputs (provided by widget-host2 wrapper)
@@ -46,10 +45,9 @@ export class WidgetBooleanSwitchComponent {
 
   // Reactive state
   public switchControls = signal<IDynamicControl[]>([]);
-  protected readonly labelColor = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.runtime?.options()?.color ?? 'contrast', theme).dim : '';
-  });
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.runtime?.options()?.color ?? 'contrast');
+  protected readonly displayName = computed(() => this.runtime?.options()?.displayName ?? '');
   protected readonly showTitle = computed(() => this.runtime?.options()?.showLabel !== false);
 
   constructor() {

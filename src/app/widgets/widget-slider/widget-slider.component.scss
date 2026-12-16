@@ -1,27 +1,17 @@
-// Title band on top (widget-title), then a rounded track with a large knob that shows
-// the value. Sizes scale with the tile.
+// Under the title, a rounded track with a large knob that shows the value. Sizes scale with the
+// space they get.
 :host {
   display: block;
   position: relative;
   width: 100%;
   height: 100%;
-  container-type: size;
 }
 
-// Under the widget-title band, like the other widgets with a title.
 .slider {
-  --pad-x: var(--kip-widget-card-padding);
-  // Knob: half the space under the title, capped so the track stays usable in narrow tiles.
-  --knob: min(49cqh, 17.5cqw, 67px);
+  // Knob: over half the height, capped so the track stays usable in narrow tiles.
+  --knob: min(58cqh, 18.5cqw, 67px);
   --track: calc(var(--knob) * 0.2);
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 15%;
-  bottom: 0;
-  box-sizing: border-box;
   display: flex;
-  padding: 0 var(--pad-x);
 }
 
 // The touch / click area: only the strip of the track, as high as the knob, so a tap or a

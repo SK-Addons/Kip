@@ -1,6 +1,5 @@
 import { UnitsService } from './../../core/services/units.service';
 import { Component, OnChanges, SimpleChanges, OnInit, OnDestroy, input, inject, ElementRef, viewChild } from '@angular/core';
-import { CanvasService } from '../../core/services/canvas.service';
 import type { ITheme } from '../../core/services/app-service';
 import { ISkZone, States } from '../../core/interfaces/signalk-interfaces';
 import { KipResizeObserverDirective } from '../../core/directives/kip-resize-observer.directive';
@@ -79,7 +78,6 @@ export const SteelFrameColors = {
 })
 export class GaugeSteelComponent implements OnInit, OnChanges, OnDestroy {
   private unitsService = inject(UnitsService);
-  private readonly canvasService = inject(CanvasService);
   protected readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('gaugeCanvas');
 
   readonly widgetUUID = input<string | undefined>();
@@ -354,11 +352,12 @@ export class GaugeSteelComponent implements OnInit, OnChanges, OnDestroy {
       this.gauge.setValue(currentValue ?? 0);
     }
 
-    // Steelseries draws into the canvas with id widgetUUID(). Release it to free GPU memory.
-    const id = this.widgetUUID();
-    if (id) {
-      const canvas = document.getElementById(id) as HTMLCanvasElement | null;
-      this.canvasService.releaseCanvas(canvas, { clear: true, removeFromDom: true });
+    // Steelseries has no destroy method. An empty canvas gives its memory back at once; Safari on iOS can
+    // keep it for a while after the element is gone.
+    const canvas = this.canvasRef()?.nativeElement;
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
     }
     // Null out gauge reference for GC
     this.gauge = null;

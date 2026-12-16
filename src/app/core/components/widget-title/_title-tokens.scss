@@ -1,0 +1,19 @@
+// Size of the widget titles. AppService puts one of these classes on the body, from the user's choice in
+// Options > Display; the previews in that panel use them too. widget-title reads --kip-title-size.
+//
+// A fixed size is the same in every widget: it follows the shorter side of the window (vmin), never the
+// tile, between two limits. Medium and large grow fast up to a tablet, then slowly: min() takes the lower of
+// the two slopes. The rem part follows the text size set in the browser.
+.kip-titles-small {
+  --kip-title-size: clamp(0.75rem, 0.5625rem + 0.8vmin, 1.25rem);
+}
+
+.kip-titles-medium {
+  --kip-title-size: clamp(1rem, min(0.4375rem + 2.6vmin, 1.375rem + 0.65vmin), 2.125rem);
+}
+
+.kip-titles-large {
+  --kip-title-size: clamp(1.5rem, min(1rem + 3.15vmin, 2.125rem + 0.85vmin), 3.125rem);
+}
+
+// kip-titles-proportional sets nothing: each title then takes its size from its own tile.

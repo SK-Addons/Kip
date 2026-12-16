@@ -1,4 +1,5 @@
-// Text and bar sizes scale with the tile via container query units.
+// Fills the space it gets, with no padding of its own: widget-layout gives it. Text and bar sizes scale with
+// that space via container query units.
 :host {
   display: block;
   width: 100%;
@@ -7,27 +8,27 @@
 }
 
 .tile {
-  --pad-x: var(--kip-widget-card-padding);
-  --pad-y: var(--kip-widget-card-padding);
   --gap: var(--kip-widget-card-gap);
   --track: clamp(8px, 9cqh, 22px);
   --tick-size: clamp(10px, 6.5cqmin, 15px);
   // Major tick mark length; minor marks are half as long (same ratio as the SVG dial gauge).
   --mark-len: calc(0.6 * var(--tick-size));
-  // Height of the bar block: track, zone strip, tick marks and tick labels, with their 4px gaps.
-  --scale-h: calc(var(--track) + 4px + var(--zone-size) + 4px + var(--mark-len) + 4px + 1.3 * var(--tick-size));
-  // The number gets the height left once the padding and bar are taken out.
+  // Height of the bar block: track and zone strip, then tick marks and tick labels, with their 4px gaps.
+  --scale-h: calc(var(--track) + 4px + var(--zone-size));
+  // The number gets the height left once the bar is taken out.
   // Roboto digits are 0.71em; with line-height 0.82 they fill the line box.
-  --value-height: calc((100cqh - 2 * var(--pad-y) - var(--scale-h) - 4px) / 0.82);
+  --value-height: calc((100cqh - var(--gap) - var(--scale-h) - 4px) / 0.82);
   // Width the reading may use; the vertical bar takes some of it.
-  --value-width: calc(100cqw - 2 * var(--pad-x));
-  box-sizing: border-box;
+  --value-width: 100cqw;
+  // Not clipped: the marker and the end ticks reach a little past the bar.
   height: 100%;
   display: flex;
   flex-direction: column;
   gap: var(--gap);
-  padding: var(--pad-y) var(--pad-x);
-  overflow: hidden;
+
+  &.with-ticks {
+    --scale-h: calc(var(--track) + 4px + var(--zone-size) + 4px + var(--mark-len) + 4px + 1.3 * var(--tick-size));
+  }
 }
 
 .info {
@@ -159,10 +160,14 @@
 .tile.vertical {
   --track: clamp(8px, 10cqw, 26px);
   // The bar is beside the reading here: the full height is free, the width loses the bar block
-  // (track, zone strip and tick labels about 2.2 tick-widths, with their gaps).
-  --value-height: calc((100cqh - 2 * var(--pad-y) - 4px) / 0.82);
-  --value-width: calc(100cqw - 2 * var(--pad-x) - var(--gap) - var(--track) - var(--zone-size) - var(--mark-len) - 18px - 2.2 * var(--tick-size));
+  // (track and zone strip, then tick marks and tick labels about 2.2 tick-widths, with their gaps).
+  --value-height: calc((100cqh - 4px) / 0.82);
+  --value-width: calc(100cqw - var(--gap) - var(--track) - 6px - var(--zone-size));
   flex-direction: row;
+
+  &.with-ticks {
+    --value-width: calc(100cqw - var(--gap) - var(--track) - var(--zone-size) - var(--mark-len) - 18px - 2.2 * var(--tick-size));
+  }
 
   .scale {
     flex-direction: row-reverse;

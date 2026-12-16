@@ -6,7 +6,7 @@ import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, sign
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
 import { UnitsService } from '../../core/services/units.service';
@@ -20,7 +20,7 @@ import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electr
   selector: 'widget-solar-charger',
   templateUrl: './widget-solar-charger.component.html',
   styleUrl: './widget-solar-charger.component.scss',
-  imports: [NgTemplateOutlet, WidgetTitleComponent]
+  imports: [NgTemplateOutlet, WidgetLayoutComponent]
 })
 export class WidgetSolarChargerComponent implements OnDestroy {
   private static readonly SOLAR_DESCRIPTOR = getElectricalWidgetFamilyDescriptor('widget-solar-charger');
@@ -61,9 +61,8 @@ export class WidgetSolarChargerComponent implements OnDestroy {
 
     return this.resolveTitleText(solarUnits[0]);
   });
-  /** Widget colour (readings, yield bars, flow arrows) and its dim tone (title), from the KIP palette. */
+  /** Widget colour (readings, yield bars, flow arrows) and its dim tone, from the KIP palette. */
   protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
-  protected readonly labelColor = computed(() => this.colors().dim);
 
   private pathBatchTimerId: number | null = null;
   private initialPathPaintDone = false;

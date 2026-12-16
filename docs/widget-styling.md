@@ -16,9 +16,10 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 
 | I need | I use |
 | ------ | ----- |
-| The widget's title | `<widget-title>` |
+| A title on top, the content under it | `<widget-layout>` |
+| A title in another arrangement | `<widget-title>` |
+| A text inside an SVG drawing, such as a dial's title | `fitSvgText()` in `core/utils/widget-text.util.ts` |
 | One large reading that fills the tile | `<widget-fit-text>`, with its `unit` input for the symbol |
-| The area under the title | `shared/_title-area.scss` |
 | A linear gauge | `<bar-gauge>` |
 | A round gauge | `<svg-dial-gauge>` |
 | A compass | `<svg-compass-dial>` |
@@ -32,10 +33,25 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 
 `shared/` is `src/app/widgets/shared/`. Components without a path are in `src/app/widgets/` or `src/app/core/components/`.
 
+## Title and content
+
+```html
+<widget-layout [titleText]="displayName()" [color]="colorRole()">
+  <span widgetHeaderEnd>OCS</span>
+  <widget-fit-text [candidates]="[[valueText()]]" />
+</widget-layout>
+```
+
+- `widget-layout` adds the padding, shows the title and gives its content the space left. The content is any HTML: the first element fills the space that the others leave. `widgetHeaderEnd` puts an element at the right of the title.
+- The size of the title is the user's choice in Options > Display: fixed (small, medium, large), or 10% of the tile. `AppService` puts a class on the body, `widget-title/_title-tokens.scss` turns it into `--kip-title-size`, and `widget-title` reads it. A widget never sets, reads or assumes this size.
+- The fixed sizes follow the shorter side of the window, so they suit a phone and a large screen without detecting the device. A title never shrinks to fit: a long one ends with an ellipsis.
+- In the content, `100cqw` and `100cqh` are the space under the title, not the tile.
+- `color` is the name of the widget's colour. The title gets its dim shade, the content inherits the full one; a widget with zones gives its value its own colour.
+
 ## Colours
 
-- The user picks one widget colour. `getColors(color, theme)` gives its three tones: `color` for the value, `dim` for titles and secondary text (a container's title uses `color`: it stands on its own surface), `dimmer` for backgrounds and fills.
-- In SCSS, the same tones are `--kip-<name>-color`, `--kip-<name>-dim-color` and `--kip-<name>-dimmer-color`. `contrast` is the neutral one: white on dark themes, black on light.
+- The user picks one widget colour. It has three tones: `color` for the value, `dim` for titles and secondary text (a container's title uses `color`: it stands on its own surface), `dimmer` for backgrounds and fills.
+- In SCSS, the same tones are `--kip-<name>-color`, `--kip-<name>-dim-color` and `--kip-<name>-dimmer-color`. `contrast` is the neutral one: white on dark themes, black on light. `paletteColorVar(color, shade)` gives the variable for a colour name; `getColors(color, theme)` gives the values, for a canvas or a D3 drawing.
 - Zone states: `resolveZoneAwareColor()`, which also handles `ignoreZones`. Zones colour the value; titles and unit symbols keep the widget colour.
 - Tile background: `--kip-widget-card-background-color`. Group background: `--kip-group-background-color`. Unfilled part of a bar or ring: `--mat-sys-background`.
 

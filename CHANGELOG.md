@@ -2,6 +2,7 @@
 ## Improvements
 * The KIP plugin now publishes the AIS target status used by the AIS Radar widget. The sk-ais-status-plugin is no longer needed: if you installed it yourself, you can uninstall it from the App Store.
 * Dashboards now use the GridStack 14 format. KIP converts your configurations the first time you open this version. Shared configurations move to a new file on the server: KIP 4 keeps its own, so you can go back to it. Changes made in one version do not appear in the other. After the update, reload KIP on every display. If you use local storage, see Help, Configuration before you go back to KIP 4.
+* Widget titles now have the same size on the whole dashboard. Choose Small, Medium or Large in Options, Display, or Proportional to size each title from its widget, as before. Until you choose, titles are Medium. A title that is too long ends with an ellipsis (…). Titles inside round gauges keep their own size.
 * New Widget Container: a titled frame that keeps related widgets together and moves them as one. It has the same cells as the dashboard, so widgets keep their size when you drag them in and out.
 * Dashboard editing on touch screens: hold a widget, or its edge, for a moment before you drag it. Quick touches no longer move widgets by accident.
 * Pasted widgets keep their size and go to the nearest free place. KIP tells you when there is no room.

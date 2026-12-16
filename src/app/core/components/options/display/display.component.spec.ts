@@ -37,6 +37,7 @@ class SettingsServiceMock {
     public getAutoNightMode() { return false; }
     public getThemeName() { return ''; }
     public getRedNightMode() { return false; }
+    public getWidgetTitleSize(): string | undefined { return undefined; }
     public getIsRemoteControl() { return false; }
     public getInstanceName() { return ''; }
     public getSplitShellEnabled() { return false; }
@@ -45,6 +46,7 @@ class SettingsServiceMock {
     public getWidgetHistoryDisabled() { return false; }
     public setAutoNightMode(): void { }
     public setRedNightMode(): void { }
+    public setWidgetTitleSize = vi.fn();
     public setNightModeBrightness(): void { }
     public setIsRemoteControl(): void { }
     public setInstanceName(): void { }
@@ -104,6 +106,25 @@ describe('SettingsNotificationsComponent', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('shows the widget title sizes, with none selected until the user chooses', () => {
+        const buttons = [...fixture.nativeElement.querySelectorAll('.title-size')] as HTMLElement[];
+
+        expect(buttons.map(button => button.textContent?.replace(/Aa/g, '').trim())).toEqual(['Small', 'Medium', 'Large', 'Proportional']);
+        expect(fixture.nativeElement.querySelector('.title-sizes input:checked')).toBeNull();
+    });
+
+    it('saves the widget title size the user selects', async () => {
+        const settings = TestBed.inject(SettingsService) as unknown as SettingsServiceMock;
+        const large = fixture.nativeElement.querySelectorAll('.title-sizes input')[2] as HTMLInputElement;
+
+        large.click();
+        fixture.detectChanges();
+        (component as unknown as { saveAllSettings: () => void }).saveAllSettings();
+        await flushPromises();
+
+        expect(settings.setWidgetTitleSize).toHaveBeenCalledWith('large');
     });
 
     it('shows single warning prompt with Ok action when plugin is installed but not enabled/configured', async () => {

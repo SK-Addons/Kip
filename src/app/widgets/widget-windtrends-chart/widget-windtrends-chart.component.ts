@@ -2,7 +2,6 @@ import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, in
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/services/dataset-stream.service';
 import { Observable, Subscription } from 'rxjs';
-import { CanvasService } from '../../core/services/canvas.service';
 import { UnitsService } from '../../core/services/units.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { ITheme } from '../../core/services/app-service';
@@ -12,6 +11,7 @@ import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dat
 import { Chart, ChartConfiguration, ChartData, ChartArea, Scale } from 'chart.js';
 import 'chartjs-adapter-date-fns';
 import { getColors } from '../../core/utils/themeColors.utils';
+import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
 import { textWidthEm } from '../../core/utils/widget-text.util';
 import { normalizeAngle } from '../../core/utils/widget-tween.util';
 
@@ -25,6 +25,7 @@ interface IDataSetRow {
   selector: 'widget-windtrends-chart',
   templateUrl: './widget-windtrends-chart.component.html',
   styleUrl: './widget-windtrends-chart.component.scss',
+  imports: [WidgetTitleComponent]
 })
 export class WidgetWindTrendsChartComponent implements OnDestroy {
   // Host2 functional inputs
@@ -42,7 +43,6 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   private readonly ngZone = inject(NgZone);
   private readonly _dataset = inject(DatasetStreamService);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
-  private readonly canvasService = inject(CanvasService);
   private readonly unitsService = inject(UnitsService);
   readonly widgetDataChart = viewChild('widgetDataChart', { read: ElementRef });
   public lineChartData: ChartData<'line', { x: number, y: number }[]> = {
@@ -155,17 +155,18 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   private formatDir(degrees: number): string {
     return `${normalizeAngle(degrees).toFixed(0)}°`;
   }
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.runtime?.options()?.color ?? 'contrast');
   /**
-   * Shades of the widget colour: `color` for the values and the average lines, `dim` for the labels
-   * and the raw value lines, `dimmer` for the raw value fill.
+   * Shades of the widget colour: `color` for the values and the average lines, `dim` for the raw
+   * value lines, `dimmer` for the raw value fill.
    */
   private readonly palette = computed(() => {
     const theme = this.theme();
     return theme
-      ? getColors(this.runtime?.options()?.color ?? 'contrast', theme)
+      ? getColors(this.colorRole(), theme)
       : { color: 'var(--kip-contrast-color)', dim: 'var(--kip-contrast-dim-color)', dimmer: 'var(--kip-contrast-dimmer-color)' };
   });
-  protected readonly labelColor = computed(() => this.palette().dim);
   protected readonly valueColor = computed(() => this.palette().color);
 
   // Paint background under grid lines (chartArea only) so it appears beneath grids
@@ -1007,7 +1008,5 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     }
     // we need to destroy when moving Pages to remove Chart Objects
     this.chart?.destroy();
-    const canvas = this.widgetDataChart?.()?.nativeElement as HTMLCanvasElement | undefined;
-    this.canvasService.releaseCanvas(canvas, { clear: true, removeFromDom: true });
   }
 }

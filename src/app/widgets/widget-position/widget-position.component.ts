@@ -1,17 +1,16 @@
 import { Component, inject, effect, signal, untracked, input, computed } from '@angular/core';
-import { getColors } from '../../core/utils/themeColors.utils';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/services/app-service';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/widget-fit-text.component';
 
 @Component({
   selector: 'widget-position',
   templateUrl: './widget-position.component.html',
   styleUrls: ['./widget-position.component.scss'],
-  imports: [WidgetTitleComponent, WidgetFitTextComponent]
+  imports: [WidgetLayoutComponent, WidgetFitTextComponent]
 })
 export class WidgetPositionComponent {
   // Functional Host2 inputs provided by dashboard container
@@ -64,9 +63,8 @@ export class WidgetPositionComponent {
   };
 
   protected readonly displayName = computed(() => this.normalizedConfig().displayName || 'Position');
-  private readonly palette = computed(() => getColors(this.normalizedConfig().color ?? 'contrast', this.theme()));
-  protected readonly labelColor = computed(() => this.palette().dim);
-  protected readonly valueColor = computed(() => this.palette().color);
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.normalizedConfig().color ?? 'contrast');
   /** Line arrangement for widget-fit-text: latitude over longitude. */
   protected readonly candidates = computed(() => [[this.latPos() || '--', this.longPos() || '--']]);
 

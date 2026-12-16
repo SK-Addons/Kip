@@ -6,11 +6,10 @@
 // ---- Rows ---------------------------------------------------------------------
 
 // Rows are sized by content (--em-total ems in all, set by the component), so the type is the
-// height left under the title band (.elec: 90% of the tile less three paddings) and between the
-// rows, divided by that total, capped by the tile width.
+// height left between the rows, divided by that total, capped by the width.
 .ac-rows {
   --row-gaps: calc((var(--items) - 1) * var(--kip-widget-card-gap));
-  font-size: min(calc((90cqh - 3 * var(--kip-widget-card-padding) - var(--row-gaps)) / var(--em-total, 7)), 5.5cqw, 22px);
+  font-size: min(calc((100cqh - var(--row-gaps)) / var(--em-total, 7)), 5.8cqw, 22px);
 }
 
 // Three phases
@@ -115,7 +114,7 @@
   grid-template-rows: repeat(var(--items), minmax(0, 1fr));
   row-gap: var(--kip-widget-card-gap);
   // Sets the column widths and gaps; the text in each line sizes from the line itself (below).
-  font-size: min(calc(100cqh / var(--items) * 0.3), 4.2cqw, 22px);
+  font-size: min(calc(100cqh / var(--items) * 0.37), 4.5cqw, 22px);
 }
 
 // Each line is a size container: its text takes its size from the line's own height (the power

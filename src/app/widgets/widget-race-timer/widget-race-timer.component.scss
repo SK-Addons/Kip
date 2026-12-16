@@ -23,7 +23,7 @@
   // The widget colour (set inline); the Warn and Alarm rules below override it.
   --accent: var(--widget-color, var(--kip-contrast-color));
   grid-template-rows: minmax(0, 1fr) minmax(0, 0.42fr) minmax(0, 0.42fr);
-  padding: var(--pad-y) var(--pad-x);
+  padding: var(--kip-widget-card-padding);
   border-radius: inherit;
 
   // Final 30 s: the reading turns the Warn colour.

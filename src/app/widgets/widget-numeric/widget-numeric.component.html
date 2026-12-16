@@ -1,11 +1,12 @@
-@if (showMiniChart()) {
-  <minichart [theme]="theme()" />
-}
-<widget-title [text]="displayName()" [color]="labelColor()" />
-<widget-fit-text [candidates]="[[valueText()]]" [color]="valueColor()" />
-@if (unit()) {
-  <span class="unit">{{ unit() }}</span>
-}
-@if (minMaxText()) {
-  <span class="minmax">{{ minMaxText() }}</span>
-}
+<widget-layout [titleText]="displayName()" [color]="colorRole()">
+  @if (showMiniChart()) {
+    <minichart [theme]="theme()" />
+  }
+  <widget-fit-text [candidates]="[[valueText()]]" [color]="valueColor()" />
+  @if (unit() || minMaxText()) {
+    <div class="foot">
+      <span class="minmax">{{ minMaxText() }}</span>
+      <span class="unit">{{ unit() }}</span>
+    </div>
+  }
+</widget-layout>

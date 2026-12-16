@@ -57,7 +57,7 @@ src/app/widgets/widget-<name>/widget-<name>.component.scss
 src/app/widgets/widget-<name>/widget-<name>.component.spec.ts (unless --no-add-spec)
 ```
 
-The component follows `.claude/rules/widgets.md`: a complete `DEFAULT_CONFIG` with one path key, `signalKPath`; the stream observed from a config effect inside `untracked()`; the KIP widget title and `widget-fit-text` for the reading, placed with the `widgets/shared/title-area` partial; colours from the theme through `getColors` (and `resolveZoneAwareColor` with zones). Number readings use `formatFixed`, a `numDecimal` option, and show the path's unit after the value.
+The component follows `.claude/rules/widgets.md`: a complete `DEFAULT_CONFIG` with one path key, `signalKPath`; the stream observed from a config effect inside `untracked()`; `widget-layout` for the title and the space under it, and `widget-fit-text` for the reading; the widget's colour given by name to `widget-layout`, and `resolveZoneAwareColor` for the reading with zones. Number readings use `formatFixed`, a `numDecimal` option, and show the path's unit after the value.
 
 The spec renders the widget with fake runtime and stream directives and checks the placeholder, that no stream is observed without a path, the displayed value and, with zones, the zone colour and `ignoreZones`.
 

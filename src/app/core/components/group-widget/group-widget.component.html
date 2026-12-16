@@ -1,11 +1,9 @@
 @if (hasTitle(runtime.options())) {
   <widget-title
     [text]="runtime.options()?.displayName ?? ''"
-    [color]="titleColor()"
-    [textFraction]="0.55"
-    [centerX]="runtime.options()?.centerLabel === true"
-    [centerY]="true">
-  </widget-title>
+    [color]="runtime.options()?.color"
+    [dim]="false"
+    [class.centered]="runtime.options()?.centerLabel === true" />
 }
 @if (!dashboard.isDashboardStatic()) {
   <div class="widgetOverlay"

@@ -2,8 +2,7 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { ITheme } from '../../core/services/app-service';
 import { IWidgetSvcConfig, IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
 import { DashboardService } from '../../core/services/dashboard.service';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { ZoneStateRowComponent } from '../zone-state-row/zone-state-row.component';
 import { INotification, NotificationsService } from '../../core/services/notifications.service';
@@ -13,7 +12,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
   selector: 'widget-zones-state-panel',
   templateUrl: './widget-zones-state-panel.component.html',
   styleUrls: ['./widget-zones-state-panel.component.scss'],
-  imports: [ZoneStateRowComponent, WidgetTitleComponent]
+  imports: [ZoneStateRowComponent, WidgetLayoutComponent]
 })
 export class WidgetZonesStatePanelComponent {
   public id = input.required<string>();
@@ -43,21 +42,13 @@ export class WidgetZonesStatePanelComponent {
   // Reactive state
   protected notifications = toSignal<INotification[]>(this.notificationsService.observeNotifications());
   public zonesControls = signal<IDynamicControl[]>([]);
-  protected labelColor = signal<string>('');
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.runtime?.options()?.color ?? 'contrast');
+  protected readonly displayName = computed(() => this.runtime?.options()?.displayName ?? '');
   protected readonly showTitle = computed(() => this.runtime?.options()?.showLabel !== false);
   private pathIdToNotificationPath = new Map<string, string>();
 
   constructor() {
-    // Effect: theme / label color
-    effect(() => {
-      const theme = this.theme();
-      const cfg = this.runtime?.options();
-      if (!theme || !cfg) return;
-      untracked(() => {
-        this.labelColor.set(getColors(cfg.color ?? 'contrast', theme).dim);
-      });
-    });
-
     // Effect: rebuild controls and paths when config changes
     effect(() => {
       const cfg = this.runtime?.options();

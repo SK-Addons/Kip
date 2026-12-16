@@ -108,6 +108,7 @@ KIP widgets turn Signal K data into readable visuals and controls. Available wid
 - Favor clarity over cramming: leave space around high‑priority values
 - Group related widgets (navigation, energy, engines, environment)
 - Use consistent units per dashboard (e.g. all speeds in knots, all temps in °C or °F—don’t mix)
+- Choose the size of the widget titles in Settings → Options → Display → Widget Titles. Small, Medium and Large give all the titles the same size; Proportional follows the size of each widget. Titles inside round gauges keep their own size. If a title ends with “…”, make the widget wider or shorten its title
 - For night dashboards, adjust brightness or use the all‑red theme in Settings → Options → Display
 - Duplicate a working layout before making major changes (easy rollback)
 - Keep sampling intervals modest (1000 ms+) unless fast reaction is essential

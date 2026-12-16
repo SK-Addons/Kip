@@ -1,69 +1,28 @@
-import { AfterViewInit, Component, ElementRef, inject, input, OnChanges, viewChild, OnDestroy } from '@angular/core';
-import { CanvasService } from '../../services/canvas.service';
+import { Component, computed, input } from '@angular/core';
+import { paletteColorVar } from '../../utils/themeColors.utils';
 
+/**
+ * The title of a widget: its font, colour and size, the same in every widget. The size is the user's choice
+ * in Options > Display; the widget does not have to know it.
+ *
+ * Widgets with a title above their content use `widget-layout`, which shows this title and places the rest.
+ * Use this component alone only for another arrangement. The nearest size container must then be the tile.
+ *
+ * @example
+ * <widget-title text="TWS" [color]="colorRole()" />
+ */
 @Component({
   selector: 'widget-title',
-  imports: [],
   templateUrl: './widget-title.component.html',
-  styleUrl: './widget-title.component.scss'
+  styleUrl: './widget-title.component.scss',
+  host: { '[style.color]': 'cssColor()' }
 })
-export class WidgetTitleComponent implements AfterViewInit, OnChanges, OnDestroy {
-  protected text = input.required<string>();
-  protected color = input.required<string>();
-  /** Text height, as a fraction of this element's height. */
-  protected readonly textFraction = input(0.1);
-  /** Centers the text across this element, instead of starting it at the left. */
-  protected readonly centerX = input(false);
-  /** Centers the text down this element, instead of keeping it at the top. */
-  protected readonly centerY = input(false);
-  protected canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
-  private canvas = inject(CanvasService);
-  private canvasElement: HTMLCanvasElement | null = null;
-  private canvasCtx: CanvasRenderingContext2D | null = null;
-  private isReady = false;
-  private cssWidth = 0;
-  private cssHeight = 0;
+export class WidgetTitleComponent {
+  public readonly text = input.required<string>();
+  /** Name of the widget's colour, as in its config: `blue`, `contrast`... */
+  public readonly color = input<string>();
+  /** The dim shade of the colour, so the title stays behind the reading. Off: the full colour. */
+  public readonly dim = input(true);
 
-  constructor() {
-  }
-
-  ngAfterViewInit(): void {
-    this.canvasElement = this.canvasRef().nativeElement;
-    this.canvasCtx = this.canvasElement.getContext('2d');
-    if (!this.canvasCtx) {
-      return;
-    }
-    this.canvas.registerCanvas(this.canvasElement, {
-      autoRelease: true,
-      onResize: (w, h) => {
-        this.cssWidth = w;
-        this.cssHeight = h;
-        this.drawTitle();
-      }
-    });
-    this.cssHeight = Math.round(this.canvasElement.getBoundingClientRect().height);
-    this.cssWidth = Math.round(this.canvasElement.getBoundingClientRect().width);
-    this.isReady = true;
-    this.drawTitle();
-  }
-
-  ngOnChanges() {
-    this.drawTitle();
-  }
-
-  protected drawTitle() {
-    if (!this.isReady || !this.canvasCtx) return;
-    this.canvas.drawTitle(this.canvasCtx, this.text(), this.color(), 'normal', this.cssWidth, this.cssHeight, this.textFraction(), { x: this.centerX(), y: this.centerY() });
-  }
-
-  ngOnDestroy(): void {
-    try {
-      if (this.canvasElement) {
-        this.canvas.unregisterCanvas(this.canvasElement);
-      }
-    }
-    catch { /* ignore */ }
-    this.canvasCtx = null;
-    this.canvasElement = null;
-  }
+  protected readonly cssColor = computed(() => paletteColorVar(this.color(), this.dim() ? 'dim' : 'full'));
 }

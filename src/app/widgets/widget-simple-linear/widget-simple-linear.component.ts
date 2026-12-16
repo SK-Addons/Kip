@@ -15,13 +15,13 @@ import { formatFixed } from '../../core/utils/number-format.util';
 import { UnitsService } from '../../core/services/units.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { BarGaugeComponent } from '../bar-gauge/bar-gauge.component';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 
 @Component({
   selector: 'widget-simple-linear',
   templateUrl: './widget-simple-linear.component.html',
   styleUrls: ['./widget-simple-linear.component.scss'],
-  imports: [BarGaugeComponent, WidgetTitleComponent]
+  imports: [BarGaugeComponent, WidgetLayoutComponent]
 })
 export class WidgetSimpleLinearComponent {
   public id = input.required<string>();
@@ -105,11 +105,6 @@ export class WidgetSimpleLinearComponent {
     if (!theme) return '';
     const cfg = this.cfg();
     return resolveZoneAwareColor(this.currentState() as TState, getColors(cfg.color ?? 'contrast', theme).color, theme, !!cfg.ignoreZones);
-  });
-
-  protected readonly labelColor = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors('contrast', theme).dim : '';
   });
 
   protected readonly animationMs = computed(() => gaugeTweenMs(this.gaugePathConfig()?.sampleTime));

@@ -3,7 +3,6 @@ import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, in
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/services/dataset-stream.service';
 import { Subscription } from 'rxjs';
-import { CanvasService } from '../../core/services/canvas.service';
 import { UnitsService } from '../../core/services/units.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { ITheme } from '../../core/services/app-service';
@@ -11,8 +10,8 @@ import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dat
 
 import { Chart, ChartConfiguration, ChartData, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { readingWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
-import { controlColors } from '../shared/control-colors';
 
 interface AnnPlugin {
   annotation?: {
@@ -34,6 +33,7 @@ interface IDataSetRow { x: number, y: number }
   selector: 'widget-data-chart',
   templateUrl: './widget-data-chart.component.html',
   styleUrl: './widget-data-chart.component.scss',
+  imports: [WidgetLayoutComponent]
 })
 export class WidgetDataChartComponent implements OnDestroy {
   // Host2 functional inputs supplied by host container
@@ -46,7 +46,6 @@ export class WidgetDataChartComponent implements OnDestroy {
 
   private readonly dsService = inject(DatasetStreamService);
   private readonly ngZone = inject(NgZone);
-  private readonly canvasService = inject(CanvasService);
   private readonly unitsService = inject(UnitsService);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
   readonly widgetDataChart = viewChild('widgetDataChart', { read: ElementRef });
@@ -95,15 +94,13 @@ export class WidgetDataChartComponent implements OnDestroy {
   private lastAverageValue: number | null = null;
   private lastMinimumValue: number | null = null;
   private lastMaximumValue: number | null = null;
-  // Header (label, current value, unit) is HTML so it scales with the tile like the other widgets.
+  // Header (title, current value, unit) is HTML so it scales with the tile like the other widgets.
   protected readonly valueText = signal('--');
   protected readonly displayName = computed(() => this.runtime.options()?.displayName ?? '');
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'contrast');
   protected readonly showLabel = computed(() => this.runtime.options()?.showLabel ?? true);
   protected readonly unitText = computed(() => this.unitsService.getSymbol(this.runtime.options()?.convertUnitTo));
-  /** Header colours: the value in the widget colour, the label in its dim tone, as on the other tiles. */
-  private readonly palette = computed(() => controlColors(this.runtime.options()?.color, this.theme()));
-  protected readonly valueColor = computed(() => this.palette().color);
-  protected readonly labelColor = computed(() => this.palette().dim);
   /** Reading width in em (digits as 8) with its unit, for its fit-to-width size. */
   protected readonly readingEm = computed(() => {
     return Math.max(1, readingWidthEm(this.valueText(), '600') + unitWidthEm(this.unitText()));
@@ -887,7 +884,5 @@ export class WidgetDataChartComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.dsServiceSub?.unsubscribe();
     this.chart?.destroy();
-    const canvas = this.widgetDataChart?.()?.nativeElement as HTMLCanvasElement | undefined;
-    this.canvasService.releaseCanvas(canvas, { clear: true, removeFromDom: true });
   }
 }

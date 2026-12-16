@@ -6,11 +6,11 @@ import { WidgetStreamsDirective } from '../../core/directives/widget-streams.dir
 import { IPathUpdate } from '../../core/services/data.service';
 import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
 import { ITheme } from '../../core/services/app-service';
-import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { paletteColorVar, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { UnitsService } from '../../core/services/units.service';
 import { fontsVersion, readingPattern, textWidthEm } from '../../core/utils/widget-text.util';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/widget-fit-text.component';
 
 /** Units shown without a unit label (percent values carry their own '%'). */
@@ -22,11 +22,8 @@ const PREFORMATTED = ['latitudeSec', 'latitudeMin', 'longitudeSec', 'longitudeMi
   selector: 'widget-numeric',
   templateUrl: './widget-numeric.component.html',
   styleUrls: ['./widget-numeric.component.scss'],
-  imports: [MinichartComponent, WidgetTitleComponent, WidgetFitTextComponent],
+  imports: [MinichartComponent, WidgetLayoutComponent, WidgetFitTextComponent],
   host: {
-    '[class.has-unit]': '!!unit()',
-    '[class.has-minmax]': '!!minMaxText()',
-    '[style.--title-em]': 'titleEm()',
     '[style.--unit-em]': 'unitEm()',
     '[style.--minmax-em]': 'minMaxEm()'
   }
@@ -88,14 +85,12 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   private readonly unitKey = computed(() => this.numericPathConfig()?.convertUnitTo ?? '');
 
   protected readonly displayName = computed(() => this.normalizedConfig().displayName ?? '');
-  private readonly palette = computed(() => getColors(this.normalizedConfig().color ?? 'contrast', this.theme()));
-  protected readonly labelColor = computed(() => this.palette().dim);
-  /** Widget colour. */
-  protected readonly baseColor = computed(() => this.palette().color);
+  /** Name of the widget's colour. */
+  protected readonly colorRole = computed(() => this.normalizedConfig().color ?? 'contrast');
   /** Value: zone colour for alert states; nominal keeps the widget colour, as in KIP. */
   protected readonly valueColor = computed(() => {
     const state = this.pathDataState();
-    return resolveZoneAwareColor(state === States.Nominal ? null : state, this.baseColor(), this.theme(), !!this.normalizedConfig().ignoreZones);
+    return resolveZoneAwareColor(state === States.Nominal ? null : state, paletteColorVar(this.colorRole()), this.theme(), !!this.normalizedConfig().ignoreZones);
   });
 
   protected readonly unit = computed(() => NO_UNIT_LABEL.includes(this.unitKey()) ? '' : this.unitsService.getSymbol(this.unitKey()));
@@ -118,10 +113,9 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   });
 
   /**
-   * Text widths in em, for the CSS font sizes of the title-sized unit and of min / max (digits
+   * Text widths in em, for the CSS font sizes of the unit and of min / max (digits
    * as 8, so the size doesn't jump with each value).
    */
-  protected readonly titleEm = computed(() => { fontsVersion(); return textWidthEm(this.displayName(), 'normal'); });
   protected readonly unitEm = computed(() => { fontsVersion(); return textWidthEm(this.unit(), 'bold'); });
   protected readonly minMaxEm = computed(() => { fontsVersion(); return textWidthEm(readingPattern(this.minMaxText()), 'normal'); });
 

@@ -19,7 +19,7 @@ import {
   ELECTRICAL_DIRECT_COMPACT_CARD_HEIGHT
 } from '../shared/electrical-card-layout.constants';
 import type { AlternatorDisplayModel, AlternatorSnapshot, AlternatorWidgetConfig, ElectricalCardModeConfig } from './widget-alternator.types';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -35,7 +35,7 @@ interface AlternatorRenderSnapshot {
   selector: 'widget-alternator',
   templateUrl: './widget-alternator.component.html',
   styleUrl: './widget-alternator.component.scss',
-  imports: [WidgetTitleComponent],
+  imports: [WidgetLayoutComponent],
 })
 export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   private static readonly ALTERNATOR_DESCRIPTOR = getElectricalWidgetFamilyDescriptor('widget-alternator');
@@ -121,10 +121,6 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
     }
 
     return this.resolveTitleText(alternators[0]);
-  });
-  protected readonly labelColor = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.colorRole(), theme).dim : 'var(--kip-contrast-dim-color)';
   });
 
   protected readonly widgetColors = computed(() => {

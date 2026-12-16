@@ -1,11 +1,11 @@
 <div class="tile">
   <div class="head">
     <div class="readout">
-      <span class="label" [style.color]="labelColor()">TWS</span>
+      <widget-title text="TWS" [color]="colorRole()" />
       <span class="reading" [style.color]="valueColor()">{{ speedText() }}<span class="kip-unit">{{ speedUnit() }}</span></span>
     </div>
     <div class="readout readout-right">
-      <span class="label" [style.color]="labelColor()">TWD</span>
+      <widget-title text="TWD" [color]="colorRole()" />
       <span class="reading" [style.color]="valueColor()">{{ dirText() }}<span class="kip-degree">°</span></span>
     </div>
   </div>

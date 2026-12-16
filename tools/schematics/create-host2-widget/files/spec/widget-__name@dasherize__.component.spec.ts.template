@@ -102,6 +102,6 @@ describe('<%= className %>', () => {
     const el = render(configWith('self.test.path', { ignoreZones: true }));
     send(<%= sampleValue %>, 'alarm' as TState);
     fixture.detectChanges();
-    expect(reading(el).style.color).toBe('rgb(255, 255, 255)');
+    expect(reading(el).style.color).toBe('var(--kip-contrast-color)');
   });<% } %>
 });

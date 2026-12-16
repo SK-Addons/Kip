@@ -18,13 +18,13 @@ import { WidgetMetadataDirective } from '../../core/directives/widget-metadata.d
 import { UnitsService } from '../../core/services/units.service';
 import { ITheme } from '../../core/services/app-service';
 import { BarGaugeComponent } from '../bar-gauge/bar-gauge.component';
-import { WidgetTitleComponent } from '../../core/components/widget-title/widget-title.component';
+import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 
 @Component({
   selector: 'widget-gauge-ng-linear',
   templateUrl: './widget-gauge-ng-linear.component.html',
   styleUrls: ['./widget-gauge-ng-linear.component.scss'],
-  imports: [BarGaugeComponent, WidgetTitleComponent]
+  imports: [BarGaugeComponent, WidgetLayoutComponent]
 })
 export class WidgetGaugeNgLinearComponent {
   // Host2 functional inputs
@@ -113,11 +113,6 @@ export class WidgetGaugeNgLinearComponent {
     if (!theme) return '';
     const cfg = this.normalizedConfig();
     return resolveZoneAwareColor(this.currentState() as TState, getColors(cfg.color ?? 'contrast', theme).color, theme, !!cfg.ignoreZones);
-  });
-
-  protected labelColor = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors('contrast', theme).dim : '';
   });
 
   protected animationMs = computed(() => gaugeTweenMs(this.gaugePathConfig()?.sampleTime));
