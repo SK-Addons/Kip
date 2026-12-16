@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SvgWindsteerComponent } from './svg-windsteer.component';
 
 describe('SvgWindsteerComponent', () => {
@@ -42,6 +42,8 @@ describe('SvgWindsteerComponent', () => {
         fixture = TestBed.createComponent(SvgWindsteerComponent);
         component = fixture.componentInstance;
     });
+
+    afterEach(() => vi.restoreAllMocks());
 
     it('renders first values without rotation animation', () => {
         // Set up component with initial values
@@ -119,6 +121,79 @@ describe('SvgWindsteerComponent', () => {
             expect(angleOf(component['rotatingDial']().nativeElement)).toBe(0);
             expect(angleOf(component['twaIndicator']().nativeElement)).toBe(45);
         });
+    });
+
+    it('has no compass labels without heading data, and bow angles with compass mode off', () => {
+        const labels = () => [...fixture.nativeElement.querySelectorAll('[id^="dialLabels"]')].map((group: Element) => group.id);
+        setRequiredInputs({ headingEnabled: false });
+        fixture.detectChanges();
+        expect(labels()).toEqual([]);
+
+        fixture.componentRef.setInput('headingEnabled', true);
+        fixture.detectChanges();
+        expect(labels()).toEqual(['dialLabelsCompass']);
+
+        setRequiredInputs({ headingEnabled: false, compassModeEnabled: false });
+        fixture.detectChanges();
+        expect(labels()).toEqual(['dialLabelsPortStbd']);
+    });
+
+    it.each([[359.4, '359'], [359.6, '0'], [0.4, '0']])('reads a heading of %s as %s', (compassHeading, text) => {
+        setRequiredInputs({ compassHeading });
+        fixture.detectChanges();
+
+        expect(component['headingText']().nativeElement.textContent).toBe(text);
+    });
+
+    it('draws the dial and the markers at once when their data arrives, then animates them', () => {
+        // The browser draws no frame: an animated element stays where it is.
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 1);
+        const noData = { headingEnabled: false, awaEnabled: false, twaEnabled: false, courseOverGroundEnabled: false, driftEnabled: false, waypointEnabled: false };
+        const hasData = { headingEnabled: true, awaEnabled: true, twaEnabled: true, courseOverGroundEnabled: true, driftEnabled: true, waypointEnabled: true };
+        const zero = { compassHeading: 0, appWindAngle: 0, trueWindAngle: 0, courseOverGroundAngle: 0, driftSet: 0, waypointAngle: 0 };
+        const values = { compassHeading: 170, appWindAngle: 120, trueWindAngle: 130, courseOverGroundAngle: 180, driftSet: 200, waypointAngle: 210 };
+        const angles = () => (['rotatingDial', 'awaIndicator', 'twaIndicator', 'cogIndicator', 'setIndicator', 'wptIndicator'] as const)
+            .map(name => Number(/rotate\(([\d.]+)/.exec(component[name]().nativeElement.getAttribute('transform') ?? '')?.[1]));
+
+        setRequiredInputs({ ...zero, ...noData });
+        fixture.detectChanges();
+        setRequiredInputs({ ...values, ...hasData });
+        fixture.detectChanges();
+        expect(angles()).toEqual([190, 120, 130, 10, 30, 40]);
+
+        // Data lost, then back elsewhere: at once again.
+        setRequiredInputs({ ...values, ...noData });
+        fixture.detectChanges();
+        setRequiredInputs({ ...values, ...hasData, compassHeading: 90, appWindAngle: 20 });
+        fixture.detectChanges();
+        expect(angles()).toEqual([270, 20, 130, 90, 110, 120]);
+
+        fixture.componentRef.setInput('appWindAngle', 60);
+        fixture.detectChanges();
+        expect(angles()[1]).toBe(20);
+    });
+
+    it('draws the dial at once with its markers when compass mode is switched on', () => {
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 1);
+        setRequiredInputs({ compassModeEnabled: false, compassHeading: 90, courseOverGroundAngle: 95 });
+        fixture.detectChanges();
+
+        fixture.componentRef.setInput('compassModeEnabled', true);
+        fixture.detectChanges();
+
+        expect(component['rotatingDial']().nativeElement.getAttribute('transform')).toMatch(/rotate\(270 /);
+        expect(component['cogIndicator']().nativeElement.getAttribute('transform')).toMatch(/rotate\(5 /);
+    });
+
+    it('measures the heading only once it is shown, for the place of the degree sign', () => {
+        const place = vi.spyOn(component['headingLayout'], 'place');
+        setRequiredInputs({ headingEnabled: false, compassHeading: 0 });
+        fixture.detectChanges();
+        expect(place).not.toHaveBeenCalled();
+
+        setRequiredInputs({ headingEnabled: true, compassHeading: 359.7 });
+        fixture.detectChanges();
+        expect(place).toHaveBeenCalledTimes(1);
     });
 
     it('hides the markers set to a compass direction without heading data, and keeps the wind', () => {
