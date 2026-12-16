@@ -74,12 +74,15 @@ export class SvgRacesteerComponent implements OnDestroy {
   private resizeObserver: ResizeObserver | null = null;
 
   protected readonly compassHeading = input.required<number>();
+  /** Heading has data; when false, the heading readout shows '--', and what is placed from the heading is hidden. */
+  protected readonly headingEnabled = input<boolean>(true);
   protected readonly tackTrue = input.required<number>();
   protected readonly polarSpeedRatio = input.required<number>();
   /** Top-right boat speed readout; null shows '--'. */
   protected readonly boatSpeed = input<number | null>(null);
   protected readonly boatSpeedUnit = input<string>('');
-  protected readonly trueWindAngle = input.required<number>();
+  /** True wind, as an angle to the bow; null without data. */
+  protected readonly trueWindAngle = input.required<number | null>();
   protected readonly trueWindSpeed = input<number | null>(null);
   /** Short unit symbols, e.g. 'kn'. */
   protected readonly trueWindSpeedUnit = input<string>('');
@@ -95,13 +98,14 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly waypointVmgShown = computed(() => this.waypointEnabled() && this.waypointVmgEnabled());
   protected readonly laylineEnabled = input<boolean>(true);
   protected readonly windSectorEnabled = input<boolean>(true);
-  protected readonly targetAngle = input.required<number>();
+  protected readonly targetAngle = input.required<number | null>();
   protected readonly optimalWindAngle = input.required<number>();
   protected readonly targetVMG = input.required<number>();
   protected readonly VMG = input.required<number>();
   protected readonly driftEnabled = input.required<boolean>();
-  protected readonly driftSet = input<number | undefined>();
-  protected readonly driftFlow = input<number | undefined>();
+  /** Compass direction the current sets to, and its speed; null without data. */
+  protected readonly driftSet = input<number | null>(null);
+  protected readonly driftFlow = input<number | null>(null);
   protected readonly waypointEnabled = input.required<boolean>();
   /** True waypoint bearing (readout; the marker is drawn relative to the heading); null without a waypoint. */
   protected readonly waypointBearing = input<number | null>(null);
@@ -111,12 +115,20 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly trueWindMaxHistoric = input<number | undefined>();
   protected readonly gradianColor = input.required<{ start: string; stop: string }>();
 
-  /** Angle each element is drawn at now; null until drawn, so the next value is drawn at once. */
+  /** Angle each element is drawn at now; null while it is not shown, so it is then drawn at once, not swept in. */
   private readonly shown: Record<TurningElement, number | null> = { dial: null, twa: null, wpt: null, tack: null, set: null };
   /** Latest true wind marker angle (relative to the heading): the laylines are drawn either side of it. */
   private twaAngle: number | null = null;
 
-  protected headingValue = signal<string>("--");
+  protected readonly headingValue = computed(() => {
+    const heading = this.compassHeading();
+    return this.headingEnabled() && Number.isFinite(heading) ? normalizeAngle(Math.round(heading)).toString() : '--';
+  });
+  /**
+   * Heading the dial is turned to. A marker set to a compass direction (waypoint, current) is drawn at its
+   * angle to this heading, so it follows it too.
+   */
+  private readonly dialHeading = computed(() => Number.isFinite(this.compassHeading()) ? Math.round(this.compassHeading()) : 0);
   /** Colour scale from the theme's start (ratio 0) to stop (ratio 1) colours. */
   private readonly colorScale = computed(() => {
     const { start, stop } = this.gradianColor();
@@ -150,7 +162,10 @@ export class SvgRacesteerComponent implements OnDestroy {
   });
   /** Boat speed readout colour: the polar ratio's, as the speed line's. */
   protected readonly polarColor = computed(() => this.ratioColor(this.polarSpeedRatio()));
-  protected readonly waypointActive = computed(() => this.waypointEnabled() && Number.isFinite(this.waypointBearing()));
+  protected readonly waypointActive = computed(() => this.headingEnabled() && this.waypointEnabled() && Number.isFinite(this.waypointBearing()));
+  protected readonly laylinesVisible = computed(() => this.laylineEnabled() && this.trueWindAngle() != null);
+  protected readonly driftVisible = computed(() => this.driftEnabled() && this.driftFlow() != null);
+  protected readonly driftArrowVisible = computed(() => this.driftVisible() && this.headingEnabled() && this.driftSet() != null);
 
   // Laylines, wind sectors and the speed line: written to the DOM by the tweens (widget-tween),
   // not bound in the template. Shown values are null when not drawn.
@@ -254,6 +269,16 @@ export class SvgRacesteerComponent implements OnDestroy {
     });
   }
 
+  /** Turns a marker to its angle while it is shown. Hidden or without an angle (NaN), it is stopped: the next angle is drawn at once. */
+  private placeMarker(key: TurningElement, marker: ElementRef<SVGElement>, isShown: boolean, angle: number): void {
+    if (isShown && Number.isFinite(angle)) {
+      this.turn(key, marker.nativeElement, Math.round(angle));
+      return;
+    }
+    stopTween(marker.nativeElement, TWEEN);
+    this.shown[key] = null;
+  }
+
   constructor() {
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(entries => {
@@ -264,24 +289,27 @@ export class SvgRacesteerComponent implements OnDestroy {
     }
 
     effect(() => {
-      const raw = this.compassHeading();
-      if (!Number.isFinite(raw)) return;
-      const heading = Math.round(raw);
-
+      const dialHeading = this.dialHeading();
+      const isTurning = this.headingEnabled();
       untracked(() => {
-        this.headingValue.set(heading.toString());
-        this.turn('dial', this.rotatingDial().nativeElement, -heading);
+        const dial = this.rotatingDial().nativeElement;
+        if (isTurning) {
+          this.turn('dial', dial, -dialHeading);
+          return;
+        }
+        // Without heading data, the dial has no labels. The next heading is drawn at once, as its markers are.
+        stopTween(dial, TWEEN);
+        rotate(dial, 0, CENTER_X, CENTER_Y);
+        this.shown.dial = null;
       });
     });
 
     effect(() => {
       // target angle path automatically switches between tack and Gybe angles calculations. No need to use dedicated beat and gybe angle paths
-      const raw = this.targetAngle();
-      if (!Number.isFinite(raw)) return;
-      const targetAngle = Math.round(raw);
+      const targetAngle = this.targetAngle() ?? NaN;
 
       untracked(() => {
-        this.turn('tack', this.tackIndicator().nativeElement, targetAngle);
+        this.placeMarker('tack', this.tackIndicator(), true, targetAngle);
         this.updateLaylines();
       });
     });
@@ -289,31 +317,19 @@ export class SvgRacesteerComponent implements OnDestroy {
     // Waypoint marker: in the fixed indicator layer, so drawn relative to the heading; it follows
     // heading changes as well as bearing changes.
     effect(() => {
-      const bearing = this.waypointBearing();
-      const active = this.waypointActive();
-      const heading = this.compassHeading();
+      const isShown = this.waypointActive();
+      const bearing = this.waypointBearing() ?? NaN;
+      const dialHeading = this.dialHeading();
 
-      untracked(() => {
-        const el = this.wptIndicator().nativeElement;
-        if (!active || bearing == null) {
-          // Hidden: shown again later, it is drawn at once at the new bearing.
-          stopTween(el, TWEEN);
-          this.shown.wpt = null;
-          return;
-        }
-        this.turn('wpt', el, Math.round(bearing - (Number.isFinite(heading) ? heading : 0)));
-      });
+      untracked(() => this.placeMarker('wpt', this.wptIndicator(), isShown, bearing - dialHeading));
     });
 
     effect(() => {
-      const raw = this.trueWindAngle();
-      const compassRaw = this.compassHeading();
-      if (!Number.isFinite(raw) || !Number.isFinite(compassRaw)) return;
-      const nextTwa = normalizeAngle(Math.round(raw) - Math.round(compassRaw));
+      const trueWindAngle = this.trueWindAngle() ?? NaN;
 
       untracked(() => {
-        this.twaAngle = nextTwa;
-        this.turn('twa', this.twaIndicator().nativeElement, nextTwa);
+        this.placeMarker('twa', this.twaIndicator(), true, trueWindAngle);
+        this.twaAngle = Number.isFinite(trueWindAngle) ? Math.round(trueWindAngle) : null;
         this.updateLaylines();
       });
     });
@@ -328,11 +344,11 @@ export class SvgRacesteerComponent implements OnDestroy {
     });
 
     effect(() => {
-      const raw = this.driftSet();
-      if (raw == null || !Number.isFinite(raw)) return;
-      const driftSet = Math.round(raw);
+      const isShown = this.driftArrowVisible();
+      const driftSet = this.driftSet() ?? NaN;
+      const dialHeading = this.dialHeading();
 
-      untracked(() => this.turn('set', this.setIndicator().nativeElement, driftSet));
+      untracked(() => this.placeMarker('set', this.setIndicator(), isShown, driftSet - dialHeading));
     });
 
     // Wind sectors follow the historic wind and the target angle; they sit on the compass card, so
@@ -359,11 +375,19 @@ export class SvgRacesteerComponent implements OnDestroy {
     });
   }
 
-  /** Laylines: either side of the true wind, half the target angle away. */
+  /** Laylines: either side of the true wind, half the target angle away. Without wind they are hidden, then drawn at once. */
   private updateLaylines(): void {
-    const raw = this.targetAngle();
-    if (this.twaAngle == null || !Number.isFinite(raw)) return;
-    const half = Math.round(raw) / 2;
+    const targetAngle = this.targetAngle();
+    if (this.twaAngle == null) {
+      stopTween(this.portLayline().nativeElement, TWEEN);
+      stopTween(this.stbdLayline().nativeElement, TWEEN);
+      this.laylineShown.port = null;
+      this.laylineShown.stbd = null;
+      this.laylineTarget = null;
+      return;
+    }
+    if (targetAngle == null || !Number.isFinite(targetAngle)) return;
+    const half = Math.round(targetAngle) / 2;
     const port = normalizeAngle(this.twaAngle - half);
     const stbd = normalizeAngle(this.twaAngle + half);
     if (this.laylineTarget?.port === port && this.laylineTarget.stbd === stbd) return;
