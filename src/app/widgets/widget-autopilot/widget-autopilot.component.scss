@@ -259,11 +259,3 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-
-// Captures taps in edit mode so the keys don't fire while arranging the dashboard.
-.widgetOverlay {
-  position: absolute;
-  inset: 0;
-  color: transparent;
-  z-index: 21;
-}

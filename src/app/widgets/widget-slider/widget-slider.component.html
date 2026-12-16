@@ -4,9 +4,8 @@
     <div
       #track
       class="track-area"
-      [class.locked]="!dashboard.isDashboardStatic()"
       role="slider"
-      [attr.tabindex]="dashboard.isDashboardStatic() ? 0 : -1"
+      tabindex="0"
       [attr.aria-label]="displayNameSafe()"
       aria-valuemin="0"
       aria-valuemax="100"
@@ -27,6 +26,3 @@
     </div>
   </div>
 </widget-layout>
-@if (!dashboard.isDashboardStatic()) {
-  <div class="widgetOverlay"></div>
-}

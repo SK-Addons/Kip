@@ -1,10 +1,9 @@
-import { AfterViewInit, Component, effect, ElementRef, inject, OnDestroy, signal, viewChild, input, untracked } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, inject, OnDestroy, viewChild, input } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { generateSwipeScript } from '../../core/utils/iframe-inputs-inject.utils';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { ITheme } from '../../core/services/app-service';
 
 @Component({
@@ -18,8 +17,6 @@ export class WidgetAnchorAlarmComponent implements AfterViewInit, OnDestroy {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  // Runtime directive (config merge done by container)
-  protected readonly runtime = inject(WidgetRuntimeDirective);
   protected readonly _dashboard = inject(DashboardService);
   private readonly _sanitizer = inject(DomSanitizer);
   private readonly settings = inject(SettingsService);
@@ -30,22 +27,10 @@ export class WidgetAnchorAlarmComponent implements AfterViewInit, OnDestroy {
 
   protected iframe = viewChild.required<ElementRef<HTMLIFrameElement>>('plainIframe');
   protected widgetUrl: SafeResourceUrl | null = null;
-  protected displayTransparentOverlay = signal<string>('block');
 
   constructor() {
     const pluginUrl = new URL('/signalk-anchoralarm-plugin/', window.location.origin);
     this.widgetUrl = this.toSafeResourceUrl(pluginUrl);
-
-    // Effect to derive overlay state from dashboard edit/static + config.allowInput
-    effect(() => {
-      const cfg = this.runtime.options();
-      const dashIsStatic = this._dashboard.isDashboardStatic();
-      if (!cfg) return;
-      untracked(() => {
-        if (!dashIsStatic) this.displayTransparentOverlay.set('block');
-        else this.displayTransparentOverlay.set('none');
-      });
-    });
 
     // Register message listener once
     window.addEventListener('message', this.handleIframeGesture);

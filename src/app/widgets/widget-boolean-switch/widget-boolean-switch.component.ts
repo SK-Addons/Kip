@@ -2,7 +2,6 @@ import { Component, effect, inject, input, signal, untracked, computed } from '@
 import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
 import { ITheme } from '../../core/services/app-service';
 import { IWidgetSvcConfig, IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
-import { DashboardService } from '../../core/services/dashboard.service';
 import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { BooleanControlComponent } from '../boolean-control/boolean-control.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
@@ -40,7 +39,6 @@ export class WidgetBooleanSwitchComponent {
   private readonly streams = inject(WidgetStreamsDirective, { optional: true });
 
   // Services / directives
-  protected dashboard = inject(DashboardService);
   private readonly signalkRequestsService = inject(SignalkRequestsService);
 
   // Reactive state
@@ -90,8 +88,6 @@ export class WidgetBooleanSwitchComponent {
   }
 
   public toggle(ctrl: IDynamicControl): void {
-    // Edit mode: controls can still get keyboard focus; they must not operate devices.
-    if (!this.dashboard.isDashboardStatic()) return;
     const cfg = this.runtime?.options();
     if (!cfg?.putEnable) return;
     const paths = cfg.paths as IWidgetPath[] | undefined;

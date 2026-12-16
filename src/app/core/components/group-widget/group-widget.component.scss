@@ -16,14 +16,15 @@ widget-title {
   }
 }
 
-/* Behind the widgets: the empty areas of the group. */
-.widgetOverlay {
+/* Take the edit gestures of the group. Behind the widgets: its empty areas. */
+.group-surface {
   position: absolute;
   inset: 0;
 }
 
 /* The title is the group itself: its menu. */
-.titleOverlay {
-  bottom: auto;
+.title-surface {
+  position: absolute;
+  inset: 0 0 auto;
   height: var(--gs-cell-height);
 }

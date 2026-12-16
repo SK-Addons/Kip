@@ -1,7 +1,6 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { ITheme } from '../../core/services/app-service';
 import { IWidgetSvcConfig, IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
-import { DashboardService } from '../../core/services/dashboard.service';
 import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { ZoneStateRowComponent } from '../zone-state-row/zone-state-row.component';
@@ -37,7 +36,6 @@ export class WidgetZonesStatePanelComponent {
 
   protected readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
   private readonly notificationsService = inject(NotificationsService);
-  protected readonly dashboard = inject(DashboardService);
 
   // Reactive state
   protected notifications = toSignal<INotification[]>(this.notificationsService.observeNotifications());

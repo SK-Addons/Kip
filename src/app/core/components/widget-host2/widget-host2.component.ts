@@ -12,7 +12,7 @@ import { WidgetRuntimeDirective } from '../../directives/widget-runtime.directiv
 import { unitColorVar } from '../../utils/themeColors.utils';
 import { DialogService } from '../../services/dialog.service';
 import { DashboardService } from '../../services/dashboard.service';
-import { WidgetMenuService } from '../../services/widget-menu.service';
+import { WidgetEditService } from '../../services/widget-edit.service';
 import { WidgetService } from '../../services/widget.service';
 import { AppService, ITheme } from '../../services/app-service';
 import { DashboardHistorySeriesSyncService } from '../../services/dashboard-history-series-sync.service';
@@ -26,8 +26,6 @@ import { SettingsService } from '../../services/settings.service';
 // NOTE: Widgets should expose a static DEFAULT_CONFIG to avoid temporary instantiation.
 // If absent, Host2 will create & immediately destroy a temp instance to read instance.defaultConfig.
 interface WidgetViewComponentBase { defaultConfig?: IWidgetSvcConfig }
-
-type TOverlayGate = 'history' | 'options';
 
 @Component({
   selector: 'widget-host2',
@@ -62,8 +60,8 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   @ViewChild('childOutlet', { read: ViewContainerRef, static: true }) private outlet!: ViewContainerRef;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dialog = inject(DialogService);
-  protected readonly dashboard = inject(DashboardService);
-  private readonly widgetMenu = inject(WidgetMenuService);
+  private readonly dashboard = inject(DashboardService);
+  private readonly widgetEdit = inject(WidgetEditService);
   private readonly streams = inject(WidgetStreamsDirective, { optional: true });
   private readonly meta = inject(WidgetMetadataDirective, { optional: true });
   private readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
@@ -77,31 +75,12 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   protected theme = toSignal(this.app.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
   /** Colour of the unit symbols in the widget: the dim shade of the widget colour. */
   protected readonly unitColor = computed(() => unitColorVar(this.runtime?.options()?.color));
-  protected readonly dashboardStaticView = computed(() => this.dashboard.isDashboardStatic());
+  protected readonly editMode = computed(() => !this.dashboard.isDashboardStatic());
   private childRef: ComponentRef<WidgetViewComponentBase> | null = null;
   private compType: Type<WidgetViewComponentBase> | undefined;
   private _hasInitialized = false;
   private _destroyed = false;
-  private readonly openOverlays = new Set<TOverlayGate>();
-  // Debug helper gated by the same localStorage flag used by gestures directive
-  private isDebugEnabled(): boolean {
-    try { return typeof localStorage !== 'undefined' && localStorage.getItem('kip:gesturesDebug') === '1'; } catch { return false; }
-  }
-  private debug(...args: unknown[]) { if (this.isDebugEnabled()) console.debug('[Host2]', ...args); }
-
-  private acquireOverlay(kind: TOverlayGate): boolean {
-    if (this.openOverlays.has(kind)) {
-      this.debug(`${kind} already open; ignoring`, { widgetId: this.widgetProperties().uuid });
-      return false;
-    }
-
-    this.openOverlays.add(kind);
-    return true;
-  }
-
-  private releaseOverlay(kind: TOverlayGate): void {
-    this.openOverlays.delete(kind);
-  }
+  private historyOpen = false;
 
   constructor() {
     super();
@@ -164,7 +143,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     this._hasInitialized = true;
 
     if (shouldAutoOpenOptions) {
-      queueMicrotask(() => this.openWidgetOptions(new Event('kip:auto-open-options')));
+      queueMicrotask(() => this.openOptions());
     }
   }
 
@@ -172,7 +151,6 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     this._destroyed = true;
     this.childRef?.destroy();
     this.childRef = null;
-    this.openOverlays.clear();
   }
 
   /**
@@ -277,53 +255,21 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   }
 
   /**
-   * Open the widget options dialog (skips when dashboard is static).
-   * @param e Event used to stop propagation (click/context menu/etc.).
-   * @returns void
-   * @example
-   * this.openWidgetOptions(event);
+   * Opens the widget's options in edit mode, and applies them when the user saves.
+   * @param event The gesture, kept from also reaching the dashboard.
    */
-  public openWidgetOptions(e: Event | CustomEvent): void {
-    (e as Event).stopPropagation();
-    this.debug('openWidgetOptions invoked', { widgetId: this.widgetProperties().uuid, static: this.dashboard.isDashboardStatic() });
-    if (!this.dashboard.isDashboardStatic()) {
-      if (!this.acquireOverlay('options')) {
-        return;
-      }
-      try {
-        this.dialog.openWidgetOptions({
-          title: 'Widget Options',
-          config: this.widgetProperties().config,
-          confirmBtnText: 'Save',
-          cancelBtnText: 'Cancel'
-        }).afterClosed().subscribe(result => {
-          this.releaseOverlay('options');
-          if (result) {
-            this.debug('options saved', { widgetId: this.widgetProperties().uuid });
-            this.applyRuntimeConfig(result);
-          }
-        });
-      } catch (error) {
-        this.releaseOverlay('options');
-        console.error('[Host2] failed to open widget options', {
-          widgetId: this.widgetProperties().uuid,
-          error
-        });
-      }
-    }
+  public openOptions(event?: Event): void {
+    event?.stopPropagation();
+    this.widgetEdit.openOptions(this.widgetProperties().config, saved => this.applyRuntimeConfig(saved));
   }
 
   /**
-   * Open the bottom sheet for widget management (delete / duplicate actions).
-   * @param e Event used to stop propagation.
-   * @returns void
-   * @example
-   * this.openBottomSheet(event);
+   * Opens the widget's menu in edit mode.
+   * @param event The gesture, kept from also reaching the dashboard.
    */
-  public openBottomSheet(e: Event | CustomEvent): void {
-    (e as Event).stopPropagation();
-    this.debug('openBottomSheet invoked', { widgetId: this.widgetProperties().uuid, static: this.dashboard.isDashboardStatic() });
-    this.widgetMenu.open(this.host.nativeElement, this.widgetProperties().uuid);
+  public openMenu(event: Event): void {
+    event.stopPropagation();
+    this.widgetEdit.openMenu(this.host.nativeElement, this.widgetProperties().uuid);
   }
 
   /**
@@ -364,18 +310,15 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       return;
     }
 
-    if (!this.dashboard.isDashboardStatic()) {
+    if (this.editMode() || this.historyOpen) {
       return;
     }
-
-    if (!this.acquireOverlay('history')) {
-      return;
-    }
+    this.historyOpen = true;
 
     try {
       const seriesDefinitions = await this.resolveEffectiveSeriesDefinitions();
       if (!this.isHistoryDialogEligible(this.widgetProperties(), seriesDefinitions)) {
-        this.releaseOverlay('history');
+        this.historyOpen = false;
         return;
       }
 
@@ -390,10 +333,12 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
         seriesDefinitions
       });
       dialogRef.afterClosed().subscribe(() => {
-        this.releaseOverlay('history');
+        this.historyOpen = false;
       });
+      // Edit mode may have started while the series and the dialog were loading.
+      if (this.editMode()) dialogRef.close();
     } catch (error) {
-      this.releaseOverlay('history');
+      this.historyOpen = false;
       console.error('[Host2] failed to open history dialog', {
         widgetId: this.widgetProperties().uuid,
         error

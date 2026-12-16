@@ -2,6 +2,7 @@ import type { Mock } from "vitest";
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, input, signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { WidgetHost2Component } from './widget-host2.component';
@@ -173,6 +174,36 @@ describe('WidgetHost2Component', () => {
         fixture.componentRef.setInput('widgetProperties', testWidget);
     });
 
+    it('makes the widget inert in edit mode only, and never the card that takes the edit gestures', async () => {
+        widgetServiceMock.getComponentType.mockResolvedValue(TestHost2ChildComponent);
+        fixture.detectChanges();
+        const card: HTMLElement = fixture.nativeElement.querySelector('.widget-card');
+        await vi.waitFor(() => expect(card.querySelector('test-host2-child')).not.toBeNull());
+        const content = card.querySelector('test-host2-child')?.parentElement as HTMLElement;
+        expect(content.inert).toBe(false);
+
+        dashboard.isDashboardStatic.set(false);
+        fixture.detectChanges();
+        expect(content.inert).toBe(true);
+        expect(card.inert).not.toBe(true);
+
+        dashboard.isDashboardStatic.set(true);
+        fixture.detectChanges();
+        expect(content.inert).toBe(false);
+    });
+
+    it('opens the options and the widget menu from gestures on the card in edit mode', () => {
+        dashboard.isDashboardStatic.set(false);
+        fixture.detectChanges();
+        const card = fixture.debugElement.query(By.css('.widget-card'));
+
+        card.triggerEventHandler('doubletap', new CustomEvent('doubletap'));
+        card.triggerEventHandler('press', new CustomEvent('press'));
+
+        expect(dialogServiceMock.openWidgetOptions).toHaveBeenCalledTimes(1);
+        expect(bottomSheetMock.open).toHaveBeenCalledTimes(1);
+    });
+
     it('opens history dialog from context menu when dashboard is locked', async () => {
         dashboard.isDashboardStatic.set(true);
         const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
@@ -199,10 +230,22 @@ describe('WidgetHost2Component', () => {
         expect(dialogServiceMock.openWidgetHistoryDialog).not.toHaveBeenCalled();
     });
 
+    it('closes the history dialog when edit mode started while it was loading', async () => {
+        const close = vi.fn();
+        dialogServiceMock.openWidgetHistoryDialog.mockImplementation(async () => {
+            dashboard.isDashboardStatic.set(false);
+            return { afterClosed: () => of(null), close };
+        });
+
+        component.openWidgetHistoryDialog(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+        await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+    });
+
     it('ignores options dialog open request when dashboard is locked', () => {
         dashboard.isDashboardStatic.set(true);
 
-        component.openWidgetOptions(new Event('dblclick'));
+        component.openOptions(new Event('dblclick'));
 
         expect(dialogServiceMock.openWidgetOptions).not.toHaveBeenCalled();
     });
@@ -356,7 +399,7 @@ describe('WidgetHost2Component', () => {
         const uiEvents = TestBed.inject(uiEventService);
         uiEvents.isDragging.set(true);
 
-        component.openBottomSheet(new Event('press'));
+        component.openMenu(new Event('press'));
 
         expect(bottomSheetMock.open).not.toHaveBeenCalled();
     });
@@ -422,7 +465,7 @@ describe('WidgetHost2Component', () => {
 
     it('sets the unit symbol colour from the widget colour, and follows a change', () => {
         const runtime = fixture.debugElement.injector.get(WidgetRuntimeDirective);
-        const unitColor = () => (fixture.nativeElement.querySelector('.widget-container') as HTMLElement).style.getPropertyValue('--kip-unit-color');
+        const unitColor = () => (fixture.nativeElement.querySelector('.widget-card') as HTMLElement).style.getPropertyValue('--kip-unit-color');
 
         runtime.setRuntimeConfig({ color: 'blue' });
         fixture.detectChanges();

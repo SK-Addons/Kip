@@ -131,13 +131,6 @@ export class DashboardService {
   }
 
   /**
-   * Toggles the static/fixed state of the dashboard layout.
-   */
-  public toggleStaticDashboard(): void {
-    this.isDashboardStatic.set(!this.isDashboardStatic());
-  }
-
-  /**
    * Adds a new dashboard.
    *
    * Behavior:

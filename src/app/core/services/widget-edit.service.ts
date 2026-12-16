@@ -1,29 +1,37 @@
 import { inject, Service } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { cloneDeep } from 'lodash-es';
 import { WidgetHostBottomSheetComponent, WidgetMenuData } from '../components/widget-host-bottom-sheet/widget-host-bottom-sheet.component';
+import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { cancelPendingWidgetMove } from '../utils/gridstack.util';
 import { DashboardService } from './dashboard.service';
+import { DialogService } from './dialog.service';
 import { uiEventService } from './uiEvent.service';
 
-/** The edit menu of widgets and groups: Duplicate, Copy, Cut and Delete. For an empty area of a group, also Add and Paste. */
+/**
+ * What edit mode does with a widget or a group: opens its menu or its options. Only one is open at a time, and
+ * none on a locked dashboard.
+ */
 @Service()
-export class WidgetMenuService {
+export class WidgetEditService {
   private readonly _bottomSheet = inject(MatBottomSheet);
+  private readonly _dialog = inject(DialogService);
   private readonly _dashboard = inject(DashboardService);
   private readonly _uiEvent = inject(uiEventService);
   private _isOpen = false;
 
   /**
-   * Opens the menu in edit mode, and runs the chosen action on the widget. Ends the move that the press had
-   * started. Does nothing while a menu is already open or a widget is being moved.
+   * Opens the menu (Duplicate, Copy, Cut and Delete; for an empty area of a group, also Add and Paste) and runs
+   * the chosen action on the widget. Ends the move that the press had started. Does nothing while a widget is
+   * being moved.
    *
    * @param element The widget's element, or any element inside it.
    * @param uuid The widget's UUID.
    * @param emptyArea For a press on an empty area of a group: where, in pixels from the top left corner of the window.
    * @example
-   * this.widgetMenu.open(this.host.nativeElement, this.widgetProperties().uuid);
+   * this.widgetEdit.openMenu(this.host.nativeElement, this.widgetProperties().uuid);
    */
-  public open(element: Element, uuid: string, emptyArea?: { x: number; y: number }): void {
+  public openMenu(element: Element, uuid: string, emptyArea?: { x: number; y: number }): void {
     if (this._dashboard.isDashboardStatic() || this._uiEvent.isDragging() || this._isOpen) return;
 
     cancelPendingWidgetMove(element);
@@ -41,6 +49,25 @@ export class WidgetMenuService {
       } else {
         this.run(action, uuid);
       }
+    });
+  }
+
+  /**
+   * Opens the options dialog on a copy of the config: a canceled dialog changes nothing.
+   *
+   * @param config The widget's current config.
+   * @param save Gets the new config, only when the user saves.
+   * @example
+   * this.widgetEdit.openOptions(this.runtime.options(), saved => this.applyRuntimeConfig(saved));
+   */
+  public openOptions(config: IWidgetSvcConfig | undefined, save: (config: IWidgetSvcConfig) => void): void {
+    if (!config || this._dashboard.isDashboardStatic() || this._isOpen) return;
+
+    const dialog = this._dialog.openWidgetOptions(cloneDeep(config));
+    this._isOpen = true;
+    dialog.afterClosed().subscribe((saved?: IWidgetSvcConfig) => {
+      this._isOpen = false;
+      if (saved) save(saved);
     });
   }
 

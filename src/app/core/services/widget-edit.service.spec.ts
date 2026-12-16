@@ -5,17 +5,21 @@ import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardService } from './dashboard.service';
 import { uiEventService } from './uiEvent.service';
-import { WidgetMenuService } from './widget-menu.service';
+import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import { DialogService } from './dialog.service';
+import { WidgetEditService } from './widget-edit.service';
 
-describe('WidgetMenuService', () => {
+describe('WidgetEditService', () => {
   const actions = { deleteWidget: vi.fn(), duplicateWidget: vi.fn(), copyWidget: vi.fn(), cutWidget: vi.fn(), fillGroup: vi.fn() };
   const isDashboardStatic = signal(false);
   const isDragging = signal(false);
   const widgetClipboard = signal<object | null>(null);
   const openSheet = vi.fn();
+  const openDialog = vi.fn<(config: IWidgetSvcConfig) => unknown>();
   let dismissed: Subject<string | undefined>;
-  let service: WidgetMenuService;
-  const open = () => service.open(document.createElement('div'), 'widget-1');
+  let closed: Subject<IWidgetSvcConfig | undefined>;
+  let service: WidgetEditService;
+  const open = () => service.openMenu(document.createElement('div'), 'widget-1');
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -23,15 +27,18 @@ describe('WidgetMenuService', () => {
     isDragging.set(false);
     widgetClipboard.set(null);
     dismissed = new Subject();
+    closed = new Subject();
+    openDialog.mockReturnValue({ afterClosed: () => closed });
     openSheet.mockReturnValue({ afterDismissed: () => dismissed });
     TestBed.configureTestingModule({
       providers: [
         { provide: DashboardService, useValue: { ...actions, isDashboardStatic, widgetClipboard } },
         { provide: uiEventService, useValue: { isDragging } },
+        { provide: DialogService, useValue: { openWidgetOptions: openDialog } },
         { provide: MatBottomSheet, useValue: { open: openSheet } }
       ]
     });
-    service = TestBed.inject(WidgetMenuService);
+    service = TestBed.inject(WidgetEditService);
   });
 
   it.each([
@@ -48,7 +55,7 @@ describe('WidgetMenuService', () => {
   });
 
   it.each(['add', 'paste'] as const)('runs the %s action where an empty area of a group was pressed', action => {
-    service.open(document.createElement('div'), 'group-1', { x: 120, y: 80 });
+    service.openMenu(document.createElement('div'), 'group-1', { x: 120, y: 80 });
 
     dismissed.next(action);
 
@@ -56,7 +63,7 @@ describe('WidgetMenuService', () => {
   });
 
   it('also deletes a group from its empty area', () => {
-    service.open(document.createElement('div'), 'group-1', { x: 120, y: 80 });
+    service.openMenu(document.createElement('div'), 'group-1', { x: 120, y: 80 });
 
     dismissed.next('delete');
 
@@ -66,7 +73,7 @@ describe('WidgetMenuService', () => {
   it('offers Paste in an empty area only when a widget is copied', () => {
     const openedData = () => openSheet.mock.lastCall?.[1].data.emptyArea;
     const openEmptyArea = () => {
-      service.open(document.createElement('div'), 'group-1', { x: 120, y: 80 });
+      service.openMenu(document.createElement('div'), 'group-1', { x: 120, y: 80 });
       dismissed.next(undefined);
     };
 
@@ -115,8 +122,74 @@ describe('WidgetMenuService', () => {
     const prepareDragDrop = vi.fn();
     Object.assign(item, { gridstackNode: { grid: { prepareDragDrop } } });
 
-    service.open(item.appendChild(document.createElement('div')), 'widget-1');
+    service.openMenu(item.appendChild(document.createElement('div')), 'widget-1');
 
     expect(prepareDragDrop).toHaveBeenCalledExactlyOnceWith(item, true);
+  });
+
+  describe('options', () => {
+    const config: IWidgetSvcConfig = { displayName: 'Depth', paths: {} };
+    const save = vi.fn();
+
+    it('gives the saved config to the widget', () => {
+      service.openOptions(config, save);
+      expect(openDialog).toHaveBeenCalledExactlyOnceWith(config);
+
+      closed.next({ displayName: 'Keel' });
+
+      expect(save).toHaveBeenCalledExactlyOnceWith({ displayName: 'Keel' });
+    });
+
+    it('leaves the widget as it was when the dialog is canceled, whatever was changed in it', () => {
+      const original = structuredClone(config);
+      service.openOptions(config, save);
+      const edited = openDialog.mock.lastCall![0];
+      edited.displayName = 'Keel';
+      (edited.paths as Record<string, unknown>)['added'] = {};
+
+      closed.next(undefined);
+
+      expect(save).not.toHaveBeenCalled();
+      expect(config).toEqual(original);
+    });
+
+    it('do not open on a locked dashboard', () => {
+      isDashboardStatic.set(true);
+
+      service.openOptions(config, save);
+
+      expect(openDialog).not.toHaveBeenCalled();
+    });
+
+    it('open once, until they close', () => {
+      service.openOptions(config, save);
+      service.openOptions(config, save);
+      expect(openDialog).toHaveBeenCalledTimes(1);
+
+      closed.next(undefined);
+      service.openOptions(config, save);
+      expect(openDialog).toHaveBeenCalledTimes(2);
+    });
+
+    it('are never open together with the menu', () => {
+      service.openOptions(config, save);
+      open();
+      expect(openSheet).not.toHaveBeenCalled();
+
+      closed.next(undefined);
+      open();
+      service.openOptions(config, save);
+      expect(openSheet).toHaveBeenCalledTimes(1);
+      expect(openDialog).toHaveBeenCalledTimes(1);
+    });
+
+    it('can open for the widget that the menu of a group has just added', () => {
+      actions.fillGroup.mockImplementationOnce(() => service.openOptions(config, save));
+      service.openMenu(document.createElement('div'), 'group-1', { x: 120, y: 80 });
+
+      dismissed.next('add');
+
+      expect(openDialog).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -2,19 +2,16 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { GridStackNode } from 'gridstack';
-import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardService } from '../../services/dashboard.service';
-import { DialogService } from '../../services/dialog.service';
 import { ToastService } from '../../services/toast.service';
-import { WidgetMenuService } from '../../services/widget-menu.service';
+import { WidgetEditService } from '../../services/widget-edit.service';
 import { GroupWidgetComponent } from './group-widget.component';
 
 describe('GroupWidgetComponent', () => {
   let component: GroupWidgetComponent;
   let fixture: ComponentFixture<GroupWidgetComponent>;
-  const widgetMenu = { open: vi.fn() };
-  const dialog = { openWidgetOptions: vi.fn() };
+  const widgetEdit = { openMenu: vi.fn(), openOptions: vi.fn<WidgetEditService['openOptions']>() };
   const toast = { show: vi.fn() };
   const dashboard = {
     isDashboardStatic: signal(false)
@@ -43,9 +40,8 @@ describe('GroupWidgetComponent', () => {
       imports: [GroupWidgetComponent],
       providers: [
         { provide: DashboardService, useValue: dashboard },
-        { provide: DialogService, useValue: dialog },
         { provide: ToastService, useValue: toast },
-        { provide: WidgetMenuService, useValue: widgetMenu }
+        { provide: WidgetEditService, useValue: widgetEdit }
       ]
     })
     .compileComponents();
@@ -80,20 +76,20 @@ describe('GroupWidgetComponent', () => {
   });
 
   it('opens its menu on itself', () => {
-    component.openBottomSheet(new Event('press'));
+    component.openMenu(new Event('press'));
 
-    expect(widgetMenu.open).toHaveBeenCalledExactlyOnceWith(fixture.nativeElement, 'group-widget-test');
+    expect(widgetEdit.openMenu).toHaveBeenCalledExactlyOnceWith(fixture.nativeElement, 'group-widget-test');
   });
 
   it('tells its menu where an empty area is pressed, but not for the title', () => {
-    const [emptyArea, title] = fixture.debugElement.queryAll(By.css('.widgetOverlay'));
+    const [emptyArea, title] = fixture.debugElement.queryAll(By.css('.group-surface, .title-surface'));
     const press = () => new CustomEvent('press', { detail: { x: 120, y: 80 } });
 
     emptyArea.triggerEventHandler('press', press());
-    expect(widgetMenu.open).toHaveBeenLastCalledWith(fixture.nativeElement, 'group-widget-test', { x: 120, y: 80 });
+    expect(widgetEdit.openMenu).toHaveBeenLastCalledWith(fixture.nativeElement, 'group-widget-test', { x: 120, y: 80 });
 
     title.triggerEventHandler('press', press());
-    expect(widgetMenu.open).toHaveBeenLastCalledWith(fixture.nativeElement, 'group-widget-test');
+    expect(widgetEdit.openMenu).toHaveBeenLastCalledWith(fixture.nativeElement, 'group-widget-test');
   });
 
   it('keeps a touch on one of its widgets from reaching the group', () => {
@@ -122,19 +118,19 @@ describe('GroupWidgetComponent', () => {
   });
 
   it('gives its edited options to a copy', () => {
-    dialog.openWidgetOptions.mockReturnValue({ afterClosed: () => of({ displayName: 'Engines', color: 'green' }) });
+    widgetEdit.openOptions.mockImplementation((_config, save) => save({ displayName: 'Engines', color: 'green' }));
 
-    component.openWidgetOptions(new Event('doubletap'));
+    component.openOptions();
 
     const { widgetProperties } = component as unknown as { widgetProperties: () => { config: unknown } };
     expect(widgetProperties().config).toMatchObject({ displayName: 'Engines', color: 'green' });
   });
 
   it('restores the saved title and colour when the edit is canceled', () => {
-    dialog.openWidgetOptions.mockReturnValue({ afterClosed: () => of({ displayName: 'Engines', color: 'green' }) });
+    widgetEdit.openOptions.mockImplementation((_config, save) => save({ displayName: 'Engines', color: 'green' }));
     const { runtime } = component as unknown as { runtime: { options: () => { displayName: string } } };
     const titleColor = () => fixture.nativeElement.querySelector('widget-title').style.color;
-    component.openWidgetOptions(new Event('doubletap'));
+    component.openOptions();
     fixture.detectChanges();
     expect(runtime.options().displayName).toBe('Engines');
     expect(titleColor()).toBe('var(--kip-green-color)');
@@ -151,8 +147,8 @@ describe('GroupWidgetComponent', () => {
 
   describe('its grid', () => {
     const saveOptions = (options: { showLabel: boolean; displayName?: string }) => {
-      dialog.openWidgetOptions.mockReturnValue({ afterClosed: () => of({ displayName: 'Batteries', color: 'blue', ...options }) });
-      component.openWidgetOptions(new Event('doubletap'));
+      widgetEdit.openOptions.mockImplementation((_config, save) => save({ displayName: 'Batteries', color: 'blue', ...options }));
+      component.openOptions();
       fixture.detectChanges();
     };
 
@@ -175,7 +171,7 @@ describe('GroupWidgetComponent', () => {
 
       saveOptions({ showLabel: true });
 
-      expect(dialog.openWidgetOptions).toHaveBeenCalledTimes(2);
+      expect(widgetEdit.openOptions).toHaveBeenCalledTimes(2);
       expect(subGrid.opts.maxRow).toBe(10);
       expect(fixture.nativeElement.classList).not.toContain('has-title');
       expect(toast.show).toHaveBeenCalledTimes(1);
