@@ -37,6 +37,8 @@ interface CancelHandlerEntry {
  * press, doubletap.
  *
  * Notes for users:
+ *  - A control that is dragged (slider) puts the `data-no-swipe` attribute on its element: a drag that starts in it
+ *    is never a swipe.
  *  - Touch-action: the directive sets `touch-action: none` on the host to ensure pointer streams (helps iOS/Safari).
  *    If the host needs native scroll/zoom, mount the directive on a smaller overlay element instead of the scroller.
  *  - Context menu: the directive prevents the native contextmenu on the host to avoid pointer sequence aborts.
@@ -445,8 +447,9 @@ export class GestureDirective {
     });
     if (this.pointerId !== null) return; // single pointer only per instance
     // If no gestures are allowed in current mode/flags, ignore
-    const allowH = this.modeAllowsHorizontal();
-    const allowV = this.modeAllowsVertical();
+    const noSwipe = ev.target instanceof Element && !!ev.target.closest('[data-no-swipe]');
+    const allowH = !noSwipe && this.modeAllowsHorizontal();
+    const allowV = !noSwipe && this.modeAllowsVertical();
     let allowPress = this.modeAllowsPress();
     let allowDT = this.modeAllowsDoubleTap();
     // Prefer child widgets for press/doubletap when the target is inside a widget container and

@@ -1,5 +1,5 @@
 <widget-layout [titleText]="displayNameSafe()" [color]="colorRole()">
-  <div class="slider" [style.--pos]="fraction() * 100 + '%'" [style.--ctrl-color]="colors().color"
+  <div class="slider" data-no-swipe [style.--pos]="fraction() * 100 + '%'" [style.--ctrl-color]="colors().color"
     [style.--chars]="knobChars()">
     <div
       #track
