@@ -3,7 +3,6 @@ import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, in
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/services/dataset-stream.service';
 import { Subscription } from 'rxjs';
-import { CanvasService } from '../../core/services/canvas.service';
 import { UnitsService } from '../../core/services/units.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { ITheme } from '../../core/services/app-service';
@@ -47,7 +46,6 @@ export class WidgetDataChartComponent implements OnDestroy {
 
   private readonly dsService = inject(DatasetStreamService);
   private readonly ngZone = inject(NgZone);
-  private readonly canvasService = inject(CanvasService);
   private readonly unitsService = inject(UnitsService);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
   readonly widgetDataChart = viewChild('widgetDataChart', { read: ElementRef });
@@ -886,7 +884,5 @@ export class WidgetDataChartComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.dsServiceSub?.unsubscribe();
     this.chart?.destroy();
-    const canvas = this.widgetDataChart?.()?.nativeElement as HTMLCanvasElement | undefined;
-    this.canvasService.releaseCanvas(canvas, { clear: true, removeFromDom: true });
   }
 }

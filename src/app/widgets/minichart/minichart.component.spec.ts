@@ -4,7 +4,6 @@ import { of } from 'rxjs';
 
 import { MinichartComponent } from './minichart.component';
 import { DatasetStreamService } from '../../core/services/dataset-stream.service';
-import { CanvasService } from '../../core/services/canvas.service';
 import { UnitsService } from '../../core/services/units.service';
 
 describe('MinichartComponent', () => {
@@ -20,11 +19,6 @@ describe('MinichartComponent', () => {
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const mockCanvasService: any = {
-      releaseCanvas: () => {},
-    };
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const mockUnitsService: any = {
       convertToUnit: (_unit: string, value: number) => value,
     };
@@ -33,7 +27,6 @@ describe('MinichartComponent', () => {
       imports: [MinichartComponent],
       providers: [
         { provide: DatasetStreamService, useValue: mockDatasetStream },
-        { provide: CanvasService, useValue: mockCanvasService },
         { provide: UnitsService, useValue: mockUnitsService },
       ]
     }).compileComponents();

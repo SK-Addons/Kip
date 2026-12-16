@@ -21,7 +21,6 @@ import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import Chart from 'chart.js/auto';
 import 'chartjs-adapter-date-fns';
-import { CanvasService } from '../../../services/canvas.service';
 import { InternetReachabilityService } from '../../../services/internet-reachability.service';
 
 
@@ -61,7 +60,6 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
   protected readonly auth = inject(AuthenticationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
-  private readonly canvasService = inject(CanvasService);
 
 
   protected readonly activityGraph = viewChild<ElementRef<HTMLCanvasElement>>('activityGraph');
@@ -316,7 +314,5 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
 
   ngOnDestroy() {
     this._chart?.destroy();
-    const canvas = this.activityGraph?.()?.nativeElement as HTMLCanvasElement | undefined;
-    this.canvasService.releaseCanvas(canvas, { clear: true, removeFromDom: true });
   }
 }

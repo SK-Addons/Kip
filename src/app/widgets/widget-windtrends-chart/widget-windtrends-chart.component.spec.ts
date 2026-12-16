@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { WidgetWindTrendsChartComponent } from './widget-windtrends-chart.component';
 import { DatasetStreamService } from '../../core/services/dataset-stream.service';
 import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
-import { CanvasService } from '../../core/services/canvas.service';
 import { UnitsService } from '../../core/services/units.service';
 
 describe('WidgetWindTrendsChartComponent', () => {
@@ -24,12 +23,6 @@ describe('WidgetWindTrendsChartComponent', () => {
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const mockCanvasService: any = {
-      getTheme: () => ({}),
-      releaseCanvas: () => {},
-    };
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const mockUnitsService: any = {
       convertToUnit: (_unit: string, value: number) => value,
     };
@@ -39,7 +32,6 @@ describe('WidgetWindTrendsChartComponent', () => {
       providers: [
         { provide: DatasetStreamService, useValue: mockDatasetStream },
         { provide: WidgetDatasetOrchestratorService, useValue: mockDatasetLifecycle },
-        { provide: CanvasService, useValue: mockCanvasService },
         { provide: UnitsService, useValue: mockUnitsService },
       ]
     }).compileComponents();

@@ -2,7 +2,6 @@ import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, in
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/services/dataset-stream.service';
 import { Observable, Subscription } from 'rxjs';
-import { CanvasService } from '../../core/services/canvas.service';
 import { UnitsService } from '../../core/services/units.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { ITheme } from '../../core/services/app-service';
@@ -44,7 +43,6 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   private readonly ngZone = inject(NgZone);
   private readonly _dataset = inject(DatasetStreamService);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
-  private readonly canvasService = inject(CanvasService);
   private readonly unitsService = inject(UnitsService);
   readonly widgetDataChart = viewChild('widgetDataChart', { read: ElementRef });
   public lineChartData: ChartData<'line', { x: number, y: number }[]> = {
@@ -1010,7 +1008,5 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     }
     // we need to destroy when moving Pages to remove Chart Objects
     this.chart?.destroy();
-    const canvas = this.widgetDataChart?.()?.nativeElement as HTMLCanvasElement | undefined;
-    this.canvasService.releaseCanvas(canvas, { clear: true, removeFromDom: true });
   }
 }

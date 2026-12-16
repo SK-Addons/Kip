@@ -2,7 +2,6 @@ import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, in
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/services/dataset-stream.service';
 import { IDatasetServiceDatasetConfig } from '../../core/services/dataset-stream.service';
 import { Subscription } from 'rxjs';
-import { CanvasService } from '../../core/services/canvas.service';
 import { ITheme } from '../../core/services/app-service';
 import { UnitsService } from '../../core/services/units.service';
 
@@ -45,7 +44,6 @@ export class MinichartComponent implements OnDestroy {
   protected unitsService = inject(UnitsService);
   private readonly dsService = inject(DatasetStreamService);
   private readonly ngZone = inject(NgZone);
-  private readonly canvasService = inject(CanvasService);
   readonly widgetDataChart = viewChild('widgetDataChart', { read: ElementRef });
   public lineChartData: ChartData<'line', { x: number, y: number }[]> = {
     datasets: []
@@ -646,8 +644,6 @@ export class MinichartComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.isDestroyed = true;
     this.destroyChart();
-    const canvas = this.widgetDataChart?.()?.nativeElement as HTMLCanvasElement | undefined;
-    this.canvasService.releaseCanvas(canvas, { clear: true, removeFromDom: true });
   }
 }
 
