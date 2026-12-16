@@ -12,6 +12,7 @@
           "builder": "@angular/build:application",
           "options": {
             "baseHref": "/@mxtommy/kip/",
+            "externalDependencies": ["marked-katex-extension"],
             "aot": true,
             "outputPath": {
               "base": "public",
@@ -73,7 +74,6 @@
               "optimization": false,
               "sourceMap": true,
               "polyfills": [
-                "zone.js",
                 "src/polyfills.ts"
               ]
             }
