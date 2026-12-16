@@ -27,10 +27,10 @@ low-power marine hardware, runs each scenario K times, and writes
 
 | Scenario | Reproduces |
 |---|---|
-| `resize-storm` | Rank 1 — shared ResizeObserver reallocates every canvas in one task (the fullscreen enter/exit storm). |
+| `resize-storm` | Rank 1 — every widget lays out and fits its text again on each resize (the fullscreen enter/exit storm). |
 | `delta-storm-30x10` / `reconnect-backlog` | Rank 2 — delta ingestion / reconnect snapshot fan-out. |
 | `ais-radar-150` | Ranks 4/5 — AIS radar full re-render loops. |
-| `gauges-16` | Rank 7 — ng-canvas-gauge animation duty cycle. |
+| `gauges-24` | Rank 7 — SVG radial gauge animation duty cycle. |
 | `ais-growth-churn` | Ranks 8/9 — unbounded AIS/track growth (heap slope). |
 
 ## Using the Performance Measurement Harness
