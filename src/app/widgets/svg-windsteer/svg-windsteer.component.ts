@@ -59,11 +59,11 @@ export class SvgWindsteerComponent implements OnDestroy {
   protected readonly awsEnabled = input.required<boolean>();
   protected readonly appWindSpeed = input.required<number>();
   protected readonly appWindSpeedUnit = input.required<string>();
-  /** Bottom-left depth readout; shown when enabled (path set and data arriving). */
+  /** Bottom-right depth readout; shown when enabled (path set and data arriving). */
   protected readonly depth = input<number>(0);
   protected readonly depthUnit = input<string>('');
   protected readonly depthEnabled = input<boolean>(false);
-  /** Bottom-right boat speed readout (STW or SOG). */
+  /** Bottom-left boat speed readout (STW or SOG). */
   protected readonly speed = input<number>(0);
   protected readonly speedUnit = input<string>('');
   protected readonly speedLabel = input<string>('STW');
@@ -104,7 +104,7 @@ export class SvgWindsteerComponent implements OnDestroy {
     return {
       aws: fit('AWS', this.awsMask(), this.appWindSpeedUnit()),
       tws: fit('TWS', this.twsMask(), this.trueWindSpeedUnit()),
-      depth: fit('Depth', this.depthMask(), this.depthUnit()),
+      depth: fit('DPT', this.depthMask(), this.depthUnit()),
       speed: fit(this.speedLabel(), this.speedMask(), this.speedUnit()),
     };
   });

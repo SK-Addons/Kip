@@ -674,7 +674,7 @@
 </svg>
 
 <!-- Corner readouts: pinned to the tile's corners (not the dial's), each as large as fits in its
-     corner without touching the dial or the other readouts. Top: wind speeds. Bottom: depth and boat speed. -->
+     corner without touching the dial or the other readouts. Top: wind speeds. Bottom: boat speed and depth. -->
 <div class="corners" [style.--corner-pad.px]="cornerPad()">
   @if (awsEnabled()) {
     <div class="corner top left aws" [style.font-size.px]="cornerSizes().aws">
@@ -688,16 +688,16 @@
       <span class="c-reading"><span class="c-value">{{ trueWindSpeed() | number:'1.1-1' }}</span><span class="kip-unit">{{ trueWindSpeedUnit() }}</span></span>
     </div>
   }
-  @if (depthEnabled()) {
-    <div class="corner bottom left depth" [style.font-size.px]="cornerSizes().depth">
-      <span class="c-label">Depth</span>
-      <span class="c-reading"><span class="c-value">{{ depth() | number:'1.1-1' }}</span><span class="kip-unit">{{ depthUnit() }}</span></span>
-    </div>
-  }
   @if (speedEnabled()) {
-    <div class="corner bottom right speed" [style.font-size.px]="cornerSizes().speed">
+    <div class="corner bottom left speed" [style.font-size.px]="cornerSizes().speed">
       <span class="c-label">{{ speedLabel() }}</span>
       <span class="c-reading"><span class="c-value">{{ speed() | number:'1.1-1' }}</span><span class="kip-unit">{{ speedUnit() }}</span></span>
+    </div>
+  }
+  @if (depthEnabled()) {
+    <div class="corner bottom right depth" [style.font-size.px]="cornerSizes().depth">
+      <span class="c-label">DPT</span>
+      <span class="c-reading"><span class="c-value">{{ depth() | number:'1.1-1' }}</span><span class="kip-unit">{{ depthUnit() }}</span></span>
     </div>
   }
 </div>
