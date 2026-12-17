@@ -1,10 +1,18 @@
+:host {
+  display: block;
+}
+
 .icon-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
   gap: 16px;
   padding: 16px;
-  max-height: 400px;
+  // Leaves room on a small screen for the rest of the dialog.
+  max-height: clamp(180px, 40dvh, 400px);
   overflow-y: auto;
+  // On the element that scrolls, so that the icons are cut inside the border and its corners.
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: var(--mat-sys-corner-extra-small);
 }
 
 .icon-item {

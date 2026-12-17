@@ -8,12 +8,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
 import { SelectIconComponent } from '../select-icon/select-icon.component';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDividerModule } from '@angular/material/divider';
 import { SettingsService } from '../../services/settings.service';
 
 @Component({
   selector: 'dialog-dashboard-page-editor',
   standalone: true,
-  imports: [ MatDialogModule, MatIconModule, MatFormFieldModule, MatInputModule, MatButtonModule, FormsModule, SelectIconComponent, MatCheckboxModule ],
+  imports: [ MatDialogModule, MatIconModule, MatFormFieldModule, MatInputModule, MatButtonModule, FormsModule, SelectIconComponent, MatCheckboxModule, MatDividerModule ],
   templateUrl: './dialog-dashboard-page-editor.component.html',
   styleUrl: './dialog-dashboard-page-editor.component.scss'
 })

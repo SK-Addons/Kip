@@ -1,3 +1,15 @@
+// The title and the buttons always stay in view: only the content scrolls.
+form {
+  display: flex;
+  flex-direction: column;
+  max-height: 95dvh; // as the dialog, see DialogService
+}
+
+.dialogue-header,
+.mat-mdc-dialog-actions {
+  flex: none;
+}
+
 .dialogue-header {
   display: flex;
   justify-content: space-between;
@@ -9,7 +21,9 @@ margin-right: 15px;
 }
 
 .mat-mdc-dialog-content {
-max-height: max-content;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
 }
 
 .field-wrapper {
@@ -27,11 +41,6 @@ max-height: max-content;
 
 .field-flex {
   flex: auto;
-}
-
-.icon-selector {
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: 4px;
 }
 
 .icon-section {

@@ -84,7 +84,7 @@ export class DialogService {
         data: data,
         minWidth: "60vw",
         maxWidth: "90vw",
-        maxHeight: "95vh",
+        maxHeight: "95dvh",
         disableClose: false,
       }
     );
