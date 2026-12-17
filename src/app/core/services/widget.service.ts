@@ -263,7 +263,7 @@ export class WidgetService {
     },
     {
       name: 'Zones State Panel',
-      description: "Displays the data state (severity and message) of the path's Zones (based on Signal K path metadata configuration).",
+      description: 'See at a glance if all is well on board. Choose what to watch, such as depth or engine temperature, and each row shows its state, from Normal to Emergency. Uses the zones you set in Signal K.',
       icon: 'zonesStatePanel',
       minWidth: 1,
       minHeight: 2,
