@@ -1,0 +1,99 @@
+@use '../controls/panel-button' as *;
+
+// Shared layout of the racing widgets (Countdown Timer, Racer Timer, Racer Start Line): a tile
+// that scales with its container, a large reading fitted to its row, and a row of keys in the
+// panel button shared with the control widgets, in KIP's colours.
+
+// :host of a racing widget: fills its cell; container units follow the tile.
+@mixin racing-host {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+}
+
+// The tile grid, with the standard gap. Each widget sets its rows and --accent.
+@mixin racing-tile {
+  --gap: var(--kip-widget-card-gap);
+  box-sizing: border-box;
+  height: 100%;
+  display: grid;
+  gap: var(--gap);
+}
+
+// A mark beside the title (OCS, the line in use), sized from the tile.
+@mixin racing-mark {
+  align-self: center;
+  font-size: min(7cqh, 9cqw);
+  line-height: 1;
+}
+
+// OCS: over the line before the start.
+@mixin racing-ocs {
+  flex: none;
+  font-weight: 700;
+  color: var(--kip-zone-alarm-color);
+}
+
+// The reading's row: its content centred, in the --accent colour, sized from the row (container).
+@mixin racing-reading {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  color: var(--accent);
+}
+
+// The reading text, as large as fits: the digits fill $height-ratio of the row's height (bold
+// digits are ~0.76 em tall), or the text fills the width (--reading-em: its measured width in em).
+@mixin racing-reading-fit($height-ratio) {
+  font-size: min(calc(100cqh * #{$height-ratio} / 0.71), calc(100cqw * 0.98 / var(--reading-em)));
+  line-height: 0.72;
+  // Trim the line box to the digits (cap height to baseline), so flex centring centres the
+  // digits themselves. Browsers without text-box keep the line-height approximation above.
+  @supports (text-box: trim-both cap alphabetic) {
+    line-height: normal;
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+// A key: the panel button, one line, in the contrast text colour.
+@mixin racing-key {
+  @include panel-button;
+  @include panel-button-label;
+  padding: 0 0.3em;
+  font-weight: 600;
+  color: var(--kip-contrast-color);
+}
+
+// KIP blue key, as the Autopilot keys: blue dim at rest, full blue while pressed.
+@mixin racing-key-blue {
+  background: var(--kip-blue-dim-color);
+
+  &:active {
+    background: var(--kip-blue-color);
+  }
+}
+
+// Main action key (Start, Sync, Reset...): red as in KIP.
+@mixin racing-key-main {
+  background: var(--kip-port-color);
+  color: var(--kip-contrast-color);
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+// Control mode key (three dots), first in the row.
+@mixin racing-key-mode {
+  flex: 0 0 auto;
+  width: 2.4em;
+
+  svg {
+    height: 1.1em;
+    fill: currentColor;
+  }
+}

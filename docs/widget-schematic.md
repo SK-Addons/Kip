@@ -34,7 +34,7 @@ In a terminal, the schematics CLI prompts for every option that has an `x-prompt
 
 | Option (flag) | Default | Notes |
 | ------------- | ------- | ----- |
-| `name` | (required) | Kebab-case base name; `widget-` is added to the selector and folder |
+| `name` | (required) | Kebab-case base name; `widget-` is added to the selector and the file names, not to the folder |
 | `title` | `Widget Label` | Widget name in the Add Widget dialog and the default `displayName` |
 | `description` (`--description`) | TODO text | Description in the Add Widget dialog |
 | `icon` (`--icon`) | `placeholder-icon` | Symbol id in `src/assets/svg/icons.svg` |
@@ -51,10 +51,10 @@ In a terminal, the schematics CLI prompts for every option that has an `x-prompt
 ### What Gets Generated
 
 ```
-src/app/widgets/widget-<name>/widget-<name>.component.ts
-src/app/widgets/widget-<name>/widget-<name>.component.html
-src/app/widgets/widget-<name>/widget-<name>.component.scss
-src/app/widgets/widget-<name>/widget-<name>.component.spec.ts (unless --no-add-spec)
+src/app/widgets/<name>/widget-<name>.component.ts
+src/app/widgets/<name>/widget-<name>.component.html
+src/app/widgets/<name>/widget-<name>.component.scss
+src/app/widgets/<name>/widget-<name>.component.spec.ts (unless --no-add-spec)
 ```
 
 The component follows `.claude/rules/widgets.md`: a complete `DEFAULT_CONFIG` with one path key, `signalKPath`; the stream observed from a config effect inside `untracked()`; `widget-layout` for the title and the space under it, and `widget-fit-text` for the reading; the widget's colour given by name to `widget-layout`, and `resolveZoneAwareColor` for the reading with zones. Number readings use `formatFixed`, a `numDecimal` option, and show the path's unit after the value.
@@ -62,7 +62,7 @@ The component follows `.claude/rules/widgets.md`: a complete `DEFAULT_CONFIG` wi
 The spec renders the widget with fake runtime and stream directives and checks the placeholder, that no stream is observed without a path, the displayed value and, with zones, the zone colour and `ignoreZones`.
 
 Unless `registerWidget` is `No`, the schematic also updates `src/app/core/services/widget.service.ts`:
-1. Adds a lazy loader to `_componentTypeMap`: `WidgetXComponent: () => import('../../widgets/widget-x/widget-x.component').then(m => m.WidgetXComponent)`. There is no static import, so the widget ships in its own chunk.
+1. Adds a lazy loader to `_componentTypeMap`: `WidgetXComponent: () => import('../../widgets/x/widget-x.component').then(m => m.WidgetXComponent)`. There is no static import, so the widget ships in its own chunk.
 2. Adds the definition to `_widgetDefinition`, after the last entry of its category (or at the end).
 
 Only these lines are added; the rest of the file, commented-out entries included, is left as written. The schematic stops with an error if it cannot find either structure, and refuses to overwrite an existing widget folder.
@@ -76,11 +76,11 @@ Only these lines are added; the rest of the file, commented-out entries included
 
 ### Use Schematic vs Manual
 
-Use the schematic for a new standard Host2 widget. Create the widget by hand when it needs non-standard runtime or stream wiring, or when it is a shared component rather than a widget. Manual widgets follow the same Host2 rules and registration.
+Use the schematic for a new standard Host2 widget. Create the widget by hand when it needs non-standard runtime or stream wiring, or when it is a piece of the widget kit rather than a widget. Manual widgets follow the same Host2 rules and registration.
 
 ### Removing a Generated Widget
 
-1. Delete the folder `src/app/widgets/widget-<name>`.
+1. Delete the folder `src/app/widgets/<name>`.
 2. Remove the widget's `_componentTypeMap` loader and `_widgetDefinition` entry from `WidgetService`.
 
 ### Testing the Schematic

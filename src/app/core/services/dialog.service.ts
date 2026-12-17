@@ -3,15 +3,15 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Observable } from 'rxjs';
 import { DialogComponentData, DialogConfirmationData, DialogNameData, DialogDashboardPageEditorData } from '../interfaces/dialog-data';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
-import { DialogFrameComponent } from '../components/dialog-frame/dialog-frame.component';
-import { DialogConfirmationComponent } from '../components/dialog-confirmation/dialog-confirmation.component';
-import { DialogNameComponent } from '../components/dialog-name/dialog-name.component';
+import { DialogFrameComponent } from '../../kip-ui/shared/dialog-frame/dialog-frame.component';
+import { DialogConfirmationComponent } from '../../kip-ui/shared/dialog-confirmation/dialog-confirmation.component';
+import { DialogNameComponent } from '../../kip-ui/shared/dialog-name/dialog-name.component';
 import { RootModalWidgetConfigComponent } from '../../widget-config/root-modal-widget-config/root-modal-widget-config.component';
-import { WidgetsListComponent } from '../components/widgets-list/widgets-list.component';
-import { UpgradeConfigComponent } from '../components/upgrade-config/upgrade-config.component';
-import { DialogDashboardPageEditorComponent } from '../components/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
-import { DialogAisTargetComponent } from '../../widgets/widget-ais-radar/dialog-ais-target/dialog-ais-target.component';
-import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../components/widget-history-chart-dialog/widget-history-chart-dialog.component';
+import { WidgetsListComponent } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
+import { UpgradeConfigComponent } from '../config-upgrade/upgrade-config/upgrade-config.component';
+import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
+import { DialogAisTargetComponent } from '../../widgets/ais-radar/dialog-ais-target/dialog-ais-target.component';
+import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component';
 
 @Injectable({
   providedIn: 'root'
@@ -125,7 +125,7 @@ export class DialogService {
    * const ref = await dialogService.openWidgetHistoryDialog({ title: 'History', widget, seriesDefinitions });
    */
   public async openWidgetHistoryDialog(data: IWidgetHistoryChartDialogData): Promise<MatDialogRef<WidgetHistoryChartDialogComponent>> {
-    const { WidgetHistoryChartDialogComponent } = await import('../components/widget-history-chart-dialog/widget-history-chart-dialog.component');
+    const { WidgetHistoryChartDialogComponent } = await import('../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component');
     return this.dialog.open(WidgetHistoryChartDialogComponent,
       {
         data,

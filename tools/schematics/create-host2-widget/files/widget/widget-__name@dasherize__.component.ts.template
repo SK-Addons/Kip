@@ -8,8 +8,8 @@ import { paletteColorVar, resolveZoneAwareColor } from '../../core/utils/themeCo
 import { States, TState } from '../../core/interfaces/signalk-interfaces';<% } %><% if (isNumber) { %>
 import { UnitsService } from '../../core/services/units.service';
 import { formatFixed } from '../../core/utils/number-format.util';<% } %>
-import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
-import { WidgetFitTextComponent } from '../../core/components/widget-fit-text/widget-fit-text.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
 
 @Component({
   selector: '<%= selector %>',

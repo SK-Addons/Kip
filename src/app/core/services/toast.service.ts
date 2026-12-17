@@ -3,7 +3,7 @@ import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { SettingsService } from './settings.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
-import { ToastSnackbarComponent, type ToastSeverity, type ToastSnackbarData } from '../components/toast-snackbar/toast-snackbar.component';
+import { ToastSnackbarComponent, type ToastSeverity, type ToastSnackbarData } from '../../kip-ui/shared/toast-snackbar/toast-snackbar.component';
 
 export interface SnackItem {
   message: string;

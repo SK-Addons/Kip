@@ -1,0 +1,47 @@
+import { MatIconModule } from '@angular/material/icon';
+import { Component, inject, ElementRef, viewChild, Signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatBadgeModule } from '@angular/material/badge';
+import { INotificationInfo, NotificationsService } from '../../../core/services/notifications.service';
+import { SidebarsService } from '../../../core/services/sidebars.service';
+
+@Component({
+  selector: 'notification-badge',
+  imports: [MatButtonModule, MatIconModule, MatBadgeModule],
+  templateUrl: './notification-badge.component.html',
+  styleUrls: ['./notification-badge.component.scss'],
+})
+export class NotificationBadgeComponent {
+  protected badgeButton = viewChild.required<ElementRef<HTMLButtonElement>>('badgeButton');
+  private readonly _notifications = inject(NotificationsService);
+  private readonly _sidebars = inject(SidebarsService);
+  protected readonly notificationsInfo: Signal<INotificationInfo> = toSignal(
+    this._notifications.observerNotificationsInfo(),
+    { requireSync: true }
+  ) as Signal<INotificationInfo>;
+
+  protected openNotificationMenu(): void {
+    this._sidebars.toggleNotifications();
+  }
+
+  protected onKeyDown(e: KeyboardEvent): void {
+    const k = e.key?.toLowerCase();
+    if (k === 'enter' || k === ' ' || k === 'spacebar') {
+      e.preventDefault();
+      this.openNotificationMenu();
+    }
+  }
+
+  /**
+   * Focus the badge button. Called by consumers (for example the overlay service)
+   * to move keyboard focus into the badge after it is attached.
+   */
+  public focus(): void {
+    try {
+      const btnRef = this.badgeButton && this.badgeButton();
+      const native = btnRef && (btnRef as ElementRef<HTMLButtonElement>).nativeElement;
+      if (native && typeof native.focus === 'function') native.focus();
+    } catch { /* ignore */ }
+  }
+}

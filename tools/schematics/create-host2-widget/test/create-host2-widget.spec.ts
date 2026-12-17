@@ -8,7 +8,7 @@ const collectionPath = path.join(__dirname, '..', '..', 'collection.json');
 const SERVICE = 'src/app/core/services/widget.service.ts';
 // The real service, so the test fails when its shape drifts from what the schematic edits.
 const serviceSource = readFileSync(path.join(__dirname, '..', '..', '..', '..', SERVICE), 'utf-8');
-const WIDGET = 'src/app/widgets/widget-alpha/widget-alpha.component';
+const WIDGET = 'src/app/widgets/alpha/widget-alpha.component';
 
 describe('create-host2-widget schematic', () => {
   const runner = new SchematicTestRunner('kip-schematics', collectionPath);
@@ -40,7 +40,7 @@ describe('create-host2-widget schematic', () => {
 
   it('registers a lazy loader and no static import', async () => {
     const service = read(await run(), SERVICE);
-    expect(service).toContain("WidgetAlphaComponent: () => import('../../widgets/widget-alpha/widget-alpha.component').then(m => m.WidgetAlphaComponent)");
+    expect(service).toContain("WidgetAlphaComponent: () => import('../../widgets/alpha/widget-alpha.component').then(m => m.WidgetAlphaComponent)");
     expect(service).not.toMatch(/^import .*WidgetAlphaComponent/m);
     expect(service).not.toContain('WidgetAlphaComponent: WidgetAlphaComponent');
   });
@@ -81,7 +81,7 @@ describe('create-host2-widget schematic', () => {
   it('skips registration when registerWidget is No', async () => {
     const tree = await run({ name: 'gamma', title: 'Gamma', registerWidget: 'No' });
     expect(read(tree, SERVICE)).toBe(serviceSource);
-    expect(tree.exists('src/app/widgets/widget-gamma/widget-gamma.component.ts')).toBe(true);
+    expect(tree.exists('src/app/widgets/gamma/widget-gamma.component.ts')).toBe(true);
   });
 
   it('fails loudly when the service no longer has the component map', async () => {

@@ -5,7 +5,7 @@ paths:
   - "src/app/core/services/widget-dataset-orchestrator.service*.ts"
   - "src/app/core/services/dataset-stream.service*.ts"
   - "src/app/core/services/dashboard*.ts"
-  - "src/app/core/components/dashboard/**"
+  - "src/app/kip-ui/dashboard/dashboard/**"
 ---
 
 # KIP Dataset Orchestration

@@ -2,6 +2,34 @@
 
 How KIP's main parts fit together and why the rules in `CLAUDE.md` and `.claude/rules/` hold. This file describes the current state; update it with the code it describes.
 
+## Folders
+
+`src/app/` has five folders. Each one answers "who is this for?":
+
+| Folder | Holds | May import |
+| --- | --- | --- |
+| `core/` | The foundation: services, contracts, interfaces, directives, utilities. `config-upgrade/` converts the configurations saved by earlier versions, with its screen | `core/` |
+| `widget-kit/` | The pieces a widget is built from: components, SCSS partials and helpers | `core/`, `widget-kit/` |
+| `widgets/` | One folder per widget | `core/`, `widget-kit/` |
+| `widget-config/` | The controls of the widget options dialog | all but `kip-ui/` |
+| `kip-ui/` | KIP's own interface: dashboard, widget host, menus, pages, dialogs | everything |
+
+A widget author works in `widgets/` and takes from `widget-kit/` and `core/`. A widget never imports another widget, so one can be added, changed or removed without touching the rest.
+
+Where a new component goes:
+
+1. KIP uses it around the widgets or in its own screens: `kip-ui/`.
+2. A widget puts it in its template, and others could too: `widget-kit/`, in the folder of its subject (`layout`, `gauges`, `charts`, `controls`, `devices`, `racing`).
+3. It only makes sense in one widget: a subfolder of that widget, such as `widgets/windsteer/svg-windsteer/`.
+
+A piece of the kit is easiest to reuse when it takes its values and colours as inputs and knows neither Signal K paths nor the widget's config. `bar-gauge` is the model.
+
+A widget's folder is its name without `widget-` (`widgets/numeric/`). Its files, class and selector keep the prefix (`widget-numeric.component.ts`). Saved dashboards hold the selector: it never changes.
+
+ESLint checks the imports (`eslint.config.js`). Two kinds of links go from `core/` to the folders above it:
+- `WidgetService` is the registry of the widgets and loads each one on first use.
+- `DialogService`, `ToastService`, `NotificationOverlayService` and `WidgetEditService` open a part of the interface.
+
 ## History series and datasets
 
 - **History series orchestration.** `DashboardService` → `DashboardHistorySeriesSyncService` → `KipSeriesApiClientService` → plugin `/plugins/kip/series/reconcile`. The dashboard knows which widgets exist, so it is the one place that can tell the plugin which series to keep. Widgets and dialogs never talk to the reconcile endpoint, which keeps the plugin's series list consistent with saved dashboards.
