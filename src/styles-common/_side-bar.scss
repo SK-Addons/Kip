@@ -1,0 +1,53 @@
+@use '@angular/material' as mat;
+
+// Look shared by the two side bars, notifications and actions: the bar itself, its scrolling list,
+// the cards in the list (notifications, dashboard tiles) and the full-width keys above or below it.
+// Only the look: what a card contains is styled by its own component.
+
+// On the mat-sidenav. The bar is raised over the dashboard, with the corners of the widget cards; it clips
+// what reaches its edges.
+@mixin side-bar {
+  @include mat.sidenav-overrides((
+    container-background-color: var(--mat-sys-surface),
+    container-elevation-shadow: var(--mat-sys-level3),
+    container-shape: var(--mat-sys-corner-medium),
+  ));
+}
+
+// Takes the height left by the keys, in a flex column. Same space around the cards as between them.
+@mixin side-bar-list {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kip-widget-card-gap);
+  padding: var(--kip-widget-card-gap);
+  overflow-x: hidden;
+  overflow-y: auto;
+  // A scrollbar (Chromium on Linux, or with a mouse) would take space on the right only.
+  scrollbar-width: none;
+}
+
+@mixin side-bar-card {
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface-container);
+}
+
+// Row of keys: the space is only between them, they reach the edges of the bar.
+@mixin side-bar-keys {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+// On a mat-flat-button.
+@mixin side-bar-key {
+  @include mat.button-overrides((
+    filled-container-height: 48px,
+    filled-container-shape: 0,
+  ));
+  flex: 1 1 48px;
+  overflow: hidden;
+}

@@ -1,31 +1,19 @@
 @use '@angular/material' as mat;
+@use '../../../../styles-common/side-bar' as *;
 
 .actions-container {
   display:flex;
   flex-direction: column;
   height: 100%;
-  width: 135px;
 }
 
-.actions-top-container {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  width: 100%;
-}
-
+.actions-top-container,
 .actions-bottom-container {
-  height: 48px;
-  width: 100%;
+  @include side-bar-keys;
 }
 
 .action-button {
-  border-radius: 0px;
-  height: 48px;
-  flex: 1 1 48px;           // take remaining space
-  min-height: 0;            // IMPORTANT: allow shrinking so no overflow
-  overflow: hidden;
-  border: 1px solid var(--mat-sidenav-container-background-color, var(--mat-sys-surface));
+  @include side-bar-key;
 }
 
 .home-btn {
@@ -46,23 +34,8 @@
   }
 }
 
-.full-size {
-  width: 135px;
-}
-
 .menu-item-container {
+  @include side-bar-list;
   position: relative;       // the tiles give their place in the list, see centerActiveTile()
-  display: flex;
-  flex-direction: column;
-  flex-wrap: nowrap;
-  padding: 3px 1px 3px 1px;
-  gap: 5px;
-  width: 135px;
-  overflow-y: auto;
-  scrollbar-width: none;
-  overflow-x: hidden;
   scroll-behavior: smooth;
-  flex: 1 1 auto;           // take remaining space
-  min-height: 0;
 }
-

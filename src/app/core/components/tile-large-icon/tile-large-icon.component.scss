@@ -1,15 +1,16 @@
+@use '../../../../styles-common/side-bar' as *;
+
 :host {
   display: block;
   width: 100%;
 }
 
 .icon-container {
+  @include side-bar-card;
   display: block;
   text-align: center;
   -webkit-tap-highlight-color: rgba(0,0,0,0);
   padding: 10px 5px 15px 5px;
-  border-radius: 7px;
-  background-color: var(--mat-sys-surface-container);
   border-color: 0.2s ease;
   border: 2px solid transparent;
 }

@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../styles-common/side-bar' as *;
 
 .sidenav-container {
   height: 100%;
@@ -14,24 +15,16 @@ mat-sidenav-content {
 }
 
 mat-sidenav {
-  box-shadow: 0px 0px 1px 0px var(--kip-contrast-color); // subtle inner shadow for depth
-  // Same corners as the widget cards.
-  @include mat.sidenav-overrides((
-    container-shape: var(--mat-sys-corner-medium),
-  ));
+  @include side-bar;
 }
 
 mat-sidenav.sidenav-notifications {
-  width: 230px;
-  // Same black as the widget cards; the notification cards use the zones panel rows' colour.
-  @include mat.sidenav-overrides((
-    container-background-color: var(--kip-widget-card-background-color),
-  ));
+  width: 234px;
   z-index: 1200; // ensure sidenav sits above the notification overlay panel
 }
 
 mat-sidenav.sidenav-actions {
-  width: 135px;
+  width: 149px;
   z-index: 1200; // ensure actions sidenav stacks above overlay
   overflow-x: hidden; // Ensure action sidenav content doesn't overflow horizontally
 }
