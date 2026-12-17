@@ -167,6 +167,11 @@ html {
     typography: Roboto,
     density: 0
   ));
+
+  // Widget cards are flat: their container clips Material's card shadow, which would show in the corners only.
+  @include mat.card-overrides((
+    elevated-container-elevation: none,
+  ));
 }
 
 .light-theme {
