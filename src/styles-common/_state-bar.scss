@@ -1,5 +1,5 @@
-// Severity bar on the left edge of a card or row, in the zone colour of its state:
-// the notifications menu cards and the zones state panel rows share it.
+// Severity bar on the left edge of a card or row, in the zone colour of its state, and the tint of the
+// card in the same colour: the notifications menu cards and the zones state panel rows share them.
 // Put a `state-<state>` class on the element (alert, warn, alarm, emergency; any other
 // state, like normal or nominal, uses the text colour).
 
@@ -27,8 +27,34 @@ $state-bar-width: 7px;
   &.state-emergency { --state-color: var(--kip-zone-emergency-color); }
 }
 
-// Alarm blinks slowly and Emergency quickly, as KIP's zone boxes did: the bar and the given
-// parts (e.g. the state name). Include in the same rule as `state-bar`.
+// Tint in place of the card's own background, and a thin border in the zone colour, in the states that
+// need attention. All the text then takes the theme's text colour, also the given parts, which have their
+// own colour in the other states: neither the zone colours nor the dim text are readable on every tint.
+// Include in the same rule as `state-bar`.
+@mixin state-tint($parts) {
+  &:is(.state-alert, .state-warn, .state-alarm, .state-emergency) {
+    background-color: color-mix(in srgb, var(--state-color) var(--kip-state-tint-strength), transparent);
+    color: var(--mat-sys-on-surface);
+
+    // The border, over the card so that it blinks with the bar and does not move the content.
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border: 1px solid var(--state-color);
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    :is(#{$parts}) {
+      color: inherit;
+    }
+  }
+}
+
+// Alarm blinks slowly and Emergency quickly, as KIP's zone boxes did: the bar and the border fade, and the
+// given parts (e.g. the state name) go from the zone colour to black with them, in every theme.
+// Include in the same rule as `state-bar`.
 @mixin state-bar-blink($parts) {
   @keyframes state-blink-slow {
     0%, 49% { opacity: 1; }
@@ -40,13 +66,26 @@ $state-bar-width: 7px;
     50%, 100% { opacity: 0.15; }
   }
 
+  @keyframes state-blink-text {
+    0%, 49% { color: var(--state-color); }
+    50%, 100% { color: var(--mat-sys-shadow); }
+  }
+
   &.state-alarm::before,
-  &.state-alarm #{$parts} {
+  &.state-alarm::after {
     animation: state-blink-slow 1000ms step-end infinite;
   }
 
+  &.state-alarm :is(#{$parts}) {
+    animation: state-blink-text 1000ms step-end infinite;
+  }
+
   &.state-emergency::before,
-  &.state-emergency #{$parts} {
+  &.state-emergency::after {
     animation: state-blink-fast 300ms step-end infinite;
+  }
+
+  &.state-emergency :is(#{$parts}) {
+    animation: state-blink-text 300ms step-end infinite;
   }
 }

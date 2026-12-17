@@ -2,7 +2,7 @@
 @use '../../../../styles-common/state-bar' as *;
 @use '../../../widgets/shared/panel-button' as *;
 
-// Notifications menu: one card per notification, with a severity bar in the zone colour on its left edge.
+// Notifications menu: one card per notification, with a severity bar on its left edge and a tint in the zone colour.
 :host {
   display: flex;
   flex-direction: column;
@@ -17,6 +17,7 @@
 .notif-card {
   @include side-bar-card;
   @include state-bar;
+  @include state-tint('.notif-path');
   // Alarm and emergency blink the bar, the icon and the state name.
   @include state-bar-blink('.notif-head');
   flex: none;
@@ -30,9 +31,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-
-  // Icon and state name in the zone colour.
-  color: var(--state-color);
 
   mat-icon {
     width: 20px;
