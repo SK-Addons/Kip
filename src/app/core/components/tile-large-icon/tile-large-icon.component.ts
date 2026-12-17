@@ -1,7 +1,6 @@
 import { Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCardModule } from '@angular/material/card';
-import { MatRippleModule } from '@angular/material/core';
 
 export interface LargeIconTile {
   svgIcon: string;
@@ -11,7 +10,7 @@ export interface LargeIconTile {
 
 @Component({
   selector: 'tile-large-icon',
-  imports: [MatIconModule, MatCardModule, MatRippleModule],
+  imports: [MatIconModule, MatCardModule],
   templateUrl: './tile-large-icon.component.html',
   styleUrl: './tile-large-icon.component.scss'
 })

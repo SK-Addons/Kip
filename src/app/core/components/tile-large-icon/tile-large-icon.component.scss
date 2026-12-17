@@ -1,49 +1,25 @@
-@use '../../../../styles-common/side-bar' as *;
+@use '../../../../styles-common/tile' as *;
 
 :host {
   display: block;
   width: 100%;
 }
 
+// A dashboard.
 .icon-container {
-  @include side-bar-card;
+  @include tile(var(--mat-sys-tertiary));
   display: block;
   text-align: center;
-  -webkit-tap-highlight-color: rgba(0,0,0,0);
-  padding: 10px 5px 15px 5px;
-  border-color: 0.2s ease;
-  border: 2px solid transparent;
+  padding: 12px 7px 17px 7px;
+  overflow: hidden; // the accent bar follows the corners
 }
 
-.icon-container:hover {
-  border: 2px solid var(--mat-sys-outline-variant);
-  cursor: pointer;
-}
-
-.icon-container:focus-visible {
-  background-color: var(--mat-sys-surface-container-high);
-  outline: -webkit-focus-ring-color auto 0px;
-}
-
+// An action.
 .icon-container-compact {
+  @include tile(var(--mat-sys-primary));
   display: block;
   text-align: center;
-  -webkit-tap-highlight-color: rgba(0,0,0,0);
-  cursor: pointer;
-  padding: 5px;
-  border-radius: 7px;
-  border: 1px solid var(--mat-sys-outline-variant);
-}
-
-.icon-container-compact:hover {
-  background-color: var(--mat-sys-inverse-on-surface);
-  border: 1px solid var(--mat-sys-primary);
-  cursor: pointer;
-}
-
-.icon-container-compact:focus-visible {
-  background-color: var(--mat-sys-surface-bright);
-  outline: -webkit-focus-ring-color auto 0px;
+  padding: 6px;
 }
 
 .large-icon-tile-label {
@@ -58,9 +34,13 @@
 }
 
 .active-container-accent {
-  border: 1px solid var(--mat-sys-tertiary);
   pointer-events: none;
   background-color: var(--mat-sys-on-tertiary);
+
+  &::after {
+    border-color: var(--tile-accent);
+  }
+
   .large-icon-tile-label {
     font-weight: bold;
   }

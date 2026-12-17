@@ -4,7 +4,6 @@
       kipGestures
       [mode]="'editor'"
       [disableGestures]="_sheetOpen() || suppressDrag()"
-      matRipple
       cdkDrag
       [cdkDragDisabled]="_sheetOpen() || suppressDrag()"
       cdkDragBoundary=".dashboard-manage"
@@ -27,7 +26,7 @@
       <p class="dashboard-name">{{dashboard.name}}</p>
     </div>
   }
-  <div class="dashboard-card dashboard-item-add dashboard-add-btn" (click)="addDashboard()" (keydown)="addDashboard()" tabindex="0">
+  <div class="dashboard-card dashboard-item-add" (click)="addDashboard()" (keydown)="addDashboard()" tabindex="0">
     <button mat-fab >
       <mat-icon>add_box</mat-icon>
     </button>

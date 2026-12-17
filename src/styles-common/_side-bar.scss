@@ -1,7 +1,7 @@
 @use '@angular/material' as mat;
 
 // Look shared by the two side bars, notifications and actions: the bar itself, its scrolling list,
-// the cards in the list (notifications, dashboard tiles) and the full-width keys above or below it.
+// the notification cards in it and the full-width keys above or below it. Dashboards are tiles: _tile.scss.
 // Only the look: what a card contains is styled by its own component.
 
 // On the mat-sidenav. The bar is raised over the dashboard, with the corners of the widget cards; it clips

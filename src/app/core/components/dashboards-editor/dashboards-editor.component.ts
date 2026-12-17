@@ -8,13 +8,12 @@ import { CdkDropList, CdkDrag, CdkDragDrop, CdkDragMove, moveItemInArray } from 
 import { DashboardsBottomSheetComponent } from '../dashboards-bottom-sheet/dashboards-bottom-sheet.component';
 import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
 import { uiEventService } from '../../services/uiEvent.service';
-import { MatRippleModule } from '@angular/material/core';
 import { DomSanitizer } from '@angular/platform-browser';
 
 
 @Component({
   selector: 'dashboards-editor',
-  imports: [MatBottomSheetModule, MatButtonModule, MatIconModule, CdkDropList, CdkDrag, MatRippleModule, GestureDirective],
+  imports: [MatBottomSheetModule, MatButtonModule, MatIconModule, CdkDropList, CdkDrag, GestureDirective],
   templateUrl: './dashboards-editor.component.html',
   styleUrl: './dashboards-editor.component.scss',
   host: {
