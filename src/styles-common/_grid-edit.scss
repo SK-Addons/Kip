@@ -48,9 +48,11 @@ body.night-theme {
 
 $move-icon: icon('<path d="M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2l-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z"/>');
 
-$handle-area: 44px; /* what a finger needs; the same with a mouse */
+$handle-area: 44px; /* what a finger needs around an icon */
 $handle-dot: 28px;
-$handle-gap: 4px;
+$handle-gap: 4px; /* between an icon and the corner */
+$corner-line: 24px;
+$tab-height: 27px;
 $cell-margin: 4px; /* the grid's `margin` option, in dashboard.component.ts */
 
 /* A control: its line, the ground under its icon, and its icon. */
@@ -93,14 +95,30 @@ $cell-margin: 4px; /* the grid's `margin` option, in dashboard.component.ts */
 }
 
 /* -------------------------------------------------------------------------------------------------------------
-   Resize controls. A handle is the touch area: a square in the corner, never outside the widget or the group.
-   What shows it is drawn inside.
+   Resize controls. A handle is the area that answers, what shows it is drawn inside. For a finger, it is a square
+   in the corner, never outside the widget or the group. A mouse is precise: it is the icon itself, at the same
+   place, and the widget moves from right beside it. A screen that also takes a finger has the large areas.
    ------------------------------------------------------------------------------------------------------------- */
 .grid-stack-item > .ui-resizable-handle {
-  width: $handle-area;
-  height: $handle-area;
+  --kip-handle-area: #{$handle-area};
+  --kip-handle-offset: 0px; /* from the corner to the area */
+  --kip-handle-inset: #{$handle-gap}; /* from the edge of the area to the icon */
+  width: var(--kip-handle-area);
+  height: var(--kip-handle-area);
   background: none;
   transform: none; /* gridstack turns its corners by 45 degrees */
+}
+
+@media not all and (any-pointer: coarse) {
+  .grid-stack-item > .ui-resizable-handle {
+    --kip-handle-area: #{$handle-dot};
+    --kip-handle-offset: #{$handle-gap};
+    --kip-handle-inset: 0px;
+  }
+
+  .grid-stack-item.grid-stack-sub-grid > .ui-resizable-handle {
+    --kip-handle-area: #{$corner-line};
+  }
 }
 
 /* Two corners each. */
@@ -132,15 +150,19 @@ $cell-margin: 4px; /* the grid's `margin` option, in dashboard.component.ts */
 }
 
 .grid-stack-item > .ui-resizable-ne {
+  top: calc(var(--gs-item-margin-top) + var(--kip-handle-offset));
+  right: calc(var(--gs-item-margin-right) + var(--kip-handle-offset));
   border-top-right-radius: var(--mat-sys-corner-medium);
 
-  &::before, &::after { top: $handle-gap; right: $handle-gap; }
+  &::before, &::after { top: var(--kip-handle-inset); right: var(--kip-handle-inset); }
 }
 
 .grid-stack-item > .ui-resizable-sw {
+  bottom: calc(var(--gs-item-margin-bottom) + var(--kip-handle-offset));
+  left: calc(var(--gs-item-margin-left) + var(--kip-handle-offset));
   border-bottom-left-radius: var(--mat-sys-corner-medium);
 
-  &::before, &::after { bottom: $handle-gap; left: $handle-gap; }
+  &::before, &::after { bottom: var(--kip-handle-inset); left: var(--kip-handle-inset); }
 }
 
 /* A group: a thick line against its outline. It leaves the title free. */
@@ -150,8 +172,8 @@ $cell-margin: 4px; /* the grid's `margin` option, in dashboard.component.ts */
   &::before {
     content: '';
     position: absolute;
-    width: 24px;
-    height: 24px;
+    width: $corner-line;
+    height: $corner-line;
     background: var(--kip-handle-line-color);
     mask: #{corner-line(3)} center / contain no-repeat;
   }
@@ -206,19 +228,19 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
   }
 
   .grid-stack-item.kip-handles-out > .ui-resizable-ne {
-    top: calc(var(--gs-item-margin-top) - #{$handle-area});
-    right: calc(var(--gs-item-margin-right) - #{$handle-area});
+    top: calc(var(--gs-item-margin-top) - var(--kip-handle-offset) - var(--kip-handle-area));
+    right: calc(var(--gs-item-margin-right) - var(--kip-handle-offset) - var(--kip-handle-area));
     border-radius: 0;
 
-    &::before, &::after { inset: auto auto $handle-gap $handle-gap; }
+    &::before, &::after { inset: auto auto var(--kip-handle-inset) var(--kip-handle-inset); }
   }
 
   .grid-stack-item.kip-handles-out > .ui-resizable-sw {
-    bottom: calc(var(--gs-item-margin-bottom) - #{$handle-area});
-    left: calc(var(--gs-item-margin-left) - #{$handle-area});
+    bottom: calc(var(--gs-item-margin-bottom) - var(--kip-handle-offset) - var(--kip-handle-area));
+    left: calc(var(--gs-item-margin-left) - var(--kip-handle-offset) - var(--kip-handle-area));
     border-radius: 0;
 
-    &::before, &::after { inset: $handle-gap $handle-gap auto auto; }
+    &::before, &::after { inset: var(--kip-handle-inset) var(--kip-handle-inset) auto auto; }
   }
 }
 
@@ -283,7 +305,7 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
 .group-handle-icon {
   --kip-handle-icon: 20px;
   width: 100%;
-  height: 27px;
+  height: $tab-height;
   border: 1px solid var(--kip-handle-line-color);
   border-radius: 0 0 var(--mat-sys-corner-medium) var(--mat-sys-corner-medium);
   background: var(--kip-handle-ground-color);
@@ -310,6 +332,17 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
     height: var(--kip-handle-dot);
     margin-top: calc(var(--gs-item-margin-top) + 1px); /* in the middle of the title's band, see group-widget */
     border-radius: 50%;
+  }
+}
+
+/* As for the resize controls: with a mouse, the area is the tab or the circle itself. */
+@media not all and (any-pointer: coarse) {
+  .group-handle {
+    height: $tab-height;
+  }
+
+  .has-title > .group-handle {
+    width: $handle-dot;
   }
 }
 
