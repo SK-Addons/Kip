@@ -1,327 +1,307 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { GestureDirective } from './gesture.directive';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DragStateService } from '../services/drag-state.service';
+import { GestureDirective, GesturePoint } from './gesture.directive';
 
 @Component({
-    selector: 'test-gesture-host',
-    imports: [GestureDirective],
-    template: `
-    <div
-      id="host"
-      kipGestures
-      [mode]="mode"
-      [longPressMs]="longPressMs"
-      [pressMoveSlop]="pressMoveSlop"
-      [swipeMinDistance]="swipeMinDistance"
-      [swipeMaxDuration]="swipeMaxDuration"
-      [enableDoubleTap]="enableDoubleTap">
-      <div data-no-swipe><span id="control"></span></div>
+  selector: 'test-gesture-host',
+  imports: [GestureDirective],
+  template: `
+    <div id="outer" kipGestures [mode]="outerMode()" ignorePressIn=".ignored"
+      (swipeleft)="log('outer swipeleft')" (swiperight)="log('outer swiperight')"
+      (swipeup)="log('outer swipeup')" (swipedown)="log('outer swipedown')"
+      (press)="log('outer press')" (doubletap)="log('outer doubletap')">
+      <div id="inner" kipGestures [mode]="innerMode()" [longPressMs]="400"
+        (swipeleft)="log('swipeleft')" (swiperight)="log('swiperight')"
+        (swipeup)="log('swipeup')" (swipedown)="log('swipedown')"
+        (press)="log('press', $event)" (doubletap)="log('doubletap')">
+        <div data-no-swipe><span id="control"></span></div>
+      </div>
+      <div class="ignored"></div>
     </div>
   `
 })
 class TestHostComponent {
-    /**
-     * Active gesture mode for the directive under test.
-     * @returns Current gesture mode value.
-     * @example
-     * this.mode = 'press';
-     */
-    public mode: 'all' | 'horizontal' | 'dashboard' | 'press' | 'editor' = 'press';
-    /**
-     * Long-press threshold in milliseconds.
-     * @returns Current long-press duration.
-     * @example
-     * this.longPressMs = 120;
-     */
-    public longPressMs = 120;
-    /**
-     * Movement slop allowed for long-press recognition.
-     * @returns Current press move slop threshold.
-     * @example
-     * this.pressMoveSlop = 12;
-     */
-    public pressMoveSlop = 12;
-    /**
-     * Minimum swipe distance used by the directive.
-     * @returns Current swipe distance threshold.
-     * @example
-     * this.swipeMinDistance = 30;
-     */
-    public swipeMinDistance = 30;
-    /**
-     * Maximum swipe duration used by the directive.
-     * @returns Current swipe duration threshold.
-     * @example
-     * this.swipeMaxDuration = 600;
-     */
-    public swipeMaxDuration = 600;
-    /**
-     * Toggle for double-tap recognition.
-     * @returns True when double-tap is enabled.
-     * @example
-     * this.enableDoubleTap = false;
-     */
-    public enableDoubleTap = true;
+  public readonly outerMode = signal<'all' | 'horizontal'>('horizontal');
+  public readonly innerMode = signal<'dashboard' | 'press'>('dashboard');
+  public readonly calls: string[] = [];
+
+  protected log(name: string, point?: GesturePoint): void {
+    this.calls.push(point ? `${name} ${point.x},${point.y}` : name);
+  }
 }
 
-const POINTER_ID = 1;
-
-function createPointerEvent(type: string, init: PointerEventInit): PointerEvent {
-    if (typeof PointerEvent !== 'undefined') {
-        return new PointerEvent(type, { bubbles: true, cancelable: true, ...init });
-    }
-    const event = new Event(type, { bubbles: true, cancelable: true }) as PointerEvent;
-    Object.defineProperty(event, 'clientX', { value: init.clientX ?? 0 });
-    Object.defineProperty(event, 'clientY', { value: init.clientY ?? 0 });
-    Object.defineProperty(event, 'pointerId', { value: init.pointerId ?? POINTER_ID });
-    Object.defineProperty(event, 'pointerType', { value: init.pointerType ?? 'touch' });
-    return event;
-}
-
-/** Lifts the finger: the browser sends no click when the returned event is canceled. */
-function releaseTouch(el: Element): Event {
-    const event = new Event('touchend', { bubbles: true, cancelable: true });
-    el.dispatchEvent(event);
-    return event;
-}
-
-function dispatchPointerEvent(el: Element, type: string, init: PointerEventInit): void {
-    el.dispatchEvent(createPointerEvent(type, init));
-}
+type PointerType = 'touch' | 'pen' | 'mouse';
 
 describe('GestureDirective', () => {
-    let fixture: ComponentFixture<TestHostComponent>;
-    let hostEl: HTMLElement;
-    let component: TestHostComponent;
-    let now = 1000;
+  let fixture: ComponentFixture<TestHostComponent>;
+  let host: TestHostComponent;
+  let inner: HTMLElement;
+  let pointerType: PointerType;
 
-    beforeEach(async () => {
-        vi.spyOn(performance, 'now').mockImplementation(() => now);
-        const gestureStatics = GestureDirective as unknown as {
-            _suppressAllGesturesUntil?: number;
-            _laneOwners?: Map<number, {
-                h?: number;
-                v?: number;
-                p?: number;
-            }>;
-            _activePointers?: Set<number>;
-            _multiPointerActive?: boolean;
-        };
-        if (gestureStatics._suppressAllGesturesUntil !== undefined)
-            gestureStatics._suppressAllGesturesUntil = 0;
-        if (gestureStatics._laneOwners)
-            gestureStatics._laneOwners.clear();
-        if (gestureStatics._activePointers)
-            gestureStatics._activePointers.clear();
-        if (gestureStatics._multiPointerActive !== undefined)
-            gestureStatics._multiPointerActive = false;
-        await TestBed.configureTestingModule({
-            imports: [TestHostComponent]
-        }).compileComponents();
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    vi.advanceTimersByTime(1000);
+    pointerType = 'touch';
+    fixture = TestBed.createComponent(TestHostComponent);
+    host = fixture.componentInstance;
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    inner = fixture.nativeElement.querySelector('#inner');
+  });
 
-        fixture = TestBed.createComponent(TestHostComponent);
-        component = fixture.componentInstance;
+  afterEach(() => {
+    fixture.nativeElement.remove();
+    vi.useRealTimers();
+  });
+
+  const wait = (ms: number) => vi.advanceTimersByTime(ms);
+  const send = (target: EventTarget, type: string, x: number, y: number, init: PointerEventInit = {}) => {
+    const event = new PointerEvent(type,
+      { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, isPrimary: true, pointerType, ...init });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const swipe = (target: EventTarget, dx: number, dy: number) => {
+    send(target, 'pointerdown', 200, 200);
+    send(target, 'pointermove', 200 + dx, 200 + dy);
+    wait(100);
+    send(target, 'pointerup', 200 + dx, 200 + dy);
+  };
+  const tap = (target: EventTarget, x = 20) => {
+    send(target, 'pointerdown', x, 20);
+    wait(50);
+    send(target, 'pointerup', x, 20);
+  };
+  /** Lifts the finger: the browser sends no click when the returned event is canceled. */
+  const releaseTouch = () => {
+    const event = new Event('touchend', { bubbles: true, cancelable: true });
+    inner.dispatchEvent(event);
+    return event;
+  };
+
+  describe.each<PointerType>(['touch', 'pen', 'mouse'])('with %s', type => {
+    beforeEach(() => { pointerType = type; });
+
+    it.each([
+      [-120, 0, 'outer swipeleft'], [120, 0, 'outer swiperight'], [0, -120, 'swipeup'], [0, 120, 'swipedown']
+    ])('calls the listener of one host once for a swipe of %i,%i', (dx, dy, expected) => {
+      swipe(inner, dx, dy);
+
+      expect(host.calls).toEqual([expected]);
     });
 
-    const syncFixture = () => {
-        fixture.detectChanges();
-        hostEl = fixture.nativeElement.querySelector('#host') as HTMLElement;
-    };
+    it('calls the listener once for a long press, with its place', () => {
+      send(inner, 'pointerdown', 30, 40);
+      wait(600);
+      send(inner, 'pointerup', 30, 40);
 
-    it('emits press after long-press threshold', async () => {
-        component.mode = 'press';
-        component.longPressMs = 80;
-        syncFixture();
-        now = 2000;
-        let pressCount = 0;
-        hostEl.addEventListener('press', () => { pressCount += 1; });
-
-            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-        dispatchPointerEvent(hostEl, 'pointerdown', {
-            clientX: 100,
-            clientY: 100,
-            pointerId: POINTER_ID,
-            pointerType: 'touch'
-        });
-        await vi.advanceTimersByTimeAsync(80);
-        vi.useRealTimers();
-
-        expect(pressCount).toBe(1);
-        // The browser click that follows would close a menu opened by the press.
-        expect(releaseTouch(hostEl).defaultPrevented).toBe(true);
-        expect(releaseTouch(hostEl).defaultPrevented).toBe(false);
+      expect(host.calls).toEqual(['press 30,40']);
     });
 
-    it('emits swiperight for horizontal swipe', () => {
-        component.mode = 'horizontal';
-        component.swipeMinDistance = 30;
-        component.swipeMaxDuration = 600;
-        syncFixture();
-        now = 3000;
-        let swipeRightCount = 0;
-        let swipeLeftCount = 0;
-        hostEl.addEventListener('swiperight', () => { swipeRightCount += 1; });
-        hostEl.addEventListener('swipeleft', () => { swipeLeftCount += 1; });
+    it('does not take a drag for a long press, also when the pointer leaves the host before it is seen moving', () => {
+      send(inner, 'pointerdown', 30, 40);
+      send(document.body, 'pointermove', 400, 40);
+      wait(1000);
+      send(document.body, 'pointerup', 400, 40);
 
-        dispatchPointerEvent(hostEl, 'pointerdown', {
-            clientX: 50,
-            clientY: 60,
-            pointerId: POINTER_ID,
-            pointerType: 'touch'
-        });
-
-        dispatchPointerEvent(hostEl, 'pointermove', {
-            clientX: 110,
-            clientY: 60,
-            pointerId: POINTER_ID,
-            pointerType: 'touch'
-        });
-
-        now = 3200;
-
-        dispatchPointerEvent(hostEl, 'pointerup', {
-            clientX: 110,
-            clientY: 60,
-            pointerId: POINTER_ID,
-            pointerType: 'touch'
-        });
-
-        expect(swipeRightCount).toBe(1);
-        expect(swipeLeftCount).toBe(0);
+      expect(host.calls).toEqual([]);
     });
+  });
 
-    it.each([{ mode: 'horizontal', to: { clientX: 200, clientY: 60 } }, { mode: 'dashboard', to: { clientX: 50, clientY: 210 } }] as const)(
-        'does not take the drag of a control with data-no-swipe for a swipe: $mode', ({ mode, to }) => {
-            component.mode = mode;
-            syncFixture();
-            now = 3000;
-            const onSwipe = vi.fn();
-            ['swipeleft', 'swiperight', 'swipeup', 'swipedown'].forEach(type => hostEl.addEventListener(type, onSwipe));
-            const swipeFrom = (el: Element) => {
-                const pointer = { pointerId: POINTER_ID, pointerType: 'touch' };
-                dispatchPointerEvent(el, 'pointerdown', { clientX: 50, clientY: 60, ...pointer });
-                dispatchPointerEvent(el, 'pointermove', { ...to, ...pointer });
-                now += 200;
-                dispatchPointerEvent(el, 'pointerup', { ...to, ...pointer });
-            };
+  it.each<PointerType>(['touch', 'pen'])('calls the listener once for a double tap with %s', type => {
+    pointerType = type;
+    tap(inner);
+    wait(100);
+    tap(inner);
+    inner.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); // some browsers add one
 
-            swipeFrom(hostEl.querySelector('#control')!);
-            expect(onSwipe).not.toHaveBeenCalled();
+    expect(host.calls).toEqual(['doubletap']);
+  });
 
-            swipeFrom(hostEl);
-            expect(onSwipe).toHaveBeenCalledTimes(1);
-        });
+  it('calls the listener once for a double click', () => {
+    pointerType = 'mouse';
+    tap(inner);
+    wait(100);
+    tap(inner);
+    inner.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-    it('emits doubletap for two taps within interval', () => {
-        component.mode = 'press';
-        component.enableDoubleTap = true;
-        component.longPressMs = 400;
-        syncFixture();
-        now = 4000;
-        let doubleTapCount = 0;
-        hostEl.addEventListener('doubletap', () => { doubleTapCount += 1; });
+    expect(host.calls).toEqual(['doubletap']);
+  });
 
-        dispatchPointerEvent(hostEl, 'pointerdown', {
-            clientX: 20,
-            clientY: 20,
-            pointerId: POINTER_ID,
-            pointerType: 'touch'
-        });
+  it('takes no double tap from two taps that are far apart or too slow', () => {
+    tap(inner, 20);
+    tap(inner, 120);
+    wait(1000);
+    tap(inner, 120);
 
-        now = 4050;
+    expect(host.calls).toEqual([]);
+  });
 
-        dispatchPointerEvent(hostEl, 'pointerup', {
-            clientX: 20,
-            clientY: 20,
-            pointerId: POINTER_ID,
-            pointerType: 'touch'
-        });
+  it('does not take three taps for two double taps', () => {
+    for (let i = 0; i < 3; i++) tap(inner);
 
-        now = 4200;
+    expect(host.calls).toEqual(['doubletap']);
+  });
 
-        dispatchPointerEvent(hostEl, 'pointerdown', {
-            clientX: 20,
-            clientY: 20,
-            pointerId: POINTER_ID,
-            pointerType: 'touch'
-        });
+  it.each(['press', 'doubletap'])('cancels the browser click after a %s: it would close what the gesture opened', gesture => {
+    if (gesture === 'press') {
+      send(inner, 'pointerdown', 20, 20);
+      wait(400);
+    } else {
+      tap(inner);
+      tap(inner);
+    }
+    const contextMenu = new Event('contextmenu', { cancelable: true });
+    document.dispatchEvent(contextMenu);
 
-        now = 4250;
+    expect(contextMenu.defaultPrevented).toBe(true);
+    expect(releaseTouch().defaultPrevented).toBe(true);
+    expect(releaseTouch().defaultPrevented).toBe(false);
+  });
 
-        dispatchPointerEvent(hostEl, 'pointerup', {
-            clientX: 20,
-            clientY: 20,
-            pointerId: POINTER_ID,
-            pointerType: 'touch'
-        });
+  it('lets the next tap click when the touchend never comes', () => {
+    send(inner, 'pointerdown', 20, 20);
+    wait(400);
 
-        expect(doubleTapCount).toBe(1);
+    send(inner, 'pointerdown', 20, 20);
 
-        // The browser click that follows would close a dialog opened by the double tap.
-        expect(releaseTouch(hostEl).defaultPrevented).toBe(true);
-        expect(releaseTouch(hostEl).defaultPrevented).toBe(false);
-    });
+    expect(releaseTouch().defaultPrevented).toBe(false);
+  });
 
-    it('suppresses long-press when movement exceeds press slop', async () => {
-        component.mode = 'press';
-        component.longPressMs = 80;
-        component.pressMoveSlop = 8;
-        syncFixture();
-        now = 5000;
-        let pressCount = 0;
-        hostEl.addEventListener('press', () => { pressCount += 1; });
+  it('does not take the drag of a control with data-no-swipe for a swipe', () => {
+    const control = inner.querySelector('#control')!;
 
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-        dispatchPointerEvent(hostEl, 'pointerdown', {
-            clientX: 100,
-            clientY: 100,
-            pointerId: POINTER_ID,
-            pointerType: 'touch'
-        });
+    swipe(control, 150, 0);
+    swipe(control, 0, 150);
 
-        dispatchPointerEvent(hostEl, 'pointermove', {
-            clientX: 130,
-            clientY: 100,
-            pointerId: POINTER_ID,
-            pointerType: 'touch'
-        });
+    expect(host.calls).toEqual([]);
+  });
 
-        await vi.advanceTimersByTimeAsync(100);
-        vi.useRealTimers();
+  it('gives a long press to the inner of two hosts', () => {
+    host.outerMode.set('all');
+    host.innerMode.set('press');
+    fixture.detectChanges();
 
-        expect(pressCount).toBe(0);
-    });
+    send(inner, 'pointerdown', 30, 40);
+    wait(1000);
 
-    it('suppresses gestures when multi-pointer is active', async () => {
-        component.mode = 'press';
-        component.longPressMs = 80;
-        syncFixture();
-        now = 6000;
-        let pressCount = 0;
-        let doubleTapCount = 0;
-        hostEl.addEventListener('press', () => { pressCount += 1; });
-        hostEl.addEventListener('doubletap', () => { doubleTapCount += 1; });
+    expect(host.calls).toEqual(['press 30,40']);
+  });
 
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-        dispatchPointerEvent(hostEl, 'pointerdown', {
-            clientX: 10,
-            clientY: 10,
-            pointerId: 1,
-            pointerType: 'touch'
-        });
+  it('gives a double click to the inner of two hosts', () => {
+    host.outerMode.set('all');
+    fixture.detectChanges();
 
-        dispatchPointerEvent(hostEl, 'pointerdown', {
-            clientX: 12,
-            clientY: 12,
-            pointerId: 2,
-            pointerType: 'touch'
-        });
+    inner.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-        await vi.advanceTimersByTimeAsync(100);
-        vi.useRealTimers();
+    expect(host.calls).toEqual(['doubletap']);
+  });
 
-        expect(pressCount).toBe(0);
-        expect(doubleTapCount).toBe(0);
-    });
+  it('takes no long press or double tap in the parts to ignore, but still a swipe', () => {
+    host.outerMode.set('all');
+    fixture.detectChanges();
+    const ignored = fixture.nativeElement.querySelector('.ignored');
+
+    send(ignored, 'pointerdown', 30, 40);
+    wait(1000);
+    send(ignored, 'pointerup', 30, 40);
+    ignored.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(host.calls).toEqual([]);
+
+    swipe(ignored, 0, 120);
+    expect(host.calls).toEqual(['outer swipedown']);
+  });
+
+  it('recognizes nothing with two fingers, until both are lifted', () => {
+    send(inner, 'pointerdown', 10, 10);
+    send(inner, 'pointerdown', 60, 10, { pointerId: 2, isPrimary: false });
+    wait(1000);
+    send(inner, 'pointerup', 10, 200);
+    send(inner, 'pointerup', 60, 200, { pointerId: 2, isPrimary: false });
+    expect(host.calls).toEqual([]);
+
+    swipe(inner, 0, 120);
+    expect(host.calls).toEqual(['swipedown']);
+  });
+
+  it('ends a long press when a second finger lands outside the host', () => {
+    send(inner, 'pointerdown', 10, 10);
+    send(document.body, 'pointerdown', 600, 10, { pointerId: 2, isPrimary: false });
+    wait(1000);
+
+    expect(host.calls).toEqual([]);
+  });
+
+  it('ends a long press when the window loses the focus', () => {
+    send(inner, 'pointerdown', 10, 10);
+    window.dispatchEvent(new Event('blur'));
+    wait(1000);
+
+    expect(host.calls).toEqual([]);
+  });
+
+  it.each<[PointerType, number, boolean]>([
+    ['mouse', 2, true], ['mouse', 3, false], ['pen', 2, true], ['pen', 3, false], ['touch', 16, true], ['touch', 17, false]
+  ])('with %s, %i px of movement leaves a long press: %s', (type, moved, isPress) => {
+    pointerType = type;
+
+    send(inner, 'pointerdown', 10, 10);
+    send(inner, 'pointermove', 10 + moved, 10);
+    wait(1000);
+
+    expect(host.calls).toEqual(isPress ? ['press 10,10'] : []);
+  });
+
+  it('keeps the direction a swipe started in', () => {
+    send(inner, 'pointerdown', 200, 200);
+    send(inner, 'pointermove', 200, 210);
+    send(inner, 'pointermove', 280, 240);
+    send(inner, 'pointerup', 280, 240);
+
+    expect(host.calls).toEqual(['swipedown']);
+  });
+
+  it('recognizes nothing while something is dragged', () => {
+    const { isDragging } = TestBed.inject(DragStateService);
+
+    send(inner, 'pointerdown', 10, 10);
+    isDragging.set(true);
+    wait(1000);
+    send(inner, 'pointerup', 10, 10);
+    swipe(inner, 120, 0);
+    swipe(inner, 0, 120);
+
+    expect(host.calls).toEqual([]);
+  });
+
+  it('ignores the other mouse buttons', () => {
+    pointerType = 'mouse';
+
+    send(inner, 'pointerdown', 10, 10, { button: 2 });
+    wait(1000);
+
+    expect(host.calls).toEqual([]);
+  });
+
+  it('keeps a swipe that the browser ends, from where the pointer was last seen', () => {
+    send(inner, 'pointerdown', 200, 200);
+    send(inner, 'pointermove', 200, 320);
+    send(inner, 'pointercancel', 0, 0);
+
+    expect(host.calls).toEqual(['swipedown']);
+  });
+
+  it('stops with its host', () => {
+    send(inner, 'pointerdown', 200, 200);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    fixture.destroy();
+    wait(1000);
+    send(document.body, 'pointerup', 200, 320);
+
+    expect(host.calls).toEqual([]);
+    expect(warn).not.toHaveBeenCalled(); // Angular warns about an output of a destroyed host
+    warn.mockRestore();
+  });
 });

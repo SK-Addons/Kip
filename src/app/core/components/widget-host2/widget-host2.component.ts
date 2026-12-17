@@ -253,21 +253,13 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     return defaultCfg;
   }
 
-  /**
-   * Opens the widget's options in edit mode, and applies them when the user saves.
-   * @param event The gesture, kept from also reaching the dashboard.
-   */
-  public openOptions(event?: Event): void {
-    event?.stopPropagation();
+  /** Opens the widget's options in edit mode, and applies them when the user saves. */
+  public openOptions(): void {
     this.widgetEdit.openOptions(this.widgetProperties().config, saved => this.applyRuntimeConfig(saved));
   }
 
-  /**
-   * Opens the widget's menu in edit mode.
-   * @param event The gesture, kept from also reaching the dashboard.
-   */
-  public openMenu(event: Event): void {
-    event.stopPropagation();
+  /** Opens the widget's menu in edit mode. */
+  public openMenu(): void {
     this.widgetEdit.openMenu(this.host.nativeElement, this.widgetProperties().uuid);
   }
 

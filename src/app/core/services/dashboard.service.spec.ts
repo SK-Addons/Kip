@@ -1,6 +1,7 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { provideRouter, Router } from '@angular/router';
+import { beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { DashboardService } from './dashboard.service';
 
@@ -23,6 +24,33 @@ describe('DashboardService', () => {
     service.navigateToActive();
 
     expect(navigate).toHaveBeenCalledExactlyOnceWith(['/dashboard', opened]);
+  });
+
+  describe('changing the dashboard', () => {
+    let navigate: MockInstance<Router['navigate']>;
+
+    beforeEach(() => {
+      navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      service.dashboards.set(['a', 'b', 'c'].map(id => ({ id, configuration: [] })));
+    });
+
+    it.each([{ from: 1, next: 0, previous: 2 }, { from: 0, next: 2, previous: 1 }, { from: 2, next: 1, previous: 0 }])('goes around the list: %o', ({ from, next, previous }) => {
+      service.activeDashboard.set(from);
+
+      service.navigateToNextDashboard();
+      expect(navigate).toHaveBeenLastCalledWith(['/dashboard', next]);
+      service.navigateToPreviousDashboard();
+      expect(navigate).toHaveBeenLastCalledWith(['/dashboard', previous]);
+    });
+
+    it('keeps the dashboard that is being edited', () => {
+      service.setEditMode(true);
+
+      service.navigateToNextDashboard();
+      service.navigateToPreviousDashboard();
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   it('gives every duplicated widget a new UUID, group children included', () => {
@@ -76,5 +104,24 @@ describe('DashboardService', () => {
     });
 
     expect(service.widgetClipboard()).not.toHaveProperty('subGridOpts');
+  });
+});
+
+describe('DashboardService, isDashboardPage', () => {
+  @Component({ template: '' })
+  class PageComponent {}
+
+  it('follows the page, and waits for the first one', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', component: PageComponent }])] });
+    const service = TestBed.inject(DashboardService);
+    const router = TestBed.inject(Router);
+    expect(service.isDashboardPage()).toBe(false);
+
+    for (const [url, expected] of [
+      ['/dashboard/2', true], ['/settings', false], ['/chartplotter/0?x=1', true], ['/help/dashboards.md', false], ['/', true]
+    ] as const) {
+      await router.navigateByUrl(url);
+      expect(service.isDashboardPage(), url).toBe(expected);
+    }
   });
 });

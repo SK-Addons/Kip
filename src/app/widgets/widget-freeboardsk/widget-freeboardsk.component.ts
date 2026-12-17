@@ -1,4 +1,5 @@
 import { DashboardService } from './../../core/services/dashboard.service';
+import { SidebarsService } from '../../core/services/sidebars.service';
 import { AuthenticationService, IAuthorizationToken } from './../../core/services/authentication.service';
 import { SettingsService } from './../../core/services/settings.service';
 import { AfterViewInit, Component, ElementRef, effect, inject, input, OnDestroy, viewChild, untracked } from '@angular/core';
@@ -37,6 +38,7 @@ export class WidgetFreeboardskComponent implements AfterViewInit, OnDestroy {
   private readonly app = inject(AppService);
   private readonly auth = inject(AuthenticationService);
   protected readonly dashboard = inject(DashboardService);
+  private readonly sidebars = inject(SidebarsService);
 
   protected iframe = viewChild.required<ElementRef<HTMLIFrameElement>>('freeboardSkIframe');
 
@@ -150,10 +152,10 @@ export class WidgetFreeboardskComponent implements AfterViewInit, OnDestroy {
           if (!this.dashboard.isEditMode()) this.dashboard.navigateToNextDashboard();
           break;
         case 'swipeleft':
-          window.document.dispatchEvent(new Event('openLeftSidenav', { bubbles: true, cancelable: true }));
+          this.sidebars.toggleActions();
           break;
         case 'swiperight':
-          window.document.dispatchEvent(new Event('openRightSidenav', { bubbles: true, cancelable: true }));
+          this.sidebars.toggleNotifications();
           break;
       }
     }

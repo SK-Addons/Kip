@@ -4,7 +4,7 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardService } from './dashboard.service';
-import { uiEventService } from './uiEvent.service';
+import { DragStateService } from './drag-state.service';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { DialogService } from './dialog.service';
 import { WidgetEditService } from './widget-edit.service';
@@ -33,7 +33,7 @@ describe('WidgetEditService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: DashboardService, useValue: { ...actions, isEditMode, widgetClipboard } },
-        { provide: uiEventService, useValue: { isDragging } },
+        { provide: DragStateService, useValue: { isDragging } },
         { provide: DialogService, useValue: { openWidgetOptions: openDialog } },
         { provide: MatBottomSheet, useValue: { open: openSheet } }
       ]

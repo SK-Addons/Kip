@@ -1,7 +1,7 @@
 <div class="actions-container">
   <div class="actions-top-container">
-    @if (uiEvent.fullscreenSupported()) {
-      @if (!uiEvent.fullscreenStatus()) {
+    @if (screen.fullscreenSupported()) {
+      @if (!screen.fullscreenStatus()) {
         <button
           mat-flat-button
           class="action-button"
@@ -72,7 +72,7 @@
       mat-flat-button
       class="action-button"
       (click)="onActionItem('layout')"
-      [disabled]="!isDashboardContext()"
+      [disabled]="!dashboard.isDashboardPage()"
     >
       <span class="material-icons">lock_open</span>
     </button>

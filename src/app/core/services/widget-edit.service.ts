@@ -6,7 +6,7 @@ import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { cancelPendingWidgetMove } from '../utils/gridstack.util';
 import { DashboardService } from './dashboard.service';
 import { DialogService } from './dialog.service';
-import { uiEventService } from './uiEvent.service';
+import { DragStateService } from './drag-state.service';
 
 /**
  * What edit mode does with a widget or a group: opens its menu or its options. Only one is open at a time, and
@@ -17,7 +17,7 @@ export class WidgetEditService {
   private readonly _bottomSheet = inject(MatBottomSheet);
   private readonly _dialog = inject(DialogService);
   private readonly _dashboard = inject(DashboardService);
-  private readonly _uiEvent = inject(uiEventService);
+  private readonly _drag = inject(DragStateService);
   private _isOpen = false;
 
   /**
@@ -32,15 +32,11 @@ export class WidgetEditService {
    * this.widgetEdit.openMenu(this.host.nativeElement, this.widgetProperties().uuid);
    */
   public openMenu(element: Element, uuid: string, emptyArea?: { x: number; y: number }): void {
-    if (!this._dashboard.isEditMode() || this._uiEvent.isDragging() || this._isOpen) return;
+    if (!this._dashboard.isEditMode() || this._drag.isDragging() || this._isOpen) return;
 
     cancelPendingWidgetMove(element);
-    const isLinuxFirefox = /Linux/.test(navigator.platform) && /Firefox/.test(navigator.userAgent);
-    const data: WidgetMenuData = {
-      showCancel: isLinuxFirefox,
-      ...(emptyArea && { emptyArea: { canPaste: !!this._dashboard.widgetClipboard() } })
-    };
-    const sheet = this._bottomSheet.open(WidgetHostBottomSheetComponent, { disableClose: isLinuxFirefox, data });
+    const data: WidgetMenuData = emptyArea ? { emptyArea: { canPaste: !!this._dashboard.widgetClipboard() } } : {};
+    const sheet = this._bottomSheet.open(WidgetHostBottomSheetComponent, { data });
     this._isOpen = true;
     sheet.afterDismissed().subscribe(action => {
       this._isOpen = false;

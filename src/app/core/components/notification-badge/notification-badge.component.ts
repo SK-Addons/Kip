@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatBadgeModule } from '@angular/material/badge';
 import { INotificationInfo, NotificationsService } from '../../services/notifications.service';
+import { SidebarsService } from '../../services/sidebars.service';
 
 @Component({
   selector: 'notification-badge',
@@ -14,14 +15,14 @@ import { INotificationInfo, NotificationsService } from '../../services/notifica
 export class NotificationBadgeComponent {
   protected badgeButton = viewChild.required<ElementRef<HTMLButtonElement>>('badgeButton');
   private readonly _notifications = inject(NotificationsService);
+  private readonly _sidebars = inject(SidebarsService);
   protected readonly notificationsInfo: Signal<INotificationInfo> = toSignal(
     this._notifications.observerNotificationsInfo(),
     { requireSync: true }
   ) as Signal<INotificationInfo>;
 
   protected openNotificationMenu(): void {
-    const sidenavEvent = new Event('openRightSidenav', { bubbles: true, cancelable: true });
-    window.document.dispatchEvent(sidenavEvent);
+    this._sidebars.toggleNotifications();
   }
 
   protected onKeyDown(e: KeyboardEvent): void {

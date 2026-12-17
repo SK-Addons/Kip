@@ -20,7 +20,6 @@ export interface SwipeGuard {
    * Cancels the current gesture and releases any pointer capture.
    */
   onPointerCancel(event?: PointerEvent): void;
-  reset(): void;
 }
 
 export function createSwipeGuard(options: SwipeGuardOptions = {}): SwipeGuard {
@@ -98,7 +97,6 @@ export function createSwipeGuard(options: SwipeGuardOptions = {}): SwipeGuard {
         }
       }
       reset();
-    },
-    reset
+    }
   };
 }

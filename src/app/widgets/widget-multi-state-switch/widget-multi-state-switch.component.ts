@@ -133,7 +133,7 @@ export class WidgetMultiStateSwitchComponent {
   protected select(option: ISkPossibleValue): void {
     const path = this.getControlPath(this.cfg());
     if (!path) return;
-    this.signalkRequestsService.putRequest(path, option.value, this.id());
+    this.signalkRequestsService.putRequest(path, option.value, this.id(), `Multi-State Switch ${this.displayName()}`);
   }
 
   protected onOptionKey(event: Event, option: UiOption): void {

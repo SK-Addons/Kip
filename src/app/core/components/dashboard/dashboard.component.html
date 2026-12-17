@@ -1,5 +1,5 @@
 @let editMode = dashboard.isEditMode();
-<gridstack kipGestures [mode]="editMode ? 'editor' : 'dashboard'" [enablePress]="editMode" [enableDoubleTap]="false" #grid
+<gridstack kipGestures [mode]="editMode ? 'press' : 'dashboard'" [enablePress]="editMode" [enableDoubleTap]="false" ignorePressIn=".grid-stack-item" #grid
   [isEmpty]="false"
   [class.kip-widget-chosen]="chosenWidget()"
   [options]="gridOptions()"
@@ -12,8 +12,8 @@
   (resizeStopCB)="onResizeStop($event)"
   (pointerdown)="onPress($event)"
   kipResizeObserver (kipResize)="choose(null)"
-  (swipeup)="previousDashboard()"
-  (swipedown)="nextDashboard()"
+  (swipeup)="dashboard.navigateToPreviousDashboard()"
+  (swipedown)="dashboard.navigateToNextDashboard()"
   (press)="addNewWidget($event)"
 >
 </gridstack>
@@ -21,11 +21,11 @@
   <div
     class="dashboard-empty-state-container"
     kipGestures
-    [mode]="editMode ? 'editor' : 'dashboard'"
+    [mode]="editMode ? 'press' : 'dashboard'"
     [enablePress]="editMode"
     [enableDoubleTap]="false"
-    (swipeup)="previousDashboard()"
-    (swipedown)="nextDashboard()"
+    (swipeup)="dashboard.navigateToPreviousDashboard()"
+    (swipedown)="dashboard.navigateToNextDashboard()"
     (press)="addNewWidget($event)"
   >
     <div class="dashboard-empty-state-action">

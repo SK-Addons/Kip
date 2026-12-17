@@ -9,7 +9,6 @@ describe('WidgetHostBottomSheetComponent', () => {
 
   it.each<[string, WidgetMenuData | null, string[]]>([
     ['a widget', null, widgetActions],
-    ['a widget, where a tap outside cannot close the menu', { showCancel: true }, [...widgetActions, 'Close']],
     ['an empty area of a container', { emptyArea: { canPaste: false } }, ['Add Widget', ...widgetActions]],
     ['an empty area of a container, with a copied widget', { emptyArea: { canPaste: true } }, ['Add Widget', 'Paste', ...widgetActions]]
   ])('should offer the actions for %s', (_, data, expected) => {

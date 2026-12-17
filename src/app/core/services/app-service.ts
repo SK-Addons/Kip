@@ -253,6 +253,11 @@ export class AppService {
     appFilterWrapper.style.setProperty('--kip-nightModeFilters', additionalFilters);
   }
 
+  /** Turns night mode on or off by hand. When KIP follows the sun, until its next phase. */
+  public toggleNightMode(): void {
+    this.isNightMode.update(isNight => !isNight);
+  }
+
   /**
    * Applies the theme classes for the current state: the chosen theme by day, Dark at twilight
    * and at night so a bright Light theme is never shown after sunset. Night mode also dims, or

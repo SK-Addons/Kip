@@ -4,7 +4,7 @@ import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { UUID } from '../utils/uuid.util';
 import { BehaviorSubject, distinctUntilChanged, filter, map, shareReplay, skip, take } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import isEqual from 'lodash-es/isEqual';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { DefaultDashboard } from '../../../default-config/config.blank.dashboard';
@@ -36,6 +36,11 @@ export class DashboardService {
   /** The active dashboard is being edited. Its widgets take no input: see `WidgetHost2Component`. */
   public isEditMode = signal<boolean>(false);
   public widgetClipboard = signal<NgGridStackWidget | null>(null);
+  /** The page shows a dashboard, alone or next to the Chartplotter. False until the first page is open. */
+  public readonly isDashboardPage = toSignal(
+    this._router.events.pipe(filter(event => event instanceof NavigationEnd), map(() => this.isDashboardUrl())),
+    { initialValue: this._router.navigated && this.isDashboardUrl() }
+  );
 
   public readonly layoutEditSaved = signal<number>(0);
   public readonly layoutEditCanceled = signal<number>(0);
@@ -89,6 +94,11 @@ export class DashboardService {
         this._settings.saveDashboards(dashboards);
       });
     });
+  }
+
+  private isDashboardUrl(): boolean {
+    const [firstSegment] = this._router.url.slice(1).split(/[/?#]/);
+    return ['', 'dashboard', 'chartplotter'].includes(firstSegment);
   }
 
   private getRouteParam(paramName: string): string | null {
@@ -294,42 +304,6 @@ export class DashboardService {
   }
 
   /**
-   * Switches to the previous dashboard in the list.
-   * Wraps to the last dashboard if at the beginning.
-   * This only updates the internal state and does NOT trigger navigation or URL changes.
-   */
-  public previousDashboard(): void {
-    const current = this.activeDashboard();
-    if (current === null) {
-      this.activeDashboard.set(0);
-      return;
-    }
-    if ((current + 1) > (this.dashboards().length) - 1) {
-      this.activeDashboard.set(0);
-    } else {
-      this.activeDashboard.set(current + 1);
-    }
-  }
-
-  /**
-   * Switches to the next dashboard in the list.
-   * Wraps to the first dashboard if at the end.
-   * This only updates the internal state and does NOT trigger navigation or URL changes.
-   */
-  public nextDashboard(): void {
-    const current = this.activeDashboard();
-    if (current === null) {
-      this.activeDashboard.set(0);
-      return;
-    }
-    if ((current - 1) < 0) {
-      this.activeDashboard.set(this.dashboards().length - 1);
-    } else {
-      this.activeDashboard.set(current - 1);
-    }
-  }
-
-  /**
    * Navigates the router to the currently active dashboard, or to the first one when none is active yet
    * (KIP was opened or reloaded on another page).
    * This updates the browser URL and triggers Angular routing.
@@ -353,10 +327,11 @@ export class DashboardService {
 
   /**
    * Navigates to the next dashboard in the list.
-   * If the current dashboard is the first one, wraps around to the last dashboard.
+   * If the current dashboard is the first one, wraps around to the last dashboard. Does nothing in edit mode.
    * This updates the browser URL and triggers Angular routing.
    */
   public navigateToNextDashboard(): void {
+    if (this.isEditMode()) return;
     const current = this.activeDashboard() ?? 0;
     let nextDashboard = 0;
     if ((current - 1) < 0) {
@@ -369,10 +344,11 @@ export class DashboardService {
 
   /**
    * Navigates to the previous dashboard in the list.
-   * If the current dashboard is the last one, wraps around to the first dashboard.
+   * If the current dashboard is the last one, wraps around to the first dashboard. Does nothing in edit mode.
    * This updates the browser URL and triggers Angular routing.
    */
   public navigateToPreviousDashboard(): void {
+    if (this.isEditMode()) return;
     const current = this.activeDashboard() ?? 0;
     let nextDashboard = 0;
     if ((current + 1) >= this.dashboards().length) {

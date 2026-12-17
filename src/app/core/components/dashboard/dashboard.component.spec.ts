@@ -13,15 +13,14 @@ import { ToastService } from '../../services/toast.service';
 import { PluginConfigClientService } from '../../services/plugin-config-client.service';
 import { WidgetDatasetOrchestratorService } from '../../services/widget-dataset-orchestrator.service';
 import { DialogService } from '../../services/dialog.service';
-import { uiEventService } from '../../services/uiEvent.service';
+import { DragStateService } from '../../services/drag-state.service';
+import type { GesturePoint } from '../../directives/gesture.directive';
 import { KipResizeObserverDirective } from '../../directives/kip-resize-observer.directive';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
 
 interface DashboardComponentPrivateApi {
     saveDashboard: () => void;
-    nextDashboard: () => void;
-    previousDashboard: () => void;
     loadDashboard: (dashboardId: number) => void;
     deleteWidget: (item: unknown) => void;
     _gridstack: () => {
@@ -88,9 +87,7 @@ describe('DashboardComponent', () => {
             openFrameDialog: vi.fn().mockName("DialogService.openFrameDialog")
         };
         mockDialogService.openFrameDialog.mockReturnValue(of(null));
-        const mockUiEventService = {
-            addHotkeyListener: vi.fn().mockName("uiEventService.addHotkeyListener"),
-            removeHotkeyListener: vi.fn().mockName("uiEventService.removeHotkeyListener"),
+        const mockDragState = {
             isDragging: signal(false)
         };
 
@@ -103,7 +100,7 @@ describe('DashboardComponent', () => {
                 { provide: PluginConfigClientService, useValue: mockPluginConfigService },
                 { provide: WidgetDatasetOrchestratorService, useValue: mockDatasetLifecycleService },
                 { provide: DialogService, useValue: mockDialogService },
-                { provide: uiEventService, useValue: mockUiEventService }
+                { provide: DragStateService, useValue: mockDragState }
             ]
         }).compileComponents();
 
@@ -167,30 +164,6 @@ describe('DashboardComponent', () => {
         expect(error).toHaveBeenCalled();
         retry.mockRestore();
         error.mockRestore();
-    });
-
-    it('should navigate to next dashboard when locked', () => {
-        mockDashboardService.isEditMode.set(false);
-
-        privateApi.nextDashboard();
-
-        expect(mockDashboardService.navigateToNextDashboard).toHaveBeenCalled();
-    });
-
-    it('should navigate to previous dashboard when locked', () => {
-        mockDashboardService.isEditMode.set(false);
-
-        privateApi.previousDashboard();
-
-        expect(mockDashboardService.navigateToPreviousDashboard).toHaveBeenCalled();
-    });
-
-    it('should not navigate in edit mode', () => {
-        mockDashboardService.isEditMode.set(true);
-
-        privateApi.nextDashboard();
-
-        expect(mockDashboardService.navigateToNextDashboard).not.toHaveBeenCalled();
     });
 
     it('should mark newly added host widget to auto-open options on create', () => {
@@ -561,7 +534,7 @@ describe('DashboardComponent', () => {
             document.dispatchEvent(new Event('mouseup', { bubbles: true }));
 
             expect(onKey.mock.calls.map(([event]) => event.key)).toEqual(['Escape']);
-            await vi.waitFor(() => expect(TestBed.inject(uiEventService).isDragging()).toBe(false));
+            await vi.waitFor(() => expect(TestBed.inject(DragStateService).isDragging()).toBe(false));
             expect(group.locked).toBeUndefined();
         });
 
@@ -603,7 +576,7 @@ describe('DashboardComponent', () => {
 
             expect(onKey).not.toHaveBeenCalled();
             expect(group.locked).toBe(true);
-            expect(TestBed.inject(uiEventService).isDragging()).toBe(true);
+            expect(TestBed.inject(DragStateService).isDragging()).toBe(true);
 
             dragged.dispatchEvent(new Event('mouseup', { bubbles: true })); // gridstack's, for the finger that moves the widget
             expect(onKey).toHaveBeenCalledTimes(1);
@@ -759,8 +732,8 @@ describe('DashboardComponent', () => {
             const sheet = vi.spyOn(TestBed.inject(MatBottomSheet), 'open')
                 .mockReturnValueOnce({ afterDismissed: () => of(undefined) } as unknown as ReturnType<MatBottomSheet['open']>)
                 .mockReturnValueOnce({ afterDismissed: () => of('add') } as unknown as ReturnType<MatBottomSheet['open']>);
-            const press = () => (component as unknown as { addNewWidget: (e: Event) => void })
-                .addNewWidget(new CustomEvent('press', { detail: { x: 1, y: 1 } }));
+            const press = () => (component as unknown as { addNewWidget: (point: GesturePoint) => void })
+                .addNewWidget({ x: 1, y: 1 });
 
             press();
             expect(sheet).toHaveBeenCalledExactlyOnceWith(DashboardClipboardBottomSheetComponent);
@@ -822,18 +795,18 @@ describe('DashboardComponent', () => {
         expect(customizeButton).toBeFalsy();
     });
 
-    it('should navigate dashboards on empty-state swipe gestures when locked', () => {
-        mockDashboardService.isEditMode.set(false);
+    it.each(['gridstack', '.dashboard-empty-state-container'])('changes the dashboard with a swipe on %s', selector => {
         gridMock.grid.getGridItems.mockReturnValue([]);
-
         fixture.detectChanges();
+        const surface = fixture.debugElement.query(By.css(selector));
 
-        const overlay = fixture.nativeElement.querySelector('.dashboard-empty-state-container') as HTMLElement;
-        overlay.dispatchEvent(new CustomEvent('swipeup', { bubbles: true }));
-        overlay.dispatchEvent(new CustomEvent('swipedown', { bubbles: true }));
+        surface.triggerEventHandler('swipeup');
+        expect(mockDashboardService.navigateToPreviousDashboard).toHaveBeenCalledTimes(1);
+        expect(mockDashboardService.navigateToNextDashboard).not.toHaveBeenCalled();
 
-        expect(mockDashboardService.navigateToPreviousDashboard).toHaveBeenCalled();
-        expect(mockDashboardService.navigateToNextDashboard).toHaveBeenCalled();
+        surface.triggerEventHandler('swipedown');
+        expect(mockDashboardService.navigateToPreviousDashboard).toHaveBeenCalledTimes(1);
+        expect(mockDashboardService.navigateToNextDashboard).toHaveBeenCalledTimes(1);
     });
 
     it('should open add widget flow on empty-state press in edit mode', () => {
@@ -846,8 +819,8 @@ describe('DashboardComponent', () => {
 
         fixture.detectChanges();
 
-        const overlay = fixture.nativeElement.querySelector('.dashboard-empty-state-container') as HTMLElement;
-        overlay.dispatchEvent(new CustomEvent('press', { detail: { x: 120, y: 240 }, bubbles: true }));
+        const overlay = fixture.debugElement.query(By.css('.dashboard-empty-state-container'));
+        overlay.triggerEventHandler('press', { x: 120, y: 240 });
 
         expect(openAddWidgetDialogSpy).toHaveBeenCalledWith(gridMock.grid, 1, 1);
     });
@@ -862,20 +835,51 @@ describe('DashboardComponent', () => {
 
         fixture.detectChanges();
 
-        const overlay = fixture.nativeElement.querySelector('.dashboard-empty-state-container') as HTMLElement;
-        overlay.dispatchEvent(new CustomEvent('press', { detail: { x: 12, y: 24 }, bubbles: true }));
+        const overlay = fixture.debugElement.query(By.css('.dashboard-empty-state-container'));
+        overlay.triggerEventHandler('press', { x: 12, y: 24 });
 
         expect(openAddWidgetDialogSpy).not.toHaveBeenCalled();
     });
 
     it('should end the drag on pointer release, as gridstack sends no dragstop for a drop in another grid', async () => {
-        const uiEvents = TestBed.inject(uiEventService);
+        const drag = TestBed.inject(DragStateService);
         (component as unknown as { onInteractionStart: () => void }).onInteractionStart();
-        expect(uiEvents.isDragging()).toBe(true);
+        expect(drag.isDragging()).toBe(true);
 
         document.dispatchEvent(new Event('mouseup'));
 
-        await vi.waitFor(() => expect(uiEvents.isDragging()).toBe(false));
+        await vi.waitFor(() => expect(drag.isDragging()).toBe(false));
+    });
+
+    it('should not leave the app in a drag when the page is left during one', () => {
+        const drag = TestBed.inject(DragStateService);
+        (component as unknown as { onInteractionStart: () => void }).onInteractionStart();
+
+        fixture.destroy();
+
+        expect(drag.isDragging()).toBe(false);
+    });
+
+    it('should add a widget from a long press on the grid, but not on one of its widgets', () => {
+        mockDashboardService.isEditMode.set(true);
+        fixture.detectChanges();
+        const add = vi.spyOn(component as unknown as { openAddWidgetDialog: () => void }, 'openAddWidgetDialog')
+            .mockImplementation(() => undefined);
+        const grid: HTMLElement = fixture.nativeElement.querySelector('gridstack');
+        const item = grid.appendChild(document.createElement('div'));
+        item.className = 'grid-stack-item';
+        const longPress = (target: HTMLElement) => {
+            vi.useFakeTimers();
+            target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, pointerType: 'touch' }));
+            vi.advanceTimersByTime(1000);
+            vi.useRealTimers();
+        };
+
+        longPress(item);
+        expect(add).not.toHaveBeenCalled();
+
+        longPress(grid);
+        expect(add).toHaveBeenCalledTimes(1);
     });
 
     it('should remove datasets of a deleted group and its children', () => {

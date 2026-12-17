@@ -1,5 +1,5 @@
 import type { Mock } from "vitest";
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, input, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
@@ -12,7 +12,7 @@ import { Dashboard, DashboardService } from '../../services/dashboard.service';
 import { WidgetService } from '../../services/widget.service';
 import { AppService } from '../../services/app-service';
 import { DashboardHistorySeriesSyncService } from '../../services/dashboard-history-series-sync.service';
-import { uiEventService } from '../../services/uiEvent.service';
+import { DragStateService } from '../../services/drag-state.service';
 import { SettingsService } from '../../services/settings.service';
 import { UnitsService } from '../../services/units.service';
 import { KipSeriesApiClientService } from '../../services/kip-series-api-client.service';
@@ -140,7 +140,7 @@ describe('WidgetHost2Component', () => {
                     }
                 },
                 {
-                    provide: uiEventService,
+                    provide: DragStateService,
                     useValue: {
                         isDragging: signal(false)
                     }
@@ -192,13 +192,50 @@ describe('WidgetHost2Component', () => {
         expect(content.inert).toBe(false);
     });
 
+    describe('a finger on a control of the widget', () => {
+        /** The browser makes a click from the touchend, unless it is canceled. */
+        const givesClick = (heldFor = 50): boolean => {
+            const control = fixture.nativeElement.querySelector('.widget-content');
+            const pointer = { bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, pointerType: 'touch' };
+            control.dispatchEvent(new PointerEvent('pointerdown', pointer));
+            vi.advanceTimersByTime(heldFor);
+            control.dispatchEvent(new PointerEvent('pointerup', pointer));
+            const touchend = new Event('touchend', { bubbles: true, cancelable: true });
+            control.dispatchEvent(touchend);
+            vi.advanceTimersByTime(80);
+            return !touchend.defaultPrevented;
+        };
+
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+
+        it('operates it each time while the dashboard is locked, also with quick taps and a long press', () => {
+            fixture.detectChanges();
+
+            expect([givesClick(), givesClick(), givesClick()]).toEqual([true, true, true]);
+            expect(givesClick(1500)).toBe(true);
+        });
+
+        it('opens the options or the menu in edit mode, without a click on what they open', () => {
+            dashboard.isEditMode.set(true);
+            fixture.detectChanges();
+
+            expect([givesClick(), givesClick()]).toEqual([true, false]);
+            expect(dialogServiceMock.openWidgetOptions).toHaveBeenCalledTimes(1);
+
+            vi.advanceTimersByTime(1000);
+            expect(givesClick(1500)).toBe(false);
+            expect(bottomSheetMock.open).toHaveBeenCalledTimes(1);
+        });
+    });
+
     it('opens the options and the widget menu from gestures on the card in edit mode', () => {
         dashboard.isEditMode.set(true);
         fixture.detectChanges();
         const card = fixture.debugElement.query(By.css('.widget-card'));
 
-        card.triggerEventHandler('doubletap', new CustomEvent('doubletap'));
-        card.triggerEventHandler('press', new CustomEvent('press'));
+        card.triggerEventHandler('doubletap');
+        card.triggerEventHandler('press');
 
         expect(dialogServiceMock.openWidgetOptions).toHaveBeenCalledTimes(1);
         expect(bottomSheetMock.open).toHaveBeenCalledTimes(1);
@@ -245,7 +282,7 @@ describe('WidgetHost2Component', () => {
     it('ignores options dialog open request when dashboard is locked', () => {
         dashboard.isEditMode.set(false);
 
-        component.openOptions(new Event('dblclick'));
+        component.openOptions();
 
         expect(dialogServiceMock.openWidgetOptions).not.toHaveBeenCalled();
     });
@@ -396,10 +433,10 @@ describe('WidgetHost2Component', () => {
 
     it('suppresses bottom sheet opening while dragging', () => {
         dashboard.isEditMode.set(true);
-        const uiEvents = TestBed.inject(uiEventService);
-        uiEvents.isDragging.set(true);
+        const drag = TestBed.inject(DragStateService);
+        drag.isDragging.set(true);
 
-        component.openMenu(new Event('press'));
+        component.openMenu();
 
         expect(bottomSheetMock.open).not.toHaveBeenCalled();
     });

@@ -1,6 +1,7 @@
 import { AfterViewInit, Component, ElementRef, inject, OnDestroy, viewChild, input } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { DashboardService } from '../../core/services/dashboard.service';
+import { SidebarsService } from '../../core/services/sidebars.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { generateSwipeScript } from '../../core/utils/iframe-inputs-inject.utils';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
@@ -18,6 +19,7 @@ export class WidgetHoekensAnchorAlarmComponent implements AfterViewInit, OnDestr
   public theme = input.required<ITheme>();
 
   protected readonly _dashboard = inject(DashboardService);
+  private readonly _sidebars = inject(SidebarsService);
   private readonly _sanitizer = inject(DomSanitizer);
   private readonly settings = inject(SettingsService);
 
@@ -69,16 +71,12 @@ export class WidgetHoekensAnchorAlarmComponent implements AfterViewInit, OnDestr
         case 'swipedown':
           this._dashboard.navigateToNextDashboard();
           break;
-        case 'swipeleft': {
-          const leftSidebarEvent = new Event('openLeftSidenav', { bubbles: true, cancelable: true });
-          window.document.dispatchEvent(leftSidebarEvent);
+        case 'swipeleft':
+          this._sidebars.toggleActions();
           break;
-        }
-        case 'swiperight': {
-          const rightSidebarEvent = new Event('openRightSidenav', { bubbles: true, cancelable: true });
-          window.document.dispatchEvent(rightSidebarEvent);
+        case 'swiperight':
+          this._sidebars.toggleNotifications();
           break;
-        }
         default:
           break;
       }

@@ -1,44 +1,29 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnDestroy } from '@angular/core';
 import { GestureDirective } from '../../directives/gesture.directive';
 import { Dashboard, DashboardService } from '../../services/dashboard.service';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { DialogService } from '../../services/dialog.service';
-import { CdkDropList, CdkDrag, CdkDragDrop, CdkDragMove, moveItemInArray } from '@angular/cdk/drag-drop';
+import { CdkDropList, CdkDrag, CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { DashboardsBottomSheetComponent } from '../dashboards-bottom-sheet/dashboards-bottom-sheet.component';
 import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
-import { uiEventService } from '../../services/uiEvent.service';
-import { DomSanitizer } from '@angular/platform-browser';
+import { DragStateService } from '../../services/drag-state.service';
 
 
 @Component({
   selector: 'dashboards-editor',
   imports: [MatBottomSheetModule, MatButtonModule, MatIconModule, CdkDropList, CdkDrag, GestureDirective],
   templateUrl: './dashboards-editor.component.html',
-  styleUrl: './dashboards-editor.component.scss',
-  host: {
-    '(document:mouseup)': 'onPointerRelease()',
-    '(document:touchend)': 'onPointerRelease()'
-  }
+  styleUrl: './dashboards-editor.component.scss'
 })
-export class DashboardsEditorComponent {
+export class DashboardsEditorComponent implements OnDestroy {
   protected readonly pageTitle = 'Dashboards';
   private _bottomSheet = inject(MatBottomSheet);
   protected _dashboard = inject(DashboardService);
-  private _uiEvent = inject(uiEventService);
+  private _drag = inject(DragStateService);
   private _dialog = inject(DialogService);
-  private _sanitizer = inject(DomSanitizer);
-  /** True while bottom sheet open */
-  protected readonly _sheetOpen = signal(false);
   /** True while the options of a dashboard are open */
   private _optionsOpen = false;
-  /** Suppress starting a drag after a press consumed the pointer */
-  protected readonly suppressDrag = signal(false);
-
-  // Drag / press coordination flags
-  private _dragActive = false;       // true between dragStart and dragEnd
-  private _dragMoved = false;        // becomes true once movement surpasses threshold
-  private readonly _dragSuppressThresholdPx = 4; // movement to treat as a real drag
 
   protected addDashboard(): void {
     this._dialog.openDashboardPageEditorDialog({
@@ -53,20 +38,9 @@ export class DashboardsEditorComponent {
     });
   }
 
-  protected openBottomSheet(index: number): void {
-    if (this._sheetOpen()) {
-      return; // guard against re-entrancy / duplicate opens
-    }
-    this._sheetOpen.set(true);
-    // Detect Linux Firefox for workaround
-    const isLinuxFirefox = typeof navigator !== 'undefined' &&
-      /Linux/.test(navigator.platform) &&
-      /Firefox/.test(navigator.userAgent);
-    const sheetRef = this._bottomSheet.open(DashboardsBottomSheetComponent, isLinuxFirefox ? { disableClose: true, data: { showCancel: true } } : {});
-    sheetRef.afterDismissed().subscribe((action) => {
-      this._sheetOpen.set(false);
-      // The release of the press came while the sheet was open: the next press must work.
-      this.suppressDrag.set(false);
+  protected openMenu(index: number): void {
+    this.cancelPendingDrag();
+    this._bottomSheet.open(DashboardsBottomSheetComponent).afterDismissed().subscribe(action => {
       switch (action) {
         case 'delete':
           this.deleteDashboard(index);
@@ -84,7 +58,7 @@ export class DashboardsEditorComponent {
 
   protected editDashboard(itemIndex: number): void {
     const dashboard = this._dashboard.dashboards()[itemIndex];
-    // A double tap on a touch screen comes twice: a second dialog would undo what is saved in the first.
+    // The Enter key can come twice before the dialog takes the focus: a second dialog would undo what is saved in the first.
     if (!dashboard || this._optionsOpen) {
       return;
     }
@@ -146,53 +120,17 @@ export class DashboardsEditorComponent {
     });
   }
 
-  protected dragStart(): void {
-    if (this._sheetOpen() || this.suppressDrag()) return; // block drag while sheet open or suppressed
-    this._uiEvent.isDragging.set(true);
-    this._dragActive = true;
-    this._dragMoved = false; // reset for new gesture
+  /** The CDK sends no end when the page is left during a move. */
+  ngOnDestroy(): void {
+    this.setDragging(false);
   }
 
-  protected dragEnd(): void {
-    this._uiEvent.isDragging.set(false);
-    this._dragActive = false;
-    // Reset movement flag shortly after drag end so future presses work.
-    // Timeout lets finish any internal gesture state before we allow a new press.
-    setTimeout(() => { this._dragMoved = false; }, 60);
+  protected setDragging(isDragging: boolean): void {
+    this._drag.isDragging.set(isDragging);
   }
 
-  protected onDragMoved(ev: CdkDragMove<unknown>): void {
-    if (!this._dragActive || this._dragMoved) return;
-    const dist = Math.hypot(ev.distance.x, ev.distance.y);
-    if (dist > this._dragSuppressThresholdPx) {
-      this._dragMoved = true;
-    }
-  }
-
-  protected onPress(index: number): void {
-    // Avoid passive listener warnings and duplicate opens; no need to preventDefault/stopPropagation here
-    if (this._sheetOpen()) return;
-    // Suppress press if an actual drag movement occurred
-    if (this._dragMoved) return;
-    // Cancel pointer sequence so moving while holding does not initiate drag
-    this.cancelPointerSequence();
-    this.openBottomSheet(index);
-  }
-
-  private cancelPointerSequence(): void {
-    this.suppressDrag.set(true);
-    this._dragActive = false;
-    this._dragMoved = false;
-    // Dispatch synthetic pointer end events to end any potential drag tracking
-    ['pointerup', 'mouseup', 'touchend'].forEach(type => {
-      document.dispatchEvent(new Event(type, { bubbles: true }));
-    });
-  }
-
-  protected onPointerRelease(): void {
-    // Allow future drags after actual release, but only if sheet not open
-    if (!this._sheetOpen()) {
-      this.suppressDrag.set(false);
-    }
+  /** Without it, the tile follows the pointer behind the menu. The CDK has no call for it: it waits for these events. */
+  private cancelPendingDrag(): void {
+    ['mouseup', 'touchend'].forEach(type => document.dispatchEvent(new Event(type)));
   }
 }

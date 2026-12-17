@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { SidebarsService } from '../../services/sidebars.service';
 import { NotificationBadgeComponent } from './notification-badge.component';
 
 describe('NotificationBadgeComponent', () => {
@@ -19,5 +20,11 @@ describe('NotificationBadgeComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('opens the notifications side bar', () => {
+    fixture.nativeElement.querySelector('button').click();
+
+    expect(TestBed.inject(SidebarsService).notificationsOpen()).toBe(true);
   });
 });

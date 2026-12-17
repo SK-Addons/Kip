@@ -77,14 +77,14 @@ describe('GroupWidgetComponent', () => {
   });
 
   it('opens its menu on itself', () => {
-    component.openMenu(new Event('press'));
+    component.openMenu();
 
     expect(widgetEdit.openMenu).toHaveBeenCalledExactlyOnceWith(fixture.nativeElement, 'group-widget-test');
   });
 
   it('tells its menu where an empty area is pressed, but not for the title', () => {
     const [emptyArea, title] = fixture.debugElement.queryAll(By.css('.group-surface, .title-surface'));
-    const press = () => new CustomEvent('press', { detail: { x: 120, y: 80 } });
+    const press = () => ({ x: 120, y: 80 });
 
     emptyArea.triggerEventHandler('press', press());
     expect(widgetEdit.openMenu).toHaveBeenLastCalledWith(fixture.nativeElement, 'group-widget-test', { x: 120, y: 80 });
@@ -111,9 +111,11 @@ describe('GroupWidgetComponent', () => {
   it('opens neither its menu nor its options from its move control', () => {
     const moveControl: HTMLElement = fixture.nativeElement.querySelector('.group-handle');
 
-    for (const gesture of ['press', 'doubletap']) {
-      moveControl.dispatchEvent(new CustomEvent(gesture, { bubbles: true, detail: { x: 1, y: 1 } }));
-    }
+    vi.useFakeTimers();
+    moveControl.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, pointerType: 'touch' }));
+    vi.advanceTimersByTime(2000);
+    vi.useRealTimers();
+    moveControl.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
     expect(widgetEdit.openMenu).not.toHaveBeenCalled();
     expect(widgetEdit.openOptions).not.toHaveBeenCalled();

@@ -1,5 +1,5 @@
 import { AfterViewInit, Component, DestroyRef, inject, OnDestroy, viewChild, effect, untracked, signal } from '@angular/core';
-import { GestureDirective } from '../../directives/gesture.directive';
+import { GestureDirective, GesturePoint } from '../../directives/gesture.directive';
 import { KipResizeObserverDirective } from '../../directives/kip-resize-observer.directive';
 import { GridstackComponent, NgGridStackNode, NgGridStackWidget, NgGridStackOptions, elementCB, GridItemCompHTMLElement, nodesCB } from 'gridstack/dist/angular';
 import { GridItemHTMLElement, GridStack, GridStackNode, GridStackOptions } from 'gridstack';
@@ -13,8 +13,7 @@ import { DialogService } from '../../services/dialog.service';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
-import { finalize } from 'rxjs/operators';
-import { uiEventService } from '../../services/uiEvent.service';
+import { DragStateService } from '../../services/drag-state.service';
 import { WidgetDescription } from '../../services/widget.service';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { Router } from '@angular/router';
@@ -28,8 +27,6 @@ import { PluginConfigClientService } from '../../services/plugin-config-client.s
 
 /** Marks the group under a moved widget when it has no room for it, see `_grid-edit.scss`. */
 const FULL_GROUP_CLASS = 'kip-group-full';
-
-interface PressGestureDetail { x?: number; y?: number; center?: { x: number; y: number }; }
 
 @Component({
   selector: 'dashboard',
@@ -46,7 +43,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   private readonly _bottomSheet = inject(MatBottomSheet);
   protected readonly dashboard = inject(DashboardService);
   private readonly _destroyRef = inject(DestroyRef);
-  private readonly _uiEvent = inject(uiEventService);
+  private readonly _drag = inject(DragStateService);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
   private readonly _pluginConfig = inject(PluginConfigClientService);
   protected readonly _router = inject(Router);
@@ -77,9 +74,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     subGridOpts: this.subGridOptions,
     children: []
   });
-  private _boundHandleKeyDown = this.handleKeyDown.bind(this);
-  /** The clipboard menu or the Add Widget dialog is open. */
-  private _addMenuOpen = false;
   /** Groups without enough room for the widget being moved. */
   private _refusingGroups: GridStackNode[] = [];
   /** The widget that shows its resize controls around it, see `choose()`. */
@@ -131,10 +125,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     this._gridstack().grid?.setStatic(!this._previousEditMode);
     this.syncGridEmptyState();
-    this._uiEvent.addHotkeyListener(
-      this._boundHandleKeyDown,
-      { ctrlKey: true, keys: ['arrowdown', 'arrowup'] } // Filter for arrow keys with Ctrl
-    );
 
     this.dashboard.widgetAction$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe((action: widgetOperation | null) => {
       if (action) {
@@ -167,14 +157,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private handleKeyDown(key: string): void {
-    if (key === 'arrowdown') {
-      this.previousDashboard();
-    } else if (key === 'arrowup') {
-      this.nextDashboard();
-    }
-  }
-
   /**
    * Load a dashboard from configuration in batch mode
    * @param {number} dashboardId the ID of the dashboard to load
@@ -205,7 +187,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   protected onInteractionStart(): void {
     const grid = this._gridstack().grid;
     if (grid) syncGroupCellHeight(grid);
-    this._uiEvent.isDragging.set(true);
+    this._drag.isDragging.set(true);
   }
 
   /** A press chooses the widget under it, and puts away the controls around another one. */
@@ -306,12 +288,12 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     });
     this._refusingGroups = [];
     // Clear the flag once any pending pointerup has been processed.
-    setTimeout(() => this._uiEvent.isDragging.set(false), 0);
+    setTimeout(() => this._drag.isDragging.set(false), 0);
   }
 
   /** Gridstack sends no dragstop when a widget is dropped in another grid (in or out of a group). */
   protected onPointerRelease(): void {
-    if (this._uiEvent.isDragging()) this.onInteractionStop();
+    if (this._drag.isDragging()) this.onInteractionStop();
   }
 
   /** Also called for the widgets of a group: gridstack sends all events to the dashboard's grid. */
@@ -360,21 +342,14 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     this.dashboard.notifyLayoutEditCanceled();
   }
 
-  protected addNewWidget(e: Event | CustomEvent): void {
-    if (this.dashboard.isEditMode() && (e as CustomEvent).detail !== undefined) {
-      const detail = ((e as CustomEvent).detail || {}) as PressGestureDetail;
-      const inputX = detail.center?.x ?? detail.x ?? 0;
-      const inputY = detail.center?.y ?? detail.y ?? 0;
-      const gridCmp = this._gridstack();
-      const grid = gridCmp.grid;
-      if (!grid) return;
-      if (this._addMenuOpen) return; // double-open from duplicate press or bubbling
-      const { x, y } = grid.getCellFromPixel({ left: inputX, top: inputY });
-      if (this.dashboard.widgetClipboard()) {
-        this.openClipboardBottomSheet(grid, x, y);
-      } else {
-        this.openAddWidgetDialog(grid, x, y);
-      }
+  protected addNewWidget(point: GesturePoint): void {
+    const grid = this._gridstack().grid;
+    if (!grid || !this.dashboard.isEditMode()) return;
+    const { x, y } = grid.getCellFromPixel({ left: point.x, top: point.y });
+    if (this.dashboard.widgetClipboard()) {
+      this.openClipboardBottomSheet(grid, x, y);
+    } else {
+      this.openAddWidgetDialog(grid, x, y);
     }
   }
 
@@ -391,10 +366,8 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   private openClipboardBottomSheet(grid: GridStack, x: number, y: number): void {
-    this._addMenuOpen = true;
     const sheetRef = this._bottomSheet.open(DashboardClipboardBottomSheetComponent);
     sheetRef.afterDismissed().subscribe(action => {
-      this._addMenuOpen = false;
       switch (action) {
         case 'paste':
           if (this.isStillEditable(grid)) this.pasteCopiedWidget(grid, x, y);
@@ -412,13 +385,10 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   private openAddWidgetDialog(grid: GridStack, x: number, y: number): void {
-    this._addMenuOpen = true;
-
     this._dialog.openFrameDialog({
       title: 'Add Widget',
       component: 'select-widget',
     }, true)
-    .pipe(finalize(() => { this._addMenuOpen = false; }))
     .subscribe(async data => {
       if (!data || typeof data !== 'object') return; // clicked cancel or invalid data
       const widget = data as WidgetDescription;
@@ -688,18 +658,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     return (node.subGridOpts?.children ?? []) as NgGridStackWidget[];
   }
 
-  protected nextDashboard(): void {
-    if (!this.dashboard.isEditMode()) {
-      this.dashboard.navigateToNextDashboard();
-    }
-  }
-
-  protected previousDashboard(): void {
-    if (!this.dashboard.isEditMode()) {
-      this.dashboard.navigateToPreviousDashboard();
-    }
-  }
-
   protected editDashboard(): void {
     this.dashboard.setEditMode(true);
   }
@@ -709,6 +667,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this._uiEvent.removeHotkeyListener(this._boundHandleKeyDown);
+    this._drag.isDragging.set(false); // gridstack sends no dragstop when the page is left during a move
   }
 }

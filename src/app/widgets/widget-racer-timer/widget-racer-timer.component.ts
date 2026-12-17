@@ -18,7 +18,7 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import { readingWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../shared/control-colors';
-import { formatClock, playBeep } from '../shared/racing';
+import { formatClock, playBeep, RACER_ERROR_LABEL } from '../shared/racing';
 import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 
 @Component({
@@ -157,13 +157,13 @@ export class WidgetRacerTimerComponent {
   }
 
   public sendStartTimerCommand(command: string): void {
-    this.signalk.putRequest('navigation.racing.setStartTime', { command }, this.id());
+    this.signalk.putRequest('navigation.racing.setStartTime', { command }, this.id(), RACER_ERROR_LABEL);
     if (command === 'start') this.mode.set(0);
     if (command === 'reset') { this.startAtTime.set('HH:MM:SS'); this.mode.set(1); }
   }
 
   public adjustStartTime(delta: number): void {
-    this.signalk.putRequest('navigation.racing.setStartTime', { command: 'adjust', delta }, this.id());
+    this.signalk.putRequest('navigation.racing.setStartTime', { command: 'adjust', delta }, this.id(), RACER_ERROR_LABEL);
   }
 
   public setStartTime(): void {
@@ -172,7 +172,7 @@ export class WidgetRacerTimerComponent {
     const hours = parts[0]; const minutes = parts[1]; const seconds = parts.length >= 3 ? parts[2] : 0;
     const date = new Date(now); date.setHours(hours, minutes, seconds, 0); if (date <= now) date.setDate(date.getDate() + 1);
     this.mode.set(0);
-    this.signalk.putRequest('navigation.racing.setStartTime', { command: 'set', startTime: date.toISOString() }, this.id());
+    this.signalk.putRequest('navigation.racing.setStartTime', { command: 'set', startTime: date.toISOString() }, this.id(), RACER_ERROR_LABEL);
   }
 
   // Helpers

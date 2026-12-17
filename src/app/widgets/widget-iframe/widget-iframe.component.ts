@@ -1,6 +1,7 @@
 import { Component, effect, ElementRef, inject, OnDestroy, signal, viewChild, input } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { DashboardService } from '../../core/services/dashboard.service';
+import { SidebarsService } from '../../core/services/sidebars.service';
 import { generateSwipeScript } from '../../core/utils/iframe-inputs-inject.utils';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
@@ -20,6 +21,7 @@ export class WidgetIframeComponent implements OnDestroy {
   // Runtime directive (config merge done by container)
   protected readonly runtime = inject(WidgetRuntimeDirective);
   protected readonly _dashboard = inject(DashboardService);
+  private readonly _sidebars = inject(SidebarsService);
   private readonly _sanitizer = inject(DomSanitizer);
 
   // Static default config (legacy parity)
@@ -72,16 +74,12 @@ export class WidgetIframeComponent implements OnDestroy {
         case 'swipedown':
           this._dashboard.navigateToNextDashboard();
           break;
-        case 'swipeleft': {
-          const leftSidebarEvent = new Event('openLeftSidenav', { bubbles: true, cancelable: true });
-          window.document.dispatchEvent(leftSidebarEvent);
+        case 'swipeleft':
+          this._sidebars.toggleActions();
           break;
-        }
-        case 'swiperight': {
-          const rightSidebarEvent = new Event('openRightSidenav', { bubbles: true, cancelable: true });
-          window.document.dispatchEvent(rightSidebarEvent);
+        case 'swiperight':
+          this._sidebars.toggleNotifications();
           break;
-        }
         default:
           break;
       }

@@ -1,7 +1,7 @@
 import { afterNextRender, Component, ElementRef, inject, input, OnInit } from '@angular/core';
 import { WidgetTitleComponent } from '../widget-title/widget-title.component';
 import { DashboardService } from '../../services/dashboard.service';
-import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from "../../directives/gesture.directive";
+import { GestureDirective, GesturePoint, WIDGET_EDIT_LONG_PRESS_MS } from "../../directives/gesture.directive";
 import { IWidget, IWidgetSvcConfig } from '../../interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../directives/widget-runtime.directive';
 import { ToastService } from '../../services/toast.service';
@@ -219,12 +219,8 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
     return { widgetProperties: this.widgetProperties() } as NgCompInputs;
   }
 
-  /**
-   * Opens the group's options in edit mode, and applies them when the user saves.
-   * @param event The gesture, kept from also reaching the dashboard.
-   */
-  public openOptions(event?: Event): void {
-    event?.stopPropagation();
+  /** Opens the group's options in edit mode, and applies them when the user saves. */
+  public openOptions(): void {
     this._widgetEdit.openOptions(this.runtime.options(), saved => {
       this.runtime.setRuntimeConfig(this.makeRoomForTitle(saved) ? saved : { ...saved, showLabel: false });
       this.syncConfigToWidget();
@@ -234,20 +230,14 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
 
   /**
    * Opens the menu of an empty area: adds or pastes a widget there, or acts on the group itself.
-   * @param e Press event, with the place of the press.
+   * @param point The place of the press.
    */
-  protected openEmptyAreaMenu(e: CustomEvent<{ x: number; y: number }>): void {
-    e.stopPropagation();
-    const { x, y } = e.detail;
-    this._widgetEdit.openMenu(this._host.nativeElement, this.widgetProperties().uuid, { x, y });
+  protected openEmptyAreaMenu(point: GesturePoint): void {
+    this._widgetEdit.openMenu(this._host.nativeElement, this.widgetProperties().uuid, point);
   }
 
-  /**
-   * Opens the group's own menu in edit mode.
-   * @param event The gesture, kept from also reaching the dashboard.
-   */
-  public openMenu(event: Event): void {
-    event.stopPropagation();
+  /** Opens the group's own menu in edit mode. */
+  public openMenu(): void {
     this._widgetEdit.openMenu(this._host.nativeElement, this.widgetProperties().uuid);
   }
 }

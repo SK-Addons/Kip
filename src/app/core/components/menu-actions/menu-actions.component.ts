@@ -1,14 +1,13 @@
-import { AfterViewInit, Component, ElementRef, inject, input, OnDestroy, computed, viewChild, viewChildren } from '@angular/core';
+import { Component, ElementRef, inject, computed, viewChild, viewChildren } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { DashboardService } from '../../services/dashboard.service';
-import { MatSidenav } from '@angular/material/sidenav';
 import { AppService } from '../../services/app-service';
 import { LargeIconTile, TileLargeIconComponent } from '../tile-large-icon/tile-large-icon.component';
-import { uiEventService } from '../../services/uiEvent.service';
+import { ScreenService } from '../../services/screen.service';
+import { SidebarsService } from '../../services/sidebars.service';
 import { SettingsService } from '../../services/settings.service';
-import { Router, NavigationEnd } from '@angular/router';
-import { distinctUntilChanged, filter, map, startWith } from 'rxjs';
+import { Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 interface MenuActionItem extends LargeIconTile {
@@ -28,10 +27,10 @@ interface MenuActionItem extends LargeIconTile {
   styleUrl: './menu-actions.component.scss'
 })
 
-export class MenuActionsComponent implements AfterViewInit, OnDestroy {
-  protected actionsSidenav = input.required<MatSidenav>();
+export class MenuActionsComponent {
+  private readonly sidebars = inject(SidebarsService);
   private readonly _router = inject(Router);
-  protected uiEvent = inject(uiEventService);
+  protected readonly screen = inject(ScreenService);
   protected dashboard = inject(DashboardService);
   protected app = inject(AppService);
   private _settings = inject(SettingsService);
@@ -39,35 +38,6 @@ export class MenuActionsComponent implements AfterViewInit, OnDestroy {
   private readonly _tiles = viewChildren<unknown, ElementRef<HTMLElement>>('tile', { read: ElementRef });
   protected isAutoNightMode = toSignal(this._settings.getAutoNightModeAsO(), { requireSync: true });
 
-  // Reactive signal: true when URL is '/', '/dashboard', or any '/dashboard/*'
-  private readonly _initialDashboardMatch = (() => {
-    const tree = this._router.parseUrl(this._router.url);
-    const primary = tree.root.children['primary'];
-    const segments = primary ? primary.segments.map(s => s.path) : [];
-    return (
-      segments.length === 0 ||
-      segments[0] === 'dashboard' ||
-      segments[0] === 'chartplotter'
-    );
-  })();
-  protected readonly isDashboardContext = toSignal(
-    this._router.events.pipe(
-      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-      startWith<NavigationEnd | null>(null), // trigger initial evaluation
-      map(() => {
-        const tree = this._router.parseUrl(this._router.url);
-        const primary = tree.root.children['primary'];
-        const segments = primary ? primary.segments.map(s => s.path) : [];
-        return (
-          segments.length === 0 ||
-          segments[0] === 'dashboard' ||
-          segments[0] === 'chartplotter'
-        );
-      }),
-      distinctUntilChanged()
-    ),
-    { initialValue: this._initialDashboardMatch }
-  );
   protected readonly menuItems = computed<MenuActionItem[]>(() => {
     const dashboards = this.dashboard.dashboards();
     const activeIdx = this.dashboard.activeDashboard();
@@ -95,39 +65,11 @@ export class MenuActionsComponent implements AfterViewInit, OnDestroy {
     list.scrollTo({ top: tile.offsetTop - (list.clientHeight - tile.offsetHeight) / 2, behavior: 'instant' });
   }
 
-  ngAfterViewInit(): void {
-    this.uiEvent.addHotkeyListener(
-      (key, event) => this.handleKeyDown(key, event),
-      { ctrlKey: true, shiftKey: true, keys: ['e', 'f', 'n'] } // Filter for specific keys and modifiers
-    );
-  }
-
-  ngOnDestroy(): void {
-    this.uiEvent.removeHotkeyListener(this.handleKeyDown.bind(this));;
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  private handleKeyDown(key: string, event: KeyboardEvent): void {
-    switch (key) {
-      case 'e':
-        this.onActionItem('layout');
-        break;
-      case 'f':
-        this.onActionItem('toggleFullScreen');
-        break;
-      case 'n':
-        this.onActionItem('nightMode');
-        break;
-      default:
-        break;
-    }
-  }
-
   protected onActionItem(action: string): void {
-    this.actionsSidenav().close();
+    this.sidebars.close();
     switch (action) {
       case 'toggleFullScreen':
-        this.uiEvent.toggleFullScreen();
+        this.screen.toggleFullScreen();
         break;
       case 'settings':
         this._router.navigate(['/settings']);
@@ -136,7 +78,7 @@ export class MenuActionsComponent implements AfterViewInit, OnDestroy {
         this.dashboard.setEditMode(true);
         break;
       case 'nightMode':
-        this.app.isNightMode.set(!this.app.isNightMode());
+        this.app.toggleNightMode();
         break;
       default:
         break;
@@ -144,7 +86,7 @@ export class MenuActionsComponent implements AfterViewInit, OnDestroy {
   }
 
   protected navigateToDashboard(dashboardId: number): void {
-    this.actionsSidenav().close();
+    this.sidebars.close();
     this._router.navigate([`dashboard/${dashboardId}`]);
   }
 }
