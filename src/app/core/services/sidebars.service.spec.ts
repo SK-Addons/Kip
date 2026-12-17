@@ -5,7 +5,7 @@ import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DashboardService } from './dashboard.service';
 import { SidebarsService } from './sidebars.service';
-import { uiEventService } from './uiEvent.service';
+import { DragStateService } from './drag-state.service';
 
 describe('SidebarsService', () => {
   const isEditMode = signal(false);
@@ -21,7 +21,7 @@ describe('SidebarsService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: DashboardService, useValue: { isEditMode } },
-        { provide: uiEventService, useValue: { isDragging } },
+        { provide: DragStateService, useValue: { isDragging } },
         { provide: BreakpointObserver, useValue: { observe: () => phonePortrait } }
       ]
     });

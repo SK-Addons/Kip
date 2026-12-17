@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, effect, Signal, DestroyRef, viewChild, ElementRef, untracked } from '@angular/core';
+import { Component, OnDestroy, inject, effect, Signal, DestroyRef, viewChild, ElementRef, untracked } from '@angular/core';
 import { AuthenticationService } from './core/services/authentication.service';
 import { isAutoUpgradable, SettingsService } from './core/services/settings.service';
 import { SignalKDeltaService } from './core/services/signalk-delta.service';
@@ -15,7 +15,6 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { GestureDirective } from './core/directives/gesture.directive';
 import { MenuActionsComponent } from './core/components/menu-actions/menu-actions.component';
 import { DashboardService } from './core/services/dashboard.service';
-import { uiEventService } from './core/services/uiEvent.service';
 import { SidebarsService } from './core/services/sidebars.service';
 import { ShortcutsService } from './core/services/shortcuts.service';
 import { DialogService } from './core/services/dialog.service';
@@ -26,6 +25,7 @@ import { ConfigurationUpgradeService } from './core/services/configuration-upgra
 import { RemoteDashboardsService } from './core/services/remote-dashboards.service';
 import { ToastService } from './core/services/toast.service';
 import { AppNetworkInitService, IBootstrapIssue } from './core/services/app-initNetwork.service';
+import { blockBrowserSwipes } from './core/utils/browser-swipes.util';
 import { DashboardHistorySeriesSyncService } from './core/services/dashboard-history-series-sync.service';
 
 @Component({
@@ -34,7 +34,7 @@ import { DashboardHistorySeriesSyncService } from './core/services/dashboard-his
   styleUrls: ['./app.component.scss'],
   imports: [MenuNotificationsComponent, MenuActionsComponent, MatButtonModule, MatMenuModule, MatIconModule, RouterModule, MatSidenavModule, GestureDirective, OverlayModule, MatProgressSpinnerModule]
 })
-export class AppComponent implements OnInit, OnDestroy {
+export class AppComponent implements OnDestroy {
   // ============================================================================
   // APP_INITIALIZER - Services pre-initialized in AppNetworkInitService
   // ============================================================================
@@ -57,7 +57,6 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly _remoteControl = inject(RemoteDashboardsService);
   private readonly toast = inject(ToastService);
   private readonly _notifications = inject(NotificationsService);
-  private readonly _uiEvent = inject(uiEventService);
   protected readonly sidebars = inject(SidebarsService);
   private readonly _shortcuts = inject(ShortcutsService);
   private readonly _dialog = inject(DialogService);
@@ -78,6 +77,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private missingConfigPromptShown = false;
 
   constructor() {
+    this._destroyRef.onDestroy(blockBrowserSwipes());
+
     effect(() => {
       if (this.settings.configUpgrade()) {
         const liveVersion = this.settings.getConfigVersion();
@@ -190,10 +191,6 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
-  ngOnInit() {
-    this._uiEvent.addGestureListeners();
-  }
-
   private displayConnectionsStatusNotification(connectionStatus: IConnectionStatus) {
     const message = connectionStatus.message;
     const silentDuringBootstrap = this.bootstrapStatus() !== 'ready';
@@ -220,7 +217,6 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    this._uiEvent.removeGestureListeners();
     // clear any pending scheduled open to avoid orphaned timer running after destroy
     if (this.scheduledOpen) {
       clearTimeout(this.scheduledOpen as unknown as number);

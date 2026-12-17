@@ -5,7 +5,7 @@ import { AppService } from '../../services/app-service';
 import { DashboardService } from '../../services/dashboard.service';
 import { SettingsService } from '../../services/settings.service';
 import { SidebarsService } from '../../services/sidebars.service';
-import { uiEventService } from '../../services/uiEvent.service';
+import { ScreenService } from '../../services/screen.service';
 import { MenuActionsComponent } from './menu-actions.component';
 
 describe('MenuActionsComponent', () => {
@@ -48,7 +48,7 @@ describe('MenuActionsComponent', () => {
   });
 
   it.each<[string, () => unknown, () => void]>([
-    ['fullscreen', () => vi.spyOn(TestBed.inject(uiEventService), 'toggleFullScreen').mockImplementation(() => undefined), () => TestBed.inject(uiEventService).fullscreenSupported.set(true)],
+    ['fullscreen', () => vi.spyOn(TestBed.inject(ScreenService), 'toggleFullScreen').mockImplementation(() => undefined), () => TestBed.inject(ScreenService).fullscreenSupported.set(true)],
     ['mode_night', () => vi.spyOn(TestBed.inject(AppService), 'toggleNightMode').mockImplementation(() => undefined), () => TestBed.inject(SettingsService).setAutoNightMode(false)]
   ])('asks for its action with the %s button, and closes the side bar', (icon, spyOnAction, arrange) => {
     const action = spyOnAction();

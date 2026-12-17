@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DialogDashboardPageEditorData } from '../../interfaces/dialog-data';
 import { DashboardService } from '../../services/dashboard.service';
 import { DialogService } from '../../services/dialog.service';
-import { uiEventService } from '../../services/uiEvent.service';
+import { DragStateService } from '../../services/drag-state.service';
 import { DashboardsEditorComponent } from './dashboards-editor.component';
 
 describe('DashboardsManageComponent', () => {
@@ -19,7 +19,7 @@ describe('DashboardsManageComponent', () => {
     tile.nativeElement.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, detail: 1, buttons: 1, screenX: 1 }));
   const move = () => [40, 80].forEach(clientX => document.dispatchEvent(new MouseEvent('mousemove', { clientX, bubbles: true })));
   /** The CDK ends a move after its animation. */
-  const dropped = () => vi.waitFor(() => expect(TestBed.inject(uiEventService).isDragging()).toBe(false));
+  const dropped = () => vi.waitFor(() => expect(TestBed.inject(DragStateService).isDragging()).toBe(false));
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -78,7 +78,7 @@ describe('DashboardsManageComponent', () => {
   });
 
   it('tells the app while a tile is moved: no gesture must be recognized meanwhile', async () => {
-    const { isDragging } = TestBed.inject(uiEventService);
+    const { isDragging } = TestBed.inject(DragStateService);
 
     grab(fixture.debugElement.query(By.directive(CdkDrag)));
     expect(isDragging()).toBe(false);
@@ -95,6 +95,6 @@ describe('DashboardsManageComponent', () => {
 
     fixture.destroy();
 
-    expect(TestBed.inject(uiEventService).isDragging()).toBe(false);
+    expect(TestBed.inject(DragStateService).isDragging()).toBe(false);
   });
 });

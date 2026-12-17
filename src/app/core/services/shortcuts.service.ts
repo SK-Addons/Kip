@@ -2,7 +2,7 @@ import { DestroyRef, inject, Service } from '@angular/core';
 import { AppService } from './app-service';
 import { DashboardService } from './dashboard.service';
 import { SidebarsService } from './sidebars.service';
-import { uiEventService } from './uiEvent.service';
+import { ScreenService } from './screen.service';
 
 /** A key that asks for an action, always with Ctrl. */
 interface Shortcut {
@@ -33,7 +33,7 @@ export class ShortcutsService {
   private readonly sidebars = inject(SidebarsService);
   private readonly dashboard = inject(DashboardService);
   private readonly app = inject(AppService);
-  private readonly uiEvent = inject(uiEventService);
+  private readonly screen = inject(ScreenService);
 
   private readonly shortcuts: readonly Shortcut[] = [
     { key: 'arrowleft', scope: 'anywhere', run: () => this.sidebars.toggleActions() },
@@ -41,7 +41,7 @@ export class ShortcutsService {
     { key: 'arrowup', scope: 'dashboard', run: () => this.dashboard.navigateToNextDashboard() },
     { key: 'arrowdown', scope: 'dashboard', run: () => this.dashboard.navigateToPreviousDashboard() },
     { key: 'e', shift: true, scope: 'dashboard', run: () => this.runFromMenu(() => this.dashboard.setEditMode(true)) },
-    { key: 'f', shift: true, scope: 'anywhere', run: () => this.runFromMenu(() => this.uiEvent.toggleFullScreen()) },
+    { key: 'f', shift: true, scope: 'anywhere', run: () => this.runFromMenu(() => this.screen.toggleFullScreen()) },
     { key: 'n', shift: true, scope: 'anywhere', run: () => this.runFromMenu(() => this.app.toggleNightMode()) }
   ];
 

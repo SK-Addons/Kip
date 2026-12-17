@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { DashboardService } from '../../services/dashboard.service';
 import { AppService } from '../../services/app-service';
 import { LargeIconTile, TileLargeIconComponent } from '../tile-large-icon/tile-large-icon.component';
-import { uiEventService } from '../../services/uiEvent.service';
+import { ScreenService } from '../../services/screen.service';
 import { SidebarsService } from '../../services/sidebars.service';
 import { SettingsService } from '../../services/settings.service';
 import { Router } from '@angular/router';
@@ -30,7 +30,7 @@ interface MenuActionItem extends LargeIconTile {
 export class MenuActionsComponent {
   private readonly sidebars = inject(SidebarsService);
   private readonly _router = inject(Router);
-  protected uiEvent = inject(uiEventService);
+  protected readonly screen = inject(ScreenService);
   protected dashboard = inject(DashboardService);
   protected app = inject(AppService);
   private _settings = inject(SettingsService);
@@ -69,7 +69,7 @@ export class MenuActionsComponent {
     this.sidebars.close();
     switch (action) {
       case 'toggleFullScreen':
-        this.uiEvent.toggleFullScreen();
+        this.screen.toggleFullScreen();
         break;
       case 'settings':
         this._router.navigate(['/settings']);

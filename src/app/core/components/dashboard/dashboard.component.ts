@@ -13,7 +13,7 @@ import { DialogService } from '../../services/dialog.service';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
-import { uiEventService } from '../../services/uiEvent.service';
+import { DragStateService } from '../../services/drag-state.service';
 import { WidgetDescription } from '../../services/widget.service';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { Router } from '@angular/router';
@@ -43,7 +43,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   private readonly _bottomSheet = inject(MatBottomSheet);
   protected readonly dashboard = inject(DashboardService);
   private readonly _destroyRef = inject(DestroyRef);
-  private readonly _uiEvent = inject(uiEventService);
+  private readonly _drag = inject(DragStateService);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
   private readonly _pluginConfig = inject(PluginConfigClientService);
   protected readonly _router = inject(Router);
@@ -187,7 +187,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   protected onInteractionStart(): void {
     const grid = this._gridstack().grid;
     if (grid) syncGroupCellHeight(grid);
-    this._uiEvent.isDragging.set(true);
+    this._drag.isDragging.set(true);
   }
 
   /** A press chooses the widget under it, and puts away the controls around another one. */
@@ -288,12 +288,12 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     });
     this._refusingGroups = [];
     // Clear the flag once any pending pointerup has been processed.
-    setTimeout(() => this._uiEvent.isDragging.set(false), 0);
+    setTimeout(() => this._drag.isDragging.set(false), 0);
   }
 
   /** Gridstack sends no dragstop when a widget is dropped in another grid (in or out of a group). */
   protected onPointerRelease(): void {
-    if (this._uiEvent.isDragging()) this.onInteractionStop();
+    if (this._drag.isDragging()) this.onInteractionStop();
   }
 
   /** Also called for the widgets of a group: gridstack sends all events to the dashboard's grid. */
@@ -667,6 +667,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this._uiEvent.isDragging.set(false); // gridstack sends no dragstop when the page is left during a move
+    this._drag.isDragging.set(false); // gridstack sends no dragstop when the page is left during a move
   }
 }

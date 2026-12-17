@@ -7,7 +7,7 @@ import { DialogService } from '../../services/dialog.service';
 import { CdkDropList, CdkDrag, CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { DashboardsBottomSheetComponent } from '../dashboards-bottom-sheet/dashboards-bottom-sheet.component';
 import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
-import { uiEventService } from '../../services/uiEvent.service';
+import { DragStateService } from '../../services/drag-state.service';
 
 
 @Component({
@@ -20,7 +20,7 @@ export class DashboardsEditorComponent implements OnDestroy {
   protected readonly pageTitle = 'Dashboards';
   private _bottomSheet = inject(MatBottomSheet);
   protected _dashboard = inject(DashboardService);
-  private _uiEvent = inject(uiEventService);
+  private _drag = inject(DragStateService);
   private _dialog = inject(DialogService);
   /** True while the options of a dashboard are open */
   private _optionsOpen = false;
@@ -126,7 +126,7 @@ export class DashboardsEditorComponent implements OnDestroy {
   }
 
   protected setDragging(isDragging: boolean): void {
-    this._uiEvent.isDragging.set(isDragging);
+    this._drag.isDragging.set(isDragging);
   }
 
   /** Without it, the tile follows the pointer behind the menu. The CDK has no call for it: it waits for these events. */

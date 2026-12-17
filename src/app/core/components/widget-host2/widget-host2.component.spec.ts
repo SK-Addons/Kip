@@ -12,7 +12,7 @@ import { Dashboard, DashboardService } from '../../services/dashboard.service';
 import { WidgetService } from '../../services/widget.service';
 import { AppService } from '../../services/app-service';
 import { DashboardHistorySeriesSyncService } from '../../services/dashboard-history-series-sync.service';
-import { uiEventService } from '../../services/uiEvent.service';
+import { DragStateService } from '../../services/drag-state.service';
 import { SettingsService } from '../../services/settings.service';
 import { UnitsService } from '../../services/units.service';
 import { KipSeriesApiClientService } from '../../services/kip-series-api-client.service';
@@ -140,7 +140,7 @@ describe('WidgetHost2Component', () => {
                     }
                 },
                 {
-                    provide: uiEventService,
+                    provide: DragStateService,
                     useValue: {
                         isDragging: signal(false)
                     }
@@ -396,8 +396,8 @@ describe('WidgetHost2Component', () => {
 
     it('suppresses bottom sheet opening while dragging', () => {
         dashboard.isEditMode.set(true);
-        const uiEvents = TestBed.inject(uiEventService);
-        uiEvents.isDragging.set(true);
+        const drag = TestBed.inject(DragStateService);
+        drag.isDragging.set(true);
 
         component.openMenu();
 

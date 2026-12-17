@@ -13,7 +13,7 @@ import { ToastService } from '../../services/toast.service';
 import { PluginConfigClientService } from '../../services/plugin-config-client.service';
 import { WidgetDatasetOrchestratorService } from '../../services/widget-dataset-orchestrator.service';
 import { DialogService } from '../../services/dialog.service';
-import { uiEventService } from '../../services/uiEvent.service';
+import { DragStateService } from '../../services/drag-state.service';
 import type { GesturePoint } from '../../directives/gesture.directive';
 import { KipResizeObserverDirective } from '../../directives/kip-resize-observer.directive';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
@@ -89,7 +89,7 @@ describe('DashboardComponent', () => {
             openFrameDialog: vi.fn().mockName("DialogService.openFrameDialog")
         };
         mockDialogService.openFrameDialog.mockReturnValue(of(null));
-        const mockUiEventService = {
+        const mockDragState = {
             isDragging: signal(false)
         };
 
@@ -102,7 +102,7 @@ describe('DashboardComponent', () => {
                 { provide: PluginConfigClientService, useValue: mockPluginConfigService },
                 { provide: WidgetDatasetOrchestratorService, useValue: mockDatasetLifecycleService },
                 { provide: DialogService, useValue: mockDialogService },
-                { provide: uiEventService, useValue: mockUiEventService }
+                { provide: DragStateService, useValue: mockDragState }
             ]
         }).compileComponents();
 
@@ -536,7 +536,7 @@ describe('DashboardComponent', () => {
             document.dispatchEvent(new Event('mouseup', { bubbles: true }));
 
             expect(onKey.mock.calls.map(([event]) => event.key)).toEqual(['Escape']);
-            await vi.waitFor(() => expect(TestBed.inject(uiEventService).isDragging()).toBe(false));
+            await vi.waitFor(() => expect(TestBed.inject(DragStateService).isDragging()).toBe(false));
             expect(group.locked).toBeUndefined();
         });
 
@@ -578,7 +578,7 @@ describe('DashboardComponent', () => {
 
             expect(onKey).not.toHaveBeenCalled();
             expect(group.locked).toBe(true);
-            expect(TestBed.inject(uiEventService).isDragging()).toBe(true);
+            expect(TestBed.inject(DragStateService).isDragging()).toBe(true);
 
             dragged.dispatchEvent(new Event('mouseup', { bubbles: true })); // gridstack's, for the finger that moves the widget
             expect(onKey).toHaveBeenCalledTimes(1);
@@ -844,22 +844,22 @@ describe('DashboardComponent', () => {
     });
 
     it('should end the drag on pointer release, as gridstack sends no dragstop for a drop in another grid', async () => {
-        const uiEvents = TestBed.inject(uiEventService);
+        const drag = TestBed.inject(DragStateService);
         (component as unknown as { onInteractionStart: () => void }).onInteractionStart();
-        expect(uiEvents.isDragging()).toBe(true);
+        expect(drag.isDragging()).toBe(true);
 
         document.dispatchEvent(new Event('mouseup'));
 
-        await vi.waitFor(() => expect(uiEvents.isDragging()).toBe(false));
+        await vi.waitFor(() => expect(drag.isDragging()).toBe(false));
     });
 
     it('should not leave the app in a drag when the page is left during one', () => {
-        const uiEvents = TestBed.inject(uiEventService);
+        const drag = TestBed.inject(DragStateService);
         (component as unknown as { onInteractionStart: () => void }).onInteractionStart();
 
         fixture.destroy();
 
-        expect(uiEvents.isDragging()).toBe(false);
+        expect(drag.isDragging()).toBe(false);
     });
 
     it('should add a widget from a long press on the grid, but not on one of its widgets', () => {

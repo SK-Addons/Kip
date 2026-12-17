@@ -5,7 +5,7 @@ import { AppService } from './app-service';
 import { DashboardService } from './dashboard.service';
 import { ShortcutsService } from './shortcuts.service';
 import { SidebarsService } from './sidebars.service';
-import { uiEventService } from './uiEvent.service';
+import { ScreenService } from './screen.service';
 
 /** Which action each key asks for, and where. Whether the action is allowed is tested with the service that does it. */
 describe('ShortcutsService', () => {
@@ -59,7 +59,7 @@ describe('ShortcutsService', () => {
       providers: [
         { provide: SidebarsService, useValue: { toggleActions, toggleNotifications, actionsOpen } },
         { provide: DashboardService, useValue: { ...dashboard, isDashboardPage } },
-        { provide: uiEventService, useValue: { toggleFullScreen } },
+        { provide: ScreenService, useValue: { toggleFullScreen } },
         { provide: AppService, useValue: { toggleNightMode } }
       ]
     });

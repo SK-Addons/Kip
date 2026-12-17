@@ -1,5 +1,5 @@
 import { DestroyRef, Directive, ElementRef, inject, input, output } from '@angular/core';
-import { uiEventService } from '../services/uiEvent.service';
+import { DragStateService } from '../services/drag-state.service';
 
 /**
  * Touch long-press duration (ms) for widgets being edited. Gridstack arms a touch drag after a
@@ -80,7 +80,7 @@ function distance(a: GesturePoint, b: GesturePoint): number {
  *
  * - Among nested hosts, the outer one gets the swipes and the inner one the long presses and double taps.
  * - Moving the pointer ends a long press, also when it leaves the host.
- * - There is no gesture while something is dragged (`uiEventService.isDragging`), nor with two fingers.
+ * - There is no gesture while something is dragged (`DragStateService.isDragging`), nor with two fingers.
  * - A control that is dragged (slider) puts the `data-no-swipe` attribute on its element: a drag that starts in it
  *   is never a swipe.
  *
@@ -121,7 +121,7 @@ export class GestureDirective {
   readonly press = output<GesturePoint>();
   readonly doubletap = output<void>();
 
-  private readonly uiEvent = inject(uiEventService);
+  private readonly drag = inject(DragStateService);
   private gesture: Gesture | null = null;
   private lastTap: { point: GesturePoint; at: number } | null = null;
   /** True from a double tap with a finger or a pen until the next pointerdown. */
@@ -232,7 +232,7 @@ export class GestureDirective {
   private onPressTimeout(gesture: Gesture): void {
     if (gesture.owners.press !== this) return; // an inner host has it
     this.endGesture();
-    if (this.uiEvent.isDragging()) return;
+    if (this.drag.isDragging()) return;
 
     this.press.emit(gesture.start);
     if (gesture.pointerType !== 'mouse') this.ignoreRelease();
@@ -244,7 +244,7 @@ export class GestureDirective {
 
     gesture.last = { x: event.clientX, y: event.clientY };
     this.endGesture();
-    if (this.uiEvent.isDragging() || this.recognizeSwipe(gesture)) {
+    if (this.drag.isDragging() || this.recognizeSwipe(gesture)) {
       this.lastTap = null;
     } else {
       this.recognizeTap(gesture);
@@ -258,7 +258,7 @@ export class GestureDirective {
 
     this.endGesture();
     this.lastTap = null;
-    if (!this.uiEvent.isDragging()) this.recognizeSwipe(gesture);
+    if (!this.drag.isDragging()) this.recognizeSwipe(gesture);
   };
 
   private recognizeSwipe(gesture: Gesture): boolean {

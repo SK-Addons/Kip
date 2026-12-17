@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { uiEventService } from '../services/uiEvent.service';
+import { DragStateService } from '../services/drag-state.service';
 import { GestureDirective, GesturePoint } from './gesture.directive';
 
 @Component({
@@ -264,7 +264,7 @@ describe('GestureDirective', () => {
   });
 
   it('recognizes nothing while something is dragged', () => {
-    const { isDragging } = TestBed.inject(uiEventService);
+    const { isDragging } = TestBed.inject(DragStateService);
 
     send(inner, 'pointerdown', 10, 10);
     isDragging.set(true);

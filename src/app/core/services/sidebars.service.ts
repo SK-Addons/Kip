@@ -2,7 +2,7 @@ import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { inject, Service, signal, WritableSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DashboardService } from './dashboard.service';
-import { uiEventService } from './uiEvent.service';
+import { DragStateService } from './drag-state.service';
 
 /**
  * The two side bars: actions on the right, notifications on the left. At most one is open, and neither opens while the
@@ -14,7 +14,7 @@ import { uiEventService } from './uiEvent.service';
 @Service()
 export class SidebarsService {
   private readonly _dashboard = inject(DashboardService);
-  private readonly _uiEvent = inject(uiEventService);
+  private readonly _drag = inject(DragStateService);
   private readonly _phonePortrait = toSignal(inject(BreakpointObserver).observe(Breakpoints.HandsetPortrait));
 
   public readonly actionsOpen = signal(false);
@@ -36,7 +36,7 @@ export class SidebarsService {
   }
 
   private toggle(bar: WritableSignal<boolean>, other: WritableSignal<boolean>): void {
-    if (this._dashboard.isEditMode() || this._uiEvent.isDragging()) return;
+    if (this._dashboard.isEditMode() || this._drag.isDragging()) return;
     other.set(false);
     bar.update(isOpen => !isOpen || !!this._phonePortrait()?.matches);
   }
