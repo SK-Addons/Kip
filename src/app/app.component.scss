@@ -15,6 +15,10 @@ mat-sidenav-content {
 
 mat-sidenav {
   box-shadow: 0px 0px 1px 0px var(--kip-contrast-color); // subtle inner shadow for depth
+  // Same corners as the widget cards.
+  @include mat.sidenav-overrides((
+    container-shape: var(--mat-sys-corner-medium),
+  ));
 }
 
 mat-sidenav.sidenav-notifications {
