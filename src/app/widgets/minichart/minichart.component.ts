@@ -351,7 +351,7 @@ export class MinichartComponent implements OnDestroy {
 
   /**
    * Area fill that fades out away from the line: the colour at 35% at the curve's furthest point
-   * from the fill edge, fading to transparent at that edge (the bottom of a horizontal chart, the
+   * from the fill edge, fading to 2% at that edge (the bottom of a horizontal chart, the
    * scale's minimum side of a vertical one). Chart.js' scriptable colour: the gradient is built once
    * per update and reused while the chart area, the value scale and the data stay the same.
    */
@@ -397,7 +397,7 @@ export class MinichartComponent implements OnDestroy {
         ? chart.ctx.createLinearGradient(from, 0, to, 0)
         : chart.ctx.createLinearGradient(0, from, 0, to);
       gradient.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.35)`);
-      gradient.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      gradient.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0.02)`);
       cached = gradient;
       return gradient;
     };
