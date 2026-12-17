@@ -27,6 +27,8 @@ export interface skRequest {
   statusCodeDescription?: string;
   widgetUUID?: string;
   message?: string;
+  /** Start of the message shown to the user when the server refuses the command. */
+  errorLabel?: string;
 }
 
 @Injectable({
@@ -41,6 +43,8 @@ export class SignalkRequestsService {
 
   private requestStatus$ = new Subject<skRequest>(); // public Observable passing message post processing
   private requests: skRequest[] = []; // Private array of all requests.
+  /** The refusal on the screen. A button that is held repeats its command, and would show it again each time. */
+  private shownRefusal: string | null = null;
 
   constructor() {
       // Observer to get all signalk-delta messages of type request type.
@@ -128,6 +132,8 @@ export class SignalkRequestsService {
    * @param value - The value to be sent. Can be any type, but must not be undefined.
    * @param widgetUUID - (Optional) The widget's UUID. Used for filtering responses
    * specific to the requesting widget.
+   * @param errorLabel - (Optional) For a command of the user: what they used, such as the name of the widget. If the
+   * server refuses the command, a message that starts with it tells why. Without it, the caller handles the answer.
    * @returns The Signal K server generated request tracking number
    * for this PUT.
    *
@@ -135,10 +141,10 @@ export class SignalkRequestsService {
    * the path is missing/empty or the value is undefined.
    *
    * @example
-   *   const reqId = putRequest('navigation.lights', true, 'this.widgetProperties.uuid');
+   *   const reqId = putRequest('navigation.lights', true, this.id(), 'Toggle Widget Lights');
    *   if (reqId) { ... }
    */
-  public putRequest(path: string, value: unknown, widgetUUID: string): string | null {
+  public putRequest(path: string, value: unknown, widgetUUID: string, errorLabel?: string): string | null {
     if (typeof value === 'undefined') {
       console.error("[Request Service] Undefined value for PUT request");
       return null;
@@ -165,6 +171,7 @@ export class SignalkRequestsService {
       state: null,
       statusCode: null,
       widgetUUID: widgetUUID,
+      errorLabel
     };
 
     this.requests.push(request); // save to private array pending response with widgetUUID so we can filter response from subscriber
@@ -192,6 +199,10 @@ export class SignalkRequestsService {
       }
 
       const currentStatusCode = deltaStatusCodes[delta.statusCode];
+      const { errorLabel } = this.requests[index];
+      if (errorLabel && delta.statusCode !== 200 && delta.statusCode !== 202) {
+        this.showRefusal(`${errorLabel}: ${delta.message || `${delta.statusCode} - ${currentStatusCode ?? 'Unknown status'}`}`);
+      }
 
       if ((typeof currentStatusCode != 'undefined') && (this.requests[index].statusCode == 200 || this.requests[index].statusCode == 202 || this.requests[index].statusCode == 400 || this.requests[index].statusCode == 401 || this.requests[index].statusCode == 403 || this.requests[index].statusCode == 405)) {
         this.requests[index].statusCodeDescription = currentStatusCode;
@@ -202,7 +213,7 @@ export class SignalkRequestsService {
         }
 
         if (this.requests[index].statusCode == 400) {
-          this.toast.show(this.requests[index].message ?? 'Status Code 400 with missing return message received', 0, false, 'error');
+          if (!errorLabel) this.toast.show(this.requests[index].message ?? 'Status Code 400 with missing return message received', 0, false, 'error');
           console.log("[Request Service] " + this.requests[index].message );
         }
 
@@ -231,7 +242,7 @@ export class SignalkRequestsService {
       } else {
         const statusCode = this.requests[index].statusCode;
         const statusText = typeof statusCode === 'number' ? (deltaStatusCodes[statusCode] ?? 'Unknown status') : 'Unknown status';
-        this.toast.show("Unknown Request Status Code received: " + statusCode + " - " + statusText + " - " + this.requests[index].message, 0, false, 'error');
+        if (!errorLabel) this.toast.show("Unknown Request Status Code received: " + statusCode + " - " + statusText + " - " + this.requests[index].message, 0, false, 'error');
         console.error("[Request Service] Unknown Request Status Code received: " + statusCode + " - " + statusText + " - " + this.requests[index].message);
       }
       try {
@@ -246,6 +257,14 @@ export class SignalkRequestsService {
       this.toast.show("A request message that contains an unknown Request ID was received. Request Delta:\n" + JSON.stringify(delta), 0, false, 'warn');
       console.error("[Request Service] A Request message that contains an unknown Request ID was received. from delta:\n" + JSON.stringify(delta))
     }
+  }
+
+  private showRefusal(text: string): void {
+    if (text === this.shownRefusal) return;
+    this.shownRefusal = text;
+    this.toast.show(text, 0, false, 'error').afterDismissed().subscribe(() => {
+      if (this.shownRefusal === text) this.shownRefusal = null;
+    });
   }
 
   /**

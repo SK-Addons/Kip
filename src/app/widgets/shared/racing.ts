@@ -1,5 +1,8 @@
 /** Helpers shared by the racing widgets (Countdown Timer, Racer Timer, Racer Start Line). */
 
+/** Start of the message shown when the server refuses a command of the racing widgets: a plugin handles them. */
+export const RACER_ERROR_LABEL = 'Please check the Signalk-racer plugin installation/configuration. Error';
+
 type AudioContextCtor = typeof AudioContext;
 
 /** One audio context for every beep: browsers cap how many can be open at once. */

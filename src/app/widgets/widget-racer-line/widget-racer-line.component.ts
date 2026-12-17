@@ -16,7 +16,7 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {ITheme} from '../../core/services/app-service';
 import { readingWidthEm, textWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../shared/control-colors';
-import { formatClock, playBeep } from '../shared/racing';
+import { formatClock, playBeep, RACER_ERROR_LABEL } from '../shared/racing';
 import { WidgetLayoutComponent } from '../../core/components/widget-layout/widget-layout.component';
 import { UnitsService } from '../../core/services/units.service';
 
@@ -303,11 +303,11 @@ export class WidgetRacerLineComponent {
   }
 
   public setLineEnd(end: string): string {
-    return this.signalk.putRequest('navigation.racing.setStartLine', {end, position: 'bow'}, this.id()) ?? '';
+    return this.signalk.putRequest('navigation.racing.setStartLine', {end, position: 'bow'}, this.id(), RACER_ERROR_LABEL) ?? '';
   }
 
   public adjustLineEnd(end: string, delta: number, rotateRadians: number): string {
-    return this.signalk.putRequest('navigation.racing.setStartLine', {end, delta, rotate: rotateRadians}, this.id()) ?? '';
+    return this.signalk.putRequest('navigation.racing.setStartLine', {end, delta, rotate: rotateRadians}, this.id(), RACER_ERROR_LABEL) ?? '';
   }
 
   public nextDisplayLineName() {
@@ -327,7 +327,8 @@ export class WidgetRacerLineComponent {
     this.signalk.putRequest(
       'navigation.racing.setStartLineName',
       { startLineName },
-      this.id()
+      this.id(),
+      RACER_ERROR_LABEL
     );
     this.mode.set(0);
   }

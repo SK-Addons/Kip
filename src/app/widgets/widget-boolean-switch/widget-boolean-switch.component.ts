@@ -96,10 +96,7 @@ export class WidgetBooleanSwitchComponent {
     if (i < 0) return;
     const targetPath = paths[i].path;
     if (!targetPath) return;
-    if (ctrl.isNumeric) {
-      this.signalkRequestsService.putRequest(targetPath, ctrl.value ? 1 : 0, this.id());
-    } else {
-      this.signalkRequestsService.putRequest(targetPath, ctrl.value, this.id());
-    }
+    const value = ctrl.isNumeric ? (ctrl.value ? 1 : 0) : ctrl.value;
+    this.signalkRequestsService.putRequest(targetPath, value, this.id(), `Toggle Widget ${cfg.displayName || 'Switch Panel'}`);
   }
 }

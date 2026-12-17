@@ -15,7 +15,7 @@ describe('WidgetSliderComponent', () => {
   let track: HTMLElement;
   let answers: Subject<skRequest>;
   let setFromServer: (value: number) => void;
-  const putRequest = vi.fn<(path: string, value: unknown, uuid: string) => string | null>();
+  const putRequest = vi.fn<(path: string, value: unknown, uuid: string, errorLabel?: string) => string | null>();
 
   /** Values of the PUTs, in order. */
   const sent = () => putRequest.mock.calls.map(([, value]) => value);
