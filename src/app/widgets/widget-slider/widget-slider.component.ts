@@ -167,7 +167,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     if (!path || value === this.sentValue) return;
     this.sentValue = value;
     this.hold();
-    this.pendingRequestId = this.signalkRequestsService.putRequest(path, value, this.id(), `Toggle Widget ${this.displayNameSafe()}`);
+    this.pendingRequestId = this.signalkRequestsService.putRequest(path, value, this.id(), `Slider Widget ${this.displayNameSafe()}`);
     if (!this.pendingRequestId) this.onAnswer(false);
   }
 
