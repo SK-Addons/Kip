@@ -304,42 +304,6 @@ export class DashboardService {
   }
 
   /**
-   * Switches to the previous dashboard in the list.
-   * Wraps to the last dashboard if at the beginning.
-   * This only updates the internal state and does NOT trigger navigation or URL changes.
-   */
-  public previousDashboard(): void {
-    const current = this.activeDashboard();
-    if (current === null) {
-      this.activeDashboard.set(0);
-      return;
-    }
-    if ((current + 1) > (this.dashboards().length) - 1) {
-      this.activeDashboard.set(0);
-    } else {
-      this.activeDashboard.set(current + 1);
-    }
-  }
-
-  /**
-   * Switches to the next dashboard in the list.
-   * Wraps to the first dashboard if at the end.
-   * This only updates the internal state and does NOT trigger navigation or URL changes.
-   */
-  public nextDashboard(): void {
-    const current = this.activeDashboard();
-    if (current === null) {
-      this.activeDashboard.set(0);
-      return;
-    }
-    if ((current - 1) < 0) {
-      this.activeDashboard.set(this.dashboards().length - 1);
-    } else {
-      this.activeDashboard.set(current - 1);
-    }
-  }
-
-  /**
    * Navigates the router to the currently active dashboard, or to the first one when none is active yet
    * (KIP was opened or reloaded on another page).
    * This updates the browser URL and triggers Angular routing.

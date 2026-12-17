@@ -21,8 +21,6 @@ import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-b
 
 interface DashboardComponentPrivateApi {
     saveDashboard: () => void;
-    nextDashboard: () => void;
-    previousDashboard: () => void;
     loadDashboard: (dashboardId: number) => void;
     deleteWidget: (item: unknown) => void;
     _gridstack: () => {
