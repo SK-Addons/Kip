@@ -25,11 +25,10 @@
     </div>
     <div class="field-margin icon-section">
       <span style="font-size: 1.2em;">Icon Gallery</span>
-      <div class="icon-selector">
-        <select-icon [iconFile]="'assets/svg/icons.svg'" [currentIcon]="data.icon" (selectedIcon)="onIconSelected($event)"></select-icon>
-      </div>
+      <select-icon [iconFile]="'assets/svg/icons.svg'" [currentIcon]="data.icon" (selectedIcon)="onIconSelected($event)"></select-icon>
     </div>
   </mat-dialog-content>
+  <mat-divider />
   <mat-dialog-actions align="end">
     <button mat-flat-button [mat-dialog-close]="false">{{data.cancelBtnText}}</button>
     @if (data.confirmBtnText) {

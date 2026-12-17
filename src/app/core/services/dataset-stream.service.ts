@@ -33,6 +33,7 @@ export interface IDatasetServiceDatasetConfig {
   period: number;           // Window size expressed in units of timeScaleFormat (ignored for "Last *" presets).
   label: string;           // label of the historicalData
   editable?: boolean;       // Whether the dataset is editable, or created with Widgets and not editable by user
+  sampleTime?: number;      // Time between two datapoints in milliseconds. By default, it follows from the window size.
 };
 
 export interface IDatasetServiceDataSourceInfo {
@@ -121,7 +122,8 @@ export class DatasetStreamService implements OnDestroy {
     // Target a consistent datapoint density across time windows.
     // For very small windows, enforce a minimum sampling interval for performance.
     const derivedSampleTimeMs = windowMs > 0 ? Math.max(minSampleTimeMs, Math.round(windowMs / targetPointsPerWindow)) : 1000;
-    const maxDataPoints = Math.max(1, Math.ceil(windowMs / derivedSampleTimeMs));
+    const sampleTimeMs = dsConf.sampleTime ? Math.max(minSampleTimeMs, dsConf.sampleTime) : derivedSampleTimeMs;
+    const maxDataPoints = Math.max(1, Math.ceil(windowMs / sampleTimeMs));
     const smoothingPeriod = Math.max(1, Math.floor(maxDataPoints * smoothingPeriodFactor));
 
     const newDataSourceConfiguration: IDatasetServiceDataSource = {
@@ -129,7 +131,7 @@ export class DatasetStreamService implements OnDestroy {
       path: dsConf.path,
       pathSource: dsConf.pathSource,
       pathObserverSubscription: null,
-      sampleTime: derivedSampleTimeMs,
+      sampleTime: sampleTimeMs,
       maxDataPoints,
       smoothingPeriod,
       historicalData: []
@@ -431,10 +433,11 @@ export class DatasetStreamService implements OnDestroy {
    * @param {boolean} [serialize] If true, the dataset configuration will be persisted to application settings. If set to false, dataset will not be present in the configuration on app restart. Defaults to true.
   * @param {boolean} [editable] If true, the dataset configuration can be edited by the user. Defaults to true.
    * @param {string} [forced_id] If provided, this ID will be used instead of generating a new UUID. Useful for testing or when you want to ensure a specific ID is used.
+   * @param {number} [sampleTime] Time between two datapoints in milliseconds. By default, it follows from the window size.
    * @returns {string} The ID of the newly created dataset configuration
   * @memberof DatasetStreamService
    */
-  public create(path: string, source: string, timeScaleFormat: TimeScaleFormat, period: number, label: string, serialize = true, editable = true, forced_id?: string): string | null {
+  public create(path: string, source: string, timeScaleFormat: TimeScaleFormat, period: number, label: string, serialize = true, editable = true, forced_id?: string, sampleTime?: number): string | null {
     if (!path || !source || !timeScaleFormat || !period || !label) return null;
     const uuid = forced_id || UUID.create();
 
@@ -446,7 +449,8 @@ export class DatasetStreamService implements OnDestroy {
       timeScaleFormat: timeScaleFormat,
       period: period,
       label: label,
-      editable: editable
+      editable: editable,
+      ...(sampleTime && { sampleTime })
     };
 
     console.log(`[DatasetStreamService] Creating ${serialize ? '' : 'non-'}persistent ${editable ? '' : 'hidden '}dataset: ${newSvcDataset.uuid}, Path: ${newSvcDataset.path}, Source: ${newSvcDataset.pathSource} Scale: ${newSvcDataset.timeScaleFormat}, Period: ${newSvcDataset.period}`);

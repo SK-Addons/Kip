@@ -2,6 +2,7 @@ import { enableProdMode, importProvidersFrom, provideAppInitializer, provideChec
 import { routes } from './app/app.routes';
 import { environment } from './environments/environment';
 import { AppComponent } from './app/app.component';
+import { MAT_RIPPLE_GLOBAL_OPTIONS } from '@angular/material/core';
 import { MAT_TOOLTIP_DEFAULT_OPTIONS } from '@angular/material/tooltip';
 import { withHashLocation, provideRouter } from '@angular/router';
 import { StorageService } from './app/core/services/storage.service';
@@ -102,6 +103,11 @@ bootstrapApplication(AppComponent, {
         showDelay: 1500,
         hideDelay: 0
       },
+    },
+    // No wave from the place of a click: the hover and pressed tints of Material stay
+    {
+      provide: MAT_RIPPLE_GLOBAL_OPTIONS,
+      useValue: { disabled: true },
     },
     AuthenticationService,
     DataService,

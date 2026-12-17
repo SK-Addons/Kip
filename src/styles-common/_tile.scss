@@ -1,0 +1,80 @@
+// A tile: a surface that the user clicks, holds or drags, like a dashboard or a large icon button.
+// Every tile has the same effects; only its accent colour says what it is: tertiary for a dashboard,
+// primary for an action.
+//
+// They say the same as the edit mode of widgets (_grid-edit.scss): a thin line can be used, a thick line is
+// held, a dashed line is where it will land.
+//
+// Only the look: the size, the spacing and the content of a tile belong to its component.
+
+$line: 1px;
+$thick-line: 2px;
+
+// The line and the veil are one layer over the tile, so no state changes its size.
+@mixin -line($width, $state) {
+  border: $width solid var(--tile-accent);
+  background-color: color-mix(in srgb,
+    var(--tile-accent) calc(var(--mat-sys-#{$state}-state-layer-opacity) * 100%), transparent);
+}
+
+// On the element that takes the click.
+@mixin tile($accent) {
+  --tile-accent: #{$accent};
+  position: relative;
+  box-sizing: border-box;
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface-container);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: $line solid var(--mat-sys-outline-variant);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  // Not on a touch screen, where the last tile touched would stay highlighted.
+  @media (hover: hover) {
+    &:hover::after {
+      @include -line($line, hover);
+    }
+  }
+
+  &:focus-visible {
+    outline: none; // the thick line shows it
+
+    &::after {
+      @include -line($thick-line, focus);
+    }
+  }
+
+  &:active::after {
+    @include -line($thick-line, pressed);
+  }
+}
+
+// On the tile that follows the pointer: `.cdk-drag-preview` with the Angular CDK.
+@mixin tile-dragged {
+  box-shadow: var(--mat-sys-level4);
+
+  &::after {
+    @include -line($thick-line, pressed);
+  }
+}
+
+// On the place where the tile will land: `.cdk-drag-placeholder` with the Angular CDK.
+@mixin tile-landing {
+  background: none;
+
+  > * {
+    visibility: hidden;
+  }
+
+  &::after {
+    @include -line($thick-line, dragged);
+    border-style: dashed;
+  }
+}

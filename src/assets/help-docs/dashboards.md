@@ -33,7 +33,7 @@ In edit mode, widgets are tinted and outlined, and their controls (buttons, swit
 
 ### What You Can Do in Edit Mode
 - Add a widget (long press empty space → Add Widget)
-- Group related widgets in a **Widget Container**: drag widgets in and out of it. A container has the same cells as the dashboard, so widgets keep their size. Its title uses the first row; turn off **Show Label** in its options to use that row for widgets. A widget that does not fit goes back to its place: make the container larger first
+- Group related widgets in a **Container**: drag widgets in and out of it. A container has the same cells as the dashboard, so widgets keep their size. Its title uses the first row; turn off **Show Label** in its options to use that row for widgets. A widget that does not fit goes back to its place: make the container larger first
 - Move a widget: drag it. On a touch screen, hold it until its outline lights up, then drag. A dashed frame shows where it will go
 - Resize a widget: drag one of the arrows in its top right and bottom left corners. On a touch screen, hold the arrow until it lights up, then drag. A small widget has no room for the arrows: tap or click it, and they show around it
 - Move a container: drag its title, or the tab at its top when it has no title. Resize it by the thick lines of its top left and bottom right corners
@@ -72,7 +72,7 @@ KIP widgets turn Signal K data into readable visuals and controls. Available wid
 - **Date & Time** – Shows date and time with custom formatting and timezone correction.
 - **Position** – Displays latitude and longitude for location tracking and navigation.
 - **Static Label** – Add customizable labels to organize and clarify your dashboard layout.
-- **Widget Container** – A titled frame that keeps related widgets together. Moving the container moves all its widgets.
+- **Container** – A titled frame that keeps related widgets together. Moving the container moves all its widgets.
 - **Zones State Panel**: Monitor the health/state of path data. Each panel control displays path data severity and status messages (driven by Signal K metadata zones).
 - **Switch Panel** – Group of toggle switches, indicator lights, and press buttons for digital switching and operations. See [Digital Switching and PUT Path Setup](#/help/putcontrols.md).
 - **Slider** – Range slider for adjusting values (e.g. lighting intensity). See [Digital Switching and PUT Path Setup](#/help/putcontrols.md).

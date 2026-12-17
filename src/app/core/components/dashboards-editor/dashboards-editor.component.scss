@@ -1,3 +1,5 @@
+@use '../../../../styles-common/tile' as *;
+
 :host {
   display: block;
   width: 100%;
@@ -20,15 +22,12 @@
 }
 
 .dashboard-card {
-  position: relative;
   height: 200px;
   width: 300px;
   margin: 10px;
-  border-radius: 15px;
-  padding: 10px;
+  padding: 12px;
   align-content: center;
   text-align: center;
-  border: 2px solid transparent;
 }
 
 @media (max-width: 600px) and (orientation: portrait) {
@@ -42,27 +41,11 @@
 }
 
 .dashboard-item {
-  background-color: var(--mat-sys-surface-container-highest);
-  cursor: pointer;
-}
-
-.dashboard-item:hover {
-  border: 2px solid var(--mat-sys-outline);
+  @include tile(var(--mat-sys-tertiary));
 }
 
 .dashboard-item-add {
-  background-color: var(--mat-sys-surface-container);
-  cursor: pointer;
-}
-
-.dashboard-item-add:hover {
-  border: 2px solid var(--mat-sys-outline);
-}
-
-.dashboard-add-btn {
-  align-content: center;
-  text-align: center;
-  border: dashed 1px var(--mat-sys-outline);
+  @include tile(var(--mat-sys-primary));
 }
 
 .item-index {
@@ -94,16 +77,12 @@
   font-size: 1.1em;
 }
 
-.cdk-drag-preview {
-  box-sizing: border-box;
-  border-radius: 4px;
-  box-shadow: 0 5px 5px -3px var(--mat-sys-on-primary-container),
-              0 8px 10px 1px var(--mat-sys-on-primary-container),
-              0 3px 14px 2px var(--mat-sys-on-primary-container);
+.dashboard-item.cdk-drag-preview {
+  @include tile-dragged;
 }
 
-.cdk-drag-placeholder {
-  opacity: 0;
+.dashboard-item.cdk-drag-placeholder {
+  @include tile-landing;
 }
 
 .cdk-drag-animating {

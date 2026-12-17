@@ -57,13 +57,14 @@ export class WidgetEditService {
    *
    * @param config The widget's current config.
    * @param save Gets the new config, only when the user saves.
+   * @param title Title of the dialog, when it is not the one of a widget.
    * @example
    * this.widgetEdit.openOptions(this.runtime.options(), saved => this.applyRuntimeConfig(saved));
    */
-  public openOptions(config: IWidgetSvcConfig | undefined, save: (config: IWidgetSvcConfig) => void): void {
+  public openOptions(config: IWidgetSvcConfig | undefined, save: (config: IWidgetSvcConfig) => void, title?: string): void {
     if (!config || !this._dashboard.isEditMode() || this._isOpen) return;
 
-    const dialog = this._dialog.openWidgetOptions(cloneDeep(config));
+    const dialog = this._dialog.openWidgetOptions(cloneDeep(config), title);
     this._isOpen = true;
     dialog.afterClosed().subscribe((saved?: IWidgetSvcConfig) => {
       this._isOpen = false;

@@ -84,14 +84,23 @@ export class DialogService {
         data: data,
         minWidth: "60vw",
         maxWidth: "90vw",
-        maxHeight: "95vh",
+        maxHeight: "95dvh",
         disableClose: false,
       }
     );
   }
 
-  public openWidgetOptions(config: IWidgetSvcConfig): MatDialogRef<RootModalWidgetConfigComponent> {
-    return this.dialog.open(RootModalWidgetConfigComponent,
+  /**
+   * Opens the options dialog of a widget.
+   *
+   * @param config The config to edit.
+   * @param title Title of the dialog, 'Widget Options' by default.
+   * @returns The dialog; it closes with the new config when the user saves.
+   * @example
+   * const dialog = this.dialog.openWidgetOptions(config, 'Container Options');
+   */
+  public openWidgetOptions(config: IWidgetSvcConfig, title?: string): MatDialogRef<RootModalWidgetConfigComponent> {
+    const dialogRef = this.dialog.open(RootModalWidgetConfigComponent,
       {
         data: config,
         minWidth: "50vw",
@@ -99,6 +108,8 @@ export class DialogService {
         closeOnNavigation: true,
       }
     );
+    if (title) dialogRef.componentInstance.titleDialog.set(title);
+    return dialogRef;
   }
 
   /**

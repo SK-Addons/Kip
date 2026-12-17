@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { GestureDirective } from '../../directives/gesture.directive';
 import { Dashboard, DashboardService } from '../../services/dashboard.service';
 import { MatButtonModule } from '@angular/material/button';
@@ -8,13 +8,12 @@ import { CdkDropList, CdkDrag, CdkDragDrop, CdkDragMove, moveItemInArray } from 
 import { DashboardsBottomSheetComponent } from '../dashboards-bottom-sheet/dashboards-bottom-sheet.component';
 import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
 import { uiEventService } from '../../services/uiEvent.service';
-import { MatRippleModule } from '@angular/material/core';
 import { DomSanitizer } from '@angular/platform-browser';
 
 
 @Component({
   selector: 'dashboards-editor',
-  imports: [MatBottomSheetModule, MatButtonModule, MatIconModule, CdkDropList, CdkDrag, MatRippleModule, GestureDirective],
+  imports: [MatBottomSheetModule, MatButtonModule, MatIconModule, CdkDropList, CdkDrag, GestureDirective],
   templateUrl: './dashboards-editor.component.html',
   styleUrl: './dashboards-editor.component.scss',
   host: {
@@ -30,9 +29,11 @@ export class DashboardsEditorComponent {
   private _dialog = inject(DialogService);
   private _sanitizer = inject(DomSanitizer);
   /** True while bottom sheet open */
-  protected _sheetOpen = false;
+  protected readonly _sheetOpen = signal(false);
+  /** True while the options of a dashboard are open */
+  private _optionsOpen = false;
   /** Suppress starting a drag after a press consumed the pointer */
-  protected suppressDrag = false;
+  protected readonly suppressDrag = signal(false);
 
   // Drag / press coordination flags
   private _dragActive = false;       // true between dragStart and dragEnd
@@ -53,17 +54,19 @@ export class DashboardsEditorComponent {
   }
 
   protected openBottomSheet(index: number): void {
-    if (this._sheetOpen) {
+    if (this._sheetOpen()) {
       return; // guard against re-entrancy / duplicate opens
     }
-    this._sheetOpen = true;
+    this._sheetOpen.set(true);
     // Detect Linux Firefox for workaround
     const isLinuxFirefox = typeof navigator !== 'undefined' &&
       /Linux/.test(navigator.platform) &&
       /Firefox/.test(navigator.userAgent);
     const sheetRef = this._bottomSheet.open(DashboardsBottomSheetComponent, isLinuxFirefox ? { disableClose: true, data: { showCancel: true } } : {});
     sheetRef.afterDismissed().subscribe((action) => {
-      this._sheetOpen = false;
+      this._sheetOpen.set(false);
+      // The release of the press came while the sheet was open: the next press must work.
+      this.suppressDrag.set(false);
       switch (action) {
         case 'delete':
           this.deleteDashboard(index);
@@ -81,9 +84,11 @@ export class DashboardsEditorComponent {
 
   protected editDashboard(itemIndex: number): void {
     const dashboard = this._dashboard.dashboards()[itemIndex];
-    if (!dashboard) {
+    // A double tap on a touch screen comes twice: a second dialog would undo what is saved in the first.
+    if (!dashboard || this._optionsOpen) {
       return;
     }
+    this._optionsOpen = true;
     this._dialog.openDashboardPageEditorDialog({
       title: 'Dashboard Options',
       name: dashboard.name ?? '',
@@ -92,6 +97,7 @@ export class DashboardsEditorComponent {
       cancelBtnText: 'Cancel',
       collapseSplitShell: dashboard.collapseSplitShell ?? false
     }).afterClosed().subscribe(data => {
+      this._optionsOpen = false;
       if (!data) { return } //clicked cancel
       this._dashboard.update(itemIndex, data.name, data.icon, data.collapseSplitShell);
     });
@@ -141,7 +147,7 @@ export class DashboardsEditorComponent {
   }
 
   protected dragStart(): void {
-    if (this._sheetOpen || this.suppressDrag) return; // block drag while sheet open or suppressed
+    if (this._sheetOpen() || this.suppressDrag()) return; // block drag while sheet open or suppressed
     this._uiEvent.isDragging.set(true);
     this._dragActive = true;
     this._dragMoved = false; // reset for new gesture
@@ -165,7 +171,7 @@ export class DashboardsEditorComponent {
 
   protected onPress(index: number): void {
     // Avoid passive listener warnings and duplicate opens; no need to preventDefault/stopPropagation here
-    if (this._sheetOpen) return;
+    if (this._sheetOpen()) return;
     // Suppress press if an actual drag movement occurred
     if (this._dragMoved) return;
     // Cancel pointer sequence so moving while holding does not initiate drag
@@ -174,7 +180,7 @@ export class DashboardsEditorComponent {
   }
 
   private cancelPointerSequence(): void {
-    this.suppressDrag = true;
+    this.suppressDrag.set(true);
     this._dragActive = false;
     this._dragMoved = false;
     // Dispatch synthetic pointer end events to end any potential drag tracking
@@ -185,8 +191,8 @@ export class DashboardsEditorComponent {
 
   protected onPointerRelease(): void {
     // Allow future drags after actual release, but only if sheet not open
-    if (!this._sheetOpen) {
-      this.suppressDrag = false;
+    if (!this._sheetOpen()) {
+      this.suppressDrag.set(false);
     }
   }
 }

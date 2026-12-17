@@ -132,8 +132,8 @@ describe('WidgetEditService', () => {
     const save = vi.fn();
 
     it('gives the saved config to the widget', () => {
-      service.openOptions(config, save);
-      expect(openDialog).toHaveBeenCalledExactlyOnceWith(config);
+      service.openOptions(config, save, 'Container Options');
+      expect(openDialog).toHaveBeenCalledExactlyOnceWith(config, 'Container Options');
 
       closed.next({ displayName: 'Keel' });
 

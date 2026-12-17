@@ -185,7 +185,6 @@
   // Frame as in KIP, with the keys' rounded corners.
   border: 1px solid var(--mat-sys-surface-container-highest);
   border-radius: 0.6em;
-  background: color-mix(in srgb, var(--kip-contrast-color) 5%, transparent);
   overflow: hidden;
 }
 

@@ -77,6 +77,7 @@
   --kip-zone-warn-color: #{dark.$zone-warn};
   --kip-zone-alarm-color: #{dark.$zone-alarm};
   --kip-zone-emergency-color: #{dark.$zone-emergency};
+  --kip-state-tint-strength: 20%; /* zone colour over the card of a notification or zone row */
 }
 
 body.light-theme {
@@ -116,6 +117,7 @@ body.light-theme {
   --kip-zone-warn-color: #{light.$zone-warn};
   --kip-zone-alarm-color: #{light.$zone-alarm};
   --kip-zone-emergency-color: #{light.$zone-emergency};
+  --kip-state-tint-strength: 5%; /* zone colour over the card of a notification or zone row */
 }
 
 body.night-theme {
@@ -155,6 +157,7 @@ body.night-theme {
   --kip-zone-warn-color: #{night.$zone-warn};
   --kip-zone-alarm-color: #{night.$zone-alarm};
   --kip-zone-emergency-color: #{night.$zone-emergency};
+  --kip-state-tint-strength: 12%; /* zone colour over the card of a notification or zone row */
 }
 
 html {
@@ -166,6 +169,24 @@ html {
     ),
     typography: Roboto,
     density: 0
+  ));
+
+  // Widget cards are flat: their container clips Material's card shadow, which would show in the corners only.
+  @include mat.card-overrides((
+    elevated-container-elevation: none,
+  ));
+
+  // Filled and floating buttons react twice as much as Material's default, hardly visible on their colour.
+  // Tiles have the default (_tile.scss): they also have a line.
+  @include mat.button-overrides((
+    filled-hover-state-layer-opacity: calc(var(--mat-sys-hover-state-layer-opacity) * 2),
+    filled-focus-state-layer-opacity: calc(var(--mat-sys-focus-state-layer-opacity) * 2),
+    filled-pressed-state-layer-opacity: calc(var(--mat-sys-pressed-state-layer-opacity) * 2),
+  ));
+  @include mat.fab-overrides((
+    hover-state-layer-opacity: calc(var(--mat-sys-hover-state-layer-opacity) * 2),
+    focus-state-layer-opacity: calc(var(--mat-sys-focus-state-layer-opacity) * 2),
+    pressed-state-layer-opacity: calc(var(--mat-sys-pressed-state-layer-opacity) * 2),
   ));
 }
 

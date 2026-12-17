@@ -223,7 +223,7 @@ export class WidgetService {
     },
     {
       // Created by the dashboard grid itself, not through Host2, so it has no lazy loader.
-      name: 'Widget Container',
+      name: 'Container',
       description: 'A titled frame that keeps related widgets together. Drag widgets in and out of it. Moving the container moves all its widgets.',
       icon: 'groupWidget',
       minWidth: 3,
@@ -263,7 +263,7 @@ export class WidgetService {
     },
     {
       name: 'Zones State Panel',
-      description: "Displays the data state (severity and message) of the path's Zones (based on Signal K path metadata configuration).",
+      description: 'See at a glance if all is well on board. Choose what to watch, such as depth or engine temperature, and each row shows its state, from Normal to Emergency. Uses the zones you set in Signal K.',
       icon: 'zonesStatePanel',
       minWidth: 1,
       minHeight: 2,
