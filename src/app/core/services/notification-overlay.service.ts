@@ -1,7 +1,7 @@
 import { Injectable, inject, Injector, OnDestroy } from '@angular/core';
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
-import { NotificationBadgeComponent } from '../components/notification-badge/notification-badge.component';
+import { NotificationBadgeComponent } from '../../kip-ui/menus/notification-badge/notification-badge.component';
 
 /**
  * Service that manages the floating notification badge overlay.

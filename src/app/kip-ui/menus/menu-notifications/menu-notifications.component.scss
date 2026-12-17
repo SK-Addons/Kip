@@ -1,0 +1,101 @@
+@use '../../../../styles-common/side-bar' as *;
+@use '../../../../styles-common/state-bar' as *;
+@use '../../../widget-kit/controls/panel-button' as *;
+
+// Notifications menu: one card per notification, with a severity bar on its left edge and a tint in the zone colour.
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.notif-list {
+  @include side-bar-list;
+  -webkit-overflow-scrolling: touch;
+}
+
+.notif-card {
+  @include side-bar-card;
+  @include state-bar;
+  @include state-tint('.notif-path');
+  // Alarm and emergency blink the bar, the icon and the state name.
+  @include state-bar-blink('.notif-head');
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 10px calc(#{$state-bar-width} + 12px);
+}
+
+.notif-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.notif-state {
+  font: var(--mat-sys-label-large);
+  letter-spacing: var(--mat-sys-label-large-tracking);
+  text-transform: uppercase;
+}
+
+// Notification path (without the 'notifications.' prefix), one tone lower than the message.
+.notif-path {
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+  color: var(--kip-contrast-dim-color);
+  overflow-wrap: anywhere;
+}
+
+.notif-text {
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+  overflow-wrap: anywhere;
+}
+
+.notif-keys {
+  display: flex;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.notif-key {
+  flex: 1 1 0;
+  min-width: 0;
+  // Same shape as the widgets' panel buttons.
+  border-radius: $panel-button-radius;
+
+  // Icon-only button: drop Material's leading-icon offset so the icon is centred.
+  .mat-icon {
+    margin: 0;
+  }
+}
+
+.notif-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 8px;
+  text-align: center;
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+}
+
+.notif-empty-title {
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+}
+
+.actions-container {
+  @include side-bar-keys;
+}
+
+.action-button {
+  @include side-bar-key;
+}

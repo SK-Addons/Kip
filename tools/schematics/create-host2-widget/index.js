@@ -20,7 +20,7 @@ function createHost2Widget(options) {
     const nameDashed = strings.dasherize(options.name);
     const selector = `widget-${nameDashed}`;
     const className = `Widget${strings.classify(options.name)}Component`;
-    const widgetFolder = `${WIDGETS_DIR}/${selector}`;
+    const widgetFolder = `${WIDGETS_DIR}/${nameDashed}`;
     if (tree.exists(`${widgetFolder}/${selector}.component.ts`)) {
       throw new Error(`Widget already exists: ${selector}`);
     }

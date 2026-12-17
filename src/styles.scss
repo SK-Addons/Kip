@@ -1,7 +1,7 @@
 // Import local Angular Google font and icon styles
 @use './styles-common/material-icons.scss';
 @use './styles-common/roboto.scss';
-@use './app/core/components/widget-title/title-tokens';
+@use './app/widget-kit/layout/widget-title/title-tokens';
 
 @use './themes/_m3dark.scss' as dark;
 @use './themes/_m3light.scss' as light;

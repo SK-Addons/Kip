@@ -1,0 +1,7 @@
+@use '../../widget-kit/controls/control-panel';
+
+// Rows hold a label and two message lines: a smaller type size than the one-line panels
+// (26% of a row instead of 40%) so the three lines fit in the row, with space above and below.
+.controls {
+  --row-font-ratio: 0.26;
+}

@@ -1,0 +1,100 @@
+import { CdkDrag } from '@angular/cdk/drag-drop';
+import { DebugElement } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { By } from '@angular/platform-browser';
+import { Subject } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DialogDashboardPageEditorData } from '../../../core/interfaces/dialog-data';
+import { DashboardService } from '../../../core/services/dashboard.service';
+import { DialogService } from '../../../core/services/dialog.service';
+import { DragStateService } from '../../../core/services/drag-state.service';
+import { DashboardsEditorComponent } from './dashboards-editor.component';
+
+describe('DashboardsManageComponent', () => {
+  let component: DashboardsEditorComponent;
+  let fixture: ComponentFixture<DashboardsEditorComponent>;
+
+  const grab = (tile: DebugElement) =>
+    tile.nativeElement.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, detail: 1, buttons: 1, screenX: 1 }));
+  const move = () => [40, 80].forEach(clientX => document.dispatchEvent(new MouseEvent('mousemove', { clientX, bubbles: true })));
+  /** The CDK ends a move after its animation. */
+  const dropped = () => vi.waitFor(() => expect(TestBed.inject(DragStateService).isDragging()).toBe(false));
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [DashboardsEditorComponent]
+    })
+    .compileComponents();
+
+    fixture = TestBed.createComponent(DashboardsEditorComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('opens the options once for an Enter key that comes twice, and again after they are closed', () => {
+    const closed = new Subject<DialogDashboardPageEditorData | false>();
+    const open = vi.spyOn(TestBed.inject(DialogService), 'openDashboardPageEditorDialog')
+      .mockReturnValue({ afterClosed: () => closed } as unknown as ReturnType<DialogService['openDashboardPageEditorDialog']>);
+    const dashboards = TestBed.inject(DashboardService).dashboards;
+    dashboards.set([{ id: 'a', name: 'Sailing', icon: 'dashboard-dashboard', configuration: [], collapseSplitShell: false }]);
+    fixture.detectChanges();
+    const tile: HTMLElement = fixture.nativeElement.querySelector('.dashboard-item');
+    const pressEnter = () => tile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+    pressEnter();
+    pressEnter();
+    expect(open).toHaveBeenCalledTimes(1);
+
+    closed.next({ ...open.mock.calls[0][0], collapseSplitShell: true });
+    expect(dashboards()[0].collapseSplitShell).toBe(true);
+
+    pressEnter();
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it('ends the pending move of a pressed tile: it would follow the pointer behind the menu', async () => {
+    const open = vi.spyOn(fixture.debugElement.injector.get(MatBottomSheet), 'open')
+      .mockReturnValue({ afterDismissed: () => new Subject() } as unknown as ReturnType<MatBottomSheet['open']>);
+    const tile = fixture.debugElement.query(By.directive(CdkDrag));
+    const started = vi.fn();
+    tile.injector.get(CdkDrag).started.subscribe(started);
+
+    grab(tile);
+    tile.triggerEventHandler('press');
+    move();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(started).not.toHaveBeenCalled();
+
+    grab(tile);
+    move();
+    expect(started).toHaveBeenCalledTimes(1);
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await dropped();
+  });
+
+  it('tells the app while a tile is moved: no gesture must be recognized meanwhile', async () => {
+    const { isDragging } = TestBed.inject(DragStateService);
+
+    grab(fixture.debugElement.query(By.directive(CdkDrag)));
+    expect(isDragging()).toBe(false);
+    move();
+    expect(isDragging()).toBe(true);
+
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await dropped();
+  });
+
+  it('does not leave the app in a move when the page is left during one', () => {
+    grab(fixture.debugElement.query(By.directive(CdkDrag)));
+    move();
+
+    fixture.destroy();
+
+    expect(TestBed.inject(DragStateService).isDragging()).toBe(false);
+  });
+});

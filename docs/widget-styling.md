@@ -23,15 +23,17 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | A linear gauge | `<bar-gauge>` |
 | A round gauge | `<svg-dial-gauge>` |
 | A compass | `<svg-compass-dial>` |
-| Another dial | `shared/_dial-surface.scss` and `shared/dial-geometry.ts` |
-| Readouts in the corners of a dial | `shared/_corner-readout.scss` and `shared/corner-readout.ts` |
-| Rows or cards of devices | `shared/_electrical-modern.scss` |
-| A panel of controls, its buttons | `shared/_control-panel.scss`, `shared/_panel-button.scss` |
-| A racing tile | `shared/_racing-tile.scss` |
+| A small history chart under a reading | `<minichart>` |
+| A switch, push button or light | `<boolean-control>` |
+| Another dial | `gauges/_dial-surface.scss` and `gauges/dial-geometry.ts` |
+| Readouts in the corners of a dial | `gauges/_corner-readout.scss` and `gauges/corner-readout.ts` |
+| Rows or cards of devices | `devices/_electrical-modern.scss` |
+| A panel of controls, its buttons | `controls/_control-panel.scss`, `controls/_panel-button.scss` |
+| A racing tile | `racing/_racing-tile.scss` |
 | The unit after a value | `.kip-unit`, or `.kip-degree` for `°` |
 | A moving needle, bar or value | `core/utils/widget-tween.util.ts` |
 
-`shared/` is `src/app/widgets/shared/`. Components without a path are in `src/app/widgets/` or `src/app/core/components/`.
+These are in `src/app/widget-kit/`, except the paths that start with `core/`. What belongs in the kit: `docs/architecture.md`, "Folders".
 
 ## Title and content
 

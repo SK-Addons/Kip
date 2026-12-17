@@ -5,11 +5,11 @@ paths:
   - "src/app/core/services/dashboard-history-series-sync.service*.ts"
   - "src/app/core/services/kip-series-api-client.service*.ts"
   - "src/app/core/services/history-*.ts"
-  - "src/app/core/components/widget-history-chart-dialog/**"
+  - "src/app/kip-ui/widget-host/widget-history-chart-dialog/**"
   - "src/app/core/contracts/electrical-history-chart.contract.ts"
   - "src/app/core/contracts/kip-series-contract.ts"
   - "kip-plugin/src/history-series.service.ts"
-  - "src/app/core/components/widget-host2/**"
+  - "src/app/kip-ui/widget-host/widget-host2/**"
 ---
 
 # KIP History Series Reconcile

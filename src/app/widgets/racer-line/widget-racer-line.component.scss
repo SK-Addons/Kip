@@ -1,0 +1,176 @@
+@use '../../widget-kit/racing/racing-tile' as *;
+
+// Racer start line: OCS / line marks beside the title, then a large distance to the line, time to
+// the line and time to burn, then a row of keys (control mode key first). Keys use the panel button
+// shared with the control widgets, in KIP's colours, as on the Racer timer.
+:host {
+  @include racing-host;
+}
+
+.tile {
+  @include racing-tile;
+  --accent: var(--kip-contrast-color);
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 0.4fr);
+}
+
+// Beside the title: OCS (alarm colour) and the named line in use.
+.marks {
+  @include racing-mark;
+  max-width: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.mark-ocs {
+  @include racing-ocs;
+}
+
+.mark-line {
+  min-width: 0;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--kip-contrast-dim-color);
+}
+
+// Distance to the line: the digits fill about 91% of the row's height (bold digits are ~0.76 em
+// tall), or the distance and its unit fill the width.
+.reading {
+  @include racing-reading;
+
+  .fit {
+    @include racing-reading-fit(0.85);
+    white-space: nowrap;
+  }
+}
+
+.value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  // From the height, or so the longer time line fits its half of the width.
+  font-size: min(10cqh, 30px, calc((100cqw - var(--gap)) / 2 * 0.95 / var(--times-em)));
+}
+
+.time {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.4em;
+  min-width: 0;
+}
+
+.caption {
+  font-size: 0.6em;
+  font-weight: 500;
+  color: var(--kip-contrast-dim-color);
+}
+
+.time-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+// ---- Keys -----------------------------------------------------------------
+
+.keys {
+  min-height: 0;
+  display: flex;
+  gap: var(--gap);
+  font-size: min(9cqh, 5.3cqw, 24px);
+}
+
+// KIP's colours: blue mode and line keys, red port (pin) end, green starboard (boat) end, the
+// line in use in orange.
+.key {
+  @include racing-key;
+  flex: 1 1 0;
+  gap: 0.3em;
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.key-mode,
+.key-blue {
+  @include racing-key-blue;
+}
+
+.key-mode {
+  @include racing-key-mode;
+}
+
+.key-port { background: var(--kip-port-color); }
+.key-stbd { background: var(--kip-starboard-color); }
+.key-line { background: var(--mat-sys-surface-container-highest); }
+.key.key-current { background: var(--kip-orange-color); }
+
+.key-narrow { flex-grow: 0.6; }
+.key-wide { flex-grow: 2; }
+
+.check {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+// Mode 0: pin bias | ⚑ — length — ⚑ | boat bias
+.line-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.bias {
+  flex: none;
+  font-size: 1.15em;
+  font-weight: 700;
+
+  &.port { color: var(--kip-port-color); }
+  &.stbd { color: var(--kip-starboard-color); }
+}
+
+.length {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  color: var(--kip-contrast-color);
+}
+
+.flag {
+  flex: none;
+
+  &.port { color: var(--kip-port-color); }
+  &.stbd { color: var(--kip-starboard-color); }
+}
+
+.length-line {
+  flex: 1 1 auto;
+  min-width: 0.4em;
+  height: 2px;
+  background: var(--kip-contrast-dim-color);
+}
+
+.length-value {
+  flex: none;
+  font-weight: 600;
+}

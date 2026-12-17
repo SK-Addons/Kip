@@ -22,9 +22,11 @@ function buildWidgetDefinitionObject(selector, className, opts) {
 
 /**
  * Lazy loader entry for `_componentTypeMap`: the component is imported on first use, in its own chunk.
+ * The folder is the selector without `widget-`.
  */
 function buildLazyLoaderEntry(selector, className) {
-  return `${className}: () => import('../../widgets/${selector}/${selector}.component').then(m => m.${className})`;
+  const folder = selector.replace(/^widget-/, '');
+  return `${className}: () => import('../../widgets/${folder}/${selector}.component').then(m => m.${className})`;
 }
 
 /**

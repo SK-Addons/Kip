@@ -1,0 +1,35 @@
+@use '../dial-surface';
+
+.tick-mid {
+  fill: none;
+  stroke: var(--kip-contrast-dim-color);
+  stroke-width: 2;
+}
+
+.tick-north {
+  fill: none;
+  stroke: var(--kip-port-color);
+  stroke-width: 4;
+}
+
+.value-unit {
+  text-anchor: start;
+}
+
+.card-label {
+  font-weight: 700;
+}
+
+.card-numeral {
+  fill: var(--kip-contrast-dim-color);
+  font-size: 18px;
+}
+
+.card-point {
+  font-size: 20px;
+}
+
+.card-north {
+  fill: var(--kip-port-color);
+  font-size: 22px;
+}

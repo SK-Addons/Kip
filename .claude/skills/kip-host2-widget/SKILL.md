@@ -3,7 +3,7 @@ name: kip-host2-widget
 description: Apply KIP Host2 widget contract patterns for widget component changes, including runtime/options guards, stream observation structure, and transient signal state handling.
 paths:
   - "src/app/widgets/**"
-  - "src/app/core/components/widget-host2/**"
+  - "src/app/kip-ui/widget-host/widget-host2/**"
   - "src/app/core/directives/widget-*.ts"
 ---
 

@@ -1,0 +1,260 @@
+@use '../../widget-kit/controls/panel-button' as *;
+
+// Autopilot head: mode and engage bar, display, then keys in two columns. Keys use the panel
+// button shared with the control widgets (switch panel, multi-state switch), in KIP's colours,
+// and type that scales with the tile via container query units.
+:host {
+  display: block;
+  position: relative;
+  height: 100%;
+  width: 100%;
+  container-type: size;
+}
+
+.autopilot-grid-container {
+  --pad: var(--kip-widget-card-padding);
+  --gap: var(--kip-widget-card-gap);
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  gap: var(--gap);
+  padding: var(--pad);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 0.55fr) minmax(0, 1.5fr);
+  grid-auto-rows: minmax(0, 1fr);
+  font-size: min(3.6cqh, 6.5cqw, 24px);
+}
+
+// ---- Mode and engage bar ------------------------------------------------
+
+.ap-modes {
+  grid-column: 1 / -1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+// Mode key: the dark button of the multi-state switch, with the mode and a caret.
+.ap-modes .ap-mode-btn {
+  background: var(--mat-sys-background);
+}
+
+// Mode value and engage label: same size, centred in their keys.
+.ap-mode-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: 1.3em;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.ap-caret {
+  width: 0.6em;
+  height: 0.4em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+// Engage / disengage keeps KIP's colour coding: green to engage, red to disengage.
+.ap-engage-btn {
+
+  &.standby { background: var(--kip-starboard-color); }
+  &.engaged { background: var(--kip-port-color); }
+}
+
+// ---- Display --------------------------------------------------------------
+
+.ap-screen {
+  position: relative;
+  grid-column: 1 / -1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ap-screen-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  padding: 0.5em 1em;
+  border-radius: 0.6em;
+  text-align: center;
+  background-color: var(--mat-sys-background);
+}
+
+.ap-overlay-msg {
+  font-size: 1.1em;
+  font-weight: 600;
+  color: var(--kip-contrast-color);
+  overflow-wrap: anywhere;
+}
+
+.ap-overlay-count {
+  font-size: 4em;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--kip-contrast-color);
+}
+
+.ap-error {
+  .ap-overlay-msg {
+    color: var(--kip-zone-alarm-color);
+  }
+}
+
+.ap-error-icon {
+  width: 2em;
+  height: 2em;
+  fill: none;
+  stroke: var(--kip-zone-alarm-color);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+// ---- Keys ---------------------------------------------------------------
+
+.ap-key {
+  @include panel-button;
+  flex-direction: column;
+  gap: 0.2em;
+  padding: 0.3em 0.5em;
+  font-weight: 600;
+  // KIP's key colours: blue dim at rest, full blue while pressed or active.
+  background: var(--kip-blue-dim-color);
+  color: var(--kip-contrast-color);
+
+  &:active:not(:disabled),
+  &.active {
+    background: var(--kip-blue-color);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+// Icon sized from the key: up to about half its height, and no wider than it.
+.ap-icon {
+  flex: 0 1 auto;
+  width: min(100%, 3.4em);
+  max-height: 55%;
+  aspect-ratio: 100 / 70;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+
+  .ap-icon-fill {
+    fill: currentColor;
+    stroke: none;
+  }
+}
+
+.ap-key-label {
+  @include panel-button-label;
+  max-width: 100%;
+}
+
+// ---- Route readouts -------------------------------------------------------
+
+.ap-embed {
+  min-width: 0;
+  min-height: 0;
+}
+
+.embed-widget {
+  display: block;
+  height: 100%;
+  box-sizing: border-box;
+  // Frame as in KIP, with the keys' rounded corners.
+  border: 1px solid var(--mat-sys-surface-container-highest);
+  border-radius: 0.6em;
+  overflow: hidden;
+}
+
+// ---- Mode menu ------------------------------------------------------------
+
+.ap-menu-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6%;
+  background: color-mix(in srgb, var(--kip-widget-card-background-color) 80%, transparent);
+  font-size: min(4.2cqh, 7cqw, 24px);
+}
+
+.ap-menu {
+  box-sizing: border-box;
+  width: min(100%, 18em);
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  padding: 0.7em;
+  border-radius: 0.8em;
+  // Lighter than the card, as KIP's dialogs, so the menu stands out over the widget.
+  background: var(--mat-sys-surface-container-high);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+}
+
+.ap-menu-title {
+  padding: 0 0.2em 0.2em;
+  font-size: 0.75em;
+  font-weight: 500;
+  color: var(--kip-contrast-dim-color);
+}
+
+.ap-menu-item {
+  @include panel-button;
+  min-height: 2.4em;
+  padding: 0 0.8em;
+  font-weight: 600;
+  background: var(--kip-blue-dim-color);
+  color: var(--kip-contrast-color);
+
+  &.current {
+    background: var(--kip-blue-color);
+    cursor: default;
+  }
+
+  &:disabled:not(.current) {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  &.cancel {
+    margin-top: 0.3em;
+    background: transparent;
+    color: var(--kip-contrast-dim-color);
+  }
+}
+
+.ap-check {
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

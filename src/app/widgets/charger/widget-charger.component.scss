@@ -1,0 +1,7 @@
+@use '../../widget-kit/devices/electrical-modern';
+
+// Charge current: the reading people watch while charging, a step up from the other side text.
+.side-strong.amps {
+  font-size: 1.5em;
+  line-height: 1.1;
+}

@@ -1,0 +1,133 @@
+@use '../../widget-kit/controls/panel-button' as *;
+@use '../../widget-kit/racing/racing-tile' as *;
+
+// Racer time to start, under the title: a large reading centred in the space above the keys, and a
+// row of keys (control mode key first). Keys use the panel button shared with the control widgets,
+// in KIP's colours, as on the Countdown Timer.
+:host {
+  @include racing-host;
+}
+
+.tile {
+  @include racing-tile;
+  --accent: var(--kip-contrast-color);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 0.45fr);
+}
+
+// OCS: beside the title.
+.pill-ocs {
+  @include racing-mark;
+  @include racing-ocs;
+}
+
+// The digits are centred in the row: between the title and the keys.
+.reading {
+  @include racing-reading;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+
+  .fit {
+    @include racing-reading-fit(0.85);
+  }
+}
+
+.keys {
+  min-height: 0;
+  display: flex;
+  gap: var(--gap);
+  font-size: min(10cqh, 5.8cqw, 24px);
+}
+
+// Keys in the KIP blue (dim at rest, full when pressed), with the main actions in red as in KIP.
+.key {
+  @include racing-key;
+  @include racing-key-blue;
+  flex: 1 1 0;
+}
+
+.key.key-main {
+  @include racing-key-main;
+  font-weight: 700;
+}
+
+.key-wide {
+  flex-grow: 1.4;
+}
+
+.key-mode {
+  @include racing-key-mode;
+}
+
+// Mode 0: the start time, read-only. Caption and time share a baseline; the pair is centred
+// vertically and against the right edge, like the start time field of mode 4.
+.start-at {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.start-at-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+
+.start-at-time {
+  font-size: 1.2em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--kip-contrast-color);
+}
+
+// Mode 4: set an absolute start time. The label sits right against the field, which is only as
+// wide as the time and its clock icon.
+.set-start {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 0.4em;
+}
+
+.set-start-label {
+  @include panel-button-label;
+  align-self: center;
+}
+
+// Captions of modes 0 and 4 ("Start time", "Set start time"): same font and size.
+.start-at-caption,
+.set-start-label {
+  font-size: 0.8em;
+  font-weight: 500;
+  color: var(--kip-contrast-dim-color);
+}
+
+// On a lighter surface so it stands out.
+.time-input {
+  flex: 0 0 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 0.6em;
+  border: 0;
+  border-radius: 0.6em;
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--kip-contrast-color);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  // The browser's clock icon is black: draw it as a mask in the dim contrast colour instead.
+  &::-webkit-calendar-picker-indicator {
+    background: var(--kip-contrast-dim-color);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16a8 8 0 0 1 0-16zm-1 3v6l5 3 1-1.7-4-2.4V7z'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16a8 8 0 0 1 0-16zm-1 3v6l5 3 1-1.7-4-2.4V7z'/%3E%3C/svg%3E") center / contain no-repeat;
+    cursor: pointer;
+  }
+}

@@ -1,14 +1,14 @@
 ---
 paths:
-  - "src/app/widgets/widget-bms/**"
-  - "src/app/widgets/widget-solar-charger/**"
-  - "src/app/widgets/widget-charger/**"
-  - "src/app/widgets/widget-inverter/**"
-  - "src/app/widgets/widget-alternator/**"
-  - "src/app/widgets/widget-ac/**"
-  - "src/app/widgets/widget-engine/**"
-  - "src/app/widgets/widget-tanks/**"
-  - "src/app/widgets/shared/**"
+  - "src/app/widgets/bms/**"
+  - "src/app/widgets/solar-charger/**"
+  - "src/app/widgets/charger/**"
+  - "src/app/widgets/inverter/**"
+  - "src/app/widgets/alternator/**"
+  - "src/app/widgets/ac/**"
+  - "src/app/widgets/engine/**"
+  - "src/app/widgets/tanks/**"
+  - "src/app/widget-kit/devices/**"
   - "src/app/widget-config/electrical-family-setup/**"
   - "src/app/widget-config/bms-bank-setup/**"
   - "src/app/widget-config/solar-charger-setup/**"
@@ -21,7 +21,7 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## Shared framework first
 
-- Before writing family-specific code, look for the shared piece: config contracts (`widgets-interface.ts`, `core/contracts/electrical-*`), the family descriptor, the shared device setup UI, and the helpers in `widgets/shared/` (formatting, Signal K metadata, colours, layout styles).
+- Before writing family-specific code, look for the shared piece: config contracts (`widgets-interface.ts`, `core/contracts/electrical-*`), the family descriptor, the shared device setup UI, and the helpers in `widget-kit/devices/` (formatting, Signal K metadata, colours, layout styles).
 - When two families need the same behaviour, move it into the shared framework instead of copying it.
 - Shared code must not erase family-specific parsing, rendering or tests. No shared "renderer" that draws every family.
 

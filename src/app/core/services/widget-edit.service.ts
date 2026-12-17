@@ -1,7 +1,7 @@
 import { inject, Service } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { cloneDeep } from 'lodash-es';
-import { WidgetHostBottomSheetComponent, WidgetMenuData } from '../components/widget-host-bottom-sheet/widget-host-bottom-sheet.component';
+import { WidgetHostBottomSheetComponent, WidgetMenuData } from '../../kip-ui/widget-host/widget-host-bottom-sheet/widget-host-bottom-sheet.component';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { cancelPendingWidgetMove } from '../utils/gridstack.util';
 import { DashboardService } from './dashboard.service';

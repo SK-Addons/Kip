@@ -5,7 +5,7 @@ import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 
 import { ToastService } from './toast.service';
 import { SettingsService } from './settings.service';
-import { ToastSnackbarComponent } from '../components/toast-snackbar/toast-snackbar.component';
+import { ToastSnackbarComponent } from '../../kip-ui/shared/toast-snackbar/toast-snackbar.component';
 
 class MatSnackBarMock {
     public openFromComponent = vi.fn().mockImplementation(() => ({

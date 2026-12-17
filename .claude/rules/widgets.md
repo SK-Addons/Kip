@@ -1,7 +1,8 @@
 ---
 paths:
   - "src/app/widgets/**"
-  - "src/app/core/components/widget-host2/**"
+  - "src/app/widget-kit/**"
+  - "src/app/kip-ui/widget-host/widget-host2/**"
   - "src/app/core/directives/widget-*.ts"
   - "tools/schematics/**"
 ---
@@ -29,7 +30,7 @@ Implementation patterns: skill `kip-host2-widget`. New widgets: skill `kip-widge
 
 - Read `docs/widget-styling.md` before you create a widget or change how one looks: it lists the shared components, SCSS partials, helpers and tokens by need, and a widget to take as a model for each kind. Reuse them before writing widget-local equivalents.
 - HTML for readings, rows, bars and controls; SVG for dials and anything that turns; canvas for charts only.
-- SVG is drawn in the template. D3 is for geometry and animation, through `shared/dial-geometry.ts` and `widget-tween.util.ts`: no hand-written arcs, animation loops or D3-built gauges.
+- SVG is drawn in the template. D3 is for geometry and animation, through `widget-kit/gauges/dial-geometry.ts` and `widget-tween.util.ts`: no hand-written arcs, animation loops or D3-built gauges.
 - Colours come from theme roles through the shared colour helpers (base, dim and zone-aware variants); no hex values. Zone colours map to alarm/warn/normal roles and respect `ignoreZones` when the widget supports it.
 - Unit symbols after a main reading share one style, defined in `styles.scss`: `.kip-degree` for `°` (raised), `.kip-unit` for all others (baseline), both in the dim shade of the widget colour; zones colour the value, never the symbol. Put the symbol inside the value's element. Never set a symbol's size or colour in a widget.
   - Separate SVG `<text>` symbols: `SvgValueLayout`. Width calculations: `unitWidthEm()`.
