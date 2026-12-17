@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { GridStackNode } from 'gridstack';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WidgetRuntimeDirective } from '../../directives/widget-runtime.directive';
 import { DashboardService } from '../../services/dashboard.service';
 import { ToastService } from '../../services/toast.service';
 import { WidgetEditService } from '../../services/widget-edit.service';
@@ -90,6 +91,32 @@ describe('GroupWidgetComponent', () => {
 
     title.triggerEventHandler('press', press());
     expect(widgetEdit.openMenu).toHaveBeenLastCalledWith(fixture.nativeElement, 'group-widget-test');
+  });
+
+  it('has a move control in edit mode, with or without a title', () => {
+    const moveControl = () => fixture.nativeElement.querySelector('.group-handle');
+    expect(moveControl()).not.toBeNull();
+
+    fixture.componentRef.injector.get(WidgetRuntimeDirective).setRuntimeConfig({ showLabel: false });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList).not.toContain('has-title');
+    expect(moveControl()).not.toBeNull();
+
+    dashboard.isEditMode.set(false);
+    fixture.detectChanges();
+    expect(moveControl()).toBeNull();
+    dashboard.isEditMode.set(true);
+  });
+
+  it('opens neither its menu nor its options from its move control', () => {
+    const moveControl: HTMLElement = fixture.nativeElement.querySelector('.group-handle');
+
+    for (const gesture of ['press', 'doubletap']) {
+      moveControl.dispatchEvent(new CustomEvent(gesture, { bubbles: true, detail: { x: 1, y: 1 } }));
+    }
+
+    expect(widgetEdit.openMenu).not.toHaveBeenCalled();
+    expect(widgetEdit.openOptions).not.toHaveBeenCalled();
   });
 
   it('keeps a touch on one of its widgets from reaching the group', () => {

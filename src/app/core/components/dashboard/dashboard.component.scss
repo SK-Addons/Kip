@@ -20,7 +20,7 @@
 /* A group: its cells are the cells of the dashboard it covers, so a widget has the same size inside and
    outside. The first row holds the title, if there is one. Nothing scrolls. */
 ::ng-deep .grid-stack > .grid-stack-item.grid-stack-sub-grid {
-  border-radius: 12px;
+  border-radius: var(--mat-sys-corner-medium);
 
   /* The group is a raised surface. It is 1px inside its cells: side by side, two groups do
      not touch. */
