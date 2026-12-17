@@ -346,11 +346,19 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
   }
 }
 
-/* A centered title has the middle of the row. */
+/* A centered title has the middle of the row: the circle is at its right end, as far from the side of the group as
+   from its top. */
 widget-title.centered ~ .group-handle {
   right: 0;
   left: auto;
+  justify-content: flex-end;
+  width: auto;
+  min-width: $handle-area;
   transform: none;
+
+  > .group-handle-icon {
+    margin-right: calc((var(--gs-cell-height) - var(--kip-handle-dot) + var(--gs-item-margin-top) + 1px) / 2);
+  }
 }
 
 /* -------------------------------------------------------------------------------------------------------------
