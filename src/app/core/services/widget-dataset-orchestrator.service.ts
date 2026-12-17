@@ -79,7 +79,9 @@ export class WidgetDatasetOrchestratorService {
       period: 0.2,
       label: `simple-chart-${widgetUuid}`,
       serialize: false,
-      editable: false
+      editable: false,
+      // Most values change less often than the 100 ms of so short a window: the line would be drawn as steps.
+      sampleTime: 500
     });
   }
 
@@ -254,6 +256,7 @@ export class WidgetDatasetOrchestratorService {
     label: string;
     serialize: boolean;
     editable: boolean;
+    sampleTime?: number;
   }): void {
     const existing = this.dataset.getDatasetConfig(input.uuid);
     if (!existing) {
@@ -265,7 +268,8 @@ export class WidgetDatasetOrchestratorService {
         input.label,
         input.serialize,
         input.editable,
-        input.uuid
+        input.uuid,
+        input.sampleTime
       );
       return;
     }
@@ -275,7 +279,8 @@ export class WidgetDatasetOrchestratorService {
       || existing.pathSource !== input.source
       || existing.timeScaleFormat !== input.timeScale
       || existing.period !== input.period
-      || existing.label !== input.label;
+      || existing.label !== input.label
+      || existing.sampleTime !== input.sampleTime;
 
     if (!needsUpdate) {
       return;
@@ -288,7 +293,8 @@ export class WidgetDatasetOrchestratorService {
       timeScaleFormat: input.timeScale,
       period: input.period,
       label: input.label,
-      editable: input.editable
+      editable: input.editable,
+      ...(input.sampleTime && { sampleTime: input.sampleTime })
     };
 
     this.dataset.edit(nextConfig, input.serialize);

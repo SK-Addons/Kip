@@ -95,6 +95,24 @@ describe('DatasetStreamService', () => {
         expect(cfg.smoothingPeriod).toBe(2);
     }));
 
+    it('uses the sampling interval of the dataset when it has one', inject([DatasetStreamService], (service: DatasetStreamService) => {
+        const ds = {
+            uuid: 'ds-3',
+            path: 'navigation.speedOverGround',
+            pathSource: 'test',
+            baseUnit: 'm/s',
+            timeScaleFormat: 'minute' as const,
+            period: 0.2,
+            label: 'test',
+            sampleTime: 500
+        };
+
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const cfg = (service as any).createDataSourceConfiguration(ds);
+        expect(cfg.sampleTime).toBe(500);
+        expect(cfg.maxDataPoints).toBe(24);
+    }));
+
     it('skips history seeding when sampleTime is below one second', inject([DatasetStreamService], async (service: DatasetStreamService) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         expect((service as any).shouldSeedHistory(999)).toBe(false);
