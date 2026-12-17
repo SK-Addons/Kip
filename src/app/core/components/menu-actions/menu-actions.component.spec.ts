@@ -1,11 +1,19 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Router } from '@angular/router';
+import { AppService } from '../../services/app-service';
 import { DashboardService } from '../../services/dashboard.service';
+import { SettingsService } from '../../services/settings.service';
+import { SidebarsService } from '../../services/sidebars.service';
+import { uiEventService } from '../../services/uiEvent.service';
 import { MenuActionsComponent } from './menu-actions.component';
 
 describe('MenuActionsComponent', () => {
   let component: MenuActionsComponent;
   let fixture: ComponentFixture<MenuActionsComponent>;
+
+  const button = (icon: string) => Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
+    .find(candidate => candidate.textContent?.trim() === icon)!;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -37,5 +45,32 @@ describe('MenuActionsComponent', () => {
 
     // The tile starts at 600 px in the list, with 150 px of the list above it.
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 450, behavior: 'instant' });
+  });
+
+  it.each<[string, () => unknown, () => void]>([
+    ['fullscreen', () => vi.spyOn(TestBed.inject(uiEventService), 'toggleFullScreen').mockImplementation(() => undefined), () => TestBed.inject(uiEventService).fullscreenSupported.set(true)],
+    ['mode_night', () => vi.spyOn(TestBed.inject(AppService), 'toggleNightMode').mockImplementation(() => undefined), () => TestBed.inject(SettingsService).setAutoNightMode(false)]
+  ])('asks for its action with the %s button, and closes the side bar', (icon, spyOnAction, arrange) => {
+    const action = spyOnAction();
+    const sidebars = TestBed.inject(SidebarsService);
+    sidebars.actionsOpen.set(true);
+    arrange();
+    fixture.detectChanges();
+
+    button(icon).click();
+
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(sidebars.actionsOpen()).toBe(false);
+  });
+
+  it('can unlock a dashboard only while one is shown', async () => {
+    const dashboard = TestBed.inject(DashboardService);
+    expect(button('lock_open').disabled).toBe(true);
+
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture.detectChanges();
+    button('lock_open').click();
+
+    expect(dashboard.isEditMode()).toBe(true);
   });
 });

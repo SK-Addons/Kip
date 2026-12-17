@@ -20,8 +20,7 @@ const MODE_LANES = {
   all: ['horizontal', 'vertical', 'press'],
   horizontal: ['horizontal'],
   dashboard: ['vertical', 'press'],
-  press: ['press'],
-  editor: ['press']
+  press: ['press']
 } as const satisfies Record<string, readonly Lane[]>;
 
 /** Durations in ms, distances in pixels. */
@@ -101,7 +100,7 @@ export class GestureDirective {
    * The gestures to recognize:
    * - `horizontal`: horizontal swipes.
    * - `dashboard`: vertical swipes, long press and double tap.
-   * - `press` and `editor`: long press and double tap.
+   * - `press`: long press and double tap.
    * - `all`: all of them.
    */
   readonly mode = input<keyof typeof MODE_LANES>('all');

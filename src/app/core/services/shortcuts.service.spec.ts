@@ -1,0 +1,133 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppService } from './app-service';
+import { DashboardService } from './dashboard.service';
+import { ShortcutsService } from './shortcuts.service';
+import { SidebarsService } from './sidebars.service';
+import { uiEventService } from './uiEvent.service';
+
+/** Which action each key asks for, and where. Whether the action is allowed is tested with the service that does it. */
+describe('ShortcutsService', () => {
+  const actions = {
+    toggleActions: vi.fn(),
+    toggleNotifications: vi.fn(),
+    navigateToNextDashboard: vi.fn(),
+    navigateToPreviousDashboard: vi.fn(),
+    setEditMode: vi.fn(),
+    toggleFullScreen: vi.fn(),
+    toggleNightMode: vi.fn()
+  };
+  type Action = keyof typeof actions;
+  const isDashboardPage = signal(true);
+  const actionsOpen = signal(false);
+  let added: HTMLElement[];
+
+  const add = (html: string): HTMLElement => {
+    const host = document.body.appendChild(document.createElement('div'));
+    host.innerHTML = html;
+    added.push(host);
+    return host.firstElementChild as HTMLElement;
+  };
+  const press = (keys: string, target: EventTarget = document.body) => {
+    const parts = keys.split('+');
+    target.dispatchEvent(new KeyboardEvent('keydown', {
+      key: parts.at(-1), ctrlKey: parts.includes('Ctrl'), shiftKey: parts.includes('Shift'), bubbles: true
+    }));
+  };
+  const asked = () => (Object.keys(actions) as Action[]).filter(name => actions[name].mock.calls.length > 0);
+
+  const ANYWHERE: [string, Action][] = [
+    ['Ctrl+Shift+ArrowLeft', 'toggleActions'],
+    ['Ctrl+Shift+ArrowRight', 'toggleNotifications'],
+    ['Ctrl+Shift+F', 'toggleFullScreen'],
+    ['Ctrl+Shift+N', 'toggleNightMode']
+  ];
+  const ON_A_DASHBOARD: [string, Action][] = [
+    ['Ctrl+Shift+ArrowUp', 'navigateToNextDashboard'],
+    ['Ctrl+Shift+ArrowDown', 'navigateToPreviousDashboard'],
+    ['Ctrl+Shift+E', 'setEditMode']
+  ];
+
+  beforeEach(() => {
+    added = [];
+    vi.clearAllMocks();
+    isDashboardPage.set(true);
+    actionsOpen.set(false);
+    const { toggleActions, toggleNotifications, toggleFullScreen, toggleNightMode, ...dashboard } = actions;
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SidebarsService, useValue: { toggleActions, toggleNotifications, actionsOpen } },
+        { provide: DashboardService, useValue: { ...dashboard, isDashboardPage } },
+        { provide: uiEventService, useValue: { toggleFullScreen } },
+        { provide: AppService, useValue: { toggleNightMode } }
+      ]
+    });
+    TestBed.inject(ShortcutsService);
+  });
+
+  afterEach(() => added.forEach(element => element.remove()));
+
+  it.each([...ANYWHERE, ...ON_A_DASHBOARD])('in front of a dashboard, %s asks for %s', (keys, action) => {
+    press(keys);
+
+    expect(asked()).toEqual([action]);
+    expect(actions[action]).toHaveBeenCalledTimes(1);
+  });
+
+  describe.each<[string, () => void]>([
+    ['on another page', () => isDashboardPage.set(false)],
+    ['with a dialog or a menu open', () => add('<div class="cdk-overlay-backdrop"></div>')]
+  ])('%s', (_, arrange) => {
+    beforeEach(() => arrange());
+
+    it.each(ANYWHERE)('%s still asks for %s', (keys, action) => {
+      press(keys);
+      expect(asked()).toEqual([action]);
+    });
+
+    it.each(ON_A_DASHBOARD)('%s does nothing', keys => {
+      press(keys);
+      expect(asked()).toEqual([]);
+    });
+  });
+
+  it.each(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'])('needs no Shift with Ctrl+%s', key => {
+    press(`Ctrl+${key}`);
+    expect(asked()).toHaveLength(1);
+  });
+
+  it.each(['Shift+ArrowLeft', 'E', 'Shift+E', 'Ctrl+e', 'Ctrl+f', 'Ctrl+n', 'Ctrl+Shift+X', 'Escape'])('leaves %s alone', keys => {
+    press(keys);
+    expect(asked()).toEqual([]);
+  });
+
+  it.each(['<input>', '<input type="number">', '<textarea></textarea>', '<div contenteditable><p></p></div>'])('leaves the arrows to the text in %s, but not the other keys', html => {
+    const field = add(html);
+    const target = field.firstElementChild ?? field;
+
+    press('Ctrl+ArrowLeft', target);
+    press('Ctrl+Shift+ArrowUp', target);
+    expect(asked()).toEqual([]);
+
+    press('Ctrl+Shift+N', target);
+    expect(asked()).toEqual(['toggleNightMode']);
+  });
+
+  it.each(['<input type="range">', '<input type="checkbox">', '<button></button>'])('takes the arrows in %s, which has no text', html => {
+    press('Ctrl+ArrowLeft', add(html));
+    expect(asked()).toEqual(['toggleActions']);
+  });
+
+  it.each(['Ctrl+Shift+E', 'Ctrl+Shift+F', 'Ctrl+Shift+N'])('closes the actions side bar with %s, as its button does', keys => {
+    actionsOpen.set(true);
+    press(keys);
+    expect(actionsOpen()).toBe(false);
+  });
+
+  it('stops with the app', () => {
+    TestBed.resetTestingModule();
+    press('Ctrl+Shift+N');
+    expect(asked()).toEqual([]);
+  });
+});

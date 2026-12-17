@@ -74,7 +74,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     subGridOpts: this.subGridOptions,
     children: []
   });
-  private _boundHandleKeyDown = this.handleKeyDown.bind(this);
   /** Groups without enough room for the widget being moved. */
   private _refusingGroups: GridStackNode[] = [];
   /** The widget that shows its resize controls around it, see `choose()`. */
@@ -126,10 +125,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     this._gridstack().grid?.setStatic(!this._previousEditMode);
     this.syncGridEmptyState();
-    this._uiEvent.addHotkeyListener(
-      this._boundHandleKeyDown,
-      { ctrlKey: true, keys: ['arrowdown', 'arrowup'] } // Filter for arrow keys with Ctrl
-    );
 
     this.dashboard.widgetAction$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe((action: widgetOperation | null) => {
       if (action) {
@@ -160,14 +155,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
         }
       }
     });
-  }
-
-  private handleKeyDown(key: string): void {
-    if (key === 'arrowdown') {
-      this.previousDashboard();
-    } else if (key === 'arrowup') {
-      this.nextDashboard();
-    }
   }
 
   /**
@@ -671,18 +658,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     return (node.subGridOpts?.children ?? []) as NgGridStackWidget[];
   }
 
-  protected nextDashboard(): void {
-    if (!this.dashboard.isEditMode()) {
-      this.dashboard.navigateToNextDashboard();
-    }
-  }
-
-  protected previousDashboard(): void {
-    if (!this.dashboard.isEditMode()) {
-      this.dashboard.navigateToPreviousDashboard();
-    }
-  }
-
   protected editDashboard(): void {
     this.dashboard.setEditMode(true);
   }
@@ -692,7 +667,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this._uiEvent.removeHotkeyListener(this._boundHandleKeyDown);
     this._uiEvent.isDragging.set(false); // gridstack sends no dragstop when the page is left during a move
   }
 }

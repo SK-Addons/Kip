@@ -90,8 +90,6 @@ describe('DashboardComponent', () => {
         };
         mockDialogService.openFrameDialog.mockReturnValue(of(null));
         const mockUiEventService = {
-            addHotkeyListener: vi.fn().mockName("uiEventService.addHotkeyListener"),
-            removeHotkeyListener: vi.fn().mockName("uiEventService.removeHotkeyListener"),
             isDragging: signal(false)
         };
 
@@ -168,30 +166,6 @@ describe('DashboardComponent', () => {
         expect(error).toHaveBeenCalled();
         retry.mockRestore();
         error.mockRestore();
-    });
-
-    it('should navigate to next dashboard when locked', () => {
-        mockDashboardService.isEditMode.set(false);
-
-        privateApi.nextDashboard();
-
-        expect(mockDashboardService.navigateToNextDashboard).toHaveBeenCalled();
-    });
-
-    it('should navigate to previous dashboard when locked', () => {
-        mockDashboardService.isEditMode.set(false);
-
-        privateApi.previousDashboard();
-
-        expect(mockDashboardService.navigateToPreviousDashboard).toHaveBeenCalled();
-    });
-
-    it('should not navigate in edit mode', () => {
-        mockDashboardService.isEditMode.set(true);
-
-        privateApi.nextDashboard();
-
-        expect(mockDashboardService.navigateToNextDashboard).not.toHaveBeenCalled();
     });
 
     it('should mark newly added host widget to auto-open options on create', () => {
@@ -823,18 +797,18 @@ describe('DashboardComponent', () => {
         expect(customizeButton).toBeFalsy();
     });
 
-    it('should navigate dashboards on empty-state swipe gestures when locked', () => {
-        mockDashboardService.isEditMode.set(false);
+    it.each(['gridstack', '.dashboard-empty-state-container'])('changes the dashboard with a swipe on %s', selector => {
         gridMock.grid.getGridItems.mockReturnValue([]);
-
         fixture.detectChanges();
+        const surface = fixture.debugElement.query(By.css(selector));
 
-        const overlay = fixture.debugElement.query(By.css('.dashboard-empty-state-container'));
-        overlay.triggerEventHandler('swipeup');
-        overlay.triggerEventHandler('swipedown');
+        surface.triggerEventHandler('swipeup');
+        expect(mockDashboardService.navigateToPreviousDashboard).toHaveBeenCalledTimes(1);
+        expect(mockDashboardService.navigateToNextDashboard).not.toHaveBeenCalled();
 
-        expect(mockDashboardService.navigateToPreviousDashboard).toHaveBeenCalled();
-        expect(mockDashboardService.navigateToNextDashboard).toHaveBeenCalled();
+        surface.triggerEventHandler('swipedown');
+        expect(mockDashboardService.navigateToPreviousDashboard).toHaveBeenCalledTimes(1);
+        expect(mockDashboardService.navigateToNextDashboard).toHaveBeenCalledTimes(1);
     });
 
     it('should open add widget flow on empty-state press in edit mode', () => {

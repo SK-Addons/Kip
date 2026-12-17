@@ -19,7 +19,22 @@ How KIP's main parts fit together and why the rules in `CLAUDE.md` and `.claude/
 - New widgets start from the Host2 schematic (`npm run generate:widget`, see `docs/widget-schematic.md`). Manual creation is kept for widgets with non-standard runtime or stream wiring. The workflow is in the `kip-widget-creation` skill; Host2 runtime patterns are in the `kip-host2-widget` skill.
 - Device widgets (electrical families, engines, tanks) share one framework: shared config contracts and family descriptors, a shared device setup UI, and shared helpers for formatting, Signal K metadata and colours. Each family keeps its own parsing and rendering, so a family can change its layout without touching the others, and a fix in the shared framework reaches every family.
 
-## Gestures and side bars
+## Input and actions
+
+Gestures, keys and buttons often ask for the same action. Each part answers one question:
+
+| Part | Question | Where |
+| --- | --- | --- |
+| Input | What did the user do? | `GestureDirective`, the browser's key and click events |
+| Binding | What does it mean here? | templates for gestures and buttons, the table in `ShortcutsService` for keys |
+| Action | Is it allowed now, and what changes? | the service that owns the state: `SidebarsService`, `DashboardService`, `AppService`, `uiEventService` |
+| Display | What is shown? | components, from the signals of the services |
+
+- Where a rule goes: if it holds whatever asks for the action, it is in the action ("the dashboard does not change in edit mode"). If not, it is in the binding.
+- A gesture or a button has a place on the screen, a key does not. Each shortcut therefore has a scope: `dashboard` (a dashboard is shown, with no dialog or menu over it) or `anywhere`. A new shortcut is a line in the table.
+- Tests stop at these limits. Input: real events, and what is recognized. Binding: a gesture or a key with fake services, and which action is asked for. Action: a call to the service, its rules and its new state. Display: a state, and what is on the screen. A few tests go through the whole chain (`app.component.spec.ts`). When one change breaks tests in several parts, a responsibility has leaked.
+
+### Gestures and side bars
 
 - `GestureDirective` (`kipGestures`) recognizes swipes, long presses and double taps. They are Angular outputs only. A DOM event of the same name would call each template listener a second time, because Angular listens to both.
 - It follows the pointer on the window, not on its host. A fast drag leaves the host before its first move is seen, and the long press would then go off in the middle of the drag.

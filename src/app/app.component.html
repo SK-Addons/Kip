@@ -1,9 +1,9 @@
 <mat-sidenav-container kipGestures mode="horizontal" class="sidenav-container" (swipeleft)="sidebars.toggleActions()" (swiperight)="sidebars.toggleNotifications()" (backdropClick)="sidebars.close()">
-  <mat-sidenav class="sidenav-notifications" [(opened)]="sidebars.notificationsOpen" (keydown)="escapeKeyPressed($event.key)" mode="over" position="start" autoFocus="true" disableClose>
+  <mat-sidenav class="sidenav-notifications" [(opened)]="sidebars.notificationsOpen" (keydown.escape)="sidebars.close()" mode="over" position="start" autoFocus="true" disableClose>
     <menu-notifications />
   </mat-sidenav>
-  <mat-sidenav #actionsSidenav class="sidenav-actions" [(opened)]="sidebars.actionsOpen" (openedStart)="menuActions.centerActiveTile()" (keydown)="escapeKeyPressed($event.key)" mode="over" position="end" autoFocus="true" disableClose>
-    <menu-actions #menuActions [actionsSidenav]="actionsSidenav" />
+  <mat-sidenav class="sidenav-actions" [(opened)]="sidebars.actionsOpen" (openedStart)="menuActions.centerActiveTile()" (keydown.escape)="sidebars.close()" mode="over" position="end" autoFocus="true" disableClose>
+    <menu-actions #menuActions />
   </mat-sidenav>
   <mat-sidenav-content>
     <router-outlet class="router-outlet-container" />

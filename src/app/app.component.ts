@@ -1,6 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, AfterViewInit, effect, Signal, DestroyRef, signal, viewChild, ElementRef, untracked } from '@angular/core';
-import { Router, NavigationEnd } from '@angular/router';
-import { filter } from 'rxjs/operators';
+import { Component, OnInit, OnDestroy, inject, effect, Signal, DestroyRef, viewChild, ElementRef, untracked } from '@angular/core';
 import { AuthenticationService } from './core/services/authentication.service';
 import { isAutoUpgradable, SettingsService } from './core/services/settings.service';
 import { SignalKDeltaService } from './core/services/signalk-delta.service';
@@ -19,6 +17,7 @@ import { MenuActionsComponent } from './core/components/menu-actions/menu-action
 import { DashboardService } from './core/services/dashboard.service';
 import { uiEventService } from './core/services/uiEvent.service';
 import { SidebarsService } from './core/services/sidebars.service';
+import { ShortcutsService } from './core/services/shortcuts.service';
 import { DialogService } from './core/services/dialog.service';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NotificationsService } from './core/services/notifications.service';
@@ -35,7 +34,7 @@ import { DashboardHistorySeriesSyncService } from './core/services/dashboard-his
   styleUrls: ['./app.component.scss'],
   imports: [MenuNotificationsComponent, MenuActionsComponent, MatButtonModule, MatMenuModule, MatIconModule, RouterModule, MatSidenavModule, GestureDirective, OverlayModule, MatProgressSpinnerModule]
 })
-export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
+export class AppComponent implements OnInit, OnDestroy {
   // ============================================================================
   // APP_INITIALIZER - Services pre-initialized in AppNetworkInitService
   // ============================================================================
@@ -60,11 +59,11 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly _notifications = inject(NotificationsService);
   private readonly _uiEvent = inject(uiEventService);
   protected readonly sidebars = inject(SidebarsService);
+  private readonly _shortcuts = inject(ShortcutsService);
   private readonly _dialog = inject(DialogService);
   public readonly settings = inject(SettingsService);
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _notificationOverlay = inject(NotificationOverlayService);
-  private readonly _router = inject(Router);
   protected readonly upgrade = inject(ConfigurationUpgradeService); // expose for template overlay
 
   private upgradeMessagesRef = viewChild<ElementRef<HTMLUListElement> | undefined>('upgradeMessages');
@@ -74,13 +73,9 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   protected readonly notificationsInfo = toSignal(this._notifications.observerNotificationsInfo());
   protected readonly bootstrapStatus = toSignal(this._appNetworkInit.bootstrapStatus$, { initialValue: 'starting' });
   protected readonly bootstrapIssue: Signal<IBootstrapIssue> = toSignal(this._appNetworkInit.bootstrapIssue$, { initialValue: { reason: 'none' } as IBootstrapIssue });
-  protected dashboardVisible = signal<boolean>(false);
   private scheduledOpen: number | null = null;
   private readonly OPEN_DELAY_MS = 300; // should match/ exceed sidenav close animation time
   private missingConfigPromptShown = false;
-
-  // Stable handler ref (prevent leak from rebinding)
-  private readonly _hotkeyHandler = (key: string) => this.handleKeyDown(key);
 
   constructor() {
     effect(() => {
@@ -124,23 +119,8 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     // We'll delay opening the overlay until after the sidenav close animation completes
     // to avoid visual overlap during the closing transition. If the sidenav re-opens
     // before the delay expires, cancel the scheduled open.
-
-    // initialize dashboardVisible from current URL
-    try {
-      this.dashboardVisible.set(this.isUrlDashboard(this._router.url));
-    } catch { /* ignore */ }
-
-    // update dashboardVisible on navigation (auto-unsubscribes via DestroyRef)
-    this._router.events
-      .pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed(this._destroyRef))
-      .subscribe((e: NavigationEnd) => {
-        try {
-          this.dashboardVisible.set(this.isUrlDashboard((e as NavigationEnd).urlAfterRedirects || (e as NavigationEnd).url));
-        } catch { /* ignore */ }
-      });
-
     effect(() => {
-      const shouldShowBadge = this.dashboardVisible() && !this._dashboard.isEditMode() && (this.notificationsInfo()?.alarmCount ?? 0) > 0;
+      const shouldShowBadge = this._dashboard.isDashboardPage() && !this._dashboard.isEditMode() && (this.notificationsInfo()?.alarmCount ?? 0) > 0;
       const sidenavOpen = this.sidebars.notificationsOpen();
 
       // If sidenav is open, immediately close overlay and cancel any scheduled open
@@ -170,18 +150,6 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
           this.scheduledOpen = null;
         }
         try { this._notificationOverlay.close(); } catch { /* ignore */ }
-      }
-    });
-
-    // Ensure immediate closure if user programmatically opens the sidenav elsewhere.
-    effect(() => {
-      const sidenavOpen = this.sidebars.notificationsOpen();
-      if (sidenavOpen) {
-        try {
-          this._notificationOverlay.close();
-        } catch {
-          // ignore
-        }
       }
     });
 
@@ -222,51 +190,8 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  private isUrlDashboard(url: string | null | undefined): boolean {
-    if (!url) return false;
-    // Normalize trailing slash
-    const path = url.split('?')[0].replace(/\/+$/, '');
-    // Matches dashboard-like views where the notification badge overlay is allowed.
-    // - / (root)
-    // - /dashboard and /dashboard/<id>
-    // - /chartplotter and /chartplotter/<id>
-    return (
-      path === '/' ||
-      path === '/dashboard' ||
-      /^\/dashboard(\/\d+)?$/.test(path) ||
-      path === '/chartplotter' ||
-      /^\/chartplotter(\/\d+)?$/.test(path)
-    );
-  }
-
   ngOnInit() {
     this._uiEvent.addGestureListeners();
-  }
-
-  ngAfterViewInit(): void {
-    this._uiEvent.addHotkeyListener(
-      this._hotkeyHandler,
-      { ctrlKey: true, keys: ['arrowright', 'arrowleft'] }
-    );
-  }
-
-  private handleKeyDown(key: string): void {
-    switch (key) {
-      case 'arrowright':
-        this.sidebars.toggleNotifications();
-        break;
-      case 'arrowleft':
-        this.sidebars.toggleActions();
-        break;
-      case 'escape':
-        this.sidebars.close();
-        break;
-    }
-  }
-
-  protected escapeKeyPressed(key: string): void {
-    key = key.toLowerCase();
-    if (key === 'escape') this.sidebars.close();
   }
 
   private displayConnectionsStatusNotification(connectionStatus: IConnectionStatus) {
@@ -296,7 +221,6 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy() {
     this._uiEvent.removeGestureListeners();
-    this._uiEvent.removeHotkeyListener(this._hotkeyHandler);
     // clear any pending scheduled open to avoid orphaned timer running after destroy
     if (this.scheduledOpen) {
       clearTimeout(this.scheduledOpen as unknown as number);

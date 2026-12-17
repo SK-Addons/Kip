@@ -14,7 +14,6 @@ export class uiEventService implements OnDestroy {
   private noSleep: { enable: () => void; disable: () => void } | null = null;
   private initialTouchX: number | null = null;
   private initialTouchY: number | null = null;
-  private hotkeyListeners = new Map<(key: string, event: KeyboardEvent) => void, EventListener>();
   // Stored bound gesture handler so remove works (otherwise bind() creates new fn)
   private boundPreventGestures: EventListener | null = null;
   private readonly fullscreenChangeHandler = () => {
@@ -182,44 +181,6 @@ export class uiEventService implements OnDestroy {
     }
   }
 
-  public addHotkeyListener(
-    callback: (key: string, event: KeyboardEvent) => void,
-    options?: { keys?: string[]; ctrlKey?: boolean; shiftKey?: boolean }
-  ): void {
-    const wrappedCallback: EventListener = (event: Event) => {
-      if (event instanceof KeyboardEvent) {
-        const normalizedKey = event.key.toLowerCase(); // Normalize key to lowercase
-        // Apply optional filters
-        if (options) {
-          if (options.keys && !options.keys.includes(normalizedKey)) {
-            return; // Skip if the key is not in the allowed list
-          }
-          if (options.ctrlKey !== undefined && event.ctrlKey !== options.ctrlKey) {
-            return; // Skip if ctrlKey does not match
-          }
-          if (options.shiftKey !== undefined && event.shiftKey !== options.shiftKey) {
-            return; // Skip if shiftKey does not match
-          }
-        }
-
-        callback(normalizedKey, event); // Pass normalized key and event to the callback
-      } else {
-        console.warn("[uiEvent Service] Non-keyboard event detected in addHotkeyListener:", event);
-      }
-    };
-
-    this.hotkeyListeners.set(callback, wrappedCallback);
-    document.addEventListener('keydown', wrappedCallback);
-  }
-
-  public removeHotkeyListener(callback: (key: string, event: KeyboardEvent) => void): void {
-    const wrappedCallback = this.hotkeyListeners.get(callback);
-    if (wrappedCallback) {
-      document.removeEventListener('keydown', wrappedCallback);
-      this.hotkeyListeners.delete(callback);
-    }
-  }
-
   ngOnDestroy(): void {
     // Cleanup screenfull listener (mainly for tests / HMR safety)
     if (screenfull.isEnabled) {
@@ -238,10 +199,5 @@ export class uiEventService implements OnDestroy {
       document.removeEventListener('touchcancel', this.boundPreventGestures);
       this.boundPreventGestures = null;
     }
-    // Hotkeys
-    for (const [, listener] of this.hotkeyListeners.entries()) {
-      document.removeEventListener('keydown', listener);
-    }
-    this.hotkeyListeners.clear();
   }
 }

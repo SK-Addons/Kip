@@ -2,7 +2,7 @@
   @for (dashboard of _dashboard.dashboards(); track dashboard.id; let index = $index) {
     <div class="dashboard-card dashboard-item"
       kipGestures
-      [mode]="'editor'"
+      mode="press"
       cdkDrag
       cdkDragBoundary=".dashboard-manage"
       (cdkDragStarted)="setDragging(true)" (cdkDragEnded)="setDragging(false)"

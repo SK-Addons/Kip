@@ -49,4 +49,21 @@ describe('AppComponent', () => {
     swipe(100);
     expect(sidebars.notificationsOpen()).toBe(false);
   });
+
+  it.each(['actions', 'notifications'])('opens the %s side bar with a shortcut, and closes it with Escape', name => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    const bar: HTMLElement = fixture.nativeElement.querySelector(`.sidenav-${name}`);
+    const isOpen = () => bar.classList.contains('mat-drawer-opened');
+    const press = (target: HTMLElement, init: KeyboardEventInit) => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true }));
+      fixture.detectChanges();
+    };
+
+    press(document.body, { key: name === 'actions' ? 'ArrowLeft' : 'ArrowRight', ctrlKey: true, shiftKey: true });
+    expect(isOpen()).toBe(true);
+
+    press(bar, { key: 'Escape' });
+    expect(isOpen()).toBe(false);
+  });
 });

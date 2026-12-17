@@ -8,7 +8,6 @@ import { CdkDropList, CdkDrag, CdkDragDrop, moveItemInArray } from '@angular/cdk
 import { DashboardsBottomSheetComponent } from '../dashboards-bottom-sheet/dashboards-bottom-sheet.component';
 import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
 import { uiEventService } from '../../services/uiEvent.service';
-import { DomSanitizer } from '@angular/platform-browser';
 
 
 @Component({
@@ -23,7 +22,6 @@ export class DashboardsEditorComponent implements OnDestroy {
   protected _dashboard = inject(DashboardService);
   private _uiEvent = inject(uiEventService);
   private _dialog = inject(DialogService);
-  private _sanitizer = inject(DomSanitizer);
   /** True while the options of a dashboard are open */
   private _optionsOpen = false;
 
