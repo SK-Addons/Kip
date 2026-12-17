@@ -1,5 +1,6 @@
 import { AfterViewInit, Component, DestroyRef, inject, OnDestroy, viewChild, effect, untracked, signal } from '@angular/core';
 import { GestureDirective } from '../../directives/gesture.directive';
+import { KipResizeObserverDirective } from '../../directives/kip-resize-observer.directive';
 import { GridstackComponent, NgGridStackNode, NgGridStackWidget, NgGridStackOptions, elementCB, GridItemCompHTMLElement, nodesCB } from 'gridstack/dist/angular';
 import { GridItemHTMLElement, GridStack, GridStackNode, GridStackOptions } from 'gridstack';
 import { DashboardService, widgetOperation } from '../../services/dashboard.service';
@@ -22,13 +23,17 @@ import { WidgetHost2Component } from '../widget-host2/widget-host2.component';
 import { GroupWidgetComponent } from '../group-widget/group-widget.component';
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
 import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, GroupGridEngine, syncGroupCellHeight } from '../../utils/gridstack.util';
+import { hideHandlesAround, isTooSmallForHandles, showHandlesAround } from '../../utils/handles-out.util';
 import { PluginConfigClientService } from '../../services/plugin-config-client.service';
+
+/** Marks the group under a moved widget when it has no room for it, see `_grid-edit.scss`. */
+const FULL_GROUP_CLASS = 'kip-group-full';
 
 interface PressGestureDetail { x?: number; y?: number; center?: { x: number; y: number }; }
 
 @Component({
   selector: 'dashboard',
-  imports: [GridstackComponent, DashboardScrollerComponent, MatIconModule, MatButtonModule, GestureDirective],
+  imports: [GridstackComponent, DashboardScrollerComponent, MatIconModule, MatButtonModule, GestureDirective, KipResizeObserverDirective],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
   host: {
@@ -66,7 +71,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     cellHeight: 'fill', // the 24 rows always share the full height
     margin: 4,
     mode: 'float',
-    resizable: { handles: 'all' },
+    resizable: { handles: 'ne,nw,se,sw' }, // _grid-edit.scss keeps two for a widget, and the other two for a group
     acceptWidgets: true,
     subGridDynamic: false,
     subGridOpts: this.subGridOptions,
@@ -77,6 +82,8 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   private _addMenuOpen = false;
   /** Groups without enough room for the widget being moved. */
   private _refusingGroups: GridStackNode[] = [];
+  /** The widget that shows its resize controls around it, see `choose()`. */
+  protected readonly chosenWidget = signal<HTMLElement | null>(null);
 
   constructor() {
     // Before gridstack ends the move: it listens on the document. For a touch, it sends a mouseup too, only for
@@ -84,6 +91,11 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     fromEvent(window, 'mouseup', { capture: true })
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.returnRefusedWidget());
+
+    // After gridstack has moved the widget. Its own drag event does not come while a group refuses the widget.
+    fromEvent(window, 'mousemove')
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.showFullGroup());
 
     GridstackComponent.registerComponents([
       WidgetHost2Component,
@@ -100,6 +112,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
             const gridCmp = this._gridstack();
             gridCmp.grid?.setStatic(!isEditMode);
           } catch { /* ignore if grid not ready */ }
+          if (!isEditMode) this.choose(null);
         }
       });
     });
@@ -195,13 +208,38 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     this._uiEvent.isDragging.set(true);
   }
 
+  /** A press chooses the widget under it, and puts away the controls around another one. */
+  protected onPress(event: Event): void {
+    if (!this.dashboard.isEditMode()) return;
+    const item = (event.target as Element).closest<HTMLElement>('.grid-stack-item');
+    if (item !== this.chosenWidget()) this.choose(item);
+  }
+
+  /** Shows the resize controls of a widget around it when it is too small to hold them. At most one widget does. */
+  protected choose(item: HTMLElement | null): void {
+    const previous = this.chosenWidget();
+    if (previous) hideHandlesAround(previous);
+    const chosen = item && isTooSmallForHandles(item) ? item : null;
+    this.chosenWidget.set(chosen);
+    const grid = chosen && this._gridstack().grid;
+    if (grid) showHandlesAround(chosen, grid.el);
+  }
+
   protected onDragStart({ el }: elementCB): void {
     this.onInteractionStart();
+    this.choose(null);
     if (el.gridstackNode?.subGrid) return; // a moved group pushes the others, as widgets do between them
     this._refusingGroups = this.getGroups().filter(group =>
       group.el && !el.contains(group.el) && !group.locked && !this.getGroup(group.el)?.canTake(el.gridstackNode));
     // A widget pushes the others away from where it goes. It must not do that to a group it is dropped on.
     this._refusingGroups.forEach(group => { group.locked = true; });
+  }
+
+  /** Shows that the group under the moved widget has no room for it. */
+  private showFullGroup(): void {
+    if (!this._refusingGroups.length) return;
+    const target = this.findGroupUnderMovedWidget();
+    this._refusingGroups.forEach(group => group.el?.classList.toggle(FULL_GROUP_CLASS, group === target));
   }
 
   private getGroups(): GridStackNode[] {
@@ -212,20 +250,24 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   /** Puts a widget back where it was when it is released over a group that has no room for it. */
   private returnRefusedWidget(): void {
     if (!this._refusingGroups.length) return;
+    const target = this.findGroupUnderMovedWidget();
+    const isRefused = !!target && this._refusingGroups.includes(target);
+    // Escape is gridstack's way to cancel a move: it has no method for it.
+    if (isRefused) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  }
+
+  /** Of a group and the groups inside it, the innermost one under the middle of the moved widget. */
+  private findGroupUnderMovedWidget(): GridStackNode | undefined {
     const dragged = document.querySelector('.ui-draggable-dragging');
-    if (!dragged) return;
+    if (!dragged) return undefined;
     const { left, top, width, height } = dragged.getBoundingClientRect();
     const x = left + width / 2;
     const y = top + height / 2;
-    // Of a group and the groups inside it, the innermost one under the widget decides.
-    const target = this.getGroups().filter(({ el }) => {
+    return this.getGroups().filter(({ el }) => {
       if (!el || dragged.contains(el)) return false;
       const group = el.getBoundingClientRect();
       return x >= group.left && x <= group.right && y >= group.top && y <= group.bottom;
     }).at(-1);
-    const isRefused = !!target && this._refusingGroups.includes(target);
-    // Escape is gridstack's way to cancel a move: it has no method for it.
-    if (isRefused) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   }
 
   protected onResizeStart({ el }: elementCB): void {
@@ -240,6 +282,14 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   protected onResizeStop({ el }: elementCB): void {
     this.getGroup(el)?.stopResize();
     this.onInteractionStop();
+    void this.chooseAgain(el);
+  }
+
+  /** After a resize, a widget that shows its controls around it can have room for them. Waits for its final size. */
+  private async chooseAgain(item: HTMLElement): Promise<void> {
+    if (item !== this.chosenWidget()) return;
+    await Promise.allSettled(item.getAnimations().map(animation => animation.finished));
+    if (item === this.chosenWidget()) this.choose(item);
   }
 
   private getGroup(item: GridItemHTMLElement): GroupWidgetComponent | undefined {
@@ -248,7 +298,10 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   protected onInteractionStop(): void {
-    this._refusingGroups.forEach(group => { delete group.locked; });
+    this._refusingGroups.forEach(group => {
+      delete group.locked;
+      group.el?.classList.remove(FULL_GROUP_CLASS);
+    });
     this._refusingGroups = [];
     // Clear the flag once any pending pointerup has been processed.
     setTimeout(() => this._uiEvent.isDragging.set(false), 0);

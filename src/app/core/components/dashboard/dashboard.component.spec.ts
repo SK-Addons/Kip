@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subject, of } from 'rxjs';
 import { signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 
@@ -13,6 +14,7 @@ import { PluginConfigClientService } from '../../services/plugin-config-client.s
 import { WidgetDatasetOrchestratorService } from '../../services/widget-dataset-orchestrator.service';
 import { DialogService } from '../../services/dialog.service';
 import { uiEventService } from '../../services/uiEvent.service';
+import { KipResizeObserverDirective } from '../../directives/kip-resize-observer.directive';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
 
@@ -563,6 +565,25 @@ describe('DashboardComponent', () => {
             expect(group.locked).toBeUndefined();
         });
 
+        it('should mark the group only while it has no room and the widget is over it', () => {
+            const isMarked = () => group.el.classList.contains('kip-group-full');
+            dragged.getBoundingClientRect = rect(50, 50, 100, 100);
+            startDrag(false);
+            expect(isMarked()).toBe(false);
+
+            document.dispatchEvent(new Event('mousemove', { bubbles: true }));
+            expect(isMarked()).toBe(true);
+
+            dragged.getBoundingClientRect = rect(190, 50, 100, 100);
+            document.dispatchEvent(new Event('mousemove', { bubbles: true }));
+            expect(isMarked()).toBe(false);
+
+            dragged.getBoundingClientRect = rect(50, 50, 100, 100);
+            document.dispatchEvent(new Event('mousemove', { bubbles: true }));
+            document.dispatchEvent(new Event('mouseup', { bubbles: true }));
+            expect(isMarked()).toBe(false);
+        });
+
         it('should push the group away when it is a group too', () => {
             dragged.getBoundingClientRect = rect(50, 50, 100, 100);
             Object.assign(dragged, { gridstackNode: { subGrid: {} } });
@@ -620,6 +641,83 @@ describe('DashboardComponent', () => {
 
             expect(group.locked).toBeUndefined();
             expect(onKey).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('a press on a widget in edit mode', () => {
+        const press = (target: Element) =>
+            (component as unknown as { onPress: (e: unknown) => void }).onPress({ target });
+        const shown = () => [...document.querySelectorAll('.kip-handles-out')].map(item => item.id);
+        let items: HTMLElement[];
+        const setSmall = (item: HTMLElement, isSmall: boolean) =>
+            (item.firstElementChild as HTMLElement).style.setProperty('--kip-handles-fit', isSmall ? '0' : '1');
+
+        beforeEach(() => {
+            mockDashboardService.isEditMode.set(true);
+            Object.assign(gridMock.grid, { el: document.body });
+            items = ['small', 'smallToo', 'large'].map(id => {
+                const item = document.body.appendChild(document.createElement('div'));
+                item.id = id;
+                item.className = 'grid-stack-item';
+                item.appendChild(document.createElement('div')).className = 'grid-stack-item-content';
+                item.getAnimations = () => [];
+                setSmall(item, id !== 'large');
+                return item;
+            });
+        });
+
+        afterEach(() => items.forEach(item => item.remove()));
+
+        it('should show the controls around one small widget at a time', () => {
+            const [small, smallToo, large] = items;
+            press(small.firstElementChild!);
+            expect(shown()).toEqual(['small']);
+            press(smallToo);
+            expect(shown()).toEqual(['smallToo']);
+            press(large);
+            expect(shown()).toEqual([]);
+        });
+
+        it('should put them away for a press beside the widgets, a move, or the end of the edit', async () => {
+            const [small] = items;
+            press(small);
+            press(document.body);
+            expect(shown()).toEqual([]);
+
+            press(small);
+            (component as unknown as { onDragStart: (e: unknown) => void }).onDragStart({ el: small });
+            expect(shown()).toEqual([]);
+
+            TestBed.tick();
+            press(small);
+            mockDashboardService.isEditMode.set(false);
+            TestBed.tick();
+            expect(shown()).toEqual([]);
+        });
+
+        it('should put them away when the dashboard changes size', () => {
+            press(items[0]);
+            fixture.debugElement.query(By.directive(KipResizeObserverDirective)).triggerEventHandler('kipResize');
+            expect(shown()).toEqual([]);
+        });
+
+        it('should put them away once a resize has given the widget room', async () => {
+            const [small] = items;
+            const stopResize = () => (component as unknown as { onResizeStop: (e: unknown) => void }).onResizeStop({ el: small });
+            press(small);
+            stopResize();
+            await Promise.resolve();
+            expect(shown()).toEqual(['small']);
+
+            setSmall(small, false);
+            stopResize();
+            await vi.waitFor(() => expect(shown()).toEqual([]));
+        });
+
+        it('should do nothing on a locked dashboard', () => {
+            mockDashboardService.isEditMode.set(false);
+            press(items[0]);
+            expect(shown()).toEqual([]);
         });
     });
 

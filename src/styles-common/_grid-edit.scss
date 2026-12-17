@@ -1,0 +1,436 @@
+/* The look of edit mode, for widgets and groups alike: the veil and outline of each one, the controls that resize
+   and move it, and what shows that one is held. This is the only place that styles it, over gridstack's own styles.
+
+   The rules:
+   - Only what is drawn can be grabbed. A widget is resized by its top right and bottom left corners, a group by the
+     other two, so a widget in the corner of a group never shares it. The rest of a widget or group moves it.
+   - A thin line can be edited. A thick line in the primary colour is held. A dashed line is where it will land.
+   - A widget is never changed: the veil and the controls are drawn over it.
+
+   Not here: the surface and layout of a group (dashboard.component.scss) and its title (group-widget), which are
+   the same in both modes. */
+
+/* Colours. On the body, where the themes set the ones these use: on :root they would keep the dark theme's. */
+body {
+  --kip-edit-outline-color: var(--mat-sys-outline);
+  --kip-edit-held-color: var(--mat-sys-primary);
+  --kip-edit-icon-color: var(--mat-sys-on-surface-variant);
+  --kip-edit-control-color: var(--kip-group-background-color); /* the ground under an icon */
+  --kip-edit-held-icon-color: var(--kip-widget-card-background-color); /* an icon over the held colour */
+  --kip-edit-tint: 18%;
+  --kip-edit-veil: 60%;
+  --kip-edit-veil-color: color-mix(in srgb,
+    color-mix(in srgb, var(--mat-sys-primary) var(--kip-edit-tint), var(--kip-widget-card-background-color)) var(--kip-edit-veil),
+    transparent);
+  --kip-edit-landing-color: color-mix(in srgb,
+    var(--mat-sys-primary) calc(var(--mat-sys-dragged-state-layer-opacity) * 100%), transparent);
+}
+
+/* The dark red readings must stay visible under the veil. */
+body.night-theme {
+  --kip-edit-tint: 35%;
+  --kip-edit-veil: 45%;
+}
+
+/* Icons, drawn as masks over a theme colour. */
+@function icon($shape) {
+  @return url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">#{$shape}</svg>');
+}
+
+@function resize-icon($bold: 0) {
+  @return icon('<path stroke="black" stroke-linejoin="round" stroke-width="#{$bold}" d="M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z"/>');
+}
+
+/* Follows the inside of a group's outline, in the bottom right corner. */
+@function corner-line($width) {
+  @return icon('<path fill="none" stroke="black" stroke-linecap="round" stroke-width="#{$width}" d="M20.5 2v9A9.5 9.5 0 0 1 11 20.5H2"/>');
+}
+
+$move-icon: icon('<path d="M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2l-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z"/>');
+
+$handle-area: 44px; /* what a finger needs; the same with a mouse */
+$handle-dot: 28px;
+$handle-gap: 4px;
+$cell-margin: 4px; /* the grid's `margin` option, in dashboard.component.ts */
+
+/* A control: its line, the ground under its icon, and its icon. */
+.grid-stack-item > .ui-resizable-handle,
+.group-handle-icon {
+  --kip-handle-line-color: var(--kip-edit-outline-color);
+  --kip-handle-ground-color: var(--kip-edit-control-color);
+  --kip-handle-icon-color: var(--kip-edit-icon-color);
+}
+
+@mixin held-control {
+  --kip-handle-line-color: var(--kip-edit-held-color);
+  --kip-handle-ground-color: var(--kip-edit-held-color);
+  --kip-handle-icon-color: var(--kip-edit-held-icon-color);
+}
+
+/* -------------------------------------------------------------------------------------------------------------
+   Veil and outline: one layer over the widget, under its controls. Gridstack marks a locked grid, the groups
+   inside included, with grid-stack-static. :where() keeps these rules weaker than the held state.
+   ------------------------------------------------------------------------------------------------------------- */
+:where(.grid-stack:not(.grid-stack-static)) > .grid-stack-item > .grid-stack-item-content {
+  cursor: move;
+
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: 50; /* gridstack gives 100 to the handles */
+    inset: 0;
+    border: 1px solid var(--kip-edit-outline-color);
+    border-radius: var(--mat-sys-corner-medium);
+    background: var(--kip-edit-veil-color);
+    pointer-events: none;
+  }
+}
+
+/* A group has no veil: its widgets have theirs. Its surface is 1px inside its cells. */
+.grid-stack-item.grid-stack-sub-grid > .grid-stack-item-content::after {
+  inset: 1px;
+  background: none;
+}
+
+/* -------------------------------------------------------------------------------------------------------------
+   Resize controls. A handle is the touch area: a square in the corner, never outside the widget or the group.
+   What shows it is drawn inside.
+   ------------------------------------------------------------------------------------------------------------- */
+.grid-stack-item > .ui-resizable-handle {
+  width: $handle-area;
+  height: $handle-area;
+  background: none;
+  transform: none; /* gridstack turns its corners by 45 degrees */
+}
+
+/* Two corners each. */
+.grid-stack-item:not(.grid-stack-sub-grid) > :is(.ui-resizable-nw, .ui-resizable-se),
+.grid-stack-item.grid-stack-sub-grid > :is(.ui-resizable-ne, .ui-resizable-sw) {
+  display: none;
+}
+
+/* A widget: arrows in a small circle. */
+.grid-stack-item > :is(.ui-resizable-ne, .ui-resizable-sw) {
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    width: $handle-dot;
+    height: $handle-dot;
+  }
+
+  &::before {
+    border: 1px solid var(--kip-handle-line-color);
+    border-radius: 50%;
+    background: var(--kip-handle-ground-color);
+  }
+
+  &::after {
+    background: var(--kip-handle-icon-color);
+    mask: #{resize-icon()} center / 16px no-repeat;
+  }
+}
+
+.grid-stack-item > .ui-resizable-ne {
+  border-top-right-radius: var(--mat-sys-corner-medium);
+
+  &::before, &::after { top: $handle-gap; right: $handle-gap; }
+}
+
+.grid-stack-item > .ui-resizable-sw {
+  border-bottom-left-radius: var(--mat-sys-corner-medium);
+
+  &::before, &::after { bottom: $handle-gap; left: $handle-gap; }
+}
+
+/* A group: a thick line against its outline. It leaves the title free. */
+.grid-stack-item.grid-stack-sub-grid > :is(.ui-resizable-nw, .ui-resizable-se) {
+  --kip-handle-line-color: var(--kip-edit-icon-color);
+
+  &::before {
+    content: '';
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    background: var(--kip-handle-line-color);
+    mask: #{corner-line(3)} center / contain no-repeat;
+  }
+}
+
+.grid-stack-item.grid-stack-sub-grid > .ui-resizable-nw {
+  top: 0;
+  left: 0;
+
+  &::before { top: 0; left: 0; transform: rotate(180deg); }
+}
+
+.grid-stack-item.grid-stack-sub-grid > .ui-resizable-se {
+  right: 0;
+  bottom: 0;
+
+  &::before { right: 0; bottom: 0; }
+}
+
+/* With a mouse, gridstack removes the handles of a group while the pointer is over a widget inside. Keep them
+   there, to be found in the corner of the group, but only drawn when the pointer is on the group itself. */
+.grid-stack-item.grid-stack-sub-grid:hover > :is(.ui-resizable-nw, .ui-resizable-se) {
+  display: block;
+}
+
+@media (hover: hover) {
+  .grid-stack-item.grid-stack-sub-grid:not(.ui-resizable-resizing):has(.grid-stack-item:hover) > .ui-resizable-handle::before {
+    visibility: hidden;
+  }
+}
+
+/* -------------------------------------------------------------------------------------------------------------
+   A widget too small for its controls shows none: all of it moves it. Once pressed, it shows them around it, over
+   its neighbours (kip-handles-out, see handles-out.util.ts). Meanwhile the others hide theirs, but still answer.
+   ------------------------------------------------------------------------------------------------------------- */
+:where(.grid-stack:not(.grid-stack-static)) > .grid-stack-item:not(.grid-stack-sub-grid) {
+  container: kip-edited-widget / size;
+}
+
+/* Less than one and a half touch areas on one side, or two and a half on both. A container query cannot read a
+   custom property. */
+$short: 1.5 * $handle-area + 2 * $cell-margin;
+$small: 2.5 * $handle-area + 2 * $cell-margin;
+
+@container kip-edited-widget (max-width: #{$short}) or (max-height: #{$short}) or ((max-width: #{$small}) and (max-height: #{$small})) {
+  .grid-stack-item > .grid-stack-item-content {
+    --kip-handles-fit: 0; /* read by handles-out.util.ts */
+  }
+
+  .grid-stack-item:not(.kip-handles-out) > .ui-resizable-handle {
+    display: none;
+  }
+
+  .grid-stack-item.kip-handles-out > .ui-resizable-ne {
+    top: calc(var(--gs-item-margin-top) - #{$handle-area});
+    right: calc(var(--gs-item-margin-right) - #{$handle-area});
+    border-radius: 0;
+
+    &::before, &::after { inset: auto auto $handle-gap $handle-gap; }
+  }
+
+  .grid-stack-item.kip-handles-out > .ui-resizable-sw {
+    bottom: calc(var(--gs-item-margin-bottom) - #{$handle-area});
+    left: calc(var(--gs-item-margin-left) - #{$handle-area});
+    border-radius: 0;
+
+    &::before, &::after { inset: $handle-gap $handle-gap auto auto; }
+  }
+}
+
+.grid-stack-item.kip-handles-out {
+  z-index: 200;
+
+  /* Shown: gridstack removes them when the mouse leaves the widget. Kept on the dashboard by handles-out.util.ts. */
+  > .ui-resizable-ne {
+    display: var(--kip-handle-ne-display, block);
+    translate: var(--kip-handle-ne-shift, none);
+  }
+
+  > .ui-resizable-sw {
+    display: var(--kip-handle-sw-display, block);
+    translate: var(--kip-handle-sw-shift, none);
+  }
+
+  /* Pressed to be moved. */
+  &:has(> .grid-stack-item-content:active) > .ui-resizable-handle {
+    visibility: hidden;
+  }
+}
+
+/* A finger has no hover to tell whose controls they are. */
+@media (hover: none) {
+  .grid-stack-item.kip-handles-out > :is(.ui-resizable-ne, .ui-resizable-sw) {
+    @include held-control;
+  }
+}
+
+/* In a group: over its edge and its other widgets. The class of a locked item comes first in these :has() rules:
+   without it, the browser checks them each time a widget changes its text. */
+.grid-stack > .grid-stack-item.grid-stack-sub-grid:not(.ui-resizable-disabled):has(.kip-handles-out) > .grid-stack-item-content {
+  overflow: visible;
+
+  > .grid-stack {
+    z-index: 200;
+  }
+}
+
+.grid-stack.kip-widget-chosen:has(.kip-handles-out) .grid-stack-item:not(.kip-handles-out) > .ui-resizable-handle::before,
+.grid-stack.kip-widget-chosen:has(.kip-handles-out) .grid-stack-item:not(.kip-handles-out) > .ui-resizable-handle::after {
+  visibility: hidden;
+}
+
+/* -------------------------------------------------------------------------------------------------------------
+   Move control of a group: a tab that hangs from its outline, in the middle. With a title, a circle in the title
+   row. It only moves the group: the rest of the title row does too, and also opens the menu and the options.
+   ------------------------------------------------------------------------------------------------------------- */
+.group-handle {
+  position: absolute;
+  z-index: 1; /* over the widgets of the group */
+  top: 1px;
+  left: 50%;
+  display: flex;
+  justify-content: center;
+  width: $handle-area;
+  height: $handle-area;
+  transform: translateX(-50%);
+}
+
+.group-handle-icon {
+  --kip-handle-icon: 20px;
+  width: 100%;
+  height: 27px;
+  border: 1px solid var(--kip-handle-line-color);
+  border-radius: 0 0 var(--mat-sys-corner-medium) var(--mat-sys-corner-medium);
+  background: var(--kip-handle-ground-color);
+
+  &::after {
+    content: '';
+    display: block;
+    height: 100%;
+    background: var(--kip-handle-icon-color);
+    mask: #{$move-icon} center / var(--kip-handle-icon) no-repeat;
+  }
+}
+
+.has-title > .group-handle {
+  top: 0;
+  align-items: center;
+  height: var(--gs-cell-height);
+
+  > .group-handle-icon {
+    --kip-handle-dot: min(#{$handle-dot}, var(--gs-cell-height) - 3px); /* as on a widget, when the row is high enough */
+    --kip-handle-icon: calc(0.7 * var(--kip-handle-dot));
+    flex: none;
+    width: var(--kip-handle-dot);
+    height: var(--kip-handle-dot);
+    margin-top: calc(var(--gs-item-margin-top) + 1px); /* in the middle of the title's band, see group-widget */
+    border-radius: 50%;
+  }
+}
+
+/* A centered title has the middle of the row. */
+widget-title.centered ~ .group-handle {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+/* -------------------------------------------------------------------------------------------------------------
+   Held: ready to move or resize, then moving or resizing. For a touch, gridstack sets the armed classes once the
+   hold is long enough. With a mouse it has none before the movement: :active shows it from the press.
+   ------------------------------------------------------------------------------------------------------------- */
+@mixin held-outline {
+  > .grid-stack-item-content::after {
+    border: 2px solid var(--kip-edit-held-color);
+  }
+}
+
+/* Only the outline, and for a group its move control: no other icon suggests a resize. */
+@mixin held-to-move {
+  @include held-outline;
+
+  .ui-resizable-handle {
+    visibility: hidden;
+  }
+
+  > .grid-stack-item-content > group-widget > .group-handle > .group-handle-icon {
+    @include held-control;
+  }
+}
+
+@mixin held-to-resize {
+  @include held-outline;
+
+  > .ui-resizable-handle {
+    @include held-control;
+  }
+}
+
+.grid-stack-item.kip-handles-out {
+  @include held-outline;
+}
+
+.grid-stack-item:is(.ui-draggable-armed, .ui-draggable-dragging) {
+  @include held-to-move;
+}
+
+.grid-stack-item:has(> .ui-resizable-armed),
+.grid-stack-item.ui-resizable-resizing {
+  @include held-to-resize;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .grid-stack-item:has(> .grid-stack-item-content:active):not(:has(.grid-stack-item:active)) {
+    @include held-to-move;
+  }
+
+  .grid-stack-item:has(> .ui-resizable-handle:active) {
+    @include held-to-resize;
+  }
+}
+
+/* The outline says it: no wiggle, and nothing blinks. */
+.grid-stack-item.ui-draggable-armed,
+.grid-stack-item > .ui-resizable-handle.ui-resizable-armed {
+  animation: none;
+}
+
+/* Lifted over the dashboard, and readable: gridstack makes it translucent, with an inline style for a resize. */
+.grid-stack-item.ui-resizable-resizing {
+  opacity: 1 !important;
+}
+
+.grid-stack-item:is(.ui-draggable-dragging, .ui-resizable-resizing) > .grid-stack-item-content {
+  border-radius: var(--mat-sys-corner-medium);
+  box-shadow: var(--mat-sys-level4);
+  opacity: 1;
+}
+
+/* Gridstack looks for the grid under the centre of a moving widget: the widgets of a moving group must not hide it. */
+.grid-stack-item.ui-draggable-dragging * {
+  pointer-events: none !important;
+}
+
+/* -------------------------------------------------------------------------------------------------------------
+   Where it will land: the place, the group that takes it, and a group without enough room for it.
+   ------------------------------------------------------------------------------------------------------------- */
+.grid-stack > .grid-stack-placeholder > .placeholder-content {
+  border: 2px dashed var(--kip-edit-held-color);
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--kip-edit-landing-color);
+}
+
+.grid-stack-item.grid-stack-sub-grid:not(.ui-resizable-disabled):has(> .grid-stack-item-content > .grid-stack.ui-droppable-over) {
+  @include held-to-resize; /* its whole outline, corners included */
+}
+
+/* Not around the moved widget itself, which stays in the element of its group until it is dropped. */
+.grid-stack-item.grid-stack-sub-grid.kip-group-full:not(:has(.ui-draggable-dragging)) > :is(.grid-stack-item-content, .ui-resizable-handle) {
+  opacity: 0.38;
+}
+
+/* -------------------------------------------------------------------------------------------------------------
+   Mouse: what a press would do, in the held colour and bolder. The press then inverts the colours.
+   ------------------------------------------------------------------------------------------------------------- */
+@media (hover: hover) {
+  .grid-stack-item > .ui-resizable-handle:hover:not(:active) {
+    --kip-handle-line-color: var(--kip-edit-held-color);
+    --kip-handle-icon-color: var(--kip-edit-held-color);
+
+    &:is(.ui-resizable-ne, .ui-resizable-sw)::after { mask-image: resize-icon(1.8); }
+    &:is(.ui-resizable-nw, .ui-resizable-se)::before { mask-image: corner-line(4); }
+  }
+
+  /* Anywhere that moves the group: its title, its control and its empty areas. */
+  .grid-stack:not(.grid-stack-dragging) > .grid-stack-item.grid-stack-sub-grid:has(> .grid-stack-item-content:hover):not(:has(.grid-stack-item:hover)):not(:active) > .grid-stack-item-content > group-widget > .group-handle > .group-handle-icon {
+    --kip-handle-line-color: var(--kip-edit-held-color);
+    --kip-handle-icon-color: var(--kip-edit-held-color);
+
+    &::after { scale: 1.12; }
+  }
+}

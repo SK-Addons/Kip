@@ -1,6 +1,7 @@
 @let editMode = dashboard.isEditMode();
 <gridstack kipGestures [mode]="editMode ? 'editor' : 'dashboard'" [enablePress]="editMode" [enableDoubleTap]="false" #grid
   [isEmpty]="false"
+  [class.kip-widget-chosen]="chosenWidget()"
   [options]="gridOptions()"
   (addedCB)="onGridItemsAdded($event)"
   (removedCB)="onGridItemsChanged()"
@@ -9,6 +10,8 @@
   (resizeStartCB)="onResizeStart($event)"
   (resizeCB)="onResize($event)"
   (resizeStopCB)="onResizeStop($event)"
+  (pointerdown)="onPress($event)"
+  kipResizeObserver (kipResize)="choose(null)"
   (swipeup)="previousDashboard()"
   (swipedown)="nextDashboard()"
   (press)="addNewWidget($event)"

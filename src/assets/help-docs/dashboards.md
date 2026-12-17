@@ -29,13 +29,14 @@ Choose icons that reflect each dashboard’s purpose (e.g. compass for navigatio
 2. Open the Actions menu.
 3. Tap the Unlock/Lock button at the bottom to toggle edit mode.
 
-In edit mode, widgets show dashed outlines and their controls (buttons, switches, sliders, embedded pages) do not respond. The Chartplotter panel stays usable.
+In edit mode, widgets are tinted and outlined, and their controls (buttons, switches, sliders, embedded pages) do not respond. The Chartplotter panel stays usable.
 
 ### What You Can Do in Edit Mode
 - Add a widget (long press empty space → Add Widget)
 - Group related widgets in a **Widget Container**: drag widgets in and out of it. A container has the same cells as the dashboard, so widgets keep their size. Its title uses the first row; turn off **Show Label** in its options to use that row for widgets. A widget that does not fit goes back to its place: make the container larger first
-- Move a widget (drag). On a touch screen, hold the widget until it wiggles, then drag
-- Resize a widget (drag edges/corners). On a touch screen, hold the edge until the widget's outline blinks, then drag
+- Move a widget: drag it. On a touch screen, hold it until its outline lights up, then drag. A dashed frame shows where it will go
+- Resize a widget: drag one of the arrows in its top right and bottom left corners. On a touch screen, hold the arrow until it lights up, then drag. A small widget has no room for the arrows: tap or click it, and they show around it
+- Move a container: drag its title, or the tab at its top when it has no title. Resize it by the thick lines of its top left and bottom right corners
 - Configure a widget (double tap/double click)
 - Duplicate a widget (long press → Duplicate)
 - Copy a widget (long press → Copy), then long press an empty area of a dashboard or a container to paste it there
