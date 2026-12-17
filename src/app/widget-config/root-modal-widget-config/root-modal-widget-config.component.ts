@@ -56,7 +56,8 @@ export class RootModalWidgetConfigComponent implements OnInit {
    */
   protected readonly raceSteerOptions = this.widgetConfig?.laylineEnable !== undefined && this.widgetConfig?.compassModeEnabled === undefined;
 
-  public titleDialog = "Widget Options";
+  /** Title of the dialog; `DialogService.openWidgetOptions` can set another one. */
+  public readonly titleDialog = signal('Widget Options');
   public formMaster!: UntypedFormGroup;
   public availableDataSets: IDatasetServiceDatasetConfig[] = [];
   public unitList: { default?: string, conversions?: IUnitGroup[] } = {};

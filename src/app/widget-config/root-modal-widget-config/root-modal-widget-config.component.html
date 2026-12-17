@@ -1,5 +1,5 @@
 <form (ngSubmit)="submitConfig()" [formGroup]="formMaster">
-  <h6 mat-dialog-title>{{ titleDialog }}</h6>
+  <h6 mat-dialog-title>{{ titleDialog() }}</h6>
   <mat-dialog-content class="widget-config-dialog-content">
     <mat-tab-group class="tab-group-content">
       <mat-tab label="Display">

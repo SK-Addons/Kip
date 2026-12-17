@@ -223,7 +223,7 @@ export class WidgetService {
     },
     {
       // Created by the dashboard grid itself, not through Host2, so it has no lazy loader.
-      name: 'Widget Container',
+      name: 'Container',
       description: 'A titled frame that keeps related widgets together. Drag widgets in and out of it. Moving the container moves all its widgets.',
       icon: 'groupWidget',
       minWidth: 3,

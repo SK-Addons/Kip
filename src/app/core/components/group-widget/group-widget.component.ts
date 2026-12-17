@@ -229,7 +229,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
       this.runtime.setRuntimeConfig(this.makeRoomForTitle(saved) ? saved : { ...saved, showLabel: false });
       this.syncConfigToWidget();
       this.fitGridToGroup();
-    });
+    }, 'Container Options');
   }
 
   /**
