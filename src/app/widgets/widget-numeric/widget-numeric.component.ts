@@ -69,7 +69,6 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   private readonly unitsService = inject(UnitsService);
   protected miniChart = viewChild(MinichartComponent);
 
-  protected showMiniChart = signal<boolean>(false);
   private readonly dataValue = signal<number | string | null>(null);
   private readonly minValue = signal<number | null>(null);
   private readonly maxValue = signal<number | null>(null);
@@ -83,6 +82,7 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
     return paths?.numericPath;
   });
   private readonly unitKey = computed(() => this.numericPathConfig()?.convertUnitTo ?? '');
+  protected readonly showMiniChart = computed(() => !!this.normalizedConfig().showMiniChart);
 
   protected readonly displayName = computed(() => this.normalizedConfig().displayName ?? '');
   /** Name of the widget's colour. */
@@ -150,8 +150,6 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   };
 
   constructor() {
-    this.showMiniChart.set(this.normalizedConfig().showMiniChart ?? false);
-
     effect(() => {
       const sig = this.subscriptionSignature();
       untracked(() => {
@@ -172,7 +170,21 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
         if (sig) {
           this.stream?.observe('numericPath', this.onNumericValue);
           this.streamRegistered = true;
-          this.manageDatasetAndChart();
+        }
+      });
+    });
+
+    // Before the chart effect: the chart starts only when its dataset exists.
+    effect(() => {
+      const id = this.id();
+      const show = this.showMiniChart();
+      const path = this.numericPathConfig()?.path;
+      const source = this.numericPathConfig()?.source ?? 'default';
+      untracked(() => {
+        if (!show) {
+          this.datasetLifecycle.removeDatasetIfExists(id, false);
+        } else if (path) {
+          this.datasetLifecycle.syncNumericMiniChartDataset(id, path, source);
         }
       });
     });
@@ -210,22 +222,7 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
     if (!this.streamRegistered && this.subscriptionSignature()) {
       this.stream?.observe('numericPath', this.onNumericValue);
       this.streamRegistered = true;
-      this.manageDatasetAndChart();
     }
-  }
-
-  private manageDatasetAndChart(): void {
-    const cfg = this.normalizedConfig();
-    const pathInfo = this.numericPathConfig();
-    const show = !!cfg.showMiniChart;
-    this.showMiniChart.set(show);
-    if (!show) {
-      this.datasetLifecycle.removeDatasetIfExists(this.id(), false);
-      return;
-    }
-    if (!pathInfo || !pathInfo.path) return;
-    const source = pathInfo.source ?? 'default';
-    this.datasetLifecycle.syncNumericMiniChartDataset(this.id(), pathInfo.path, source);
   }
 
   private setMiniChart(): void {
