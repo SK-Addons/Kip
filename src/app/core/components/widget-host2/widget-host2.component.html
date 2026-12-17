@@ -1,4 +1,4 @@
-<mat-card kipGestures mode="press" [longPressMs]="longPressMs" appearance="raised" class="widget-card kip-widget-card-colors" [style.--kip-unit-color]="unitColor()"
+<mat-card kipGestures mode="press" [longPressMs]="longPressMs" [enablePress]="dashboard.isEditMode()" [enableDoubleTap]="dashboard.isEditMode()" appearance="raised" class="widget-card kip-widget-card-colors" [style.--kip-unit-color]="unitColor()"
   twoFingerTap
   [twoFingerTapEnabled]="!dashboard.isEditMode()"
   (twoFingerTap)="onHistoryTwoFingerTap($event)"
