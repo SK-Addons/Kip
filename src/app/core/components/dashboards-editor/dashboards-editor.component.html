@@ -3,10 +3,10 @@
     <div class="dashboard-card dashboard-item"
       kipGestures
       [mode]="'editor'"
-      [disableGestures]="_sheetOpen || suppressDrag"
+      [disableGestures]="_sheetOpen() || suppressDrag()"
       matRipple
       cdkDrag
-      [cdkDragDisabled]="_sheetOpen || suppressDrag"
+      [cdkDragDisabled]="_sheetOpen() || suppressDrag()"
       cdkDragBoundary=".dashboard-manage"
       (cdkDragStarted)="dragStart()" (cdkDragMoved)="onDragMoved($event)" (cdkDragEnded)="dragEnd()"
       (press)="onPress(index)"
