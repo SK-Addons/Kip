@@ -456,7 +456,8 @@ export class WidgetDataChartComponent implements OnDestroy {
           data: [],
           order: cfg.trackAgainstAverage ? 0 : 1,
           parsing: false,
-          tension: 0.4,
+          // Unlike a tension, it does not dip before a rise or go past the values.
+          cubicInterpolationMode: 'monotone',
           pointRadius: cfg.showDataPoints ? (cfg.trackAgainstAverage ? 1.5 : 0) : 0,
           pointHoverRadius: 0,
           pointHitRadius: 0,
@@ -493,7 +494,7 @@ export class WidgetDataChartComponent implements OnDestroy {
           ? (cfg.trackAgainstAverage ? false : 'start')
           : (cfg.trackAgainstAverage ? false : true);
         this.lineChartData.datasets.push({
-          label: 'Average', data: [], order: cfg.trackAgainstAverage ? 0 : 1, parsing: false, tension: 0.4,
+          label: 'Average', data: [], order: cfg.trackAgainstAverage ? 0 : 1, parsing: false, cubicInterpolationMode: 'monotone',
           pointRadius: 0, pointHoverRadius: 0, pointHitRadius: 0, borderWidth: cfg.trackAgainstAverage ? 3 : 0, fill: fillDir
         });
       }
