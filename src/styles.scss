@@ -175,6 +175,14 @@ html {
   @include mat.card-overrides((
     elevated-container-elevation: none,
   ));
+
+  // Filled buttons react twice as much as Material's default, hardly visible on their colour.
+  // Tiles have the default (_tile.scss): they also have a line.
+  @include mat.button-overrides((
+    filled-hover-state-layer-opacity: calc(var(--mat-sys-hover-state-layer-opacity) * 2),
+    filled-focus-state-layer-opacity: calc(var(--mat-sys-focus-state-layer-opacity) * 2),
+    filled-pressed-state-layer-opacity: calc(var(--mat-sys-pressed-state-layer-opacity) * 2),
+  ));
 }
 
 .light-theme {
