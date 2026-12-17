@@ -9,6 +9,10 @@ import { WidgetEditService } from '../../services/widget-edit.service';
 import { cloneDeep } from 'lodash-es';
 import type { GridItemHTMLElement, GridStack, GridStackNode } from 'gridstack';
 import { BaseWidget, NgCompInputs, NgGridStackNode, NgGridStackWidget } from 'gridstack/dist/angular';
+import type { GroupGridEngine } from '../../utils/gridstack.util';
+
+/** Where a widget is in the group's grid: the cell of its top left corner. */
+interface Cell { x: number; y: number }
 
 /**
  * Keeps the touch of a widget in the group from also reaching the group. Gridstack would start a
@@ -53,8 +57,8 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
     centerLabel: false,
     color: 'contrast'
   };
-  /** The group's own smallest size, while a resize uses the room its widgets take. */
-  private _ownMinSize: Pick<NgGridStackNode, 'minW' | 'minH'> | null = null;
+  /** While the group is resized: its own smallest size, and its place at the start. */
+  private _resize: (Pick<NgGridStackNode, 'minW' | 'minH'> & { x: number; y: number; cells: Map<GridStackNode, Cell> | null }) | null = null;
 
   constructor() {
     super();
@@ -104,22 +108,47 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
     if (subGrid.opts.maxRow !== row) subGrid.updateOptions({ row });
   }
 
-  /** Keeps a resize from making the group smaller than the room its widgets take. */
-  public startResize(): void {
+  /**
+   * Keeps a resize from making the group smaller than the room its widgets take.
+   * @param fromTopLeft `true` when the top left corner moves, `false` for the bottom right one.
+   */
+  public startResize(fromTopLeft: boolean): void {
     const node = this.node;
     const subGrid = node?.subGrid;
     if (!node || !subGrid) return;
-    this._ownMinSize = { minW: node.minW, minH: node.minH };
-    const usedColumns = Math.max(0, ...subGrid.engine.nodes.map(({ x = 0, w = 1 }) => x + w));
-    node.minW = Math.max(node.minW ?? 1, usedColumns);
-    node.minH = Math.max(node.minH ?? 1, subGrid.engine.getRow() + this.titleRows);
+    const { x = 0, y = 0, w = 1, h = 1, minW = 1, minH = 1 } = node;
+    const widgets = subGrid.engine.nodes;
+    const cells = new Map(widgets.map(widget => [widget, { x: widget.x ?? 0, y: widget.y ?? 0 }]));
+    this._resize = { minW: node.minW, minH: node.minH, x, y, cells: fromTopLeft ? cells : null };
+    if (fromTopLeft) {
+      // The group can lose the empty columns and rows before its first widgets.
+      node.minW = Math.max(minW, w - Math.min(w, ...widgets.map(widget => widget.x ?? 0)));
+      node.minH = Math.max(minH, h - Math.min(h - this.titleRows, ...widgets.map(widget => widget.y ?? 0)));
+    } else {
+      node.minW = Math.max(minW, ...widgets.map(widget => (widget.x ?? 0) + (widget.w ?? 1)));
+      node.minH = Math.max(minH, subGrid.engine.getRow() + this.titleRows);
+    }
+  }
+
+  /**
+   * Fits the group's grid to the size of the group during a resize. The cells count from the top left corner: when
+   * that corner moves, the widgets get other cells, to stay where they are on the dashboard.
+   */
+  public followResize(): void {
+    this.fitGridToGroup();
+    const node = this.node;
+    if (!node?.subGrid || !this._resize?.cells) return;
+    const movedX = (node.x ?? 0) - this._resize.x;
+    const movedY = (node.y ?? 0) - this._resize.y;
+    (node.subGrid.engine as GroupGridEngine).placeAll(
+      new Map([...this._resize.cells].map(([widget, { x, y }]) => [widget, { x: x - movedX, y: y - movedY }])));
   }
 
   /** Ends what `startResize()` began: gives the group its own smallest size back. */
   public stopResize(): void {
-    if (this.node && this._ownMinSize) Object.assign(this.node, this._ownMinSize);
-    this._ownMinSize = null;
-    this.fitGridToGroup();
+    this.followResize(); // when the Escape key cancels the resize, gridstack restores the group only
+    if (this.node && this._resize) Object.assign(this.node, { minW: this._resize.minW, minH: this._resize.minH });
+    this._resize = null;
   }
 
   private get titleRows(): number {

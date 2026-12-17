@@ -25,7 +25,7 @@ describe('GroupWidgetComponent', () => {
   const subGrid = {
     el: undefined as HTMLElement | undefined,
     opts: { maxRow: 24 },
-    engine: { nodes: [] as GridStackNode[], getRow: () => Math.max(0, ...subGrid.engine.nodes.map(node => node.y! + node.h!)) },
+    engine: { placeAll: vi.fn((cells: Map<GridStackNode, object>) => cells.forEach((cell, node) => Object.assign(node, cell))), nodes: [] as GridStackNode[], getRow: () => Math.max(0, ...subGrid.engine.nodes.map(node => node.y! + node.h!)) },
     columns: 12,
     getColumn: () => subGrid.columns,
     column: vi.fn((count: number) => { subGrid.columns = count; }),
@@ -248,15 +248,65 @@ describe('GroupWidgetComponent', () => {
     });
 
     it('limits a resize to the room of its widgets, then gives the group its own limits back', () => {
-      component.startResize();
+      component.startResize(false);
       expect(groupNode).toMatchObject({ minW: 7, minH: 9 });
 
       component.stopResize();
       expect(groupNode).toMatchObject({ minW: 3, minH: 4 });
+      expect(subGrid.engine.placeAll).not.toHaveBeenCalled();
+    });
+
+    describe('when its top left corner moves', () => {
+      const widgets = () => subGrid.engine.nodes.map(({ x, y }) => [x, y]);
+
+      beforeEach(() => {
+        Object.assign(groupNode, { x: 4, y: 6, w: 12, h: 10 });
+        subGrid.engine.nodes = [{ x: 3, y: 2, w: 4, h: 5 }, { x: 7, y: 4, w: 5, h: 5 }];
+      });
+
+      it('can lose the empty columns and rows before its first widgets, not more', () => {
+        component.startResize(true);
+
+        expect(groupNode).toMatchObject({ minW: 9, minH: 8 });
+      });
+
+      it('can lose all but its title when it is empty', () => {
+        subGrid.engine.nodes = [];
+
+        component.startResize(true);
+
+        expect(groupNode).toMatchObject({ minW: 3, minH: 4 });
+      });
+
+      it.each([
+        { size: { x: 7, y: 8, w: 9, h: 8 }, cells: [[0, 0], [4, 2]], change: 'smaller' },
+        { size: { x: 3, y: 5, w: 13, h: 11 }, cells: [[4, 3], [8, 5]], change: 'larger' }
+      ])('keeps its widgets where they are on the dashboard when it gets $change', ({ size, cells }) => {
+        component.startResize(true);
+        Object.assign(groupNode, size);
+        component.followResize();
+
+        expect(widgets()).toEqual(cells);
+        expect(subGrid.columns).toBe(size.w);
+
+        component.stopResize();
+        expect(widgets()).toEqual(cells);
+      });
+
+      it('puts its widgets back when the resize is canceled', () => {
+        component.startResize(true);
+        Object.assign(groupNode, { x: 7, y: 8, w: 9, h: 8 });
+        component.followResize();
+        Object.assign(groupNode, { x: 4, y: 6, w: 12, h: 10 }); // gridstack restores the group only
+
+        component.stopResize();
+
+        expect(widgets()).toEqual([[3, 2], [7, 4]]);
+      });
     });
 
     it('gets its columns back when a resize is canceled', () => {
-      component.startResize();
+      component.startResize(false);
       subGrid.columns = 15; // the group was made larger, then gridstack restored its size only
 
       component.stopResize();
