@@ -1,6 +1,6 @@
 import { Component, viewChild, ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { GridStack } from 'gridstack';
+import type { GridStack, GridStackNode } from 'gridstack';
 import type { NgGridStackNode } from 'gridstack/dist/angular';
 import { describe, expect, it, vi } from 'vitest';
 import { adoptWidgetView, GroupGridEngine, cancelPendingWidgetMove, findGridItem, findNearestFreePlace, syncGroupCellHeight } from './gridstack.util';
@@ -165,5 +165,22 @@ describe('GroupGridEngine', () => {
     resize(10, 12);
 
     expect(node).toMatchObject({ x: 5, y: 1, w: 4, h: 2 });
+  });
+
+  it('puts all the widgets in their new cells, even those that others still take', () => {
+    const onChange = vi.fn<(nodes: GridStackNode[]) => void>();
+    const engine = new GroupGridEngine({ column: 12, maxRow: 10, mode: 'float', onChange });
+    const [left, right] = [{ x: 0, y: 1, w: 4, h: 5 }, { x: 4, y: 1, w: 4, h: 5 }].map(node => engine.addNode(node));
+
+    for (const shift of [2, -3]) {
+      onChange.mockClear();
+      const cells = new Map([left, right].map(node => [node, { x: node.x! + Math.max(shift, -node.x!), y: node.y! + shift + 1 }]));
+      const expected = [...cells.values()];
+
+      engine.placeAll(cells);
+
+      expect([left, right].map(({ x, y, w, h }) => ({ x, y, w, h }))).toEqual(expected.map(cell => ({ ...cell, w: 4, h: 5 })));
+      expect(onChange.mock.lastCall?.[0]).toHaveLength(2); // written to the page
+    }
   });
 });

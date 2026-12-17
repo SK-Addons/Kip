@@ -644,6 +644,20 @@ describe('DashboardComponent', () => {
         });
     });
 
+    it.each([
+        { corner: 'top left', at: { clientX: 110, clientY: 212 }, fromTopLeft: true },
+        { corner: 'bottom right', at: { clientX: 292, clientY: 345 }, fromTopLeft: false }
+    ])('should tell a group that its $corner corner is held', ({ at, fromTopLeft }) => {
+        const group = { startResize: vi.fn() };
+        vi.spyOn(component as unknown as { getGroup: () => unknown }, 'getGroup').mockReturnValue(group);
+        const el = document.createElement('div');
+        el.getBoundingClientRect = () => new DOMRect(100, 200, 200, 150);
+
+        (component as unknown as { onResizeStart: (e: unknown) => void }).onResizeStart({ event: at, el });
+
+        expect(group.startResize).toHaveBeenCalledExactlyOnceWith(fromTopLeft);
+    });
+
     describe('a press on a widget in edit mode', () => {
         const press = (target: Element) =>
             (component as unknown as { onPress: (e: unknown) => void }).onPress({ target });

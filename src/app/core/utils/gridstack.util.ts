@@ -8,6 +8,20 @@ import type { GridCompHTMLElement, GridItemCompHTMLElement, NgGridStackNode } fr
 export class GroupGridEngine extends GridStackEngine {
   public override cacheLayout(): this { return this; }
   public override cacheOneLayout(): this { return this; }
+
+  /**
+   * Puts widgets in other cells, all at once and without any check. One by one, gridstack would push the widgets
+   * that are still in the way.
+   *
+   * @param cells The cell of the top left corner of each widget. They must be free once all the widgets are there.
+   * @example
+   * engine.placeAll(new Map([[node, { x: 2, y: 0 }]]));
+   */
+  public placeAll(cells: ReadonlyMap<GridStackNode, { x: number; y: number }>): void {
+    this.batchUpdate();
+    cells.forEach((cell, node) => Object.assign(node, cell, { _dirty: true })); // gridstack writes the dirty ones to the page
+    this.batchUpdate(false, false); // no packing: it would bring widgets back up
+  }
 }
 
 /**

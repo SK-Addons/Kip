@@ -270,13 +270,15 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     }).at(-1);
   }
 
-  protected onResizeStart({ el }: elementCB): void {
+  protected onResizeStart({ event, el }: elementCB): void {
     this.onInteractionStart();
-    this.getGroup(el)?.startResize();
+    const { clientX, clientY } = event as MouseEvent;
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    this.getGroup(el)?.startResize(clientX - left + clientY - top < right - clientX + bottom - clientY);
   }
 
   protected onResize({ el }: elementCB): void {
-    this.getGroup(el)?.fitGridToGroup();
+    this.getGroup(el)?.followResize();
   }
 
   protected onResizeStop({ el }: elementCB): void {
