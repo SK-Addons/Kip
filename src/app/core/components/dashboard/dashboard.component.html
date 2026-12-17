@@ -1,5 +1,5 @@
 @let editMode = dashboard.isEditMode();
-<gridstack kipGestures [mode]="editMode ? 'editor' : 'dashboard'" [enablePress]="editMode" [enableDoubleTap]="false" #grid
+<gridstack kipGestures [mode]="editMode ? 'editor' : 'dashboard'" [enablePress]="editMode" [enableDoubleTap]="false" ignorePressIn=".grid-stack-item" #grid
   [isEmpty]="false"
   [class.kip-widget-chosen]="chosenWidget()"
   [options]="gridOptions()"

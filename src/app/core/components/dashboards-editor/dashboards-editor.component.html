@@ -3,17 +3,15 @@
     <div class="dashboard-card dashboard-item"
       kipGestures
       [mode]="'editor'"
-      [disableGestures]="_sheetOpen() || suppressDrag()"
       cdkDrag
-      [cdkDragDisabled]="_sheetOpen() || suppressDrag()"
       cdkDragBoundary=".dashboard-manage"
-      (cdkDragStarted)="dragStart()" (cdkDragMoved)="onDragMoved($event)" (cdkDragEnded)="dragEnd()"
-      (press)="onPress(index)"
+      (cdkDragStarted)="setDragging(true)" (cdkDragEnded)="setDragging(false)"
+      (press)="openMenu(index)"
       (doubletap)="editDashboard(index)"
       tabindex="0"
       [attr.aria-label]="dashboard.name"
       (keydown.enter)="editDashboard(index)"
-      (keydown.space)="onPress(index)">
+      (keydown.space)="openMenu(index)">
       <div class="item-index">{{index + 1}}</div>
       <div >
         <mat-icon class="dashboard-icon"

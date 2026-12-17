@@ -130,12 +130,11 @@ export class uiEventService implements OnDestroy {
     }
   }
 
-  public addGestureListeners(onSwipeLeft: (e: Event | CustomEvent) => void, onSwipeRight: (e: Event | CustomEvent) => void): void {
+  /** Keeps the browser's own swipes (page history, pull to refresh) from acting on KIP. */
+  public addGestureListeners(): void {
     if (!this.boundPreventGestures) {
       this.boundPreventGestures = (evt: Event) => this.preventBrowserHistorySwipeGestures(evt as TouchEvent);
     }
-    document.addEventListener('openLeftSidenav', onSwipeLeft);
-    document.addEventListener('openRightSidenav', onSwipeRight);
     // Capture: a group stops the touchstart of its widgets before it bubbles up to the document.
     document.addEventListener('touchstart', this.boundPreventGestures, { passive: false, capture: true });
     document.addEventListener('touchmove', this.boundPreventGestures, { passive: false });
@@ -143,9 +142,7 @@ export class uiEventService implements OnDestroy {
     document.addEventListener('touchcancel', this.boundPreventGestures);
   }
 
-  public removeGestureListeners(onSwipeLeft: (e: Event | CustomEvent) => void, onSwipeRight: (e: Event | CustomEvent) => void): void {
-    document.removeEventListener('openLeftSidenav', onSwipeLeft);
-    document.removeEventListener('openRightSidenav', onSwipeRight);
+  public removeGestureListeners(): void {
     if (this.boundPreventGestures) {
       document.removeEventListener('touchstart', this.boundPreventGestures, { capture: true });
       document.removeEventListener('touchmove', this.boundPreventGestures);

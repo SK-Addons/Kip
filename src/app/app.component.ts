@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, AfterViewInit, effect, Signal, model, DestroyRef, signal, viewChild, ElementRef, untracked } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, AfterViewInit, effect, Signal, DestroyRef, signal, viewChild, ElementRef, untracked } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { AuthenticationService } from './core/services/authentication.service';
@@ -18,10 +18,10 @@ import { GestureDirective } from './core/directives/gesture.directive';
 import { MenuActionsComponent } from './core/components/menu-actions/menu-actions.component';
 import { DashboardService } from './core/services/dashboard.service';
 import { uiEventService } from './core/services/uiEvent.service';
+import { SidebarsService } from './core/services/sidebars.service';
 import { DialogService } from './core/services/dialog.service';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NotificationsService } from './core/services/notifications.service';
-import { BreakpointObserver, Breakpoints, BreakpointState } from '@angular/cdk/layout';
 import { DatasetStreamService } from './core/services/dataset-stream.service';
 import { ConfigurationUpgradeService } from './core/services/configuration-upgrade.service';
 import { RemoteDashboardsService } from './core/services/remote-dashboards.service';
@@ -59,9 +59,9 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly toast = inject(ToastService);
   private readonly _notifications = inject(NotificationsService);
   private readonly _uiEvent = inject(uiEventService);
+  protected readonly sidebars = inject(SidebarsService);
   private readonly _dialog = inject(DialogService);
   public readonly settings = inject(SettingsService);
-  private readonly _responsive = inject(BreakpointObserver);
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _notificationOverlay = inject(NotificationOverlayService);
   private readonly _router = inject(Router);
@@ -71,20 +71,15 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private _upgradeShown = false;
 
-  protected actionsSidenavOpened = model<boolean>(false);
-  protected notificationsSidenavOpened = model<boolean>(false);
   protected readonly notificationsInfo = toSignal(this._notifications.observerNotificationsInfo());
   protected readonly bootstrapStatus = toSignal(this._appNetworkInit.bootstrapStatus$, { initialValue: 'starting' });
   protected readonly bootstrapIssue: Signal<IBootstrapIssue> = toSignal(this._appNetworkInit.bootstrapIssue$, { initialValue: { reason: 'none' } as IBootstrapIssue });
   protected dashboardVisible = signal<boolean>(false);
-  protected isPhonePortrait: Signal<BreakpointState>;
   private scheduledOpen: number | null = null;
   private readonly OPEN_DELAY_MS = 300; // should match/ exceed sidenav close animation time
   private missingConfigPromptShown = false;
 
-  // Stable handler refs (prevent leak from rebinding)
-  private readonly _swipeLeftHandler = () => this.onSwipeLeft();
-  private readonly _swipeRightHandler = () => this.onSwipeRight();
+  // Stable handler ref (prevent leak from rebinding)
   private readonly _hotkeyHandler = (key: string) => this.handleKeyDown(key);
 
   constructor() {
@@ -146,7 +141,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
     effect(() => {
       const shouldShowBadge = this.dashboardVisible() && !this._dashboard.isEditMode() && (this.notificationsInfo()?.alarmCount ?? 0) > 0;
-      const sidenavOpen = this.notificationsSidenavOpened();
+      const sidenavOpen = this.sidebars.notificationsOpen();
 
       // If sidenav is open, immediately close overlay and cancel any scheduled open
       if (sidenavOpen) {
@@ -180,7 +175,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Ensure immediate closure if user programmatically opens the sidenav elsewhere.
     effect(() => {
-      const sidenavOpen = this.notificationsSidenavOpened();
+      const sidenavOpen = this.sidebars.notificationsOpen();
       if (sidenavOpen) {
         try {
           this._notificationOverlay.close();
@@ -188,10 +183,6 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
           // ignore
         }
       }
-    });
-
-    this.isPhonePortrait = toSignal(this._responsive.observe(Breakpoints.HandsetPortrait), {
-      initialValue: { matches: false, breakpoints: {} }
     });
 
     this._connectionStateMachine.status$
@@ -249,10 +240,7 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnInit() {
-    this._uiEvent.addGestureListeners(
-      this._swipeLeftHandler,
-      this._swipeRightHandler
-    );
+    this._uiEvent.addGestureListeners();
   }
 
   ngAfterViewInit(): void {
@@ -265,20 +253,20 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
   private handleKeyDown(key: string): void {
     switch (key) {
       case 'arrowright':
-  this.onSwipeRight();
+        this.sidebars.toggleNotifications();
         break;
       case 'arrowleft':
-  this.onSwipeLeft();
+        this.sidebars.toggleActions();
         break;
       case 'escape':
-        this.backdropClicked();
+        this.sidebars.close();
         break;
     }
   }
 
   protected escapeKeyPressed(key: string): void {
     key = key.toLowerCase();
-    if (key === 'escape') this.backdropClicked();
+    if (key === 'escape') this.sidebars.close();
   }
 
   private displayConnectionsStatusNotification(connectionStatus: IConnectionStatus) {
@@ -306,40 +294,8 @@ export class AppComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  protected onSwipeRight(): void {
-    if (!this._dashboard.isEditMode() && !this._uiEvent.isDragging()) {
-      if (this.isPhonePortrait().matches) {
-        this.actionsSidenavOpened.set(false);
-        this.notificationsSidenavOpened.set(true);
-      } else {
-        this.actionsSidenavOpened.set(false);
-        this.notificationsSidenavOpened.update(o => !o);
-      }
-    }
-  }
-
-  protected backdropClicked(): void {
-    this.notificationsSidenavOpened.update(o => o ? !o : false);
-    this.actionsSidenavOpened.update(o => o ? !o : false);
-  }
-
-  protected onSwipeLeft(): void {
-    if (!this._dashboard.isEditMode() && !this._uiEvent.isDragging()) {
-      if (this.isPhonePortrait().matches) {
-        this.notificationsSidenavOpened.set(false);
-        this.actionsSidenavOpened.set(true);
-      } else {
-        this.notificationsSidenavOpened.set(false);
-        this.actionsSidenavOpened.update(o => !o);
-      }
-    }
-  }
-
   ngOnDestroy() {
-    this._uiEvent.removeGestureListeners(
-      this._swipeLeftHandler,
-      this._swipeRightHandler
-    );
+    this._uiEvent.removeGestureListeners();
     this._uiEvent.removeHotkeyListener(this._hotkeyHandler);
     // clear any pending scheduled open to avoid orphaned timer running after destroy
     if (this.scheduledOpen) {

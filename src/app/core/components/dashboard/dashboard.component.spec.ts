@@ -14,6 +14,7 @@ import { PluginConfigClientService } from '../../services/plugin-config-client.s
 import { WidgetDatasetOrchestratorService } from '../../services/widget-dataset-orchestrator.service';
 import { DialogService } from '../../services/dialog.service';
 import { uiEventService } from '../../services/uiEvent.service';
+import type { GesturePoint } from '../../directives/gesture.directive';
 import { KipResizeObserverDirective } from '../../directives/kip-resize-observer.directive';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
@@ -759,8 +760,8 @@ describe('DashboardComponent', () => {
             const sheet = vi.spyOn(TestBed.inject(MatBottomSheet), 'open')
                 .mockReturnValueOnce({ afterDismissed: () => of(undefined) } as unknown as ReturnType<MatBottomSheet['open']>)
                 .mockReturnValueOnce({ afterDismissed: () => of('add') } as unknown as ReturnType<MatBottomSheet['open']>);
-            const press = () => (component as unknown as { addNewWidget: (e: Event) => void })
-                .addNewWidget(new CustomEvent('press', { detail: { x: 1, y: 1 } }));
+            const press = () => (component as unknown as { addNewWidget: (point: GesturePoint) => void })
+                .addNewWidget({ x: 1, y: 1 });
 
             press();
             expect(sheet).toHaveBeenCalledExactlyOnceWith(DashboardClipboardBottomSheetComponent);
@@ -828,9 +829,9 @@ describe('DashboardComponent', () => {
 
         fixture.detectChanges();
 
-        const overlay = fixture.nativeElement.querySelector('.dashboard-empty-state-container') as HTMLElement;
-        overlay.dispatchEvent(new CustomEvent('swipeup', { bubbles: true }));
-        overlay.dispatchEvent(new CustomEvent('swipedown', { bubbles: true }));
+        const overlay = fixture.debugElement.query(By.css('.dashboard-empty-state-container'));
+        overlay.triggerEventHandler('swipeup');
+        overlay.triggerEventHandler('swipedown');
 
         expect(mockDashboardService.navigateToPreviousDashboard).toHaveBeenCalled();
         expect(mockDashboardService.navigateToNextDashboard).toHaveBeenCalled();
@@ -846,8 +847,8 @@ describe('DashboardComponent', () => {
 
         fixture.detectChanges();
 
-        const overlay = fixture.nativeElement.querySelector('.dashboard-empty-state-container') as HTMLElement;
-        overlay.dispatchEvent(new CustomEvent('press', { detail: { x: 120, y: 240 }, bubbles: true }));
+        const overlay = fixture.debugElement.query(By.css('.dashboard-empty-state-container'));
+        overlay.triggerEventHandler('press', { x: 120, y: 240 });
 
         expect(openAddWidgetDialogSpy).toHaveBeenCalledWith(gridMock.grid, 1, 1);
     });
@@ -862,8 +863,8 @@ describe('DashboardComponent', () => {
 
         fixture.detectChanges();
 
-        const overlay = fixture.nativeElement.querySelector('.dashboard-empty-state-container') as HTMLElement;
-        overlay.dispatchEvent(new CustomEvent('press', { detail: { x: 12, y: 24 }, bubbles: true }));
+        const overlay = fixture.debugElement.query(By.css('.dashboard-empty-state-container'));
+        overlay.triggerEventHandler('press', { x: 12, y: 24 });
 
         expect(openAddWidgetDialogSpy).not.toHaveBeenCalled();
     });
@@ -876,6 +877,37 @@ describe('DashboardComponent', () => {
         document.dispatchEvent(new Event('mouseup'));
 
         await vi.waitFor(() => expect(uiEvents.isDragging()).toBe(false));
+    });
+
+    it('should not leave the app in a drag when the page is left during one', () => {
+        const uiEvents = TestBed.inject(uiEventService);
+        (component as unknown as { onInteractionStart: () => void }).onInteractionStart();
+
+        fixture.destroy();
+
+        expect(uiEvents.isDragging()).toBe(false);
+    });
+
+    it('should add a widget from a long press on the grid, but not on one of its widgets', () => {
+        mockDashboardService.isEditMode.set(true);
+        fixture.detectChanges();
+        const add = vi.spyOn(component as unknown as { openAddWidgetDialog: () => void }, 'openAddWidgetDialog')
+            .mockImplementation(() => undefined);
+        const grid: HTMLElement = fixture.nativeElement.querySelector('gridstack');
+        const item = grid.appendChild(document.createElement('div'));
+        item.className = 'grid-stack-item';
+        const longPress = (target: HTMLElement) => {
+            vi.useFakeTimers();
+            target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, pointerType: 'touch' }));
+            vi.advanceTimersByTime(1000);
+            vi.useRealTimers();
+        };
+
+        longPress(item);
+        expect(add).not.toHaveBeenCalled();
+
+        longPress(grid);
+        expect(add).toHaveBeenCalledTimes(1);
     });
 
     it('should remove datasets of a deleted group and its children', () => {

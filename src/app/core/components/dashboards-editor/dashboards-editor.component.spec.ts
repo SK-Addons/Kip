@@ -1,17 +1,25 @@
+import { CdkDrag } from '@angular/cdk/drag-drop';
+import { DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { GestureDirective } from '../../directives/gesture.directive';
 import type { DialogDashboardPageEditorData } from '../../interfaces/dialog-data';
 import { DashboardService } from '../../services/dashboard.service';
 import { DialogService } from '../../services/dialog.service';
+import { uiEventService } from '../../services/uiEvent.service';
 import { DashboardsEditorComponent } from './dashboards-editor.component';
 
 describe('DashboardsManageComponent', () => {
   let component: DashboardsEditorComponent;
   let fixture: ComponentFixture<DashboardsEditorComponent>;
+
+  const grab = (tile: DebugElement) =>
+    tile.nativeElement.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, detail: 1, buttons: 1, screenX: 1 }));
+  const move = () => [40, 80].forEach(clientX => document.dispatchEvent(new MouseEvent('mousemove', { clientX, bubbles: true })));
+  /** The CDK ends a move after its animation. */
+  const dropped = () => vi.waitFor(() => expect(TestBed.inject(uiEventService).isDragging()).toBe(false));
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -28,7 +36,7 @@ describe('DashboardsManageComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('opens the options once for a double tap that comes twice, and again after they are closed', () => {
+  it('opens the options once for an Enter key that comes twice, and again after they are closed', () => {
     const closed = new Subject<DialogDashboardPageEditorData | false>();
     const open = vi.spyOn(TestBed.inject(DialogService), 'openDashboardPageEditorDialog')
       .mockReturnValue({ afterClosed: () => closed } as unknown as ReturnType<DialogService['openDashboardPageEditorDialog']>);
@@ -36,34 +44,57 @@ describe('DashboardsManageComponent', () => {
     dashboards.set([{ id: 'a', name: 'Sailing', icon: 'dashboard-dashboard', configuration: [], collapseSplitShell: false }]);
     fixture.detectChanges();
     const tile: HTMLElement = fixture.nativeElement.querySelector('.dashboard-item');
-    const doubleTap = () => tile.dispatchEvent(new CustomEvent('doubletap'));
+    const pressEnter = () => tile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
-    doubleTap();
-    doubleTap();
+    pressEnter();
+    pressEnter();
     expect(open).toHaveBeenCalledTimes(1);
 
     closed.next({ ...open.mock.calls[0][0], collapseSplitShell: true });
     expect(dashboards()[0].collapseSplitShell).toBe(true);
 
-    doubleTap();
+    pressEnter();
     expect(open).toHaveBeenCalledTimes(2);
   });
 
-  it('opens the menu again on the first press after it was closed', () => {
-    const dismissed = new Subject<string | undefined>();
+  it('ends the pending move of a pressed tile: it would follow the pointer behind the menu', async () => {
     const open = vi.spyOn(fixture.debugElement.injector.get(MatBottomSheet), 'open')
-      .mockReturnValue({ afterDismissed: () => dismissed } as unknown as ReturnType<MatBottomSheet['open']>);
-    const tile = fixture.debugElement.query(By.directive(GestureDirective));
-    const gestures = tile.injector.get(GestureDirective);
+      .mockReturnValue({ afterDismissed: () => new Subject() } as unknown as ReturnType<MatBottomSheet['open']>);
+    const tile = fixture.debugElement.query(By.directive(CdkDrag));
+    const started = vi.fn();
+    tile.injector.get(CdkDrag).started.subscribe(started);
 
-    tile.nativeElement.dispatchEvent(new CustomEvent('press'));
-    document.dispatchEvent(new MouseEvent('mouseup'));
-    fixture.detectChanges();
+    grab(tile);
+    tile.triggerEventHandler('press');
+    move();
     expect(open).toHaveBeenCalledTimes(1);
-    expect(gestures.disableGestures()).toBe(true);
+    expect(started).not.toHaveBeenCalled();
 
-    dismissed.next(undefined);
-    fixture.detectChanges();
-    expect(gestures.disableGestures()).toBe(false);
+    grab(tile);
+    move();
+    expect(started).toHaveBeenCalledTimes(1);
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await dropped();
+  });
+
+  it('tells the app while a tile is moved: no gesture must be recognized meanwhile', async () => {
+    const { isDragging } = TestBed.inject(uiEventService);
+
+    grab(fixture.debugElement.query(By.directive(CdkDrag)));
+    expect(isDragging()).toBe(false);
+    move();
+    expect(isDragging()).toBe(true);
+
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    await dropped();
+  });
+
+  it('does not leave the app in a move when the page is left during one', () => {
+    grab(fixture.debugElement.query(By.directive(CdkDrag)));
+    move();
+
+    fixture.destroy();
+
+    expect(TestBed.inject(uiEventService).isDragging()).toBe(false);
   });
 });

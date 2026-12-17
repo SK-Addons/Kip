@@ -197,8 +197,8 @@ describe('WidgetHost2Component', () => {
         fixture.detectChanges();
         const card = fixture.debugElement.query(By.css('.widget-card'));
 
-        card.triggerEventHandler('doubletap', new CustomEvent('doubletap'));
-        card.triggerEventHandler('press', new CustomEvent('press'));
+        card.triggerEventHandler('doubletap');
+        card.triggerEventHandler('press');
 
         expect(dialogServiceMock.openWidgetOptions).toHaveBeenCalledTimes(1);
         expect(bottomSheetMock.open).toHaveBeenCalledTimes(1);
@@ -245,7 +245,7 @@ describe('WidgetHost2Component', () => {
     it('ignores options dialog open request when dashboard is locked', () => {
         dashboard.isEditMode.set(false);
 
-        component.openOptions(new Event('dblclick'));
+        component.openOptions();
 
         expect(dialogServiceMock.openWidgetOptions).not.toHaveBeenCalled();
     });
@@ -399,7 +399,7 @@ describe('WidgetHost2Component', () => {
         const uiEvents = TestBed.inject(uiEventService);
         uiEvents.isDragging.set(true);
 
-        component.openMenu(new Event('press'));
+        component.openMenu();
 
         expect(bottomSheetMock.open).not.toHaveBeenCalled();
     });

@@ -35,12 +35,8 @@ export class WidgetEditService {
     if (!this._dashboard.isEditMode() || this._uiEvent.isDragging() || this._isOpen) return;
 
     cancelPendingWidgetMove(element);
-    const isLinuxFirefox = /Linux/.test(navigator.platform) && /Firefox/.test(navigator.userAgent);
-    const data: WidgetMenuData = {
-      showCancel: isLinuxFirefox,
-      ...(emptyArea && { emptyArea: { canPaste: !!this._dashboard.widgetClipboard() } })
-    };
-    const sheet = this._bottomSheet.open(WidgetHostBottomSheetComponent, { disableClose: isLinuxFirefox, data });
+    const data: WidgetMenuData = emptyArea ? { emptyArea: { canPaste: !!this._dashboard.widgetClipboard() } } : {};
+    const sheet = this._bottomSheet.open(WidgetHostBottomSheetComponent, { data });
     this._isOpen = true;
     sheet.afterDismissed().subscribe(action => {
       this._isOpen = false;

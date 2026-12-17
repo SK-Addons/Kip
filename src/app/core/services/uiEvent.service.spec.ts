@@ -43,18 +43,18 @@ describe('GestureService', () => {
       const onGesture = vi.spyOn(service, 'preventBrowserHistorySwipeGestures').mockImplementation(noop);
       const touch = () => target.dispatchEvent(new Event('touchstart', { bubbles: true }));
 
-      service.addGestureListeners(noop, noop);
+      service.addGestureListeners();
       touch();
       expect(onGesture).toHaveBeenCalledTimes(1);
 
-      service.removeGestureListeners(noop, noop);
+      service.removeGestureListeners();
       touch();
       expect(onGesture).toHaveBeenCalledTimes(1);
     });
 
     it('are removed with the service', () => {
       const onGesture = vi.spyOn(service, 'preventBrowserHistorySwipeGestures').mockImplementation(noop);
-      service.addGestureListeners(noop, noop);
+      service.addGestureListeners();
 
       service.ngOnDestroy();
       target.dispatchEvent(new Event('touchstart', { bubbles: true }));

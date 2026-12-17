@@ -65,6 +65,10 @@ describe('WidgetSliderComponent', () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it('keeps its drag from being a swipe', () => {
+    expect(track.closest('[data-no-swipe]')).not.toBeNull();
+  });
+
   it('sends the value at each pause of a drag, and not again when it is released there', () => {
     press(20);
     move(40);

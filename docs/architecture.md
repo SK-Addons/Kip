@@ -19,6 +19,14 @@ How KIP's main parts fit together and why the rules in `CLAUDE.md` and `.claude/
 - New widgets start from the Host2 schematic (`npm run generate:widget`, see `docs/widget-schematic.md`). Manual creation is kept for widgets with non-standard runtime or stream wiring. The workflow is in the `kip-widget-creation` skill; Host2 runtime patterns are in the `kip-host2-widget` skill.
 - Device widgets (electrical families, engines, tanks) share one framework: shared config contracts and family descriptors, a shared device setup UI, and shared helpers for formatting, Signal K metadata and colours. Each family keeps its own parsing and rendering, so a family can change its layout without touching the others, and a fix in the shared framework reaches every family.
 
+## Gestures and side bars
+
+- `GestureDirective` (`kipGestures`) recognizes swipes, long presses and double taps. They are Angular outputs only. A DOM event of the same name would call each template listener a second time, because Angular listens to both.
+- It follows the pointer on the window, not on its host. A fast drag leaves the host before its first move is seen, and the long press would then go off in the middle of the drag.
+- Whatever drags (gridstack, the dashboard tiles in Settings) sets `uiEventService.isDragging`. The directive recognizes nothing meanwhile, so the components need no checks of their own.
+- A long press opens its menu while the pointer is still down. The drag that the same press had started must be ended, or the item follows the pointer behind the menu: `cancelPendingWidgetMove()` for widgets, `DashboardsEditorComponent` for the tiles.
+- `SidebarsService` holds the state of the two side bars. Swipes, keys, the notification badge and the widgets with an iframe all go through it.
+
 ## AI assistant setup (Claude Code)
 
 - `CLAUDE.md` holds the rules Claude always loads; `.claude/rules/` holds rules that load per area; `.claude/skills/` holds step-by-step guides.

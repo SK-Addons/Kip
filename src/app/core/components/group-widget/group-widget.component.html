@@ -8,14 +8,14 @@
 @if (dashboard.isEditMode()) {
   <div class="group-surface"
     kipGestures mode="press" [longPressMs]="longPressMs"
-    (doubletap)="openOptions($event)"
+    (doubletap)="openOptions()"
     (press)="openEmptyAreaMenu($event)">
   </div>
   @if (hasTitle(runtime.options())) {
     <div class="title-surface"
       kipGestures mode="press" [longPressMs]="longPressMs"
-      (doubletap)="openOptions($event)"
-      (press)="openMenu($event)">
+      (doubletap)="openOptions()"
+      (press)="openMenu()">
     </div>
   }
   <!-- Only moves the group: no gesture opens its menu or its options. -->
