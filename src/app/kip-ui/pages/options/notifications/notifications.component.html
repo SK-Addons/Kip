@@ -4,21 +4,21 @@
   <mat-slide-toggle
     name="disableSound"
     [(ngModel)]="notificationConfig.sound.disableSound">
-      Disable all sounds
+      Turn off all sounds
   </mat-slide-toggle>
   <br/><br/>
   <mat-slide-toggle
     name="muteApp"
     [(ngModel)]="notificationConfig.sound.muteApp"
     [disabled]="notificationConfig.sound.disableSound">
-      Mute KIP system sounds (messages and widget beeps)
+      Mute system sounds (messages and widget beeps)
   </mat-slide-toggle>
   <br/><br/>
   <mat-slide-toggle
     name="disableNotifications"
     [(ngModel)]="notificationConfig.disableNotifications"
     (change)="togglePanel($event)">
-      Disable Notifications
+      Disable notifications (and sidebar)
   </mat-slide-toggle>
   <br/><br/>
   <div class="notification-accordion">
@@ -31,7 +31,7 @@
           </mat-panel-title>
           @if (!isPhonePortrait().matches) {
             <mat-panel-description>
-              Filter Notifications sidenav items
+              Filter notifications
             </mat-panel-description>
           }
         </mat-expansion-panel-header>
@@ -55,7 +55,7 @@
           </mat-panel-title>
           @if (!isPhonePortrait().matches) {
             <mat-panel-description>
-              Override server defined methods
+              Override audio methods
             </mat-panel-description>
           }
         </mat-expansion-panel-header>
@@ -63,28 +63,28 @@
         name="muteAlert"
           [(ngModel)]="notificationConfig.sound.muteAlert"
           [disabled]="notificationConfig.sound.disableSound">
-          Mute <b>all Alert</b> state
+          Mute <b>Alert</b> notifications
         </mat-checkbox>
         <br/>
         <mat-checkbox
         name="muteWarn"
           [(ngModel)]="notificationConfig.sound.muteWarn"
           [disabled]="notificationConfig.sound.disableSound">
-          Mute <b>all Warn</b> state
+          Mute <b>Warn</b> notifications
         </mat-checkbox>
         <br/>
         <mat-checkbox
         name="muteAlarm"
           [(ngModel)]="notificationConfig.sound.muteAlarm"
           [disabled]="notificationConfig.sound.disableSound">
-          Mute <b>all Alarm</b> state
+          Mute <b>Alarm</b> notifications
         </mat-checkbox>
         <br/>
         <mat-checkbox
         name="muteEmergency"
           [(ngModel)]="notificationConfig.sound.muteEmergency"
           [disabled]="notificationConfig.sound.disableSound">
-          Mute <b>all Emergency</b> state
+          Mute <b>Emergency</b> notifications
         </mat-checkbox>
       </mat-expansion-panel>
     </mat-accordion>

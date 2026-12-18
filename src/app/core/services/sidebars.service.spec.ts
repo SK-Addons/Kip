@@ -2,6 +2,7 @@ import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
+import { SettingsService } from './settings.service';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DashboardService } from './dashboard.service';
 import { SidebarsService } from './sidebars.service';
@@ -11,6 +12,7 @@ describe('SidebarsService', () => {
   const isEditMode = signal(false);
   const isDragging = signal(false);
   let phonePortrait: BehaviorSubject<BreakpointState>;
+  let notificationConfig: BehaviorSubject<{ disableNotifications: boolean }>;
   let service: SidebarsService;
   const open = () => ({ actions: service.actionsOpen(), notifications: service.notificationsOpen() });
 
@@ -18,11 +20,19 @@ describe('SidebarsService', () => {
     isEditMode.set(false);
     isDragging.set(false);
     phonePortrait = new BehaviorSubject<BreakpointState>({ matches: false, breakpoints: {} });
+    notificationConfig = new BehaviorSubject<{ disableNotifications: boolean }>({ disableNotifications: false });
     TestBed.configureTestingModule({
       providers: [
         { provide: DashboardService, useValue: { isEditMode } },
         { provide: DragStateService, useValue: { isDragging } },
-        { provide: BreakpointObserver, useValue: { observe: () => phonePortrait } }
+        { provide: BreakpointObserver, useValue: { observe: () => phonePortrait } },
+        {
+          provide: SettingsService,
+          useValue: {
+            getNotificationServiceConfigAsO: () => notificationConfig,
+            getNotificationConfig: () => notificationConfig.getValue()
+          }
+        }
       ]
     });
     service = TestBed.inject(SidebarsService);
@@ -62,6 +72,19 @@ describe('SidebarsService', () => {
     service.toggleNotifications();
 
     expect(open()).toEqual({ actions: false, notifications: false });
+  });
+
+  it('does not open the notifications while they are disabled in the settings', () => {
+    notificationConfig.next({ disableNotifications: true });
+    service.toggleActions();
+    service.toggleNotifications();
+
+    expect(open()).toEqual({ actions: true, notifications: false });
+
+    notificationConfig.next({ disableNotifications: false });
+    service.toggleNotifications();
+
+    expect(open()).toEqual({ actions: false, notifications: true });
   });
 
   it('closes both bars', () => {

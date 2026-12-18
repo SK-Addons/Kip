@@ -49,7 +49,7 @@ You can **Silence** or **Resolve** notifications.
 - **Notifications Menu:**  
   The Notifications Menu lists all active notifications, including details such as path, severity, and message. You can silence or resolve notifications directly from this menu. At the bottom of the Notifications menu, you will find a Mute button. This button mutes the notification volume. It does not Silence the notifications. It is meant as a quick noise cancelling button to spare your ears until you resolve the issue(s) but has no effect on the notifications.
   
-  By default, the Notifications menu is hidden; when a notification arrives, a prominent button appears in the lower-right corner to alert you of changes in notifications. Tap or click this button to open the menu, or swipe right to access it at any time.
+  By default, the Notifications menu is hidden; when a notification arrives, a prominent button appears in the lower-right corner to alert you of changes in notifications. Tap or click this button to open the menu, or swipe right to access it at any time. When notifications are disabled in Options, the Notifications menu does not open.
 
 - **Zones State Panel:**
 
@@ -82,4 +82,4 @@ You can **Silence** or **Resolve** notifications.
 
 In **Settings > Notifications**, you can customize which notification states are displayed and enable or disable audio prompts to suit your preferences.
 
-> **Note:** **Disable all sounds** mutes every KIP sound: notification alarms, messages and widget beeps. **Mute KIP system sounds** mutes only the messages (such as when KIP connects to or disconnects from Signal K) and the widget beeps (such as the race timer countdown): notification alarms still sound.
+> **Note:** **Turn off all sounds** silences every KIP sound: notification alarms, messages and widget beeps. **Mute system sounds** mutes only the messages (such as when KIP connects to or disconnects from Signal K) and the widget beeps (such as the race timer countdown): notification alarms still sound.
