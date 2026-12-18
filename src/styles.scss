@@ -345,15 +345,30 @@ body {
   height: 100%;
   width: 100%;
   background-color: var(--mat-sys-background);
-  display: flex; // Use flexbox for centering
-  align-items: center; // Center vertically
-  justify-content: center; // Center horizontally
+  position: relative;
 }
 
+// The spinner's centre sits at 35% of the height, leaving room for the status line under it.
 #loader {
   height: 175px;
   width: 175px;
-  position: relative; // Ensure proper alignment with flexbox
+  position: absolute;
+  top: 35%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+#loader-status {
+  position: absolute;
+  top: calc(35% + 87.5px + 48px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(90%, 480px);
+  margin: 0;
+  text-align: center;
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  color: var(--mat-sys-outline);
 }
 
 #loader .dot {

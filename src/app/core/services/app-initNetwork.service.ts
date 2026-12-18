@@ -23,6 +23,8 @@ import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.
 import { CONFIG_FILE_VERSION, isAutoUpgradable, PREVIOUS_CONFIG_FILE_VERSION } from './settings.service';
 
 const CONNECTION_CONFIG_KEY = 'connectionConfig';
+/** Id of the status line under the startup spinner, in index.html. */
+const LOADER_STATUS_ID = 'loader-status';
 export type TBootstrapStatus = 'starting' | 'ready' | 'degraded';
 export type TBootstrapIssueReason = 'none' | 'missing-shared-config' | 'network-unreachable' | 'unauthorized' | 'unknown';
 
@@ -68,6 +70,8 @@ export class AppNetworkInitService implements OnDestroy {
 
   public async initNetworkServices() {
     let startupDegraded = false;
+    // The spinner shows the connection steps until Angular replaces it with the app.
+    const connectionSteps = this.connectionStateMachine.status$.subscribe(status => this.showStartupStep(status.message));
     this.loadLocalStorageConfig();
     this.preloadFonts();
     this.internetReachability.start();
@@ -83,11 +87,13 @@ export class AppNetworkInitService implements OnDestroy {
       }
 
       if (!this.isLoggedIn && this.config?.signalKUrl && this.config?.useSharedConfig && this.config?.loginName && this.config?.loginPassword) {
+        this.showStartupStep('Signing in...');
         await this.login();
       }
 
       if (this.isLoggedIn && this.config?.useSharedConfig) {
         // Wait for storage to be fully ready before accessing it
+        this.showStartupStep('Loading configuration...');
         const storageReady = await this.storage.waitUntilReady();
         if (!storageReady) {
           throw new Error('[AppInit Network Service] StorageService did not become ready in time. Cannot bootstrap remote configuration.');
@@ -106,6 +112,7 @@ export class AppNetworkInitService implements OnDestroy {
 
       // Seed datasets after authentication (if required) so History API calls are authenticated.
       // This ensures all chart data is ready before any widget components are created.
+      this.showStartupStep('Loading history...');
       await this.getDatasetService().waitUntilReady();
 
       if (!this.isLoggedIn && this.config?.signalKUrl && this.config?.useSharedConfig) {
@@ -150,6 +157,7 @@ export class AppNetworkInitService implements OnDestroy {
       this._bootstrapStatus$.next('degraded');
       return;
     } finally {
+      connectionSteps.unsubscribe();
       if (!startupDegraded) {
         this._bootstrapStatus$.next('ready');
       }
@@ -309,6 +317,12 @@ export class AppNetworkInitService implements OnDestroy {
       this.setLocalStorageConfig();
       console.log(`[AppInit Network Service] Upgrading Connection version from 11 to 12`);
     }
+  }
+
+  /** Writes the step under way under the startup spinner. */
+  private showStartupStep(step: string): void {
+    const statusLine = document.getElementById(LOADER_STATUS_ID);
+    if (statusLine) statusLine.textContent = step;
   }
 
   private preloadFonts(): void {

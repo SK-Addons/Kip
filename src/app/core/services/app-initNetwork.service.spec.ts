@@ -6,7 +6,7 @@ import { Router } from '@angular/router';
 import { AppNetworkInitService } from './app-initNetwork.service';
 import { SignalKConnectionService } from './signalk-connection.service';
 import { AuthenticationService } from './authentication.service';
-import { ConnectionState, ConnectionStateMachine } from './connection-state-machine.service';
+import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './connection-state-machine.service';
 import { SignalKDeltaService } from './signalk-delta.service';
 import { DataService } from './data.service';
 import { StorageService } from './storage.service';
@@ -20,6 +20,8 @@ describe('AppNetworkInitService', () => {
 
     const isLoggedIn$ = new BehaviorSubject<boolean>(false);
     const state$ = new BehaviorSubject<ConnectionState>(ConnectionState.Disconnected);
+    const status = (message: string) => ({ message }) as IConnectionStatus;
+    const status$ = new BehaviorSubject<IConnectionStatus>(status('Not connected'));
 
     const mockConnection = {
         initializeConnection: vi.fn().mockResolvedValue(undefined)
@@ -32,6 +34,7 @@ describe('AppNetworkInitService', () => {
 
     const mockConnectionStateMachine = {
         state$,
+        status$,
         currentState: ConnectionState.Disconnected,
         getHttpRetryWindowMs: vi.fn().mockReturnValue(4321),
         isHTTPConnected: vi.fn().mockReturnValue(false),
@@ -123,6 +126,27 @@ describe('AppNetworkInitService', () => {
 
         expect(mockConnectionStateMachine.getHttpRetryWindowMs).not.toHaveBeenCalled();
         expect(result).toBe(ConnectionState.PermanentFailure);
+    });
+
+    it('shows the startup steps under the spinner until the app starts', async () => {
+        const statusLine = document.createElement('p');
+        statusLine.id = 'loader-status';
+        document.body.appendChild(statusLine);
+        const fonts = Object.getOwnPropertyDescriptor(document, 'fonts');
+        Object.defineProperty(document, 'fonts', { configurable: true, value: { load: vi.fn().mockResolvedValue([]) } });
+        let shownWhileConnecting = '';
+        mockConnection.initializeConnection.mockImplementationOnce(async () => {
+            status$.next(status('HTTP connection failed. Retrying (1/3)...'));
+            shownWhileConnecting = statusLine.textContent ?? '';
+        });
+
+        await service.initNetworkServices();
+        status$.next(status('Signal K server discovered'));
+
+        expect(shownWhileConnecting).toBe('HTTP connection failed. Retrying (1/3)...');
+        expect(statusLine.textContent).toBe('Loading history...');
+        statusLine.remove();
+        if (fonts) Object.defineProperty(document, 'fonts', fonts); else delete (document as { fonts?: unknown }).fonts;
     });
 
     it('prunes orphan datasets once, when the dataset service is first created', () => {
