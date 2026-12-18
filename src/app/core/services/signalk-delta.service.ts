@@ -1,5 +1,5 @@
 import { DestroyRef, inject, Injectable, OnDestroy } from '@angular/core';
-import { BehaviorSubject, Observable, Subject, fromEvent } from 'rxjs';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { webSocket, WebSocketSubject } from 'rxjs/webSocket';
 
 import { ISignalKDataValueUpdate, ISignalKDeltaMessage, ISignalKMeta, ISignalKUpdateMessage } from '../interfaces/signalk-interfaces';
@@ -171,19 +171,6 @@ export class SignalKDeltaService implements OnDestroy {
         }
         this.streamEndpoint$.next(this.streamEndpoint);
       });
-
-    // Listen for visibility (app suspend, background or screenlock) change events
-    fromEvent(document, 'visibilitychange')
-      .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe(() => {
-        if (document.visibilityState === 'visible') {
-          console.log('[Delta Service] App resumed, checking WebSocket connection...');
-          this.checkAndReconnect('App resumed');
-        } else if (document.visibilityState === 'hidden') {
-          console.log('[Delta Service] App suspended');
-          // Optional: Handle app suspension logic here if needed
-        }
-    });
   }
 
   /**
@@ -495,23 +482,6 @@ export class SignalKDeltaService implements OnDestroy {
 
   public subscribeSelfUpdates(): Observable<string> {
     return this._vesselSelfUrn$.asObservable();
-  }
-
-  /**
-   * Check the WebSocket connection status and reconnect if necessary.
-   * @param reason Reason for triggering the reconnection logic.
-   */
-  private checkAndReconnect(reason: string): void {
-    if (!this.connectionStateMachine.isFullyConnected()) {
-      if (this.connectionStateMachine.isHTTPConnected()  && this.connectionStateMachine.currentState !== ConnectionState.WebSocketRetrying) {
-        console.log(`[Delta Service] ${reason}: WebSocket disconnected, requesting reconnection...`);
-        this.connectionStateMachine.startWebSocketConnection();
-      } else {
-        console.log(`[Delta Service] ${reason}: HTTP not connected, cannot start WebSocket`);
-      }
-    } else {
-      console.log(`[Delta Service] ${reason}: Connection is active.`);
-    }
   }
 
   /**

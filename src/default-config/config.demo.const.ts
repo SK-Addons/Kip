@@ -13,6 +13,7 @@ export const DemoAppConfig: IAppConfig = {
   "splitShellEnabled": true,
   "splitShellSide": "left",
   "splitShellSwipeDisabled": false,
+  "wakeLockDisabled": false,
   "splitShellWidth": 0.7,
   "widgetTitleSize": "medium",
   "dataSets": [

@@ -85,6 +85,14 @@ The events of a page in an iframe never reach KIP's window. `EmbeddedPageDirecti
 - `swipes` turns the swipes off, not the shortcuts. The Chartplotter panel uses it for its option in Settings.
 - The browser keeps KIP out of a page from another origin: no swipes and no shortcuts over it. The directive is the one place that detects it (`isOutOfReach`), at each load, because a link can lead to another origin.
 
+## App lifecycle and screen
+
+- The browser hides KIP when the user switches app or tab, locks the screen or when the device sleeps. It may then slow down, freeze or suspend KIP, and close its connections. `AppLifecycleService` is the one place that listens: `visible` says whether KIP is shown, and `resumed$` says when it comes back and how long it was hidden. The services that must catch up follow it: `ConnectionStateMachine` reconnects the WebSocket, `InternetReachabilityService` checks again, `ScreenService` asks again to keep the screen on.
+- `ScreenService` owns fullscreen and keeping the screen on. KIP keeps the screen on while it is fullscreen. By itself (`autoWakeLock`), unless the user disabled it in Settings > Display, it also keeps the screen on while it is installed as an app (`isInstalledApp()`, read at start) and in a browser that cannot go fullscreen (Safari on iPhone), where the user has no other way to ask for it. In an iframe, the page around KIP owns both.
+- `ScreenWakeLock` uses the browser's Screen Wake Lock, which exists only in a secure context (HTTPS or `localhost`). Over plain HTTP, the no-sleep library plays a hidden video instead, which not every browser counts as activity.
+- The browser takes the lock back when KIP is hidden: `ScreenService` asks again when KIP comes back.
+- Browsers play sounds and keep the screen on only after the user touched the page (a tap, a click or a key press); Safari wants it for the first wake lock of a page. A service the browser refused tells `UserActivationService` what waits (`request('sound' | 'screen')`): `ScreenService`, `ToastService` and `NotificationsService`. `AppComponent` shows one pinned toast for all of it, and at the next touch `activated$` tells them to try again, during the touch. On a phone or a tablet, the toast also shows from the start until the first touch, for the sounds when they are on and for the screen when KIP keeps it on by itself. A computer gets it only when a service is refused: a display without touch could never close it. One touch serves them all, and each service stays in its domain. A request refused during a touch is refused for another reason (low battery): the service then does not ask the user again.
+
 ## AI assistant setup (Claude Code)
 
 - `CLAUDE.md` holds the rules Claude always loads; `.claude/rules/` holds rules that load per area; `.claude/skills/` holds step-by-step guides.

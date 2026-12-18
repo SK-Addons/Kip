@@ -98,6 +98,28 @@
           }
         </mat-radio-group>
       </mat-expansion-panel>
+      <mat-expansion-panel>
+        <mat-expansion-panel-header>
+          <mat-panel-title>
+            Wake Lock
+          </mat-panel-title>
+          @if (!isPhonePortrait().matches) {
+            <mat-panel-description>
+              Keep the screens of phones and tablets on.
+            </mat-panel-description>
+          }
+        </mat-expansion-panel-header>
+        <p id="wake-lock-helper">
+          On mobile devices, KIP keeps the screen on when opened from the Home Screen, and in Safari on iPhone.
+          Fullscreen mode always keeps it on.
+        </p>
+        <mat-slide-toggle class="full-width"
+          name="wakeLockDisabled"
+          aria-describedby="wake-lock-helper"
+          [(ngModel)]="wakeLockDisabled">
+          Disable the wake lock.
+        </mat-slide-toggle>
+      </mat-expansion-panel>
     </mat-accordion>
     <br />
     <mat-accordion>

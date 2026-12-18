@@ -1,6 +1,10 @@
-import { OnDestroy, Service, signal } from '@angular/core';
+import { inject, OnDestroy, Service, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import screenfull from 'screenfull';
-import NoSleep from '@zakj/no-sleep';
+import { ScreenWakeLock } from '../utils/screen-wake-lock.util';
+import { AppLifecycleService } from './app-lifecycle.service';
+import { SettingsService } from './settings.service';
+import { UserActivationService } from './user-activation.service';
 
 /**
  * Detects whether the app is running inside an iframe (e.g. Signal K app-dock, Freeboard).
@@ -16,124 +20,128 @@ export function isEmbeddedInIframe(win: { self: unknown; top: unknown } = window
 }
 
 /**
- * The screen of the device: fullscreen, and no sleep while KIP is fullscreen or installed as an app.
+ * Detects whether KIP was opened as an installed app (Add to Home Screen, Install app), without the browser's bars.
+ * Safari on iOS says so with `navigator.standalone`. The other browsers give the manifest's display mode (`fullscreen`)
+ * or the one they fell back to. Call it at start: a page made fullscreen later also matches `fullscreen`.
+ */
+export function isInstalledApp(win: Pick<Window, 'matchMedia' | 'navigator'> = window): boolean {
+  if ((win.navigator as { standalone?: boolean }).standalone === true) return true;
+  return ['fullscreen', 'standalone', 'minimal-ui'].some(mode => win.matchMedia(`(display-mode: ${mode})`).matches);
+}
+
+/**
+ * The screen of the device: fullscreen, and keeping the screen on.
+ *
+ * KIP keeps the screen on while it is fullscreen. By itself, unless the user disabled the wake lock in Settings, it
+ * also keeps the screen on while it is installed as an app, and in a browser that cannot go fullscreen (Safari on
+ * iPhone), where the user has no other way to ask for it. In an iframe, the page around KIP decides. The browser may refuse until the user touches the screen (Safari): `UserActivationService` then asks the
+ * user, and KIP tries again at the touch. The browser also takes the lock back when KIP is hidden: KIP asks again when
+ * it comes back.
  */
 @Service()
 export class ScreenService implements OnDestroy {
+  private readonly lifecycle = inject(AppLifecycleService);
+  private readonly activation = inject(UserActivationService);
   public readonly fullscreenStatus = signal<boolean>(false);
   public readonly fullscreenSupported = signal<boolean>(true);
-  private readonly noSleepStatus = signal<boolean>(false);
-  private readonly noSleepSupported = signal<boolean>(true);
-  private noSleep: { enabled: boolean; enable: () => void; disable: () => void } | null = null;
+  /** True when KIP keeps the screen on by itself, without fullscreen. */
+  public readonly autoWakeLock = signal<boolean>(false);
+  private readonly embedded = isEmbeddedInIframe();
+  private installed = false;
+  private readonly wakeLock = new ScreenWakeLock(() => this.onWakeLockLost());
   private readonly fullscreenChangeHandler = () => {
     this.fullscreenStatus.set(screenfull.isFullscreen);
-    if (screenfull.isFullscreen) {
-      this.renewNoSleep();
-    } else {
-      // On exit, disable NoSleep if we enabled it purely for fullscreen
-      if (this.noSleep && this.noSleepStatus()) {
-        try { this.noSleep.disable(); } catch { /* ignore disable errors */ }
-        this.noSleepStatus.set(false);
-      }
-    }
+    void this.syncWakeLock();
   };
 
   constructor() {
     // Skip side-effectful logic during unit tests to avoid reloads / timers
     const isTest = (window as { __KIP_TEST__?: boolean }).__KIP_TEST__;
-    if (!isTest) {
-      if (isEmbeddedInIframe()) {
-        // Running inside a host iframe (app-dock, Freeboard, ...). The host owns fullscreen,
-        // so hide KIP's control and defer to it (#1062).
-        this.fullscreenSupported.set(false);
-        console.log('[Screen Service] Running inside an iframe; fullscreen control hidden, deferring to host.');
-      } else if (screenfull.isEnabled) {
-        screenfull.on('change', this.fullscreenChangeHandler);
-      } else {
-        this.fullscreenSupported.set(false);
-        console.log('[Screen Service] Fullscreen mode is not supported by device/browser.');
-      }
-
-      this.checkNoSleepSupport();
-      if (this.checkPwaMode() && this.noSleepSupported() && !this.noSleepStatus()) {
-        this.toggleNoSleep();
-      }
-    } else {
-      // In tests mark features unsupported to short-circuit code paths gracefully
+    if (isTest) {
       this.fullscreenSupported.set(false);
-      this.noSleepSupported.set(false);
+      return;
     }
+
+    if (this.embedded) {
+      // Running inside a host iframe (app-dock, Freeboard, ...). The host owns fullscreen,
+      // so hide KIP's control and defer to it (#1062).
+      this.fullscreenSupported.set(false);
+      console.log('[Screen Service] Running inside an iframe; fullscreen control hidden, deferring to host.');
+    } else if (screenfull.isEnabled) {
+      screenfull.on('change', this.fullscreenChangeHandler);
+    } else {
+      this.fullscreenSupported.set(false);
+      console.log('[Screen Service] Fullscreen mode is not supported by device/browser.');
+    }
+
+    this.installed = isInstalledApp();
+    console.log('[Screen Service] Installed as an app:', this.installed);
+    inject(SettingsService).getWakeLockDisabledAsO()
+      .pipe(takeUntilDestroyed())
+      .subscribe(disabled => {
+        this.autoWakeLock.set(!disabled && !this.embedded && (this.installed || !screenfull.isEnabled));
+        void this.syncWakeLock();
+      });
+    this.lifecycle.resumed$
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => void this.syncWakeLock());
+    this.activation.activated$
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => void this.syncWakeLock(true));
+  }
+
+  /** Whether KIP should keep the screen on now. */
+  private keepAwake(): boolean {
+    return this.autoWakeLock() || (!this.embedded && this.fullscreenStatus());
   }
 
   /**
-   * When fullscreen changes, the no-sleep library takes a second wake lock and forgets the first one, which would keep
-   * the screen on after fullscreen. It does not when it has no lock: this gives the lock back first, then asks for one.
-   * It works because KIP gets the change before the library, which is created later.
+   * Takes or gives back the wake lock, as `keepAwake()` says. When the browser refuses, KIP asks the user to touch the
+   * screen, unless the request was made during a touch: the browser then refuses for another reason (low battery).
+   *
+   * @param duringTouch The request is made during the user's touch.
    */
-  private renewNoSleep(): void {
-    if (!this.noSleep?.enabled) return;
-    this.noSleep.disable();
-    this.noSleep.enable();
-  }
-
-  private checkNoSleepSupport(): void {
-    try {
-      if (!this.noSleep) {
-        this.noSleep = new NoSleep();
-      }
-      if (!this.noSleep || typeof this.noSleep.enable !== 'function' || typeof this.noSleep.disable !== 'function') {
-        throw new Error('[Screen Service] NoSleep methods not available');
-      }
-    } catch (error) {
-      this.noSleepSupported.set(false);
-      console.warn(`[Screen Service] NoSleep is not supported by this device/browser. Error: ${error}`);
-      this.noSleep = null;
+  private async syncWakeLock(duringTouch = false): Promise<void> {
+    if (!this.keepAwake()) {
+      this.activation.cancel('screen');
+      this.wakeLock.release();
+      return;
+    }
+    const held = await this.wakeLock.acquire();
+    if (!this.keepAwake()) return; // changed meanwhile: that change synced again
+    if (held) {
+      this.activation.cancel('screen');
+    } else if (duringTouch) {
+      console.warn('[Screen Service] The browser does not keep the screen on, even after a touch.');
+    } else {
+      this.activation.request('screen');
     }
   }
 
-  private checkPwaMode(): boolean {
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches
-      || (window.navigator as { standalone?: boolean }).standalone !== undefined;
-    console.log('[Screen Service] PWA mode:', isStandalone);
-    return isStandalone;
-  }
-
-  private toggleNoSleep(): void {
-    if (this.noSleepSupported()) {
-      if (!this.noSleepStatus()) {
-        if (!this.noSleep) this.checkNoSleepSupport();
-        try { this.noSleep?.enable(); } catch (e) { console.warn('[Screen Service] Failed to enable NoSleep:', e); }
-      } else {
-        try { this.noSleep?.disable(); } catch { /* ignore */ }
-      }
-      this.noSleepStatus.set(!this.noSleepStatus());
-      console.log('[Screen Service] NoSleep active:', this.noSleepStatus());
-    }
+  /** The browser took the lock back. When KIP is hidden, it asks again when it comes back. */
+  private onWakeLockLost(): void {
+    if (this.lifecycle.visible()) void this.syncWakeLock();
   }
 
   public toggleFullScreen(): void {
-    if (isEmbeddedInIframe()) {
+    if (this.embedded) {
       // The host iframe (e.g. app-dock) manages fullscreen; do nothing so we don't hijack it (#1062).
       return;
     }
-    if (screenfull.isEnabled) {
-      if (!this.fullscreenStatus()) {
-        screenfull.request();
-        if (!this.noSleepStatus()) {
-          if (!this.noSleep) this.checkNoSleepSupport();
-          try { this.noSleep?.enable(); this.noSleepStatus.set(true); } catch { /* enable failed */ }
-        }
-      } else {
-        if (screenfull.isFullscreen) {
-          screenfull.exit();
-        }
-        if (this.noSleepStatus()) { try { this.noSleep?.disable(); } catch { /* ignore */ } this.noSleepStatus.set(false); }
-      }
-      this.fullscreenStatus.set(!this.fullscreenStatus());
-    } else {
+    if (!screenfull.isEnabled) {
       this.fullscreenSupported.set(false);
       console.log('[Screen Service] Fullscreen mode is not supported by this browser.');
+      return;
     }
+    if (screenfull.isFullscreen) {
+      void screenfull.exit();
+      return;
+    }
+    // Ask for the lock first, during the user's tap: asking for fullscreen uses up the tap in some browsers.
+    void this.wakeLock.acquire();
+    screenfull.request()
+      .catch(error => console.warn('[Screen Service] The browser refused fullscreen:', error))
+      .finally(() => void this.syncWakeLock());
   }
 
   ngOnDestroy(): void {
@@ -141,10 +149,7 @@ export class ScreenService implements OnDestroy {
     if (screenfull.isEnabled) {
       try { screenfull.off('change', this.fullscreenChangeHandler); } catch { /* ignore */ }
     }
-    // Disable NoSleep to release resources
-    if (this.noSleep && this.noSleepStatus()) {
-      try { this.noSleep.disable(); } catch { /* ignore */ }
-    }
-    this.noSleep = null;
+    this.activation.cancel('screen');
+    this.wakeLock.release();
   }
 }

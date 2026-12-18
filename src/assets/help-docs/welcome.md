@@ -39,20 +39,38 @@ Simply navigate to `http://<Signal K Server URL>:<port>/@mxtommy/kip/` to load K
 ## Mobile App
 Run KIP in full screen, without browser controls, just like a regular mobile app. This feature is supported on most mobile operating systems. Each browser has its own way of handling Progressive Web App (PWA) installations.
 
-**iOS**
+**iOS and iPadOS (Safari)**
 1. Press the "Share" button.
 2. Select "Add to Home Screen" from the action popup list.
 3. Tap "Add" in the top right corner to finish installation.
 KIP is now installed and available on your home screen.
 
-**Android**
+**Android (Chrome)**
 1. Press the "three dot" icon in the upper right to open the menu.
-2. Select "Add to Home screen."
-3. Press the "Add" button in the popup.
+2. Select "Add to Home screen", then "Install" (or "Install app").
+3. Confirm with "Install".
 KIP is now installed and available on your home screen.
 
+> When Signal K is served over plain HTTP, Android may only add a shortcut that opens KIP in a browser tab. Serving Signal K over HTTPS gives the full app.
+
 ## Fullscreen
-You can toggle fullscreen mode on and off, and disable the screen saver and computer sleep mode (if supported by the device/browser), by clicking the small Expand/Reduce button in the upper left corner of the Actions menu or using the keyboard hotkey. This button is not available on mobile devices.
+Toggle fullscreen mode on and off with the small Expand/Reduce button in the upper left corner of the Actions menu, or with the keyboard shortcut <kbd>Shift</kbd> + <kbd>Ctrl</kbd> + <kbd>F</kbd>. The button is shown only where the browser can go fullscreen: computers, Android and iPad, not iPhone. Installed as an app, KIP already starts without the browser's bars.
+
+## Keeping the Screen On
+KIP stops the screen from dimming and locking:
+- while it is in fullscreen mode,
+- on mobile devices, when it is opened from the Home Screen (see Mobile App above),
+- on iPhone, in Safari, where fullscreen mode does not exist.
+
+To let the device dim and lock the screen as usual, turn on **Disable the wake lock** in **Settings > Display > Wake Lock**. Fullscreen mode still keeps the screen on.
+
+**For the best experience**, open KIP from the Home Screen, with Signal K served over HTTPS. The browser then gives KIP its full support: the screen stays on reliably, and KIP takes it back by itself when you return from another app. Over plain HTTP, or in a browser tab, KIP uses workarounds that work on most devices but stay limited.
+
+Good to know:
+- Browsers require a tap or click to play sounds and keep the screen on. On mobile devices, a message says so when KIP starts: close it, or tap anywhere in KIP.
+- On iPhone and iPad, it needs iOS 16.4 or later in Safari, and iOS 18.4 or later from the Home Screen.
+- The device may still let the screen sleep on a low battery or in Low Power Mode.
+- If the screen still locks, set the device's own auto-lock to "Never" (iOS: Settings > Display & Brightness > Auto-Lock).
 
 ## Night Mode
 Save your night vision by letting KIP follow the sun. Enable **Follow the sun** in **Settings > Display > Night Mode** (requires the Signal K Derived Data plugin with its sun calculation enabled, and a GPS position on the server). KIP then switches in three steps:
@@ -112,7 +130,7 @@ If multiple devices log in with the same Signal K user to share configuration, t
 
 > **Tips**
 >- Keep Instance Names short but meaningful (e.g. Mast, Helm, NavTV).
->- For unattended displays, enable the browser’s keep‑awake / no‑sleep features if supported.
+>- For unattended displays, keep the screen on with fullscreen mode, or open KIP from the Home Screen (see Keeping the Screen On).
 >- Combine with Night Mode + per‑profile layouts for role‑specific remote switching.
 >- Use different Signal K users if you want fully isolated configurations.
 

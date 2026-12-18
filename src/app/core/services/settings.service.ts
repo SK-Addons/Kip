@@ -56,6 +56,7 @@ export class SettingsService {
   private splitShellSwipeDisabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
   private splitShellWidth: BehaviorSubject<number> = new BehaviorSubject<number>(0.5);
   private widgetHistoryDisabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
+  private wakeLockDisabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
   private widgetTitleSize: BehaviorSubject<WidgetTitleSize | undefined> = new BehaviorSubject<WidgetTitleSize | undefined>(undefined);
 
   public proxyEnabled = false;
@@ -288,6 +289,8 @@ export class SettingsService {
     } else {
       this.widgetHistoryDisabled.next(historyApiSupported ? appConfig.widgetHistoryDisabled : true);
     }
+
+    this.wakeLockDisabled.next(appConfig.wakeLockDisabled ?? false);
   }
 
   //UnitDefaults
@@ -533,6 +536,24 @@ export class SettingsService {
     }
   }
 
+  public getWakeLockDisabledAsO() {
+    return this.wakeLockDisabled.asObservable();
+  }
+  public getWakeLockDisabled(): boolean {
+    return this.wakeLockDisabled.getValue();
+  }
+  public setWakeLockDisabled(disabled: boolean): void {
+    if (disabled === this.getWakeLockDisabled()) return; // nothing to save
+    this.wakeLockDisabled.next(disabled);
+    const appConf = this.buildAppStorageObject();
+
+    if (this.useSharedConfig) {
+      this.patchSharedConfig('IAppConfig', appConf);
+    } else {
+      this.saveAppConfigToLocalStorage();
+    }
+  }
+
   public getSplitShellSwipeDisabledAsO() {
     return this.splitShellSwipeDisabled.asObservable();
   }
@@ -742,6 +763,7 @@ export class SettingsService {
       splitShellWidth: this.splitShellWidth.getValue() ?? 0.5,
       splitShellSwipeDisabled: this.splitShellSwipeDisabled.getValue(),
       widgetHistoryDisabled: this.widgetHistoryDisabled.getValue(),
+      wakeLockDisabled: this.wakeLockDisabled.getValue(),
       widgetTitleSize: this.widgetTitleSize.getValue()
     }
     return storageObject;

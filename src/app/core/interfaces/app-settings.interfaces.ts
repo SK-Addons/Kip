@@ -40,6 +40,8 @@ export interface IAppConfig {
   splitShellSwipeDisabled?: boolean;
   splitShellWidth?: number;
   widgetHistoryDisabled?: boolean;
+  /** Not set means false: KIP keeps the screen on by itself on phones, tablets and as an installed app. */
+  wakeLockDisabled?: boolean;
   /** Not set until the user chooses: the titles then have DEFAULT_WIDGET_TITLE_SIZE. */
   widgetTitleSize?: WidgetTitleSize;
 }

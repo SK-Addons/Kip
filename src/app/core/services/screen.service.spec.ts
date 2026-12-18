@@ -1,10 +1,22 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BehaviorSubject, Subject } from 'rxjs';
 import screenfull from 'screenfull';
-import NoSleepLibrary from '@zakj/no-sleep';
-import { afterEach, beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
-import { isEmbeddedInIframe, ScreenService } from './screen.service';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppLifecycleService, IAppResume } from './app-lifecycle.service';
+import { SettingsService } from './settings.service';
+import { UserActivationService } from './user-activation.service';
+import { isEmbeddedInIframe, isInstalledApp, ScreenService } from './screen.service';
 
-type NoSleep = InstanceType<typeof NoSleepLibrary>;
+/** A browser lock: it can be released by KIP, or by the browser, which then tells it. */
+class FakeSentinel extends EventTarget {
+  public released = false;
+  public release = vi.fn(async () => { this.released = true; });
+  public browserTakesItBack(): void {
+    this.released = true;
+    this.dispatchEvent(new Event('release'));
+  }
+}
 
 describe('ScreenService', () => {
   const testWindow = window as unknown as { __KIP_TEST__?: boolean };
@@ -12,13 +24,26 @@ describe('ScreenService', () => {
   /** The test browser has no fullscreen: screenfull is then only `{ isEnabled: false }`. */
   const original = { ...screenfull };
   const fake = { isEnabled: true, isFullscreen: false, on: vi.fn(), off: vi.fn(), request: vi.fn(), exit: vi.fn() };
-  let enable: MockInstance<NoSleep['enable']>;
-  let disable: MockInstance<NoSleep['disable']>;
+  const lifecycle = { visible: signal(true), resumed$: new Subject<IAppResume>() };
+  let wakeLockDisabled$: BehaviorSubject<boolean>;
+  let sentinels: FakeSentinel[];
+  /** Like Safari: a request is refused outside a tap or a key press. */
+  let needsGesture: boolean;
+  let inGesture: boolean;
+  let request: ReturnType<typeof vi.fn>;
 
+  const held = () => sentinels.filter(sentinel => !sentinel.released).length;
   /** What the browser does: it changes the screen, then tells it. */
   const browserSetsFullscreen = (value: boolean) => {
     Object.assign(screenfull, { isFullscreen: value });
     fake.on.mock.calls.forEach(([, listener]) => listener());
+  };
+  /** Lets the service finish what it started: the browser's events never come in the middle. */
+  const settle = () => new Promise(resolve => setTimeout(resolve));
+  const tap = () => {
+    inGesture = true;
+    document.dispatchEvent(new Event('pointerup'));
+    inGesture = false;
   };
   const create = ({ supported = true, installed = false } = {}) => {
     Object.assign(screenfull, { isEnabled: supported });
@@ -29,36 +54,198 @@ describe('ScreenService', () => {
   beforeEach(() => {
     testWindow.__KIP_TEST__ = false; // in the other tests, the service does nothing by itself
     vi.clearAllMocks();
+    sentinels = [];
+    needsGesture = false;
+    inGesture = false;
+    lifecycle.visible.set(true);
+    request = vi.fn(() => {
+      if (needsGesture && !inGesture) return Promise.reject(new DOMException('Permission was denied', 'NotAllowedError'));
+      const sentinel = new FakeSentinel();
+      sentinels.push(sentinel);
+      return Promise.resolve(sentinel);
+    });
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
+    wakeLockDisabled$ = new BehaviorSubject(false);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AppLifecycleService, useValue: lifecycle },
+        { provide: SettingsService, useValue: { getWakeLockDisabledAsO: () => wakeLockDisabled$ } }
+      ]
+    });
     Object.assign(screenfull, fake);
-    enable = vi.spyOn(NoSleepLibrary.prototype, 'enable').mockImplementation(() => undefined);
-    disable = vi.spyOn(NoSleepLibrary.prototype, 'disable').mockImplementation(() => undefined);
     fake.request.mockImplementation(async () => browserSetsFullscreen(await true));
     fake.exit.mockImplementation(async () => browserSetsFullscreen(await false));
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
+    TestBed.resetTestingModule();
     testWindow.__KIP_TEST__ = flag;
+    Reflect.deleteProperty(navigator, 'wakeLock');
     vi.restoreAllMocks();
     Object.keys(fake).forEach(key => Reflect.deleteProperty(screenfull, key));
     Object.assign(screenfull, original);
   });
 
-  it('keeps the screen awake while KIP is fullscreen', async () => {
+  it('keeps the screen on from the start when KIP is installed as an app', async () => {
+    create({ installed: true });
+    await vi.waitFor(() => expect(held()).toBe(1));
+  });
+
+  it('keeps the screen on while KIP is fullscreen in a browser', async () => {
+    const service = create();
+    expect(request).not.toHaveBeenCalled();
+
+    service.toggleFullScreen();
+    await vi.waitFor(() => expect(service.fullscreenStatus()).toBe(true));
+    await vi.waitFor(() => expect(held()).toBe(1));
+
+    service.toggleFullScreen();
+    await vi.waitFor(() => expect(service.fullscreenStatus()).toBe(false));
+    await vi.waitFor(() => expect(held()).toBe(0));
+    expect(screenfull.exit).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the lock during the tap that asks for fullscreen', () => {
+    needsGesture = true;
     const service = create();
 
+    inGesture = true;
     service.toggleFullScreen();
-    await vi.waitFor(() => expect(screenfull.isFullscreen).toBe(true));
-    expect(service.fullscreenStatus()).toBe(true);
-    expect(screenfull.request).toHaveBeenCalledTimes(1);
-    expect(enable).toHaveBeenCalledTimes(1);
-    expect(disable).not.toHaveBeenCalled();
+    inGesture = false;
+
+    expect(sentinels).toHaveLength(1);
+  });
+
+  it('lets the screen sleep again when the user leaves fullscreen without KIP', async () => {
+    create().toggleFullScreen();
+    await vi.waitFor(() => expect(held()).toBe(1));
+
+    browserSetsFullscreen(false);
+
+    await vi.waitFor(() => expect(held()).toBe(0));
+  });
+
+  it('lets the screen sleep again when the browser refuses fullscreen', async () => {
+    fake.request.mockImplementation(() => Promise.reject(new Error('refused')));
+
+    create().toggleFullScreen();
+
+    await vi.waitFor(() => expect(sentinels[0]?.release).toHaveBeenCalled());
+    expect(held()).toBe(0);
+  });
+
+  it('keeps the screen on after fullscreen when KIP is installed as an app', async () => {
+    const service = create({ installed: true });
+    service.toggleFullScreen();
+    await vi.waitFor(() => expect(service.fullscreenStatus()).toBe(true));
 
     service.toggleFullScreen();
-    await vi.waitFor(() => expect(screenfull.isFullscreen).toBe(false));
-    expect(service.fullscreenStatus()).toBe(false);
-    expect(screenfull.exit).toHaveBeenCalledTimes(1);
-    expect(disable).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(service.fullscreenStatus()).toBe(false));
+
+    expect(held()).toBe(1);
+  });
+
+  it('keeps the screen on in a browser that cannot go fullscreen, such as Safari on iPhone', async () => {
+    const service = create({ supported: false });
+
+    expect(service.fullscreenSupported()).toBe(false);
+    await vi.waitFor(() => expect(held()).toBe(1));
+  });
+
+  it('lets the device sleep when the user disabled the wake lock, but not in fullscreen', async () => {
+    wakeLockDisabled$.next(true);
+    const service = create({ installed: true });
+    await settle();
+    expect(service.autoWakeLock()).toBe(false);
+    expect(request).not.toHaveBeenCalled();
+
+    service.toggleFullScreen();
+    await vi.waitFor(() => expect(held()).toBe(1));
+  });
+
+  it('follows the setting when the user changes it', async () => {
+    const service = create({ installed: true });
+    await vi.waitFor(() => expect(held()).toBe(1));
+    expect(service.autoWakeLock()).toBe(true);
+
+    wakeLockDisabled$.next(true);
+    await vi.waitFor(() => expect(held()).toBe(0));
+
+    wakeLockDisabled$.next(false);
+    await vi.waitFor(() => expect(held()).toBe(1));
+  });
+
+  it('asks the user to touch the screen when the browser wants a touch, and tries again at the touch', async () => {
+    needsGesture = true;
+    create({ installed: true });
+    const activation = TestBed.inject(UserActivationService);
+    await settle();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(held()).toBe(0);
+    expect(activation.waiting()).toEqual(['screen']);
+
+    tap();
+
+    await vi.waitFor(() => expect(held()).toBe(1));
+    expect(activation.waiting()).toEqual([]);
+    tap();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not ask the user again when the browser refuses during a touch', async () => {
+    needsGesture = true;
+    create({ installed: true });
+    const activation = TestBed.inject(UserActivationService);
+    await settle();
+    request.mockImplementation(() => Promise.reject(new DOMException('Low battery', 'NotAllowedError')));
+
+    tap();
+    await settle();
+
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(activation.waiting()).toEqual([]);
+  });
+
+  it('stops asking the user when the screen no longer needs to stay on', async () => {
+    needsGesture = true;
+    const service = create();
+    const activation = TestBed.inject(UserActivationService);
+    fake.request.mockImplementation(async () => browserSetsFullscreen(await true));
+    service.toggleFullScreen();
+    await vi.waitFor(() => expect(activation.waiting()).toEqual(['screen']));
+
+    browserSetsFullscreen(false);
+
+    await vi.waitFor(() => expect(activation.waiting()).toEqual([]));
+  });
+
+  it('asks again when KIP comes back, after the browser took the lock while it was hidden', async () => {
+    create({ installed: true });
+    await vi.waitFor(() => expect(held()).toBe(1));
+    await settle();
+
+    lifecycle.visible.set(false);
+    sentinels[0].browserTakesItBack();
+    expect(request).toHaveBeenCalledTimes(1);
+
+    lifecycle.visible.set(true);
+    lifecycle.resumed$.next({ hiddenForMs: 60_000 });
+
+    await vi.waitFor(() => expect(held()).toBe(1));
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again at once when the browser takes the lock while KIP is shown', async () => {
+    create({ installed: true });
+    await vi.waitFor(() => expect(held()).toBe(1));
+    await settle();
+
+    sentinels[0].browserTakesItBack();
+
+    await vi.waitFor(() => expect(held()).toBe(1));
+    expect(request).toHaveBeenCalledTimes(2);
   });
 
   it('follows the browser when the user leaves fullscreen without KIP', () => {
@@ -70,39 +257,6 @@ describe('ScreenService', () => {
     expect(service.fullscreenStatus()).toBe(false);
   });
 
-  it('lets the screen sleep again when the user leaves fullscreen without KIP', async () => {
-    create().toggleFullScreen();
-    await vi.waitFor(() => expect(screenfull.isFullscreen).toBe(true));
-
-    browserSetsFullscreen(false);
-    expect(disable).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([['before', true], ['after', false]])('keeps no wake lock once fullscreen is left, when the browser gave it %s the change', async (_, isFast) => {
-    // As the no-sleep library does: it asks for another lock when fullscreen changes, and forgets the one it had.
-    let held = 0;
-    let hasLock = false;
-    const take = () => { held++; hasLock = true; };
-    enable.mockImplementation(function (this: { enabled: boolean }) {
-      const give = () => { take(); this.enabled = true; };
-      if (isFast) queueMicrotask(give); else setTimeout(give, 10); // never at once
-    });
-    disable.mockImplementation(function (this: { enabled: boolean }) {
-      if (hasLock) held--;
-      hasLock = this.enabled = false;
-    });
-    fake.request.mockImplementation(() => setTimeout(() => browserSetsFullscreen(true), 5));
-    const service = create();
-    fake.on('change', () => { if (hasLock) (enable.mock.contexts.at(-1) as NoSleep).enable(); });
-
-    service.toggleFullScreen();
-    await vi.waitFor(() => expect(screenfull.isFullscreen && hasLock).toBe(true));
-    service.toggleFullScreen();
-    await vi.waitFor(() => expect(screenfull.isFullscreen).toBe(false));
-
-    expect(held).toBe(0);
-  });
-
   it('says when the browser has no fullscreen, and does not ask for it', () => {
     const service = create({ supported: false });
     expect(service.fullscreenSupported()).toBe(false);
@@ -111,15 +265,32 @@ describe('ScreenService', () => {
     expect(screenfull.request).not.toHaveBeenCalled();
   });
 
-  it('keeps the screen awake from the start when KIP is installed as an app', () => {
+  it('lets the screen sleep again when it goes', async () => {
     create({ installed: true });
-    expect(enable).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(held()).toBe(1));
+    await settle();
+
+    TestBed.resetTestingModule();
+
+    expect(held()).toBe(0);
+  });
+});
+
+/** Installed from the browser (Add to Home Screen, Install app), KIP has no browser bars. */
+describe('isInstalledApp', () => {
+  const win = (displayMode: string, standalone?: boolean) => ({
+    matchMedia: (query: string) => ({ matches: query === `(display-mode: ${displayMode})` }) as MediaQueryList,
+    navigator: { standalone } as unknown as Navigator
   });
 
-  it('lets the screen sleep again when it goes', () => {
-    create({ installed: true });
-    TestBed.resetTestingModule();
-    expect(disable).toHaveBeenCalledTimes(1);
+  it.each([
+    ['on iOS', win('browser', true), true],
+    ['on Android, with the fullscreen display of the manifest', win('fullscreen'), true],
+    ['where the browser fell back to standalone', win('standalone'), true],
+    ['in Safari on iOS', win('browser', false), false],
+    ['in a browser', win('browser'), false]
+  ])('%s', (_, testWin, expected) => {
+    expect(isInstalledApp(testWin)).toBe(expected);
   });
 });
 

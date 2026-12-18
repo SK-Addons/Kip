@@ -1,15 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
-import { EMPTY } from 'rxjs';
+import { EMPTY, Subject } from 'rxjs';
+import { AppLifecycleService, IAppResume } from './app-lifecycle.service';
 import { ConnectionStateMachine } from './connection-state-machine.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 
 describe('InternetReachabilityService', () => {
     let service: InternetReachabilityService;
+    let resumed$: Subject<IAppResume>;
 
     beforeEach(() => {
+        resumed$ = new Subject<IAppResume>();
         TestBed.configureTestingModule({
             providers: [
+                { provide: AppLifecycleService, useValue: { resumed$ } },
                 {
                     provide: ConnectionStateMachine,
                     useValue: {
@@ -97,5 +101,17 @@ describe('InternetReachabilityService', () => {
         await Promise.resolve();
 
         expect(fetchSpy.mock.calls.length).toBe(callCountAfterFirstStart);
+    });
+
+    it('checks again when KIP comes back', async () => {
+        const fetchSpy = vi.spyOn(window, 'fetch').mockReturnValue(Promise.resolve({ status: 204 } as Response));
+        service.start();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        resumed$.next({ hiddenForMs: 60_000 });
+        await Promise.resolve();
+
+        expect(fetchSpy).toHaveBeenCalledTimes(2);
     });
 });

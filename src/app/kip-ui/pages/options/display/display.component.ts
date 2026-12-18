@@ -74,6 +74,7 @@ export class SettingsDisplayComponent implements OnInit {
   protected splitShellSwipeDisabled = model<boolean>(false);
   protected providerMode = model<'kip' | 'other'>('other');
   protected widgetHistoryDisabled = model<boolean>(false);
+  protected wakeLockDisabled = model<boolean>(false);
   protected isKipHistoryProviderSelectable = signal<boolean>(false);
   protected isPathValidationDisabled = model<boolean>(this.settings.getDisablePathValidation());
   // Guards concurrent plugin enable checks to avoid stale promise handlers mutating state
@@ -95,6 +96,7 @@ export class SettingsDisplayComponent implements OnInit {
     this.splitShellSide.set(this.settings.getSplitShellSide());
     this.splitShellSwipeDisabled.set(this.settings.getSplitShellSwipeDisabled());
     this.widgetHistoryDisabled.set(this.settings.getWidgetHistoryDisabled());
+    this.wakeLockDisabled.set(this.settings.getWakeLockDisabled());
     void this.getKipPluginConfig();
   }
 
@@ -141,6 +143,7 @@ export class SettingsDisplayComponent implements OnInit {
     this.settings.setSplitShellSide(this.splitShellSide());
     this.settings.setSplitShellSwipeDisabled(this.splitShellSwipeDisabled());
     this.settings.setWidgetHistoryDisabled(this.widgetHistoryDisabled());
+    this.settings.setWakeLockDisabled(this.wakeLockDisabled());
     this.settings.setDisablePathValidation(this.isPathValidationDisabled());
     // Await the server write; setKipPluginConfig() returns a Promise, so the old
     // `if (!this.setKipPluginConfig())` was always false (a Promise is truthy) —

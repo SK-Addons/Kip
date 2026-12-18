@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
-import { AppComponent } from './app.component';
+import { activationPromptMessage, AppComponent } from './app.component';
 import { SidebarsService } from './core/services/sidebars.service';
 import { AppNetworkInitService } from './core/services/app-initNetwork.service';
 
@@ -65,5 +65,17 @@ describe('AppComponent', () => {
 
     press(bar, { key: 'Escape' });
     expect(isOpen()).toBe(false);
+  });
+});
+
+describe('activationPromptMessage', () => {
+  it.each([
+    [[], null],
+    [['sound'], 'Your browser requires a tap or click to play sounds. Close this message to turn them on.'],
+    [['screen'], 'Your browser requires a tap or click to keep the screen on. Close this message to turn it on.'],
+    [['screen', 'sound'], 'Your browser requires a tap or click to play sounds and keep the screen on. Close this message to turn them on.'],
+    [['sound', 'screen', 'sound'], 'Your browser requires a tap or click to play sounds and keep the screen on. Close this message to turn them on.']
+  ] as const)('%j', (needs, expected) => {
+    expect(activationPromptMessage(needs)).toBe(expected);
   });
 });
