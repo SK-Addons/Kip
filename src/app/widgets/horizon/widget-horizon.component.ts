@@ -72,25 +72,6 @@ const BOAT_SCALE = 0.75;
 const STERN_KEEL_BOTTOM = 46 + 5;
 /** Level line: across the dial, inside the bands. */
 const LEVEL_HALF_WIDTH = R_IN - 6;
-/** Room between the lowest point of a boat and the readings under it, in viewBox units. */
-const READOUT_CLEARANCE = 16;
-/** Lowest corner of the side view's rudder in the template, in boat units. */
-const SIDE_RUDDER_HEEL: readonly [number, number] = [-81, 33];
-/** Lowest point of the side view: its rudder heel with the bow at the top of the pitch arc. */
-const SIDE_BOAT_LOWEST_Y = (() => {
-  const turn = -PITCH_SPAN * Math.PI / 180;
-  const [x, y] = SIDE_RUDDER_HEEL;
-  return DIAL_CY + BOAT_SCALE * (x * Math.sin(turn) + y * Math.cos(turn));
-})();
-
-interface IView {
-  box: string;
-  /** Drawing height over width. */
-  ratio: number;
-  /** How far the readings under the boat go up into the drawing, in % of its width. */
-  readoutLift: number;
-}
-
 /**
  * Room on each side of the drawing, between its outer ink and the tile padding: as much as the
  * right arc's numerals reach past the end of the pitch ticks.
@@ -98,11 +79,16 @@ interface IView {
 const SIDE_ROOM = Math.max(...SCALES.filter(s => s.axis === 'pitch').flatMap(s => s.labels).map(l => l.x - DIAL_CX))
   + ARC_SCALE.numeralHalfWidth - (R_OUT + ARC_SCALE.majorTick);
 
+interface IView {
+  box: string;
+  /** Drawing height over width. */
+  ratio: number;
+}
+
 /**
  * The viewBox for the axes shown, cut to the edges of what is drawn (numerals, pitch ticks, level
  * line and boats) with the same room on both sides, whatever is shown, so the dial sits as far
- * from the tile edge left or right. The readings under the boat keep their clearance from the
- * lowest boat.
+ * from the edge of its zone left or right.
  */
 function buildView(showPitch: boolean, showRoll: boolean): IView {
   const labels = SCALES.filter(s => (s.axis === 'pitch' ? showPitch : showRoll)).flatMap(s => s.labels);
@@ -114,11 +100,9 @@ function buildView(showPitch: boolean, showRoll: boolean): IView {
   const top = Math.min(...labels.map(l => l.y)) - ARC_SCALE.numeralHalfHeight;
   const sternKeel = showRoll ? DIAL_CY + STERN_KEEL_BOTTOM * BOAT_SCALE : -Infinity;
   const bottom = Math.max(sternKeel, ...labels.map(l => l.y + ARC_SCALE.numeralHalfHeight));
-  const lowestBoat = Math.max(sternKeel, showPitch ? SIDE_BOAT_LOWEST_Y : -Infinity);
   return {
     box: [left, top, width, bottom - top].map(v => v.toFixed(2)).join(' '),
     ratio: (bottom - top) / width,
-    readoutLift: (bottom - lowestBoat - READOUT_CLEARANCE) / width * 100,
   };
 }
 
@@ -149,7 +133,6 @@ interface IReadout { axis: Axis; label: string; value: number | null; text: stri
     '[style.--pitch-roll-dim]': 'dimColor()',
     '[style.--pitch-roll-dimmer]': 'dimmerColor()',
     '[style.--pitch-roll-dial-ratio]': 'view().ratio',
-    '[style.--pitch-roll-readout-lift]': 'view().readoutLift',
   }
 })
 export class WidgetHorizonComponent implements OnDestroy {
