@@ -108,17 +108,16 @@ describe('GroupWidgetComponent', () => {
     dashboard.isEditMode.set(true);
   });
 
-  it('opens neither its menu nor its options from its move control', () => {
-    const moveControl: HTMLElement = fixture.nativeElement.querySelector('.group-handle');
+  it.each([true, false])('opens its menu and its options from its move control, with a title: %s', showLabel => {
+    fixture.componentRef.injector.get(WidgetRuntimeDirective).setRuntimeConfig({ showLabel });
+    fixture.detectChanges();
+    const moveControl = fixture.debugElement.query(By.css('.group-handle'));
 
-    vi.useFakeTimers();
-    moveControl.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, pointerType: 'touch' }));
-    vi.advanceTimersByTime(2000);
-    vi.useRealTimers();
-    moveControl.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    moveControl.triggerEventHandler('press', { x: 120, y: 10 });
+    expect(widgetEdit.openMenu).toHaveBeenCalledExactlyOnceWith(fixture.nativeElement, 'group-widget-test');
 
-    expect(widgetEdit.openMenu).not.toHaveBeenCalled();
-    expect(widgetEdit.openOptions).not.toHaveBeenCalled();
+    moveControl.triggerEventHandler('doubletap');
+    expect(widgetEdit.openOptions).toHaveBeenCalledTimes(1);
   });
 
   it('keeps a touch on one of its widgets from reaching the group', () => {

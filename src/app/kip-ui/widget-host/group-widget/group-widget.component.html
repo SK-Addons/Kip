@@ -18,8 +18,11 @@
       (press)="openMenu()">
     </div>
   }
-  <!-- Only moves the group: no gesture opens its menu or its options. -->
-  <div class="group-handle">
-    <span class="group-handle-icon"></span>
+  <!-- Moves the group. Without a title, it is the only place that opens the group's menu and options. -->
+  <div class="group-handle"
+    kipGestures mode="press" [longPressMs]="longPressMs"
+    (doubletap)="openOptions()"
+    (press)="openMenu()">
+    <span class="group-handle-icon"><mat-icon>drag_pan</mat-icon></span>
   </div>
 }

@@ -5,11 +5,14 @@
    - Only what is drawn can be grabbed. On a touch screen, a widget is resized by its top left and bottom right
      corners, a group by the other two, so a widget in the corner of a group never shares it. With a mouse, both
      have all four. The rest of a widget or group moves it.
+   - The controls show on the item in use: the one under the mouse, or on a touch screen the one pressed last.
    - A thin line can be edited. A thick line in the primary colour is held. A dashed line is where it will land.
    - A widget is never changed: the veil and the controls are drawn over it.
 
    Not here: the surface and layout of a group (dashboard.component.scss) and its title (group-widget), which are
    the same in both modes. */
+
+@use 'material-symbols' as symbols;
 
 /* Colours. On the body, where the themes set the ones these use: on :root they would keep the dark theme's. */
 body {
@@ -17,7 +20,7 @@ body {
   --kip-edit-held-color: var(--mat-sys-primary);
   --kip-edit-icon-color: var(--mat-sys-on-surface-variant);
   --kip-edit-control-color: var(--kip-group-background-color); /* the ground under an icon */
-  --kip-edit-held-icon-color: var(--kip-widget-card-background-color); /* an icon over the held colour */
+  --kip-edit-held-icon-color: var(--mat-sys-on-primary); /* an icon over the held colour */
   --kip-edit-tint: 18%;
   --kip-edit-veil: 60%;
   --kip-edit-veil-color: color-mix(in srgb,
@@ -33,21 +36,11 @@ body.night-theme {
   --kip-edit-veil: 45%;
 }
 
-/* Icons, drawn as masks over a theme colour. */
-@function icon($shape) {
-  @return url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">#{$shape}</svg>');
-}
-
-@function resize-icon($bold: 0) {
-  @return icon('<path stroke="black" stroke-linejoin="round" stroke-width="#{$bold}" d="M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z"/>');
-}
-
-/* Follows the inside of a group's outline, in the bottom right corner. */
+/* The icons come from the Material Symbols font. The line in a group's corner has no icon there: it is drawn as a
+   mask over a theme colour, and follows the inside of the group's outline, in the bottom right corner. */
 @function corner-line($width) {
-  @return icon('<path fill="none" stroke="black" stroke-linecap="round" stroke-width="#{$width}" d="M20.5 2v9A9.5 9.5 0 0 1 11 20.5H2"/>');
+  @return url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="black" stroke-linecap="round" stroke-width="#{$width}" d="M20.5 2v9A9.5 9.5 0 0 1 11 20.5H2"/></svg>');
 }
-
-$move-icon: icon('<path d="M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2l-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z"/>');
 
 $handle-area: 44px; /* what a finger needs around an icon */
 $handle-dot: 28px;
@@ -67,6 +60,16 @@ $corners: (nw top left bottom right), (ne top right bottom left), (se bottom rig
   --kip-handle-icon-color: var(--kip-edit-icon-color);
 }
 
+/* What a press would do: the held colour, bolder. */
+@mixin pointed-control {
+  --kip-handle-line-color: var(--kip-edit-held-color);
+  --kip-handle-icon-color: var(--kip-edit-held-color);
+  --kip-handle-icon-stroke: 1.35px; /* the font has one weight */
+  --kip-handle-corner-mask: #{corner-line(4)};
+  --kip-handle-move-scale: 1.12;
+}
+
+/* Pressed: the colours inverted. */
 @mixin held-control {
   --kip-handle-line-color: var(--kip-edit-held-color);
   --kip-handle-ground-color: var(--kip-edit-held-color);
@@ -133,7 +136,7 @@ $corners: (nw top left bottom right), (ne top right bottom left), (se bottom rig
   }
 }
 
-/* A widget: arrows in a small circle, along the diagonal of their corner. */
+/* A widget: two bars across its corner, in a small circle. */
 .grid-stack-item:not(.grid-stack-sub-grid) > .ui-resizable-handle {
   &::before,
   &::after {
@@ -150,13 +153,19 @@ $corners: (nw top left bottom right), (ne top right bottom left), (se bottom rig
   }
 
   &::after {
-    background: var(--kip-handle-icon-color);
-    mask: #{resize-icon()} center / 16px no-repeat;
+    @include symbols.icon-font;
+    content: 'resize_window' / '';
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+    color: var(--kip-handle-icon-color);
+    -webkit-text-stroke: var(--kip-handle-icon-stroke, 0) currentColor;
   }
 
-  &:is(.ui-resizable-nw, .ui-resizable-se)::after {
-    scale: -1 1;
-  }
+  /* Drawn for the bottom left corner: the short bar in the corner. */
+  &.ui-resizable-nw::after { scale: 1 -1; }
+  &.ui-resizable-ne::after { scale: -1 -1; }
+  &.ui-resizable-se::after { scale: -1 1; }
 }
 
 @each $corner, $v, $h in $corners {
@@ -179,7 +188,7 @@ $corners: (nw top left bottom right), (ne top right bottom left), (se bottom rig
     width: $corner-line;
     height: $corner-line;
     background: var(--kip-handle-line-color);
-    mask: #{corner-line(3)} center / contain no-repeat;
+    mask: var(--kip-handle-corner-mask, #{corner-line(3)}) center / contain no-repeat;
   }
 }
 
@@ -217,7 +226,8 @@ $corners: (nw top left bottom right), (ne top right bottom left), (se bottom rig
 
 /* -------------------------------------------------------------------------------------------------------------
    A widget too small for its controls shows none: all of it moves it. Once pressed, it shows them around it, over
-   its neighbours (kip-handles-out, see handles-out.util.ts). Meanwhile the others hide theirs, but still answer.
+   its neighbours (kip-handles-out, see handles-out.util.ts). With a mouse, the others meanwhile hide theirs, but
+   still answer.
    ------------------------------------------------------------------------------------------------------------- */
 :where(.grid-stack:not(.grid-stack-static)) > .grid-stack-item:not(.grid-stack-sub-grid) {
   container: kip-edited-widget / size;
@@ -273,16 +283,25 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
   > .grid-stack {
     z-index: 200;
   }
+
+  /* The group's move control stays over its widgets and their controls. */
+  > group-widget > .group-handle {
+    z-index: 201;
+  }
 }
 
-.grid-stack.kip-widget-chosen:has(.kip-handles-out) .grid-stack-item:not(.kip-handles-out) > .ui-resizable-handle::before,
-.grid-stack.kip-widget-chosen:has(.kip-handles-out) .grid-stack-item:not(.kip-handles-out) > .ui-resizable-handle::after {
-  visibility: hidden;
+@media not all and (any-pointer: coarse) {
+  .grid-stack.kip-item-chosen:has(.kip-handles-out) .grid-stack-item:not(.kip-handles-out) > .ui-resizable-handle {
+    &::before,
+    &::after {
+      visibility: hidden;
+    }
+  }
 }
 
 /* -------------------------------------------------------------------------------------------------------------
    Move control of a group: a tab that hangs from its outline, in the middle. With a title, a circle in the title
-   row. It only moves the group: the rest of the title row does too, and also opens the menu and the options.
+   row. It moves the group, and like the title opens its menu (long press) and its options (double tap).
    ------------------------------------------------------------------------------------------------------------- */
 .group-handle {
   position: absolute;
@@ -304,12 +323,16 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
   border-radius: 0 0 var(--mat-sys-corner-medium) var(--mat-sys-corner-medium);
   background: var(--kip-handle-ground-color);
 
-  &::after {
-    content: '';
-    display: block;
-    height: 100%;
-    background: var(--kip-handle-icon-color);
-    mask: #{$move-icon} center / var(--kip-handle-icon) no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  > mat-icon {
+    width: var(--kip-handle-icon);
+    height: var(--kip-handle-icon);
+    font-size: var(--kip-handle-icon);
+    color: var(--kip-handle-icon-color);
+    scale: var(--kip-handle-move-scale, 1);
   }
 }
 
@@ -337,6 +360,60 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
 
   .has-title > .group-handle {
     width: $handle-dot;
+  }
+}
+
+/* -------------------------------------------------------------------------------------------------------------
+   Which item shows its controls, and which are pointed: in the held colour, bolder.
+   - With a mouse, the item under the pointer shows its controls: gridstack shows its resize controls, this the
+     circle that moves a group with a title. A group shows them only while the pointer is not on one of its
+     widgets, or while it moves. A control is pointed while the pointer is on it, or for a group's move control,
+     on anything that moves the group.
+   - On a touch screen, only the item pressed last shows its controls (kip-chosen, see dashboard.component.ts), all
+     of them pointed: there is no hover. None shows when edit mode starts: gridstack would show them all.
+   - The tab that moves a group without a title always shows: nothing else tells where to grab the group.
+   Hidden controls do not answer.
+   ------------------------------------------------------------------------------------------------------------- */
+@media not all and (any-pointer: coarse) {
+  .grid-stack-item.grid-stack-sub-grid:not(:hover, .ui-draggable-dragging),
+  .grid-stack-item.grid-stack-sub-grid:not(.ui-draggable-dragging):has(.grid-stack-item:hover) {
+    > .grid-stack-item-content > group-widget.has-title > .group-handle {
+      visibility: hidden;
+    }
+  }
+}
+
+@media (hover: hover) {
+  .grid-stack-item > .ui-resizable-handle:hover:not(:active) {
+    @include pointed-control;
+  }
+
+  .grid-stack:not(.grid-stack-dragging) > .grid-stack-item.grid-stack-sub-grid:has(> .grid-stack-item-content:hover):not(:has(.grid-stack-item:hover)):not(:active) > .grid-stack-item-content > group-widget > .group-handle > .group-handle-icon {
+    @include pointed-control;
+  }
+}
+
+@media (any-pointer: coarse) {
+  .grid-stack-item:not(.kip-chosen) {
+    > .ui-resizable-handle,
+    > .grid-stack-item-content > group-widget.has-title > .group-handle {
+      visibility: hidden;
+    }
+  }
+
+  .grid-stack-item.kip-chosen {
+    > .ui-resizable-handle,
+    > .grid-stack-item-content > group-widget > .group-handle > .group-handle-icon {
+      @include pointed-control;
+    }
+  }
+
+  /* Just shown under the finger: the second tap of a double tap goes to what is under them (kip-just-chosen). */
+  .grid-stack-item.kip-just-chosen {
+    > .ui-resizable-handle,
+    > .grid-stack-item-content > group-widget.has-title > .group-handle {
+      pointer-events: none;
+    }
   }
 }
 
@@ -432,25 +509,4 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
 /* Not around the moved widget itself, which stays in the element of its group until it is dropped. */
 .grid-stack-item.grid-stack-sub-grid.kip-group-full:not(:has(.ui-draggable-dragging)) > :is(.grid-stack-item-content, .ui-resizable-handle) {
   opacity: 0.38;
-}
-
-/* -------------------------------------------------------------------------------------------------------------
-   Mouse: what a press would do, in the held colour and bolder. The press then inverts the colours.
-   ------------------------------------------------------------------------------------------------------------- */
-@media (hover: hover) {
-  .grid-stack-item > .ui-resizable-handle:hover:not(:active) {
-    --kip-handle-line-color: var(--kip-edit-held-color);
-    --kip-handle-icon-color: var(--kip-edit-held-color);
-  }
-
-  .grid-stack-item:not(.grid-stack-sub-grid) > .ui-resizable-handle:hover:not(:active)::after { mask-image: resize-icon(1.8); }
-  .grid-stack-item.grid-stack-sub-grid > .ui-resizable-handle:hover:not(:active)::before { mask-image: corner-line(4); }
-
-  /* Anywhere that moves the group: its title, its control and its empty areas. */
-  .grid-stack:not(.grid-stack-dragging) > .grid-stack-item.grid-stack-sub-grid:has(> .grid-stack-item-content:hover):not(:has(.grid-stack-item:hover)):not(:active) > .grid-stack-item-content > group-widget > .group-handle > .group-handle-icon {
-    --kip-handle-line-color: var(--kip-edit-held-color);
-    --kip-handle-icon-color: var(--kip-edit-held-color);
-
-    &::after { scale: 1.12; }
-  }
 }

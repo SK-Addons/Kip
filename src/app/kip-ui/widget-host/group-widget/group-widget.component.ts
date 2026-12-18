@@ -1,4 +1,5 @@
 import { afterNextRender, Component, ElementRef, inject, input, OnInit } from '@angular/core';
+import { MatIcon } from '@angular/material/icon';
 import { WidgetTitleComponent } from '../../../widget-kit/layout/widget-title/widget-title.component';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { GestureDirective, GesturePoint, WIDGET_EDIT_LONG_PRESS_MS } from "../../../core/directives/gesture.directive";
@@ -29,7 +30,7 @@ function keepTouchFromGroup(event: TouchEvent): void {
 
 @Component({
   selector: 'group-widget',
-  imports: [WidgetTitleComponent, GestureDirective],
+  imports: [WidgetTitleComponent, GestureDirective, MatIcon],
   templateUrl: './group-widget.component.html',
   styleUrl: './group-widget.component.scss',
   hostDirectives: [

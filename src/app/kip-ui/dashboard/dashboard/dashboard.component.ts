@@ -1,5 +1,5 @@
 import { AfterViewInit, Component, DestroyRef, inject, OnDestroy, viewChild, effect, untracked, signal } from '@angular/core';
-import { GestureDirective, GesturePoint } from '../../../core/directives/gesture.directive';
+import { GestureDirective, GesturePoint, TOUCH_DOUBLE_TAP_MS } from '../../../core/directives/gesture.directive';
 import { KipResizeObserverDirective } from '../../../core/directives/kip-resize-observer.directive';
 import { GridstackComponent, NgGridStackNode, NgGridStackWidget, NgGridStackOptions, elementCB, GridItemCompHTMLElement, nodesCB } from 'gridstack/dist/angular';
 import { GridItemHTMLElement, GridStack, GridStackNode, GridStackOptions } from 'gridstack';
@@ -27,6 +27,13 @@ import { PluginConfigClientService } from '../../../core/services/plugin-config-
 
 /** Marks the group under a moved widget when it has no room for it, see `_grid-edit.scss`. */
 const FULL_GROUP_CLASS = 'kip-group-full';
+/** Marks the widget or group that was pressed last: on a touch screen, the only one that shows its controls. */
+const CHOSEN_CLASS = 'kip-chosen';
+/**
+ * Marks it during a double tap: on a touch screen, its controls have just shown under the finger, and let the second
+ * tap reach what is under them.
+ */
+const JUST_CHOSEN_CLASS = 'kip-just-chosen';
 
 @Component({
   selector: 'dashboard',
@@ -76,8 +83,9 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   });
   /** Groups without enough room for the widget being moved. */
   private _refusingGroups: GridStackNode[] = [];
-  /** The widget that shows its resize controls around it, see `choose()`. */
-  protected readonly chosenWidget = signal<HTMLElement | null>(null);
+  /** The widget or group pressed last, see `choose()`. */
+  protected readonly chosenItem = signal<HTMLElement | null>(null);
+  private _justChosenTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     // Before gridstack ends the move: it listens on the document. For a touch, it sends a mouseup too, only for
@@ -190,26 +198,34 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     this._drag.isDragging.set(true);
   }
 
-  /** A press chooses the widget under it, and puts away the controls around another one. */
+  /** A press chooses the widget or group under it. A press beside them chooses none. */
   protected onPress(event: Event): void {
     if (!this.dashboard.isEditMode()) return;
     const item = (event.target as Element).closest<HTMLElement>('.grid-stack-item');
-    if (item !== this.chosenWidget()) this.choose(item);
+    if (item !== this.chosenItem()) this.choose(item);
   }
 
-  /** Shows the resize controls of a widget around it when it is too small to hold them. At most one widget does. */
+  /**
+   * Chooses one widget or group, or none. On a touch screen, only the chosen one shows its controls. A widget too
+   * small to hold them shows them around it, with a mouse too.
+   */
   protected choose(item: HTMLElement | null): void {
-    const previous = this.chosenWidget();
-    if (previous) hideHandlesAround(previous);
-    const chosen = item && isTooSmallForHandles(item) ? item : null;
-    this.chosenWidget.set(chosen);
-    const grid = chosen && this._gridstack().grid;
-    if (grid) showHandlesAround(chosen, grid.el);
+    const previous = this.chosenItem();
+    if (previous) {
+      previous.classList.remove(CHOSEN_CLASS, JUST_CHOSEN_CLASS);
+      hideHandlesAround(previous);
+    }
+    clearTimeout(this._justChosenTimer);
+    this.chosenItem.set(item);
+    if (!item) return;
+    item.classList.add(CHOSEN_CLASS, JUST_CHOSEN_CLASS);
+    this._justChosenTimer = setTimeout(() => item.classList.remove(JUST_CHOSEN_CLASS), TOUCH_DOUBLE_TAP_MS);
+    const grid = this._gridstack().grid;
+    if (grid && isTooSmallForHandles(item)) showHandlesAround(item, grid.el);
   }
 
   protected onDragStart({ el }: elementCB): void {
     this.onInteractionStart();
-    this.choose(null);
     if (el.gridstackNode?.subGrid) return; // a moved group pushes the others, as widgets do between them
     this._refusingGroups = this.getGroups().filter(group =>
       group.el && !el.contains(group.el) && !group.locked && !this.getGroup(group.el)?.canTake(el.gridstackNode));
@@ -263,17 +279,25 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     this.getGroup(el)?.followResize();
   }
 
+  protected onDragStop({ el }: elementCB): void {
+    this.onInteractionStop();
+    void this.chooseAgain(el);
+  }
+
   protected onResizeStop({ el }: elementCB): void {
     this.getGroup(el)?.stopResize();
     this.onInteractionStop();
     void this.chooseAgain(el);
   }
 
-  /** After a resize, a widget that shows its controls around it can have room for them. Waits for its final size. */
+  /**
+   * A moved or resized item stays chosen. Once it has its final place and size, a small one shows its controls around
+   * it again, or inside it when it now has room.
+   */
   private async chooseAgain(item: HTMLElement): Promise<void> {
-    if (item !== this.chosenWidget()) return;
+    if (item !== this.chosenItem()) return;
     await Promise.allSettled(item.getAnimations().map(animation => animation.finished));
-    if (item === this.chosenWidget()) this.choose(item);
+    if (item === this.chosenItem()) this.choose(item);
   }
 
   private getGroup(item: GridItemHTMLElement): GroupWidgetComponent | undefined {
@@ -293,7 +317,10 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
 
   /** Gridstack sends no dragstop when a widget is dropped in another grid (in or out of a group). */
   protected onPointerRelease(): void {
-    if (this._drag.isDragging()) this.onInteractionStop();
+    if (!this._drag.isDragging()) return;
+    this.onInteractionStop();
+    const chosen = this.chosenItem();
+    if (chosen) void this.chooseAgain(chosen);
   }
 
   /** Also called for the widgets of a group: gridstack sends all events to the dashboard's grid. */
@@ -668,5 +695,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this._drag.isDragging.set(false); // gridstack sends no dragstop when the page is left during a move
+    clearTimeout(this._justChosenTimer);
   }
 }
