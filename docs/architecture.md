@@ -19,7 +19,7 @@ A widget author works in `widgets/` and takes from `widget-kit/` and `core/`. A 
 Where a new component goes:
 
 1. KIP uses it around the widgets or in its own screens: `kip-ui/`.
-2. A widget puts it in its template, and others could too: `widget-kit/`, in the folder of its subject (`layout`, `gauges`, `charts`, `controls`, `devices`, `racing`).
+2. A widget puts it in its template, and others could too: `widget-kit/`, in the folder of its subject (`layout`, `gauges`, `charts`, `controls`, `devices`, `racing`, `embedded-page`).
 3. It only makes sense in one widget: a subfolder of that widget, such as `widgets/windsteer/svg-windsteer/`.
 
 A piece of the kit is easiest to reuse when it takes its values and colours as inputs and knows neither Signal K paths nor the widget's config. `bar-gauge` is the model.
@@ -53,8 +53,8 @@ Gestures, keys and buttons often ask for the same action. Each part answers one 
 
 | Part | Question | Where |
 | --- | --- | --- |
-| Input | What did the user do? | `GestureDirective`, the browser's key and click events |
-| Binding | What does it mean here? | templates for gestures and buttons, the table in `ShortcutsService` for keys |
+| Input | What did the user do? | `GestureDirective`, `EmbeddedPageDirective` over a page in an iframe, the browser's key, click and close request events |
+| Binding | What does it mean here? | templates for gestures and buttons, the table in `ShortcutsService` for keys and close requests, `EmbeddedPageDirective` for swipes over a page in an iframe |
 | Action | Is it allowed now, and what changes? | the service that owns the state: `SidebarsService`, `DashboardService`, `AppService`, `ScreenService` |
 | Display | What is shown? | components, from the signals of the services |
 
@@ -69,8 +69,21 @@ Gestures, keys and buttons often ask for the same action. Each part answers one 
 - A long press or a double tap takes the click of its touch, which would land on what it opens. A host therefore turns them on only while they do something: on a locked dashboard, every tap belongs to the controls of the widget.
 - Whatever drags (gridstack, the dashboard tiles in Settings) sets `DragStateService.isDragging`. The directive recognizes nothing meanwhile, so the components need no checks of their own.
 - A long press opens its menu while the pointer is still down. The drag that the same press had started must be ended, or the item follows the pointer behind the menu: `cancelPendingWidgetMove()` for widgets, `DashboardsEditorComponent` for the tiles.
-- `blockBrowserSwipes()` keeps the browser's own swipes (history, reload) from acting on KIP. `AppComponent` calls it.
-- `SidebarsService` holds the state of the two side bars. Swipes, keys, the notification badge and the widgets with an iframe all go through it.
+- `blockBrowserSwipes()` keeps the browser's own swipes (history, reload) from acting on KIP. `AppComponent` calls it for KIP's window, `EmbeddedPageDirective` for each page in an iframe. Safari, also as an installed app, decides on back and forward when the finger touches the screen, not when it moves: there, a touch that starts very near a side of the screen is refused, and makes no click.
+- The close requests of the browser (the back gesture and button of Android, Escape on a computer) close what is in front, as in an Android app: the dialog or menu, with a tap on its backdrop, else the side bar. `ShortcutsService` binds them with the keys: it keeps a `CloseWatcher` only while something is open, so that with nothing open, back still goes to the dashboard shown before. Safari has no `CloseWatcher` and keeps its behaviour.
+- `SidebarsService` holds the state of the two side bars. Swipes, keys, the notification badge and the pages in iframes all go through it.
+
+### Pages in iframes
+
+The events of a page in an iframe never reach KIP's window. `EmbeddedPageDirective` (`kipEmbeddedPage`, in `widget-kit/embedded-page/`) goes on the iframe of every widget that shows a page: Embed, Freeboard-SK, which is also the Chartplotter panel, and the two Anchor Alarms.
+
+- KIP keeps its swipes and its shortcuts, whether the page has the focus or not. All other input is for the page: taps, drags, zoom, scroll and text. The user never has to know where the focus is.
+- At each load, the directive listens to the window of the iframe, before the page does. Nothing is added to the page.
+- Keys go to the table in `ShortcutsService`, the same as everywhere. The page does not receive the ones that KIP takes.
+- A swipe starts in a band along the edges of the page, as the system gestures of phones do, and goes in any direction. A movement that starts anywhere else is the page's: in the middle, a quick drag of a map and a swipe are the same movement, and no speed or distance tells them apart. The width of the band is a constant at the top of the directive; the distance and duration of a swipe are those of the whole of KIP, per type of pointer (`swipeLimitsFor()` in `GestureDirective`).
+- The browser takes a finger to scroll even when there is nothing to scroll, and cancels the pointer. The directive prevents that for a movement from an edge.
+- `swipes` turns the swipes off, not the shortcuts. The Chartplotter panel uses it for its option in Settings.
+- The browser keeps KIP out of a page from another origin: no swipes and no shortcuts over it. The directive is the one place that detects it (`isOutOfReach`), at each load, because a link can lead to another origin.
 
 ## AI assistant setup (Claude Code)
 

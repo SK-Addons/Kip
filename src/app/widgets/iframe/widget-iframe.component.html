@@ -1,13 +1,12 @@
 @if (widgetUrl()) {
   <iframe
-    #plainIframe
+    kipEmbeddedPage
     [src]="widgetUrl()"
     width="100%"
     height="100%"
     frameborder="0"
     class="widgetIframe"
     [inert]="!runtime.options()?.allowInput"
-    (load)="injectSwipeScript()"
   ></iframe>
 } @else {
   <div style="padding: 15px;">

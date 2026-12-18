@@ -23,10 +23,34 @@ const MODE_LANES = {
   press: ['press']
 } as const satisfies Record<string, readonly Lane[]>;
 
+/** How far a swipe goes at least, in pixels, and how long it lasts at most, in ms. */
+export interface SwipeLimits {
+  distance: number;
+  duration: number;
+}
+
+/** A finger is never still: more room than with the other pointers. */
+const SWIPE_LIMITS = {
+  mouse: { distance: 15, duration: 400 },
+  pen: { distance: 20, duration: 500 },
+  touch: { distance: 30, duration: 600 }
+} as const satisfies Record<string, SwipeLimits>;
+
+/**
+ * The limits of a swipe for a type of pointer: the same over the whole of KIP, dashboards and pages in iframes.
+ *
+ * @param pointerType The `pointerType` of a pointer event: `touch`, `pen`, or anything else for a mouse.
+ * @returns How far and how fast the pointer goes for a swipe.
+ * @example
+ * const { distance, duration } = swipeLimitsFor(event.pointerType);
+ */
+export function swipeLimitsFor(pointerType: string): SwipeLimits {
+  return pointerType === 'touch' || pointerType === 'pen' ? SWIPE_LIMITS[pointerType] : SWIPE_LIMITS.mouse;
+}
+
 /** Durations in ms, distances in pixels. */
 interface Limits {
-  swipeDistance: number;
-  swipeDuration: number;
+  swipe: SwipeLimits;
   pressDuration: number;
   /** How far the pointer can move during a long press. */
   pressSlop: number;
@@ -35,14 +59,14 @@ interface Limits {
 }
 
 const MOUSE_LIMITS: Limits = {
-  swipeDistance: 15, swipeDuration: 400, pressDuration: 500, pressSlop: 2, doubleTapInterval: 250, tapSlop: 8
+  swipe: SWIPE_LIMITS.mouse, pressDuration: 500, pressSlop: 2, doubleTapInterval: 250, tapSlop: 8
 };
 const PEN_LIMITS: Limits = {
-  swipeDistance: 20, swipeDuration: 500, pressDuration: 500, pressSlop: 2, doubleTapInterval: 250, tapSlop: 10
+  swipe: SWIPE_LIMITS.pen, pressDuration: 500, pressSlop: 2, doubleTapInterval: 250, tapSlop: 10
 };
 /** A finger is never still: more room than with the other pointers. */
 const TOUCH_LIMITS: Omit<Limits, 'pressDuration'> = {
-  swipeDistance: 30, swipeDuration: 600, pressSlop: 16, doubleTapInterval: 300, tapSlop: 20
+  swipe: SWIPE_LIMITS.touch, pressSlop: 16, doubleTapInterval: 300, tapSlop: 20
 };
 
 /** Movement (px) that tells a horizontal gesture from a vertical one. */
@@ -265,8 +289,8 @@ export class GestureDirective {
     const { start, last, limits, owners } = gesture;
     const axis = gesture.axis ?? this.axisOf(gesture);
     const moved = axis === 'horizontal' ? last.x - start.x : last.y - start.y;
-    const isSwipe = owners[axis] === this && Math.abs(moved) >= limits.swipeDistance
-      && performance.now() - gesture.startedAt <= limits.swipeDuration;
+    const isSwipe = owners[axis] === this && Math.abs(moved) >= limits.swipe.distance
+      && performance.now() - gesture.startedAt <= limits.swipe.duration;
     if (!isSwipe) return false;
 
     if (axis === 'horizontal') {

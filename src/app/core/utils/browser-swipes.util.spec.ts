@@ -54,6 +54,43 @@ describe('blockBrowserSwipes', () => {
     expect(isSwipeBlocked([5, 300], [60, 300])).toBe(true);
   });
 
+  describe('in Safari, which goes back or forward from the touch on', () => {
+    const isTouchRefused = (x: number) => {
+      const isRefused = send('touchstart', [[x, 300]]);
+      send('touchend', []);
+      return isRefused;
+    };
+
+    beforeEach(() => {
+      unblock();
+      Object.defineProperty(window, 'GestureEvent', { configurable: true, value: class {} });
+      unblock = blockBrowserSwipes();
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(window, 'GestureEvent');
+    });
+
+    it('refuses a touch very near a side of the screen', () => {
+      expect(isTouchRefused(5)).toBe(true);
+      expect(isTouchRefused(window.innerWidth - 5)).toBe(true);
+      expect(isTouchRefused(25)).toBe(false);
+    });
+
+    it('measures from the side of the screen, not of a page in an iframe', () => {
+      unblock();
+      const frame = document.createElement('iframe');
+      frame.getBoundingClientRect = () => DOMRect.fromRect({ x: 300, y: 100, width: 200, height: 200 });
+      unblock = blockBrowserSwipes(window, frame);
+      expect(isTouchRefused(5)).toBe(false);
+      expect(isTouchRefused(window.innerWidth - 305)).toBe(true);
+    });
+  });
+
+  it('refuses no touch in the other browsers', () => {
+    expect(send('touchstart', [[5, 300]])).toBe(false);
+  });
+
   it('stops when asked to', () => {
     unblock();
     expect(isSwipeBlocked([5, 300], [60, 300])).toBe(false);

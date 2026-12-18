@@ -158,6 +158,25 @@ Object.defineProperty(HTMLMediaElement.prototype, 'pause', {
   configurable: true,
   value: () => undefined,
 });
+// Vitest makes addEventListener() accept the AbortSignal of Node in the main window only: do the same in iframes.
+const contentWindow = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow')?.get;
+const patchedPages = new WeakSet<Window>();
+Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+  configurable: true,
+  get(this: HTMLIFrameElement): Window | null {
+    const page: Window | null = contentWindow?.call(this) ?? null;
+    if (!page || patchedPages.has(page)) return page;
+    patchedPages.add(page);
+    const add = page.addEventListener.bind(page);
+    page.addEventListener = (type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+      const { signal, ...others } = typeof options === 'object' ? options : { capture: options };
+      if (signal?.aborted) return;
+      add(type, listener, others);
+      signal?.addEventListener('abort', () => page.removeEventListener(type, listener, others));
+    };
+    return page;
+  },
+});
 import './test-shims/steelseries-shim';
 // Global test configuration (providers, stubs) inlined to avoid module resolution issues.
 import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';

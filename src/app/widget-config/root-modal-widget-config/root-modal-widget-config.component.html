@@ -53,10 +53,10 @@
                   name="allowInput"
                   formControlName="allowInput"
                 >
-                  Allow pointer events on embedded content. WARNING: this may
-                  prevent swipe gestures over the Embed widget or keyboard events,
-                  while the focus is in the embed, from triggering normal KIP
-                  interactions.
+                  Allow touch, mouse and keyboard input on the embedded page.
+                  KIP's swipes from the edges and its keyboard shortcuts keep
+                  working over pages from the same address as KIP, such as
+                  Signal K webapps, but not over pages from other addresses.
                 </mat-checkbox>
               }
               @if (($safeNavigationMigration(widgetConfig?.displayName) !== undefined)) {

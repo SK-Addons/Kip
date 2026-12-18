@@ -1,18 +1,17 @@
-import { Component, effect, ElementRef, inject, OnDestroy, signal, viewChild, input } from '@angular/core';
+import { Component, effect, inject, signal, input } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { DashboardService } from '../../core/services/dashboard.service';
-import { SidebarsService } from '../../core/services/sidebars.service';
-import { generateSwipeScript } from '../../core/utils/iframe-inputs-inject.utils';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { ITheme } from '../../core/services/app-service';
+import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
 
 @Component({
   selector: 'widget-iframe',
   templateUrl: './widget-iframe.component.html',
-  styleUrls: ['./widget-iframe.component.scss']
+  styleUrls: ['./widget-iframe.component.scss'],
+  imports: [EmbeddedPageDirective]
 })
-export class WidgetIframeComponent implements OnDestroy {
+export class WidgetIframeComponent {
   // Functional Host2 inputs
   public id = input.required<string>();
   public type = input.required<string>();
@@ -20,8 +19,6 @@ export class WidgetIframeComponent implements OnDestroy {
 
   // Runtime directive (config merge done by container)
   protected readonly runtime = inject(WidgetRuntimeDirective);
-  protected readonly _dashboard = inject(DashboardService);
-  private readonly _sidebars = inject(SidebarsService);
   private readonly _sanitizer = inject(DomSanitizer);
 
   // Static default config (legacy parity)
@@ -30,8 +27,6 @@ export class WidgetIframeComponent implements OnDestroy {
     allowInput: false
   };
 
-  // Optional: the iframe only exists while a URL is set ("Empty or bad URL" otherwise).
-  protected iframe = viewChild<ElementRef<HTMLIFrameElement>>('plainIframe');
   protected widgetUrl = signal<SafeResourceUrl | null>(null);
 
   constructor() {
@@ -40,80 +35,6 @@ export class WidgetIframeComponent implements OnDestroy {
       const url = this.runtime.options()?.widgetUrl;
       this.widgetUrl.set(this.resolveUrl(url));
     });
-
-    // Register message listener once
-    window.addEventListener('message', this.handleIframeGesture);
-  }
-
-  ngOnDestroy(): void {
-    window.removeEventListener('message', this.handleIframeGesture);
-    const iframe = this.iframe();
-    // Remove injected script from iframe (if same-origin) to avoid lingering closures
-    try {
-      const iframeDoc = iframe?.nativeElement.contentDocument;
-      if (iframeDoc) {
-        const id = `kip-gesture-inject-${this.id()}`;
-        const existing = iframeDoc.getElementById(id);
-        if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
-      }
-    } catch { /* ignore cross-origin or access errors */ }
-  }
-
-  private handleIframeGesture = (event: MessageEvent) => {
-    if (!event.data) return;
-
-    const instanceId = event.data?.eventData?.instanceId || event.data?.keyEventData?.instanceId;
-    if (!instanceId || instanceId !== this.id()) return;
-
-    // Handle gestures
-    if (event.data.gesture) {
-      switch (event.data.gesture) {
-        case 'swipeup':
-          this._dashboard.navigateToPreviousDashboard();
-          break;
-        case 'swipedown':
-          this._dashboard.navigateToNextDashboard();
-          break;
-        case 'swipeleft':
-          this._sidebars.toggleActions();
-          break;
-        case 'swiperight':
-          this._sidebars.toggleNotifications();
-          break;
-        default:
-          break;
-      }
-    }
-    // Handle keydown events
-    if (event.data.type === 'keydown' && event.data.keyEventData) {
-      const { key, ctrlKey, shiftKey } = event.data.keyEventData;
-      const keyboardEvent = new KeyboardEvent('keydown', { key, ctrlKey, shiftKey, bubbles: true, cancelable: true });
-      document.dispatchEvent(keyboardEvent);
-    }
-  };
-
-  /** Injects the gesture script on each page load of the iframe (bound to its (load) event). */
-  protected injectSwipeScript() {
-    const iframe = this.iframe();
-    if (!iframe) return;
-    const iframeWindow = iframe.nativeElement.contentWindow;
-    const iframeDocument = iframe.nativeElement.contentDocument;
-    if (!iframeDocument || !iframeWindow) {
-      console.error('[WidgetIframe] Iframe contentDocument or contentWindow is undefined. Possible cross-origin issue or iframe not fully loaded.');
-      return;
-    }
-    try {
-      const id = `kip-gesture-inject-${this.id()}`;
-      // Avoid double-injecting the same script
-      if (iframeDocument.getElementById(id)) return;
-      const scriptText = generateSwipeScript({ instanceId: this.id() });
-      const script = iframeDocument.createElement('script');
-      script.id = id;
-      script.textContent = scriptText;
-      iframeDocument.body.appendChild(script);
-    } catch (e) {
-      console.warn('[WidgetIframe] Failed to inject swipe script into iframe:', e);
-    }
   }
 
   private isValidProtocol(url: string): boolean {

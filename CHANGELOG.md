@@ -7,6 +7,11 @@
 * Dashboard editing on touch screens: hold a widget, or one of its resize controls, for a moment before you drag it. Quick touches no longer move widgets by accident.
 * Dashboard editing has a new look, the same for widgets and containers: tinted widgets, a clear outline on what you hold and on where it will go, and resize controls in two corners only. Small widgets show them around when you tap or click them.
 * Pasted widgets keep their size and go to the nearest free place. KIP tells you when there is no room.
+* Over embedded pages (Embed, Freeboard-SK, the Chartplotter panel and the Anchor Alarm widgets), swipe from an edge of the page to change dashboard or open a menu. Drags that start in the middle, even quick ones, now always move the page or the chart. KIP's keyboard shortcuts work while you use the page. This works for pages from the same address as KIP, such as Signal K webapps.
+* "Disable swipe gestures over chart panel" now turns off the swipes only: keyboard shortcuts keep working over the chart.
+* Swipes need the same distance and speed everywhere in KIP, with their own values for touch, pen and mouse.
+* Safari on iPhone and iPad, also with KIP installed as an app: a swipe from the very side of the screen no longer goes back or forward in the browser history.
+* Android: the back gesture or button closes the open dialog, menu or side bar first. With nothing open, it goes back to the previous dashboard as before.
 # v4.8.5
 ## Improvements
 * New Widgets help documentation section and AIS Radar Widget help documentation.
