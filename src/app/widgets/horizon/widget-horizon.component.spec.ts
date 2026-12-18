@@ -216,7 +216,7 @@ describe('WidgetHorizonComponent', () => {
     expect(readout(el, 'pitch')).toBe('12°Down');
   });
 
-  it('shows the values without sign, the side after them as on the Level gauge', () => {
+  it('shows the values without sign, the side after them as on the Heel gauge', () => {
     const el = render(configWith());
     send('gaugeRollPath', -0.4);
     // Rounds to 0: level, whatever the sign.

@@ -32,8 +32,8 @@
 
       @for (s of scales; track $index; let i = $index) {
         <g class="scale" [attr.visibility]="scaleVisible()[i] ? null : 'hidden'">
-          <g [attr.transform]="centreTransform">
-            <path class="track" [attr.d]="s.track" />
+          <g [attr.transform]="s.centre">
+            <path class="track" [attr.d]="s.band" />
             @if (s.portStrip) {
               <path class="port" [attr.d]="s.portStrip" />
               <path class="starboard" [attr.d]="s.starboardStrip" />
@@ -48,7 +48,7 @@
             <text class="numeral" [attr.x]="l.x" [attr.y]="l.y">{{ l.text }}</text>
           }
           <!-- Transform set by the tween -->
-          <path #needle class="needle" [attr.d]="needlePath" [attr.visibility]="needleVisible()[i] ? null : 'hidden'" />
+          <path #needle class="needle" [attr.d]="s.needle" [attr.visibility]="needleVisible()[i] ? null : 'hidden'" />
         </g>
       }
     </svg>

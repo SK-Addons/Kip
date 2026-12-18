@@ -10,10 +10,10 @@ export const R_BEZEL = 146;
 export const R_FACE = 136;
 export const R_TICK = 126;
 
-/** Point at radius r and angle (degrees) around the dial centre. */
-export function polar(r: number, angle: number): [number, number] {
+/** Point at radius r and angle (degrees) around the dial centre, or around (cx, cy). */
+export function polar(r: number, angle: number, cx = DIAL_CX, cy = DIAL_CY): [number, number] {
   const rad = angle * Math.PI / 180;
-  return [DIAL_CX + r * Math.sin(rad), DIAL_CY - r * Math.cos(rad)];
+  return [cx + r * Math.sin(rad), cy - r * Math.cos(rad)];
 }
 
 const ringArcPath = arc();
@@ -29,11 +29,11 @@ export function ringArc(innerRadius: number, outerRadius: number, a0: number, a1
   return ringArcPath({ innerRadius, outerRadius, startAngle: start, endAngle: end }) ?? '';
 }
 
-/** One path of radial tick marks running inward from r. */
-export function ticks(r: number, length: number, angles: number[]): string {
+/** One path of radial tick marks running inward from r, around the dial centre or around (cx, cy). */
+export function ticks(r: number, length: number, angles: number[], cx = DIAL_CX, cy = DIAL_CY): string {
   return angles.map(a => {
-    const [x0, y0] = polar(r, a);
-    const [x1, y1] = polar(r - length, a);
+    const [x0, y0] = polar(r, a, cx, cy);
+    const [x1, y1] = polar(r - length, a, cx, cy);
     return `M${x0.toFixed(2)} ${y0.toFixed(2)}L${x1.toFixed(2)} ${y1.toFixed(2)}`;
   }).join('');
 }

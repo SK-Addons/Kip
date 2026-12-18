@@ -1,0 +1,35 @@
+// Look of the arc scales built by arc-scale.ts: the band in the flat track colour, tick marks and
+// numerals in the dim contrast colour, and the needle in the widget colour (currentColor).
+
+.track {
+  fill: var(--mat-sys-background);
+}
+
+.tick-major,
+.tick-minor {
+  fill: none;
+  stroke: var(--kip-contrast-dim-color);
+}
+
+.tick-major {
+  stroke-width: 2;
+}
+
+.tick-minor {
+  stroke-width: 1;
+}
+
+.numeral {
+  fill: var(--kip-contrast-dim-color);
+  font-size: 12px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.needle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
