@@ -1,7 +1,7 @@
 <widget-layout [titleText]="displayName()" [color]="colorRole()">
-  <!-- The dial and the readings, under the boat or in a column at its left or right: as large as fits, centred under the title. -->
+  <!-- Two zones that fill the space under the title: the dial, and the readings under it or at its left or right. -->
   <div class="pitch-roll" [class.left]="readoutPosition() === 'left'" [class.right]="readoutPosition() === 'right'">
-    <!-- Drawn on the 300 x 300 dial canvas; the viewBox is cut to the edges of the axes shown. -->
+    <!-- Drawn on the 300 x 300 dial canvas; the viewBox is cut to the edges of the axes shown. As large as fits in its zone, centred. -->
     <svg class="dial" [attr.viewBox]="view().box" aria-hidden="true">
       <path class="level" [attr.d]="levelLine" />
 
@@ -54,8 +54,8 @@
     </svg>
 
     <!--
-      One size for both values. Each value and its label are centred on the digits: the degree sign
-      and the side word hang after them, outside the centring.
+      One size for both values. Each value and its label are centred in the cell on the digits: the
+      degree sign and the side word hang after them, outside the centring.
     -->
     <div class="readouts">
       @for (r of readouts(); track r.axis) {

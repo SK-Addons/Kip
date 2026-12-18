@@ -1,24 +1,45 @@
+@use 'sass:math';
 @use '../../widget-kit/gauges/arc-scale';
 
-// The dial and the readings, under the boat or in a column at its left or right: one block, as
-// large as fits under the title and centred there, so it reaches the tile padding on the sides
-// that limit it. Both layouts use the same tokens below, all in shares of the dial's width
-// (--dial-w). Colours: the widget colour is inherited from widget-layout (currentColor); its dim
-// and dimmer shades come from the host.
+// The value size the readings would have under the dial, worked out on the space under the title
+// and kept as a length, so the readings beside the dial can take the same size.
+@property --pitch-roll-value-under {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
 
-// Reading sizes: the Heel gauge's value and side label (50 and 16 in its drawing).
-$value-size: 0.14;
-$label-size: 0.045;
+// Two zones fill the space under the title: the dial, and the readings under it or at its left or
+// right. Each reading is centred in its cell of the readings zone. Colours: the widget colour is
+// inherited from widget-layout (currentColor); its dim and dimmer shades come from the host.
+
+// Shares of the space for the dial zone and the readings zone: of the height with the readings
+// under the dial, of the width with the readings beside it.
+$dial-share-under: 8;
+$readouts-share-under: 2;
+$dial-share-beside: 3;
+$readouts-share-beside: 1;
+// Value size: as large as the widest reading fits the cell's width, and the label and value its
+// height. The reading is centred on its digits, so it needs twice its wider half: "40" (1.16 value
+// sizes in Roboto) and "°Stbd" (0.88) after it make 2 × (0.58 + 0.88). The cell is always half the
+// zone, as with both axes, so one axis alone keeps the same size.
+$reading-width: 2.92;
+$value-by-width: 1;
+$value-by-height: 1;
+// Beside the dial, the digits stay centred on one point of the cell whatever their number, and the
+// degree sign and side word hang after them. The point is left of the cell's centre by half the
+// widest symbol ("°Down", 1.05 value sizes in Roboto), so three digits ("100", 1.72) and that
+// symbol fit the cell's width, centred.
+$symbol-width: 1.05;
+$digits-width-beside: 1.72;
+// Label size and line height, in value sizes: the Heel gauge's side label (16 to its 50 value).
+$label-size: 0.32;
+// Least space under the drawing, inside the dial zone, with the readings under it.
+$dial-space-under: 5px;
+$dial-fraction-under: math.div($dial-share-under, $dial-share-under + $readouts-share-under);
+$readouts-fraction-under: math.div($readouts-share-under, $dial-share-under + $readouts-share-under);
 $label-line: 1.2;
-$readout-height: $label-size * $label-line + $value-size;
-// The two readings share the dial's length (its width under it, its height beside it), less this
-// share at each end: each reading is centred in its half of the rest.
-$readout-inset: 0.05;
-// Width of a reading: half the dial width less the insets. Room for 40° and its side word centred
-// on the digits.
-$readout-width: (1 - 2 * $readout-inset) * 0.5;
-// Between the dial and the readings beside it.
-$readout-gap: 0.03;
+$reading-height: 1 + $label-size * $label-line;
 
 :host {
   display: block;
@@ -26,27 +47,33 @@ $readout-gap: 0.03;
   height: 100%;
 }
 
-// Readings under the boat: the block is the dial's width; its height adds the readings, less the
-// part they take of the drawing (--pitch-roll-readout-lift, from the component).
+// Readings under the dial: two cells side by side, each half the zone's width.
 .pitch-roll {
-  --dial-w: min(100cqw, calc(100cqh / (var(--pitch-roll-dial-ratio) + #{$readout-height} - var(--pitch-roll-readout-lift) / 100)));
-  align-self: center;
-  justify-self: center;
-  width: var(--dial-w);
-  display: flex;
-  flex-direction: column;
+  --value-size: min(
+    calc(#{$value-by-width} * 50cqw / #{$reading-width}),
+    calc(#{$value-by-height} * 100cqh / #{$reading-height})
+  );
+  display: grid;
+  grid-template: minmax(0, #{$dial-share-under}fr) minmax(0, #{$readouts-share-under}fr) / minmax(0, 1fr);
 }
 
+// As large as fits in its zone, centred (the SVG's default preserveAspectRatio). With the readings
+// under it, a little space at the bottom of the zone.
 .dial {
   display: block;
-  width: var(--dial-w);
-  aspect-ratio: calc(1 / var(--pitch-roll-dial-ratio));
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding-bottom: $dial-space-under;
 }
 
-// Under the keel, raised into the drawing: the readings share the dial's width.
+// The readings zone is the size container of the value sizes. Under the dial, it is as wide as the
+// drawing: the dial zone's width, or less when its height limits the drawing
+// (--pitch-roll-dial-ratio, height over width, from the component).
 .readouts {
-  margin-top: calc(var(--pitch-roll-readout-lift) / -100 * var(--dial-w));
-  padding-inline: calc(#{$readout-inset} * var(--dial-w));
+  container-type: size;
+  justify-self: center;
+  width: min(100%, calc((100cqh * #{$dial-fraction-under} - #{$dial-space-under}) / var(--pitch-roll-dial-ratio)));
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -55,30 +82,38 @@ $readout-gap: 0.03;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  min-width: 0;
 
-  // One reading alone, the other axis hidden: centred on the whole length.
+  // One reading alone, the other axis hidden: a cell as wide as the zone.
   &:only-child {
     grid-column: 1 / -1;
   }
 }
 
-// Readings in a column left or right of the dial, roll above pitch: they share the dial's height.
-// The column, a reading wide, stays against its side of the tile; the dial takes the rest, as
-// large as fits, centred in it. The dial keeps the tile padding again above and below it.
+// Readings beside the dial, heel above pitch: two cells one above the other, each half the zone's
+// height. The zone is as tall as the drawing, centred on it. The readings come first in the markup
+// at the left. They take the size they would have under the dial (the same formula as above, on the
+// space under the title), unless three digits and their symbol don't fit the cell's width, or the
+// reading its height.
 .pitch-roll.left,
 .pitch-roll.right {
-  --dial-w: min(
-    calc(100cqw / (1 + #{$readout-width + $readout-gap})),
-    calc((100cqh - 2 * var(--kip-widget-card-padding)) / var(--pitch-roll-dial-ratio))
+  --pitch-roll-value-under: min(
+    calc(#{$value-by-width} * min(100cqw, (100cqh * #{$dial-fraction-under} - #{$dial-space-under}) / var(--pitch-roll-dial-ratio)) / 2 / #{$reading-width}),
+    calc(#{$value-by-height} * 100cqh * #{$readouts-fraction-under} / #{$reading-height})
   );
-  justify-self: stretch;
-  width: auto;
-  display: grid;
-  column-gap: calc(#{$readout-gap} * var(--dial-w));
+  --value-size: min(
+    var(--pitch-roll-value-under),
+    calc(100cqw / #{$digits-width-beside + $symbol-width}),
+    calc(#{$value-by-height} * 50cqh / #{$reading-height})
+  );
+  grid-template-rows: minmax(0, 1fr);
 
   .readouts {
-    margin: 0;
-    padding: calc(#{$readout-inset} * var(--pitch-roll-dial-ratio) * var(--dial-w)) 0;
+    justify-self: stretch;
+    align-self: center;
+    width: auto;
+    height: min(100%, calc(100cqw * #{$dial-share-beside} / #{$dial-share-beside + $readouts-share-beside} * var(--pitch-roll-dial-ratio)));
     grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
   }
 
@@ -91,21 +126,29 @@ $readout-gap: 0.03;
   }
 
   .readout {
-    align-self: center;
+    align-items: flex-start;
+  }
 
-    &:only-child {
-      grid-row: 1 / -1;
-    }
+  .readout:only-child {
+    grid-column: auto;
+    grid-row: 1 / -1;
+  }
+
+  // The label and the digits centred on the cell's fixed point.
+  .label,
+  .value {
+    position: relative;
+    left: calc(50% - #{$symbol-width * 0.5} * var(--value-size));
+    transform: translateX(-50%);
   }
 
   .dial {
-    justify-self: center;
+    padding-bottom: 0;
   }
 }
 
-// The dial comes first in the markup: in a column at the left, the readings move before it.
 .pitch-roll.left {
-  grid-template-columns: calc(#{$readout-width} * var(--dial-w)) minmax(0, 1fr);
+  grid-template-columns: minmax(0, #{$readouts-share-beside}fr) minmax(0, #{$dial-share-beside}fr);
 
   .readouts {
     order: -1;
@@ -113,11 +156,11 @@ $readout-gap: 0.03;
 }
 
 .pitch-roll.right {
-  grid-template-columns: minmax(0, 1fr) calc(#{$readout-width} * var(--dial-w));
+  grid-template-columns: minmax(0, #{$dial-share-beside}fr) minmax(0, #{$readouts-share-beside}fr);
 }
 
 .value {
-  font-size: calc(#{$value-size} * var(--dial-w));
+  font-size: var(--value-size);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -126,7 +169,8 @@ $readout-gap: 0.03;
 }
 
 // The degree sign and the side word after the digits, out of the flow so the digits alone are
-// centred. Same font size and line height as the value, so they keep their place on its line.
+// centred in the cell, under the label. Same font size and line height as the value, so they keep
+// their place on its line.
 .symbol {
   position: absolute;
   top: 0;
@@ -144,7 +188,7 @@ $readout-gap: 0.03;
 .label {
   flex: none;
   color: var(--pitch-roll-dim);
-  font-size: calc(#{$label-size} * var(--dial-w));
+  font-size: calc(#{$label-size} * var(--value-size));
   font-weight: 700;
   line-height: $label-line;
 }
