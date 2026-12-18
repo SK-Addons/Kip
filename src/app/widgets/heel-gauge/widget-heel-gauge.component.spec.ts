@@ -21,7 +21,7 @@ describe('WidgetHeelGaugeComponent', () => {
               paths: {
                 angle: {
                   path: 'self.navigation.attitude.roll',
-                  // gaugeTweenMs(25) is 0: pointers move at once, so each update can be checked.
+                  // gaugeTweenMs(25) is 0: needles move at once, so each update can be checked.
                   sampleTime: 25,
                 },
               },
@@ -72,8 +72,8 @@ describe('WidgetHeelGaugeComponent', () => {
 
     const numerals = Array.from(el.querySelectorAll('.numeral')).map(t => t.textContent?.trim());
     expect(numerals).toEqual([
-      '5°', '4°', '3°', '2°', '1°', '0°', '1°', '2°', '3°', '4°', '5°',
-      '40°', '30°', '20°', '10°', '0°', '10°', '20°', '30°', '40°',
+      '5', '4', '3', '2', '1', '0', '1', '2', '3', '4', '5',
+      '40', '30', '20', '10', '0', '10', '20', '30', '40',
     ]);
     // 11 major and 10 minor marks on the fine scale, 9 and 8 on the coarse one.
     const marks = (sel: string) => Array.from(el.querySelectorAll(sel)).map(p => (p.getAttribute('d')?.match(/M/g) ?? []).length);
@@ -82,20 +82,23 @@ describe('WidgetHeelGaugeComponent', () => {
     expect(el.querySelectorAll('.track')[0].getAttribute('d')).toBeTruthy();
   });
 
-  it('should hide the pointers until a reading arrives, then centre them at level', () => {
+  it('should hide the needles until a reading arrives, then point them straight down at level', () => {
     fixture.detectChanges();
     TestBed.tick();
     const el: HTMLElement = fixture.nativeElement;
-    const pointers = el.querySelectorAll('.pointer');
-    expect(Array.from(pointers).map(p => p.getAttribute('visibility'))).toEqual(['hidden', 'hidden']);
+    const needles = el.querySelectorAll('.needle');
+    expect(Array.from(needles).map(p => p.getAttribute('visibility'))).toEqual(['hidden', 'hidden']);
 
     send(0);
     fixture.detectChanges();
     TestBed.tick();
-    expect(Array.from(pointers).map(p => p.getAttribute('visibility'))).toEqual([null, null]);
-    // Fine track: scale line at the bottom of the arc (y 34.09), track 20 thick.
-    expect(pointers[0].getAttribute('transform')).toMatch(/^translate\(200\.00 24\.09\) rotate\(0\.000\)$/);
-    expect(pointers[1].getAttribute('transform')).toMatch(/^translate\(200\.00 163\.39\) rotate\(0\.000\)$/);
+    expect(Array.from(needles).map(p => p.getAttribute('visibility'))).toEqual([null, null]);
+    // Drawn at 12 o'clock, turned half a turn about each arc's centre, on the drawing's centre line.
+    for (const needle of Array.from(needles)) {
+      const [turn, cx] = (needle.getAttribute('transform')?.match(/^rotate\(([-\d.e]+) ([-\d.e]+) [-\d.e]+\)$/) ?? []).slice(1).map(Number);
+      expect(turn).toBeCloseTo(180, 6);
+      expect(cx).toBe(200);
+    }
     expect(el.querySelector('.value')?.textContent).toBe('0.0');
     expect(el.querySelector('.value-unit')?.textContent).toBe('°Level');
     // Degree sign raised, side label back on the baseline.
@@ -104,7 +107,7 @@ describe('WidgetHeelGaugeComponent', () => {
     expect(Number(el.querySelector('.value-unit tspan')?.getAttribute('dy'))).toBe(-raise);
   });
 
-  it('should hide the pointers and show dashes for a missing or non-numeric reading', () => {
+  it('should hide the needles and show dashes for a missing or non-numeric reading', () => {
     fixture.detectChanges();
     send(3);
     fixture.detectChanges();
@@ -114,25 +117,25 @@ describe('WidgetHeelGaugeComponent', () => {
       fixture.detectChanges();
       TestBed.tick();
       const el: HTMLElement = fixture.nativeElement;
-      expect(Array.from(el.querySelectorAll('.pointer')).map(p => p.getAttribute('visibility'))).toEqual(['hidden', 'hidden']);
+      expect(Array.from(el.querySelectorAll('.needle')).map(p => p.getAttribute('visibility'))).toEqual(['hidden', 'hidden']);
       expect(el.querySelector('.value')?.textContent).toBe('--');
     }
   });
 
-  it('should stop the pointers at the scale ends', () => {
+  it('should stop the needles at the scale ends', () => {
     fixture.detectChanges();
     send(60);
     fixture.detectChanges();
     TestBed.tick();
-    const [fine, coarse] = Array.from(fixture.nativeElement.querySelectorAll('.pointer')).map(p => (p as Element).getAttribute('transform'));
+    const [fine, coarse] = Array.from(fixture.nativeElement.querySelectorAll('.needle')).map(p => (p as Element).getAttribute('transform'));
     send(5);
     fixture.detectChanges();
     TestBed.tick();
-    // 60° pins the fine pointer at 5°, and the coarse one at 40°.
-    expect(fixture.nativeElement.querySelectorAll('.pointer')[0].getAttribute('transform')).toBe(fine);
+    // 60° pins the fine needle at 5°, and the coarse one at 40°.
+    expect(fixture.nativeElement.querySelectorAll('.needle')[0].getAttribute('transform')).toBe(fine);
     send(40);
     fixture.detectChanges();
     TestBed.tick();
-    expect(fixture.nativeElement.querySelectorAll('.pointer')[1].getAttribute('transform')).toBe(coarse);
+    expect(fixture.nativeElement.querySelectorAll('.needle')[1].getAttribute('transform')).toBe(coarse);
   });
 });

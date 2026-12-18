@@ -1,10 +1,12 @@
+@use '../../widget-kit/gauges/arc-scale';
+
 // The dial and the readings, under the boat or in a column at its left or right: one block, as
 // large as fits under the title and centred there, so it reaches the tile padding on the sides
 // that limit it. Both layouts use the same tokens below, all in shares of the dial's width
 // (--dial-w). Colours: the widget colour is inherited from widget-layout (currentColor); its dim
 // and dimmer shades come from the host.
 
-// Reading sizes: the Level gauge's value and side label (50 and 16 on its 357 wide drawing).
+// Reading sizes: the Heel gauge's value and side label (50 and 16 in its drawing).
 $value-size: 0.14;
 $label-size: 0.045;
 $label-line: 1.2;
@@ -131,7 +133,7 @@ $readout-gap: 0.03;
   left: 100%;
 }
 
-// Side word after the degree sign, on the baseline: the Level gauge's side label (16 to its 50
+// Side word after the degree sign, on the baseline: the Heel gauge's side label (16 to its 50
 // value), in the same colour.
 .side {
   color: var(--kip-contrast-dim-color);
@@ -147,11 +149,7 @@ $readout-gap: 0.03;
   line-height: $label-line;
 }
 
-// Bands: the same flat track colour as the other gauges; the range of the last minute in the
-// dimmer shade of the widget colour.
-.track {
-  fill: var(--mat-sys-background);
-}
+// Bands, ticks, numerals and needles: arc-scale.
 
 // Port and starboard halves of the roll band, in the side colours of the theme.
 .port {
@@ -162,39 +160,15 @@ $readout-gap: 0.03;
   fill: var(--kip-starboard-color);
 }
 
+// Range of the last minute, in the dimmer shade of the widget colour.
 .range {
   fill: var(--pitch-roll-dimmer);
 }
 
-.tick-major,
-.tick-minor,
 .level {
   fill: none;
   stroke: var(--kip-contrast-dim-color);
-}
-
-.tick-major {
-  stroke-width: 2;
-}
-
-.tick-minor,
-.level {
   stroke-width: 1;
-}
-
-.numeral {
-  fill: var(--kip-contrast-dim-color);
-  font-size: 12px;
-  font-weight: 700;
-  text-anchor: middle;
-  dominant-baseline: central;
-}
-
-.needle {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 5;
-  stroke-linecap: round;
 }
 
 // The boat seen from the side, a flat shape in the dimmer shade behind the one seen from astern.

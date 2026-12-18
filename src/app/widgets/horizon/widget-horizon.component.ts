@@ -7,41 +7,23 @@ import { ITheme } from '../../core/services/app-service';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { paletteColorVar } from '../../core/utils/themeColors.utils';
 import { gaugeTweenMs, interpolateValue, stopTween, tweenTo } from '../../core/utils/widget-tween.util';
-import { DIAL_CX, DIAL_CY, polar, range, ringArc, rotate, ticks } from '../../widget-kit/gauges/dial-geometry';
+import { DIAL_CX, DIAL_CY, range, ringArc, rotate } from '../../widget-kit/gauges/dial-geometry';
+import { ARC_SCALE, IArcScale, buildArcScale } from '../../widget-kit/gauges/arc-scale';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 
 type Axis = 'pitch' | 'roll';
 
-interface IScaleLabel { x: number; y: number; text: string; }
-
-/** One arc scale of the dial, in viewBox units of the 300 x 300 dial canvas. */
-interface IArcScale {
+/** One arc scale of the dial, on the 300 x 300 dial canvas, and the axis it shows. */
+interface IAxisScale extends IArcScale {
   axis: Axis;
-  /** Turn of the needle for a value of 0, in degrees on the dial. */
-  centre: number;
-  /** Way the needle turns for a positive value: 1 clockwise, -1 anticlockwise. */
-  direction: 1 | -1;
-  /** Half extent of the arc, in degrees of pitch or roll. */
-  span: number;
-  track: string;
-  majorTicks: string;
-  minorTicks: string;
-  labels: IScaleLabel[];
   /** Roll arc only: a strip along the band's inner edge, port half and starboard half. */
   portStrip: string;
   starboardStrip: string;
 }
 
-/** Band of each arc scale: inner and outer radius. */
+/** Inner radius of the arc scales' bands; their outer edge is a band's thickness further. */
 const R_IN = 102;
-const R_OUT = 124;
-/** Tick marks run outward from the band. */
-const MAJOR_TICK = 8;
-const MINOR_TICK = 4;
-/** Numerals sit outside the ticks. */
-const R_LABEL = 141;
-/** Rounded ends of the bands. */
-const BAND_CORNER = 5;
+const R_OUT = R_IN + ARC_SCALE.band;
 /** Port and starboard strips on the roll band's inner edge. */
 const SIDE_STRIP = 3;
 /** Degrees between tick marks; every second one is a major tick. */
@@ -55,27 +37,18 @@ const RANGE_WINDOW_MS = 60_000;
 /**
  * Arc scale around the dial. The value maps one to one to the dial: a 10° roll turns the needle
  * 10°, like the mast of the boat drawn in the centre, so each needle points along the boat.
+ * `direction` is the way the needle turns for a positive value: 1 clockwise, -1 anticlockwise.
  */
-function buildScale(axis: Axis, centre: number, direction: 1 | -1, span: number, labelStep: number | null): IArcScale {
-  const values = range(-span, span + TICK_STEP / 2, TICK_STEP);
-  const angles = (list: number[]) => list.map(v => centre + direction * v);
-  const isMajor = (v: number) => Math.round(v) % (TICK_STEP * 2) === 0;
-  const labels = values
-    .filter(v => labelStep !== null && v !== 0 && Math.round(Math.abs(v)) % labelStep === 0)
-    .map(v => {
-      const [x, y] = polar(R_LABEL, centre + direction * v);
-      return { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)), text: String(Math.abs(Math.round(v))) };
-    });
+function buildScale(axis: Axis, centre: number, direction: 1 | -1, span: number, labelStep: number | null): IAxisScale {
+  const labels = labelStep === null ? [] : range(-span, span + labelStep / 2, labelStep).filter(v => Math.round(v) !== 0);
+  const scale = buildArcScale({
+    cx: DIAL_CX, cy: DIAL_CY, radius: R_IN,
+    min: -span, max: span, minAngle: centre - direction * span, maxAngle: centre + direction * span,
+    minorStep: TICK_STEP, majorStep: TICK_STEP * 2, labels,
+  });
   return {
+    ...scale,
     axis,
-    centre,
-    direction,
-    span,
-    track: ringArc(R_IN, R_OUT, centre - span, centre + span, BAND_CORNER),
-    // Out from the band: ticks() runs in from its radius.
-    majorTicks: ticks(R_OUT + MAJOR_TICK, MAJOR_TICK, angles(values.filter(isMajor))),
-    minorTicks: ticks(R_OUT + MINOR_TICK, MINOR_TICK, angles(values.filter(v => !isMajor(v)))),
-    labels,
     portStrip: axis === 'roll' ? ringArc(R_IN, R_IN + SIDE_STRIP, centre - span, centre, SIDE_STRIP / 2) : '',
     starboardStrip: axis === 'roll' ? ringArc(R_IN, R_IN + SIDE_STRIP, centre, centre + span, SIDE_STRIP / 2) : '',
   };
@@ -87,15 +60,12 @@ function buildScale(axis: Axis, centre: number, direction: 1 | -1, span: number,
  * anticlockwise). No bottom arc: the readings can go there. Numerals on the top and right arcs
  * only: the left one mirrors the right.
  */
-const SCALES: readonly IArcScale[] = [
+const SCALES: readonly IAxisScale[] = [
   buildScale('roll', 0, 1, ROLL_SPAN, 20),
   buildScale('pitch', 90, -1, PITCH_SPAN, 10),
   buildScale('pitch', 270, -1, PITCH_SPAN, null),
 ];
 
-/** Half extent of a numeral's ink (.numeral: 12px bold, two digits), to cut the viewBox at the numerals' edges. */
-const NUMERAL_HALF_WIDTH = 7;
-const NUMERAL_HALF_HEIGHT = 4.5;
 /** The boats are drawn at this scale around the dial centre. */
 const BOAT_SCALE = 0.75;
 /** Bottom of the stern view's keel bulb, in boat units: its ellipse in the template (cy 46, ry 5). */
@@ -126,7 +96,7 @@ interface IView {
  * right arc's numerals reach past the end of the pitch ticks.
  */
 const SIDE_ROOM = Math.max(...SCALES.filter(s => s.axis === 'pitch').flatMap(s => s.labels).map(l => l.x - DIAL_CX))
-  + NUMERAL_HALF_WIDTH - (R_OUT + MAJOR_TICK);
+  + ARC_SCALE.numeralHalfWidth - (R_OUT + ARC_SCALE.majorTick);
 
 /**
  * The viewBox for the axes shown, cut to the edges of what is drawn (numerals, pitch ticks, level
@@ -136,14 +106,14 @@ const SIDE_ROOM = Math.max(...SCALES.filter(s => s.axis === 'pitch').flatMap(s =
  */
 function buildView(showPitch: boolean, showRoll: boolean): IView {
   const labels = SCALES.filter(s => (s.axis === 'pitch' ? showPitch : showRoll)).flatMap(s => s.labels);
-  const ticks = showPitch ? R_OUT + MAJOR_TICK : 0;
+  const ticks = showPitch ? R_OUT + ARC_SCALE.majorTick : 0;
   const reach = (side: 1 | -1) => Math.max(LEVEL_HALF_WIDTH, ticks,
-    ...labels.filter(l => side * (l.x - DIAL_CX) > 0).map(l => side * (l.x - DIAL_CX) + NUMERAL_HALF_WIDTH));
+    ...labels.filter(l => side * (l.x - DIAL_CX) > 0).map(l => side * (l.x - DIAL_CX) + ARC_SCALE.numeralHalfWidth));
   const left = DIAL_CX - reach(-1) - SIDE_ROOM;
   const width = reach(-1) + reach(1) + 2 * SIDE_ROOM;
-  const top = Math.min(...labels.map(l => l.y)) - NUMERAL_HALF_HEIGHT;
+  const top = Math.min(...labels.map(l => l.y)) - ARC_SCALE.numeralHalfHeight;
   const sternKeel = showRoll ? DIAL_CY + STERN_KEEL_BOTTOM * BOAT_SCALE : -Infinity;
-  const bottom = Math.max(sternKeel, ...labels.map(l => l.y + NUMERAL_HALF_HEIGHT));
+  const bottom = Math.max(sternKeel, ...labels.map(l => l.y + ARC_SCALE.numeralHalfHeight));
   const lowestBoat = Math.max(sternKeel, showPitch ? SIDE_BOAT_LOWEST_Y : -Infinity);
   return {
     box: [left, top, width, bottom - top].map(v => v.toFixed(2)).join(' '),
@@ -152,8 +122,6 @@ function buildView(showPitch: boolean, showRoll: boolean): IView {
   };
 }
 
-/** Needle across a band, drawn at 12 o'clock; the tween turns it about the dial centre. */
-const NEEDLE = `M${DIAL_CX} ${DIAL_CY - R_IN - 2}L${DIAL_CX} ${DIAL_CY - R_OUT + 2}`;
 /** Bands are drawn around (0, 0); the boats too, at their scale. */
 const CENTRE_TRANSFORM = `translate(${DIAL_CX} ${DIAL_CY})`;
 const BOAT_TRANSFORM = `${CENTRE_TRANSFORM} scale(${BOAT_SCALE})`;
@@ -240,8 +208,6 @@ export class WidgetHorizonComponent implements OnDestroy {
   private readonly paths = computed(() => (this.config().paths as Record<string, IWidgetPath> | undefined) ?? {});
 
   protected readonly scales = SCALES;
-  protected readonly needlePath = NEEDLE;
-  protected readonly centreTransform = CENTRE_TRANSFORM;
   protected readonly boatTransform = BOAT_TRANSFORM;
   /** Level reference line, across the dial inside the bands. */
   protected readonly levelLine = `M${DIAL_CX - LEVEL_HALF_WIDTH} ${DIAL_CY}H${DIAL_CX + LEVEL_HALF_WIDTH}`;
@@ -281,7 +247,7 @@ export class WidgetHorizonComponent implements OnDestroy {
 
   /**
    * Readings shown, pitch then heel. Values without sign, as on the arcs: the side word after them
-   * gives the direction, like the Level gauge's (Port / Stbd / Level). Level when the shown value is zero.
+   * gives the direction, like the Heel gauge's (Port / Stbd / Level). Level when the shown value is zero.
    */
   protected readonly readouts = computed<IReadout[]>(() => {
     const out: IReadout[] = [];
@@ -294,7 +260,7 @@ export class WidgetHorizonComponent implements OnDestroy {
   protected readonly rangeArcs = computed(() => SCALES.map(s => {
     const range = this.rangeOf(s.axis);
     if (!range) return '';
-    const [lo, hi] = range.map(v => s.centre + s.direction * clamp(v, s.span));
+    const [lo, hi] = range.map(v => s.angle(v));
     return ringArc(R_IN, R_OUT, lo, hi);
   }));
 
@@ -357,7 +323,7 @@ export class WidgetHorizonComponent implements OnDestroy {
     const needles = this.needles();
     SCALES.forEach((s, i) => {
       const needle = needles[i]?.nativeElement;
-      if (s.axis === axis && needle) rotate(needle, s.centre + s.direction * clamp(value, s.span), DIAL_CX, DIAL_CY);
+      if (s.axis === axis && needle) s.turnNeedle(needle, value);
     });
     // Pitch: bow to the right, so bow up turns the side view anticlockwise. Roll: + leans the mast to starboard.
     // The boats stop at the arc ends with the needles, clear of the readings.

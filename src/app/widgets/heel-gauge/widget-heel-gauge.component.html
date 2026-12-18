@@ -1,28 +1,20 @@
-<div #container class="container">
-  <!--
-    One drawing for both scales, so they scale together. The viewBox is cut to the drawing's edges
-    (end numerals left and right, fine track top, coarse numerals' baseline-to-ink bottom), so the
-    card padding is the only margin.
-  -->
-  <svg viewBox="21.5 9.9 357 192.5" preserveAspectRatio="xMidYMid meet">
+<widget-layout [titleText]="displayName()" [color]="colorRole()">
+  <!-- One drawing for both scales, so they scale together; the viewBox is cut to its edges. -->
+  <svg #container [attr.viewBox]="viewBox" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
     <!-- Fine scale (-5 .. +5), then coarse scale (-40 .. +40) -->
     @for (s of scales; track $index) {
-      <path class="track" [attr.transform]="s.centre" [attr.d]="s.track" />
-      <!-- Under the tick marks. Position set by the tween. -->
-      <g #pointer class="pointer" [attr.visibility]="hasValue() ? null : 'hidden'">
-        <path [attr.d]="s.marker" [attr.fill]="color()" />
-      </g>
+      <path class="track" [attr.transform]="s.centre" [attr.d]="s.band" />
       <path class="tick-minor" [attr.d]="s.minorTicks" />
       <path class="tick-major" [attr.d]="s.majorTicks" />
       @for (l of s.labels; track $index) {
-        <text class="numeral" [attr.x]="l.x" [attr.y]="l.y">{{ l.text }}°</text>
+        <text class="numeral" [attr.x]="l.x" [attr.y]="l.y">{{ l.text }}</text>
       }
+      <!-- Transform set by the tween -->
+      <path #needle class="needle" [attr.d]="s.needle" [style.color]="color()" [attr.visibility]="hasValue() ? null : 'hidden'" />
     }
-    <!-- Text and size set by fitSvgText -->
-    <text #labelEl class="label" [attr.x]="cx" y="93"></text>
     <!-- Text and size set by SvgValueLayout -->
-    <text #valueEl class="value" [attr.x]="cx" y="142" [attr.fill]="color()"></text>
+    <text #valueEl class="value" [attr.x]="cx" [attr.y]="valueY" [attr.fill]="color()"></text>
     <!-- Style, size and place set by SvgValueLayout; the side letter is put back on the baseline -->
-    <text #unitEl class="value-unit" [attr.x]="cx" y="142">@if (hasValue()) {°<tspan class="unit">{{ angleSide() }}</tspan>}</text>
+    <text #unitEl class="value-unit" [attr.x]="cx" [attr.y]="valueY">@if (hasValue()) {°<tspan class="unit">{{ angleSide() }}</tspan>}</text>
   </svg>
-</div>
+</widget-layout>

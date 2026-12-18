@@ -26,6 +26,7 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | A small history chart under a reading | `<minichart>` |
 | A switch, push button or light | `<boolean-control>` |
 | Another dial | `gauges/_dial-surface.scss` and `gauges/dial-geometry.ts` |
+| A scale on an arc: band, ticks, numerals and needle | `gauges/arc-scale.ts` and `gauges/_arc-scale.scss` |
 | Readouts in the corners of a dial | `gauges/_corner-readout.scss` and `gauges/corner-readout.ts` |
 | Rows or cards of devices | `devices/_electrical-modern.scss` |
 | A panel of controls, its buttons | `controls/_control-panel.scss`, `controls/_panel-button.scss` |

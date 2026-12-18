@@ -326,7 +326,7 @@ export interface IWidgetSvcConfig {
     readoutPosition?: 'bottom' | 'left' | 'right';
     /** Optional. Invert the angle path data */
     invertAngle?: boolean;
-    /** Optional. Show the side label on the gauge (Level gauge; Pitch & Heel, shown when not set) */
+    /** Optional. Show the side label on the gauge (Heel gauge; Pitch & Heel, shown when not set) */
     sideLabel?: boolean;
   }
   /** Used by numeric data Widget: Display minimum registered value since started */

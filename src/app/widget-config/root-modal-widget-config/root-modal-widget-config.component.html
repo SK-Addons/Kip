@@ -123,7 +123,8 @@
                   />
                 </mat-form-field>
               }
-              @if (($safeNavigationMigration(widgetConfig?.numInt) !== undefined)) {
+              <!-- Heel gauge: kept in its config, not shown -->
+              @if (($safeNavigationMigration(widgetConfig?.numInt) !== undefined) && widgetConfig?.gauge?.type !== 'angle') {
                 <mat-form-field>
                   <mat-label>Integer Places</mat-label>
                   <input
@@ -148,7 +149,8 @@
                   </mat-select>
                 </mat-form-field>
               }
-              @if (($safeNavigationMigration(widgetConfig?.numDecimal) !== undefined)) {
+              <!-- Heel gauge: kept in its config, not shown -->
+              @if (($safeNavigationMigration(widgetConfig?.numDecimal) !== undefined) && widgetConfig?.gauge?.type !== 'angle') {
                 <mat-form-field
                   [class]="
                     widgetConfig.showMiniChart !== undefined
@@ -473,7 +475,7 @@
               @if ((widgetConfig?.gauge?.type === "angle" )) {
                 <div formGroupName="gauge">
                   <mat-checkbox name="sideLabel" formControlName="sideLabel">
-                    Show Heeling Side Label
+                    Show Direction Label
                   </mat-checkbox>
                 </div>
                 <div formGroupName="gauge">

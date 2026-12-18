@@ -1,15 +1,9 @@
+@use '../../widget-kit/gauges/arc-scale';
+
 :host {
   display: block;
   height: 100%;
   width: 100%;
-}
-
-// The standard card padding; the drawing fits inside it, its viewBox cut to the drawing's edges.
-.container {
-  height: 100%;
-  width: 100%;
-  box-sizing: border-box;
-  padding: var(--kip-widget-card-padding);
 }
 
 svg {
@@ -22,12 +16,7 @@ text {
   text-anchor: middle;
 }
 
-// Title, value and side label: same tokens as the radial gauge and compass.
-// Title size set by fitSvgText.
-.label {
-  fill: var(--kip-contrast-dim-color);
-}
-
+// Value and side label: same tokens as the radial gauge and compass.
 .value {
   font-size: 50px;
   font-weight: 700;
@@ -46,28 +35,4 @@ text {
   font-weight: 400;
 }
 
-// Track: same flat track colour as the linear gauges.
-.track {
-  fill: var(--mat-sys-background);
-}
-
-// Tick marks in the dim contrast colour, major 2 and minor 1 wide, like the linear gauges.
-.tick-major,
-.tick-minor {
-  fill: none;
-  stroke: var(--kip-contrast-dim-color);
-}
-.tick-major {
-  stroke-width: 2;
-}
-.tick-minor {
-  stroke-width: 1;
-}
-
-// Scale numerals, like the radial gauge's.
-.numeral {
-  fill: var(--kip-contrast-dim-color);
-  dominant-baseline: hanging;
-  font-size: 16px;
-  font-weight: 700;
-}
+// Bands, ticks, numerals and needles: arc-scale, like Pitch & Heel.
