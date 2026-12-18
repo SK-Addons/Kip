@@ -8,7 +8,7 @@
           tabindex="0"
           (click)="onActionItem('toggleFullScreen')"
         >
-          <span class="material-icons">fullscreen</span>
+          <span class="material-symbols-outlined">fullscreen</span>
         </button>
       } @else {
         <button
@@ -17,7 +17,7 @@
           tabindex="0"
           (click)="onActionItem('toggleFullScreen')"
         >
-          <span class="material-icons">close_fullscreen</span>
+          <span class="material-symbols-outlined">close_fullscreen</span>
         </button>
       }
     } @if (!isAutoNightMode()) {
@@ -27,7 +27,7 @@
           class="action-button"
           (click)="onActionItem('nightMode')"
         >
-          <span class="material-icons">mode_night</span>
+          <span class="material-symbols-outlined">mode_night</span>
         </button>
       } @else {
         <button
@@ -35,7 +35,7 @@
           class="action-button"
           (click)="onActionItem('nightMode')"
         >
-          <span class="material-icons">light_mode</span>
+          <span class="material-symbols-outlined">light_mode</span>
         </button>
       }
     }
@@ -74,7 +74,7 @@
       (click)="onActionItem('layout')"
       [disabled]="!dashboard.isDashboardPage()"
     >
-      <span class="material-icons">lock_open</span>
+      <span class="material-symbols-outlined">lock_open</span>
     </button>
   </div>
 </div>
