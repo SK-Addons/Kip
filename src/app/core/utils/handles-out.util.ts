@@ -3,8 +3,8 @@
  * small, and draws the controls: here, they are only shown and kept on the dashboard.
  */
 const HANDLES_OUT_CLASS = 'kip-handles-out';
-/** The corners that resize a widget. */
-const CORNERS = ['ne', 'sw'];
+/** The corners that can resize a widget. `_grid-edit.scss` shows two of them on a touch screen, all four with a mouse. */
+const CORNERS = ['ne', 'nw', 'se', 'sw'];
 
 /** How far to move a range so that it starts and ends between two limits. */
 function shiftInto(start: number, end: number, min: number, max: number): number {
@@ -26,7 +26,7 @@ export function isTooSmallForHandles(item: HTMLElement): boolean {
 
 /**
  * Shows the resize controls of a small widget around it. A control that would leave the dashboard on one side moves
- * along the widget. One that would leave it on both sides is not shown: the other one is at the opposite corner.
+ * along the widget. One that would leave it on both sides is not shown: another one is at the opposite corner.
  *
  * The places are custom properties of the widget's item, not styles of the handles: gridstack makes new handles when
  * the widget's menu opens.
@@ -41,7 +41,7 @@ export function showHandlesAround(item: HTMLElement, dashboard: Element): void {
   const limits = dashboard.getBoundingClientRect();
   for (const corner of CORNERS) {
     const handle = item.querySelector(`:scope > .ui-resizable-${corner}`);
-    if (!handle) continue;
+    if (!handle || getComputedStyle(handle).display === 'none') continue;
     const { left, right, top, bottom } = handle.getBoundingClientRect();
     const x = shiftInto(left, right, limits.left, limits.right);
     const y = shiftInto(top, bottom, limits.top, limits.bottom);

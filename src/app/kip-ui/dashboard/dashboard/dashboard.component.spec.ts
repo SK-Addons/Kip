@@ -618,9 +618,9 @@ describe('DashboardComponent', () => {
     });
 
     it.each([
-        { corner: 'top left', at: { clientX: 110, clientY: 212 }, fromTopLeft: true },
-        { corner: 'bottom right', at: { clientX: 292, clientY: 345 }, fromTopLeft: false }
-    ])('should tell a group that its $corner corner is held', ({ at, fromTopLeft }) => {
+        { corner: 'top right', at: { clientX: 292, clientY: 212 }, moves: { left: false, top: true } },
+        { corner: 'bottom left', at: { clientX: 110, clientY: 345 }, moves: { left: true, top: false } }
+    ])('should tell a group that its $corner corner is held', ({ at, moves }) => {
         const group = { startResize: vi.fn() };
         vi.spyOn(component as unknown as { getGroup: () => unknown }, 'getGroup').mockReturnValue(group);
         const el = document.createElement('div');
@@ -628,7 +628,7 @@ describe('DashboardComponent', () => {
 
         (component as unknown as { onResizeStart: (e: unknown) => void }).onResizeStart({ event: at, el });
 
-        expect(group.startResize).toHaveBeenCalledExactlyOnceWith(fromTopLeft);
+        expect(group.startResize).toHaveBeenCalledExactlyOnceWith(moves);
     });
 
     describe('a press on a widget in edit mode', () => {

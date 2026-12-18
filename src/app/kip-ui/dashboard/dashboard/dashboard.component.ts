@@ -68,7 +68,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     cellHeight: 'fill', // the 24 rows always share the full height
     margin: 4,
     mode: 'float',
-    resizable: { handles: 'ne,nw,se,sw' }, // _grid-edit.scss keeps two for a widget, and the other two for a group
+    resizable: { handles: 'ne,nw,se,sw' }, // _grid-edit.scss chooses the corners of widgets and groups
     acceptWidgets: true,
     subGridDynamic: false,
     subGridOpts: this.subGridOptions,
@@ -256,7 +256,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     this.onInteractionStart();
     const { clientX, clientY } = event as MouseEvent;
     const { left, right, top, bottom } = el.getBoundingClientRect();
-    this.getGroup(el)?.startResize(clientX - left + clientY - top < right - clientX + bottom - clientY);
+    this.getGroup(el)?.startResize({ left: clientX - left < right - clientX, top: clientY - top < bottom - clientY });
   }
 
   protected onResize({ el }: elementCB): void {

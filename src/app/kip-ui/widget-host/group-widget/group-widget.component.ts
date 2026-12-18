@@ -14,6 +14,9 @@ import type { GroupGridEngine } from '../../../core/utils/gridstack.util';
 /** Where a widget is in the group's grid: the cell of its top left corner. */
 interface Cell { x: number; y: number }
 
+/** The sides of a group that move when it is resized by one of its corners. */
+export interface ResizedSides { left: boolean; top: boolean }
+
 /**
  * Keeps the touch of a widget in the group from also reaching the group. Gridstack would start a
  * delayed drag for both, but can only cancel one: after a short touch, nothing could be moved.
@@ -110,29 +113,30 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
 
   /**
    * Keeps a resize from making the group smaller than the room its widgets take.
-   * @param fromTopLeft `true` when the top left corner moves, `false` for the bottom right one.
+   * @param moves The sides that move: those of the corner that is held.
+   * @example
+   * group.startResize({ left: false, top: true }); // its top right corner
    */
-  public startResize(fromTopLeft: boolean): void {
+  public startResize(moves: ResizedSides): void {
     const node = this.node;
     const subGrid = node?.subGrid;
     if (!node || !subGrid) return;
     const { x = 0, y = 0, w = 1, h = 1, minW = 1, minH = 1 } = node;
     const widgets = subGrid.engine.nodes;
     const cells = new Map(widgets.map(widget => [widget, { x: widget.x ?? 0, y: widget.y ?? 0 }]));
-    this._resize = { minW: node.minW, minH: node.minH, x, y, cells: fromTopLeft ? cells : null };
-    if (fromTopLeft) {
-      // The group can lose the empty columns and rows before its first widgets.
-      node.minW = Math.max(minW, w - Math.min(w, ...widgets.map(widget => widget.x ?? 0)));
-      node.minH = Math.max(minH, h - Math.min(h - this.titleRows, ...widgets.map(widget => widget.y ?? 0)));
-    } else {
-      node.minW = Math.max(minW, ...widgets.map(widget => (widget.x ?? 0) + (widget.w ?? 1)));
-      node.minH = Math.max(minH, subGrid.engine.getRow() + this.titleRows);
-    }
+    this._resize = { minW: node.minW, minH: node.minH, x, y, cells: moves.left || moves.top ? cells : null };
+    // The group can lose the empty columns and rows on the sides that move, not more.
+    node.minW = Math.max(minW, moves.left
+      ? w - Math.min(w, ...widgets.map(widget => widget.x ?? 0))
+      : Math.max(0, ...widgets.map(widget => (widget.x ?? 0) + (widget.w ?? 1))));
+    node.minH = Math.max(minH, moves.top
+      ? h - Math.min(h - this.titleRows, ...widgets.map(widget => widget.y ?? 0))
+      : subGrid.engine.getRow() + this.titleRows);
   }
 
   /**
    * Fits the group's grid to the size of the group during a resize. The cells count from the top left corner: when
-   * that corner moves, the widgets get other cells, to stay where they are on the dashboard.
+   * its left or top side moves, the widgets get other cells, to stay where they are on the dashboard.
    */
   public followResize(): void {
     this.fitGridToGroup();
