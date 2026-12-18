@@ -1,5 +1,69 @@
-<div #hWrapper class="canvas-wrap" [style.padding]="frameVisibleView() ? '10px' : '0px'">
-  <canvas [id]="id() + '-canvas'" style="z-index: inherit;">
-    Browser does not support canvas element.
-  </canvas>
-</div>
+<widget-layout [titleText]="displayName()" [color]="colorRole()">
+  <!-- The dial and the readings, under the boat or in a column at its left or right: as large as fits, centred under the title. -->
+  <div class="pitch-roll" [class.left]="readoutPosition() === 'left'" [class.right]="readoutPosition() === 'right'">
+    <!-- Drawn on the 300 x 300 dial canvas; the viewBox is cut to the edges of the axes shown. -->
+    <svg class="dial" [attr.viewBox]="view().box" aria-hidden="true">
+      <path class="level" [attr.d]="levelLine" />
+
+      <g [attr.transform]="boatTransform">
+        <!--
+          Seen from port, bow to the right: tilts with the pitch. Transform set by the tween.
+          A flat shape behind the boat seen from astern; alone (roll hidden), outlined like it. The
+          keel (with its bulb) and the rudder come first, so the hull covers their tops.
+        -->
+        <g #sideBoat class="side-boat" [class.alone]="!showRoll()" [attr.visibility]="showPitch() ? null : 'hidden'">
+          @if (!showRoll()) {
+            <!-- Alone, a mast in profile; the drawing keeps its framing, so the masthead is cut off. -->
+            <path class="mast" d="M6 -6 V-120" />
+          }
+          <path class="side-hull" d="M-2 11 L18 11 L13 41 Q21 41 21 46 Q21 51 6 51 Q-9 51 -9 46 Q-9 41 -3 41 Z" />
+          <path class="side-hull" d="M-80 9 L-68 9 L-72 36 L-81 33 Z" />
+          <path class="side-hull" d="M-112 -8 Q0 -2 122 -14 Q96 8 52 12 L-84 10 Q-100 8 -108 0 Z" />
+        </g>
+        <!-- Seen from astern, starboard to the right: leans with the roll. Transform set by the tween. -->
+        <g #sternBoat class="stern-boat" [attr.visibility]="showRoll() ? null : 'hidden'">
+          <path class="mast" d="M0 -6 V-120" />
+          <path class="keel" d="M-3 14 H3 V44 H-3 Z" />
+          <ellipse class="keel" cx="0" cy="46" rx="9" ry="5" />
+          <path class="cabin" d="M-17 -6 V-15 Q-17 -18 -14 -18 H14 Q17 -18 17 -15 V-6" />
+          <path class="stern-hull" d="M-36 -6 H36 Q34 12 0 16 Q-34 12 -36 -6 Z" />
+        </g>
+      </g>
+
+      @for (s of scales; track $index; let i = $index) {
+        <g class="scale" [attr.visibility]="scaleVisible()[i] ? null : 'hidden'">
+          <g [attr.transform]="centreTransform">
+            <path class="track" [attr.d]="s.track" />
+            @if (s.portStrip) {
+              <path class="port" [attr.d]="s.portStrip" />
+              <path class="starboard" [attr.d]="s.starboardStrip" />
+            }
+            @if (rangeArcs()[i]) {
+              <path class="range" [attr.d]="rangeArcs()[i]" />
+            }
+          </g>
+          <path class="tick-minor" [attr.d]="s.minorTicks" />
+          <path class="tick-major" [attr.d]="s.majorTicks" />
+          @for (l of s.labels; track $index) {
+            <text class="numeral" [attr.x]="l.x" [attr.y]="l.y">{{ l.text }}</text>
+          }
+          <!-- Transform set by the tween -->
+          <path #needle class="needle" [attr.d]="needlePath" [attr.visibility]="needleVisible()[i] ? null : 'hidden'" />
+        </g>
+      }
+    </svg>
+
+    <!--
+      One size for both values. Each value and its label are centred on the digits: the degree sign
+      and the side word hang after them, outside the centring.
+    -->
+    <div class="readouts">
+      @for (r of readouts(); track r.axis) {
+        <div class="readout {{ r.axis }}">
+          <span class="label">{{ r.label }}</span>
+          <span class="value">{{ r.text }}@if (r.value !== null) {<span class="symbol"><span class="kip-degree">°</span><span class="side">{{ r.side }}</span></span>}</span>
+        </div>
+      }
+    </div>
+  </div>
+</widget-layout>

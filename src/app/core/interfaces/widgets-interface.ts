@@ -314,15 +314,19 @@ export interface IWidgetSvcConfig {
     highlightsWidth?: number;
     /** Optional. Used by ngRadial to set bar start position */
     barStartPosition?: "left" | "right" | "middle";
-    /** Optional. Used by Horizon steelgauge to show or hide the frame */
-    noFrameVisible?: boolean;
     /** Optional. Invert the pitch path data */
     invertPitch?: boolean;
     /** Optional. Invert the roll path data */
     invertRoll?: boolean;
+    /** Optional. Used by Pitch & Heel to show the pitch arcs, side view boat and reading (shown when not set) */
+    showPitch?: boolean;
+    /** Optional. Used by Pitch & Heel to show the roll arc, stern view boat and reading (shown when not set) */
+    showRoll?: boolean;
+    /** Optional. Used by Pitch & Heel to place the readings under the boat, or left or right of the dial (bottom when not set) */
+    readoutPosition?: 'bottom' | 'left' | 'right';
     /** Optional. Invert the angle path data */
     invertAngle?: boolean;
-    /** Optional. Show the side label on the gauge */
+    /** Optional. Show the side label on the gauge (Level gauge; Pitch & Heel, shown when not set) */
     sideLabel?: boolean;
   }
   /** Used by numeric data Widget: Display minimum registered value since started */

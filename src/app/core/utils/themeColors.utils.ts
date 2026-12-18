@@ -105,13 +105,14 @@ export function resolveZoneAwareColor(state: TState | null | undefined, defaultC
  * reading it in the component.
  *
  * @param color The widget's colour name, as in its config. An unknown name gives the contrast colour.
- * @param shade `full` for the colour itself, `dim` for its softer shade (titles, secondary text).
+ * @param shade `full` for the colour itself, `dim` for its softer shade (titles, secondary text), `dimmer`
+ *   for backgrounds and fills.
  * @returns A CSS variable reference.
  * @example paletteColorVar('blue', 'dim') // 'var(--kip-blue-dim-color)'
  */
-export function paletteColorVar(color: string | undefined, shade: 'full' | 'dim' = 'full'): string {
+export function paletteColorVar(color: string | undefined, shade: 'full' | 'dim' | 'dimmer' = 'full'): string {
   const name = color && PALETTE_COLORS.includes(color) ? color : 'contrast';
-  return `var(--kip-${name}${shade === 'dim' ? '-dim' : ''}-color)`;
+  return `var(--kip-${name}${shade === 'full' ? '' : '-' + shade}-color)`;
 }
 
 /**

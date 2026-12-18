@@ -1,21 +1,225 @@
+// The dial and the readings, under the boat or in a column at its left or right: one block, as
+// large as fits under the title and centred there, so it reaches the tile padding on the sides
+// that limit it. Both layouts use the same tokens below, all in shares of the dial's width
+// (--dial-w). Colours: the widget colour is inherited from widget-layout (currentColor); its dim
+// and dimmer shades come from the host.
+
+// Reading sizes: the Level gauge's value and side label (50 and 16 on its 357 wide drawing).
+$value-size: 0.14;
+$label-size: 0.045;
+$label-line: 1.2;
+$readout-height: $label-size * $label-line + $value-size;
+// The two readings share the dial's length (its width under it, its height beside it), less this
+// share at each end: each reading is centred in its half of the rest.
+$readout-inset: 0.05;
+// Width of a reading: half the dial width less the insets. Room for 40° and its side word centred
+// on the digits.
+$readout-width: (1 - 2 * $readout-inset) * 0.5;
+// Between the dial and the readings beside it.
+$readout-gap: 0.03;
+
 :host {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-.canvas-wrap {
-  position: relative;
-  display: flex;            // center without transforms
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  > canvas {
-    display: block;
-    position: static;       // remove absolute
-    transform: none;        // remove translate
+// Readings under the boat: the block is the dial's width; its height adds the readings, less the
+// part they take of the drawing (--pitch-roll-readout-lift, from the component).
+.pitch-roll {
+  --dial-w: min(100cqw, calc(100cqh / (var(--pitch-roll-dial-ratio) + #{$readout-height} - var(--pitch-roll-readout-lift) / 100)));
+  align-self: center;
+  justify-self: center;
+  width: var(--dial-w);
+  display: flex;
+  flex-direction: column;
+}
 
+.dial {
+  display: block;
+  width: var(--dial-w);
+  aspect-ratio: calc(1 / var(--pitch-roll-dial-ratio));
+}
+
+// Under the keel, raised into the drawing: the readings share the dial's width.
+.readouts {
+  margin-top: calc(var(--pitch-roll-readout-lift) / -100 * var(--dial-w));
+  padding-inline: calc(#{$readout-inset} * var(--dial-w));
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  // One reading alone, the other axis hidden: centred on the whole length.
+  &:only-child {
+    grid-column: 1 / -1;
   }
+}
+
+// Readings in a column left or right of the dial, roll above pitch: they share the dial's height.
+// The column, a reading wide, stays against its side of the tile; the dial takes the rest, as
+// large as fits, centred in it. The dial keeps the tile padding again above and below it.
+.pitch-roll.left,
+.pitch-roll.right {
+  --dial-w: min(
+    calc(100cqw / (1 + #{$readout-width + $readout-gap})),
+    calc((100cqh - 2 * var(--kip-widget-card-padding)) / var(--pitch-roll-dial-ratio))
+  );
+  justify-self: stretch;
+  width: auto;
+  display: grid;
+  column-gap: calc(#{$readout-gap} * var(--dial-w));
+
+  .readouts {
+    margin: 0;
+    padding: calc(#{$readout-inset} * var(--pitch-roll-dial-ratio) * var(--dial-w)) 0;
+    grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
+  }
+
+  .roll {
+    grid-row: 1;
+  }
+
+  .pitch {
+    grid-row: 2;
+  }
+
+  .readout {
+    align-self: center;
+
+    &:only-child {
+      grid-row: 1 / -1;
+    }
+  }
+
+  .dial {
+    justify-self: center;
+  }
+}
+
+// The dial comes first in the markup: in a column at the left, the readings move before it.
+.pitch-roll.left {
+  grid-template-columns: calc(#{$readout-width} * var(--dial-w)) minmax(0, 1fr);
+
+  .readouts {
+    order: -1;
+  }
+}
+
+.pitch-roll.right {
+  grid-template-columns: minmax(0, 1fr) calc(#{$readout-width} * var(--dial-w));
+}
+
+.value {
+  font-size: calc(#{$value-size} * var(--dial-w));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  position: relative;
+}
+
+// The degree sign and the side word after the digits, out of the flow so the digits alone are
+// centred. Same font size and line height as the value, so they keep their place on its line.
+.symbol {
+  position: absolute;
+  top: 0;
+  left: 100%;
+}
+
+// Side word after the degree sign, on the baseline: the Level gauge's side label (16 to its 50
+// value), in the same colour.
+.side {
+  color: var(--kip-contrast-dim-color);
+  font-size: 0.32em;
+  font-weight: 400;
+}
+
+.label {
+  flex: none;
+  color: var(--pitch-roll-dim);
+  font-size: calc(#{$label-size} * var(--dial-w));
+  font-weight: 700;
+  line-height: $label-line;
+}
+
+// Bands: the same flat track colour as the other gauges; the range of the last minute in the
+// dimmer shade of the widget colour.
+.track {
+  fill: var(--mat-sys-background);
+}
+
+// Port and starboard halves of the roll band, in the side colours of the theme.
+.port {
+  fill: var(--kip-port-color);
+}
+
+.starboard {
+  fill: var(--kip-starboard-color);
+}
+
+.range {
+  fill: var(--pitch-roll-dimmer);
+}
+
+.tick-major,
+.tick-minor,
+.level {
+  fill: none;
+  stroke: var(--kip-contrast-dim-color);
+}
+
+.tick-major {
+  stroke-width: 2;
+}
+
+.tick-minor,
+.level {
+  stroke-width: 1;
+}
+
+.numeral {
+  fill: var(--kip-contrast-dim-color);
+  font-size: 12px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.needle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+// The boat seen from the side, a flat shape in the dimmer shade behind the one seen from astern.
+.side-hull {
+  fill: var(--pitch-roll-dimmer);
+}
+
+// The boat seen from astern: outlined in the widget colour, its hull knocking out the side view.
+// The boat seen from the side, alone, is outlined the same way.
+.stern-hull,
+.cabin,
+.side-boat.alone .side-hull {
+  fill: var(--kip-widget-card-background-color);
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.keel {
+  fill: currentColor;
+}
+
+.mast {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linecap: round;
 }
