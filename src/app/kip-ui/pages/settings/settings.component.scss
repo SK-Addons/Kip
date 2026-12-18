@@ -28,12 +28,6 @@
   width: 63px;
 }
 
-.dashboard-editor {
-  flex: 1 1 auto;           // take remaining space
-  min-height: 0;            // IMPORTANT: allow shrinking so no overflow
-  overflow: auto;
-}
-
 .actions-buttons-container {
   display: flex;
   flex-direction: row;

@@ -1,11 +1,13 @@
-<div class="dashboard-manage" cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="drop($event)">
+<div #list class="dashboard-manage" [style.--touch-drag-delay]="dragStartDelay.touch + 'ms'" cdkDropList cdkDropListAutoScrollDisabled cdkDropListOrientation="mixed" (cdkDropListDropped)="drop($event)">
   @for (dashboard of _dashboard.dashboards(); track dashboard.id; let index = $index) {
     <div class="dashboard-card dashboard-item"
       kipGestures
       mode="press"
+      [longPressMs]="longPressMs"
       cdkDrag
+      [cdkDragStartDelay]="dragStartDelay"
       cdkDragBoundary=".dashboard-manage"
-      (cdkDragStarted)="setDragging(true)" (cdkDragEnded)="setDragging(false)"
+      (cdkDragStarted)="setDragging(true)" (cdkDragEnded)="setDragging(false)" (cdkDragMoved)="autoScroll($event)"
       (press)="openMenu(index)"
       (doubletap)="editDashboard(index)"
       tabindex="0"

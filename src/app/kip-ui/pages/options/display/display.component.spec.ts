@@ -207,4 +207,61 @@ describe('SettingsNotificationsComponent', () => {
 
         expect(toast.show).toHaveBeenCalledWith("To enable Automatic Night Mode, the environment.sun path in the Derived Data plugin must be activated. Do you wish to activate the path?", 0, false, 'warn', 'Ok');
     });
+
+    describe('history provider', () => {
+        const pluginService = () => TestBed.inject(PluginConfigClientService) as unknown as PluginConfigClientServiceMock;
+        const kipPlugin = (historySeriesServiceEnabled: boolean) => ({
+            ok: true,
+            data: { id: 'kip', state: { enabled: true, configuration: { historySeriesServiceEnabled, nodeSqliteAvailable: true } } }
+        });
+        const open = async () => {
+            fixture = TestBed.createComponent(SettingsDisplayComponent);
+            component = fixture.componentInstance;
+            fixture.detectChanges();
+            await flushPromises();
+        };
+        const save = async () => {
+            component['saveAllSettings']();
+            await flushPromises();
+            await flushPromises();
+        };
+
+        it('saves the page without writing to the plugin when the provider is unchanged', async () => {
+            pluginService().getPlugin.mockResolvedValue(kipPlugin(true));
+            await open();
+            pluginService().savePluginConfig.mockClear();
+
+            await save();
+
+            expect(pluginService().savePluginConfig).not.toHaveBeenCalled();
+            expect(toast.show).toHaveBeenCalledWith('Configuration saved', 1000, true, 'message');
+        });
+
+        it('never writes to the plugin when its configuration could not be read', async () => {
+            pluginService().getPlugin.mockResolvedValue({ ok: false, error: { reason: 'unauthorized', message: 'Unauthorized' } });
+            await open();
+            pluginService().savePluginConfig.mockClear();
+
+            await save();
+
+            expect(pluginService().savePluginConfig).not.toHaveBeenCalled();
+            expect(toast.show).toHaveBeenCalledWith('Configuration saved', 1000, true, 'message');
+        });
+
+        it('writes the provider the user changed, and says the rest is saved when the server refuses it', async () => {
+            pluginService().getPlugin.mockResolvedValue(kipPlugin(true));
+            await open();
+            pluginService().savePluginConfig.mockResolvedValue({ ok: false, error: { reason: 'unauthorized', message: 'Unauthorized' } });
+            component['providerMode'].set('other');
+
+            await save();
+
+            expect(pluginService().savePluginConfig).toHaveBeenCalledWith('kip', {
+                configuration: { historySeriesServiceEnabled: false, registerAsHistoryApiProvider: false }
+            });
+            expect(toast.show).toHaveBeenCalledWith(
+                'Settings saved, but the history provider could not be saved on the server. Sign in with an administrator account to change it.',
+                0, false, 'error');
+        });
+    });
 });

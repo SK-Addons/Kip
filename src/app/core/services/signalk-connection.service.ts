@@ -46,11 +46,14 @@ export interface IEndpointStatus {
   subscribeAll?: boolean;
 }
 
+/** Longest time (ms) a Signal K discovery request may take before it fails. */
+export const HTTP_DISCOVERY_TIMEOUT_MS = 10000;
+
 @Injectable({
   providedIn: 'root'
 })
 export class SignalKConnectionService {
-  private readonly TIMEOUT_DURATION = 10000;
+  private readonly TIMEOUT_DURATION = HTTP_DISCOVERY_TIMEOUT_MS;
   private connectionStateMachine = inject(ConnectionStateMachine);
 
   constructor() {

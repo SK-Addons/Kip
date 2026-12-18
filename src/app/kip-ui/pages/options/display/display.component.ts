@@ -76,6 +76,8 @@ export class SettingsDisplayComponent implements OnInit {
   protected widgetHistoryDisabled = model<boolean>(false);
   protected wakeLockDisabled = model<boolean>(false);
   protected isKipHistoryProviderSelectable = signal<boolean>(false);
+  /** The history provider read from the KIP plugin, or null when it could not be read (no sign in, no plugin). */
+  private _serverProviderMode: 'kip' | 'other' | null = null;
   protected isPathValidationDisabled = model<boolean>(this.settings.getDisablePathValidation());
   // Guards concurrent plugin enable checks to avoid stale promise handlers mutating state
   private _pluginCheckSeq = 0;
@@ -145,13 +147,10 @@ export class SettingsDisplayComponent implements OnInit {
     this.settings.setWidgetHistoryDisabled(this.widgetHistoryDisabled());
     this.settings.setWakeLockDisabled(this.wakeLockDisabled());
     this.settings.setDisablePathValidation(this.isPathValidationDisabled());
-    // Await the server write; setKipPluginConfig() returns a Promise, so the old
-    // `if (!this.setKipPluginConfig())` was always false (a Promise is truthy) —
-    // the error branch was dead and "Configuration saved" lied on failure.
-    const ok = await this.setKipPluginConfig();
+    const ok = await this.saveHistoryProviderIfChanged();
     this.displayForm()?.form.markAsPristine();
     if (!ok) {
-      this.toast.show('Failed to save KIP plugin configuration on server.', 0, false, 'error');
+      this.toast.show('Settings saved, but the history provider could not be saved on the server. Sign in with an administrator account to change it.', 0, false, 'error');
       return;
     }
     this.toast.show("Configuration saved", 1000, true, 'message');
@@ -185,10 +184,18 @@ export class SettingsDisplayComponent implements OnInit {
     const seriesEnabled = pluginConfig.historySeriesServiceEnabled === true;
     this.isKipHistoryProviderSelectable.set((pluginConfig.nodeSqliteAvailable as boolean) ?? false);
     this.providerMode.set(seriesEnabled && this.isKipHistoryProviderSelectable() ? 'kip' : 'other');
+    this._serverProviderMode = this.providerMode();
 
   }
 
-  private async setKipPluginConfig(): Promise<boolean> {
+  /**
+   * Writes the history provider to the KIP plugin, only when the user changed it: the write needs an administrator
+   * sign in, and the other settings of this page are local. Never writes a choice that was not read from the plugin.
+   *
+   * @returns False when the server refused the write.
+   */
+  private async saveHistoryProviderIfChanged(): Promise<boolean> {
+    if (this._serverProviderMode === null || this.providerMode() === this._serverProviderMode) return true;
     const providerEnabled = this.isKipHistoryProviderSelectable();
     const useKipProvider = this.providerMode() === 'kip' && providerEnabled;
     const config: IPluginConfigSaveRequest = {
@@ -198,6 +205,7 @@ export class SettingsDisplayComponent implements OnInit {
       }
     };
     const result = await this.pluginConfig.savePluginConfig(this.KIP_DATA_PLUGIN_ID, config);
+    if (result.ok) this._serverProviderMode = this.providerMode();
     return result.ok;
   }
 

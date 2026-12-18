@@ -9,7 +9,7 @@ import type { DialogDashboardPageEditorData } from '../../../core/interfaces/dia
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { DragStateService } from '../../../core/services/drag-state.service';
-import { DashboardsEditorComponent } from './dashboards-editor.component';
+import { autoScrollStep, DashboardsEditorComponent } from './dashboards-editor.component';
 
 describe('DashboardsManageComponent', () => {
   let component: DashboardsEditorComponent;
@@ -96,5 +96,29 @@ describe('DashboardsManageComponent', () => {
     fixture.destroy();
 
     expect(TestBed.inject(DragStateService).isDragging()).toBe(false);
+  });
+});
+
+describe('autoScrollStep', () => {
+  // A list from 100 to 900 px: 100 px bands at the top and bottom.
+  it('leaves the list still away from its edges', () => {
+    expect(autoScrollStep(500, 100, 900)).toBe(0);
+    expect(autoScrollStep(800, 100, 900)).toBe(0);
+  });
+
+  it('scrolls down near the bottom and up near the top, faster closer to the edge', () => {
+    expect(autoScrollStep(850, 100, 900)).toBe(6);
+    expect(autoScrollStep(900, 100, 900)).toBe(12);
+    expect(autoScrollStep(150, 100, 900)).toBe(-6);
+    expect(autoScrollStep(100, 100, 900)).toBe(-12);
+  });
+
+  it('keeps the fastest step when the pointer goes past an edge', () => {
+    expect(autoScrollStep(950, 100, 900)).toBe(12);
+    expect(autoScrollStep(40, 100, 900)).toBe(-12);
+  });
+
+  it('narrows the bands on a short list, so its middle never scrolls', () => {
+    expect(autoScrollStep(250, 100, 400)).toBe(0);
   });
 });

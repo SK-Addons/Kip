@@ -40,6 +40,10 @@ describe('ConnectionStateMachine', () => {
     expect(retryWindowMs).toBe(12000);
   });
 
+  it('adds the time each retry may take to the HTTP retry window', () => {
+    expect(service.getHttpRetryWindowMs(2000, 10000)).toBe(42000);
+  });
+
   describe('when KIP comes back', () => {
     it('leaves a WebSocket retry under way to its own timer', () => {
       service.enableWebSocketMode();
