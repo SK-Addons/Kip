@@ -82,7 +82,7 @@ KIP widgets turn Signal K data into readable visuals and controls. Available wid
 - **Radial** – Radial gauge with configurable dials and zone highlighting.
 - **Compass** – Rotating compass gauge with multiple cardinal indicator options.
 - **Level Gauge** – Dual-scale heel angle indicator for trim tuning and sea-state monitoring.
-- **Pitch & Roll** – Horizon-style attitude indicator showing live pitch and roll degrees.
+- **Pitch & Heel** – Pitch and heel on arc scales around a small sailboat that moves with the boat, with live readings and the range of motion of the last minute.
 - **Classic Steel** – Traditional steel-look linear & radial gauges with range sizes and zone highlights.
 - **Windsteer** – Combines wind, wind sectors, heading, COG, and waypoint info for wind steering.
 - **Wind Trends** – Real-time True Wind trends with dual axes for direction and speed, live values, and averages.

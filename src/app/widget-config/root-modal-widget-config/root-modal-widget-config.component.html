@@ -482,6 +482,42 @@
                   </mat-checkbox>
                 </div>
               }
+              <!-- Pitch & Heel: two per row; each axis with its reverse option, heel before pitch -->
+              @if (widgetConfig?.gauge?.type === 'horizon') {
+                <mat-form-field formGroupName="gauge">
+                  <mat-label>Values position</mat-label>
+                  <mat-select formControlName="readoutPosition" name="readoutPosition">
+                    <mat-option value="bottom">Bottom</mat-option>
+                    <mat-option value="left">Left</mat-option>
+                    <mat-option value="right">Right</mat-option>
+                  </mat-select>
+                </mat-form-field>
+                <div formGroupName="gauge">
+                  <mat-checkbox name="sideLabel" formControlName="sideLabel">
+                    Show Direction Labels
+                  </mat-checkbox>
+                </div>
+                <div formGroupName="gauge">
+                  <mat-checkbox name="showRoll" formControlName="showRoll">
+                    Show Heel
+                  </mat-checkbox>
+                </div>
+                <div formGroupName="gauge">
+                  <mat-checkbox name="invertRoll" formControlName="invertRoll">
+                    Reverse Heel Axis
+                  </mat-checkbox>
+                </div>
+                <div formGroupName="gauge">
+                  <mat-checkbox name="showPitch" formControlName="showPitch">
+                    Show Pitch
+                  </mat-checkbox>
+                </div>
+                <div formGroupName="gauge">
+                  <mat-checkbox name="invertPitch" formControlName="invertPitch">
+                    Reverse Pitch Axis
+                  </mat-checkbox>
+                </div>
+              }
               @if ( (widgetConfig?.gauge?.type === 'ngRadial' && ['measuring','capacity'].includes(formMaster.value.gauge.subType))
                 || widgetConfig?.gauge?.type === 'ngLinear') {
                 <mat-form-field formGroupName="gauge">
@@ -796,53 +832,34 @@
                 </ng-container>
               }
               <!-- Steelgauge -->
-              @if (widgetConfig?.gauge?.type === "steel" || widgetConfig?.gauge?.type === 'horizon') {
-                @if (widgetConfig?.gauge?.type !== 'horizon') {
-                  <mat-form-field formGroupName="gauge">
-                    <mat-label>Background Style</mat-label>
-                    <mat-select
-                      placeholder="Select style..."
-                      formControlName="backgroundColor"
-                      name="backgroundColor">
-                      <mat-option value="darkGray">Dark Gray</mat-option>
-                      <mat-option value="satinGray">Satin Gray</mat-option>
-                      <mat-option value="lightGray">Light Gray</mat-option>
-                      <mat-option value="white">White</mat-option>
-                      <mat-option value="black">Black</mat-option>
-                      <mat-option value="beige">Beige</mat-option>
-                      <mat-option value="brown">Brown</mat-option>
-                      <mat-option value="red">Red</mat-option>
-                      <mat-option value="green">Green</mat-option>
-                      <mat-option value="blue">Blue</mat-option>
-                      <mat-option value="anthracite">Anthracite</mat-option>
-                      <mat-option value="mud">Mud</mat-option>
-                      <mat-option value="punchedSheet">Punched Sheet</mat-option>
-                      <mat-option value="carbon">Carbon</mat-option>
-                      <mat-option value="stainless">Stainless</mat-option>
-                      <mat-option value="brushedMetal">Brushed Metal</mat-option>
-                      <mat-option value="brushedStainless"
-                        >Brushed Stainless</mat-option>
-                      <mat-option value="turned">Turned</mat-option>
-                    </mat-select>
-                  </mat-form-field>
-                }
-                @if (widgetConfig?.gauge?.type === 'horizon') {
-                  <div formGroupName="gauge">
-                    <mat-checkbox name="invertPitch" formControlName="invertPitch">
-                      Reverse Pitch Axis
-                    </mat-checkbox>
-                  </div>
-                  <div formGroupName="gauge">
-                    <mat-checkbox name="invertRoll" formControlName="invertRoll">
-                      Reverse Roll Axis
-                    </mat-checkbox>
-                  </div>
-                  <div formGroupName="gauge">
-                    <mat-checkbox name="noFrameVisible" formControlName="noFrameVisible">
-                      Show Frame
-                    </mat-checkbox>
-                  </div>
-                }
+              @if (widgetConfig?.gauge?.type === "steel") {
+                <mat-form-field formGroupName="gauge">
+                  <mat-label>Background Style</mat-label>
+                  <mat-select
+                    placeholder="Select style..."
+                    formControlName="backgroundColor"
+                    name="backgroundColor">
+                    <mat-option value="darkGray">Dark Gray</mat-option>
+                    <mat-option value="satinGray">Satin Gray</mat-option>
+                    <mat-option value="lightGray">Light Gray</mat-option>
+                    <mat-option value="white">White</mat-option>
+                    <mat-option value="black">Black</mat-option>
+                    <mat-option value="beige">Beige</mat-option>
+                    <mat-option value="brown">Brown</mat-option>
+                    <mat-option value="red">Red</mat-option>
+                    <mat-option value="green">Green</mat-option>
+                    <mat-option value="blue">Blue</mat-option>
+                    <mat-option value="anthracite">Anthracite</mat-option>
+                    <mat-option value="mud">Mud</mat-option>
+                    <mat-option value="punchedSheet">Punched Sheet</mat-option>
+                    <mat-option value="carbon">Carbon</mat-option>
+                    <mat-option value="stainless">Stainless</mat-option>
+                    <mat-option value="brushedMetal">Brushed Metal</mat-option>
+                    <mat-option value="brushedStainless"
+                      >Brushed Stainless</mat-option>
+                    <mat-option value="turned">Turned</mat-option>
+                  </mat-select>
+                </mat-form-field>
                 <mat-form-field formGroupName="gauge">
                   <mat-label>Frame Style</mat-label>
                   <mat-select

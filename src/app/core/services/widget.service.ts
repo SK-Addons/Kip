@@ -366,8 +366,8 @@ export class WidgetService {
       componentClassName: 'WidgetHeelGaugeComponent'
     },
     {
-      name: 'Pitch & Roll',
-      description: 'Horizon-style attitude indicator showing live pitch and roll degrees with smooth animation—ideal for monitoring trim, heel, and sea-state response.',
+      name: 'Pitch & Heel',
+      description: 'Pitch and heel on arc scales around a small sailboat that moves with the boat, with live readings and the range of motion of the last minute.',
       icon: 'pitchRollGauge',
       minWidth: 1,
       minHeight: 2,

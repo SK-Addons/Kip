@@ -86,6 +86,7 @@ export class RootModalWidgetConfigComponent implements OnInit {
     this.setupWaypointVmgControlState();
     this.setupNeedleStyleControlState();
     this.setupSliderDecimalsControlState();
+    this.setupPitchRollControlState();
     this.formMaster.statusChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.saveDisabled.set(this.formMaster.invalid));
@@ -144,6 +145,12 @@ export class RootModalWidgetConfigComponent implements OnInit {
   /** Needle Style stays visible, disabled while the needle is off (value kept in getRawValue()). */
   private setupNeedleStyleControlState(): void {
     this.linkEnabled('gauge.enableNeedle', 'gauge.needleStyle', v => v === true);
+  }
+
+  /** Pitch & Heel: each Reverse Axis option stays visible, disabled while its axis is hidden. */
+  private setupPitchRollControlState(): void {
+    this.linkEnabled('gauge.showPitch', 'gauge.invertPitch', v => v === true);
+    this.linkEnabled('gauge.showRoll', 'gauge.invertRoll', v => v === true);
   }
 
   /** Slider: decimal places only apply when the value itself is shown; kept (disabled) for percentage or none. */
