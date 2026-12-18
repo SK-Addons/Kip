@@ -1,5 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { UntypedFormGroup, UntypedFormControl, FormsModule, ReactiveFormsModule }    from '@angular/forms';
+import { UntypedFormGroup, UntypedFormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SettingsService } from '../../../../core/services/settings.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { IUnitDefaults, UnitsService, IUnit } from '../../../../core/services/units.service';
@@ -37,8 +37,9 @@ export class SettingsUnitsComponent implements OnInit {
         units.push(unit);
       }
       this.groupUnits[groupRaw.group] = units;
-      // Generate formGroup
-      this.unitsFormGroup.addControl(groupRaw.group, new UntypedFormControl(unitsSettings[groupRaw.group]));
+      // Required here, not only in the template: a group without a saved default is invalid before the first check,
+      // so the Save button does not change state during it (NG0100).
+      this.unitsFormGroup.addControl(groupRaw.group, new UntypedFormControl(unitsSettings[groupRaw.group], Validators.required));
     }
     this.unitsFormGroup.updateValueAndValidity();
   }
