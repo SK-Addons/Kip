@@ -8,8 +8,7 @@ import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/services/app-service';
 import { readingWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../../widget-kit/controls/control-colors';
-import { playBeep } from '../../widget-kit/racing/racing';
-import { UserActivationService } from '../../core/services/user-activation.service';
+import { SoundService } from '../../core/services/sound.service';
 
 @Component({
   selector: 'widget-racetimer',
@@ -24,7 +23,7 @@ export class WidgetRaceTimerComponent {
 
   // Host2 runtime (for config + timers not path-driven)
   protected readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly activation = inject(UserActivationService);
+  private readonly sound = inject(SoundService);
   private readonly timers = inject(TimersService);
   private readonly destroyRef = inject(DestroyRef);
   /** Active subscription to the shared race timer; replaced on re-arm, torn down on destroy. */
@@ -131,6 +130,6 @@ export class WidgetRaceTimerComponent {
   }
 
   protected beep(frequency = 440, duration = 100) {
-    if (this.runtime.options()?.playBeeps) playBeep(frequency, duration, this.activation);
+    if (this.runtime.options()?.playBeeps) this.sound.beep(frequency, duration);
   }
 }

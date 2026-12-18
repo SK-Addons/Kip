@@ -1,10 +1,10 @@
 import { Injectable, signal, inject } from '@angular/core';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
-import { SettingsService } from './settings.service';
-import { UserActivationService } from './user-activation.service';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs/operators';
+import { SoundService } from './sound.service';
 import { ToastSnackbarComponent, type ToastSeverity, type ToastSnackbarData } from '../../kip-ui/shared/toast-snackbar/toast-snackbar.component';
+
+/** Volume of the toast sound, from 0 to 1. */
+const TOAST_VOLUME = 0.3;
 
 export interface SnackItem {
   message: string;
@@ -17,15 +17,7 @@ export interface SnackItem {
 @Injectable({ providedIn: 'root' })
 export class ToastService {
   private readonly snackBar = inject(MatSnackBar);
-  private readonly app = inject(SettingsService);
-  private readonly soundDisabled = toSignal(
-    this.app.getNotificationServiceConfigAsO().pipe(
-      map(config => config.sound.disableSound)
-    ),
-    { initialValue: this.app.getNotificationConfig().sound.disableSound }
-  );
-  private readonly activation = inject(UserActivationService);
-  private toastAudio: HTMLAudioElement | null = null;
+  private readonly sound = inject(SoundService);
   /** The message that stays until KIP unpins it, and its toast while it is shown. */
   private pinned: { message: string; severity: ToastSeverity } | null = null;
   private pinnedRef: MatSnackBarRef<ToastSnackbarComponent> | null = null;
@@ -42,8 +34,8 @@ export class ToastService {
    * @param duration Display duration in milliseconds before automatic dismissal.
    * Duration value of 0 is indefinite or until user clicks the action button.
    * Defaults to 10000 if no value is provided.
-   * @param silent A boolean that defines if the notification should make no sound.
-   * Defaults false.
+   * @param silent A boolean that defines if the notification should make no sound (an app sound, which the user can
+   * mute). Defaults true.
    * @param severity Severity styling for the snackbar. Defaults to 'message'
    * - 'message': no icon or title
    * - 'info': blue info icon and Info title
@@ -65,19 +57,7 @@ export class ToastService {
     const ref = this.open(data, duration);
 
     this.lastSnack.set(snack);
-    if (silent || this.soundDisabled()) return ref;
-    if (!this.toastAudio) {
-      this.toastAudio = new Audio('assets/notification.mp3');
-      this.toastAudio.preload = 'auto';
-      this.toastAudio.volume = 0.3;
-    }
-    // restart sound for rapid successive notifications
-    this.toastAudio.currentTime = 0;
-    this.toastAudio.play().catch((err: unknown) => {
-      // The browser plays sounds only after the user touched KIP
-      console.debug('Toast audio playback blocked:', err instanceof Error ? err.message : err);
-      this.activation.request('sound');
-    });
+    if (!silent) this.sound.play('notification', TOAST_VOLUME);
     return ref;
   }
 

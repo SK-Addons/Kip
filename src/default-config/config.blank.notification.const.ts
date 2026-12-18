@@ -11,6 +11,7 @@ export const DefaultNotificationConfig = {
   },
   "sound": {
     "disableSound": false,
+    "muteApp": false,
     "muteNormal": true,
     "muteNominal": true,
     "muteWarn": true,

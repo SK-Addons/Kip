@@ -4,8 +4,7 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 
 import { ToastService } from './toast.service';
-import { SettingsService } from './settings.service';
-import { UserActivationService } from './user-activation.service';
+import { SoundService } from './sound.service';
 import { ToastSnackbarComponent } from '../../kip-ui/shared/toast-snackbar/toast-snackbar.component';
 
 /** A toast on the screen: the snack bar shows one at a time, and a new one closes the one shown. */
@@ -34,16 +33,8 @@ class MatSnackBarMock {
     }
 }
 
-class SettingsServiceMock {
-    public readonly cfg = { sound: { disableSound: true } };
-
-    public getNotificationServiceConfigAsO() {
-        return new BehaviorSubject(this.cfg).asObservable();
-    }
-
-    public getNotificationConfig() {
-        return this.cfg;
-    }
+class SoundServiceMock {
+    public play = vi.fn();
 }
 
 describe('ToastService', () => {
@@ -55,7 +46,7 @@ describe('ToastService', () => {
             providers: [
                 ToastService,
                 { provide: MatSnackBar, useClass: MatSnackBarMock },
-                { provide: SettingsService, useClass: SettingsServiceMock }
+                { provide: SoundService, useClass: SoundServiceMock }
             ]
         });
         service = TestBed.inject(ToastService);
@@ -136,21 +127,13 @@ describe('ToastService', () => {
         });
     });
 
-    it('asks the user to touch the screen when the browser blocks the sound', async () => {
-        TestBed.resetTestingModule();
-        TestBed.configureTestingModule({
-            providers: [
-                { provide: MatSnackBar, useClass: MatSnackBarMock },
-                { provide: SettingsService, useValue: Object.assign(new SettingsServiceMock(), { cfg: { sound: { disableSound: false } } }) }
-            ]
-        });
-        vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new DOMException('Blocked', 'NotAllowedError'));
-        vi.spyOn(console, 'debug').mockImplementation(() => undefined);
-        const activation = TestBed.inject(UserActivationService);
+    it('plays the toast sound unless the toast is silent', () => {
+        const sound = TestBed.inject(SoundService) as unknown as SoundServiceMock;
 
-        TestBed.inject(ToastService).show('Alarm', 1000, false);
+        service.show('Saved', 1000);
+        expect(sound.play).not.toHaveBeenCalled();
 
-        await vi.waitFor(() => expect(activation.waiting()).toEqual(['sound']));
-        vi.restoreAllMocks();
+        service.show('Disconnected', 1000, false);
+        expect(sound.play).toHaveBeenCalledExactlyOnceWith('notification', expect.any(Number));
     });
 });

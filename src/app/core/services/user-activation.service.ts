@@ -5,9 +5,17 @@ import { Observable, Subject } from 'rxjs';
 export type TActivationNeed = 'sound' | 'screen';
 
 /**
+ * The events that can count as the user's touch. A browser counts some of them only: Safari on iPhone counts a tap,
+ * but not the end of a drag; others count a touch at its `pointerup`, a click at its press (`pointerup` comes just
+ * after). One touch sends several of them: the first that the browser counts serves.
+ */
+const ACTIVATION_EVENTS = ['pointerup', 'touchend', 'click', 'keydown'] as const;
+
+/**
  * Browsers let a page play sounds and keep the screen on only after the user touched it (a tap, a click or a key
- * press). A service that the browser refused says what it waits for with `request()`. KIP then asks the user to touch
- * the screen, and at the next touch `activated$` tells the services to try again. One touch serves them all.
+ * press, not a drag). A service that the browser refused says what it waits for with `request()`. KIP then asks the user to touch
+ * the screen, and at the next touch `activated$` tells the services to try again. The first touch of the page tells
+ * them too: some browsers (Safari) start the audio only during a touch, even after it. One touch serves them all.
  *
  * @example
  * const activation = inject(UserActivationService);
@@ -24,17 +32,15 @@ export class UserActivationService {
   );
   private readonly activations = new Subject<void>();
   /**
-   * Emits during the user's touch, when something was waiting. Try again at once, before waiting for anything: the
-   * browser allows the request only while the touch is going on.
+   * Emits during the first touch of the page, and during a touch when something was waiting. Try again at once, before
+   * waiting for anything: the browser allows the request only while the touch is going on.
    */
   public readonly activated$: Observable<void> = this.activations.asObservable();
 
   constructor() {
-    // A touch counts at its end, a click at its press: `pointerup` covers both, as the press came just before.
     const listeners = new AbortController();
     const options = { capture: true, passive: true, signal: listeners.signal };
-    document.addEventListener('pointerup', this.onActivation, options);
-    document.addEventListener('keydown', this.onActivation, options);
+    for (const type of ACTIVATION_EVENTS) document.addEventListener(type, this.onActivation, options);
     inject(DestroyRef).onDestroy(() => listeners.abort());
   }
 
@@ -50,9 +56,16 @@ export class UserActivationService {
 
   private readonly onActivation = (event: Event): void => {
     if (event instanceof KeyboardEvent && event.key === 'Escape') return; // Escape does not count as a touch
+    if (!browserCountsTheTouch()) return; // the end of a drag on an iPhone: the browser still refuses
+    const first = !this.hasBeenActive();
     this.hasBeenActive.set(true);
-    if (!this.waiting().length) return;
+    if (!first && !this.waiting().length) return;
     this.waiting.set([]); // what still fails asks again
     this.activations.next();
   };
+}
+
+/** Whether the browser counts the event being handled as the user's touch. A browser that cannot say counts it. */
+function browserCountsTheTouch(): boolean {
+  return (navigator as Partial<Navigator>).userActivation?.isActive ?? true;
 }
