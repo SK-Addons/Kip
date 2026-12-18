@@ -19,6 +19,7 @@ import {FormsModule} from '@angular/forms';
 import { readingWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatClock, playBeep, RACER_ERROR_LABEL } from '../../widget-kit/racing/racing';
+import { UserActivationService } from '../../core/services/user-activation.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 
 @Component({
@@ -53,6 +54,7 @@ export class WidgetRacerTimerComponent {
 
   // Injected directives/services
   protected readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly activation = inject(UserActivationService);
   private readonly streams = inject(WidgetStreamsDirective);
   private readonly signalk = inject(SignalkRequestsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -205,6 +207,6 @@ export class WidgetRacerTimerComponent {
   }
 
   private beep(frequency = 440, duration = 100) {
-    if (this.runtime.options()?.playBeeps) playBeep(frequency, duration);
+    if (this.runtime.options()?.playBeeps) playBeep(frequency, duration, this.activation);
   }
 }

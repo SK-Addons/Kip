@@ -2,9 +2,10 @@
  * This Service handles app notifications sent by the Signal K server.
  */
 import { Injectable, OnDestroy, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, map, Observable, Subscription } from 'rxjs';
 import { SettingsService } from "./settings.service";
-import { ToastService } from './toast.service';
+import { UserActivationService } from './user-activation.service';
 import { INotificationConfig } from '../interfaces/app-settings.interfaces';
 import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
 import { SignalkRequestsService } from './signalk-requests.service';
@@ -59,8 +60,7 @@ type IAlarmSeverities = Record<string, ISeverityLevel>;
 @Injectable({ providedIn: 'root' })
 export class NotificationsService implements OnDestroy {
   private settings = inject(SettingsService);
-  private toastService = inject(ToastService);
-  private audioBlockedNotificationShown = false;
+  private readonly activation = inject(UserActivationService);
   private data = inject(DataService);
   private requests = inject(SignalkRequestsService);
 
@@ -94,6 +94,9 @@ export class NotificationsService implements OnDestroy {
   private _lastEmittedValue: IAlarmInfo | null = null;
 
   constructor() {
+    this.activation.activated$
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.playActiveAlarm(true));
     this._notificationSettingsSubscription = this.settings.getNotificationServiceConfigAsO()
       .subscribe((config: INotificationConfig) => {
         this._notificationConfig = config;
@@ -385,24 +388,23 @@ export class NotificationsService implements OnDestroy {
     this._activeAlarmSoundtrack = trackId;
     player.muted = this._isMuted;
     player.currentTime = 0;
+    this.playActiveAlarm();
+  }
+
+  /**
+   * Plays the active alarm track. The browser plays sounds only after the user touched KIP: when it refuses, KIP asks
+   * the user to touch the screen, and plays the track again at the touch.
+   *
+   * @param duringTouch The request is made during the user's touch: a refusal then has another reason.
+   */
+  private playActiveAlarm(duringTouch = false): void {
+    const track = this._activeAlarmSoundtrack;
+    if (track == null || track === 1000) return;
+    const player = this.getPlayer(track);
+    if (!player.paused) return;
     player.play().catch((err: unknown) => {
-      // Autoplay blocked by browser policy - requires user interaction first
-      const errorMessage = err instanceof Error ? err.message : String(err);
-      console.debug('Alarm audio playback blocked:', errorMessage);
-      if (!this.audioBlockedNotificationShown) {
-        this.audioBlockedNotificationShown = true;
-        // Show persistent toast requiring user interaction to dismiss
-        const blockRef = this.toastService.show(
-          'Alarm sounds blocked by browser. Closing this message will enable audio.',
-          0, // No timeout - requires user to close
-          true, // Silent to avoid recursion
-          'warn'
-        );
-        // Reset flag when user dismisses, allowing audio to work after interaction
-        blockRef.afterDismissed().subscribe(() => {
-          this.audioBlockedNotificationShown = false;
-        });
-      }
+      console.debug('Alarm audio playback blocked:', err instanceof Error ? err.message : String(err));
+      if (!duringTouch && this._activeAlarmSoundtrack === track) this.activation.request('sound');
     });
   }
 

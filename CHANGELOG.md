@@ -12,6 +12,8 @@
 * Swipes need the same distance and speed everywhere in KIP, with their own values for touch, pen and mouse.
 * Safari on iPhone and iPad, also with KIP installed as an app: a swipe from the very side of the screen no longer goes back or forward in the browser history.
 * Android: the back gesture or button closes the open dialog, menu or side bar first. With nothing open, it goes back to the previous dashboard as before.
+* Phones and tablets: KIP keeps the screen on when you open it from the Home Screen, Android included, and in Safari on iPhone. Fullscreen mode still keeps it on everywhere. To turn it off, use Options, Display, Wake Lock. It works best from the Home Screen with Signal K served over HTTPS.
+* Browsers play sounds and keep the screen on only after a tap or click. One message now says so, for both, and one tap turns them on. Alarm sounds start at that tap, and the racing timers ask for it when their beeps are blocked.
 # v4.8.5
 ## Improvements
 * New Widgets help documentation section and AIS Radar Widget help documentation.

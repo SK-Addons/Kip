@@ -1,4 +1,4 @@
-import { Component, OnDestroy, inject, effect, Signal, DestroyRef, viewChild, ElementRef, untracked } from '@angular/core';
+import { Component, OnDestroy, inject, effect, Signal, DestroyRef, viewChild, ElementRef, untracked, computed } from '@angular/core';
 import { AuthenticationService } from './core/services/authentication.service';
 import { isAutoUpgradable, SettingsService } from './core/services/settings.service';
 import { SignalKDeltaService } from './core/services/signalk-delta.service';
@@ -24,9 +24,30 @@ import { DatasetStreamService } from './core/services/dataset-stream.service';
 import { ConfigurationUpgradeService } from './core/config-upgrade/configuration-upgrade.service';
 import { RemoteDashboardsService } from './core/services/remote-dashboards.service';
 import { ToastService } from './core/services/toast.service';
+import { TActivationNeed, UserActivationService } from './core/services/user-activation.service';
+import { ScreenService } from './core/services/screen.service';
 import { AppNetworkInitService, IBootstrapIssue } from './core/services/app-initNetwork.service';
 import { blockBrowserSwipes } from './core/utils/browser-swipes.util';
 import { DashboardHistorySeriesSyncService } from './core/services/dashboard-history-series-sync.service';
+import { map } from 'rxjs';
+
+/**
+ * The message that asks the user to touch the screen, or null when nothing waits for it.
+ *
+ * @param needs What waits for the user's touch.
+ * @returns The message, or null.
+ *
+ * @example
+ * activationPromptMessage(['sound', 'screen']);
+ */
+export function activationPromptMessage(needs: readonly TActivationNeed[]): string | null {
+  const sound = needs.includes('sound');
+  const screen = needs.includes('screen');
+  if (sound && screen) return 'Your browser requires a tap or click to play sounds and keep the screen on. Close this message to turn them on.';
+  if (screen) return 'Your browser requires a tap or click to keep the screen on. Close this message to turn it on.';
+  if (sound) return 'Your browser requires a tap or click to play sounds. Close this message to turn them on.';
+  return null;
+}
 
 @Component({
   selector: 'app-root',
@@ -56,6 +77,9 @@ export class AppComponent implements OnDestroy {
   private readonly _dashboard = inject(DashboardService);
   private readonly _remoteControl = inject(RemoteDashboardsService);
   private readonly toast = inject(ToastService);
+  private readonly _activation = inject(UserActivationService);
+  private readonly _screen = inject(ScreenService);
+  private readonly isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
   private readonly _notifications = inject(NotificationsService);
   protected readonly sidebars = inject(SidebarsService);
   private readonly _shortcuts = inject(ShortcutsService);
@@ -75,9 +99,34 @@ export class AppComponent implements OnDestroy {
   private scheduledOpen: number | null = null;
   private readonly OPEN_DELAY_MS = 300; // should match/ exceed sidenav close animation time
   private missingConfigPromptShown = false;
+  private readonly soundOn = toSignal(
+    this.settings.getNotificationServiceConfigAsO().pipe(map(config => !config.sound.disableSound)),
+    { initialValue: !this.settings.getNotificationConfig().sound.disableSound }
+  );
+  /**
+   * On a phone or a tablet, before the first touch, what the browser will block: the sounds, when they are on, and the
+   * screen, when KIP keeps it on by itself. On a computer, KIP waits for a service to be refused: a display without
+   * touch could never close the message.
+   */
+  private readonly startupNeeds = computed<TActivationNeed[]>(() => {
+    if (!this.isTouchDevice || this._activation.hasBeenActive()) return [];
+    return [
+      ...(this.soundOn() ? ['sound' as const] : []),
+      ...(this._screen.autoWakeLock() ? ['screen' as const] : [])
+    ];
+  });
+  private readonly activationPrompt = computed(() =>
+    activationPromptMessage([...this.startupNeeds(), ...this._activation.waiting()])
+  );
 
   constructor() {
     this._destroyRef.onDestroy(blockBrowserSwipes());
+
+    // One message asks the user to touch the screen, for everything that waits for it.
+    effect(() => {
+      const message = this.activationPrompt();
+      untracked(() => message ? this.toast.pin(message, 'warn') : this.toast.unpin());
+    });
 
     effect(() => {
       if (this.settings.configUpgrade()) {

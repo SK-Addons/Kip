@@ -16,6 +16,7 @@ export const DefaultAppConfig: IAppConfig = {
   "splitShellEnabled": true,
   "splitShellSide": "left",
   "splitShellSwipeDisabled": false,
+  "wakeLockDisabled": false,
   "splitShellWidth": 0.5,
   "widgetTitleSize": "medium"
 }

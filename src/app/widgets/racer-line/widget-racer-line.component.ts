@@ -17,6 +17,7 @@ import {ITheme} from '../../core/services/app-service';
 import { readingWidthEm, textWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatClock, playBeep, RACER_ERROR_LABEL } from '../../widget-kit/racing/racing';
+import { UserActivationService } from '../../core/services/user-activation.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { UnitsService } from '../../core/services/units.service';
 
@@ -34,6 +35,7 @@ export class WidgetRacerLineComponent {
 
   // Host2 directives/services
   protected readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly activation = inject(UserActivationService);
   private readonly streams = inject(WidgetStreamsDirective);
   private readonly signalk = inject(SignalkRequestsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -352,6 +354,6 @@ export class WidgetRacerLineComponent {
   }
 
   private beep(frequency = 440, duration = 100) {
-    if (this.runtime.options()?.playBeeps) playBeep(frequency, duration);
+    if (this.runtime.options()?.playBeeps) playBeep(frequency, duration, this.activation);
   }
 }

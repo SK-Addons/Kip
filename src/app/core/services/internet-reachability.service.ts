@@ -1,6 +1,7 @@
 import { computed, DestroyRef, inject, Injectable, OnDestroy, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent, merge } from 'rxjs';
+import { AppLifecycleService } from './app-lifecycle.service';
 import { ConnectionStateMachine } from './connection-state-machine.service';
 
 @Injectable({
@@ -8,6 +9,7 @@ import { ConnectionStateMachine } from './connection-state-machine.service';
 })
 export class InternetReachabilityService implements OnDestroy {
   private readonly connectionStateMachine = inject(ConnectionStateMachine);
+  private readonly lifecycle = inject(AppLifecycleService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly probeUrl = 'https://www.gstatic.com/generate_204';
@@ -44,13 +46,9 @@ export class InternetReachabilityService implements OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.recheckNow());
 
-    fromEvent(document, 'visibilitychange')
+    this.lifecycle.resumed$
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        if (document.visibilityState === 'visible') {
-          this.recheckNow();
-        }
-      });
+      .subscribe(() => this.recheckNow());
 
     if (this.useConnectionStateTriggers) {
       this.connectionStateMachine.status$

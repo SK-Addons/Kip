@@ -44,6 +44,7 @@ class SettingsServiceMock {
     public getSplitShellSide() { return 'left' as const; }
     public getSplitShellSwipeDisabled() { return false; }
     public getWidgetHistoryDisabled() { return false; }
+    public getWakeLockDisabled() { return false; }
     public setAutoNightMode(): void { }
     public setRedNightMode(): void { }
     public setWidgetTitleSize = vi.fn();
@@ -55,6 +56,7 @@ class SettingsServiceMock {
     public setSplitShellSide(): void { }
     public setSplitShellSwipeDisabled(): void { }
     public setWidgetHistoryDisabled(): void { }
+    public setWakeLockDisabled = vi.fn();
     public setDisablePathValidation(): void { }
 }
 
@@ -126,6 +128,20 @@ describe('SettingsNotificationsComponent', () => {
         await flushPromises();
 
         expect(settings.setWidgetTitleSize).toHaveBeenCalledWith('large');
+    });
+
+    it('saves the wake lock setting', async () => {
+        const settings = TestBed.inject(SettingsService) as unknown as SettingsServiceMock;
+        const toggle = ([...fixture.nativeElement.querySelectorAll('mat-slide-toggle')] as HTMLElement[])
+            .find(element => element.textContent?.includes('Disable the wake lock'))!
+            .querySelector('button') as HTMLButtonElement;
+
+        toggle.click();
+        fixture.detectChanges();
+        (component as unknown as { saveAllSettings: () => void }).saveAllSettings();
+        await flushPromises();
+
+        expect(settings.setWakeLockDisabled).toHaveBeenCalledWith(true);
     });
 
     it('shows single warning prompt with Ok action when plugin is installed but not enabled/configured', async () => {

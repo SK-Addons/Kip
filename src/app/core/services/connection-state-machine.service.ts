@@ -1,5 +1,7 @@
-import { Injectable, OnDestroy } from '@angular/core';
+import { inject, Injectable, OnDestroy } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable } from 'rxjs';
+import { AppLifecycleService } from './app-lifecycle.service';
 
 /**
  * Connection state enumeration
@@ -71,6 +73,9 @@ export class ConnectionStateMachine implements OnDestroy {
 
   constructor() {
     console.log('[ConnectionStateMachine] Service initialized');
+    inject(AppLifecycleService).resumed$
+      .pipe(takeUntilDestroyed())
+      .subscribe(({ hiddenForMs }) => this.checkConnectionOnResume(hiddenForMs));
   }
 
   /**
@@ -375,6 +380,24 @@ export class ConnectionStateMachine implements OnDestroy {
         );
       }
     }, this.config.retryIntervals[1]);
+  }
+
+  /**
+   * The browser may close the WebSocket while KIP is hidden (app switch, screen lock, device sleep). When KIP comes
+   * back, reconnect it if the server is still known, unless a retry is already under way.
+   */
+  private checkConnectionOnResume(hiddenForMs: number): void {
+    const reason = `App resumed after ${Math.round(hiddenForMs / 1000)} s`;
+    if (this.isFullyConnected()) {
+      console.log(`[ConnectionStateMachine] ${reason}: connection is active.`);
+    } else if (this._isInitializationMode) {
+      console.log(`[ConnectionStateMachine] ${reason}: still starting, nothing to do.`);
+    } else if (this.isHTTPConnected() && this.currentState !== ConnectionState.WebSocketRetrying) {
+      console.log(`[ConnectionStateMachine] ${reason}: WebSocket disconnected, reconnecting...`);
+      this.startWebSocketConnection();
+    } else {
+      console.log(`[ConnectionStateMachine] ${reason}: HTTP not connected, cannot start WebSocket.`);
+    }
   }
 
   private clearRetryTimer(): void {
