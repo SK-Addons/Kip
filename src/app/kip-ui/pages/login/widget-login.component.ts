@@ -1,5 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { Router } from '@angular/router';
 import { AuthenticationService } from "../../../core/services/authentication.service";
 import { SettingsService } from '../../../core/services/settings.service';
 import { ModalUserCredentialComponent } from '../../shared/modal-user-credential/modal-user-credential.component';
@@ -18,12 +19,13 @@ export class WidgetLoginComponent implements OnInit {
   private auth = inject(AuthenticationService);
   private toast = inject(ToastService);
   private settings = inject(SettingsService);
+  private router = inject(Router);
 
   public connectionConfig: IConnectionConfig | null = null;
 
   ngOnInit(): void {
     this.connectionConfig = this.settings.getConnectionConfig();
-    this.openUserCredentialModal("Sign in failed: Incorrect user/password. Enter valide credentials or access the Confifuration/Settings menu, validate the server URL or/and disable the user Sign in option");
+    this.openUserCredentialModal("Sign in failed: incorrect user or password. Enter valid credentials, or cancel to check the server URL or turn off Login to server in Settings.");
   }
 
   public openUserCredentialModal(errorMsg: string) {
@@ -42,8 +44,11 @@ export class WidgetLoginComponent implements OnInit {
     });
 
     dialogRef.afterClosed().subscribe(data => {
-      if (data === undefined || !data) {
-        return; //clicked Cancel or navigated await from page using url bar.
+      if (data === false) {
+        // Cancel: this page has nothing else to show, so open the settings where the server and sign-in are set.
+        void this.router.navigate(['/options']);
+      } else if (!data) {
+        return; // Closed by leaving the page: KIP is already going elsewhere.
       } else {
         connectionConfig.loginName = data.user;
         connectionConfig.loginPassword = data.password;
@@ -65,7 +70,7 @@ export class WidgetLoginComponent implements OnInit {
     })
     .catch((error: HttpErrorResponse) => {
       if (error.status == 401) {
-        this.openUserCredentialModal("Sign in failed: Invalide user/password. Enter valide credentials");
+        this.openUserCredentialModal("Sign in failed: invalid user or password. Enter valid credentials.");
         console.log("[Setting-SignalK Component] Sign in failed: " + error.error.message);
       } else if (error.status == 404) {
         this.toast.show("Login API not found at URL. See connection detail status in Configuration/Settings", 5000, false, 'error');
