@@ -264,21 +264,22 @@ export class ConnectionStateMachine implements OnDestroy {
   }
 
   /**
-   * Computes the total HTTP retry scheduling window based on configured retry count and intervals.
+   * Computes the total HTTP retry window: the delays between the retries, plus the time each retry may take.
    *
    * @param {number} graceMs Additional buffer added to the computed retry delay window.
+   * @param {number} attemptTimeoutMs Longest time one retry may take before it fails.
    * @returns {number} Total retry window in milliseconds.
    *
    * @example
-   * const waitMs = this.connectionStateMachine.getHttpRetryWindowMs(2000);
+   * const waitMs = this.connectionStateMachine.getHttpRetryWindowMs(2000, HTTP_DISCOVERY_TIMEOUT_MS);
    */
-  public getHttpRetryWindowMs(graceMs = 0): number {
+  public getHttpRetryWindowMs(graceMs = 0, attemptTimeoutMs = 0): number {
     const totalRetryDelayMs = Array.from({ length: this.config.httpRetryCount }, (_, index) => {
       const intervalIndex = Math.min(index, this.config.retryIntervals.length - 1);
       return this.config.retryIntervals[intervalIndex];
     }).reduce((sum, interval) => sum + interval, 0);
 
-    return totalRetryDelayMs + graceMs;
+    return totalRetryDelayMs + this.config.httpRetryCount * attemptTimeoutMs + graceMs;
   }
 
   /**

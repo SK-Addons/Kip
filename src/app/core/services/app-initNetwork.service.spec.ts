@@ -76,10 +76,22 @@ describe('AppNetworkInitService', () => {
         })
     };
 
+    let fonts: PropertyDescriptor | undefined;
+
+    afterEach(() => {
+        if (fonts) Object.defineProperty(document, 'fonts', fonts); else delete (document as { fonts?: unknown }).fonts;
+    });
+
     beforeEach(() => {
         isLoggedIn$.next(false);
         state$.next(ConnectionState.Disconnected);
         mockConnectionStateMachine.currentState = ConnectionState.Disconnected;
+        mockConnectionStateMachine.isHTTPConnected.mockReturnValue(false);
+        mockConnection.initializeConnection.mockReset().mockResolvedValue(undefined);
+        mockRouter.navigate.mockClear();
+        mockDatasetService.waitUntilReady.mockClear();
+        fonts = Object.getOwnPropertyDescriptor(document, 'fonts');
+        Object.defineProperty(document, 'fonts', { configurable: true, value: { load: vi.fn().mockResolvedValue([]) } });
         mockConnectionStateMachine.getHttpRetryWindowMs.mockClear();
         mockConnectionStateMachine.isHTTPConnected.mockClear();
         mockConnectionStateMachine.enableWebSocketMode.mockClear();
@@ -113,7 +125,7 @@ describe('AppNetworkInitService', () => {
             waitForHttpRetryCompletion: (timeoutMs?: number) => Promise<ConnectionState | null>;
         }).waitForHttpRetryCompletion();
 
-        expect(mockConnectionStateMachine.getHttpRetryWindowMs).toHaveBeenCalledWith(2000);
+        expect(mockConnectionStateMachine.getHttpRetryWindowMs).toHaveBeenCalledWith(2000, 10000);
         expect(result).toBe(ConnectionState.HTTPConnected);
     });
 
@@ -132,8 +144,6 @@ describe('AppNetworkInitService', () => {
         const statusLine = document.createElement('p');
         statusLine.id = 'loader-status';
         document.body.appendChild(statusLine);
-        const fonts = Object.getOwnPropertyDescriptor(document, 'fonts');
-        Object.defineProperty(document, 'fonts', { configurable: true, value: { load: vi.fn().mockResolvedValue([]) } });
         let shownWhileConnecting = '';
         mockConnection.initializeConnection.mockImplementationOnce(async () => {
             status$.next(status('HTTP connection failed. Retrying (1/3)...'));
@@ -146,7 +156,47 @@ describe('AppNetworkInitService', () => {
         expect(shownWhileConnecting).toBe('HTTP connection failed. Retrying (1/3)...');
         expect(statusLine.textContent).toBe('Loading history...');
         statusLine.remove();
-        if (fonts) Object.defineProperty(document, 'fonts', fonts); else delete (document as { fonts?: unknown }).fonts;
+    });
+
+    describe('when the first connection attempt fails', () => {
+        const bootstrapStatus = () => {
+            let last = '';
+            service.bootstrapStatus$.subscribe(value => last = value).unsubscribe();
+            return last;
+        };
+        /** The first attempt fails as a request that gets no answer: no HTTP status. */
+        const failFirstAttempt = () => {
+            mockConnection.initializeConnection.mockRejectedValueOnce(new Error('TimeoutError: Timeout has occurred'));
+            mockConnectionStateMachine.currentState = ConnectionState.HTTPRetrying;
+        };
+
+        it('waits for the last retry before it gives up and opens the settings', async () => {
+            failFirstAttempt();
+
+            const startup = service.initNetworkServices();
+            await new Promise(resolve => setTimeout(resolve)); // let the failed attempt run its course
+            expect(mockRouter.navigate).not.toHaveBeenCalled();
+
+            state$.next(ConnectionState.PermanentFailure);
+            await startup;
+
+            expect(mockRouter.navigate).toHaveBeenCalledWith(['/options']);
+            expect(bootstrapStatus()).toBe('degraded');
+        });
+
+        it('goes on with the startup when a retry connects', async () => {
+            failFirstAttempt();
+
+            const startup = service.initNetworkServices();
+            await new Promise(resolve => setTimeout(resolve)); // let the failed attempt run its course
+            mockConnectionStateMachine.isHTTPConnected.mockReturnValue(true);
+            state$.next(ConnectionState.HTTPConnected);
+            await startup;
+
+            expect(mockDatasetService.waitUntilReady).toHaveBeenCalled();
+            expect(mockRouter.navigate).not.toHaveBeenCalled();
+            expect(bootstrapStatus()).toBe('ready');
+        });
     });
 
     it('prunes orphan datasets once, when the dataset service is first created', () => {

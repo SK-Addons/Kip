@@ -9,7 +9,7 @@
 import { inject, Injectable, Injector, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { IConfig, IConnectionConfig } from "../interfaces/app-settings.interfaces";
-import { SignalKConnectionService } from "./signalk-connection.service";
+import { HTTP_DISCOVERY_TIMEOUT_MS, SignalKConnectionService } from "./signalk-connection.service";
 import { AuthenticationService } from './authentication.service';
 import { DefaultConnectionConfig } from '../../../default-config/config.blank.const';
 import { BehaviorSubject, Observable, Subscription } from 'rxjs';
@@ -27,6 +27,15 @@ const CONNECTION_CONFIG_KEY = 'connectionConfig';
 const LOADER_STATUS_ID = 'loader-status';
 export type TBootstrapStatus = 'starting' | 'ready' | 'degraded';
 export type TBootstrapIssueReason = 'none' | 'missing-shared-config' | 'network-unreachable' | 'unauthorized' | 'unknown';
+
+/** Every attempt to reach the Signal K server failed: no answer, a refused connection, or an error page. */
+class ServerUnreachableError extends Error {
+  readonly status = 0;
+
+  constructor() {
+    super('[AppInit Network Service] Signal K server unreachable after HTTP retries');
+  }
+}
 
 export interface IBootstrapIssue {
   reason: TBootstrapIssueReason;
@@ -78,12 +87,7 @@ export class AppNetworkInitService implements OnDestroy {
 
     try {
       if (this.config?.signalKUrl !== undefined && this.config.signalKUrl !== null) {
-        // Use SignalKConnectionService to initialize connection with the configured URL
-        await this.connection.initializeConnection(
-          {url: this.config.signalKUrl, new: false},
-          this.config.proxyEnabled,
-          this.config.signalKSubscribeAll
-        );
+        await this.connectToServer(this.config.signalKUrl);
       }
 
       if (!this.isLoggedIn && this.config?.signalKUrl && this.config?.useSharedConfig && this.config?.loginName && this.config?.loginPassword) {
@@ -139,9 +143,8 @@ export class AppNetworkInitService implements OnDestroy {
       }
 
       if (status === 0) {
-        const finalState = await this.waitForHttpRetryCompletion();
-        if (finalState === ConnectionState.HTTPConnected || this.connectionStateMachine.isHTTPConnected()) {
-          console.warn('[AppInit Network Service] Initial connection recovered during retry cycle. Skipping fallback route.');
+        if (this.connectionStateMachine.isHTTPConnected()) {
+          console.warn('[AppInit Network Service] Server reachable, but a later startup request failed. Skipping fallback route.');
         } else {
           console.warn("[AppInit Network Service] Initialization failed after HTTP retries. Redirecting to settings page.");
           await this.router.navigate(['/options']);
@@ -208,8 +211,31 @@ export class AppNetworkInitService implements OnDestroy {
     return this.datasetService;
   }
 
+  /**
+   * Connects to the Signal K server. The state machine retries any failed discovery, a request that gets no answer
+   * included: startup waits for its last attempt, and goes on as usual when one of them connects.
+   */
+  private async connectToServer(url: string): Promise<void> {
+    try {
+      await this.connection.initializeConnection(
+        { url, new: false },
+        this.config.proxyEnabled,
+        this.config.signalKSubscribeAll
+      );
+    } catch (error) {
+      console.warn('[AppInit Network Service] Connection failed. Waiting for the HTTP retries.', error);
+      const finalState = await this.waitForHttpRetryCompletion();
+      if (finalState === ConnectionState.HTTPConnected || this.connectionStateMachine.isHTTPConnected()) {
+        console.log('[AppInit Network Service] Connection recovered during the HTTP retries.');
+        return;
+      }
+      throw new ServerUnreachableError();
+    }
+  }
+
   private async waitForHttpRetryCompletion(timeoutMs?: number): Promise<ConnectionState | null> {
-    const effectiveTimeoutMs = timeoutMs ?? this.connectionStateMachine.getHttpRetryWindowMs(2000);
+    // Each retry can take as long as its request timeout, on top of the delays between them.
+    const effectiveTimeoutMs = timeoutMs ?? this.connectionStateMachine.getHttpRetryWindowMs(2000, HTTP_DISCOVERY_TIMEOUT_MS);
     const terminalStates = new Set<ConnectionState>([
       ConnectionState.HTTPConnected,
       ConnectionState.PermanentFailure,
