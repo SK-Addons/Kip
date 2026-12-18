@@ -5,7 +5,10 @@ import { DragStateService } from '../services/drag-state.service';
  * Touch long-press duration (ms) for widgets being edited. Gridstack arms a touch drag after a
  * 300 ms hold: this leaves time to start moving before the widget menu opens.
  */
-export const WIDGET_EDIT_LONG_PRESS_MS = 900;
+export const WIDGET_EDIT_LONG_PRESS_MS = 1000;
+
+/** Longest time (ms) between the two taps of a double tap with a finger. */
+export const TOUCH_DOUBLE_TAP_MS = 300;
 
 /** A place in the window, in pixels from its top left corner. */
 export interface GesturePoint {
@@ -66,7 +69,7 @@ const PEN_LIMITS: Limits = {
 };
 /** A finger is never still: more room than with the other pointers. */
 const TOUCH_LIMITS: Omit<Limits, 'pressDuration'> = {
-  swipe: SWIPE_LIMITS.touch, pressSlop: 16, doubleTapInterval: 300, tapSlop: 20
+  swipe: SWIPE_LIMITS.touch, pressSlop: 16, doubleTapInterval: TOUCH_DOUBLE_TAP_MS, tapSlop: 20
 };
 
 /** Movement (px) that tells a horizontal gesture from a vertical one. */

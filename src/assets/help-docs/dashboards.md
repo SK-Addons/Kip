@@ -35,8 +35,9 @@ In edit mode, widgets are tinted and outlined, and their controls (buttons, swit
 - Add a widget (long press empty space → Add Widget)
 - Group related widgets in a **Container**: drag widgets in and out of it. A container has the same cells as the dashboard, so widgets keep their size. Its title uses the first row; turn off **Show Label** in its options to use that row for widgets. A widget that does not fit goes back to its place: make the container larger first
 - Move a widget: drag it. On a touch screen, hold it until its outline lights up, then drag. A dashed frame shows where it will go
-- Resize a widget: drag one of the arrows in its top right and bottom left corners. On a touch screen, hold the arrow until it lights up, then drag. A small widget has no room for the arrows: tap or click it, and they show around it
-- Move a container: drag its title, or the tab at its top when it has no title. Resize it by the thick lines of its top left and bottom right corners
+- Show the controls of a widget or a container: point at it with the mouse. On a touch screen, tap it: only the one tapped last shows its controls
+- Resize a widget: drag one of the round handles in its corners: all four with a mouse, top left and bottom right on a touch screen. On a touch screen, hold the handle until it lights up, then drag. A small widget has no room for the handles: tap or click it, and they show around it
+- Move a container: drag its title, or its move control (a tab at its top, or a circle in its title row). Resize it by the thick lines in its corners: all four with a mouse, top right and bottom left on a touch screen. Its title and its move control also open its options (double tap/double click) and its menu (long press)
 - Configure a widget (double tap/double click)
 - Duplicate a widget (long press → Duplicate)
 - Copy a widget (long press → Copy), then long press an empty area of a dashboard or a container to paste it there

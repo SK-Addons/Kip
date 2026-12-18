@@ -108,17 +108,16 @@ describe('GroupWidgetComponent', () => {
     dashboard.isEditMode.set(true);
   });
 
-  it('opens neither its menu nor its options from its move control', () => {
-    const moveControl: HTMLElement = fixture.nativeElement.querySelector('.group-handle');
+  it.each([true, false])('opens its menu and its options from its move control, with a title: %s', showLabel => {
+    fixture.componentRef.injector.get(WidgetRuntimeDirective).setRuntimeConfig({ showLabel });
+    fixture.detectChanges();
+    const moveControl = fixture.debugElement.query(By.css('.group-handle'));
 
-    vi.useFakeTimers();
-    moveControl.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, pointerType: 'touch' }));
-    vi.advanceTimersByTime(2000);
-    vi.useRealTimers();
-    moveControl.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    moveControl.triggerEventHandler('press', { x: 120, y: 10 });
+    expect(widgetEdit.openMenu).toHaveBeenCalledExactlyOnceWith(fixture.nativeElement, 'group-widget-test');
 
-    expect(widgetEdit.openMenu).not.toHaveBeenCalled();
-    expect(widgetEdit.openOptions).not.toHaveBeenCalled();
+    moveControl.triggerEventHandler('doubletap');
+    expect(widgetEdit.openOptions).toHaveBeenCalledTimes(1);
   });
 
   it('keeps a touch on one of its widgets from reaching the group', () => {
@@ -249,16 +248,9 @@ describe('GroupWidgetComponent', () => {
       expect(subGrid.opts.maxRow).toBe(13);
     });
 
-    it('limits a resize to the room of its widgets, then gives the group its own limits back', () => {
-      component.startResize(false);
-      expect(groupNode).toMatchObject({ minW: 7, minH: 9 });
-
-      component.stopResize();
-      expect(groupNode).toMatchObject({ minW: 3, minH: 4 });
-      expect(subGrid.engine.placeAll).not.toHaveBeenCalled();
-    });
-
-    describe('when its top left corner moves', () => {
+    describe('when it is resized', () => {
+      const topRight = { left: false, top: true };
+      const bottomLeft = { left: true, top: false };
       const widgets = () => subGrid.engine.nodes.map(({ x, y }) => [x, y]);
 
       beforeEach(() => {
@@ -266,25 +258,32 @@ describe('GroupWidgetComponent', () => {
         subGrid.engine.nodes = [{ x: 3, y: 2, w: 4, h: 5 }, { x: 7, y: 4, w: 5, h: 5 }];
       });
 
-      it('can lose the empty columns and rows before its first widgets, not more', () => {
-        component.startResize(true);
+      it.each([
+        { corner: 'top right', moves: topRight, limits: { minW: 12, minH: 8 } },
+        { corner: 'bottom left', moves: bottomLeft, limits: { minW: 9, minH: 10 } }
+      ])('can lose the empty columns and rows on the sides of its $corner corner, not more', ({ moves, limits }) => {
+        component.startResize(moves);
+        expect(groupNode).toMatchObject(limits);
 
-        expect(groupNode).toMatchObject({ minW: 9, minH: 8 });
+        component.stopResize();
+        expect(groupNode).toMatchObject({ minW: 3, minH: 4 });
       });
 
-      it('can lose all but its title when it is empty', () => {
+      it.each([topRight, bottomLeft])('can lose all but its title when it is empty: %o', moves => {
         subGrid.engine.nodes = [];
 
-        component.startResize(true);
+        component.startResize(moves);
 
         expect(groupNode).toMatchObject({ minW: 3, minH: 4 });
       });
 
       it.each([
-        { size: { x: 7, y: 8, w: 9, h: 8 }, cells: [[0, 0], [4, 2]], change: 'smaller' },
-        { size: { x: 3, y: 5, w: 13, h: 11 }, cells: [[4, 3], [8, 5]], change: 'larger' }
-      ])('keeps its widgets where they are on the dashboard when it gets $change', ({ size, cells }) => {
-        component.startResize(true);
+        { moves: topRight, size: { x: 4, y: 8, w: 12, h: 8 }, cells: [[3, 0], [7, 2]], change: 'smaller from its top right corner' },
+        { moves: topRight, size: { x: 4, y: 5, w: 13, h: 11 }, cells: [[3, 3], [7, 5]], change: 'larger from its top right corner' },
+        { moves: bottomLeft, size: { x: 7, y: 6, w: 9, h: 10 }, cells: [[0, 2], [4, 4]], change: 'smaller from its bottom left corner' },
+        { moves: bottomLeft, size: { x: 3, y: 6, w: 13, h: 11 }, cells: [[4, 2], [8, 4]], change: 'larger from its bottom left corner' }
+      ])('keeps its widgets where they are on the dashboard when it gets $change', ({ moves, size, cells }) => {
+        component.startResize(moves);
         Object.assign(groupNode, size);
         component.followResize();
 
@@ -296,8 +295,8 @@ describe('GroupWidgetComponent', () => {
       });
 
       it('puts its widgets back when the resize is canceled', () => {
-        component.startResize(true);
-        Object.assign(groupNode, { x: 7, y: 8, w: 9, h: 8 });
+        component.startResize(bottomLeft);
+        Object.assign(groupNode, { x: 7, y: 6, w: 9, h: 10 });
         component.followResize();
         Object.assign(groupNode, { x: 4, y: 6, w: 12, h: 10 }); // gridstack restores the group only
 
@@ -305,15 +304,15 @@ describe('GroupWidgetComponent', () => {
 
         expect(widgets()).toEqual([[3, 2], [7, 4]]);
       });
-    });
 
-    it('gets its columns back when a resize is canceled', () => {
-      component.startResize(false);
-      subGrid.columns = 15; // the group was made larger, then gridstack restored its size only
+      it('gets its columns back when a resize is canceled', () => {
+        component.startResize(topRight);
+        subGrid.columns = 15; // the group was made larger, then gridstack restored its size only
 
-      component.stopResize();
+        component.stopResize();
 
-      expect(subGrid.columns).toBe(12);
+        expect(subGrid.columns).toBe(12);
+      });
     });
 
     it('takes a widget only at its full size', () => {

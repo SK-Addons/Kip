@@ -618,9 +618,9 @@ describe('DashboardComponent', () => {
     });
 
     it.each([
-        { corner: 'top left', at: { clientX: 110, clientY: 212 }, fromTopLeft: true },
-        { corner: 'bottom right', at: { clientX: 292, clientY: 345 }, fromTopLeft: false }
-    ])('should tell a group that its $corner corner is held', ({ at, fromTopLeft }) => {
+        { corner: 'top right', at: { clientX: 292, clientY: 212 }, moves: { left: false, top: true } },
+        { corner: 'bottom left', at: { clientX: 110, clientY: 345 }, moves: { left: true, top: false } }
+    ])('should tell a group that its $corner corner is held', ({ at, moves }) => {
         const group = { startResize: vi.fn() };
         vi.spyOn(component as unknown as { getGroup: () => unknown }, 'getGroup').mockReturnValue(group);
         const el = document.createElement('div');
@@ -628,12 +628,13 @@ describe('DashboardComponent', () => {
 
         (component as unknown as { onResizeStart: (e: unknown) => void }).onResizeStart({ event: at, el });
 
-        expect(group.startResize).toHaveBeenCalledExactlyOnceWith(fromTopLeft);
+        expect(group.startResize).toHaveBeenCalledExactlyOnceWith(moves);
     });
 
     describe('a press on a widget in edit mode', () => {
         const press = (target: Element) =>
             (component as unknown as { onPress: (e: unknown) => void }).onPress({ target });
+        const chosen = () => [...document.querySelectorAll('.kip-chosen')].map(item => item.id);
         const shown = () => [...document.querySelectorAll('.kip-handles-out')].map(item => item.id);
         let items: HTMLElement[];
         const setSmall = (item: HTMLElement, isSmall: boolean) =>
@@ -655,37 +656,76 @@ describe('DashboardComponent', () => {
 
         afterEach(() => items.forEach(item => item.remove()));
 
-        it('should show the controls around one small widget at a time', () => {
+        it('should choose one widget at a time, and show the controls of a small one around it', () => {
             const [small, smallToo, large] = items;
             press(small.firstElementChild!);
+            expect(chosen()).toEqual(['small']);
             expect(shown()).toEqual(['small']);
             press(smallToo);
+            expect(chosen()).toEqual(['smallToo']);
             expect(shown()).toEqual(['smallToo']);
             press(large);
+            expect(chosen()).toEqual(['large']);
             expect(shown()).toEqual([]);
         });
 
-        it('should put them away for a press beside the widgets, a move, or the end of the edit', async () => {
+        it('should choose none for a press beside the widgets, or at the end of the edit', () => {
             const [small] = items;
             press(small);
             press(document.body);
-            expect(shown()).toEqual([]);
-
-            press(small);
-            (component as unknown as { onDragStart: (e: unknown) => void }).onDragStart({ el: small });
-            expect(shown()).toEqual([]);
+            expect([...chosen(), ...shown()]).toEqual([]);
 
             TestBed.tick();
             press(small);
             mockDashboardService.isEditMode.set(false);
             TestBed.tick();
-            expect(shown()).toEqual([]);
+            expect([...chosen(), ...shown()]).toEqual([]);
         });
 
-        it('should put them away when the dashboard changes size', () => {
+        it('should keep a moved widget chosen, with its controls around it at its new place', async () => {
+            const [small] = items;
+            const host = component as unknown as { onDragStart: (e: unknown) => void; onDragStop: (e: unknown) => void };
+            press(small);
+            host.onDragStart({ el: small });
+            expect(chosen()).toEqual(['small']);
+
+            host.onDragStop({ el: small });
+            await Promise.resolve();
+            expect(chosen()).toEqual(['small']);
+            expect(shown()).toEqual(['small']);
+        });
+
+        it('should place the controls of a small widget again when it is dropped in or out of a group', async () => {
+            const [small] = items;
+            const handle = small.appendChild(document.createElement('div'));
+            handle.className = 'ui-resizable-handle ui-resizable-nw';
+            handle.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0); // on the dashboard
+            press(small);
+            (component as unknown as { onDragStart: (e: unknown) => void }).onDragStart({ el: small });
+            handle.getBoundingClientRect = () => new DOMRect(10, 10, 44, 44); // off it, at the new place
+
+            document.dispatchEvent(new Event('mouseup', { bubbles: true })); // gridstack sends no dragstop then
+            await Promise.resolve();
+
+            expect(small.style.getPropertyValue('--kip-handle-nw-display')).toBe('none');
+            expect(chosen()).toEqual(['small']);
+        });
+
+        it('should let the second tap of a double tap reach what is under the controls it has just shown', () => {
+            vi.useFakeTimers();
+            press(items[2]);
+            expect(items[2].classList).toContain('kip-just-chosen');
+
+            vi.advanceTimersByTime(300);
+            expect(items[2].classList).not.toContain('kip-just-chosen');
+            expect(chosen()).toEqual(['large']);
+            vi.useRealTimers();
+        });
+
+        it('should choose none when the dashboard changes size', () => {
             press(items[0]);
             fixture.debugElement.query(By.directive(KipResizeObserverDirective)).triggerEventHandler('kipResize');
-            expect(shown()).toEqual([]);
+            expect([...chosen(), ...shown()]).toEqual([]);
         });
 
         it('should put them away once a resize has given the widget room', async () => {
@@ -699,12 +739,13 @@ describe('DashboardComponent', () => {
             setSmall(small, false);
             stopResize();
             await vi.waitFor(() => expect(shown()).toEqual([]));
+            expect(chosen()).toEqual(['small']);
         });
 
         it('should do nothing on a locked dashboard', () => {
             mockDashboardService.isEditMode.set(false);
             press(items[0]);
-            expect(shown()).toEqual([]);
+            expect([...chosen(), ...shown()]).toEqual([]);
         });
     });
 

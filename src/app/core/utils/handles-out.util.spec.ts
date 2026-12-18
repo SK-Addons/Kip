@@ -68,6 +68,17 @@ describe('resize controls around a small widget', () => {
     expect(displays()).toEqual(['none', '']);
   });
 
+  it('leaves alone a corner that the styles do not show', () => {
+    const nw = addHandle('nw');
+    nw.style.display = 'none';
+    place(nw, -30, -30);
+
+    showHandlesAround(item, dashboard);
+
+    expect(item.style.getPropertyValue('--kip-handle-nw-display')).toBe('');
+    expect(item.style.getPropertyValue('--kip-handle-nw-shift')).toBe('');
+  });
+
   it('keeps their places when gridstack makes new handles, as it does when the menu opens', () => {
     place(ne, 380, 100);
     showHandlesAround(item, dashboard);
