@@ -1,5 +1,5 @@
 import { Component, inject, OnDestroy } from '@angular/core';
-import { GestureDirective } from '../../../core/directives/gesture.directive';
+import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/directives/gesture.directive';
 import { Dashboard, DashboardService } from '../../../core/services/dashboard.service';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -9,6 +9,11 @@ import { DashboardsBottomSheetComponent } from '../dashboards-bottom-sheet/dashb
 import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
 import { DragStateService } from '../../../core/services/drag-state.service';
 
+/**
+ * Hold (ms) before a finger moves a dashboard tile, as gridstack waits on the dashboard: a quick swipe
+ * over the tiles opens the side menus instead. A mouse moves the tile at once.
+ */
+const TOUCH_DRAG_DELAY_MS = 300;
 
 @Component({
   selector: 'dashboards-editor',
@@ -22,6 +27,9 @@ export class DashboardsEditorComponent implements OnDestroy {
   protected _dashboard = inject(DashboardService);
   private _drag = inject(DragStateService);
   private _dialog = inject(DialogService);
+  protected readonly dragStartDelay = { touch: TOUCH_DRAG_DELAY_MS, mouse: 0 };
+  /** As for the widgets on the dashboard: time to start moving a tile after the hold, before its menu opens. */
+  protected readonly longPressMs = WIDGET_EDIT_LONG_PRESS_MS;
   /** True while the options of a dashboard are open */
   private _optionsOpen = false;
 
