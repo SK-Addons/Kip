@@ -2,10 +2,9 @@
  * This Service handles app notifications sent by the Signal K server.
  */
 import { Injectable, OnDestroy, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, map, Observable, Subscription } from 'rxjs';
 import { SettingsService } from "./settings.service";
-import { UserActivationService } from './user-activation.service';
+import { ISoundLoop, SoundService, TSoundName } from './sound.service';
 import { INotificationConfig } from '../interfaces/app-settings.interfaces';
 import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
 import { SignalkRequestsService } from './signalk-requests.service';
@@ -15,8 +14,8 @@ import { UUID } from '../utils/uuid.util';
 import { TMethod, ISignalKDataValueUpdate, ISkMetadata, ISignalKNotification, States, Methods } from '../interfaces/signalk-interfaces';
 import { IMeta } from '../interfaces/app-interfaces';
 
-const alarmTrack: Record<number, string> = {
-  1000: 'notification', // filler / silent (stop)
+/** The looping sound of each alarm track. Track 1000 is silence. */
+const alarmTrack: Record<number, TSoundName> = {
   1001: 'alert',
   1002: 'warn',
   1003: 'alarm',
@@ -60,7 +59,7 @@ type IAlarmSeverities = Record<string, ISeverityLevel>;
 @Injectable({ providedIn: 'root' })
 export class NotificationsService implements OnDestroy {
   private settings = inject(SettingsService);
-  private readonly activation = inject(UserActivationService);
+  private readonly sound = inject(SoundService);
   private data = inject(DataService);
   private requests = inject(SignalkRequestsService);
 
@@ -85,18 +84,13 @@ export class NotificationsService implements OnDestroy {
   private _notifications$ = new BehaviorSubject<INotification[]>([]);
   private _alarmsInfo$ = new BehaviorSubject<IAlarmInfo>({ audioSev: 0, visualSev: 0, alarmCount: 0, isMuted: false });
 
-  // --- HTMLAudioElement (audio) state ----------------------------------------
-  // Cache one player per track id and reuse across switches.
-  private _players = new Map<number, HTMLAudioElement>();
-  private _activeAlarmSoundtrack: number | null = null;
+  /** The alarm sound playing, if any. */
+  private _alarm: { track: number; loop: ISoundLoop } | null = null;
   private _isMuted = false;
 
   private _lastEmittedValue: IAlarmInfo | null = null;
 
   constructor() {
-    this.activation.activated$
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.playActiveAlarm(true));
     this._notificationSettingsSubscription = this.settings.getNotificationServiceConfigAsO()
       .subscribe((config: INotificationConfig) => {
         this._notificationConfig = config;
@@ -119,9 +113,6 @@ export class NotificationsService implements OnDestroy {
     this._resetServiceSubscription = this.data.isResetService().subscribe(reset => {
       if (reset) this.reset();
     });
-
-    // Pre-cache silent track player
-    this.getPlayer(1000);
   }
 
   private startNotificationStream() {
@@ -331,81 +322,35 @@ export class NotificationsService implements OnDestroy {
     );
   }
 
-  private getPlayer(track: number): HTMLAudioElement {
-    const existing = this._players.get(track);
-    if (existing) return existing;
-    const name = alarmTrack[track];
-    if (!name) {
-      console.warn('[Notification Service] Unknown track id', track);
-      return this.getPlayer(1000);
-    }
-    const player = new Audio(`assets/${name}.mp3`);
-    player.preload = 'auto';
-    player.loop = true;
-    player.muted = this._isMuted;
-    this._players.set(track, player);
-    return player;
-  }
-
   /**
    * Mutes/unmutes the currently playing alarm sound (if any).
    *
    * Also updates the emitted alarm summary (`isMuted`) and may influence computed audio severity.
    */
   mutePlayer(state: boolean) {
-    if (this._activeAlarmSoundtrack != null && this._activeAlarmSoundtrack !== 1000) {
-      const p = this._players.get(this._activeAlarmSoundtrack);
-      if (p) p.muted = state;
-    }
+    this._alarm?.loop.setMuted(state);
     this._isMuted = state;
     this.updateNotificationsState();
   }
 
   /**
-   * Switches the active looping alarm track.
+   * Switches the active looping alarm track. When the browser holds the sound back, it starts at the user's next touch.
    *
    * Track ids map to: 1000=stop/silent, 1001=alert, 1002=warn, 1003=alarm, 1004=emergency.
-   * This stops the previously active audio player (but keeps it cached for reuse).
    */
   playAlarm(trackId: number) {
-    if (this._activeAlarmSoundtrack === trackId) return;
+    if ((this._alarm?.track ?? 1000) === trackId) return;
+    this._alarm?.loop.stop();
+    this._alarm = null;
 
-    // Stop previous track (do not unload to allow reuse)
-    if (this._activeAlarmSoundtrack != null) {
-      const prev = this._players.get(this._activeAlarmSoundtrack);
-      if (prev) {
-        prev.pause();
-        prev.currentTime = 0;
-      }
-    }
-
-    if (trackId === 1000) {
-      this._activeAlarmSoundtrack = 1000;
+    const name = alarmTrack[trackId];
+    if (!name) {
+      if (trackId !== 1000) console.warn('[Notification Service] Unknown track id', trackId);
       return;
     }
-
-    const player = this.getPlayer(trackId);
-    this._activeAlarmSoundtrack = trackId;
-    player.muted = this._isMuted;
-    player.currentTime = 0;
-    this.playActiveAlarm();
-  }
-
-  /**
-   * Plays the active alarm track. The browser plays sounds only after the user touched KIP: when it refuses, KIP asks
-   * the user to touch the screen, and plays the track again at the touch.
-   *
-   * @param duringTouch The request is made during the user's touch: a refusal then has another reason.
-   */
-  private playActiveAlarm(duringTouch = false): void {
-    const track = this._activeAlarmSoundtrack;
-    if (track == null || track === 1000) return;
-    const player = this.getPlayer(track);
-    if (!player.paused) return;
-    player.play().catch((err: unknown) => {
-      console.debug('Alarm audio playback blocked:', err instanceof Error ? err.message : String(err));
-      if (!duringTouch && this._activeAlarmSoundtrack === track) this.activation.request('sound');
-    });
+    const loop = this.sound.loop(name);
+    loop.setMuted(this._isMuted);
+    this._alarm = { track: trackId, loop };
   }
 
   /**
@@ -426,16 +371,6 @@ export class NotificationsService implements OnDestroy {
     this._notifications$.complete();
     this._alarmsInfo$.complete();
 
-    // Stop and release all cached audio players
-    for (const p of this._players.values()) {
-      try {
-        p.pause();
-        p.currentTime = 0;
-        p.src = '';
-      } catch {
-        // ignore audio cleanup errors
-      }
-    }
-    this._players.clear();
+    this.playAlarm(1000);
   }
 }

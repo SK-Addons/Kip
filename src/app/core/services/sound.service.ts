@@ -1,0 +1,266 @@
+import { computed, DestroyRef, inject, Service } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { AppLifecycleService } from './app-lifecycle.service';
+import { SettingsService } from './settings.service';
+import { UserActivationService } from './user-activation.service';
+
+/** A sound file of KIP: `src/assets/<name>.mp3`. */
+export type TSoundName = 'notification' | 'alert' | 'warn' | 'alarm' | 'emergency';
+
+/** A sound that repeats until it is stopped. */
+export interface ISoundLoop {
+  /** Silences the sound, or brings it back, without stopping it. */
+  setMuted(muted: boolean): void;
+  /** Stops the sound for good. */
+  stop(): void;
+}
+
+/** Volume of the beeps: a sine wave is loud at full scale. */
+const BEEP_VOLUME = 0.1;
+/** Fade in and out of a beep, in seconds: a sound that starts or stops at once clicks. */
+const BEEP_FADE_S = 0.005;
+/** A short sound that waits longer than this for the browser to start the audio is dropped: it would come too late. */
+const LATE_MS = 250;
+
+type AudioContextCtor = typeof AudioContext;
+/** Safari: how the page's audio mixes with other apps, and whether the silent switch mutes it. */
+type NavigatorWithAudioSession = Navigator & { audioSession?: { type: string } };
+
+/**
+ * Plays KIP's sounds, all through one Web Audio context: one place starts the audio, volumes work on iOS too, and loops
+ * play without a gap.
+ * - App sounds (`beep()`, `play()`): toasts and widget beeps. Silent when the user disables all sounds or mutes the
+ *   app sounds.
+ * - Alarm sounds (`loop()`): the caller decides when they play.
+ *
+ * Browsers play sounds only after the user touched the page. When the browser holds the audio back, the service asks
+ * `UserActivationService` for a touch and starts the audio during it: the loops then play, the short sounds asked for
+ * before are dropped. Sound files load at their first use, once.
+ *
+ * @example
+ * const sound = inject(SoundService);
+ * sound.beep(880, 300);
+ * const alarm = sound.loop('alarm');
+ * alarm.stop();
+ */
+@Service()
+export class SoundService {
+  private readonly settings = inject(SettingsService);
+  private readonly activation = inject(UserActivationService);
+  private readonly config = toSignal(this.settings.getNotificationServiceConfigAsO(), {
+    initialValue: this.settings.getNotificationConfig()
+  });
+  /** True when the app sounds play: sounds on, and app sounds not muted. */
+  public readonly appSoundsOn = computed(() => {
+    const sound = this.config().sound;
+    return !sound.disableSound && !sound.muteApp;
+  });
+
+  private context: AudioContext | null = null;
+  private readonly buffers = new Map<TSoundName, Promise<AudioBuffer | null>>();
+  private loopCount = 0;
+
+  constructor() {
+    this.activation.activated$.pipe(takeUntilDestroyed()).subscribe(() => this.startDuringTouch());
+    // iOS suspends the audio while KIP is in the background. An alarm that cannot start again asks for a touch.
+    inject(AppLifecycleService).resumed$.pipe(takeUntilDestroyed()).subscribe(() => {
+      const context = this.context;
+      if (!context || context.state === 'running') return;
+      if (this.loopCount > 0) void this.start(context);
+      else context.resume().catch(() => undefined);
+    });
+    inject(DestroyRef).onDestroy(() => this.context?.close().catch(() => undefined));
+  }
+
+  /**
+   * Plays a short sine beep: an app sound.
+   *
+   * @param frequency Pitch in Hz.
+   * @param durationMs Length in milliseconds.
+   *
+   * @example
+   * sound.beep(450, 100);
+   */
+  public beep(frequency = 440, durationMs = 100): void {
+    if (!this.appSoundsOn()) return;
+    this.playSoon(context => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      const start = context.currentTime;
+      const end = start + durationMs / 1000;
+      const fade = Math.min(BEEP_FADE_S, (end - start) / 2);
+      oscillator.type = 'sine';
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(BEEP_VOLUME, start + fade);
+      gain.gain.setValueAtTime(BEEP_VOLUME, end - fade);
+      gain.gain.linearRampToValueAtTime(0, end);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        gain.disconnect();
+      };
+      oscillator.start(start);
+      oscillator.stop(end);
+    });
+  }
+
+  /**
+   * Plays a sound file once: an app sound.
+   *
+   * @param name The sound file.
+   * @param volume From 0 to 1.
+   *
+   * @example
+   * sound.play('notification', 0.3);
+   */
+  public play(name: TSoundName, volume = 1): void {
+    if (!this.appSoundsOn()) return;
+    this.playSoon(context => void this.load(context, name).then(buffer => {
+      if (!buffer) return;
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      source.buffer = buffer;
+      gain.gain.value = volume;
+      source.connect(gain).connect(context.destination);
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+      };
+      source.start();
+    }));
+  }
+
+  /**
+   * Plays a sound file over and over until `stop()`: an alarm sound. Muting the app sounds does not silence it; the
+   * caller checks whether sounds are disabled. When the browser holds the audio back, the sound starts at the user's
+   * next touch. On iOS it plays as media while it lasts: through the silent switch.
+   *
+   * @param name The sound file.
+   * @param volume From 0 to 1.
+   * @returns The loop, to mute or stop it.
+   *
+   * @example
+   * const alarm = sound.loop('emergency');
+   * alarm.setMuted(true);
+   * alarm.stop();
+   */
+  public loop(name: TSoundName, volume = 1): ISoundLoop {
+    const context = this.getContext();
+    if (!context) return { setMuted: () => undefined, stop: () => undefined };
+
+    this.loopCount++;
+    this.updateAudioSession();
+    const gain = context.createGain();
+    gain.gain.value = volume;
+    gain.connect(context.destination);
+    let source: AudioBufferSourceNode | null = null;
+    let stopped = false;
+
+    void this.load(context, name).then(buffer => {
+      if (!buffer || stopped) return;
+      source = context.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      source.connect(gain);
+      source.start();
+    });
+    if (context.state !== 'running') void this.start(context);
+
+    return {
+      setMuted: muted => { gain.gain.value = muted ? 0 : volume; },
+      stop: () => {
+        if (stopped) return;
+        stopped = true;
+        source?.stop();
+        source?.disconnect();
+        gain.disconnect();
+        this.loopCount--;
+        this.updateAudioSession();
+      }
+    };
+  }
+
+  /**
+   * Starts the audio during the user's touch, which Safari requires: a sound asked for later, outside a touch, then
+   * plays. Without a context yet, it makes one, unless the user disabled all sounds. A silent sound plays too: some iOS
+   * versions start the audio only when a sound plays during the touch. Refused during a touch, the audio is refused for
+   * another reason: no new ask.
+   */
+  private startDuringTouch(): void {
+    if (!this.context && this.config().sound.disableSound) return;
+    const context = this.getContext();
+    if (!context || context.state === 'running') return;
+    context.resume().catch(() => undefined);
+    const silence = context.createBufferSource();
+    silence.buffer = context.createBuffer(1, 1, context.sampleRate);
+    silence.connect(context.destination);
+    silence.onended = () => silence.disconnect();
+    silence.start();
+  }
+
+  /** Plays a short sound now when the audio runs, or as soon as the browser starts it, unless that comes too late. */
+  private playSoon(play: (context: AudioContext) => void): void {
+    const context = this.getContext();
+    if (!context) return;
+    if (context.state === 'running') {
+      play(context);
+      return;
+    }
+    const asked = performance.now();
+    void this.start(context).then(running => {
+      if (running && performance.now() - asked <= LATE_MS) play(context);
+    });
+  }
+
+  /** Asks the browser to start the audio, and the user for a touch when the browser holds it back. */
+  private start(context: AudioContext): Promise<boolean> {
+    if (!this.activation.hasBeenActive()) this.activation.request('sound'); // held back for sure
+    return context.resume().then(
+      () => context.state === 'running',
+      () => {
+        this.activation.request('sound');
+        return false;
+      }
+    );
+  }
+
+  private getContext(): AudioContext | null {
+    if (this.context) return this.context;
+    if (typeof window === 'undefined') return null;
+    const Ctor: AudioContextCtor | undefined = window.AudioContext
+      ?? (window as typeof window & { webkitAudioContext?: AudioContextCtor }).webkitAudioContext;
+    if (!Ctor) return null;
+    this.context = new Ctor();
+    return this.context;
+  }
+
+  /** Loads and decodes a sound file once. A file that fails to load is tried again at its next use. */
+  private load(context: AudioContext, name: TSoundName): Promise<AudioBuffer | null> {
+    let buffer = this.buffers.get(name);
+    if (!buffer) {
+      buffer = fetch(`assets/${name}.mp3`)
+        .then(response => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.arrayBuffer();
+        })
+        .then(data => context.decodeAudioData(data))
+        .catch((error: unknown) => {
+          this.buffers.delete(name);
+          console.warn(`[Sound Service] Cannot load the "${name}" sound:`, error instanceof Error ? error.message : error);
+          return null;
+        });
+      this.buffers.set(name, buffer);
+    }
+    return buffer;
+  }
+
+  /**
+   * iOS: while an alarm plays, the audio plays as media, through the silent switch. Otherwise the sounds mix with
+   * the other apps and follow the switch.
+   */
+  private updateAudioSession(): void {
+    const session = (navigator as NavigatorWithAudioSession).audioSession;
+    if (session) session.type = this.loopCount > 0 ? 'playback' : 'auto';
+  }
+}

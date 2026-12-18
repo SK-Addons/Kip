@@ -64,6 +64,7 @@ export const DemoAppConfig: IAppConfig = {
     },
     "sound": {
       "disableSound": false,
+      "muteApp": false,
       "muteNormal": true,
       "muteNominal": true,
       "muteWarn": false,

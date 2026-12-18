@@ -82,4 +82,4 @@ You can **Silence** or **Resolve** notifications.
 
 In **Settings > Notifications**, you can customize which notification states are displayed and enable or disable audio prompts to suit your preferences.
 
-> **Note:** Muting all notifications will also mute other KIP system sounds, such as those played when KIP connects to or disconnects from Signal K, not just zone-related alerts.
+> **Note:** **Disable all sounds** mutes every KIP sound: notification alarms, messages and widget beeps. **Mute KIP system sounds** mutes only the messages (such as when KIP connects to or disconnects from Signal K) and the widget beeps (such as the race timer countdown): notification alarms still sound.

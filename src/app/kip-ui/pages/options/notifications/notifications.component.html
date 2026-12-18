@@ -1,10 +1,17 @@
 <form (ngSubmit)="saveAllSettings()" #notificationsForm="ngForm" id="notificationSetting">
   <p>Configure audio and visual notification settings and stay
     informed of critical events.</p>
-    <mat-slide-toggle
-      name="disableNotifications"
-      [(ngModel)]="notificationConfig.sound.disableSound">
-        Disable audio
+  <mat-slide-toggle
+    name="disableSound"
+    [(ngModel)]="notificationConfig.sound.disableSound">
+      Disable all sounds
+  </mat-slide-toggle>
+  <br/><br/>
+  <mat-slide-toggle
+    name="muteApp"
+    [(ngModel)]="notificationConfig.sound.muteApp"
+    [disabled]="notificationConfig.sound.disableSound">
+      Mute KIP system sounds (messages and widget beeps)
   </mat-slide-toggle>
   <br/><br/>
   <mat-slide-toggle
