@@ -1,6 +1,9 @@
 @if (disableWidgetShell()) {
   <iframe
     #freeboardSkIframe
+    kipEmbeddedPage
+    [swipes]="!swipeDisabled()"
+    (load)="onPageLoad()"
     class="freeboardsk-iframe no-shell"
     width="100%"
     height="100%"
@@ -12,6 +15,9 @@
   <div class="widget-shell" style="overflow: clip; position: relative; width:100%; height:100%;">
     <iframe
       #freeboardSkIframe
+      kipEmbeddedPage
+      [swipes]="!swipeDisabled()"
+      (load)="onPageLoad()"
       class="freeboardsk-iframe"
       width="100%"
       height="100%"

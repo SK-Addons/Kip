@@ -60,10 +60,21 @@ CORS restrictions only apply when the protocol, hostname, or port of the embedde
    - Some websites may allow embedding only for specific trusted domains, which most probably, do not include your Signal K installation.
 
 3. **Consequences of Blocked Content in KIP**:
-   - When you enable the "Allow Input" Embed widget option, KIP needs to inject swipe gestures within the embedded application to trigger dashboard navigation, sidebar menu control, or use KIP's keyboard hotkeys while the focus is inside the iframe. To achieve this, KIP dynamically injects scripts into the iframe application. If CORS restrictions apply, this will be prohibited by the browser. This means that gestures and hotkeys will not work over the Embed widget. If you have a full-screen Embed widget, you could get stuck with no way to change dashboards or open menus.
+   - KIP's swipes and keyboard shortcuts do not work over a page from another address: the browser keeps KIP out of it. If you enable input on a full-screen Embed widget that shows such a page, you could get stuck with no way to change dashboards or open menus. Leave some space around the widget.
 
 4. **No Workaround for Restricted Websites**:
    - If the application does not allow iframe embedding, there is no way to bypass this restriction without the application owner's adding some kind of authorization for you. This is a browser-enforced security feature.
+
+## Swipes and Keyboard Shortcuts over the Page
+
+When input is enabled and the page has the same address as KIP (for example, all Signal K webapps), KIP and the page share your touches and keys:
+
+| You | What happens |
+|-----|--------------|
+| Swipe that starts near an edge of the page | KIP changes dashboard or opens a menu |
+| Tap, drag, zoom or scroll | Goes to the page, even a quick swipe that starts in the middle |
+| Use a KIP keyboard shortcut | KIP responds, even if you were using the page |
+| Type any other key | Goes to the page |
 
 ## How to Use the Embed Widget Effectively
 

@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +22,8 @@ describe('ShortcutsService', () => {
   type Action = keyof typeof actions;
   const isDashboardPage = signal(true);
   const actionsOpen = signal(false);
+  const notificationsOpen = signal(false);
+  const close = vi.fn(() => { actionsOpen.set(false); notificationsOpen.set(false); });
   let added: HTMLElement[];
 
   const add = (html: string): HTMLElement => {
@@ -54,10 +57,11 @@ describe('ShortcutsService', () => {
     vi.clearAllMocks();
     isDashboardPage.set(true);
     actionsOpen.set(false);
+    notificationsOpen.set(false);
     const { toggleActions, toggleNotifications, toggleFullScreen, toggleNightMode, ...dashboard } = actions;
     TestBed.configureTestingModule({
       providers: [
-        { provide: SidebarsService, useValue: { toggleActions, toggleNotifications, actionsOpen } },
+        { provide: SidebarsService, useValue: { toggleActions, toggleNotifications, actionsOpen, notificationsOpen, close } },
         { provide: DashboardService, useValue: { ...dashboard, isDashboardPage } },
         { provide: ScreenService, useValue: { toggleFullScreen } },
         { provide: AppService, useValue: { toggleNightMode } }
@@ -123,6 +127,123 @@ describe('ShortcutsService', () => {
     actionsOpen.set(true);
     press(keys);
     expect(actionsOpen()).toBe(false);
+  });
+
+  describe('with the keys of a page in an iframe', () => {
+    let page: Document;
+    const give = (key: string, target: EventTarget) => {
+      let isTaken: boolean | undefined;
+      target.addEventListener('keydown', event => isTaken = TestBed.inject(ShortcutsService).handle(event as KeyboardEvent), { once: true });
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, shiftKey: true }));
+      return isTaken;
+    };
+
+    beforeEach(() => { page = (add('<iframe></iframe>') as HTMLIFrameElement).contentDocument!; });
+
+    it('tells which ones it takes', () => {
+      expect(give('N', page.body)).toBe(true);
+      expect(asked()).toEqual(['toggleNightMode']);
+
+      expect(give('X', page.body)).toBe(false);
+      isDashboardPage.set(false);
+      expect(give('E', page.body)).toBe(false);
+      expect(asked()).toEqual(['toggleNightMode']);
+    });
+
+    it('leaves the arrows to a text field of the page', () => {
+      expect(give('ArrowLeft', page.body.appendChild(page.createElement('input')))).toBe(false);
+      expect(asked()).toEqual([]);
+    });
+  });
+
+  describe('with the close requests of the browser: back on Android, Escape on a computer', () => {
+    /** A close watcher as Chrome makes them: a request goes to the newest, which it ends. */
+    class FakeCloseWatcher {
+      static readonly active: FakeCloseWatcher[] = [];
+      onclose: (() => void) | null = null;
+      constructor() { FakeCloseWatcher.active.push(this); }
+      destroy(): void { FakeCloseWatcher.active.splice(FakeCloseWatcher.active.indexOf(this), 1); }
+      static request(): void {
+        const watcher = FakeCloseWatcher.active.at(-1);
+        watcher?.destroy();
+        watcher?.onclose?.();
+      }
+    }
+    let container: HTMLElement;
+    const settle = async () => {
+      await Promise.resolve(); // the observer of the overlays
+      TestBed.tick();
+    };
+    const openDialog = (onTap = vi.fn()): HTMLElement => {
+      const backdrop = container.appendChild(document.createElement('div'));
+      backdrop.className = 'cdk-overlay-backdrop';
+      backdrop.addEventListener('click', onTap);
+      return backdrop;
+    };
+
+    beforeEach(() => {
+      FakeCloseWatcher.active.length = 0;
+      Object.defineProperty(window, 'CloseWatcher', { configurable: true, value: FakeCloseWatcher });
+      TestBed.resetTestingModule();
+      const { toggleActions, toggleNotifications, toggleFullScreen, toggleNightMode, ...dashboard } = actions;
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: SidebarsService, useValue: { toggleActions, toggleNotifications, actionsOpen, notificationsOpen, close } },
+          { provide: DashboardService, useValue: { ...dashboard, isDashboardPage } },
+          { provide: ScreenService, useValue: { toggleFullScreen } },
+          { provide: AppService, useValue: { toggleNightMode } }
+        ]
+      });
+      TestBed.inject(ShortcutsService);
+      container = TestBed.inject(OverlayContainer).getContainerElement();
+      TestBed.tick();
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(window, 'CloseWatcher');
+      container.replaceChildren();
+    });
+
+    it('leaves them to the browser when nothing is open', () => {
+      expect(FakeCloseWatcher.active).toHaveLength(0);
+    });
+
+    it('closes an open side bar', async () => {
+      actionsOpen.set(true);
+      await settle();
+
+      FakeCloseWatcher.request();
+      await settle();
+
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(FakeCloseWatcher.active).toHaveLength(0);
+    });
+
+    it('closes the dialog in front first, as a tap on its backdrop, then the side bar under it', async () => {
+      const onTap = vi.fn();
+      notificationsOpen.set(true);
+      const backdrop = openDialog(onTap);
+      await settle();
+
+      FakeCloseWatcher.request();
+      expect(onTap).toHaveBeenCalledTimes(1);
+      expect(close).not.toHaveBeenCalled();
+
+      backdrop.remove(); // the dialog closed
+      await settle();
+      FakeCloseWatcher.request();
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops listening once what was open is closed another way', async () => {
+      const backdrop = openDialog();
+      await settle();
+      expect(FakeCloseWatcher.active).toHaveLength(1);
+
+      backdrop.remove();
+      await settle();
+      expect(FakeCloseWatcher.active).toHaveLength(0);
+    });
   });
 
   it('stops with the app', () => {
