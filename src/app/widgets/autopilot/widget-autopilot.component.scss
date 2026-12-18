@@ -72,6 +72,8 @@
 
 .ap-screen {
   position: relative;
+  // Own stacking context: the screen messages cover the display, and stay under the mode menu.
+  isolation: isolate;
   grid-column: 1 / -1;
   min-height: 0;
   display: flex;
