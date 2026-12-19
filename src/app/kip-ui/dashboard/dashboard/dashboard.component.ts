@@ -70,6 +70,8 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     engineClass: GroupGridEngine,
     acceptWidgets: true,
     subGridDynamic: false,
+    // Performance: see animate in gridOptions. In edit mode, the dashboard's animation reaches the group's widgets.
+    animate: false,
     class: 'group-container'
   };
 
@@ -83,6 +85,10 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     acceptWidgets: true,
     subGridDynamic: false,
     subGridOpts: this.subGridOptions,
+    // Performance: widgets glide to their new place in edit mode only (see the edit mode effect). The animation
+    // changes their size frame by frame, so outside edit mode each window resize (full screen, rotation, side
+    // panel) would lay out the whole dashboard and refit every widget for 0.3 s.
+    animate: false,
     children: []
   });
   /** Groups without enough room for the widget being moved. */
@@ -117,6 +123,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
           try {
             const gridCmp = this._gridstack();
             gridCmp.grid?.setStatic(!isEditMode);
+            gridCmp.grid?.setAnimation(isEditMode);
           } catch { /* ignore if grid not ready */ }
           if (!isEditMode) this.choose(null);
         }
@@ -136,6 +143,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     this._gridstack().grid?.setStatic(!this._previousEditMode);
+    this._gridstack().grid?.setAnimation(this._previousEditMode);
     this.syncGridEmptyState();
 
     this.dashboard.widgetAction$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe((action: widgetOperation | null) => {

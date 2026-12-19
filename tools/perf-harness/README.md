@@ -1,177 +1,193 @@
 # KIP Performance Measurement Harness
 
-Reproducible, honest before/after measurement of the main-thread **freezes**. Self-contained — its deps live in `perf-harness/package.json` and never touch the app's `package.json`.
+Reproducible before/after measurement of KIP builds: how fast the app loads, how much CPU and memory it uses in normal use and whether that memory grows, and how it holds up in the stress cases behind the main-thread **freezes**. Self-contained: its deps live in `tools/perf-harness/package.json` and never touch the app's `package.json`.
 
-### What it measures (the symptom, not proxies)
+### What it measures
 
-The same probe (`probe.js`) is injected into every build under test via Playwright
-`addInitScript`, so measurement code is identical across branches:
+The same probe (`probe.js`) is injected into every build under test via Playwright `addInitScript`, so measurement code is identical across branches. `lib/measure.mjs` adds what the page cannot see itself (CDP metrics, process CPU and memory). Every metric is defined in `lib/metrics.mjs`.
 
-| Metric | Meaning |
-|---|---|
-| `longTaskMaxMs` / `blockingTimeMs` | Longest single main-thread task, and total blocking time (Σ max(0, dur−50)). The browser's own "the main thread was stuck" signal. |
-| `taskLatencyMaxMs` / `p95` | A 16 ms self-rescheduling timer's lateness = **how long a queued handler (e.g. the exit-fullscreen keydown) waits**. The honest "frozen" proxy. |
-| `frameMaxGapMs` / `framesDropped` | rAF inter-frame gaps → dropped frames. |
-| `heapGrowthMB` / `heapSlopeKBps` | `usedJSHeapSize` slope over time (unbounded-growth findings). |
+| Group | Metrics | Source |
+|---|---|---|
+| Load | First contentful paint (KIP's splash text counts), largest contentful paint, first widget in the DOM, all widgets in the DOM, dashboard painted, DOMContentLoaded, load event, downloaded and JavaScript size, requests | Navigation and paint timing, a `MutationObserver` on `widget-host2`, resource timing |
+| CPU | Main thread busy (%), script / layout / style recalculation time per second, renderer and GPU process CPU (% of a core) | CDP `Performance.getMetrics`, CDP `SystemInfo.getProcessInfo` |
+| Memory | JS heap mean, peak and trend (least-squares slope), heap kept after GC end − start, DOM nodes and event listeners after GC end − start, renderer resident memory (RSS) mean and peak | Probe heap samples every 500 ms, CDP `HeapProfiler.collectGarbage` + `Runtime.getHeapUsage`, `ps` once a second |
+| Freezes | Longest task, total blocking time (Σ max(0, dur−50)), handler wait max and p95 (a 16 ms self-rescheduling timer's lateness: how long a queued handler, such as the exit-fullscreen keydown, waits), dropped frames (rAF gaps > 50 ms) | Probe: `longtask` observer, timer canary, rAF |
+
+CPU is throttled (10× by default) to stand in for low-power marine hardware, so times and CPU shares are those of a device about that many times slower than the test machine.
 
 ### How it works
 
-`run.mjs` builds a branch's **production** bundle in an isolated git worktree
-(`lib/build-serve.mjs`), serves it plus a **mock Signal K server** on one origin
-(`lib/server.mjs` — no CORS), injects the probe + a localStorage config that puts
-KIP in anonymous local mode (`lib/kip-config.mjs`), throttles CPU via CDP to emulate
-low-power marine hardware, runs each scenario K times, and writes
-`results/<label>.json` (raw + median/p95).
+Each build's **production** bundle, with source maps, is built in an isolated git worktree (`lib/build-serve.mjs`) and served with a **mock Signal K server** on one origin (`lib/server.mjs`, no CORS). A localStorage config puts KIP in anonymous local mode (`lib/kip-config.mjs`), in the config shape the build expects: `configVersion` 12 for builds before the GridStack 14 upgrade, 13 after. The version is read from the build's `src/default-config/config.blank.const.ts`.
 
-### Scenarios → audit findings (`scenarios.mjs`)
+A repetition (`lib/measure.mjs`):
+1. opens a fresh browser context (no cache, no storage) and loads the dashboard; the probe records the load milestones;
+2. starts the scenario's data stream and warms up;
+3. forces a GC, starts the counters, runs the measured window (the scenario's action or a wait), stops the counters, forces a GC again.
 
-| Scenario | Reproduces |
-|---|---|
-| `resize-storm` | Rank 1 — every widget lays out and fits its text again on each resize (the fullscreen enter/exit storm). |
-| `delta-storm-30x10` / `reconnect-backlog` | Rank 2 — delta ingestion / reconnect snapshot fan-out. |
-| `ais-radar-150` | Ranks 4/5 — AIS radar full re-render loops. |
-| `gauges-24` | Rank 7 — SVG radial gauge animation duty cycle. |
-| `ais-growth-churn` | Ranks 8/9 — unbounded AIS/track growth (heap slope). |
+### Scenarios (`scenarios.mjs`)
 
-## Using the Performance Measurement Harness
-This section is the end-to-end workflow for the harness tools. The flow is generate metrics (`run.mjs`), then build report (`report.mjs`), then optionally screenshot (`screenshot.mjs`).
+| Scenario | Category | Repeats | What it shows |
+|---|---|---|---|
+| `warm-load` | load | 8 | Reload of a typical dashboard (8 numerics, 4 radial gauges, AIS radar) after two loads in the same browser context: HTTP cache and V8 code cache filled. This is what crews get most: they open KIP again and again. |
+| `cold-load` | load | 8 | First start of the typical dashboard: fresh browser context, no cache, no storage. |
+| `typical-1min` | usage | 4 | Normal use for 1 minute: the typical dashboard, own-ship data at 1 Hz, 20 AIS targets. Mean CPU and memory, and whether memory grows. |
+| `idle-numeric-24` | usage | 5 | 24 numeric widgets at a low data rate. |
+| `resize-storm` | stress | 5 | Rank 1: every widget lays out and fits its text again on each resize (the fullscreen enter/exit storm). |
+| `delta-storm-30x10` / `reconnect-backlog` | stress | 5 | Rank 2: delta ingestion / reconnect snapshot fan-out. |
+| `ais-radar-150` | stress | 5 | Ranks 4/5: AIS radar full re-render loops. |
+| `gauges-24` | stress | 5 | Rank 7: SVG radial gauge animation duty cycle. |
+| `ais-growth-churn` | stress | 5 | Ranks 8/9: unbounded AIS/track growth. |
 
-### run.mjs
+The default repetitions are sized to check a direction during development: a full comparison of two builds takes about 35 minutes. `--category` runs one part only (about 5 minutes for `load`, 12 for `usage`, 18 for `stress`); `--scenarios` and `--repeats` shorten or lengthen it (raise `--repeats` for release measurements).
 
-#### 1) Generate perf metric files (`run.mjs`)
+The mock server caches files as the Signal K server serves a webapp (Express static defaults: `Cache-Control: public, max-age=0` with an ETag), so a reload revalidates each file (304) instead of downloading it again.
 
-Install harness dependencies once:
+## Using the harness
+
+Install the harness dependencies and its browser once:
 
 ```bash
 cd tools/perf-harness
 npm install
+npx playwright-core install chromium
 ```
 
-Generate baseline metrics from two branches:
+The harness runs Playwright's Chromium (Chrome for Testing). It has no auto-updater: an installed Google Chrome with a pending update can quit in the middle of a run. Set `CHROME_BIN` to use another Chrome or Chromium binary.
+
+### Compare two builds (`compare.mjs`)
+
+```bash
+node compare.mjs --a master --b modern-ui
+```
+
+This builds both refs, serves each with its own mock server (ports 4399 and 4400), and runs the repetitions of each scenario on both builds in alternating order (A B, B A, …), so drift of the machine over the run (heat, background work) weighs on both sides alike. Keep the machine otherwise idle while it runs. It writes, after each scenario:
+
+- `results/master.json` and `results/modern-ui.json` (every repetition plus aggregates);
+- `results/report-master-vs-modern-ui.md`.
+
+One part only:
+
+```bash
+node compare.mjs --a master --b modern-ui --category load
+node compare.mjs --a master --b modern-ui --category usage,stress
+```
+
+Fast iteration on builds that already exist:
+
+```bash
+# reuse worktrees/master and worktrees/modern-ui
+node compare.mjs --a master --b modern-ui --no-rebuild
+# or point at built folders
+node compare.mjs --a-public worktrees/master/public --a-label master --b-public ../../public --b-label dev --scenarios cold-load --repeats 5
+```
+
+### Measure one build (`run.mjs`)
 
 ```bash
 node run.mjs --branch master --label master
-node run.mjs --branch pr/userX/perf-work --label perf-preview
-```
-
-This writes metric files to:
-
-- `results/master.json`
-- `results/perf-preview.json`
-
-Use labels to control output names. `--label xyz` writes `results/xyz.json`.
-
-For repeatable comparisons, always pass an explicit `--label`.
-If omitted, `run.mjs` generates a unique default label (`<branch>-<UTC timestamp>`),
-which avoids accidental reuse of `master` worktree folders.
-
-#### 2) Select what code/build is measured
-
-`run.mjs` supports two ways to choose the code under test:
-
-- `--branch <git-ref>`: builds that branch/ref in an isolated worktree.
-- `--public <path>`: uses an already-built app directory instead of building a branch.
-
-Examples (when run from `tools/perf-harness`):
-
-```bash
-# Measure a branch by git ref
-node run.mjs --branch integration/perf-preview --label perf-preview
-
-# Measure an existing local build (fast iteration)
-node run.mjs --public ../../public --label dev
-```
-
-```bash
-# Measure only scenario ais-radar-150. Repeat it twice. Use existing local build (fast iteration)
 node run.mjs --public ../../public --label dev --scenarios ais-radar-150 --repeats 2
 ```
 
-If you run from the repository root instead, use:
+This writes `results/<label>.json`. Two runs made this way are measured one after the other; compare them with `report.mjs`, knowing that machine drift between the runs can bias the difference.
+
+`--shots` captures post-run screenshots for scenarios with `generateScreenshot: true` to `results/shots/<label>-<scenario>.png`.
+
+### Find what costs (`profile.mjs`)
+
+When the report shows a difference, `profile.mjs` says where it comes from:
 
 ```bash
-node tools/perf-harness/run.mjs --public ./public --label dev
+node profile.mjs --branch modern-ui --label modern-ui --scenario idle-numeric-24
+node profile.mjs --branch master --label master --scenario typical-1min --duration 20000 --no-rebuild
 ```
 
-### report.mjs
+It runs the scenario twice on one build: once with a Chrome trace (layout and style invalidation tracking, with stacks), once with the V8 sampling profiler (tracing inflates DOM calls, so script time comes from the untraced run). It writes to `results/traces/`:
 
-After you have at least two metric JSON files in `results/`, generate a markdown report:
+- `<label>-<scenario>.md`: the summary.
+  - Main-thread time by activity: script, layout, style recalculation, paint, GC.
+  - Layouts by layout root: `#document` means the whole page was laid out again; a smaller root means CSS containment kept the work local.
+  - Forced (synchronous) layouts.
+  - What makes layout and style dirty: reason, DOM node and source line.
+  - Script time by KIP source file and by function.
+- `<label>-<scenario>.json` (the trace) and `.cpuprofile`: open them in Chrome DevTools, Performance panel → Load profile.
+
+Source lines come from the source maps that the harness builds include (`--source-map`; the browser does not download them, so measurements are unaffected). A build made before the harness added them gives bundle positions instead: rebuild it (leave out `--no-rebuild`). `--load` profiles the cold start instead (navigation to dashboard painted) and adds the load milestones and the downloads, largest first: `node profile.mjs --branch modern-ui --scenario cold-load --load`. `--duration <ms>` shortens a long scenario; `--throttle`, `--port`, `--public`, `--config-version` and `--headed` work as for `run.mjs`.
+
+### Report (`report.mjs`)
 
 ```bash
-node report.mjs --a master --b perf-preview
+node report.mjs --a master --b modern-ui
 ```
 
-This reads `results/master.json` and `results/perf-preview.json`, then writes:
+Reads `results/master.json` and `results/modern-ui.json` and writes `results/report-master-vs-modern-ui.md` (`--out` picks another path). `compare.mjs` writes the same report itself.
 
-- `results/report-master-vs-perf-preview.md`
+The report has three sections: load time, normal use, stress cases. Each metric shows, for both builds, the median with the interquartile range [p25–p75], the change of the median, and a p-value: a two-sided Mann-Whitney test computed by permutation (`lib/stats.mjs`), exact with small samples and ties. Below p = 0.05 the report names the direction (better / worse); otherwise it shows "≈", meaning the repetitions cannot show a difference. A list of the differences that pass the test opens the report.
 
-Use `--out` to choose a custom report path:
+### Screenshot (`screenshot.mjs`)
 
-```bash
-node report.mjs --a master --b perf-preview --out results/reports/my-report.md
-```
-
-### screenshot.mjs
-
-Option A: capture post-run screenshots during `run.mjs` for scenarios that opt in via `generateScreenshot: true` in `scenarios.mjs`.
-
-```bash
-node run.mjs --branch master --label master --shots
-```
-
-This writes screenshots to:
-
-- `results/shots/<run-label>-<scenario>.png`
-
-Option B: capture a standalone deterministic radar screenshot:
+A standalone deterministic radar screenshot:
 
 ```bash
 node screenshot.mjs --public ../../public --label before
 ```
 
-This writes:
-
-- `results/shots/before.png`
+Writes `results/shots/before.png`.
 
 ## Command parameter reference
 
+#### `compare.mjs`
+
+| Parameter | Default | Description |
+|---|---|---|
+| `--a <ref>` / `--b <ref>` | none | Git refs to build and compare (A = baseline). |
+| `--a-public <dir>` / `--b-public <dir>` | none | Use a built app folder instead of building a ref. |
+| `--a-label` / `--b-label` | the ref or folder | Names for the results files and the report. |
+| `--a-config-version` / `--b-config-version` | read from the sources | App config version of the build (12 or 13). Needed only for a built folder without `src/` next to it. |
+| `--category <a,b,...>` | all | Run only these categories: `load`, `usage`, `stress`. |
+| `--scenarios <a,b,...>` | all | Comma-separated scenario labels. |
+| `--repeats <n>` | each scenario's own | Repetitions per scenario and build. |
+| `--throttle <n>` | `10` | CPU throttling rate. |
+| `--port <n>` | `4399` | Port of build A; build B uses the next one. |
+| `--no-rebuild` | off | Reuse existing worktree builds. |
+| `--headed` | off | Run Chromium headed. |
+
 #### `run.mjs`
 
-| Parameter | Required | Default | Description |
-|---|---|---|---|
-| `--branch <ref>` | no | `master` | Git ref/branch to build and measure (ignored when `--public` is used). |
-| `--public <path>` | no | none | Use an existing built app directory instead of building a branch. |
-| `--label <name>` | no | `<sanitized-branch>-<UTC timestamp>` | Output label for `results/<label>.json` and shot filenames. |
-| `--scenarios <a,b,...>` | no | all scenarios | Comma-separated scenario labels to run. |
-| `--repeats <n>` | no | `4` | Repetitions per scenario. |
-| `--throttle <n>` | no | `10` | CPU throttling rate applied through CDP. |
-| `--port <n>` | no | `4399` | Local port for the combined app/mock server. |
-| `--no-rebuild` | no | off | Reuse existing worktree build when available. |
-| `--headed` | no | off | Run Chrome headed instead of headless. |
-| `--shots` | no | off | Generate post-run screenshots for scenarios with `generateScreenshot: true`. |
+| Parameter | Default | Description |
+|---|---|---|
+| `--branch <ref>` | `master` | Git ref to build and measure (ignored with `--public`). |
+| `--public <path>` | none | Use an existing built app folder. |
+| `--label <name>` | `<branch>-<UTC timestamp>` | Output label for `results/<label>.json` and screenshot names. |
+| `--config-version <n>` | read from the sources | App config version of the build (12 or 13). |
+| `--category <a,b,...>` | all | Run only these categories: `load`, `usage`, `stress`. |
+| `--scenarios <a,b,...>` | all | Comma-separated scenario labels. |
+| `--repeats <n>` | each scenario's own | Repetitions per scenario. |
+| `--throttle <n>` | `10` | CPU throttling rate. |
+| `--port <n>` | `4399` | Port of the app and mock server. |
+| `--no-rebuild` | off | Reuse an existing worktree build. |
+| `--headed` | off | Run Chromium headed. |
+| `--shots` | off | Post-run screenshots for scenarios with `generateScreenshot: true`. |
 
 #### `report.mjs`
 
-| Parameter | Required | Default | Description |
-|---|---|---|---|
-| `--a <label>` | no | `master` | Left baseline label (reads `results/<a>.json`). |
-| `--b <label>` | no | `perf-preview` | Right comparison label (reads `results/<b>.json`). |
-| `--out <path>` | no | `results/report-<a>-vs-<b>.md` | Output markdown report path. Parent folders are created automatically. |
+| Parameter | Default | Description |
+|---|---|---|
+| `--a <label>` | `master` | Baseline (reads `results/<a>.json`). |
+| `--b <label>` | `perf-preview` | Candidate (reads `results/<b>.json`). |
+| `--out <path>` | `results/report-<a>-vs-<b>.md` | Output path. Parent folders are created. |
 
 #### `screenshot.mjs`
 
-| Parameter | Required | Default | Description |
-|---|---|---|---|
-| `--public <path>` | no | `../public` | Built app directory to serve for capture (from `tools/perf-harness`, use `../../public`; from repo root, use `./public`). |
-| `--label <name>` | no | `radar` | Output name for `results/shots/<label>.png`. |
-| `--port <n>` | no | `4420` | Local port for the screenshot server instance. |
+| Parameter | Default | Description |
+|---|---|---|
+| `--public <path>` | `../public` | Built app folder (from `tools/perf-harness`, use `../../public`). |
+| `--label <name>` | `radar` | Output name for `results/shots/<label>.png`. |
+| `--port <n>` | `4420` | Port of the screenshot server. |
 
 ## Honesty safeguards
 
-- Identical probe + scenarios + fixed CPU throttle across all branches; Chrome
-  version recorded in each result.
-- K repeats reported as **median and p95**, with every raw run kept in the JSON.
-- Baselines captured on `master` (pre-perf) **and** `integration/perf-preview`
-  (master + the 5 `perf/*` PRs) so perf gains and freeze-fix gains are never conflated.
-- Negative results are reported too (e.g. the delta fan-out is *not* a measurable
-  freeze at realistic rates — the rendering loops are).
+- Identical probe, scenarios, mock data and CPU throttle for every build; the browser version and each build's config version are recorded in the results.
+- Each build gets the config shape it expects, so neither pays for a config upgrade at load.
+- `compare.mjs` interleaves the builds' repetitions; every raw repetition is kept in the JSON.
+- Medians with interquartile ranges, and a significance test instead of a bare percentage: a change the repetitions cannot separate from noise is reported as "≈".
+- Negative results are reported too (e.g. the delta fan-out is *not* a measurable freeze at realistic rates; the rendering loops are).

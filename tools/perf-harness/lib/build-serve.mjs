@@ -28,7 +28,7 @@ function describeError(err) {
   return String(err);
 }
 
-/** Create/refresh a worktree for `ref`, install deps, build prod. Returns the public/ dir. */
+/** Create/refresh a worktree for `ref`, install deps, build prod with source maps. Returns the public/ dir. */
 export async function buildBranch(ref, label, { rebuild = true } = {}) {
   await mkdir(WORKTREES, { recursive: true });
   const wt = join(WORKTREES, label);
@@ -57,8 +57,11 @@ export async function buildBranch(ref, label, { rebuild = true } = {}) {
   // platform-optional-dep check; install reconciles it. Worktree is disposable.
   console.log(`[build] npm install (${label}) …`);
   await sh('npm', ['install', '--no-audit', '--no-fund'], { cwd: wt });
-  console.log(`[build] production build (${label}) …`);
-  await sh('npm', ['run', 'build:prod'], { cwd: wt });
+  // Source maps let profile.mjs name the source behind a trace's stack frames.
+  // The browser does not download them, so the measured bundle is unchanged
+  // apart from one sourceMappingURL comment per file.
+  console.log(`[build] production build with source maps (${label}) …`);
+  await sh('npm', ['run', 'build:prod', '--', '--source-map'], { cwd: wt });
   if (!(await exists(join(publicDir, 'index.html')))) {
     throw new Error(`build for ${label} produced no public/index.html`);
   }

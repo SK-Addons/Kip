@@ -3,6 +3,9 @@
   height: 100%;
   display: block;
   overflow: hidden;
+  // Performance: each widget is a layout boundary. Its size comes from the grid, so an update inside
+  // it (a new reading, a fitted font size) lays out this widget only, not the whole dashboard.
+  contain: size layout;
 }
 
 .widget-card {
@@ -14,12 +17,13 @@
   // Clip the widget to the card's rounded corners (e.g. the Numeric minichart, which reaches the
   // card's edges).
   overflow: hidden;
-  // The stale data overlay covers the card.
+  // Stale data: the veil shown over a widget whose data is all stale is placed against the card.
   position: relative;
 }
 
 .widget-content {
-  // Only carries `inert`: no box of its own, so the widget is laid out by the card.
+  // Edit mode: only carries `inert`, which blocks the widget while the dashboard is edited. No box
+  // of its own, so the widget is laid out by the card.
   display: contents;
 }
 
