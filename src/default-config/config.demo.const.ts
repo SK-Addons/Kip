@@ -115,8 +115,6 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "inverseYAxis": false,
               "verticalChart": false,
               "color": "blue",
-              "enableTimeout": false,
-              "dataTimeout": 5,
               "ignoreZones": false
             }
           }
@@ -261,9 +259,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "awsEnable": true,
               "twsEnable": true,
               "twaEnable": true,
-              "sailSetupEnable": false,
-              "enableTimeout": false,
-              "dataTimeout": 5
+              "sailSetupEnable": false
             }
           }
         },
@@ -312,9 +308,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
               },
               "numInt": 1,
               "numDecimal": 1,
-              "enableTimeout": false,
               "color": "yellow",
-              "dataTimeout": 5,
               "ignoreZones": false
             }
           }
@@ -356,8 +350,6 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "inverseYAxis": false,
               "verticalChart": false,
               "color": "contrast",
-              "enableTimeout": false,
-              "dataTimeout": 5,
               "ignoreZones": false
             }
           }
@@ -451,9 +443,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
                   "sampleTime": 500
                 }
               },
-              "color": "grey",
-              "enableTimeout": false,
-              "dataTimeout": 5
+              "color": "grey"
             }
           }
         }
@@ -495,9 +485,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "numInt": 1,
               "numDecimal": 2,
               "ignoreZones": false,
-              "color": "green",
-              "enableTimeout": false,
-              "dataTimeout": 5
+              "color": "green"
             }
           }
         },
@@ -547,9 +535,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
                 "compassUseNumbers": true,
                 "showValueBox": false
               },
-              "enableTimeout": false,
-              "color": "purple",
-              "dataTimeout": 5
+              "color": "purple"
             }
           }
         }
@@ -580,9 +566,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
               },
               "dateFormat": "dd/MM HH:mm",
               "dateTimezone": "America/Toronto",
-              "color": "contrast",
-              "enableTimeout": false,
-              "dataTimeout": 5
+              "color": "contrast"
             }
           }
         }
@@ -749,8 +733,6 @@ export const DemoDashboardsConfig: Dashboard[] = [
                 "pluginId": null,
                 "modes": null
               },
-              "enableTimeout": false,
-              "dataTimeout": 5,
               "invertRudder": true,
               "headingDirectionTrue": false,
               "courseDirectionTrue": false,

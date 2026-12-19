@@ -53,8 +53,6 @@ export class WidgetSteelGaugeComponent {
       digitalMeter: false
     },
     numDecimal: 2,
-    enableTimeout: false,
-    dataTimeout: 5,
     ignoreZones: false
   };
 

@@ -57,7 +57,7 @@ export function numericWidget({ path = 'self.navigation.speedOverGround', unit =
     config: {
       displayName: 'N', filterSelfPaths: true,
       paths: { numericPath: { description: 'Numeric Data', path, source: 'default', pathType: 'number', isPathConfigurable: true, convertUnitTo: unit, sampleTime } },
-      numDecimal: 1, showMiniChart: miniChart, color: 'blue', enableTimeout: false, dataTimeout: 5, ignoreZones: false,
+      numDecimal: 1, showMiniChart: miniChart, color: 'blue', ignoreZones: false,
     },
   });
 }
@@ -70,7 +70,7 @@ export function radialGaugeWidget({ path = 'self.navigation.speedOverGround', un
       displayName: 'G', filterSelfPaths: true,
       paths: { gaugePath: { description: 'Gauge', path, source: 'default', pathType: 'number', isPathConfigurable: true, convertUnitTo: unit, sampleTime } },
       gauge: { type: 'ngRadial', subType: 'measuring' }, minValue: 0, maxValue: 30, numInt: 2, numDecimal: 1,
-      color: 'blue', enableTimeout: false, dataTimeout: 5,
+      color: 'blue',
     },
   });
 }
@@ -80,7 +80,7 @@ export function aisRadarWidget() {
   return (x, y) => node(24, 24, x, y, {
     type: 'widget-ais-radar', uuid,
     config: {
-      filterSelfPaths: false, enableTimeout: false, dataTimeout: 5, color: 'grey',
+      filterSelfPaths: false, color: 'grey',
       ais: {
         filters: { anchoredMoored: false, noCollisionRisk: false, allAton: false, allButSar: false, allVessels: false, vesselTypes: [] },
         viewMode: 'course-up', rangeRings: [1, 3, 6, 12, 24, 48], rangeIndex: '3',

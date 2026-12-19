@@ -52,8 +52,6 @@ export class WidgetRacerLineComponent {
     numDecimal: 0,
     ignoreZones: true,
     color: 'contrast',
-    enableTimeout: false,
-    dataTimeout: 5,
     paths: {
       dtsPath: {
         description: 'Distance to Start Line',

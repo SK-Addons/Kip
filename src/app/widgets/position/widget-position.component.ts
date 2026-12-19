@@ -57,9 +57,7 @@ export class WidgetPositionComponent {
         sampleTime: 500
       }
     },
-    color: 'contrast',
-    enableTimeout: false,
-    dataTimeout: 5
+    color: 'contrast'
   };
 
   protected readonly displayName = computed(() => this.normalizedConfig().displayName || 'Position');

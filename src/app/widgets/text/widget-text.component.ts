@@ -32,9 +32,7 @@ export class WidgetTextComponent {
         sampleTime: 500
       }
     },
-    color: 'contrast',
-    enableTimeout: false,
-    dataTimeout: 5
+    color: 'contrast'
   };
   private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly stream = inject(WidgetStreamsDirective);

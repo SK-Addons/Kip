@@ -52,8 +52,6 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     },
     sliderValueDisplay: 'percent',
     numDecimal: 2,
-    enableTimeout: false,
-    dataTimeout: 5,
     color: 'contrast'
   };
   protected readonly runtime = inject(WidgetRuntimeDirective); // public for template access

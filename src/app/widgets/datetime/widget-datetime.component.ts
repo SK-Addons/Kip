@@ -38,9 +38,7 @@ export class WidgetDatetimeComponent {
     },
     dateFormat: 'dd/MM/yyyy HH:mm:ss',
     dateTimezone: 'Atlantic/Azores',
-    color: 'contrast',
-    enableTimeout: false,
-    dataTimeout: 5
+    color: 'contrast'
   };
 
   protected dataValue = signal<string | null>(null);

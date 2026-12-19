@@ -273,8 +273,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
       pluginId: null,
       modes: null // Default modes for V1
     },
-    enableTimeout: false,
-    dataTimeout: 5,
   };
 
   // Exposed for template access (displayName)
@@ -466,9 +464,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
           sampleTime: 500
         }
       },
-      color: this.embedWidgetColor,
-      enableTimeout: false,
-      dataTimeout: 5
+      color: this.embedWidgetColor
     }
   }, {equal: isEqual});
   protected ttwProperties = signal<IWidget>({
@@ -496,8 +492,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
       numInt: 1,
       showMiniChart: false,
       color: this.embedWidgetColor,
-      enableTimeout: false,
-      dataTimeout: 5,
       ignoreZones: false
     }
   }, {equal: isEqual});
@@ -519,9 +513,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
       },
       dateFormat: "EEE HH:mm",
       dateTimezone: "System Timezone -",
-      color: this.embedWidgetColor,
-      enableTimeout: false,
-      dataTimeout: 5
+      color: this.embedWidgetColor
     }
   }, {equal: isEqual});
   protected dtwProperties = signal<IWidget>({
@@ -549,8 +541,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
       numInt  : 1,
       showMiniChart: false,
       color  : this.embedWidgetColor,
-      enableTimeout  : false,
-      dataTimeout  : 5,
       ignoreZones  : false
     }
   }, {equal: isEqual});
@@ -579,8 +569,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
       numInt: 1,
       showMiniChart: false,
       color: this.embedWidgetColor,
-      enableTimeout: false,
-      dataTimeout: 5,
       ignoreZones: false
     }
   }, {equal: isEqual});

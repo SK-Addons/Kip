@@ -68,8 +68,6 @@ export class WidgetGaugeNgLinearComponent {
     numInt: 1,
     numDecimal: 0,
     color: 'contrast',
-    enableTimeout: false,
-    dataTimeout: 5,
     ignoreZones: false
   };
 

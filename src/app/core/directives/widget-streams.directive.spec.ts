@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { Subject, BehaviorSubject, Observable } from 'rxjs';
+import { Subject, Observable } from 'rxjs';
 import { WidgetStreamsDirective } from './widget-streams.directive';
 import { DataService, IPathUpdate } from '../services/data.service';
 import { SignalKDeltaService } from '../services/signalk-delta.service';
@@ -23,10 +23,6 @@ class FakeDataService {
         source: string;
     }[] = [];
     subjects = new Map<string, Subject<IPathUpdate>>();
-    timeoutCalls: {
-        path: string;
-        pathType: string;
-    }[] = [];
 
     subscribePath(path: string, source?: string): Observable<IPathUpdate> {
         const src = (source?.trim() || 'default');
@@ -40,10 +36,6 @@ class FakeDataService {
 
     unsubscribePath(path: string, source: string): void {
         this.unsubCalls.push({ path, source });
-    }
-
-    timeoutPathObservable(path: string, pathType: string): void {
-        this.timeoutCalls.push({ path, pathType });
     }
 }
 
@@ -63,9 +55,6 @@ function makeCfg(opts: {
     convertUnitTo?: string | null;
     source?: string | null;
     suppressBootstrapNull?: boolean;
-    displayName?: string;
-    enableTimeout?: boolean;
-    dataTimeout?: number;
 } = {}): IWidgetSvcConfig {
     const key = opts.key ?? 'p';
     const paths: Record<string, IWidgetPath> = {
@@ -85,11 +74,9 @@ function makeCfg(opts: {
         }
     };
     return {
-        displayName: opts.displayName ?? 'Test Widget',
+        displayName: 'Test Widget',
         filterSelfPaths: true,
         paths,
-        enableTimeout: opts.enableTimeout ?? false,
-        dataTimeout: opts.dataTimeout ?? 5,
         color: 'contrast',
         putEnable: false,
         putMomentary: false,
@@ -397,23 +384,6 @@ describe('WidgetStreamsDirective', () => {
         expect(hits).toEqual(['A', 'B', 'C']);
     });
 
-    it('triggers timeout and calls DataService.timeoutPathObservable', async () => {
-        vi.useFakeTimers();
-        // Silence noisy console logs from timeout/retry handling to keep test output clean
-        vi.spyOn(console, 'log');
-        // Configure a very short timeout (seconds) so the test runs fast
-        const cfg = makeCfg({ path: 'env.to', source: null, pathType: 'string', sampleTime: 100, displayName: 'Test', enableTimeout: true, dataTimeout: 0.02 });
-        directive.setStreamsConfig(cfg);
-
-        const hits: string[] = [];
-        directive.observe('p', u => hits.push(String(u?.data?.value)));
-
-        // Do not emit anything; advance virtual time beyond 20ms to trigger timeout
-        await vi.advanceTimersByTimeAsync(30);
-        expect(dataSvc.timeoutCalls.length).toBe(1);
-        expect(dataSvc.timeoutCalls[0]).toEqual({ path: 'env.to', pathType: 'string' });
-    });
-
     it('applies convertUnitTo to numeric values (initial + sampled)', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.units', source: null, pathType: 'number', sampleTime: 50, convertUnitTo: 'x10' });
@@ -522,90 +492,6 @@ describe('WidgetStreamsDirective', () => {
         subj.next({ data: { value: 'F', timestamp: new Date() }, state: 'normal' } as IPathUpdate);
         await vi.advanceTimersByTimeAsync(35);
         expect(hits).toEqual(['A', 'C', 'D', 'E', 'F']);
-    });
-});
-
-/**
- * Faithful-to-DataService fake: path values live in a BehaviorSubject (so the current value is
- * replayed on re-subscription), and timeoutPathObservable() resets the value to null - exactly
- * like the real service does on a TTL timeout.
- */
-class TtlFakeDataService {
-    subjects = new Map<string, BehaviorSubject<IPathUpdate>>();
-    timeoutCalls: { path: string; pathType: string }[] = [];
-
-    private keyFor(path: string, source?: string): string {
-        return `${path}|${source?.trim() || 'default'}`;
-    }
-
-    subscribePath(path: string, source?: string): Observable<IPathUpdate> {
-        const key = this.keyFor(path, source);
-        if (!this.subjects.has(key)) {
-            this.subjects.set(key, new BehaviorSubject<IPathUpdate>(
-                { data: { value: null, timestamp: null }, state: 'normal' } as IPathUpdate
-            ));
-        }
-        return this.subjects.get(key)!.asObservable();
-    }
-
-    unsubscribePath(): void {
-        // Not exercised by these TTL tests; no-op is sufficient here.
-    }
-
-    timeoutPathObservable(path: string, pathType: string): void {
-        this.timeoutCalls.push({ path, pathType });
-        // Mirror the real DataService: a TTL timeout resets the path value to null.
-        this.subjects.get(this.keyFor(path))?.next(
-            { data: { value: null, timestamp: null }, state: 'normal' } as IPathUpdate
-        );
-    }
-}
-
-describe('WidgetStreamsDirective TTL value reset (#1069)', () => {
-    let directive: WidgetStreamsDirective;
-    let dataSvc: TtlFakeDataService;
-
-    beforeEach(() => {
-        TestBed.configureTestingModule({
-            providers: [
-                WidgetStreamsDirective,
-                { provide: DataService, useClass: TtlFakeDataService },
-                { provide: UnitsService, useClass: FakeUnitsService }
-            ]
-        });
-        directive = TestBed.inject(WidgetStreamsDirective);
-        dataSvc = TestBed.inject(DataService) as unknown as TtlFakeDataService;
-    });
-
-    afterEach(() => {
-        vi.useRealTimers();
-        vi.restoreAllMocks();
-    });
-
-    it('resets the value to null after a TTL timeout even with suppressBootstrapNull enabled', async () => {
-        vi.useFakeTimers();
-        vi.spyOn(console, 'log'); // silence timeout/retry logs
-        const cfg = makeCfg({
-            path: 'env.ttl', source: null, pathType: 'number', sampleTime: 50,
-            suppressBootstrapNull: true, enableTimeout: true, dataTimeout: 0.02
-        });
-        directive.setStreamsConfig(cfg);
-
-        const hits: (number | null)[] = [];
-        directive.observe('p', u => hits.push((u?.data?.value as number | null) ?? null));
-
-        const subj = dataSvc.subjects.get('env.ttl|default')!;
-        // A real value arrives (e.g. engine running).
-        subj.next({ data: { value: 500, timestamp: new Date() }, state: 'normal' } as IPathUpdate);
-        await vi.advanceTimersByTimeAsync(10);
-        expect(hits).toEqual([500]);
-
-        // Engine stops: no more data. Let the TTL fire and the retry resubscribe (retryDelay = 5s).
-        await vi.advanceTimersByTimeAsync(5100);
-
-        expect(dataSvc.timeoutCalls.length).toBeGreaterThanOrEqual(1);
-        // The widget must be reset to null ("--"), not left showing the stale 500.
-        expect(hits[hits.length - 1]).toBeNull();
     });
 });
 

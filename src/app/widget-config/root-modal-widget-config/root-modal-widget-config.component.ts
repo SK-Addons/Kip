@@ -260,9 +260,6 @@ export class RootModalWidgetConfigComponent implements OnInit {
             case "datasetUUID": groups.addControl(key, new UntypedFormControl(value, Validators.required));
               break;
 
-            case "dataTimeout": groups.addControl(key, new UntypedFormControl(value, Validators.required));
-              break;
-
             case "engineMaxRpm": groups.addControl(key, new UntypedFormControl(value, Validators.min(1000)));
               break;
 
@@ -379,14 +376,6 @@ export class RootModalWidgetConfigComponent implements OnInit {
 
   get filterSelfPathsToControl(): UntypedFormControl {
     return this.formMaster.get('filterSelfPaths') as UntypedFormControl;
-  }
-
-  get dataTimeoutToControl(): UntypedFormControl {
-    return this.formMaster.get('dataTimeout') as UntypedFormControl;
-  }
-
-  get enableTimeoutToControl(): UntypedFormControl {
-    return this.formMaster.get('enableTimeout') as UntypedFormControl;
   }
 
   get dateTimezoneToControl(): UntypedFormControl {

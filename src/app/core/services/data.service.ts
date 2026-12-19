@@ -916,38 +916,6 @@ export class DataService implements OnDestroy {
     return this._skData.get(path)?.meta?.units || null;
   }
 
-  /**
-   * Set the value of a path to null and state to Normal. This is used to
-   * timeout a path value and reset it to null. This is useful for widgets
-   * that need to know if a path has timed out.
-   *
-   * @param {string} path The Signal K path to timeout
-   * @param {string} pathType The type of the path value (string, Date, number, multiple, etc)
-   * @memberof SignalKDataService
-   */
-  public timeoutPathObservable(path: string, pathType: string): void {
-    const pathRegister = this._pathRegister.find(item => item.path == path);
-    if (pathRegister) {
-      const timeoutValue: IPathUpdate = {
-        data: {
-          value: null,
-          timestamp: null
-        },
-        state: States.Normal,
-        staleness: FRESH_STALENESS
-      };
-
-      // A value Signal K already timed out stays reported as stale.
-      if (pathRegister.pathDataUpdate$.value.staleness.stale) {
-        return;
-      }
-
-      if (['string', 'Date', 'number', 'multiple'].includes(pathType)) {
-        pathRegister.pathDataUpdate$.next(timeoutValue);
-      }
-    }
-  }
-
   public getNotificationMsgObservable(): Observable<ISignalKDataValueUpdate> {
     return this._skNotificationMsg$.asObservable();
   }
