@@ -3,6 +3,10 @@
   height: 100%;
   display: block;
   overflow: hidden;
+  // Each widget is a layout boundary: its size comes from the grid, never from its content, so a
+  // change inside it (a new reading, a fitted font size) lays out this widget only, not the whole
+  // dashboard.
+  contain: size layout;
 }
 
 .widget-card {
