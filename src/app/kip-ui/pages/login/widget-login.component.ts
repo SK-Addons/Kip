@@ -73,13 +73,13 @@ export class WidgetLoginComponent implements OnInit {
         this.openUserCredentialModal("Sign in failed: invalid user or password. Enter valid credentials.");
         console.log("[Setting-SignalK Component] Sign in failed: " + error.error.message);
       } else if (error.status == 404) {
-        this.toast.show("Login API not found at URL. See connection detail status in Configuration/Settings", 5000, false, 'error');
+        this.toast.show("Login API not found at URL. See connection detail status in Configuration/Settings", 5000, false, 'problem');
         console.log("[Setting-SignalK Component] Sign in failed: " + error.error.message);
       } else if (error.status == 0) {
-        this.toast.show("Cannot reach server at Signal K URL. See connection detail status in Configuration/Settings", 5000, false, 'error');
+        this.toast.show("Cannot reach server at Signal K URL. See connection detail status in Configuration/Settings", 5000, false, 'problem');
         console.log("[Setting-SignalK Component] Sign in failed: Cannot reach server at Signal K URL:" + error.message);
       } else {
-        this.toast.show("Unknown authentication failure: " + JSON.stringify(error), 5000, false, 'error');
+        this.toast.show("Unknown authentication failure: " + JSON.stringify(error), 5000, false, 'problem');
         console.log("[Setting-SignalK Component] Unknown login error response: " + JSON.stringify(error));
       }
     });

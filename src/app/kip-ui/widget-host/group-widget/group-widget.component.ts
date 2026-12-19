@@ -182,7 +182,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
       this.moveWidgetsUp(subGrid);
       return true;
     }
-    this._toast.show('The label needs the first or the last row of the container to be free. Make the container larger or move its widgets, then show the label.', 5000, false, 'error');
+    this._toast.show('The label needs the first or the last row of the container to be free. Make the container larger or move its widgets, then show the label.', 5000, false, 'problem');
     return false;
   }
 

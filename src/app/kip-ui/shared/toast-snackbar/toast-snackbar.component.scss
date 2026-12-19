@@ -16,19 +16,19 @@
   align-items: center;
 }
 
-.toast[data-severity='info'] {
+.toast[data-severity='feedback'] {
   --toast-color: var(--mat-sys-inverse-primary);
 }
 
-.toast[data-severity='warn'] {
+.toast[data-severity='issue'] {
   --toast-color: var(--mat-sys-tertiary);
 }
 
-.toast[data-severity='error'] {
+.toast[data-severity='problem'] {
   --toast-color: var(--mat-sys-error-container);
 }
 
-.toast[data-severity='success'] {
+.toast[data-severity='confirmation'] {
   --toast-color: var(--kip-starboard-color);
 }
 .toast .icon {

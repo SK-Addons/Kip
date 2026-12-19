@@ -191,7 +191,7 @@ export class SignalkRequestsService {
       this.requests[index].message = delta.message;
 
       if (typeof delta.statusCode !== 'number') {
-        this.toast.show('Unknown Request Status Code received: undefined', 0, false, 'error');
+        this.toast.show('Unknown Request Status Code received: undefined', 0, false, 'problem');
         console.error('[Request Service] Unknown Request Status Code received: undefined');
         this.requestStatus$.next(this.requests[index]);
         this.requests.splice(index, 1);
@@ -213,7 +213,7 @@ export class SignalkRequestsService {
         }
 
         if (this.requests[index].statusCode == 400) {
-          if (!errorLabel) this.toast.show(this.requests[index].message ?? 'Status Code 400 with missing return message received', 0, false, 'error');
+          if (!errorLabel) this.toast.show(this.requests[index].message ?? 'Status Code 400 with missing return message received', 0, false, 'problem');
           console.log("[Request Service] " + this.requests[index].message );
         }
 
@@ -226,7 +226,7 @@ export class SignalkRequestsService {
         }
 
         if ((delta.accessRequest !== undefined) && (delta.accessRequest.token !== undefined)) {
-          this.toast.show(delta.accessRequest.permission + ": Device Access Token received from server.", 5000, false, 'success');
+          this.toast.show(delta.accessRequest.permission + ": Device Access Token received from server.", 5000, false, 'confirmation');
           console.log(`[Request Service] ${delta.accessRequest.permission}: Device Access Token received`);
           this.auth.setDeviceAccessToken(delta.accessRequest.token);
 
@@ -242,7 +242,7 @@ export class SignalkRequestsService {
       } else {
         const statusCode = this.requests[index].statusCode;
         const statusText = typeof statusCode === 'number' ? (deltaStatusCodes[statusCode] ?? 'Unknown status') : 'Unknown status';
-        if (!errorLabel) this.toast.show("Unknown Request Status Code received: " + statusCode + " - " + statusText + " - " + this.requests[index].message, 0, false, 'error');
+        if (!errorLabel) this.toast.show("Unknown Request Status Code received: " + statusCode + " - " + statusText + " - " + this.requests[index].message, 0, false, 'problem');
         console.error("[Request Service] Unknown Request Status Code received: " + statusCode + " - " + statusText + " - " + this.requests[index].message);
       }
       try {
@@ -254,7 +254,7 @@ export class SignalkRequestsService {
         this.requests = []; // flush array to clean values that will become stale post error
       }
     } else {
-      this.toast.show("A request message that contains an unknown Request ID was received. Request Delta:\n" + JSON.stringify(delta), 0, false, 'warn');
+      this.toast.show("A request message that contains an unknown Request ID was received. Request Delta:\n" + JSON.stringify(delta), 0, false, 'issue');
       console.error("[Request Service] A Request message that contains an unknown Request ID was received. from delta:\n" + JSON.stringify(delta))
     }
   }
@@ -262,7 +262,7 @@ export class SignalkRequestsService {
   private showRefusal(text: string): void {
     if (text === this.shownRefusal) return;
     this.shownRefusal = text;
-    this.toast.show(text, 0, false, 'error').afterDismissed().subscribe(() => {
+    this.toast.show(text, 0, false, 'problem').afterDismissed().subscribe(() => {
       if (this.shownRefusal === text) this.shownRefusal = null;
     });
   }

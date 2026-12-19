@@ -447,7 +447,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   /** Tells the user when a place they chose is gone. A grid that gridstack has destroyed has no engine. */
   private isStillEditable(grid: GridStack): boolean {
     if (grid.engine && this.dashboard.isEditMode()) return true;
-    this.toast.show('The widget was not added: its place is no longer there. Add it again in edit mode.', 0, false, 'warn');
+    this.toast.show('The widget was not added: its place is no longer there. Add it again in edit mode.', 0, false, 'issue');
     return false;
   }
 
@@ -501,7 +501,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       `Cannot add "${widget.name}" yet. Any-of plugin${installedAnyOfPlugins.length > 1 ? 's are' : ' is'} installed (${pluginLabel}) but none ${installedAnyOfPlugins.length > 1 ? 'are' : 'is'} active. Please manually activate and configure one or all in Signal K Plugin Config, then come back and add the widget.`,
       0,
       false,
-      'warn'
+      'issue'
     );
   }
 
@@ -512,7 +512,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       `Cannot add "${widget.name}" widget until required plugin${disabledRequiredPlugins.length > 1 ? 's are' : ' is'} enabled: ${pluginLabel}.`,
       0,
       false,
-      'warn',
+      'issue',
       actionLabel
     );
 
@@ -541,7 +541,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
         `Failed to enable required plugin${failedPlugins.length > 1 ? 's' : ''}: ${failedPlugins.join(', ')}.`,
         0,
         false,
-        'error'
+        'problem'
       );
       return;
     }
@@ -550,7 +550,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       `Enabled required plugin${uniquePluginIds.length > 1 ? 's' : ''}: ${uniquePluginIds.join(', ')}.`,
       3000,
       true,
-      'success'
+      'confirmation'
     );
 
     await this.tryAddWidgetWithDependencyChecks(grid, widget, x, y);
@@ -561,7 +561,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     const minH = Number(widget.minHeight ?? 2);
     const place = this.findBestWidgetPlace(grid, x, y, minW, minH, Number(widget.defaultWidth ?? minW), Number(widget.defaultHeight ?? minH));
     if (!place) {
-      this.toast.show(`Not enough free space to add "${widget.name}" widget at the selected location. Please reorganize the dashboard to free up space or try a larger empty area.`, 0, false, 'error');
+      this.toast.show(`Not enough free space to add "${widget.name}" widget at the selected location. Please reorganize the dashboard to free up space or try a larger empty area.`, 0, false, 'problem');
       return;
     }
 
@@ -657,7 +657,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
 
   private showNoSpace(grid: GridStack): void {
     const place = grid.parentGridNode ? 'in the container' : 'on the dashboard';
-    this.toast.show(`Insufficient space ${place}. Please reorganize to free up space.`, 0, false, 'error');
+    this.toast.show(`Insufficient space ${place}. Please reorganize to free up space.`, 0, false, 'problem');
   }
 
   private deleteWidget(item: GridItemHTMLElement): void {

@@ -3,7 +3,7 @@ import { MAT_SNACK_BAR_DATA, MatSnackBarRef } from '@angular/material/snack-bar'
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
-export type ToastSeverity = 'message' | 'info' | 'warn' | 'error' | 'success';
+export type ToastSeverity = 'message' | 'feedback' | 'issue' | 'problem' | 'confirmation';
 
 export interface ToastSnackbarData {
   message: string;
@@ -41,14 +41,14 @@ export class ToastSnackbarComponent {
 
   private titleForSeverity(severity: ToastSeverity): string {
     switch (severity) {
-      case 'success':
-        return 'Success';
-      case 'warn':
-        return 'Warning';
-      case 'error':
-        return 'Error';
-      case 'info':
-        return 'Info';
+      case 'confirmation':
+        return 'Confirmation';
+      case 'issue':
+        return 'Issue';
+      case 'problem':
+        return 'Failed';
+      case 'feedback':
+        return 'Feedback';
       default:
         return 'Message';
     }
@@ -56,14 +56,14 @@ export class ToastSnackbarComponent {
 
   private iconForSeverity(severity: ToastSeverity): string {
     switch (severity) {
-      case 'success':
-        return 'check';
-      case 'warn':
-        return 'warning';
-      case 'error':
-        return 'error';
-      case 'info':
-        return 'info';
+      case 'confirmation':
+        return 'list_alt_check';
+      case 'issue':
+        return 'breaking_news';
+      case 'problem':
+        return 'problem';
+      case 'feedback':
+        return 'toast';
       default:
         return 'message';
     }

@@ -8,7 +8,7 @@ describe('Plugin toast mapper', () => {
   it('should map explicit outcomes to matrix keys and severities', () => {
     const mapped = mapPluginToastOutcome('config-save-success');
     expect(mapped.messageKey).toBe('plugins.config.saveSuccess');
-    expect(mapped.severity).toBe('success');
+    expect(mapped.severity).toBe('confirmation');
   });
 
   it('should map API auth errors to auth toast keys', () => {
@@ -19,7 +19,7 @@ describe('Plugin toast mapper', () => {
     });
 
     expect(mapped.messageKey).toBe('plugins.auth.required');
-    expect(mapped.severity).toBe('warn');
+    expect(mapped.severity).toBe('issue');
   });
 
   it('should map dependency disabled status to warning toast', () => {
@@ -29,7 +29,7 @@ describe('Plugin toast mapper', () => {
     });
 
     expect(mapped?.messageKey).toBe('plugins.dependency.disabled');
-    expect(mapped?.severity).toBe('warn');
+    expect(mapped?.severity).toBe('issue');
   });
 
   it('should return null for ready dependency status', () => {

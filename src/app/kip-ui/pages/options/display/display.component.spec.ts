@@ -153,7 +153,7 @@ describe('SettingsNotificationsComponent', () => {
         component['saveAllSettings']();
         await flushPromises();
 
-        expect(toast.show).toHaveBeenCalledWith("To enable Automatic Night Mode, the Derived Data plugin must be enabled and the environment.sun path must be set to true. Do you wish to enable & and activate the path?", 0, false, 'warn', 'Ok');
+        expect(toast.show).toHaveBeenCalledWith("To enable Automatic Night Mode, the Derived Data plugin must be enabled and the environment.sun path must be set to true. Do you wish to enable & and activate the path?", 0, false, 'issue', 'Ok');
     });
 
     it('shows prompt for enabling plugin only when plugin is disabled but sun flag is true', async () => {
@@ -179,7 +179,7 @@ describe('SettingsNotificationsComponent', () => {
         component['saveAllSettings']();
         await flushPromises();
 
-        expect(toast.show).toHaveBeenCalledWith("To enable Automatic Night Mode, the Derived Data plugin must be enabled. Do you wish to enable the plugin?", 0, false, 'warn', 'Ok');
+        expect(toast.show).toHaveBeenCalledWith("To enable Automatic Night Mode, the Derived Data plugin must be enabled. Do you wish to enable the plugin?", 0, false, 'issue', 'Ok');
     });
 
     it('shows prompt for configuring sun flag only when plugin is enabled but sun flag is false', async () => {
@@ -205,7 +205,7 @@ describe('SettingsNotificationsComponent', () => {
         component['saveAllSettings']();
         await flushPromises();
 
-        expect(toast.show).toHaveBeenCalledWith("To enable Automatic Night Mode, the environment.sun path in the Derived Data plugin must be activated. Do you wish to activate the path?", 0, false, 'warn', 'Ok');
+        expect(toast.show).toHaveBeenCalledWith("To enable Automatic Night Mode, the environment.sun path in the Derived Data plugin must be activated. Do you wish to activate the path?", 0, false, 'issue', 'Ok');
     });
 
     describe('history provider', () => {
@@ -261,7 +261,7 @@ describe('SettingsNotificationsComponent', () => {
             });
             expect(toast.show).toHaveBeenCalledWith(
                 'Settings saved, but the history provider could not be saved on the server. Sign in with an administrator account to change it.',
-                0, false, 'error');
+                0, false, 'problem');
         });
     });
 });

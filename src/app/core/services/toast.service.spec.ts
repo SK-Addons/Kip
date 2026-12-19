@@ -58,7 +58,7 @@ describe('ToastService', () => {
     });
 
     it('show passes action into snackbar data and returns MatSnackBarRef', () => {
-        const ref = service.show('Plugin disabled', 0, true, 'warn', 'Enable Plugin');
+        const ref = service.show('Plugin disabled', 0, true, 'issue', 'Enable Plugin');
 
         expect(snackBar.openFromComponent).toHaveBeenCalled();
         const openArgs = vi.mocked(snackBar.openFromComponent).mock.lastCall;
@@ -70,17 +70,17 @@ describe('ToastService', () => {
     });
 
     it('show updates lastSnack including action', () => {
-        service.show('Plugin disabled', 0, true, 'warn', 'Enable Plugin');
+        service.show('Plugin disabled', 0, true, 'issue', 'Enable Plugin');
 
         const lastSnack = service.lastSnack();
         expect(lastSnack).toBeTruthy();
         expect(lastSnack?.action).toBe('Enable Plugin');
-        expect(lastSnack?.severity).toBe('warn');
+        expect(lastSnack?.severity).toBe('issue');
     });
 
     describe('pinned message', () => {
         it('stays until KIP unpins it', () => {
-            service.pin('Touch the screen', 'warn');
+            service.pin('Touch the screen', 'issue');
             expect(snackBar.shown()).toBe('Touch the screen');
 
             service.unpin();
