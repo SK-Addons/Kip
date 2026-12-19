@@ -1,4 +1,5 @@
-import { computed, Directive, DestroyRef, inject, OnDestroy } from '@angular/core';
+import { computed, Directive, DestroyRef, inject, Injector, OnDestroy } from '@angular/core';
+import { DatasetStreamService, IDatasetServiceDatapoint } from '../services/dataset-stream.service';
 import { IWidgetStaleness, WidgetStalenessTracker } from '../utils/widget-staleness-tracker.util';
 import { isWildcardPath } from '../utils/wildcard-path.util';
 import { DataService, FRESH_STALENESS, IPathUpdate } from '../services/data.service';
@@ -68,6 +69,8 @@ export class WidgetStreamsDirective implements OnDestroy {
   private readonly dataService = inject(DataService);
   private readonly unitsService = inject(UnitsService);
   private readonly destroyRef = inject(DestroyRef);
+  /** Resolves the dataset service on first use: most widgets show no chart. */
+  private readonly injector = inject(Injector);
   /** The paths the widget uses and which are stale. */
   private readonly staleTracker = new WidgetStalenessTracker();
   /**
@@ -436,6 +439,37 @@ export class WidgetStreamsDirective implements OnDestroy {
         if (reg) this.buildAndSubscribe(p, reg.next, normalizedCfg);
       }
     }
+  }
+
+  /**
+   * Observes a dataset (a chart's history then live points) and reports its source path's
+   * staleness for the widget's stale indicator, like a path observed with `observe()`.
+   * Unsubscribe the returned subscription to stop (e.g. before observing the dataset again);
+   * the directive also stops it when the widget goes.
+   *
+   * @param uuid The dataset UUID.
+   * @param next Receives the first batch of points (an array), then each live point.
+   * @returns The subscription, or null when the dataset does not exist (yet).
+   *
+   * @example
+   * this.datasetSub?.unsubscribe();
+   * this.datasetSub = this.streams.observeDataset(this.id(), pointOrBatch => this.plot(pointOrBatch));
+   */
+  public observeDataset(uuid: string, next: (pointOrBatch: IDatasetServiceDatapoint | IDatasetServiceDatapoint[]) => void): Subscription | null {
+    const datasets = this.injector.get(DatasetStreamService);
+    const points$ = datasets.getDatasetBatchThenLiveObservable(uuid);
+    if (!points$) return null;
+    const key = `dataset:${uuid}`;
+    const sub = points$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(next);
+    const source$ = datasets.getDatasetSourceObservable(uuid);
+    if (source$) {
+      sub.add(source$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update => {
+        this.staleTracker.arrive(key, uuid, update);
+        this.staleTracker.delivered(key, uuid, true);
+      }));
+    }
+    sub.add(() => this.staleTracker.forget(key));
+    return sub;
   }
 
   /**

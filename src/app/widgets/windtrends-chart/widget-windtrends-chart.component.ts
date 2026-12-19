@@ -1,7 +1,8 @@
 import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, input, untracked, signal, computed } from '@angular/core';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/services/dataset-stream.service';
-import { Observable, Subscription } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { UnitsService } from '../../core/services/units.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { ITheme } from '../../core/services/app-service';
@@ -42,6 +43,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   };
   private readonly ngZone = inject(NgZone);
   private readonly _dataset = inject(DatasetStreamService);
+  private readonly streams = inject(WidgetStreamsDirective);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
   private readonly unitsService = inject(UnitsService);
   readonly widgetDataChart = viewChild('widgetDataChart', { read: ElementRef });
@@ -622,41 +624,38 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
       return;
     }
 
-    const batchThenLiveDir$ = this._dataset.getDatasetBatchThenLiveObservable(`${this.id()}-twd`);
-    const batchThenLiveSpd$ = this._dataset.getDatasetBatchThenLiveObservable(`${this.id()}-tws`);
-
-    if (!batchThenLiveDir$ || !batchThenLiveSpd$) {
-      return;
+    // Through the streams directive: the datasets' staleness reaches the widget's stale indicator.
+    this._dsDirectionSub = this.streams.observeDataset(`${this.id()}-twd`, points => this.onSeriesPoints(points, 0, 'deg', true));
+    this._dsSpeedSub = this.streams.observeDataset(`${this.id()}-tws`, points => this.onSeriesPoints(points, 5, 'knots', false));
+    if (!this._dsDirectionSub || !this._dsSpeedSub) {
+      this._dsDirectionSub?.unsubscribe();
+      this._dsSpeedSub?.unsubscribe();
+      this._dsDirectionSub = this._dsSpeedSub = null;
     }
-
-    this._dsDirectionSub = this.subscribeSeries(batchThenLiveDir$, 0, 'deg', true);
-    this._dsSpeedSub = this.subscribeSeries(batchThenLiveSpd$, 5, 'knots', false);
   }
 
   /**
-   * Feeds one stream (direction or speed) into its five datasets from `baseIndex`: the first batch
-   * whole, then live points, dropping the oldest once past the source's point count.
+   * Feeds one stream's points (direction or speed) into its five datasets from `baseIndex`: the first
+   * batch whole, then live points, dropping the oldest once past the source's point count.
    */
-  private subscribeSeries(stream$: Observable<IDatasetServiceDatapoint | IDatasetServiceDatapoint[]>, baseIndex: 0 | 5,
-    toUnit: 'deg' | 'knots', unwrap: boolean): Subscription {
-    return stream$.subscribe(dsPointOrBatch => {
-      const chart = this.chart;
-      const dataSourceInfo = this.dataSourceInfo;
-      if (!chart || !dataSourceInfo) return;
-      if (Array.isArray(dsPointOrBatch)) {
-        this.pushRowsGeneric(dsPointOrBatch, baseIndex, toUnit, unwrap);
-      } else {
-        this.pushRowsGeneric([dsPointOrBatch], baseIndex, toUnit, unwrap);
-        const values = chart.data.datasets[baseIndex]?.data;
-        if (Array.isArray(values) && values.length > dataSourceInfo.maxDataPoints) {
-          for (let i = baseIndex; i <= baseIndex + 4; i++) {
-            const ds = chart.data.datasets[i]?.data;
-            if (Array.isArray(ds)) ds.shift();
-          }
+  private onSeriesPoints(dsPointOrBatch: IDatasetServiceDatapoint | IDatasetServiceDatapoint[], baseIndex: 0 | 5,
+    toUnit: 'deg' | 'knots', unwrap: boolean): void {
+    const chart = this.chart;
+    const dataSourceInfo = this.dataSourceInfo;
+    if (!chart || !dataSourceInfo) return;
+    if (Array.isArray(dsPointOrBatch)) {
+      this.pushRowsGeneric(dsPointOrBatch, baseIndex, toUnit, unwrap);
+    } else {
+      this.pushRowsGeneric([dsPointOrBatch], baseIndex, toUnit, unwrap);
+      const values = chart.data.datasets[baseIndex]?.data;
+      if (Array.isArray(values) && values.length > dataSourceInfo.maxDataPoints) {
+        for (let i = baseIndex; i <= baseIndex + 4; i++) {
+          const ds = chart.data.datasets[i]?.data;
+          if (Array.isArray(ds)) ds.shift();
         }
       }
-      this.scheduleChartUpdate();
-    });
+    }
+    this.scheduleChartUpdate();
   }
 
   /**

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { DatasetStreamService, IDatasetServiceDatapoint } from '../services/dataset-stream.service';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { Subject, Observable } from 'rxjs';
+import { BehaviorSubject, Subject, Observable } from 'rxjs';
 import { WidgetStreamsDirective } from './widget-streams.directive';
 import { DataService, IPathUpdate } from '../services/data.service';
 import { SignalKDeltaService } from '../services/signalk-delta.service';
@@ -977,5 +978,40 @@ describe('WidgetStreamsDirective releases everything when a widget goes (real Da
         expect(internals._pathUpdates$.observed).toBe(false);
         expect(vi.getTimerCount()).toBe(timersBefore);
         vi.useRealTimers();
+    });
+});
+
+describe('WidgetStreamsDirective observeDataset', () => {
+    const staleUpdate = (): IPathUpdate => ({ data: { value: null, timestamp: new Date('2026-01-01T10:00:00Z') }, state: 'normal', staleness: { stale: true, since: new Date() }, meta: null });
+    const freshUpdate = (): IPathUpdate => ({ data: { value: 4, timestamp: new Date() }, state: 'normal', staleness: { stale: false, since: null }, meta: null });
+
+    it('delivers the dataset points and reports its source as stale, until the subscription stops', () => {
+        const points$ = new Subject<IDatasetServiceDatapoint[] | IDatasetServiceDatapoint>();
+        const source$ = new BehaviorSubject<IPathUpdate>(freshUpdate());
+        TestBed.configureTestingModule({
+            providers: [
+                WidgetStreamsDirective,
+                { provide: DataService, useClass: FakeDataService },
+                { provide: UnitsService, useClass: FakeUnitsService },
+                { provide: DatasetStreamService, useValue: {
+                    getDatasetBatchThenLiveObservable: (uuid: string) => uuid === 'ds-1' ? points$.asObservable() : null,
+                    getDatasetSourceObservable: () => source$.asObservable()
+                } }
+            ]
+        });
+        const directive = TestBed.inject(WidgetStreamsDirective);
+        const received: unknown[] = [];
+
+        expect(directive.observeDataset('unknown', () => undefined)).toBeNull();
+        const sub = directive.observeDataset('ds-1', point => received.push(point))!;
+        points$.next([]);
+        expect(received).toEqual([[]]);
+        expect(directive.staleness().level).toBe('none');
+
+        source$.next(staleUpdate());
+        expect(directive.staleness()).toEqual({ level: 'all', lastUpdate: new Date('2026-01-01T10:00:00Z') });
+
+        sub.unsubscribe();
+        expect(directive.staleness().level).toBe('none');
     });
 });
