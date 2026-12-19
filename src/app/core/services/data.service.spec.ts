@@ -418,7 +418,15 @@ describe('DataService', () => {
       const stale = updates.at(-1)!;
       expect(stale.data.value).toBeNull();
       expect(stale.data.timestamp).toEqual(new Date(LAST_READING_AT));
-      expect(stale.staleness).toEqual({ stale: true, since: new Date(DECLARED_AT) });
+      expect(stale.staleness).toEqual({ stale: true, since: new Date(DECLARED_AT), lastValue: 5.5 });
+    });
+
+    it('keeps the value the source sent before when Signal K gives no last value', () => {
+      dataPathUpdates$.next(reading('navigation.speedOverGround', 5.5));
+      dataPathUpdates$.next(timedOut('navigation.speedOverGround', undefined));
+
+      expect(latest('self.navigation.speedOverGround').staleness.lastValue).toBe(5.5);
+      expect(latest('self.navigation.speedOverGround', 'n2k.1').staleness.lastValue).toBe(5.5);
     });
 
     it('tells a null the source sent from a stale null', () => {

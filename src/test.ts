@@ -201,8 +201,7 @@ import { SignalKConnectionService } from './app/core/services/signalk-connection
 import { ConnectionStateMachine } from './app/core/services/connection-state-machine.service';
 import { PluginConfigClientService } from './app/core/services/plugin-config-client.service';
 import { WidgetRuntimeDirective } from './app/core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from './app/core/directives/widget-streams.directive';
-import { WidgetMetadataDirective } from './app/core/directives/widget-metadata.directive';
+import { WidgetDataDirective } from './app/core/directives/widget-data.directive';
 import { ENVIRONMENT_INITIALIZER, signal, inject as diInject, provideZonelessChangeDetection } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig } from './app/core/interfaces/widgets-interface';
 import type { IAppConfig } from './app/core/interfaces/app-settings.interfaces';
@@ -494,21 +493,13 @@ class WidgetRuntimeDirectiveStub implements Partial<WidgetRuntimeDirective> {
   public initialize(defaultCfg: IWidgetSvcConfig | undefined, savedCfg: IWidgetSvcConfig | undefined): void { void defaultCfg; void savedCfg; }
 }
 
-// Lightweight streams directive stub so components can inject it in tests without wiring live data
-class WidgetStreamsDirectiveStub implements Partial<WidgetStreamsDirective> {
+// Lightweight data directive stub so components can inject it in tests without wiring live data
+class WidgetDataDirectiveStub implements Partial<WidgetDataDirective> {
   private _cfg: IWidgetSvcConfig | undefined;
-  public setStreamsConfig(cfg: IWidgetSvcConfig | undefined): void { this._cfg = cfg; }
-  public applyStreamsConfigDiff(cfg: IWidgetSvcConfig | undefined): void { this._cfg = cfg; }
+  public setDataConfig(cfg: IWidgetSvcConfig | undefined): void { this._cfg = cfg; }
+  public applyDataConfigDiff(cfg: IWidgetSvcConfig | undefined): void { this._cfg = cfg; }
   public observe(): void { /* no-op stub */ }
-}
-
-// Metadata directive stub to satisfy injections in widgets using zones metadata
-class WidgetMetadataDirectiveStub implements Partial<WidgetMetadataDirective> {
-  public zones = signal([]);
-  public setMetaConfig(): void { /* noop */ }
-  public applyMetaConfigDiff(): void { /* noop */ }
-  public observe(): void { /* noop */ }
-  public reset(): void { /* noop */ }
+  public metaOf() { return signal(null).asReadonly(); }
 }
 
 // Monkey-patch TestBed to always merge in our global imports/providers for every spec
@@ -570,8 +561,7 @@ const GLOBAL_PROVIDERS: GlobalProvider[] = [
   { provide: ConnectionStateMachine, useClass: ConnectionStateMachineStub },
   { provide: PluginConfigClientService, useClass: PluginConfigClientServiceStub },
   { provide: WidgetRuntimeDirective, useClass: WidgetRuntimeDirectiveStub },
-  { provide: WidgetStreamsDirective, useClass: WidgetStreamsDirectiveStub },
-  { provide: WidgetMetadataDirective, useClass: WidgetMetadataDirectiveStub },
+  { provide: WidgetDataDirective, useClass: WidgetDataDirectiveStub },
   { provide: FormGroupDirective, useValue: { control: new FormGroup({}) } as Partial<FormGroupDirective> }
 ];
 
@@ -582,14 +572,10 @@ tbPatched.configureTestingModule = (moduleDef: PartialTestingModule = {}) => {
   moduleDef.imports = [...(moduleDef.imports ?? []), ...GLOBAL_IMPORTS];
   const localProviders = moduleDef.providers ?? [];
   const hasProvide = (prov: unknown): prov is { provide: unknown } => !!prov && typeof prov === 'object' && 'provide' in prov;
-  const alreadyProvidesWidgetStreams = localProviders.some((p: unknown) => p === WidgetStreamsDirective || (hasProvide(p) && p.provide === WidgetStreamsDirective));
-  const alreadyProvidesWidgetMetadata = localProviders.some((p: unknown) => p === WidgetMetadataDirective || (hasProvide(p) && p.provide === WidgetMetadataDirective));
+  const alreadyProvidesWidgetData = localProviders.some((p: unknown) => p === WidgetDataDirective || (hasProvide(p) && p.provide === WidgetDataDirective));
   let globals = GLOBAL_PROVIDERS;
-  if (alreadyProvidesWidgetStreams) {
-    globals = globals.filter((p: unknown) => !(hasProvide(p) && p.provide === WidgetStreamsDirective));
-  }
-  if (alreadyProvidesWidgetMetadata) {
-    globals = globals.filter((p: unknown) => !(hasProvide(p) && p.provide === WidgetMetadataDirective));
+  if (alreadyProvidesWidgetData) {
+    globals = globals.filter((p: unknown) => !(hasProvide(p) && p.provide === WidgetDataDirective));
   }
   // Prepend globals so spec-local providers can override by later entries
   moduleDef.providers = [...globals, ...localProviders];

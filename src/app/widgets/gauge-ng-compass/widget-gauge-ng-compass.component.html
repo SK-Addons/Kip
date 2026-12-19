@@ -1,7 +1,7 @@
 @if (shouldRenderGauge()) {
   <svg-compass-dial
     [label]="displayName()"
-    [value]="value() ?? 0"
+    [value]="value() ?? null"
     [valueText]="valueText()"
     [unit]="unit()"
     [mode]="mode()"

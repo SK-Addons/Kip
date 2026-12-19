@@ -2,10 +2,10 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { BmsBankConfig, BmsBankConnectionMode, BmsWidgetConfig, ElectricalTrackedDevice, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import { BmsBankConfig, BmsBankConnectionMode, BmsWidgetConfig, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import type { IPathUpdate } from '../../core/services/data.service';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { TState } from '../../core/interfaces/signalk-interfaces';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
@@ -14,6 +14,7 @@ import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { ITheme } from '../../core/services/app-service';
+import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 
 @Component({
   selector: 'widget-bms',
@@ -50,7 +51,7 @@ export class WidgetBmsComponent {
   };
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
 
   protected readonly discoveredBatteryIds = signal<string[]>([]);
@@ -147,13 +148,13 @@ export class WidgetBmsComponent {
 
   private applyConfig(cfg: IWidgetSvcConfig): void {
     const bmsCfg = this.resolveBmsConfig(cfg);
-    this.trackedBatteryDeviceIds.set([...new Set((bmsCfg.trackedDevices ?? []).map(device => device.id))]);
+    this.trackedBatteryDeviceIds.set(trackedDeviceIds(bmsCfg.trackedDevices));
     this.banks.set(bmsCfg.banks);
   }
 
   private resolveBmsConfig(cfg: IWidgetSvcConfig): BmsWidgetConfig {
     const bms = cfg.bms;
-    const trackedDevices = this.normalizeTrackedDevices(bms?.trackedDevices);
+    const trackedDevices = normalizeTrackedDevices(bms?.trackedDevices);
     const groupBanks = this.normalizeBanksFromGroups(bms?.groups);
     const legacyBanks = this.normalizeBanksFromLegacy(bms?.banks);
 
@@ -162,33 +163,6 @@ export class WidgetBmsComponent {
       groups: groupBanks,
       banks: groupBanks.length > 0 ? groupBanks : legacyBanks
     };
-  }
-
-  private normalizeTrackedDevices(value: unknown): ElectricalTrackedDevice[] {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-
-    const devices = new Map<string, ElectricalTrackedDevice>();
-    value.forEach(item => {
-      if (!item || typeof item !== 'object') {
-        return;
-      }
-
-      const candidate = item as Partial<ElectricalTrackedDevice>;
-      const id = typeof candidate.id === 'string' ? candidate.id.trim() : '';
-      const source = typeof candidate.source === 'string' ? candidate.source.trim() : 'default';
-      if (!id || !source) {
-        return;
-      }
-
-      const key = typeof candidate.key === 'string' && candidate.key.trim().length > 0
-        ? candidate.key.trim()
-        : `${id}||${source}`;
-      devices.set(key, { id, source, key });
-    });
-
-    return [...devices.values()].sort((left, right) => left.key.localeCompare(right.key));
   }
 
   private normalizeStringList(value: unknown): string[] {
@@ -291,8 +265,9 @@ export class WidgetBmsComponent {
       const valueChanged = this.applyBatteryValue(next, key, update.data.value ?? null, update.state ?? null);
 
       let powerChanged = false;
-      if (next.voltage != null && next.current != null) {
-        const power = Number.isFinite(next.voltage) && Number.isFinite(next.current)
+      // Power once both readings were received; no power while either has no reading.
+      if (next.voltage !== undefined && next.current !== undefined) {
+        const power = next.voltage != null && next.current != null && Number.isFinite(next.voltage) && Number.isFinite(next.current)
           ? next.voltage * next.current
           : null;
         if (!Object.is(next.power, power)) {
@@ -532,22 +507,29 @@ export class WidgetBmsComponent {
     return kwh == null ? '' : `${kwh.toFixed(1)} kWh`;
   }
 
-  private sumNumbers(values: (number | null | undefined)[]): number | null {
+  /**
+   * The members' values for a bank total: those received (a member that never sent the reading is
+   * left out), or null when a member has no reading now (null), since a total without it is wrong.
+   */
+  private memberNumbers(values: (number | null | undefined)[]): number[] | null {
+    if (values.some(value => value === null)) return null;
     const filtered = values.filter((value): value is number => typeof value === 'number');
-    if (!filtered.length) return null;
-    return filtered.reduce((acc, value) => acc + value, 0);
+    return filtered.length ? filtered : null;
+  }
+
+  private sumNumbers(values: (number | null | undefined)[]): number | null {
+    const known = this.memberNumbers(values);
+    return known ? known.reduce((acc, value) => acc + value, 0) : null;
   }
 
   private averageNumbers(values: (number | null | undefined)[]): number | null {
-    const filtered = values.filter((value): value is number => typeof value === 'number');
-    if (!filtered.length) return null;
-    return filtered.reduce((acc, value) => acc + value, 0) / filtered.length;
+    const known = this.memberNumbers(values);
+    return known ? known.reduce((acc, value) => acc + value, 0) / known.length : null;
   }
 
   private minNumber(values: (number | null | undefined)[]): number | null {
-    const filtered = values.filter((value): value is number => typeof value === 'number');
-    if (!filtered.length) return null;
-    return Math.min(...filtered);
+    const known = this.memberNumbers(values);
+    return known ? Math.min(...known) : null;
   }
 
   private toNumber(value: unknown): number | null {

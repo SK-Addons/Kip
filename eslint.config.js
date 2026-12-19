@@ -13,9 +13,9 @@ const forbidImports = (...patterns) => ({
 });
 const folders = (names) => `(^|/)(${names})/`;
 const OWN_WIDGET_ONLY = "A widget does not import another widget: move the shared part to widget-kit/.";
-// Widgets read their data through WidgetStreamsDirective (exact or wildcard paths). Specs may still
+// Widgets read their data through WidgetDataDirective (exact or wildcard paths). Specs may still
 // provide a DataService stand-in.
-const NO_DATA_SERVICE = ["(^|/)core/services/data\\.service$", "A widget reads its data through WidgetStreamsDirective (exact or wildcard paths), not DataService.", ["DataService"]];
+const NO_DATA_SERVICE = ["(^|/)core/services/data\\.service$", "A widget reads its data through WidgetDataDirective (exact or wildcard paths), not DataService.", ["DataService"]];
 const SPECS = ["**/*.spec.ts"];
 /** The same import rules for a folder's code and specs; the code also may not import DataService. */
 const widgetCode = (files, ...patterns) => [

@@ -10,7 +10,7 @@ import {
   untracked
 } from '@angular/core';
 import {WidgetRuntimeDirective} from '../../core/directives/widget-runtime.directive';
-import {WidgetStreamsDirective} from '../../core/directives/widget-streams.directive';
+import {WidgetDataDirective} from '../../core/directives/widget-data.directive';
 import type {IPathArray, IWidgetSvcConfig} from '../../core/interfaces/widgets-interface';
 import {ITheme} from '../../core/services/app-service';
 import {SignalkRequestsService} from '../../core/services/signalk-requests.service';
@@ -53,7 +53,7 @@ export class WidgetRacerTimerComponent {
   // Injected directives/services
   protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly sound = inject(SoundService);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly signalk = inject(SignalkRequestsService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -86,7 +86,7 @@ export class WidgetRacerTimerComponent {
   protected readonly valueStateColor = computed(() => this.readingState().color);
   protected readonly ocs = computed(() => this.readingState().ocs);
   protected readonly displayName = computed(() => this.normalizedConfig().displayName || 'TTS');
-  protected readonly valueText = computed(() => formatClock(this.tts() ?? 0));
+  protected readonly valueText = computed(() => formatClock(this.tts()));
   /** Countdown width in em (digits measured as 8, so the size doesn't jump), for the fit-to-width size. */
   protected readonly readingEm = computed(() => readingWidthEm(this.valueText(), 'bold'));
   protected startAtTime = signal<string>('00:00:00');

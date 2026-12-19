@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { WidgetEngineComponent } from './widget-engine.component';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { INotification, NotificationsService } from '../../core/services/notifications.service';
@@ -18,7 +18,7 @@ describe('WidgetEngineComponent', () => {
   let fixture: ComponentFixture<WidgetEngineComponent>;
   let component: WidgetEngineComponent;
   let live: Subject<IPathUpdateWithPath>;
-  let streams: FakeWidgetStreams;
+  let streams: FakeWidgetData;
   let notifications: BehaviorSubject<INotification[]>;
 
   const options = {
@@ -29,7 +29,7 @@ describe('WidgetEngineComponent', () => {
     engineShowBar: true as boolean | undefined,
     engineShowNeedle: true as boolean | undefined,
     engineNeedleStyle: 'floating' as string | undefined,
-    engine: { trackedDevices: [] as { id: string; source: string; key: string }[] }
+    engine: { trackedDevices: [] as { id: string }[] }
   };
 
   const meta: Record<string, unknown> = {};
@@ -77,11 +77,11 @@ describe('WidgetEngineComponent', () => {
   const create = async (initial: IPathUpdateWithPath[], alarms: INotification[] = []) => {
     live = new Subject<IPathUpdateWithPath>();
     notifications = new BehaviorSubject<INotification[]>(alarms);
-    streams = new FakeWidgetStreams({ devices: { initial, live$: live.asObservable() } }, path => meta[path] ?? null);
+    streams = new FakeWidgetData({ devices: { initial, live$: live.asObservable() } }, path => meta[path] ?? null);
     await TestBed.configureTestingModule({
       imports: [WidgetEngineComponent],
       providers: [
-        { provide: WidgetStreamsDirective, useValue: streams },
+        { provide: WidgetDataDirective, useValue: streams },
         { provide: WidgetRuntimeDirective, useValue: { options: () => options } },
         { provide: UnitsService, useValue: units },
         { provide: NotificationsService, useValue: { observeNotifications: () => notifications.asObservable() } },
@@ -197,13 +197,13 @@ describe('WidgetEngineComponent', () => {
     expect(views().map(v => v.id)).toEqual(['port', 'starboard']);
 
     TestBed.resetTestingModule();
-    options.engine.trackedDevices = [{ id: 'starboard', source: 'default', key: 'starboard||default' }];
+    options.engine.trackedDevices = [{ id: 'starboard' }];
     await create(twin);
     expect(views().map(v => v.id)).toEqual(['starboard']);
   });
 
   it('reports a path unused when its engine is outside the selection or its key is not read', async () => {
-    options.engine.trackedDevices = [{ id: 'starboard', source: 'default', key: 'starboard||default' }];
+    options.engine.trackedDevices = [{ id: 'starboard' }];
     await create([
       ...portFull,
       update('self.propulsion.starboard.revolutions', 35),
@@ -395,6 +395,17 @@ describe('WidgetEngineComponent', () => {
     // New metadata rebuilds them.
     setMeta('self.propulsion.port.revolutions', { zones: [{ lower: 2500 / 60, upper: 4000 / 60, state: 'warn' }] });
     expect(views()[0].rpmDial).not.toBe(before.rpmDial);
+  });
+
+  it('keeps a reading with no reading now (null) in place as "--", with no dial value', async () => {
+    await create(portFull);
+    live.next(update('self.propulsion.port.oilPressure', null));
+    live.next(update('self.propulsion.port.revolutions', null));
+    const [v] = views();
+    const oil = v.readings.find(r => r.kind === 'oil')!;
+    expect([oil.valueText, oil.value]).toEqual(['--', null]);
+    expect(v.readings.map(r => r.kind)).toEqual(['oil', 'temp', 'volts', 'fuel']);
+    expect([v.rpmText, v.rpmK]).toEqual(['--', null]);
   });
 
   it('builds only what the layout shows', async () => {

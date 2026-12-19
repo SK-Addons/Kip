@@ -5,8 +5,8 @@ import { Subject, filter } from 'rxjs';
 import { WidgetInverterComponent } from './widget-inverter.component';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { UnitsService } from '../../core/services/units.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import type { ITheme } from '../../core/services/app-service';
@@ -19,7 +19,7 @@ describe('WidgetInverterComponent', () => {
   let live: Subject<IPathUpdateWithPath>;
   /** Live updates of the AC PV power path set in the options. */
   let manualPv: Subject<IPathUpdateWithPath>;
-  let streams: FakeWidgetStreams;
+  let streams: FakeWidgetData;
 
   const options = {
     color: 'blue',
@@ -29,7 +29,7 @@ describe('WidgetInverterComponent', () => {
     inverterShowAcPv: false,
     inverterPvRatedPowerW: null as number | null,
     paths: { acPvPower: { path: '' } } as Record<string, { path: string }>,
-    inverter: { trackedDevices: [] as { id: string; source: string; key: string }[], optionsById: {} }
+    inverter: { trackedDevices: [] as { id: string }[], optionsById: {} }
   };
   /** The options the widget reads; set a new object to change them after creation. */
   const runtimeOptions = signal(options);
@@ -78,7 +78,7 @@ describe('WidgetInverterComponent', () => {
     live = new Subject<IPathUpdateWithPath>();
     manualPv = new Subject<IPathUpdateWithPath>();
     runtimeOptions.set(options);
-    streams = new FakeWidgetStreams({
+    streams = new FakeWidgetData({
       devices: tree('self.electrical.inverters.', initial),
       chargers: tree('self.electrical.chargers.', chargerInitial),
       pvInverter: tree('self.electrical.pvinverter.', pvInitial),
@@ -89,7 +89,7 @@ describe('WidgetInverterComponent', () => {
       imports: [WidgetInverterComponent],
       providers: [
         { provide: WidgetRuntimeDirective, useValue: { options: () => runtimeOptions() } },
-        { provide: WidgetStreamsDirective, useValue: streams },
+        { provide: WidgetDataDirective, useValue: streams },
         { provide: UnitsService, useValue: units },
       ]
     }).compileComponents();
@@ -462,7 +462,7 @@ describe('WidgetInverterComponent', () => {
   });
 
   it('shows only the tracked inverters', async () => {
-    options.inverter.trackedDevices = [{ id: '0', source: 'default', key: '0||default' }];
+    options.inverter.trackedDevices = [{ id: '0' }];
     await create([...boat, update('self.electrical.inverters.0.dc.voltage', 24.6), update('self.electrical.inverters.0.serialNumber', 'HQ1')]);
     expect(views().map(v => v.id)).toEqual(['0']);
     // Paths of an inverter outside the selection, and keys the widget does not read, are not used.

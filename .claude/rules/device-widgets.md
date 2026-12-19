@@ -32,13 +32,13 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## Config
 
-- Device selection is `trackedDevices` (`{ id, source, key }`); empty means "show every discovered device". Older saved configs are read and normalized, never rejected.
+- Device selection is `trackedDevices`, one `{ id }` per device; empty means "show every discovered device". Group members are device ids. Read saved selections and groups through `normalizeTrackedDevices()` / `normalizeMemberIds()` (`core/utils/tracked-devices.util.ts`): KIP 4.8 saved `{ id, source, key }` per source and `<id>||<source>` members; the v13 config upgrade reduces them, and the helpers still read them.
 - One complete `DEFAULT_CONFIG` and one normalization step per widget.
 - Layout choices are widget options; the options are defined in the shared config types.
 
 ## Data flow
 
-- Discover devices with a wildcard path on the family root (from the shared family descriptor) in `DEFAULT_CONFIG.paths`, built with `deviceDiscoveryPath()`, observed through `WidgetStreamsDirective`.
+- Discover devices with a wildcard path on the family root (from the shared family descriptor) in `DEFAULT_CONFIG.paths`, built with `deviceDiscoveryPath()`, observed through `WidgetDataDirective`.
 - Parse paths strictly into device + metric; ignore what does not match. Apply values through typed code, not loose property tables.
 - The directive paces the data: the known paths arrive before `observe()` returns (one first paint), then each path's latest update at most once per the path's `sampleTime` (500 ms by default), without unit conversion. Apply each update as it comes; a widget keeps no queue or timer of its own.
 - Keep the layers apart: raw snapshots → visible devices → view models → template. Templates render view models only. Combined severity is computed in the view model from per-metric states.
@@ -56,9 +56,9 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## Setup UI
 
-- Device pickers use the shared discovery, list devices with their sources, refresh when a source appears, save `{ id, source, key }` and keep object comparison for selections.
+- Device pickers use the shared discovery, list each device once by id (no sources), save `{ id }` and compare selections by id.
 
 ## Tests
 
 - Each family tests: discovery and subscription, initial paint, device selection and its "show all" fallback, view models and layout choice, data arriving before the view or the config.
-- Source-aware families also test two sources for one id. Any family-specific parsing exception has its own regression test.
+- Any family-specific parsing exception has its own regression test.

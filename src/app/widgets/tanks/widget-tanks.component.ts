@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { NgTemplateOutlet } from '@angular/common';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import type { IPathUpdate } from '../../core/services/data.service';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { IWidgetSvcConfig, TankLayout } from '../../core/interfaces/widgets-interface';
 import { TState } from '../../core/interfaces/signalk-interfaces';
@@ -64,7 +64,7 @@ export class WidgetTanksComponent {
   private static readonly DESCRIPTIVE_KEYS: ReadonlySet<string> = new Set(['name', 'capacity']);
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
   /** Signal K metadata of the tank paths, as their updates deliver it. */
   private readonly pathMeta = new PathMetaStore();
@@ -102,7 +102,7 @@ export class WidgetTanksComponent {
     this.metaRevision();
     const theme = this.theme();
     const map = this.tanks();
-    const tanks = this.visibleIds().map(id => map[id]).filter((t): t is TankSnapshot => !!t && WidgetTanksComponent.level(t) != null);
+    const tanks = this.visibleIds().map(id => map[id]).filter((t): t is TankSnapshot => !!t && WidgetTanksComponent.hasLevel(t));
     const perType = new Map<string, number>();
     tanks.forEach(t => perType.set(t.type, (perType.get(t.type) ?? 0) + 1));
     // Volume unit once per recompute: the user's volume unit, litres unless gallons.
@@ -182,6 +182,11 @@ export class WidgetTanksComponent {
     return reading && isDeviceShown(this.trackedIds(), id);
   }
 
+  /** A tank shows once it has sent a level (or a volume and capacity), even with no reading now: it then shows '--'. */
+  public static hasLevel(t: TankSnapshot): boolean {
+    return t.currentLevel !== undefined || (t.currentVolume !== undefined && t.capacity != null && t.capacity > 0);
+  }
+
   /** Fill level 0-1: the published level, else volume / capacity; null when neither is known. */
   public static level(t: TankSnapshot): number | null {
     if (t.currentLevel != null) return t.currentLevel;
@@ -224,7 +229,8 @@ export class WidgetTanksComponent {
     t: TankSnapshot, sameTypeShared: boolean, theme: ITheme | null, colors: IControlColors, ignoreZones: boolean,
     volume: { unit: string; symbol: string }
   ): TankView {
-    const level = clamp01(WidgetTanksComponent.level(t) ?? 0);
+    const raw = WidgetTanksComponent.level(t);
+    const level = raw == null ? null : clamp01(raw);
     const state = t.currentLevelState ?? null;
     // Bar in the tank type's colour, percentage in the contrast colour; both take the zone colour in a zone.
     const shapeColor = resolveZoneAwareColor(state, colors.color, theme, ignoreZones);
@@ -234,12 +240,13 @@ export class WidgetTanksComponent {
     // publishes, then the type (numbered by instance when a boat has several of that type).
     const name = this.meta.displayName(`self.tanks.${t.type}.${t.instance}.currentLevel`)
       || t.name || (sameTypeShared ? `${typeLabel} ${t.instance}` : typeLabel);
-    const percentText = `${Math.round(level * 100)}`;
+    // No reading: '--', an empty bar, and no volume worked out from the capacity.
+    const percentText = level == null ? '--' : `${Math.round(level * 100)}`;
     return {
       id: t.id,
       name,
       percentText,
-      ariaLabel: `${name} ${percentText} percent`,
+      ariaLabel: level == null ? `${name} no reading` : `${name} ${percentText} percent`,
       fraction: level,
       volumeText: this.volumeText(t, level, volume),
       shapeColor,
@@ -248,9 +255,9 @@ export class WidgetTanksComponent {
   }
 
   /** "124 / 690 L" from volume and capacity, in the user's volume unit. */
-  private volumeText(t: TankSnapshot, level: number, volume: { unit: string; symbol: string }): string {
+  private volumeText(t: TankSnapshot, level: number | null, volume: { unit: string; symbol: string }): string {
     const capacity = t.capacity != null ? this.units.convertToUnit(volume.unit, t.capacity) : null;
-    const volumeRaw = t.currentVolume ?? (t.capacity != null ? t.capacity * level : null);
+    const volumeRaw = t.currentVolume ?? (t.capacity != null && level != null ? t.capacity * level : null);
     const current = volumeRaw != null ? this.units.convertToUnit(volume.unit, volumeRaw) : null;
     const fmt = (v: number) => formatNumber(Math.round(v), 0);
     if (current != null && capacity != null) return `${fmt(current)} / ${fmt(capacity)} ${volume.symbol}`;

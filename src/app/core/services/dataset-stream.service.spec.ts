@@ -523,7 +523,7 @@ describe('DatasetStreamService', () => {
         expect(service.getDataSourceInfo('orphan')).toBeUndefined();
     }));
 
-    it('stops adding datapoints while the value is stale and resumes on the next reading', inject([DatasetStreamService], async (service: DatasetStreamService) => {
+    it('leaves a gap while the value is stale or has no reading, and resumes on the next reading', inject([DatasetStreamService], async (service: DatasetStreamService) => {
         vi.useFakeTimers();
         const fresh = (value: number): IPathUpdate => ({ data: { value, timestamp: null }, state: 'normal', staleness: FRESH_STALENESS, meta: null });
         const path$ = new BehaviorSubject<IPathUpdate>(fresh(4));
@@ -550,7 +550,7 @@ describe('DatasetStreamService', () => {
         await tick();
         const beforeStale = dataSource.historicalData.length;
 
-        path$.next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since: new Date() }, meta: null });
+        path$.next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since: new Date(), lastValue: null }, meta: null });
         await tick();
         await tick();
         expect(dataSource.historicalData.length).toBe(beforeStale);
@@ -558,6 +558,17 @@ describe('DatasetStreamService', () => {
         path$.next(fresh(6));
         await tick();
         expect(dataSource.historicalData.at(-1)).toBe(6);
+
+        // A sensor null (no reading) is a gap too, not a repeat of the last value.
+        const beforeNull = dataSource.historicalData.length;
+        path$.next({ data: { value: null, timestamp: null }, state: 'normal', staleness: FRESH_STALENESS, meta: null });
+        await tick();
+        await tick();
+        expect(dataSource.historicalData.length).toBe(beforeNull);
+
+        path$.next(fresh(7));
+        await tick();
+        expect(dataSource.historicalData.at(-1)).toBe(7);
 
         service.ngOnDestroy();
         vi.useRealTimers();

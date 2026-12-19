@@ -1,7 +1,7 @@
 import { Component, effect, signal, computed, inject, input, untracked, OnDestroy } from '@angular/core';
 import { SvgRacesteerComponent } from './svg-racesteer/svg-racesteer.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { IWidgetSvcConfig, IPathArray } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/services/app-service';
 import { UnitsService } from '../../core/services/units.service';
@@ -62,7 +62,7 @@ export class WidgetRacesteerComponent implements OnDestroy {
 
   // Injected directives
   protected readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly unitsService = inject(UnitsService);
 
   // Signals for display state
@@ -79,14 +79,15 @@ export class WidgetRacesteerComponent implements OnDestroy {
   /** True waypoint bearing, 0-359; null without a waypoint. */
   protected readonly waypointBearing = signal<number | null>(null);
   protected readonly vmgToWaypoint = signal<number | null>(null);
-  protected readonly tackTrue = signal(0);
-  protected readonly polarSpeedRatio = signal(0);
+  /** Null without data (no reading): the readouts show '--'. */
+  protected readonly tackTrue = signal<number | null>(null);
+  protected readonly polarSpeedRatio = signal<number | null>(null);
   protected readonly boatSpeed = signal<number | null>(null);
   /** Null until the path sends a value, so that its marker does not sweep in from the bow. */
   protected readonly targetAngle = signal<number | null>(null);
-  protected readonly optimalWindAngle = signal(0);
-  protected readonly targetVMG = signal(0);
-  protected readonly VMG = signal(0);
+  protected readonly optimalWindAngle = signal<number | null>(null);
+  protected readonly targetVMG = signal<number | null>(null);
+  protected readonly VMG = signal<number | null>(null);
   /** Wind sector bounds over the window; undefined (sectors hidden) until wind samples arrive. */
   protected readonly trueWindMinHistoric = signal<number | undefined>(undefined);
   protected readonly trueWindMidHistoric = signal<number | undefined>(undefined);
@@ -147,16 +148,16 @@ export class WidgetRacesteerComponent implements OnDestroy {
       if (v == null) this.clearWindHistory();
       else if (this.hasHeading()) this.addHistoricalWindDirection(normalizeAngle(this.currentHeading() + v));
     });
-    this.bind('tackTrue', () => true, v => this.tackTrue.set(v == null ? 0 : Math.round(v)));
-    this.bind('polarSpeedRatio', () => true, v => this.polarSpeedRatio.set(v ?? 0));
+    this.bind('tackTrue', () => true, v => this.tackTrue.set(roundOrNull(v)));
+    this.bind('polarSpeedRatio', () => true, v => this.polarSpeedRatio.set(v));
     // Boat speed (top-right readout)
     this.bind('boatSpeed', () => true, v => this.boatSpeed.set(v ?? null));
     // Target Angle (switches automatically from beat to run angles depending on boat direction and wind angle)
     this.bind('targetAngle', () => true, v => this.targetAngle.set(roundOrNull(v)));
-    this.bind('optimalWindAngle', () => true, v => this.optimalWindAngle.set(v ?? 0));
+    this.bind('optimalWindAngle', () => true, v => this.optimalWindAngle.set(v));
     // Target VMG (switches automatically from beat to run angles depending on boat direction and wind angle)
-    this.bind('targetVMG', () => true, v => this.targetVMG.set(v == null ? 0 : Math.round(v * 10) / 10));
-    this.bind('VMG', () => true, v => this.VMG.set(v == null ? 0 : Math.round(v * 10) / 10));
+    this.bind('targetVMG', () => true, v => this.targetVMG.set(v == null ? null : Math.round(v * 10) / 10));
+    this.bind('VMG', () => true, v => this.VMG.set(v == null ? null : Math.round(v * 10) / 10));
     this.bind('vmgToWaypoint', () => true, v => this.vmgToWaypoint.set(v == null ? null : Math.round(v * 10) / 10));
     this.bind('trueWindSpeed', cfg => !!cfg.twsEnable, v => this.trueWindSpeed.set(v ?? null));
     // True wind; always on: it drives the true wind marker and the laylines (twsEnable only shows the TWS readout).

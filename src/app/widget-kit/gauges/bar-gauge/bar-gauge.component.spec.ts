@@ -66,4 +66,20 @@ describe('BarGaugeComponent', () => {
     expect(pos('.mark:not(.minor)')).toEqual([0, 100 / 3, 200 / 3, 100].map(v => expect.closeTo(v, 5)));
     expect(pos('.mark.minor')).toEqual([50 / 3, 50, 250 / 3].map(v => expect.closeTo(v, 5)));
   });
+
+  it('empties the bar with no reading (null), rather than dropping it to the minimum', () => {
+    setInputs({ value: 75, min: 50, max: 100 });
+    setInputs({ value: null });
+    expect(query('.fill')?.style.transform).toBe('translateX(-100%)');
+    expect(query('.tile')?.hasAttribute('aria-valuenow')).toBe(false);
+  });
+
+  it('hides the marker with no reading (null), and shows it again on the next value', () => {
+    setInputs({ value: 25, min: 0, max: 100, showNeedle: true });
+    setInputs({ value: null });
+    expect(query('.marker-layer')?.style.visibility).toBe('hidden');
+
+    setInputs({ value: 40 });
+    expect(query('.marker-layer')?.style.visibility).toBe('');
+  });
 });

@@ -7,8 +7,7 @@ import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.u
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { WidgetMetadataDirective } from '../../core/directives/widget-metadata.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { ITheme } from '../../core/services/app-service';
 import { SvgDialGaugeComponent } from '../../widget-kit/gauges/svg-dial-gauge/svg-dial-gauge.component';
@@ -27,8 +26,7 @@ export class WidgetGaugeNgRadialComponent {
 
   // Host2 directives (applied by host container)
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
-  private readonly metadata = inject(WidgetMetadataDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly unitsService = inject(UnitsService);
 
   // Static default configuration (legacy parity)
@@ -91,7 +89,7 @@ export class WidgetGaugeNgRadialComponent {
   });
 
   protected highlights = computed<IDataHighlight[]>(() => {
-    const zones = this.metadata.zones();
+    const zones = this.streams.metaOf('gaugePath')()?.zones;
     const cfg = this.normalizedConfig();
     const theme = this.theme();
     const pathCfg = this.gaugePathConfig();
@@ -151,13 +149,6 @@ export class WidgetGaugeNgRadialComponent {
           this.value.set(Math.min(Math.max(raw, lower), upper));
         }
       }));
-    });
-
-    // Metadata observation (idempotent) – only when zones not ignored
-    effect(() => {
-      const cfg = this.normalizedConfig();
-      if (cfg.ignoreZones) return;
-      untracked(() => this.metadata.observe('gaugePath'));
     });
   }
 }

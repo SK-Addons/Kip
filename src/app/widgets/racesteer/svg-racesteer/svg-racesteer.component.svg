@@ -421,7 +421,7 @@
   <!-- Wind VMG below the centre, over the speed line -->
   <g id="windVmgCounter" class="center-readout">
     <text class="center-label" x="600" y="770">Wind VMG</text>
-    <text class="center-value" x="600" y="860" [style.fill]="targetVMGOffsetRatioColor()">{{ targetVMG() | number:'1.1-1' }}<tspan class="kip-unit" dx="0.3em">{{ vmgUnit() }}</tspan></text>
+    <text class="center-value" x="600" y="860" [style.fill]="targetVMGOffsetRatioColor()">{{ targetVMG() == null ? '--' : (targetVMG() | number:'1.1-1') }}<tspan class="kip-unit" dx="0.3em">{{ vmgUnit() }}</tspan></text>
     <text class="center-offset" x="600" y="905" [style.fill]="targetVMGOffsetRatioColor()">{{ targetVMGOffset() }}<tspan class="kip-unit" dx="0.3em">{{ vmgUnit() }}</tspan></text>
   </g>
   <!-- Drift on top of everything: the current arrow, then its speed -->
@@ -464,7 +464,7 @@
   @if (tackEnabled()) {
     <div class="corner bottom left tack" [style.font-size.px]="cornerSize()">
       <span class="c-label">Tack / Gybe</span>
-      <span class="c-reading"><span class="c-value">{{ headingEnabled() ? (nextTargetDirection() | number:'1.0-0') : '--' }}<span class="kip-degree">°</span></span></span>
+      <span class="c-reading"><span class="c-value">{{ !headingEnabled() || nextTargetDirection() == null ? '--' : (nextTargetDirection() | number:'1.0-0') }}<span class="kip-degree">°</span></span></span>
       <!-- Empty line the height of WPT VMG's heading line, so both corners' titles and values line up -->
       @if (waypointVmgShown()) {
         <span class="c-sub" aria-hidden="true">&nbsp;</span>

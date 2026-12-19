@@ -69,6 +69,8 @@ export interface RawReading {
   value: number | string | boolean | null;
   state: TState | null;
   path: string;
+  /** Set by `ValueAliases.store()`: this key has had a value, so it keeps its field while it has none now. */
+  hadValue?: boolean;
 }
 
 export type RawReadings = Record<string, RawReading | undefined>;
@@ -77,7 +79,9 @@ export type RawReadings = Record<string, RawReading | undefined>;
  * Display fields that Signal K may publish under several keys (an inverter's output as `acout.*` or
  * `ac.*`, an AC line's voltage as `lineNeutralVoltage` or `voltage`). Each field lists its keys in
  * order of preference; readings are kept per key, so one key never overwrites another whatever order
- * they arrive in, and the field reads from the first key that has a value.
+ * they arrive in, and the field reads from the first key that has a value. A key that has had a value
+ * keeps the field when its value goes to null: the field shows no reading rather than another key's
+ * older value.
  */
 export class ValueAliases<F extends string> {
   private readonly fieldByKey = new Map<string, F>();
@@ -93,24 +97,25 @@ export class ValueAliases<F extends string> {
     return this.fieldByKey.get(key);
   }
 
-  /** Stores a reading under its key; false when it is the same as the one stored. */
+  /** Stores a reading under its key (and marks it `hadValue`); false when it is the same as the one stored. */
   public store(readings: RawReadings, key: string, reading: RawReading): boolean {
     const prev = readings[key];
     if (prev && Object.is(prev.value, reading.value) && Object.is(prev.state, reading.state) && prev.path === reading.path) return false;
+    reading.hadValue = reading.value != null || prev?.hadValue === true;
     readings[key] = reading;
     return true;
   }
 
   /**
-   * The field's reading: from the first of its keys that has a value, else the first key received
-   * (without a value, but with its path); null when none of its keys was received.
+   * The field's reading: from the first of its keys that has, or has had, a value (its value may be
+   * null now: no reading), else the first key received; null when none of its keys was received.
    */
   public resolve(readings: RawReadings, field: F): RawReading | null {
     let fallback: RawReading | null = null;
     for (const key of this.keysByField[field]) {
       const reading = readings[key];
       if (!reading) continue;
-      if (reading.value != null) return reading;
+      if (reading.value != null || reading.hadValue) return reading;
       fallback ??= reading;
     }
     return fallback;

@@ -3,7 +3,7 @@ import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widget
 import { getColors } from '../../core/utils/themeColors.utils';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { gaugeTweenMs, interpolateValue, stopTween, tweenTo } from '../../core/utils/widget-tween.util';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { SvgValueLayout } from '../../core/utils/widget-text.util';
@@ -89,9 +89,9 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  // Runtime + streams directives (injected)
+  // Runtime + data directives (injected)
   protected readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
 
   protected readonly cx = CX;
   protected readonly viewBox = VIEW_BOX;

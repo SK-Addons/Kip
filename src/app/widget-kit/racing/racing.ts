@@ -5,11 +5,11 @@ export const RACER_ERROR_LABEL = 'Please check the Signalk-racer plugin installa
 
 /**
  * A duration as a clock: m:ss under an hour, h:mm:ss from an hour, with a minus sign when
- * negative ('-:--' when not a number).
+ * negative ('-:--' with no reading, or when not a number).
  *
  * @param totalSeconds Duration in seconds; fractions are dropped.
  */
-export function formatClock(totalSeconds: number): string {
+export function formatClock(totalSeconds: number | null): string {
   if (totalSeconds == null || isNaN(totalSeconds)) return '-:--';
   const sign = totalSeconds < 0 ? '-' : '';
   const abs = Math.abs(totalSeconds);

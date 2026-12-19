@@ -33,7 +33,8 @@ const TWEEN = 'value';
 export class BarGaugeComponent implements OnDestroy {
   public readonly valueText = input<string>('--');
   public readonly unit = input<string>('');
-  public readonly value = input<number>(0);
+  /** Value to draw; `null` (no reading) leaves the bar empty and hides the marker. */
+  public readonly value = input<number | null>(0);
   public readonly min = input<number>(0);
   public readonly max = input<number>(100);
   /** Tick values from adjustLinearScaleAndMajorTicks: marks, half-length marks and printed numbers. */
@@ -107,13 +108,31 @@ export class BarGaugeComponent implements OnDestroy {
 
   private animate(): void {
     afterRenderEffect(() => {
-      const target = this.toPercent(this.value());
+      const value = this.value();
       const duration = this.animationMs();
       // Shapes swap with these: place them again.
       this.orientation();
       this.showNeedle();
-      untracked(() => tweenTo(this.tile().nativeElement, TWEEN, this.shown, target, duration, interpolateValue, p => this.render(p)));
+      untracked(() => {
+        if (value == null) return this.clear();
+        // Drawn again after no reading: show the marker (hidden by clear()) before it moves.
+        if (this.shown === null) {
+          const layer = this.markerLayer()?.nativeElement;
+          if (layer) layer.style.visibility = '';
+        }
+        tweenTo(this.tile().nativeElement, TWEEN, this.shown, this.toPercent(value), duration, interpolateValue, p => this.render(p));
+      });
     });
+  }
+
+  /** No reading: an empty bar, no marker, and the next value is drawn at once rather than slid to. */
+  private clear(): void {
+    stopTween(this.tile().nativeElement, TWEEN);
+    this.shown = null;
+    const fill = this.fill()?.nativeElement;
+    if (fill) fill.style.transform = this.isVertical() ? 'translateY(100%)' : 'translateX(-100%)';
+    const layer = this.markerLayer()?.nativeElement;
+    if (layer) layer.style.visibility = 'hidden';
   }
 
   /** Moves the fill or marker to p (0-100) with a transform. */

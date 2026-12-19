@@ -5,7 +5,7 @@ import { IWidgetSvcConfig, IDynamicControl, IWidgetPath } from '../../core/inter
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { BooleanControlComponent } from '../../widget-kit/controls/boolean-control/boolean-control.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 
 @Component({
   selector: 'widget-boolean-switch',
@@ -34,7 +34,7 @@ export class WidgetBooleanSwitchComponent {
   };
 
   protected readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
-  private readonly streams = inject(WidgetStreamsDirective, { optional: true });
+  private readonly streams = inject(WidgetDataDirective, { optional: true });
 
   // Services / directives
   private readonly signalkRequestsService = inject(SignalkRequestsService);
@@ -64,13 +64,13 @@ export class WidgetBooleanSwitchComponent {
           if (idx < 0) return; // no matching path entry
           const pathEntry = pathsArr[idx];
           if (!pathEntry?.path) return; // guard empty path
-          // NOTE: WidgetStreamsDirective.observe expects the logical key of cfg.paths.
+          // NOTE: WidgetDataDirective.observe expects the logical key of cfg.paths.
           // Since cfg.paths is an array here, keys are '0', '1', ... Use the index as string.
           streams.observe(String(idx), pkt => {
             // packet shape: pkt.data.value
             const val = pkt?.data?.value;
             const nextVal = ctrl.isNumeric
-              ? ([0, 1, null].includes(val) ? Boolean(val) : ctrl.value)
+              ? (val === 0 || val === 1 ? Boolean(val) : val === null ? null : ctrl.value)
               : val;
 
             this.switchControls.update(list => {

@@ -76,8 +76,8 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly compassHeading = input.required<number>();
   /** Heading has data; when false, the heading readout shows '--', and what is placed from the heading is hidden. */
   protected readonly headingEnabled = input<boolean>(true);
-  protected readonly tackTrue = input.required<number>();
-  protected readonly polarSpeedRatio = input.required<number>();
+  protected readonly tackTrue = input.required<number | null>();
+  protected readonly polarSpeedRatio = input.required<number | null>();
   /** Top-right boat speed readout; null shows '--'. */
   protected readonly boatSpeed = input<number | null>(null);
   protected readonly boatSpeedUnit = input<string>('');
@@ -99,9 +99,9 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly laylineEnabled = input<boolean>(true);
   protected readonly windSectorEnabled = input<boolean>(true);
   protected readonly targetAngle = input.required<number | null>();
-  protected readonly optimalWindAngle = input.required<number>();
-  protected readonly targetVMG = input.required<number>();
-  protected readonly VMG = input.required<number>();
+  protected readonly optimalWindAngle = input.required<number | null>();
+  protected readonly targetVMG = input.required<number | null>();
+  protected readonly VMG = input.required<number | null>();
   protected readonly driftEnabled = input.required<boolean>();
   /** Compass direction the current sets to, and its speed; null without data. */
   protected readonly driftSet = input<number | null>(null);
@@ -138,7 +138,7 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected nextTargetDirection = computed(() => {
     const hdg = this.compassHeading();
     const targetDirection = this.tackTrue();
-    if (hdg == null || targetDirection == null) return 0;
+    if (hdg == null || targetDirection == null) return null;
     return Math.abs(angleTurn(targetDirection, hdg));
   });
   protected windAnglePerformanceRatioColor = computed(() => {
@@ -161,7 +161,10 @@ export class SvgRacesteerComponent implements OnDestroy {
     return this.ratioColor(vmg / target);
   });
   /** Boat speed readout colour: the polar ratio's, as the speed line's. */
-  protected readonly polarColor = computed(() => this.ratioColor(this.polarSpeedRatio()));
+  protected readonly polarColor = computed(() => {
+    const ratio = this.polarSpeedRatio();
+    return ratio == null ? 'var(--kip-contrast-color)' : this.ratioColor(ratio);
+  });
   protected readonly waypointActive = computed(() => this.headingEnabled() && this.waypointEnabled() && Number.isFinite(this.waypointBearing()));
   protected readonly laylinesVisible = computed(() => this.laylineEnabled() && this.trueWindAngle() != null);
   protected readonly driftVisible = computed(() => this.driftEnabled() && this.driftFlow() != null);
@@ -336,11 +339,19 @@ export class SvgRacesteerComponent implements OnDestroy {
 
     // Polar speed line: its length and colour follow the ratio; a theme change recolours it at once.
     effect(() => {
-      const ratio = this.clampRatio(this.polarSpeedRatio());
+      const ratio = this.polarSpeedRatio();
       this.colorScale();
 
-      untracked(() => tweenTo(this.speedLine().nativeElement, TWEEN, this.speedRatioShown, ratio, this.ANIMATION_DURATION,
-        interpolateValue, r => this.drawSpeedLine(r)));
+      untracked(() => {
+        if (ratio == null) return this.hideSpeedLine();
+        // Drawn again after no ratio: show the line (hidden by hideSpeedLine()) before it moves.
+        if (this.speedRatioShown === null) {
+          this.speedLine().nativeElement.style.display = '';
+          this.speedTip().nativeElement.style.display = '';
+        }
+        tweenTo(this.speedLine().nativeElement, TWEEN, this.speedRatioShown, this.clampRatio(ratio), this.ANIMATION_DURATION,
+          interpolateValue, r => this.drawSpeedLine(r));
+      });
     });
 
     effect(() => {
@@ -453,6 +464,14 @@ export class SvgRacesteerComponent implements OnDestroy {
     const mid = normalizeAngle(state.mid + offset);
     const edge = (a: number) => mid + angleTurn(mid, normalizeAngle(a + offset));
     return ringArc(0, this.RADIUS, edge(state.min), edge(state.max));
+  }
+
+  /** No polar ratio: no speed line, and the next ratio is drawn at once rather than grown to. */
+  private hideSpeedLine(): void {
+    stopTween(this.speedLine().nativeElement, TWEEN);
+    this.speedRatioShown = null;
+    this.speedLine().nativeElement.style.display = 'none';
+    this.speedTip().nativeElement.style.display = 'none';
   }
 
   /** Draws the polar speed line and its tip at a ratio (0 to 1), in the ratio's colour. */

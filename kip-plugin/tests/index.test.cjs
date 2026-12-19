@@ -1128,7 +1128,7 @@ testRequiresNodeSqlite('series reconcile expands widget-solar-charger template e
     ]);
   });
 
-  testRequiresNodeSqlite('series reconcile expands one concrete series per tracked device source pair', async () => {
+  testRequiresNodeSqlite('series reconcile expands tracked devices by id from the series source, ignoring a KIP 4.8 per-device source', async () => {
     const server = createServerMock();
     server.setSelfPath('electrical.chargers', {
       value: {
@@ -1165,7 +1165,8 @@ testRequiresNodeSqlite('series reconcile expands widget-solar-charger template e
           allowedIds: ['mppt1'],
           trackedDevices: [
             { id: 'mppt1', source: 'Renogy Rover' },
-            { id: 'mppt1', source: 'default' }
+            { id: 'mppt1', source: 'default' },
+            { id: 'mppt2' }
           ],
           source: 'default',
           enabled: true
@@ -1187,10 +1188,11 @@ testRequiresNodeSqlite('series reconcile expands widget-solar-charger template e
 
     assert.deepEqual(seriesIds, [
       'widget-charger-2:charger:mppt1:current:default',
-      'widget-charger-2:charger:mppt1:current:renogy-rover',
       'widget-charger-2:charger:mppt1:voltage:default',
-      'widget-charger-2:charger:mppt1:voltage:renogy-rover'
+      'widget-charger-2:charger:mppt2:current:default',
+      'widget-charger-2:charger:mppt2:voltage:default'
     ]);
+    assert.equal(listRes.payload.filter(item => item.ownerWidgetUuid === 'widget-charger-2').every(item => item.source === 'default'), true);
   });
 
   test('history series routes source-specific samples only to matching series', () => {

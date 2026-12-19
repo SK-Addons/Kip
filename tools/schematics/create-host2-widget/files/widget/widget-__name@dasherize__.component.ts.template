@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { IPathUpdate } from '../../core/services/data.service';
 import { ITheme } from '../../core/services/app-service';<% if (zonesSupport) { %>
 import { paletteColorVar, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
@@ -44,7 +44,7 @@ export class <%= className %> {
   };
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);<% if (isNumber) { %>
+  private readonly streams = inject(WidgetDataDirective);<% if (isNumber) { %>
   private readonly units = inject(UnitsService);<% } %>
   private readonly config = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? <%= className %>.DEFAULT_CONFIG);
   private readonly pathConfig = computed<IWidgetPath | undefined>(() => {
@@ -75,7 +75,7 @@ export class <%= className %> {
     effect(() => {
       const pathCfg = this.pathConfig();
       untracked(() => {
-        // The streams directive follows later path changes itself: observe once.
+        // The data directive follows later path changes itself: observe once.
         if (this.streamRegistered || !pathCfg?.path) return;
         this.streams.observe('signalKPath', (update: IPathUpdate) => {<% if (todoBlock) { %>
           // TODO: Process the value as the widget needs.<% if (isNumber) { %> It arrives converted to convertUnitTo.<% } %><% } %>

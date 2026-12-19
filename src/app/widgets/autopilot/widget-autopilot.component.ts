@@ -41,7 +41,7 @@ import {
 } from '../../core/interfaces/signalk-autopilot-interfaces';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { WidgetEmbeddedComponent } from '../../widget-kit/layout/widget-embedded/widget-embedded.component';
 
 interface MenuItem {
@@ -277,7 +277,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
 
   // Exposed for template access (displayName)
   protected readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
 
   private readonly _requests = inject(SignalkRequestsService);
   private readonly http = inject(HttpClient);
@@ -314,11 +314,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   protected readonly targetPilotHeadingTrue = computed<boolean>(() => this.autopilotConfig().courseDirectionTrue ?? false);
   protected readonly headingDirectionTrue = computed<boolean>(() => this.autopilotConfig().headingDirectionTrue ?? false);
   protected readonly displayApMode = computed<TApMode>(() => this.apMode() ?? 'off-line');
-  protected readonly displayAutopilotTarget = computed<number>(() => this.autopilotTarget() ?? 0);
-  protected readonly displayCrossTrackError = computed<number>(() => this.crossTrackError() ?? 0);
-  protected readonly displayHeading = computed<number>(() => this.heading() ?? 0);
-  protected readonly displayWindAngleApparent = computed<number>(() => this.windAngleApparent() ?? 0);
-  protected readonly displayRudder = computed<number>(() => this.rudder() ?? 0);
 
   // Request management
   private currentRequests = new Set<Observable<unknown>>();

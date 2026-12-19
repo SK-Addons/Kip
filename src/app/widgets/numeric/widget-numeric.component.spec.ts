@@ -2,7 +2,7 @@ import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../core/services/app-service';
 import { IPathUpdate } from '../../core/services/data.service';
@@ -43,7 +43,7 @@ describe('WidgetNumericComponent', () => {
       providers: [
         { provide: WidgetRuntimeDirective, useValue: { options } },
         {
-          provide: WidgetStreamsDirective,
+          provide: WidgetDataDirective,
           useValue: { observe: (_path: string, next: (update: IPathUpdate) => void) => next({ data: { value: 12.34, timestamp: null }, state: 'normal' } as IPathUpdate) }
         },
         { provide: UnitsService, useValue: { getSymbol: (unit: string) => symbols[unit] ?? unit } },

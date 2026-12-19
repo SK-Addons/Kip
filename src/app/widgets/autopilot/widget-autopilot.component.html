@@ -15,12 +15,12 @@
     <app-svg-autopilot
       [apMode]="displayApMode()"
       [targetPilotHeadingTrue]="targetPilotHeadingTrue()"
-      [autopilotTarget]="displayAutopilotTarget()"
-      [courseXte]="displayCrossTrackError()"
-      [compassHeading]="displayHeading()"
+      [autopilotTarget]="autopilotTarget()"
+      [courseXte]="crossTrackError()"
+      [compassHeading]="heading()"
       [headingDirectionTrue]="headingDirectionTrue()"
-      [appWindAngle]="displayWindAngleApparent()"
-      [rudderAngle]="displayRudder()"
+      [appWindAngle]="windAngleApparent()"
+      [rudderAngle]="rudder()"
     ></app-svg-autopilot>
     <div class="ap-screen-overlay" [style.visibility]="countdownOverlayVisibility()">
       <div class="ap-overlay-msg" [innerHTML]="countdownOverlayText()"></div>

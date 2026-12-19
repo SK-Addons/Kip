@@ -31,6 +31,8 @@ export class BooleanControlComponent implements OnDestroy {
 
   protected readonly type = computed(() => this.control().type);
   protected readonly isOn = computed(() => Boolean(this.control().value));
+  /** No reading (null, or none yet): the light shows '--', the toggle stays off and looks disabled. */
+  protected readonly hasReading = computed(() => this.control().value != null);
 
   /** Control colours from the KIP theme palette. */
   protected readonly colors = computed(() => controlColors(this.control().color, this.theme()));

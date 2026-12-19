@@ -1,11 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
-import { FormGroupDirective, UntypedFormControl, UntypedFormGroup } from '@angular/forms';
+import { FormGroupDirective, UntypedFormArray, UntypedFormControl, UntypedFormGroup } from '@angular/forms';
 import { ElectricalFamilySetupComponent } from './electrical-family-setup.component';
 import { PathDiscoveryService } from '../../core/services/path-discovery.service';
 import { DataService } from '../../core/services/data.service';
-import type { IPathUpdateEvent, ISkPathData } from '../../core/interfaces/app-interfaces';
 
 interface FamilyCase {
   formGroupName: 'charger' | 'inverter' | 'alternator' | 'ac';
@@ -16,139 +15,70 @@ interface FamilyCase {
   pathPrefix: string;
   path: string;
   deviceId: string;
-  firstSource: string;
-  secondSource: string;
 }
 
 describe('ElectricalFamilySetupComponent', () => {
   let fixture: ComponentFixture<ElectricalFamilySetupComponent>;
   let component: ElectricalFamilySetupComponent;
-  let updates$: Subject<IPathUpdateEvent>;
+  let root: UntypedFormGroup;
 
   const discoveryChanges$ = new Subject<{ type: 'add' | 'remove'; path: string }>();
   const activePaths = new Set<string>();
-  const currentFamily = { value: null as FamilyCase | null };
-  const pathObject: ISkPathData = {
-    path: '',
-    pathValue: 48,
-    pathTimestamp: '2026-04-02T00:00:00.000Z',
-    type: 'number',
-    state: 'normal',
-    defaultSource: '',
-    sources: {}
-  };
 
   const familyCases: FamilyCase[] = [
     {
-      formGroupName: 'charger',
-      setupLabel: 'Charger',
-      discoveryId: 'electrical-chargers',
-      discoveryPattern: 'self.electrical.charger*',
-      familyRegex: 'self\\.electrical\\.chargers?\\.([^.]+)(?:\\.|$)',
-      pathPrefix: 'electrical.charger',
-      path: 'self.electrical.chargers.house.dc.voltage',
-      deviceId: 'house',
-      firstSource: 'venus.1',
-      secondSource: 'n2k.42'
+      formGroupName: 'charger', setupLabel: 'Charger', discoveryId: 'electrical-chargers',
+      discoveryPattern: 'self.electrical.charger*', familyRegex: 'self\\.electrical\\.chargers?\\.([^.]+)(?:\\.|$)',
+      pathPrefix: 'electrical.charger', path: 'self.electrical.chargers.house.dc.voltage', deviceId: 'house'
     },
     {
-      formGroupName: 'inverter',
-      setupLabel: 'Inverter',
-      discoveryId: 'electrical-inverters',
-      discoveryPattern: 'self.electrical.inverter*',
-      familyRegex: 'self\\.electrical\\.inverters?\\.([^.]+)(?:\\.|$)',
-      pathPrefix: 'electrical.inverter',
-      path: 'self.electrical.inverters.house.dc.voltage',
-      deviceId: 'house',
-      firstSource: 'venus.1',
-      secondSource: 'n2k.42'
+      formGroupName: 'inverter', setupLabel: 'Inverter', discoveryId: 'electrical-inverters',
+      discoveryPattern: 'self.electrical.inverter*', familyRegex: 'self\\.electrical\\.inverters?\\.([^.]+)(?:\\.|$)',
+      pathPrefix: 'electrical.inverter', path: 'self.electrical.inverters.house.dc.voltage', deviceId: 'house'
     },
     {
-      formGroupName: 'alternator',
-      setupLabel: 'Alternator',
-      discoveryId: 'electrical-alternators',
-      discoveryPattern: 'self.electrical.alternator*',
-      familyRegex: 'self\\.electrical\\.alternators?\\.([^.]+)(?:\\.|$)',
-      pathPrefix: 'electrical.alternator',
-      path: 'self.electrical.alternators.main.output.voltage',
-      deviceId: 'main',
-      firstSource: 'smartshunt.1',
-      secondSource: 'n2k.18'
+      formGroupName: 'alternator', setupLabel: 'Alternator', discoveryId: 'electrical-alternators',
+      discoveryPattern: 'self.electrical.alternator*', familyRegex: 'self\\.electrical\\.alternators?\\.([^.]+)(?:\\.|$)',
+      pathPrefix: 'electrical.alternator', path: 'self.electrical.alternators.main.output.voltage', deviceId: 'main'
     },
     {
-      formGroupName: 'ac',
-      setupLabel: 'AC',
-      discoveryId: 'electrical-ac',
-      discoveryPattern: 'self.electrical.ac*',
-      familyRegex: 'self\\.electrical\\.ac\\.([^.]+)(?:\\.|$)',
-      pathPrefix: 'electrical.ac.',
-      path: 'self.electrical.ac.grid.voltage',
-      deviceId: 'grid',
-      firstSource: 'venus.1',
-      secondSource: 'n2k.73'
+      formGroupName: 'ac', setupLabel: 'AC', discoveryId: 'electrical-ac',
+      discoveryPattern: 'self.electrical.ac*', familyRegex: 'self\\.electrical\\.ac\\.([^.]+)(?:\\.|$)',
+      pathPrefix: 'electrical.ac.', path: 'self.electrical.ac.grid.voltage', deviceId: 'grid'
     }
   ];
 
   const discoveryMock = {
-    register: vi.fn(() => 'token-inverter'),
+    register: vi.fn(() => 'token'),
     unregister: vi.fn(),
     changes: vi.fn(() => discoveryChanges$.asObservable()),
     activePaths: vi.fn(() => activePaths)
   };
+  const dataMock = { getCachedPaths: vi.fn(() => Array.from(activePaths)) };
 
-  const defaultGetPathObject = (path?: string) => {
-    const next = structuredClone(pathObject);
-    if (typeof path === 'string') {
-      next.path = path;
-    }
-    return next;
-  };
-
-  const dataMock = {
-    getCachedPaths: vi.fn(() => Array.from(activePaths)),
-    getPathObject: vi.fn(defaultGetPathObject),
-    observePathUpdates: vi.fn(() => updates$.asObservable())
-  };
+  /** A KIP 4.8 selection: one entry per device and source. */
+  const kip48Selection = (id: string) => [
+    { id, source: 'venus.1', key: `${id}||venus.1` },
+    { id, source: 'n2k.42', key: `${id}||n2k.42` }
+  ];
 
   beforeEach(async () => {
-    updates$ = new Subject<IPathUpdateEvent>();
-    currentFamily.value = familyCases[0];
     activePaths.clear();
-    activePaths.add(currentFamily.value.path);
-    pathObject.path = currentFamily.value.path;
-    pathObject.defaultSource = currentFamily.value.firstSource;
-    pathObject.sources = {
-      [currentFamily.value.firstSource]: {
-        sourceTimestamp: '2026-04-02T00:00:00.000Z',
-        sourceValue: 48
-      }
-    };
-    dataMock.getPathObject.mockImplementation(defaultGetPathObject);
+    const family = (id: string) => new UntypedFormGroup({
+      trackedDevices: new UntypedFormControl(kip48Selection(id)),
+      groups: new UntypedFormArray([])
+    });
+    root = new UntypedFormGroup({
+      charger: family('house'),
+      inverter: family('house'),
+      alternator: family('main'),
+      ac: family('grid')
+    });
 
     await TestBed.configureTestingModule({
       imports: [ElectricalFamilySetupComponent],
       providers: [
-        {
-          provide: FormGroupDirective,
-          useFactory: () => {
-            const root = new UntypedFormGroup({
-              charger: new UntypedFormGroup({
-                trackedDevices: new UntypedFormControl([])
-              }),
-              inverter: new UntypedFormGroup({
-                trackedDevices: new UntypedFormControl([])
-              }),
-              alternator: new UntypedFormGroup({
-                trackedDevices: new UntypedFormControl([])
-              }),
-              ac: new UntypedFormGroup({
-                trackedDevices: new UntypedFormControl([])
-              })
-            });
-
-            return { control: root } as Partial<FormGroupDirective> as FormGroupDirective;
-          }
-        },
+        { provide: FormGroupDirective, useValue: { control: root } as Partial<FormGroupDirective> },
         { provide: PathDiscoveryService, useValue: discoveryMock },
         { provide: DataService, useValue: dataMock }
       ]
@@ -159,18 +89,7 @@ describe('ElectricalFamilySetupComponent', () => {
   });
 
   const configureFamily = (familyCase: FamilyCase) => {
-    currentFamily.value = familyCase;
-    activePaths.clear();
     activePaths.add(familyCase.path);
-    pathObject.path = familyCase.path;
-    pathObject.defaultSource = familyCase.firstSource;
-    pathObject.sources = {
-      [familyCase.firstSource]: {
-        sourceTimestamp: '2026-04-02T00:00:00.000Z',
-        sourceValue: 48
-      }
-    };
-
     fixture.componentRef.setInput('formGroupName', familyCase.formGroupName);
     fixture.componentRef.setInput('setupLabel', familyCase.setupLabel);
     fixture.componentRef.setInput('discoveryId', familyCase.discoveryId);
@@ -179,105 +98,32 @@ describe('ElectricalFamilySetupComponent', () => {
     fixture.componentRef.setInput('pathPrefix', familyCase.pathPrefix);
     fixture.detectChanges();
   };
+  const discovered = () => (component as unknown as { discoveredTrackedDevices: () => { id: string }[] }).discoveredTrackedDevices();
 
-  // AC and Inverter track devices by id only; the other families list one entry per source.
-  const sourceAwareCases = familyCases.filter(c => c.formGroupName !== 'ac' && c.formGroupName !== 'inverter');
-  const idOnlyCases = familyCases.filter(c => c.formGroupName === 'ac' || c.formGroupName === 'inverter');
-
-  idOnlyCases.forEach(familyCase => {
-    it(`lists ${familyCase.formGroupName} devices once per id, whatever their sources`, () => {
+  familyCases.forEach(familyCase => {
+    it(`lists ${familyCase.formGroupName} devices by id, and reads a KIP 4.8 selection as one entry per id`, () => {
       configureFamily(familyCase);
-      pathObject.sources = {
-        [familyCase.firstSource]: { sourceTimestamp: '2026-04-02T00:00:00.000Z', sourceValue: 48 },
-        [familyCase.secondSource]: { sourceTimestamp: '2026-04-02T00:00:01.000Z', sourceValue: 49 }
-      };
-      updates$.next({
-        fullPath: familyCase.path,
-        kind: 'data',
-        update: {
-          context: 'self',
-          path: familyCase.path.replace(/^self\./, ''),
-          source: familyCase.secondSource,
-          timestamp: '2026-04-02T00:00:01.000Z',
-          value: 49
-        }
-      });
 
-      const devices = (component as unknown as { discoveredTrackedDevices: () => { key: string }[] }).discoveredTrackedDevices();
-      expect(devices.map(device => device.key)).toEqual([`${familyCase.deviceId}||default`]);
+      expect(discovered()).toEqual([{ id: familyCase.deviceId }]);
+      expect(root.get([familyCase.formGroupName, 'trackedDevices'])?.value).toEqual([{ id: familyCase.deviceId }]);
     });
   });
 
-  sourceAwareCases.forEach(familyCase => {
-    it(`refreshes ${familyCase.formGroupName} tracked options when a second source updates an existing path`, () => {
-      configureFamily(familyCase);
+  it('lists a device found later, once', () => {
+    configureFamily(familyCases[0]);
+    activePaths.add('self.electrical.chargers.house.dc.current');
+    activePaths.add('self.electrical.chargers.shore.dc.voltage');
+    discoveryChanges$.next({ type: 'add', path: 'self.electrical.chargers.shore.dc.voltage' });
 
-      const initialDevices = (component as unknown as { discoveredTrackedDevices: () => { key: string }[] }).discoveredTrackedDevices();
-      expect(initialDevices.map(device => device.key)).toEqual([`${familyCase.deviceId}||${familyCase.firstSource}`]);
+    expect(discovered()).toEqual([{ id: 'house' }, { id: 'shore' }]);
+  });
 
-      pathObject.sources = {
-        [familyCase.firstSource]: {
-          sourceTimestamp: '2026-04-02T00:00:00.000Z',
-          sourceValue: 48
-        },
-        [familyCase.secondSource]: {
-          sourceTimestamp: '2026-04-02T00:00:01.000Z',
-          sourceValue: 49
-        }
-      };
+  it('reads a KIP 4.8 group of id||source members as device ids', () => {
+    (root.get('charger') as UntypedFormGroup).setControl('groups', new UntypedFormControl([
+      { id: 'g', name: 'All', memberIds: ['house||venus.1', 'house||n2k.42'], connectionMode: 'parallel' }
+    ]));
+    configureFamily(familyCases[0]);
 
-      updates$.next({
-        fullPath: familyCase.path,
-        kind: 'data',
-        update: {
-          context: 'self',
-          path: familyCase.path.replace(/^self\./, ''),
-          source: familyCase.secondSource,
-          timestamp: '2026-04-02T00:00:01.000Z',
-          value: 49
-        }
-      });
-
-      const refreshedDevices = (component as unknown as { discoveredTrackedDevices: () => { key: string }[] }).discoveredTrackedDevices();
-      expect(refreshedDevices.map(device => device.key)).toEqual([
-        `${familyCase.deviceId}||${familyCase.secondSource}`,
-        `${familyCase.deviceId}||${familyCase.firstSource}`
-      ].sort((left, right) => left.localeCompare(right)));
-    });
-
-    it(`does not add default for ${familyCase.formGroupName} when the same id has an explicit source on another path`, () => {
-      activePaths.clear();
-      const rootOnlyPath = familyCase.path.replace(/\.[^.]+$/, '');
-      activePaths.add(rootOnlyPath);
-      activePaths.add(familyCase.path);
-      pathObject.path = familyCase.path;
-      pathObject.defaultSource = familyCase.firstSource;
-
-      dataMock.getPathObject.mockImplementation((path?: string) => {
-        if (path === rootOnlyPath) {
-          return {
-            ...structuredClone(pathObject),
-            path: path ?? '',
-            sources: {}
-          };
-        }
-
-        return {
-          ...structuredClone(pathObject),
-          path: path ?? '',
-          sources: {
-            [familyCase.firstSource]: {
-              sourceTimestamp: '2026-04-02T00:00:00.000Z',
-              sourceValue: 48
-            }
-          }
-        };
-      });
-
-      configureFamily(familyCase);
-
-      const discoveredDevices = (component as unknown as { discoveredTrackedDevices: () => { key: string }[] }).discoveredTrackedDevices();
-      expect(discoveredDevices.map(device => device.key)).toEqual([`${familyCase.deviceId}||${familyCase.firstSource}`]);
-    });
+    expect(root.get(['charger', 'groups'])?.value).toEqual([{ id: 'g', name: 'All', memberIds: ['house'], connectionMode: 'parallel' }]);
   });
 });

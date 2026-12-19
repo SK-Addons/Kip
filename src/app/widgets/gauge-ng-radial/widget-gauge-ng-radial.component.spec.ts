@@ -3,8 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { WidgetGaugeNgRadialComponent } from './widget-gauge-ng-radial.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { WidgetMetadataDirective } from '../../core/directives/widget-metadata.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { UnitsService } from '../../core/services/units.service';
 import type { IPathArray, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { IPathUpdate } from '../../core/services/data.service';
@@ -42,11 +41,10 @@ describe('WidgetGaugeNgRadialComponent', () => {
       imports: [WidgetGaugeNgRadialComponent],
       providers: [
         { provide: WidgetRuntimeDirective, useValue: { options: signal(config) } },
-        { provide: WidgetMetadataDirective, useValue: { zones: signal([]), observe: () => undefined } },
         { provide: UnitsService, useValue: { getSymbol: () => '%' } },
         {
-          provide: WidgetStreamsDirective,
-          useValue: { observe: (_key: string, cb: (update: IPathUpdate) => void) => { send = cb; } }
+          provide: WidgetDataDirective,
+          useValue: { observe: (_key: string, cb: (update: IPathUpdate) => void) => { send = cb; }, metaOf: () => signal(null) }
         }
       ]
     });

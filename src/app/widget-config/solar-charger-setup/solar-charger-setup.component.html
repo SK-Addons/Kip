@@ -4,8 +4,8 @@
     <mat-form-field appearance="outline" class="full-width">
       <mat-label>Charger Instances</mat-label>
       <mat-select formControlName="trackedDevices" multiple [compareWith]="compareTrackedDevice">
-        @for (device of discoveredTrackedDevices(); track device.key) {
-        <mat-option [value]="device">{{ device.id }} ({{ device.source }})</mat-option>
+        @for (device of discoveredTrackedDevices(); track device.id) {
+        <mat-option [value]="device">{{ device.id }}</mat-option>
         }
       </mat-select>
     </mat-form-field>

@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetAcComponent } from './widget-ac.component';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
@@ -15,13 +15,13 @@ describe('WidgetAcComponent', () => {
   let fixture: ComponentFixture<WidgetAcComponent>;
   let component: WidgetAcComponent;
   let live: Subject<IPathUpdateWithPath>;
-  let streams: FakeWidgetStreams;
+  let streams: FakeWidgetData;
 
   const options = {
     color: 'blue',
     ignoreZones: false,
     acLayout: 'rows' as string,
-    ac: { trackedDevices: [] as { id: string; source: string; key: string }[], optionsById: {} }
+    ac: { trackedDevices: [] as { id: string }[], optionsById: {} }
   };
   const meta: Record<string, unknown> = {};
   /** Signal K metadata arriving after the values: the path's update arrives again with it. */
@@ -60,11 +60,11 @@ describe('WidgetAcComponent', () => {
 
   const create = async (initial: IPathUpdateWithPath[]) => {
     live = new Subject<IPathUpdateWithPath>();
-    streams = new FakeWidgetStreams({ devices: { initial, live$: live.asObservable() } }, path => meta[path] ?? null);
+    streams = new FakeWidgetData({ devices: { initial, live$: live.asObservable() } }, path => meta[path] ?? null);
     await TestBed.configureTestingModule({
       imports: [WidgetAcComponent],
       providers: [
-        { provide: WidgetStreamsDirective, useValue: streams },
+        { provide: WidgetDataDirective, useValue: streams },
         { provide: WidgetRuntimeDirective, useValue: { options: () => options } },
         { provide: UnitsService, useValue: units },
       ]
@@ -182,13 +182,13 @@ describe('WidgetAcComponent', () => {
   });
 
   it('shows only the tracked sources', async () => {
-    options.ac.trackedDevices = [{ id: 'shore', source: 'default', key: 'shore||default' }];
+    options.ac.trackedDevices = [{ id: 'shore' }];
     await create(boat);
     expect(views().map(v => v.id)).toEqual(['shore']);
   });
 
   it('reports a path unused when its source is outside the selection or its reading is not read', async () => {
-    options.ac.trackedDevices = [{ id: 'shore', source: 'default', key: 'shore||default' }];
+    options.ac.trackedDevices = [{ id: 'shore' }];
     await create([...boat, update(`${SHORE}.phase.A.apparentPower`, 3300), update(`${SHORE}.phase.X.current`, 1)]);
     expect(streams.used.get(`${SHORE}.phase.A.current`)).toBe(true);
     expect(streams.used.get(`${GEN}.phase.A.current`)).toBe(false);
@@ -209,6 +209,23 @@ describe('WidgetAcComponent', () => {
     expect([view('pv').powerText, view('pv').powerUnit]).toEqual(['640', 'W']);
     expect(view('pv').currentText).toBe('--');
     expect([view('grid').powerText, view('grid').powerUnit]).toEqual([(1.2).toLocaleString(undefined, { minimumFractionDigits: 2 }), 'kW']);
+  });
+
+  it('shows no total power while a line or the published total has no reading', async () => {
+    const id = 'self.electrical.ac.inv';
+    await create([update(`${id}.phase.A.realPower`, 500), update(`${id}.phase.B.realPower`, 400)]);
+    expect(view('inv').powerText).toBe('900');
+    live.next(update(`${id}.phase.B.realPower`, null));
+    expect(view('inv').powerText).toBe('--');
+
+    // A line that never sends power is left out of the sum.
+    live.next(update(`${id}.phase.C.lineNeutralVoltage`, 230));
+    live.next(update(`${id}.phase.B.realPower`, 400));
+    expect(view('inv').powerText).toBe('900');
+    live.next(update(`${id}.total.realPower`, 950));
+    expect(view('inv').powerText).toBe('950');
+    live.next(update(`${id}.total.realPower`, null));
+    expect(view('inv').powerText).toBe('--');
   });
 
   it('maps phases numbered 0/1/2 to L1-L3, whatever order they arrive in', async () => {

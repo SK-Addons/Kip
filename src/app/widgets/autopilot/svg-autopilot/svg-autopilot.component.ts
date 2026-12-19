@@ -7,6 +7,9 @@ import { TApMode } from '../../../core/interfaces/signalk-autopilot-interfaces';
 const TWEEN = 'autopilot';
 
 
+/** Corner readout with no reading. */
+const NO_READING = { value: '--', unit: '', side: '', direction: '' };
+
 @Component({
   selector: 'app-svg-autopilot',
   templateUrl: './svg-autopilot.component.svg',
@@ -21,15 +24,18 @@ export class SvgAutopilotComponent implements OnDestroy {
 
   protected readonly apMode = input<TApMode>('off-line');
   protected readonly targetPilotHeadingTrue = input.required<boolean>();
-  protected readonly autopilotTarget = input.required<number>();
-  protected readonly courseXte = input.required<number>();
-  protected readonly compassHeading = input.required<number>();
+  /** Readings; null when there is none: the readout shows '--', the marker or bar goes. */
+  protected readonly autopilotTarget = input.required<number | null>();
+  protected readonly courseXte = input.required<number | null>();
+  protected readonly compassHeading = input.required<number | null>();
   protected readonly headingDirectionTrue = input.required<boolean>();
-  protected readonly appWindAngle = input.required<number>();
-  protected readonly rudderAngle = input.required<number>();
+  protected readonly appWindAngle = input.required<number | null>();
+  protected readonly rudderAngle = input.required<number | null>();
 
-  /** Heading readout: the latest rounded heading. */
-  protected readonly compassAngle = signal<number>(0);
+  /** Heading readout: the latest rounded heading; null with no reading. The dial stays where it was. */
+  protected readonly compassAngle = signal<number | null>(null);
+  /** The AWA marker shows only with a reading. */
+  protected readonly hasAwa = computed(() => Number.isFinite(this.appWindAngle()));
   /** Angle the dial and AWA marker are drawn at now; null until drawn, so the next value is drawn at once. */
   private dialShown: number | null = null;
   private awaShown: number | null = null;
@@ -47,6 +53,7 @@ export class SvgAutopilotComponent implements OnDestroy {
       case "auto":
       case "route": {
         const xteValue = this.courseXte();
+        if (xteValue == null || !Number.isFinite(xteValue)) return NO_READING;
         const direction = xteValue < 0 ? ' Port' : xteValue > 0 ? ' Stbd' : '';
         const xte = Math.abs(xteValue);
         return xte > 185
@@ -55,7 +62,8 @@ export class SvgAutopilotComponent implements OnDestroy {
       }
       case "wind": {
         const awaRaw = this.appWindAngle();
-        const awa = Number.isFinite(awaRaw) ? Math.round(awaRaw) : 0;
+        if (awaRaw == null || !Number.isFinite(awaRaw)) return NO_READING;
+        const awa = Math.round(awaRaw);
         // The degree sign is drawn after the value, smaller (see the template).
         return { value: String(Math.abs(awa)), unit: '', side: awa ? awa > 0 ? 'S' : 'P' : '', direction: '' };
       }
@@ -76,7 +84,7 @@ export class SvgAutopilotComponent implements OnDestroy {
   });
   protected lockedHdg = computed<number | null>(() => {
     const target = this.autopilotTarget();
-    if (!Number.isFinite(target as number)) return null;
+    if (target == null || !Number.isFinite(target)) return null;
     return Math.round(target);
   });
   protected lockedHdgAnnotation = computed(() => {
@@ -101,7 +109,10 @@ export class SvgAutopilotComponent implements OnDestroy {
   constructor() {
     effect(() => {
       const heading = this.compassHeading();
-      if (!Number.isFinite(heading)) return;
+      if (heading == null || !Number.isFinite(heading)) {
+        untracked(() => this.compassAngle.set(null));
+        return;
+      }
       const next = Math.round(heading);
       untracked(() => {
         if (this.dialShown != null && this.compassAngle() === next) return;
@@ -116,7 +127,15 @@ export class SvgAutopilotComponent implements OnDestroy {
 
     effect(() => {
       const awa = this.appWindAngle();
-      if (!Number.isFinite(awa)) return;
+      if (awa == null || !Number.isFinite(awa)) {
+        // Hidden (see hasAwa): the next reading is drawn at once.
+        untracked(() => {
+          stopTween(this.awaIndicator().nativeElement, TWEEN);
+          this.awaShown = null;
+          this.awaTarget = null;
+        });
+        return;
+      }
       const next = normalizeAngle(Math.round(awa));
       untracked(() => {
         if (this.awaTarget === next) return;
@@ -131,8 +150,10 @@ export class SvgAutopilotComponent implements OnDestroy {
 
     effect(() => {
       const rudderAngle = this.rudderAngle();
-      if (!Number.isFinite(rudderAngle)) return;
-      untracked(() => this.updateRudderAngle(-rudderAngle));
+      untracked(() => {
+        if (rudderAngle == null || !Number.isFinite(rudderAngle)) this.clearRudder();
+        else this.updateRudderAngle(-rudderAngle);
+      });
     });
   }
 
@@ -144,6 +165,16 @@ export class SvgAutopilotComponent implements OnDestroy {
     const capped = Math.min(Math.abs(rounded), maxAngle) * this.DEG_TO_PX;
     this.rudderWidth('stb', this.rudderStarboardRect().nativeElement, rounded <= 0 ? capped : 0);
     this.rudderWidth('prt', this.rudderPortRect().nativeElement, rounded <= 0 ? 0 : capped);
+  }
+
+  /** No rudder reading: no bars, and the next angle is drawn at once. */
+  private clearRudder(): void {
+    this.lastRudderSigned = Number.NaN;
+    for (const [side, ref] of [['stb', this.rudderStarboardRect()], ['prt', this.rudderPortRect()]] as const) {
+      stopTween(ref.nativeElement, TWEEN);
+      ref.nativeElement.setAttribute('width', '0');
+      this.rudderShown[side] = null;
+    }
   }
 
   /** Sets a rudder bar's width, animated from its drawn width (at once the first time); unchanged bars are left alone. */

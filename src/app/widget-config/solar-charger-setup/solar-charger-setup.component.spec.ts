@@ -30,14 +30,7 @@ describe('SolarChargerSetupComponent', () => {
   };
 
   const dataMock = {
-    getCachedPaths: vi.fn(() => []),
-    getPathObject: vi.fn((path: string): { sources: Record<string, unknown> } => {
-      if (path.includes('sc1')) {
-        return { sources: { sourceA: {}, sourceB: {} } };
-      }
-
-      return { sources: { default: {} } };
-    })
+    getCachedPaths: vi.fn(() => [])
   };
 
   beforeEach(async () => {
@@ -71,8 +64,8 @@ describe('SolarChargerSetupComponent', () => {
   it('limits option ids to selected tracked device ids when tracked devices are chosen', () => {
     const trackedControl = formGroup.get('solarCharger.trackedDevices') as UntypedFormControl;
     trackedControl.setValue([
-      { id: 'sc1', source: 'sourceA', key: 'sc1||sourceA' },
-      { id: 'sc1', source: 'sourceB', key: 'sc1||sourceB' }
+      { id: 'sc1' },
+      { id: 'sc1' }
     ]);
     fixture.detectChanges();
 
@@ -84,7 +77,7 @@ describe('SolarChargerSetupComponent', () => {
     const optionsGroup = formGroup.get('solarCharger.optionsById') as UntypedFormGroup;
     const trackedControl = formGroup.get('solarCharger.trackedDevices') as UntypedFormControl;
 
-    trackedControl.setValue([{ id: 'sc1', source: 'sourceA', key: 'sc1||sourceA' }]);
+    trackedControl.setValue([{ id: 'sc1' }]);
     fixture.detectChanges();
 
     const sc1Control = optionsGroup.get('sc1.arrayRatedPowerW') as UntypedFormControl;
@@ -124,8 +117,10 @@ describe('SolarChargerSetupComponent', () => {
 
   it('does not throw on init when reopening with saved tracked devices', async () => {
     formGroup.setControl('solarCharger', new UntypedFormGroup({
+      // As KIP 4.8 saved it: one entry per source.
       trackedDevices: new UntypedFormControl([
-        { id: 'sc1', source: 'sourceA', key: 'sc1||sourceA' }
+        { id: 'sc1', source: 'sourceA', key: 'sc1||sourceA' },
+        { id: 'sc1', source: 'sourceB', key: 'sc1||sourceB' }
       ]),
       groups: new UntypedFormControl([]),
       optionsById: new UntypedFormGroup({})
@@ -145,86 +140,34 @@ describe('SolarChargerSetupComponent', () => {
     reopenedFixture.componentRef.setInput('formGroupName', 'solarCharger');
 
     expect(() => reopenedFixture.detectChanges()).not.toThrow();
+    expect(formGroup.get(['solarCharger', 'trackedDevices'])?.value).toEqual([{ id: 'sc1' }]);
   });
 
-  it('discovers positional ids from root-only solar paths', () => {
+  const discoveredDevices = () => (component as unknown as { discoveredTrackedDevices: () => { id: string }[] }).discoveredTrackedDevices();
+
+  it('discovers positional ids from root-only solar paths, once per id', () => {
     discoveryMock.activePaths.mockReturnValue(new Set<string>([
       'self.electrical.solar.power',
       'self.electrical.solar.charge'
     ]));
-    dataMock.getPathObject.mockImplementation((path: string) => {
-      if (path.endsWith('.power')) {
-        return { sources: { sourceA: {} } };
-      }
-
-      if (path.endsWith('.charge')) {
-        return { sources: { sourceB: {} } };
-      }
-
-      return { sources: { default: {} } };
-    });
 
     changes$.next();
     fixture.detectChanges();
 
-    const discoveredIds = (component as unknown as { discoveredSolarIds: () => string[] }).discoveredSolarIds();
-    const discoveredDevices = (component as unknown as {
-      discoveredTrackedDevices: () => { key: string }[];
-    }).discoveredTrackedDevices();
-
-    expect(discoveredIds).toEqual(['charge', 'power']);
-    expect(discoveredDevices.map(device => device.key)).toEqual(['charge||sourceB', 'power||sourceA']);
+    expect((component as unknown as { discoveredSolarIds: () => string[] }).discoveredSolarIds()).toEqual(['charge', 'power']);
+    expect(discoveredDevices()).toEqual([{ id: 'charge' }, { id: 'power' }]);
   });
 
-  it('discovers positional ids from metric-bearing paths', () => {
-    discoveryMock.activePaths.mockReturnValue(new Set<string>([
-      'self.electrical.solar.controller.temperature',
-      'self.electrical.solar.load.current'
-    ]));
-    dataMock.getPathObject.mockImplementation((path: string) => {
-      if (path.includes('.controller.')) {
-        return { sources: { sourceA: {} } };
-      }
-
-      if (path.includes('.load.')) {
-        return { sources: { sourceB: {} } };
-      }
-
-      return { sources: { default: {} } };
-    });
-
-    changes$.next();
-    fixture.detectChanges();
-
-    const discoveredIds = (component as unknown as { discoveredSolarIds: () => string[] }).discoveredSolarIds();
-    const discoveredDevices = (component as unknown as {
-      discoveredTrackedDevices: () => { key: string }[];
-    }).discoveredTrackedDevices();
-
-    expect(discoveredIds).toEqual(['controller', 'load']);
-    expect(discoveredDevices.map(device => device.key)).toEqual(['controller||sourceA', 'load||sourceB']);
-  });
-
-  it('does not add default when the same discovered id already has an explicit source', () => {
+  it('discovers positional ids from metric-bearing paths, once per id', () => {
     discoveryMock.activePaths.mockReturnValue(new Set<string>([
       'self.electrical.solar.bimini',
-      'self.electrical.solar.bimini.current'
+      'self.electrical.solar.bimini.current',
+      'self.electrical.solar.load.current'
     ]));
-    dataMock.getPathObject.mockImplementation((path: string) => {
-      if (path.endsWith('.current')) {
-        return { sources: { 'Renogy Rover Client': {} } };
-      }
-
-      return { sources: {} };
-    });
 
     changes$.next();
     fixture.detectChanges();
 
-    const discoveredDevices = (component as unknown as {
-      discoveredTrackedDevices: () => { key: string }[];
-    }).discoveredTrackedDevices();
-
-    expect(discoveredDevices.map(device => device.key)).toEqual(['bimini||Renogy Rover Client']);
+    expect(discoveredDevices()).toEqual([{ id: 'bimini' }, { id: 'load' }]);
   });
 });

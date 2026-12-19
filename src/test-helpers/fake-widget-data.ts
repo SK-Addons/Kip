@@ -1,7 +1,7 @@
 import { Observable, Subscription } from 'rxjs';
 import { FRESH_STALENESS, type IPathUpdate, type IPathUpdateWithPath } from '../app/core/services/data.service';
 import { States, type ISkMetadata, type TState } from '../app/core/interfaces/signalk-interfaces';
-import type { PathUpdateCallback } from '../app/core/directives/widget-streams.directive';
+import type { PathUpdateCallback } from '../app/core/directives/widget-data.directive';
 
 /** What one observed path key delivers: the paths already known, then live updates. */
 export interface IFakeStreamSource {
@@ -10,17 +10,17 @@ export interface IFakeStreamSource {
 }
 
 /**
- * A stand-in for `WidgetStreamsDirective` in widget specs, for wildcard (device) paths: `observe()`
+ * A stand-in for `WidgetDataDirective` in widget specs, for wildcard (device) paths: `observe()`
  * delivers the key's known paths synchronously, then its live updates at once (the directive's
  * sampling is tested with the directive). Each delivered update takes its `meta` from `metaOf`
  * when given, else from `setMeta()`, so a spec can set metadata before or after the values;
  * `metaChanged()` re-delivers a path, as DataService does when its metadata changes.
  *
  * @example
- * const streams = new FakeWidgetStreams({ devices: { initial, live$ } }, path => meta[path] ?? null);
- * providers: [{ provide: WidgetStreamsDirective, useValue: streams }]
+ * const streams = new FakeWidgetData({ devices: { initial, live$ } }, path => meta[path] ?? null);
+ * providers: [{ provide: WidgetDataDirective, useValue: streams }]
  */
-export class FakeWidgetStreams {
+export class FakeWidgetData {
   /** Path keys passed to observe(), in call order. */
   public readonly observed: string[] = [];
   /** Per path, whether the widget's callback last said it uses it (anything but `false`). */

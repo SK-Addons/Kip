@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetSolarChargerComponent } from './widget-solar-charger.component';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
@@ -14,13 +14,13 @@ describe('WidgetSolarChargerComponent', () => {
   let fixture: ComponentFixture<WidgetSolarChargerComponent>;
   let component: WidgetSolarChargerComponent;
   let liveSubject: Subject<IPathUpdateWithPath>;
-  let streams: FakeWidgetStreams;
+  let streams: FakeWidgetData;
 
   let runtimeOptions: {
     color?: string;
     ignoreZones?: boolean;
     solarCharger?: {
-      trackedDevices?: { id: string; source: string; key: string }[];
+      trackedDevices?: { id: string }[];
       optionsById?: Record<string, { arrayRatedPowerW?: number | null }>;
     };
   };
@@ -68,7 +68,7 @@ describe('WidgetSolarChargerComponent', () => {
       }
     };
 
-    streams = new FakeWidgetStreams({ devices: {
+    streams = new FakeWidgetData({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.sc1.voltage', 14.2),
         makeUpdate('self.electrical.solar.sc2.voltage', 14.4)
@@ -85,7 +85,7 @@ describe('WidgetSolarChargerComponent', () => {
     })
       // Each created component gets the streams set just before its creation.
       .overrideComponent(WidgetSolarChargerComponent, {
-        add: { providers: [{ provide: WidgetStreamsDirective, useFactory: () => streams }] }
+        add: { providers: [{ provide: WidgetDataDirective, useFactory: () => streams }] }
       })
       .compileComponents();
 
@@ -129,27 +129,23 @@ describe('WidgetSolarChargerComponent', () => {
     expect(visible.map(item => item.id).sort()).toEqual(['sc1', 'sc2']);
   });
 
-  it('materializes separate cards for same id across different sources when trackedDevices are configured', () => {
+  it('shows one card per charger id, from a KIP 4.8 selection with one entry per source', () => {
     runtimeOptions.solarCharger = {
       trackedDevices: [
         { id: 'sc1', source: 'sourceA', key: 'sc1||sourceA' },
         { id: 'sc1', source: 'sourceB', key: 'sc1||sourceB' }
       ],
       optionsById: {}
-    };
+    } as never;
 
     fixture.detectChanges();
 
     const visible = (component as unknown as {
-      visibleSolarUnits: () => { id: string; source?: string | null; deviceKey?: string }[];
+      visibleSolarUnits: () => { id: string }[];
     }).visibleSolarUnits();
 
-    expect(visible).toHaveLength(2);
-    expect(visible.find(item => item.deviceKey === 'sc1||sourceA')).toBeDefined();
-    expect(visible.find(item => item.deviceKey === 'sc1||sourceB')).toBeDefined();
-
-    expect(itemFor('sc1||sourceA')).toBeDefined();
-    expect(itemFor('sc1||sourceB')).toBeDefined();
+    expect(visible.map(item => item.id)).toEqual(['sc1']);
+    expect(itemFor('sc1')).toBeDefined();
 
     // A charger outside the selection, and a key the widget does not read, do not count as used.
     liveSubject.next(makeUpdate('self.electrical.solar.sc1.voltage', 14.3));
@@ -162,7 +158,7 @@ describe('WidgetSolarChargerComponent', () => {
 
   it('falls back to showing all discovered chargers when trackedDevices is cleared after being set', () => {
     runtimeOptions.solarCharger = {
-      trackedDevices: [{ id: 'sc1', source: 'default', key: 'sc1||default' }],
+      trackedDevices: [{ id: 'sc1' }],
       optionsById: {}
     };
 
@@ -201,7 +197,7 @@ describe('WidgetSolarChargerComponent', () => {
   });
 
   it('keeps zero numeric values visible, including the load line', () => {
-    streams = new FakeWidgetStreams({ devices: {
+    streams = new FakeWidgetData({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.sc1.controllerMode', 'bulk'),
         makeUpdate('self.electrical.solar.sc1.current', 0),
@@ -238,7 +234,7 @@ describe('WidgetSolarChargerComponent', () => {
     runtimeOptions.color = 'contrast';
     runtimeOptions.ignoreZones = false;
 
-    streams = new FakeWidgetStreams({ devices: {
+    streams = new FakeWidgetData({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.sc1.controllerMode', 'bulk'),
         makeUpdate('self.electrical.solar.sc1.panelPower', 1200, States.Alarm),
@@ -264,7 +260,7 @@ describe('WidgetSolarChargerComponent', () => {
   });
 
   it('rejects root-only solar id paths in runtime parsing', () => {
-    streams = new FakeWidgetStreams({ devices: {
+    streams = new FakeWidgetData({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.power', 1)
       ],
@@ -284,7 +280,7 @@ describe('WidgetSolarChargerComponent', () => {
   });
 
   it('accepts positional ids with metric suffix and safely ignores unsupported metric keys', () => {
-    streams = new FakeWidgetStreams({ devices: {
+    streams = new FakeWidgetData({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.power.generated.today', 42)
       ],
@@ -316,7 +312,7 @@ describe('WidgetSolarChargerComponent', () => {
   });
 
   it('fills the arc against the array rating, else today\'s peak', () => {
-    streams = new FakeWidgetStreams({ devices: {
+    streams = new FakeWidgetData({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.sc1.panelPower', 300),
         makeUpdate('self.electrical.solar.sc2.panelPower', 120)
@@ -348,7 +344,7 @@ describe('WidgetSolarChargerComponent', () => {
   });
 
   it('normalizes controller.* sub-path prefix so nested Signal K paths apply metric values correctly', () => {
-    streams = new FakeWidgetStreams({ devices: {
+    streams = new FakeWidgetData({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.bimini.controller.temperature', 38.5),
         makeUpdate('self.electrical.solar.bimini.controller.panelVoltage', 24.1),
@@ -378,7 +374,7 @@ describe('WidgetSolarChargerComponent', () => {
   });
 
   it('maps solar.power nested paths to panel power when available', () => {
-    streams = new FakeWidgetStreams({ devices: {
+    streams = new FakeWidgetData({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.bimini.solar.power', 512, States.Warn)
       ],

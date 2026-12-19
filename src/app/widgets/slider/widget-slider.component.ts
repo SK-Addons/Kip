@@ -5,7 +5,7 @@ import { debounceTime } from 'rxjs/operators';
 import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { ITheme } from '../../core/services/app-service';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
@@ -55,7 +55,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     color: 'contrast'
   };
   protected readonly runtime = inject(WidgetRuntimeDirective); // public for template access
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly signalkRequestsService = inject(SignalkRequestsService);
   private readonly track = viewChild.required<ElementRef<HTMLElement>>('track');
 
@@ -72,11 +72,15 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
 
   /** Handle position as a fraction of the track (0-1). */
   protected readonly fraction = signal(0);
+  /** False while the path has no reading (null, or none yet): the knob rests at the start, shows '--' and looks disabled. */
+  protected readonly hasReading = signal(false);
   protected readonly percent = computed(() => Math.round(this.fraction() * 100));
   protected readonly percentText = computed(() => `${this.percent()}%`);
   /** Text in the knob: the percentage of the scale, the value with the configured decimals, or nothing. */
   protected readonly knobText = computed(() => {
-    switch (this.cfg().sliderValueDisplay) {
+    const display = this.cfg().sliderValueDisplay;
+    if (!this.hasReading()) return display === 'none' ? '' : '--';
+    switch (display) {
       case 'none': return '';
       case 'value': return this.value().toFixed(this.cfg().numDecimal ?? 2);
       default: return this.percentText();
@@ -85,7 +89,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
   /** Knob text size: as large as fits the knob for the text's length. */
   protected readonly knobChars = computed(() => Math.max(3, this.knobText().length));
   /** Screen reader value text: the knob text, or the percentage when the knob shows nothing. */
-  protected readonly ariaValueText = computed(() => this.knobText() || this.percentText());
+  protected readonly ariaValueText = computed(() => this.hasReading() ? this.knobText() || this.percentText() : 'No reading');
   protected readonly value = computed(() => {
     const s = this.displayScale();
     return s.lower + (s.upper - s.lower) * this.fraction();
@@ -141,6 +145,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
   }
 
   private showServerValue(): void {
+    this.hasReading.set(this.serverValue !== null);
     this.fraction.set(this.toFraction(this.serverValue ?? this.displayScale().lower));
   }
 
@@ -149,7 +154,8 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     this.isAnswered = true;
     if (isAccepted) return;
     this.holdUntil = 0;
-    if (!this.isDragging && this.serverValue !== null) this.showServerValue();
+    // Back to the server value, or to "no reading" when the path has none.
+    if (!this.isDragging) this.showServerValue();
   }
 
   /** Keeps the knob where the user put it until the server has the value. */
@@ -214,6 +220,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     else if (e.key === 'End') next = 1;
     if (next === null) return;
     e.preventDefault();
+    this.hasReading.set(true);
     this.fraction.set(clamp01(next));
     this.sentValue = null;
     this.hold(); // already before the PUT: no server value between two key presses
@@ -227,6 +234,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
   private updateFromPointer(e: PointerEvent): void {
     const rect = this.track().nativeElement.getBoundingClientRect();
     if (!rect.width) return;
+    this.hasReading.set(true);
     this.fraction.set(clamp01((e.clientX - rect.left) / rect.width));
     this.userValue$.next(this.valueToSend());
   }

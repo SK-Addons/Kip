@@ -4,7 +4,7 @@ import { FRESH_STALENESS, type IPathUpdate } from '../services/data.service';
 
 const fresh = (): IPathUpdate => ({ data: { value: 1, timestamp: new Date('2026-01-01T10:00:00Z') }, state: 'normal', staleness: FRESH_STALENESS, meta: null });
 const stale = (lastReading: string): IPathUpdate =>
-  ({ data: { value: null, timestamp: new Date(lastReading) }, state: 'normal', staleness: { stale: true, since: new Date('2026-01-01T11:00:00Z') }, meta: null });
+  ({ data: { value: null, timestamp: new Date(lastReading) }, state: 'normal', staleness: { stale: true, since: new Date('2026-01-01T11:00:00Z'), lastValue: null }, meta: null });
 
 describe('WidgetStalenessTracker', () => {
   it('counts a path once the widget uses it, and follows its staleness', () => {

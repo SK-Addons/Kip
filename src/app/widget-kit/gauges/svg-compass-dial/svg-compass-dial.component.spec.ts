@@ -85,4 +85,14 @@ describe('SvgCompassDialComponent', () => {
     setInputs({ value: 355 });
     expect(query('.unit')?.textContent?.trim()).toBe('N');
   });
+
+  it('hides the needle and the direction with no reading (null)', () => {
+    setInputs({ mode: 'needle', value: 90, valueText: '90' });
+    setInputs({ value: null, valueText: '--' });
+    expect(query('polygon')?.getAttribute('visibility')).toBe('hidden');
+    expect(query('svg')?.getAttribute('aria-label')).not.toContain('E');
+
+    setInputs({ value: 180, valueText: '180' });
+    expect(query('polygon')?.hasAttribute('visibility')).toBe(false);
+  });
 });

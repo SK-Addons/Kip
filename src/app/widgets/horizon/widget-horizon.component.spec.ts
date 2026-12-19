@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { cloneDeep, merge } from 'lodash-es';
 import { WidgetHorizonComponent } from './widget-horizon.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { IPathUpdate } from '../../core/services/data.service';
 
@@ -47,7 +47,7 @@ describe('WidgetHorizonComponent', () => {
       providers: [
         { provide: WidgetRuntimeDirective, useValue: { options: signal(config) } },
         {
-          provide: WidgetStreamsDirective,
+          provide: WidgetDataDirective,
           useValue: {
             observe: (key: string, cb: (update: IPathUpdate) => void) => {
               senders[key] = value => cb({ data: { value, timestamp: new Date() }, state: 'normal' } as IPathUpdate);
