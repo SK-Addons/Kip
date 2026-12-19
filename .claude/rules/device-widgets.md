@@ -43,7 +43,7 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 - The directive paces the data: the known paths arrive before `observe()` returns (one first paint), then each path's latest update at most once per the path's `sampleTime` (500 ms by default), without unit conversion. Apply each update as it comes; a widget keeps no queue or timer of its own.
 - Keep the layers apart: raw snapshots → visible devices → view models → template. Templates render view models only. Combined severity is computed in the view model from per-metric states.
 - Ratings, ranges, names and zones come from `update.meta` (a metadata change arrives as an update of the path) and go through the shared metadata helper.
-- Stale readings: apply `shownValue(update)` (the last good value while stale) and keep the staleness per metric in the snapshot with `withStaleness()`; the view model carries it, the template marks the reading with `[kipStale]` and the device row or card with `kipStaleGroup` (`widget-kit/stale/`). A value worked out from another (a volume from a level, a total from its members) is as stale as its source. Engine and Tanks are the models.
+- Stale readings (`.claude/rules/widgets.md`, Stale data): apply `shownValue(update)` and keep each metric's staleness in the snapshot with `withStaleness()`; the view model carries it to `[kipStale]`, and each device's row, column or card is a `kipStaleGroup`. Engine and Tanks are the models.
 
 ## Rendering and colours
 

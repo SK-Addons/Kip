@@ -33,7 +33,7 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | A racing tile | `racing/_racing-tile.scss` |
 | The unit after a value | `.kip-unit`, or `.kip-degree` for `°` |
 | A moving needle, bar or value | `core/utils/widget-tween.util.ts` |
-| One stale reading among fresh ones (greyed, with a marker) | `[kipStale]` and `kipStaleGroup` in `stale/` |
+| A stale reading among fresh ones (greyed, with a marker) | `[kipStale]` and `kipStaleGroup` in `stale/`: see Stale data |
 
 These are in `src/app/widget-kit/`, except the paths that start with `core/`. What belongs in the kit: `docs/architecture.md`, "Folders".
 
@@ -89,6 +89,15 @@ The code only adds what the styles cannot know:
 
 - `GroupWidgetComponent` has the element that only moves a group. Its title row and its empty areas also open the menu and the options.
 - `DashboardComponent` marks a group without room for the widget over it, and the small widget that the user pressed. The styles decide which widgets are too small for their resize controls; `core/utils/handles-out.util.ts` shows these around the pressed one and keeps them on the dashboard.
+
+## Stale data
+
+What a stale reading looks like is decided once, in `src/styles-common/_stale-data.scss`; a widget only says which element shows which reading (`[kipStale]`, `kipStaleGroup`: `.claude/rules/widgets.md`, Stale data).
+
+- A stale reading and everything in it take `--kip-stale-reading-color` (Material's disabled colour); a marker in `--kip-stale-mark-color` (the error colour) sits inside the element's box, on its start side, and moves the content over while it shows.
+- When all the widget's data is stale, the host greys the content, puts the same marker along the card's edge and "No data · 14 min ago" in the card's bottom padding.
+- Text greys; bars, needles and other drawings keep their colours for now.
+- A widget that wants its own look reads the staleness it has and uses the same tokens (`--kip-stale-reading-color`, `--kip-stale-mark-color`, `--kip-stale-mark-width`, `--kip-stale-mark-radius`) and the marker's shape (`styles-common/_stale-mark.scss`), never colours of its own.
 
 ## Drawing in SVG
 

@@ -59,10 +59,12 @@ describe('kipStale and kipStaleGroup', () => {
     }
   });
 
-  it('marks a stale reading among fresh ones, also for screen readers', async () => {
+  it('marks a stale reading among fresh ones, in a group or alone, also for screen readers', async () => {
     host.amps.set(STALE);
+    host.alone.set(STALE);
     await render();
     expect(state('.amps')).toEqual({ stale: true, mark: true, description: 'Stale data' });
+    expect(state('.alone')).toEqual({ stale: true, mark: true, description: 'Stale data' });
     expect(state('.row')).toEqual({ stale: false, mark: false, description: null });
     expect(state('.volts').stale).toBe(false);
   });
@@ -100,12 +102,6 @@ describe('kipStale and kipStaleGroup', () => {
     host.showTemp.set(false);
     await render();
     expect(state('.card')).toMatchObject({ stale: true, mark: true });
-  });
-
-  it('marks a reading outside any group by itself', async () => {
-    host.alone.set(STALE);
-    await render();
-    expect(state('.alone')).toMatchObject({ stale: true, mark: true });
   });
 });
 
