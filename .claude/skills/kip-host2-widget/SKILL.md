@@ -28,8 +28,7 @@ Companion to `.claude/rules/widgets.md`.
 - Use deterministic explicit-path stream wiring by default.
 - For dynamic discovery, where path keys are not known ahead of time, configure a wildcard path (`self.propulsion.*`) and observe it like any other: the callback's second argument names each path found. Normalize discovered values into deterministic widget state.
 - Read staleness (`update.staleness`) and Signal K metadata (`update.meta`) from the update, or the metadata as a signal with `streams.metaOf(key)` (zones, possible values); a widget does not call `DataService`.
-- Return `false` from an `observe()` callback for a path the widget does not use, so its staleness does not count toward the host's stale card.
-- A widget with several paths marks one stale reading itself: show `shownValue(update)` and put `[kipStale]="update.staleness"` on the element that shows it, `kipStaleGroup` on a container of several readings (`widget-kit/stale/`). A single-path widget does nothing: the host marks its card.
+- Stale data: follow `.claude/rules/widgets.md`, Stale data. A single-path widget does nothing; a widget with several paths marks its stale readings with `[kipStale]` and groups them with `kipStaleGroup`.
 - Keep transient UI state in signals; do not mutate merged config objects.
 - Use existing units/formatting services instead of hardcoded conversions.
 
