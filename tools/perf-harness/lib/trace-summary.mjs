@@ -36,7 +36,7 @@ class SourceResolver {
   /** Trace frames carry 1-based lines and 0-based columns, as source maps expect. */
   async resolve(frame) {
     const consumer = await this.consumer(frame.url);
-    const pos = consumer?.originalPositionFor({ line: frame.lineNumber, column: frame.columnNumber });
+    const pos = frame.lineNumber >= 1 ? consumer?.originalPositionFor({ line: frame.lineNumber, column: Math.max(0, frame.columnNumber ?? 0) }) : null;
     if (!pos?.source) return { source: frame.url?.split('/').pop() ?? '?', line: frame.lineNumber, name: frame.functionName, mapped: false };
     return { source: pos.source.replace(/^(\.\.\/)+/, ''), line: pos.line, name: pos.name ?? frame.functionName, mapped: true };
   }

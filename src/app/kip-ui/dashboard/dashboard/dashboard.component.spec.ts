@@ -2,7 +2,7 @@ import type { Mock } from "vitest";
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subject, of } from 'rxjs';
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
@@ -45,6 +45,7 @@ describe('DashboardComponent', () => {
             isAreaEmpty: Mock;
             getGridItems: Mock;
             setStatic: Mock;
+            setAnimation: Mock;
             removeWidget: Mock;
             getCellFromPixel: Mock;
             getColumn: Mock;
@@ -119,6 +120,7 @@ describe('DashboardComponent', () => {
                 isAreaEmpty: vi.fn().mockReturnValue(true),
                 getGridItems: vi.fn().mockReturnValue([]),
                 setStatic: vi.fn(),
+                setAnimation: vi.fn(),
                 removeWidget: vi.fn(),
                 getCellFromPixel: vi.fn().mockReturnValue({ x: 1, y: 1 }),
                 getColumn: vi.fn().mockReturnValue(24),
@@ -129,6 +131,19 @@ describe('DashboardComponent', () => {
         };
 
         vi.spyOn(privateApi, '_gridstack').mockReturnValue(gridMock);
+    });
+
+    it('animates the grid in edit mode only', () => {
+        component.ngAfterViewInit();
+        expect(gridMock.grid.setAnimation).toHaveBeenLastCalledWith(false);
+
+        (mockDashboardService.isEditMode as WritableSignal<boolean>).set(true);
+        TestBed.tick();
+        expect(gridMock.grid.setAnimation).toHaveBeenLastCalledWith(true);
+
+        (mockDashboardService.isEditMode as WritableSignal<boolean>).set(false);
+        TestBed.tick();
+        expect(gridMock.grid.setAnimation).toHaveBeenLastCalledWith(false);
     });
 
     it('should create', () => {
