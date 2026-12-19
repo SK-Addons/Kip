@@ -1,31 +1,60 @@
-/* KIP's look of stale data. Colours on the body, where the themes set them.
-   - A widget whose data is all stale (Signal K Stale Data Detection): a soft red veil over the card
-     and a short message. Same recipe as the edit veil (_grid-edit.scss): a theme colour mixed into
-     the card background.
+/* KIP's look of stale data. Colours on the body, where the themes set them, from Material roles.
+   - One stale reading among fresh ones (`[kipStale]`, `kipStaleGroup` in widget-kit/stale): the
+     reading in Material's disabled colour, and a marker in the error colour inside its box.
+   - A widget whose data is all stale: the host greys the widget's content, draws the same marker
+     along the card's edge and one line of text in the card's bottom padding
+     (WidgetStaleOverlayComponent). The host is the widget's outermost stale group, so the markers
+     inside step back: the card carries the only one.
    - A lost connection to Signal K: one pale grey veil over the whole dashboard; the connection
      toast says what happens. */
+@use './stale-mark';
+
 body {
   --kip-connection-veil-color: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
 
-  --kip-stale-hue: var(--mat-sys-error-container);
-  --kip-stale-tint: 30%;
-  --kip-stale-veil: 70%;
-  --kip-stale-veil-color: color-mix(in srgb,
-    color-mix(in srgb, var(--kip-stale-hue) var(--kip-stale-tint), var(--kip-widget-card-background-color)) var(--kip-stale-veil),
-    transparent);
-  --kip-stale-message-background: var(--mat-sys-surface-container-high);
-  --kip-stale-message-color: var(--mat-sys-on-surface);
+  /* A stale reading: Material's disabled content colour, and a marker in the error colour. */
+  --kip-stale-reading-color: color-mix(in srgb, var(--mat-sys-on-surface) 38%, transparent);
+  --kip-stale-mark-color: var(--mat-sys-error);
+  --kip-stale-mark-width: 3px;
+  --kip-stale-mark-gap: 4px;
+  /* Rounded on its outer side, like the card's corner, flat on the side of what it marks: it opens onto it. */
+  --kip-stale-mark-radius: var(--mat-sys-corner-full);
+  /* The line under a widget whose data is all stale. */
+  --kip-stale-message-color: var(--mat-sys-error);
 }
 
-/* The light theme's error container is pale: its error colour gives the same soft red. */
-body.light-theme {
-  --kip-stale-hue: var(--mat-sys-error);
-  --kip-stale-tint: 22%;
-}
-
-/* Dark red readings must stay visible under the veil. */
 body.night-theme {
-  --kip-stale-tint: 45%;
-  --kip-stale-veil: 55%;
   --kip-connection-veil-color: color-mix(in srgb, var(--mat-sys-on-surface) 7%, transparent);
+}
+
+/* A stale reading or group. Grey wins over the widget's own colours (zones, units), set inline or
+   in its styles, so the whole element reads as stale. Drawings (bars, needles) keep theirs: a
+   widget greys them itself if it wants to. */
+:where(.kip-stale-target) {
+  position: relative;
+}
+
+.kip-stale {
+  --kip-unit-color: var(--kip-stale-reading-color);
+}
+
+.kip-stale,
+.kip-stale * {
+  color: var(--kip-stale-reading-color) !important;
+}
+
+.kip-stale :is(text, tspan) {
+  fill: var(--kip-stale-reading-color) !important;
+}
+
+/* The marker draws inside the element's own box, never outside it: a container may clip what
+   goes past its edge. While marked, the content moves over to make room for it. */
+.kip-stale-mark {
+  padding-inline-start: calc(var(--kip-stale-mark-width) + var(--kip-stale-mark-gap));
+}
+
+.kip-stale-mark::before {
+  @include stale-mark.stale-mark;
+  content: '';
+  inset-block: 0.1em;
 }

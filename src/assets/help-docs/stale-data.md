@@ -7,14 +7,14 @@ KIP relies on Signal K for this. Signal K server watches every path of your boat
 ## What You See
 
 - **A stale value is cleared**: most widgets show `--` in its place, as a chartplotter or an instrument display does.
-- **A whole widget out of date** gets a soft red veil and a short message: **No data**, with the time of its last update and how long ago that was (for example *Last update 10:02 · 14 min ago*). The widget comes back by itself as soon as data arrives again.
+- **A whole widget out of date** turns grey, with a red line along its left edge and, at its bottom, a short message: **No data**, with how long ago it last had data (for example *No data · 14 min ago*). The widget comes back by itself as soon as data arrives again.
 - **When KIP loses its connection** to Signal K, a pale grey veil covers the whole dashboard and a message says KIP is reconnecting. When it reconnects, Signal K sends the latest data at once and the veil goes away.
 
-<img src="assets/help-docs/img/stale-data-veil.svg" alt="A widget with live data next to a widget whose data is stale: a soft red veil with No data, Last update 10:02, 14 min ago" title="Live and stale widgets" width="100%">
+<img src="assets/help-docs/img/stale-data-widget.svg" alt="A widget with live data next to a widget whose data is stale: greyed, with a red line along its left edge and No data, 14 min ago at its bottom" title="Live and stale widgets" width="100%">
 
-A widget that shows several readings (an engine, a battery bank) only gets the veil when all its readings are stale. When only some are, those readings show `--` and the others stay live.
+A widget that shows several readings (an engine, a battery bank) only turns grey as a whole when all its readings are stale. When only some are, the others stay live and the stale ones show `--`. In the Engine and Tanks widgets, a stale reading keeps its last value instead, greyed, with a red marker beside it; when all the readings of one engine or tank are stale, one marker shows for it.
 
-The veil does not get in your way: you can still edit the dashboard, move the widget or open its options.
+A stale widget still works as usual: you can still edit the dashboard, move the widget or open its options.
 
 ## Turn It On in Signal K
 

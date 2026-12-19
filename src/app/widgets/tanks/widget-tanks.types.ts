@@ -1,4 +1,6 @@
 import type { TState } from '../../core/interfaces/signalk-interfaces';
+import type { IPathStaleness } from '../../core/services/data.service';
+import type { StaleByKey } from '../../widget-kit/stale/stale-reading';
 
 /** Raw values for one tank (Signal K `tanks.<type>.<id>`), in SI units. */
 export interface TankSnapshot {
@@ -14,6 +16,8 @@ export interface TankSnapshot {
   capacity?: number | null;
   /** m3 */
   currentVolume?: number | null;
+  /** Readings Signal K declared stale, by path key; their values above are the last good ones. */
+  stale?: StaleByKey;
 }
 
 /** One tank as displayed. */
@@ -31,4 +35,8 @@ export interface TankView {
   shapeColor: string;
   /** Percentage colour: contrast, or the zone colour in a zone. */
   valueColor: string;
+  /** Set while the level is stale (last good value shown greyed). */
+  levelStaleness: IPathStaleness | null;
+  /** Set while the volume is stale. */
+  volumeStaleness: IPathStaleness | null;
 }

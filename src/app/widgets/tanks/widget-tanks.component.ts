@@ -13,6 +13,9 @@ import { clamp01, formatNumber } from '../../widget-kit/devices/electrical-forma
 import { ElectricalMeta } from '../../widget-kit/devices/electrical-meta';
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
+import { shownValue, withStaleness } from '../../widget-kit/stale/stale-reading';
 import type { ITheme } from '../../core/services/app-service';
 import type { TankSnapshot, TankView } from './widget-tanks.types';
 
@@ -24,7 +27,7 @@ import type { TankSnapshot, TankView } from './widget-tanks.types';
   selector: 'widget-tanks',
   templateUrl: './widget-tanks.component.html',
   styleUrl: './widget-tanks.component.scss',
-  imports: [WidgetLayoutComponent, NgTemplateOutlet]
+  imports: [WidgetLayoutComponent, NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective]
 })
 export class WidgetTanksComponent {
   public id = input.required<string>();
@@ -176,7 +179,11 @@ export class WidgetTanksComponent {
     if (!reading && !WidgetTanksComponent.DESCRIPTIVE_KEYS.has(key)) return false;
     this.tanks.update(current => {
       const tank = { ...(current[id] ?? { id, type, instance }) } as TankSnapshot;
-      if (!WidgetTanksComponent.applyValue(tank, key, update.data.value ?? null, update.state ?? null)) return current;
+      // A stale reading keeps its last good value, shown greyed (`[kipStale]`).
+      const stale = withStaleness(tank.stale, key, update.staleness);
+      const changed = WidgetTanksComponent.applyValue(tank, key, shownValue(update) ?? null, update.state ?? null);
+      if (!changed && stale === tank.stale) return current;
+      tank.stale = stale;
       return { ...current, [id]: tank };
     });
     return reading && isDeviceShown(this.trackedIds(), id);
@@ -189,9 +196,14 @@ export class WidgetTanksComponent {
 
   /** Fill level 0-1: the published level, else volume / capacity; null when neither is known. */
   public static level(t: TankSnapshot): number | null {
-    if (t.currentLevel != null) return t.currentLevel;
-    if (t.currentVolume != null && t.capacity != null && t.capacity > 0) return clamp01(t.currentVolume / t.capacity);
-    return null;
+    return WidgetTanksComponent.levelReading(t).value;
+  }
+
+  /** The level and the path it comes from: currentLevel, else the volume against the capacity. */
+  private static levelReading(t: TankSnapshot): { value: number | null; key: 'currentLevel' | 'currentVolume' | null } {
+    if (t.currentLevel != null) return { value: t.currentLevel, key: 'currentLevel' };
+    if (t.currentVolume != null && t.capacity != null && t.capacity > 0) return { value: clamp01(t.currentVolume / t.capacity), key: 'currentVolume' };
+    return { value: null, key: null };
   }
 
   /** Applies one Signal K value to the snapshot; false when nothing changed or the key is not used. */
@@ -229,7 +241,8 @@ export class WidgetTanksComponent {
     t: TankSnapshot, sameTypeShared: boolean, theme: ITheme | null, colors: IControlColors, ignoreZones: boolean,
     volume: { unit: string; symbol: string }
   ): TankView {
-    const raw = WidgetTanksComponent.level(t);
+    const levelReading = WidgetTanksComponent.levelReading(t);
+    const raw = levelReading.value;
     const level = raw == null ? null : clamp01(raw);
     const state = t.currentLevelState ?? null;
     // Bar in the tank type's colour, percentage in the contrast colour; both take the zone colour in a zone.
@@ -242,6 +255,8 @@ export class WidgetTanksComponent {
       || t.name || (sameTypeShared ? `${typeLabel} ${t.instance}` : typeLabel);
     // No reading: '--', an empty bar, and no volume worked out from the capacity.
     const percentText = level == null ? '--' : `${Math.round(level * 100)}`;
+    // The level's staleness is the staleness of the path it comes from.
+    const levelStaleness = (levelReading.key && t.stale?.[levelReading.key]) ?? null;
     return {
       id: t.id,
       name,
@@ -251,6 +266,9 @@ export class WidgetTanksComponent {
       volumeText: this.volumeText(t, level, volume),
       shapeColor,
       valueColor,
+      levelStaleness,
+      // A volume worked out from the level is as stale as the level.
+      volumeStaleness: t.currentVolume != null ? t.stale?.['currentVolume'] ?? null : levelStaleness,
     };
   }
 

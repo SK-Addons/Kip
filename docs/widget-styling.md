@@ -33,6 +33,7 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | A racing tile | `racing/_racing-tile.scss` |
 | The unit after a value | `.kip-unit`, or `.kip-degree` for `°` |
 | A moving needle, bar or value | `core/utils/widget-tween.util.ts` |
+| One stale reading among fresh ones (greyed, with a marker) | `[kipStale]` and `kipStaleGroup` in `stale/` |
 
 These are in `src/app/widget-kit/`, except the paths that start with `core/`. What belongs in the kit: `docs/architecture.md`, "Folders".
 

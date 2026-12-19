@@ -1,5 +1,6 @@
 import { Component, inject, Type, ViewChild, ViewContainerRef, effect, ComponentRef, OnDestroy, OnInit, untracked, ElementRef, input, inputBinding, computed, Signal } from '@angular/core';
 import { WidgetStaleOverlayComponent } from '../widget-stale-overlay/widget-stale-overlay.component';
+import { OuterStaleGroup, StaleGroup } from '../../../widget-kit/stale/stale-group';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
 import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/directives/gesture.directive';
@@ -36,6 +37,9 @@ interface WidgetViewComponentBase { defaultConfig?: IWidgetSvcConfig }
     { directive: WidgetDataDirective },
     { directive: WidgetRuntimeDirective }
   ],
+  // The widget's stale readings and groups join the card: when all its data is stale, the card
+  // carries the only marker.
+  providers: [{ provide: StaleGroup, useFactory: wholeWidgetStaleGroup }],
 })
 
 /**
@@ -69,7 +73,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private readonly kipSeries = inject(KipSeriesApiClientService);
 
   private readonly settings = inject(SettingsService);
-  /** The widget's staleness when all its data is stale: the card shows the stale overlay. */
+  /** The widget's staleness when all its data is stale: the card greys its content and shows the stale marker and message. */
   protected readonly staleAll = computed(() => {
     const staleness = this.streams?.staleness();
     return staleness?.level === 'all' ? staleness : null;
@@ -437,4 +441,10 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
 
     return [...uniquePaths];
   }
+}
+
+/** The host's stale group: marked while all the widget's data is stale. */
+function wholeWidgetStaleGroup(): StaleGroup {
+  const streams = inject(WidgetDataDirective, { optional: true });
+  return new OuterStaleGroup(computed(() => streams?.staleness().level === 'all'));
 }

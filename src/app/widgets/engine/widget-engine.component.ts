@@ -19,6 +19,9 @@ import { type ElectricalBand, clamp01, formatNumber } from '../../widget-kit/dev
 import { ElectricalMeta } from '../../widget-kit/devices/electrical-meta';
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
+import { shownValue, withStaleness } from '../../widget-kit/stale/stale-reading';
 import { ENGINE_ICONS, EngineIconKind, EngineIconPart } from './engine-icons';
 import type { ITheme } from '../../core/services/app-service';
 import type {
@@ -36,7 +39,7 @@ import type {
   selector: 'widget-engine',
   templateUrl: './widget-engine.component.html',
   styleUrl: './widget-engine.component.scss',
-  imports: [WidgetLayoutComponent, SvgDialGaugeComponent, NgTemplateOutlet]
+  imports: [WidgetLayoutComponent, SvgDialGaugeComponent, NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective]
 })
 export class WidgetEngineComponent {
   public id = input.required<string>();
@@ -247,7 +250,11 @@ export class WidgetEngineComponent {
     if (!this.discoveredIds().includes(id)) this.discoveredIds.update(ids => [...ids, id].sort(compareIds));
     this.engines.update(current => {
       const engine = { ...(current[id] ?? { id }) } as EngineSnapshot;
-      if (!WidgetEngineComponent.applyValue(engine, key, update.data.value ?? null, update.state ?? null)) return current;
+      // A stale reading keeps its last good value, shown greyed (`[kipStale]`).
+      const stale = withStaleness(engine.stale, key, update.staleness);
+      const changed = WidgetEngineComponent.applyValue(engine, key, shownValue(update) ?? null, update.state ?? null);
+      if (!changed && stale === engine.stale) return current;
+      engine.stale = stale;
       return { ...current, [id]: engine };
     });
     return reading && isDeviceShown(this.trackedIds(), id);
@@ -333,6 +340,7 @@ export class WidgetEngineComponent {
         valueColor,
         state: alerting ?? undefined,
         value: raw == null ? null : fmt.value,
+        staleness: e.stale?.[key] ?? null,
         scale: range ? this.dialScale(e.id, key, fmt.unitKey, range, theme, ignoreZones, revision) : null
       });
       // The reading takes over its lamp only when it displays that lamp's alarm.
@@ -368,6 +376,8 @@ export class WidgetEngineComponent {
       // Names live in Signal K: the display name set on the engine's revs, then its label, then the id.
       name: this.meta.deviceName(rpmPath, e.label, /^\d+$/.test(e.id) ? `Engine ${e.id}` : e.id),
       rpmText: rpm == null ? '--' : formatNumber(Math.round(rpm), 0),
+      rpmStaleness: e.stale?.['revolutions'] ?? null,
+      hoursStaleness: e.stale?.['runTime'] ?? null,
       rpmK: rpm == null ? null : rpm / 1000,
       rpmMaxK: rpmMax / 1000,
       rpmFraction: rpm == null ? 0 : clamp01(rpm / rpmMax),

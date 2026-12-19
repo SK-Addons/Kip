@@ -1,0 +1,11 @@
+// The stale marker's shape, the same on a reading, a group and a widget card: a bar against the
+// start edge, rounded on its outer side and flat on the side of what it marks. Tokens and colours:
+// _stale-data.scss. The caller sets the position block (top and bottom) and `content` if needed.
+@mixin stale-mark {
+  position: absolute;
+  inset-inline-start: 0;
+  width: var(--kip-stale-mark-width);
+  border-start-start-radius: var(--kip-stale-mark-radius);
+  border-end-start-radius: var(--kip-stale-mark-radius);
+  background: var(--kip-stale-mark-color);
+}
