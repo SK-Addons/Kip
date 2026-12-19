@@ -20,7 +20,7 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildBranch, WORKTREES } from './lib/build-serve.mjs';
 import { startServer } from './lib/server.mjs';
-import { launchBrowser } from './lib/browser.mjs';
+import { closeBrowser, launchBrowser } from './lib/browser.mjs';
 import { startRemoteChromium, removeRemoteImage } from './lib/remote.mjs';
 import { measureRep, formatRep, resolveConfigVersion } from './lib/measure.mjs';
 import { aggregate } from './lib/metrics.mjs';
@@ -39,6 +39,10 @@ const REPEATS = arg('repeats', '') ? Number(arg('repeats')) : null;
 const REMOTE = arg('remote', '');
 // On a remote machine the hardware is the point: no throttling unless asked.
 const THROTTLE = Number(arg('throttle', REMOTE ? '1' : '10'));
+if (!Number.isFinite(THROTTLE) || THROTTLE < 1) {
+  console.error(`--throttle must be a number >= 1 (got "${arg('throttle')}")`);
+  process.exit(2);
+}
 const PORT = Number(arg('port', '4399'));
 const list = (name) => (arg(name, '') || '').split(',').filter(Boolean);
 const scenarios = selectScenarios({ labels: list('scenarios'), categories: list('category') });
@@ -70,6 +74,7 @@ async function main() {
   if (targets[0].label === targets[1].label) throw new Error('both sides have the same label; set --a-label / --b-label');
 
   if (REMOTE) remote = await startRemoteChromium({ context: REMOTE, appHost: arg('app-host', '') });
+  servers = targets;
   for (const [i, t] of targets.entries()) {
     t.publicDir = await prepare(t);
     t.configVersion = await resolveConfigVersion(t.publicDir, t.configVersion);
@@ -77,7 +82,7 @@ async function main() {
     console.log(`[serve] ${t.label}: ${t.server.appUrl} (configVersion ${t.configVersion})`);
   }
 
-  const browser = await launchBrowser({ headed: flag('headed'), remote });
+  browser = await launchBrowser({ headed: flag('headed'), remote });
   const chrome = await browser.version();
   const results = targets.map((t) => ({
     label: t.label, branch: t.ref || null, publicDir: t.publicDir, throttle: THROTTLE,
@@ -103,8 +108,6 @@ async function main() {
     await save(results); // after each scenario, so a stopped run keeps what it measured
   }
 
-  await browser.close();
-  for (const t of targets) await t.server.stop();
   const reportPath = await save(results);
   console.log(`\n[done] wrote results/${results[0].label}.json, results/${results[1].label}.json`);
   console.log(`[report] wrote ${reportPath}`);
@@ -121,10 +124,15 @@ async function save(results) {
 }
 
 let remote = null;
+let browser = null;
+let servers = [];
 const cleanupOnly = flag('remote-cleanup') && !arg('a', '') && !arg('a-public', '') && !arg('branch', '') && !arg('public', '');
 (cleanupOnly ? removeRemoteImage(REMOTE || 'pi') : main())
   .catch((e) => { console.error(e); process.exitCode = 1; })
   .finally(async () => {
+    // Also after a failed measurement: an open browser or server would keep the process alive.
+    await closeBrowser(browser);
+    for (const t of servers) await t.server?.stop().catch(() => {});
     await remote?.stop();
     if (!cleanupOnly && REMOTE && flag('remote-cleanup')) await removeRemoteImage(REMOTE);
   });

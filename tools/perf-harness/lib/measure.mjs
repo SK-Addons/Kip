@@ -105,6 +105,8 @@ function startRssSampler(pids, reader = rssKB, intervalMs = 1000) {
   sample();
   const timer = setInterval(sample, intervalMs);
   return {
+    /** Stops sampling without a result (a failed repetition), so the timer does not keep the process alive. */
+    cancel() { clearInterval(timer); },
     async stop() {
       clearInterval(timer);
       sample();
@@ -152,6 +154,7 @@ async function waitForAppReady(page, expectedWidgets) {
  */
 export async function measureRep({ browser, server, scenario: s, probeJs, throttle, configVersion, trace = false, cpuProfile = false, profileWindow = 'run', remote = null }) {
   const ctx = await browser.newContext();
+  let rss = null;
   try {
     const dashboards = s.dashboards();
     const expectedWidgets = countWidgets(dashboards);
@@ -197,7 +200,7 @@ export async function measureRep({ browser, server, scenario: s, probeJs, thrott
     const gcStart = await heapAfterGc(cdp);
     const procStart = await rendererProcesses(browserCdp);
     const rendererPids = (procStart ?? []).filter((p) => p.type.toLowerCase() === 'renderer').map((p) => p.id);
-    const rss = remote ? startRssSampler(rendererPids, remote.rssKB, 10000) : startRssSampler(rendererPids);
+    rss = remote ? startRssSampler(rendererPids, remote.rssKB, 10000) : startRssSampler(rendererPids);
     if (!onLoad && trace) await startTrace(cdp);
     if (!onLoad && cpuProfile) await startCpuProfile(cdp);
     await page.evaluate(() => window.__perf.reset());
@@ -245,8 +248,9 @@ export async function measureRep({ browser, server, scenario: s, probeJs, thrott
     await browserCdp?.detach().catch(() => {});
     return snap;
   } finally {
+    rss?.cancel();
     server.setControl({ streaming: false });
-    await ctx.close();
+    await ctx.close().catch(() => {});
   }
 }
 

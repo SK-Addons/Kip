@@ -46,12 +46,12 @@ export async function buildBranch(ref, label, { rebuild = true } = {}) {
     await rm(wt, { recursive: true, force: true });
   }
 
-  // Clear stale metadata before adding a new worktree to prevent branch lock conflicts.
   await sh('git', ['worktree', 'prune', '--expire', 'now'], { cwd: REPO_DIR });
 
   if (!(await exists(wt))) {
     console.log(`[build] worktree ${label} <- ${ref}`);
-    await sh('git', ['worktree', 'add', '--force', wt, ref], { cwd: REPO_DIR });
+    // Detached: the build worktree never holds the branch, so it can still be checked out in the main folder.
+    await sh('git', ['worktree', 'add', '--force', '--detach', wt, ref], { cwd: REPO_DIR });
   }
   // npm install (not ci): the integration branch's lockfile trips npm ci's strict
   // platform-optional-dep check; install reconciles it. Worktree is disposable.
