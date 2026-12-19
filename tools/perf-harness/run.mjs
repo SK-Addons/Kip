@@ -3,6 +3,7 @@
  *
  *   node run.mjs --branch <ref> --label <name> [--category load,usage,stress] [--scenarios a,b] [--repeats 5]
  *                [--throttle 4] [--port 4399] [--config-version 12] [--no-rebuild] [--headed] [--shots]
+ *                [--remote <docker context> [--app-host <ip>] [--remote-cleanup]]
  *
  * Builds the branch's production bundle in an isolated worktree, serves it +
  * a mock Signal K server on one origin, injects the identical probe + a
@@ -17,6 +18,7 @@ import { buildBranch, WORKTREES } from './lib/build-serve.mjs';
 import { startServer } from './lib/server.mjs';
 import { captureRadarScreenshot } from './lib/radar-shot.mjs';
 import { launchBrowser } from './lib/browser.mjs';
+import { startRemoteChromium, removeRemoteImage } from './lib/remote.mjs';
 import { measureRep, formatRep, resolveConfigVersion } from './lib/measure.mjs';
 import { aggregate } from './lib/metrics.mjs';
 import { selectScenarios } from './scenarios.mjs';
@@ -39,7 +41,9 @@ function defaultLabelFor(branch) {
 const BRANCH = arg('branch', 'master');
 const LABEL = arg('label', defaultLabelFor(BRANCH));
 const REPEATS = arg('repeats', '') ? Number(arg('repeats')) : null;
-const THROTTLE = Number(arg('throttle', '10'));
+const REMOTE = arg('remote', '');
+// On a remote machine the hardware is the point: no throttling unless asked.
+const THROTTLE = Number(arg('throttle', REMOTE ? '1' : '10'));
 const PORT = Number(arg('port', '4399'));
 const SHOTS = flag('shots');
 const list = (name) => (arg(name, '') || '').split(',').filter(Boolean);
@@ -101,20 +105,21 @@ async function maybeCaptureScreenshot({ browser, server, scenario, configVersion
 async function main() {
   const probeJs = await readFile(join(HERE, 'probe.js'), 'utf8');
   const publicDir = await prepareBuild();
-  const server = await startServer({ publicDir, base: BASE, port: PORT });
+  if (REMOTE) remote = await startRemoteChromium({ context: REMOTE, appHost: arg('app-host', '') });
+  const server = await startServer({ publicDir, base: BASE, port: PORT, host: remote?.appHost });
   console.log(`[serve] ${server.appUrl}  (SignalK mock @ ${server.origin})`);
 
   const configVersion = await resolveConfigVersion(publicDir, arg('config-version', ''));
-  const browser = await launchBrowser({ headed: flag('headed') });
+  const browser = await launchBrowser({ headed: flag('headed'), remote });
 
-  const results = { label: LABEL, branch: BRANCH, throttle: THROTTLE, configVersion, interleaved: false, chrome: await browser.version(), scenarios: {} };
+  const results = { label: LABEL, branch: BRANCH, throttle: THROTTLE, configVersion, interleaved: false, chrome: await browser.version(), device: remote?.label ?? 'local', scenarios: {} };
 
   for (const s of scenarios) {
     const repeats = REPEATS ?? s.repeats ?? 4;
     console.log(`\n=== scenario: ${s.label} (${repeats}×) — ${s.note} ===`);
     const reps = [];
     for (let r = 0; r < repeats; r++) {
-      const snap = await measureRep({ browser, server, scenario: s, probeJs, throttle: THROTTLE, configVersion });
+      const snap = await measureRep({ browser, server, scenario: s, probeJs, throttle: THROTTLE, configVersion, remote });
       reps.push(snap);
       console.log(`  ${formatRep(`rep ${r + 1}/${repeats}`, snap)}`);
     }
@@ -131,4 +136,11 @@ async function main() {
   console.log(`\n[done] wrote ${outPath}`);
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+let remote = null;
+const cleanupOnly = flag('remote-cleanup') && !arg('a', '') && !arg('a-public', '') && !arg('branch', '') && !arg('public', '');
+(cleanupOnly ? removeRemoteImage(REMOTE || 'pi') : main())
+  .catch((e) => { console.error(e); process.exitCode = 1; })
+  .finally(async () => {
+    await remote?.stop();
+    if (!cleanupOnly && REMOTE && flag('remote-cleanup')) await removeRemoteImage(REMOTE);
+  });
