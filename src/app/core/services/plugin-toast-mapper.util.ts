@@ -42,18 +42,18 @@ const TOAST_KEY_BY_OUTCOME: Record<TPluginToastOutcome, string> = {
 };
 
 const TOAST_SEVERITY_BY_OUTCOME: Record<TPluginToastOutcome, NonNullable<SnackItem['severity']>> = {
-  'capability-unsupported': 'warn',
-  'auth-required': 'warn',
-  'auth-forbidden': 'error',
-  'plugin-not-found': 'error',
-  'plugin-disabled': 'warn',
-  'config-mismatch': 'warn',
-  'config-invalid-client': 'warn',
-  'config-save-success': 'success',
-  'plugin-enable-success': 'success',
-  'plugin-disable-success': 'success',
-  'config-save-failed-5xx': 'error',
-  'network-failure-timeout': 'error',
+  'capability-unsupported': 'issue',
+  'auth-required': 'issue',
+  'auth-forbidden': 'problem',
+  'plugin-not-found': 'problem',
+  'plugin-disabled': 'issue',
+  'config-mismatch': 'issue',
+  'config-invalid-client': 'issue',
+  'config-save-success': 'confirmation',
+  'plugin-enable-success': 'confirmation',
+  'plugin-disable-success': 'confirmation',
+  'config-save-failed-5xx': 'problem',
+  'network-failure-timeout': 'problem',
 };
 
 export interface IPluginToastMessage {
@@ -89,7 +89,7 @@ export interface IPluginToastMessage {
    *
    * Example:
    * ```ts
-   * if (toastMessage.severity === 'error') {
+   * if (toastMessage.severity === 'problem') {
    *   // prioritize display path if needed
    * }
    * ```

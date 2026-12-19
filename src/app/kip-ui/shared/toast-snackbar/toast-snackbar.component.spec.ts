@@ -29,7 +29,7 @@ describe('ToastSnackbarComponent', () => {
     };
 
     it('renders action button when action label exists', () => {
-        createComponent({ message: 'Plugin disabled', action: 'Enable Plugin', severity: 'warn' });
+        createComponent({ message: 'Plugin disabled', action: 'Enable Plugin', severity: 'issue' });
 
         const actionButton = fixture.debugElement.query(By.css('button[matSnackBarAction]'));
         expect(actionButton).toBeTruthy();
@@ -37,14 +37,14 @@ describe('ToastSnackbarComponent', () => {
     });
 
     it('does not render action button when action is missing', () => {
-        createComponent({ message: 'Saved', severity: 'success' });
+        createComponent({ message: 'Saved', severity: 'confirmation' });
 
         const actionGroup = fixture.debugElement.query(By.css('.button-group'));
         expect(actionGroup).toBeFalsy();
     });
 
     it('clicking action button triggers dismissWithAction', () => {
-        createComponent({ message: 'Plugin disabled', action: 'Enable Plugin', severity: 'warn' });
+        createComponent({ message: 'Plugin disabled', action: 'Enable Plugin', severity: 'issue' });
 
         const actionButton = fixture.debugElement.query(By.css('button[matSnackBarAction]'));
         actionButton.nativeElement.click();
@@ -54,7 +54,7 @@ describe('ToastSnackbarComponent', () => {
     });
 
     it('clicking close button triggers dismiss only', () => {
-        createComponent({ message: 'Plugin disabled', severity: 'warn' });
+        createComponent({ message: 'Plugin disabled', severity: 'issue' });
 
         const closeButton = fixture.debugElement.query(By.css('.toast-close'));
         closeButton.nativeElement.click();

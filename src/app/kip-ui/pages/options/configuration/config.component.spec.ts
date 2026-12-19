@@ -124,7 +124,7 @@ describe('SettingsConfigComponent', () => {
   it('shows error when delete key is invalid', () => {
     component.deleteConfigByKey('');
 
-    expect(toastMock.show).toHaveBeenCalledWith('Please select a valid configuration to delete.', 0, false, 'error');
+    expect(toastMock.show).toHaveBeenCalledWith('Please select a valid configuration to delete.', 0, false, 'problem');
     expect(storageMock.removeItem).not.toHaveBeenCalled();
   });
 
@@ -156,7 +156,7 @@ describe('SettingsConfigComponent', () => {
     await component.copyConfig();
 
     expect(settingsMock.reloadApp).not.toHaveBeenCalled();
-    expect(toastMock.show).toHaveBeenCalledWith('Configuration not saved to server', 0, false, 'error');
+    expect(toastMock.show).toHaveBeenCalledWith('Configuration not saved to server', 0, false, 'problem');
   });
 
   it('uploading a configuration reloads only after the save resolves', async () => {
@@ -201,7 +201,7 @@ describe('SettingsConfigComponent', () => {
 
     component.uploadJsonConfig(event);
 
-    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('Configuration not saved to server', 0, false, 'error'));
+    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('Configuration not saved to server', 0, false, 'problem'));
     expect(settingsMock.reloadApp).not.toHaveBeenCalled();
   });
 
@@ -220,7 +220,7 @@ describe('SettingsConfigComponent', () => {
     await done;
 
     expect(storageMock.listConfigs).toHaveBeenCalled();
-    expect(toastMock.show).toHaveBeenCalledWith('Configuration [multi-test2] deleted from [global] storage scope', 1000, false, 'success');
+    expect(toastMock.show).toHaveBeenCalledWith('Configuration [multi-test2] deleted from [global] storage scope', 1000, false, 'confirmation');
   });
 
   it('reports an error and skips the refresh when a delete fails', async () => {
@@ -229,7 +229,7 @@ describe('SettingsConfigComponent', () => {
 
     await component.deleteConfig('global', 'multi-test2');
 
-    expect(toastMock.show).toHaveBeenCalledWith('Configuration [multi-test2] could not be deleted from [global] storage scope', 0, false, 'error');
+    expect(toastMock.show).toHaveBeenCalledWith('Configuration [multi-test2] could not be deleted from [global] storage scope', 0, false, 'problem');
     expect(storageMock.listConfigs).not.toHaveBeenCalled();
   });
 
@@ -243,7 +243,7 @@ describe('SettingsConfigComponent', () => {
 
     component.uploadJsonConfig(event);
 
-    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('File does not contain valid JSON.', 0, false, 'error'));
+    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('File does not contain valid JSON.', 0, false, 'problem'));
     expect(storageMock.setConfig).not.toHaveBeenCalled();
     expect(settingsMock.reloadApp).not.toHaveBeenCalled();
   });
@@ -254,7 +254,7 @@ describe('SettingsConfigComponent', () => {
 
     component.uploadJsonConfig(event);
 
-    expect(toastMock.show).toHaveBeenCalledWith('Please select a valid JSON file', 0, false, 'error');
+    expect(toastMock.show).toHaveBeenCalledWith('Please select a valid JSON file', 0, false, 'problem');
     expect(storageMock.setConfig).not.toHaveBeenCalled();
     expect(settingsMock.reloadApp).not.toHaveBeenCalled();
   });
@@ -283,7 +283,7 @@ describe('SettingsConfigComponent', () => {
 
     component.uploadJsonConfig(event);
 
-    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('Configuration not saved', 0, false, 'error'));
+    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('Configuration not saved', 0, false, 'problem'));
     expect(settingsMock.reloadApp).not.toHaveBeenCalled();
   });
 
@@ -302,7 +302,7 @@ describe('SettingsConfigComponent', () => {
 
     expect(saved).toBe(false);
     expect(storageMock.setConfig).not.toHaveBeenCalled();
-    expect(toastMock.show).toHaveBeenCalledWith("Saving configuration with scope 'user' and name 'default' is not allowed.", 0, false, 'error');
+    expect(toastMock.show).toHaveBeenCalledWith("Saving configuration with scope 'user' and name 'default' is not allowed.", 0, false, 'problem');
   });
 
   it('shows an error and does not restore when no configuration is selected', async () => {
@@ -310,7 +310,7 @@ describe('SettingsConfigComponent', () => {
 
     await component.copyConfig();
 
-    expect(toastMock.show).toHaveBeenCalledWith('Please select a valid configuration to restore.', 0, false, 'error');
+    expect(toastMock.show).toHaveBeenCalledWith('Please select a valid configuration to restore.', 0, false, 'problem');
     expect(storageMock.getConfig).not.toHaveBeenCalled();
     expect(settingsMock.reloadApp).not.toHaveBeenCalled();
   });
@@ -321,7 +321,7 @@ describe('SettingsConfigComponent', () => {
 
     await component.copyConfig();
 
-    expect(toastMock.show).toHaveBeenCalledWith('Cannot retrieve server configuration: Not Found', 0, false, 'error');
+    expect(toastMock.show).toHaveBeenCalledWith('Cannot retrieve server configuration: Not Found', 0, false, 'problem');
     expect(storageMock.setConfig).not.toHaveBeenCalled();
     expect(settingsMock.reloadApp).not.toHaveBeenCalled();
   });
@@ -332,7 +332,7 @@ describe('SettingsConfigComponent', () => {
     component.getServerConfigList();
 
     await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith(
-      expect.stringContaining('Storage Service: Unauthorized'), 0, false, 'error'));
+      expect.stringContaining('Storage Service: Unauthorized'), 0, false, 'problem'));
   });
 
   it('reads the active config from memory when shared config is enabled', () => {

@@ -38,18 +38,18 @@ export class ToastService {
    * mute). Defaults true.
    * @param severity Severity styling for the snackbar. Defaults to 'message'
    * - 'message': no icon or title
-   * - 'info': blue info icon and Info title
-   * - 'warn': yellow warning icon and Warning title
-   * - 'error': red error icon and Error title
-   * - 'success': green check icon and Completed title
+   * - 'feedback': blue feedback icon and Feedback title
+   * - 'issue': yellow issue icon and Issue title
+   * - 'problem': red problem icon and Failed title
+   * - 'confirmation': green check list icon and Confirmation title
    * @param action Optional label for the snackbar action button. When omitted, no action button is displayed.
    * @returns MatSnackBarRef you can use to dismiss, subscribe to `onAction()` and handle lifecycle events.
    *
    * @example
-   * this.toastService.show('Configuration saved', 1000, true, 'success');
+   * this.toastService.show('Configuration saved', 1000, true, 'confirmation');
    *
    * @example
-   * this.toastService.show('Plugin disabled', 0, true, 'warn', 'Enable Plugin');
+   * this.toastService.show('Plugin disabled', 0, true, 'issue', 'Enable Plugin');
    */
   public show(message: string, duration = 1500, silent = true, severity: ToastSeverity = 'message', action?: string): MatSnackBarRef<ToastSnackbarComponent> {
     const snack: SnackItem = { message, duration, silent, action, severity };
@@ -69,7 +69,7 @@ export class ToastService {
    * @param severity Severity styling, as for `show()`.
    *
    * @example
-   * this.toastService.pin('Touch the screen to turn on sounds.', 'warn');
+   * this.toastService.pin('Touch the screen to turn on sounds.', 'issue');
    */
   public pin(message: string, severity: ToastSeverity = 'message'): void {
     if (this.pinnedRef && this.pinned?.message === message && this.pinned.severity === severity) return;

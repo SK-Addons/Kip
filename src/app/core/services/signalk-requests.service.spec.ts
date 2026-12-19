@@ -60,7 +60,7 @@ describe('SignalkRequestsService', () => {
       answer(send(), statusCode, message);
 
       expect(shown()).toEqual([expect.stringContaining(expected)]);
-      expect(show).toHaveBeenCalledWith(expect.any(String), 0, false, 'error');
+      expect(show).toHaveBeenCalledWith(expect.any(String), 0, false, 'problem');
       expect(answers).toHaveLength(1);
     });
 

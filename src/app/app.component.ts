@@ -125,7 +125,7 @@ export class AppComponent implements OnDestroy {
     // One message asks the user to touch the screen, for everything that waits for it.
     effect(() => {
       const message = this.activationPrompt();
-      untracked(() => message ? this.toast.pin(message, 'warn') : this.toast.unpin());
+      untracked(() => message ? this.toast.pin(message, 'issue') : this.toast.unpin());
     });
 
     effect(() => {
@@ -224,7 +224,7 @@ export class AppComponent implements OnDestroy {
         message,
         0,
         true,
-        'warn',
+        'issue',
         actionLabel
       );
 
@@ -251,17 +251,17 @@ export class AppComponent implements OnDestroy {
       case 2:
         break;
       case 3:
-        this.toast.show(message, 3000, silentDuringBootstrap, 'warn');
+        this.toast.show(message, 3000, silentDuringBootstrap, 'issue');
         break;
       case 4:
-        this.toast.show(message, 3000, true, 'info');
+        this.toast.show(message, 3000, true, 'feedback');
         break;
       case 5:
         this.toast.show(message, 0, silentDuringBootstrap);
         break;
       default:
         console.error('[AppComponent] Unknown operation code:', connectionStatus.operation);
-        this.toast.show(`Unknown connection status: ${connectionStatus.state}`, 0, silentDuringBootstrap, 'error');
+        this.toast.show(`Unknown connection status: ${connectionStatus.state}`, 0, silentDuringBootstrap, 'problem');
     }
   }
 

@@ -138,9 +138,9 @@ export class DataInspectorComponent implements AfterViewInit, OnDestroy {
 
     const ok = this.clipboard.copy(path);
     if (ok) {
-      this.toast.show('Path copied to clipboard', 100, true, 'success');
+      this.toast.show('Path copied to clipboard', 100, true, 'confirmation');
     } else {
-      this.toast.show('Copy to clipboard failed', 1500, false, 'error');
+      this.toast.show('Copy to clipboard failed', 1500, false, 'problem');
     }
   }
 

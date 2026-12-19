@@ -150,7 +150,7 @@ export class SettingsDisplayComponent implements OnInit {
     const ok = await this.saveHistoryProviderIfChanged();
     this.displayForm()?.form.markAsPristine();
     if (!ok) {
-      this.toast.show('Settings saved, but the history provider could not be saved on the server. Sign in with an administrator account to change it.', 0, false, 'error');
+      this.toast.show('Settings saved, but the history provider could not be saved on the server. Sign in with an administrator account to change it.', 0, false, 'problem');
       return;
     }
     this.toast.show("Configuration saved", 1000, true, 'message');
@@ -175,7 +175,7 @@ export class SettingsDisplayComponent implements OnInit {
         `Failed to load KIP plugin configuration: ${(result as IPluginApiFailure).error.message}`,
         0,
         false,
-        'error'
+        'problem'
       );
       return;
     }
@@ -225,7 +225,7 @@ export class SettingsDisplayComponent implements OnInit {
           'Automatic Night Mode requires the Signal K Derived Data plugin. This requirement is missing and must be installed manually by the user.',
           0,
           false,
-          'error'
+          'problem'
         );
         return false;
       }
@@ -234,7 +234,7 @@ export class SettingsDisplayComponent implements OnInit {
         `Failed to validate Automatic Night Mode requirements: ${pluginFailure.error.message}`,
         0,
         false,
-        'error'
+        'problem'
       );
       return false;
     }
@@ -261,7 +261,7 @@ export class SettingsDisplayComponent implements OnInit {
     }
 
     return new Promise<boolean>((resolve) => {
-      const promptRef = this.toast.show(message, 0, false, 'warn', 'Ok');
+      const promptRef = this.toast.show(message, 0, false, 'issue', 'Ok');
 
       promptRef.onAction().subscribe(() => {
         void this.enableAndConfigureAutoNight(plugin, sunFlagPath, seq, resolve);
@@ -295,13 +295,13 @@ export class SettingsDisplayComponent implements OnInit {
         `Failed to enable and configure Derived Data plugin: ${saveFailure.error.message}`,
         0,
         false,
-        'error'
+        'problem'
       );
       resolve(false);
       return;
     }
 
-    this.toast.show('Automatic Night Mode dependency enabled and configured.', 3000, true, 'success');
+    this.toast.show('Automatic Night Mode dependency enabled and configured.', 3000, true, 'confirmation');
     resolve(true);
   }
 
