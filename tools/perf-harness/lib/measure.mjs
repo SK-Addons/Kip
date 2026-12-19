@@ -77,27 +77,38 @@ function cpuDelta(before, after, type) {
   return matched ? total : null;
 }
 
-/** Sum of resident memory (KB) of the given pids, or null when ps cannot read them. */
+/** Resident memory (KB) of the largest of the given renderer pids, or null when ps cannot read them. */
 async function rssKB(pids) {
   if (!pids.length) return null;
   try {
     const { stdout } = await run('ps', ['-o', 'rss=', '-p', pids.join(',')]);
-    const total = stdout.split('\n').map((l) => Number(l.trim())).filter((n) => n > 0).reduce((a, b) => a + b, 0);
-    return total || null;
+    // The page's renderer is the largest: Chromium also keeps spare and blank-page renderers.
+    const largest = Math.max(0, ...stdout.split('\n').map((l) => Number(l.trim())).filter((n) => n > 0));
+    return largest || null;
   } catch {
     return null;
   }
 }
 
-function startRssSampler(pids) {
+/**
+ * Sample the renderer's resident memory over the measured window: once at the start, every
+ * `intervalMs`, and once at the end. `reader` returns KB for pids (local `ps`, or the remote
+ * machine's reader for a browser there).
+ */
+function startRssSampler(pids, reader = rssKB, intervalMs = 1000) {
   const samples = [];
-  const timer = setInterval(async () => {
-    const kb = await rssKB(pids);
-    if (kb != null) samples.push(kb);
-  }, 1000);
+  const pending = new Set();
+  const sample = () => {
+    const p = reader(pids).then((kb) => { if (kb != null) samples.push(kb); }).finally(() => pending.delete(p));
+    pending.add(p);
+  };
+  sample();
+  const timer = setInterval(sample, intervalMs);
   return {
-    stop() {
+    async stop() {
       clearInterval(timer);
+      sample();
+      await Promise.all([...pending]);
       if (!samples.length) return { rssMeanMB: null, rssPeakMB: null };
       const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
       return { rssMeanMB: Math.round(mean / 102.4) / 10, rssPeakMB: Math.round(Math.max(...samples) / 102.4) / 10 };
@@ -135,9 +146,11 @@ async function waitForAppReady(page, expectedWidgets) {
  * @param {boolean} [o.cpuProfile] record a V8 CPU profile of the measured window into `snap.cpuProfile`
  * @param {'run'|'load'} [o.profileWindow='run'] what trace and cpuProfile cover: the measured
  *   window, or the cold load (navigation to dashboard painted; adds `snap.resources`)
+ * @param {object|null} [o.remote] the remote browser (lib/remote.mjs) when the browser runs on another
+ *   machine: its renderer memory is read there, every 10 s
  * @returns {Promise<object>} the probe snapshot plus load, cpu, memory and context fields
  */
-export async function measureRep({ browser, server, scenario: s, probeJs, throttle, configVersion, trace = false, cpuProfile = false, profileWindow = 'run' }) {
+export async function measureRep({ browser, server, scenario: s, probeJs, throttle, configVersion, trace = false, cpuProfile = false, profileWindow = 'run', remote = null }) {
   const ctx = await browser.newContext();
   try {
     const dashboards = s.dashboards();
@@ -184,7 +197,7 @@ export async function measureRep({ browser, server, scenario: s, probeJs, thrott
     const gcStart = await heapAfterGc(cdp);
     const procStart = await rendererProcesses(browserCdp);
     const rendererPids = (procStart ?? []).filter((p) => p.type.toLowerCase() === 'renderer').map((p) => p.id);
-    const rss = startRssSampler(rendererPids);
+    const rss = remote ? startRssSampler(rendererPids, remote.rssKB, 10000) : startRssSampler(rendererPids);
     if (!onLoad && trace) await startTrace(cdp);
     if (!onLoad && cpuProfile) await startCpuProfile(cdp);
     await page.evaluate(() => window.__perf.reset());
@@ -201,7 +214,7 @@ export async function measureRep({ browser, server, scenario: s, probeJs, thrott
     const profile = onLoad ? loadProfile : cpuProfile ? await stopCpuProfile(cdp) : null;
     const traceEvents = onLoad ? loadTrace : trace ? await stopTrace(cdp) : null;
     const procEnd = await rendererProcesses(browserCdp);
-    const memory = rss.stop();
+    const memory = await rss.stop();
     const gcEnd = await heapAfterGc(cdp);
 
     const perSec = (k) => (m1[k] != null && m0[k] != null ? ((m1[k] - m0[k]) * 1000) / wallSec : null);

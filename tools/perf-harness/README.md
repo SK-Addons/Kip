@@ -10,7 +10,7 @@ The same probe (`probe.js`) is injected into every build under test via Playwrig
 |---|---|---|
 | Load | First contentful paint (KIP's splash text counts), largest contentful paint, first widget in the DOM, all widgets in the DOM, dashboard painted, DOMContentLoaded, load event, downloaded and JavaScript size, requests | Navigation and paint timing, a `MutationObserver` on `widget-host2`, resource timing |
 | CPU | Main thread busy (%), script / layout / style recalculation time per second, renderer and GPU process CPU (% of a core) | CDP `Performance.getMetrics`, CDP `SystemInfo.getProcessInfo` |
-| Memory | JS heap mean, peak and trend (least-squares slope), heap kept after GC end − start, DOM nodes and event listeners after GC end − start, renderer resident memory (RSS) mean and peak | Probe heap samples every 500 ms, CDP `HeapProfiler.collectGarbage` + `Runtime.getHeapUsage`, `ps` once a second |
+| Memory | JS heap mean, peak and trend (least-squares slope), heap kept after GC end − start, DOM nodes and event listeners after GC end − start, resident memory (RSS) of the page's renderer, mean and peak | Probe heap samples every 500 ms, CDP `HeapProfiler.collectGarbage` + `Runtime.getHeapUsage`, `ps` once a second |
 | Freezes | Longest task, total blocking time (Σ max(0, dur−50)), handler wait max and p95 (a 16 ms self-rescheduling timer's lateness: how long a queued handler, such as the exit-fullscreen keydown, waits), dropped frames (rAF gaps > 50 ms) | Probe: `longtask` observer, timer canary, rAF |
 
 CPU is throttled (10× by default) to stand in for low-power marine hardware, so times and CPU shares are those of a device about that many times slower than the test machine.
@@ -81,6 +81,23 @@ node compare.mjs --a master --b modern-ui --no-rebuild
 node compare.mjs --a-public worktrees/master/public --a-label master --b-public ../../public --b-label dev --scenarios cold-load --repeats 5
 ```
 
+### Measure on a Raspberry Pi (`--remote`)
+
+`compare.mjs` and `run.mjs` can run the browser on another machine, through an ssh Docker context, so the numbers are those of the hardware KIP runs on. The builds, the mock Signal K server and the reports stay on this machine.
+
+```bash
+node compare.mjs --a master --b modern-ui --remote pi                  # the Pi itself
+node compare.mjs --a master --b modern-ui --remote pi --throttle 2.5   # about a Pi 4, on a Pi 5
+node compare.mjs --remote pi --remote-cleanup                          # remove the image from the Pi
+```
+
+- The first run builds a small Debian image with Chromium on the remote machine (`perf-harness-chromium`, about 1 GB). A container from it runs headless for the run and is removed at the end, also after an error or Ctrl-C. `--remote-cleanup` removes the image.
+- The browser's DevTools port listens on the remote localhost only and is reached through an ssh tunnel: it is never open on the network.
+- The browser loads KIP and the mock server from this machine's address on the remote machine's network (`--app-host` sets it). Allow incoming connections to `node` if the firewall asks. Load times include that network.
+- No CPU throttling by default (`--throttle` slows the device further, e.g. a Pi 5 standing in for a slower Pi). Process CPU is reported, since it is not distorted by throttling.
+- The browser is headless, without the GPU: painting is done in software, as on a Pi whose Chromium runs without GPU acceleration.
+- Renderer memory is read on the remote machine every 10 s.
+
 ### Measure one build (`run.mjs`)
 
 ```bash
@@ -150,6 +167,9 @@ Writes `results/shots/before.png`.
 | `--port <n>` | `4399` | Port of build A; build B uses the next one. |
 | `--no-rebuild` | off | Reuse existing worktree builds. |
 | `--headed` | off | Run Chromium headed. |
+| `--remote <docker context>` | off | Run the browser on that machine (ssh:// Docker context, e.g. `pi`); throttle defaults to 1. |
+| `--app-host <ip>` | detected | This machine's address as the remote browser reaches it. |
+| `--remote-cleanup` | off | Remove the remote Chromium image after the run, or alone to only remove it. |
 
 #### `run.mjs`
 
@@ -166,6 +186,9 @@ Writes `results/shots/before.png`.
 | `--port <n>` | `4399` | Port of the app and mock server. |
 | `--no-rebuild` | off | Reuse an existing worktree build. |
 | `--headed` | off | Run Chromium headed. |
+| `--remote <docker context>` | off | Run the browser on that machine (ssh:// Docker context, e.g. `pi`); throttle defaults to 1. |
+| `--app-host <ip>` | detected | This machine's address as the remote browser reaches it. |
+| `--remote-cleanup` | off | Remove the remote Chromium image after the run, or alone to only remove it. |
 | `--shots` | off | Post-run screenshots for scenarios with `generateScreenshot: true`. |
 
 #### `report.mjs`

@@ -6,6 +6,7 @@
  *                    [--a-public <dir>] [--b-public <dir>]
  *                    [--a-label <name>] [--b-label <name>]
  *                    [--a-config-version 12] [--b-config-version 13]
+ *                    [--remote <docker context> [--app-host <ip>] [--remote-cleanup]]
  *
  * Builds both refs (or takes already built public/ folders), serves each with
  * its own mock Signal K server (ports P and P+1), then runs every repetition of
@@ -20,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { buildBranch, WORKTREES } from './lib/build-serve.mjs';
 import { startServer } from './lib/server.mjs';
 import { launchBrowser } from './lib/browser.mjs';
+import { startRemoteChromium, removeRemoteImage } from './lib/remote.mjs';
 import { measureRep, formatRep, resolveConfigVersion } from './lib/measure.mjs';
 import { aggregate } from './lib/metrics.mjs';
 import { renderReport } from './lib/report-md.mjs';
@@ -34,7 +36,9 @@ const exists = async (p) => { try { await access(p); return true; } catch { retu
 const safeLabel = (v) => v.replace(/[^\w.-]/g, '_');
 
 const REPEATS = arg('repeats', '') ? Number(arg('repeats')) : null;
-const THROTTLE = Number(arg('throttle', '10'));
+const REMOTE = arg('remote', '');
+// On a remote machine the hardware is the point: no throttling unless asked.
+const THROTTLE = Number(arg('throttle', REMOTE ? '1' : '10'));
 const PORT = Number(arg('port', '4399'));
 const list = (name) => (arg(name, '') || '').split(',').filter(Boolean);
 const scenarios = selectScenarios({ labels: list('scenarios'), categories: list('category') });
@@ -65,18 +69,19 @@ async function main() {
   const targets = [targetSpec('a'), targetSpec('b')];
   if (targets[0].label === targets[1].label) throw new Error('both sides have the same label; set --a-label / --b-label');
 
+  if (REMOTE) remote = await startRemoteChromium({ context: REMOTE, appHost: arg('app-host', '') });
   for (const [i, t] of targets.entries()) {
     t.publicDir = await prepare(t);
     t.configVersion = await resolveConfigVersion(t.publicDir, t.configVersion);
-    t.server = await startServer({ publicDir: t.publicDir, base: BASE, port: PORT + i });
+    t.server = await startServer({ publicDir: t.publicDir, base: BASE, port: PORT + i, host: remote?.appHost });
     console.log(`[serve] ${t.label}: ${t.server.appUrl} (configVersion ${t.configVersion})`);
   }
 
-  const browser = await launchBrowser({ headed: flag('headed') });
+  const browser = await launchBrowser({ headed: flag('headed'), remote });
   const chrome = await browser.version();
   const results = targets.map((t) => ({
     label: t.label, branch: t.ref || null, publicDir: t.publicDir, throttle: THROTTLE,
-    configVersion: t.configVersion, interleaved: true, chrome, startedAt: new Date().toISOString(), scenarios: {},
+    configVersion: t.configVersion, interleaved: true, chrome, device: remote?.label ?? 'local', startedAt: new Date().toISOString(), scenarios: {},
   }));
 
   for (const s of scenarios) {
@@ -87,7 +92,7 @@ async function main() {
       const order = r % 2 === 0 ? [0, 1] : [1, 0];
       for (const i of order) {
         const t = targets[i];
-        const snap = await measureRep({ browser, server: t.server, scenario: s, probeJs, throttle: THROTTLE, configVersion: t.configVersion });
+        const snap = await measureRep({ browser, server: t.server, scenario: s, probeJs, throttle: THROTTLE, configVersion: t.configVersion, remote });
         reps[i].push(snap);
         console.log(`  ${formatRep(`${t.label} ${r + 1}/${repeats}`, snap)}`);
       }
@@ -115,4 +120,11 @@ async function save(results) {
   return reportPath;
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+let remote = null;
+const cleanupOnly = flag('remote-cleanup') && !arg('a', '') && !arg('a-public', '') && !arg('branch', '') && !arg('public', '');
+(cleanupOnly ? removeRemoteImage(REMOTE || 'pi') : main())
+  .catch((e) => { console.error(e); process.exitCode = 1; })
+  .finally(async () => {
+    await remote?.stop();
+    if (!cleanupOnly && REMOTE && flag('remote-cleanup')) await removeRemoteImage(REMOTE);
+  });

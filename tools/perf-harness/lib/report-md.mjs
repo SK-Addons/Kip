@@ -103,7 +103,9 @@ export function renderReport(a, b) {
     `# KIP performance: ${A} → ${B}`,
     '',
     `- Builds: ${A} (${a.branch ?? a.publicDir ?? '?'}, configVersion ${a.configVersion ?? '?'}) and ${B} (${b.branch ?? b.publicDir ?? '?'}, configVersion ${b.configVersion ?? '?'}), production bundles.`,
-    `- Browser: Chrome ${a.chrome}${a.chrome !== b.chrome ? ` / ${b.chrome}` : ''}, CPU throttled ${a.throttle}× to stand in for low-power marine hardware. Times and CPU shares are therefore those of a device about ${a.throttle} times slower than the test machine.${throttled ? ' Process CPU is left out: the throttling itself keeps the renderer process busy.' : ''}`,
+    a.device && a.device !== 'local'
+      ? `- Browser: ${a.chrome} on ${a.device}, headless, CPU throttled ${a.throttle}×${a.throttle > 1 ? ` (a device about ${a.throttle} times slower than it)` : ' (the device itself)'}. The builds and the mock Signal K server are served to it over the network.${throttled ? ' Process CPU is left out: the throttling itself keeps the renderer process busy.' : ''}`
+      : `- Browser: Chrome ${a.chrome}${a.chrome !== b.chrome ? ` / ${b.chrome}` : ''}, CPU throttled ${a.throttle}× to stand in for low-power marine hardware. Times and CPU shares are therefore those of a device about ${a.throttle} times slower than the test machine.${throttled ? ' Process CPU is left out: the throttling itself keeps the renderer process busy.' : ''}`,
     `- Order: ${a.interleaved && b.interleaved ? 'repetitions interleaved (A B, B A, …), so machine drift weighs on both sides alike' : 'each build measured in its own run, one after the other: machine drift can bias the difference'}.`,
     '',
     '**How to read the tables.** Each cell is the median of the repetitions, with the interquartile range [p25–p75] beneath it: a wide range means a noisy metric. "p" is a two-sided Mann-Whitney test by permutation; below 0.05 the difference is unlikely to be noise and the last column says which way it goes. "≈" means no difference the repetitions can show — not proof of equality. A lower value is better for every metric except the heap trend.',

@@ -86,11 +86,12 @@ function historyResponse(paths, rows, stepSec) {
 }
 
 /**
- * @param {object} o { publicDir, base, port }
+ * @param {object} o { publicDir, base, port, host }: `host` is the address the browser reaches this
+ *   machine at (another machine's browser, see lib/remote.mjs); the server listens on all interfaces.
  * Returns { origin, appUrl, setControl(c), blast(n), streamCount(), stop() }.
  * control: { streaming:bool, rateHz, selfPaths:[], ais:{count, churnPerSec} }
  */
-export async function startServer({ publicDir, base, port }) {
+export async function startServer({ publicDir, base, port, host = 'localhost' }) {
   const control = { streaming: false, rateHz: 10, selfPaths: ['navigation.speedOverGround'], ais: { count: 0, churnPerSec: 0 } };
   let history = { rows: 0, stepSec: 1, paths: ['navigation.speedOverGround'] };
   let sent = 0;
@@ -103,7 +104,8 @@ export async function startServer({ publicDir, base, port }) {
     if (p === '/signalk' || p === '/signalk/') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
       return res.end(JSON.stringify({
-        endpoints: { v1: { version: '2.3.0', 'signalk-http': `http://localhost:${port}/signalk/v1/api/`, 'signalk-ws': `ws://localhost:${port}/signalk/v1/stream` } },
+        // The address the browser used, so a browser on another machine is sent back here.
+        endpoints: { v1: { version: '2.3.0', 'signalk-http': `http://${req.headers.host}/signalk/v1/api/`, 'signalk-ws': `ws://${req.headers.host}/signalk/v1/stream` } },
         server: { id: 'kip-mock', version: '2.3.0' },
       }));
     }
@@ -175,7 +177,7 @@ export async function startServer({ publicDir, base, port }) {
   });
 
   await new Promise((r) => server.listen(port, r));
-  const origin = `http://localhost:${port}`;
+  const origin = `http://${host}:${port}`;
   return {
     origin, appUrl: `${origin}${base}`,
     setControl(c) { Object.assign(control, c); if (c.history) history = { ...history, ...c.history }; },

@@ -4,7 +4,8 @@
  * Default: Playwright's own Chromium (Chrome for Testing), installed once with
  * `npx playwright-core install chromium`. It has no auto-updater: an installed
  * Google Chrome with a pending update can quit in the middle of a run.
- * CHROME_BIN points the harness at another Chrome or Chromium binary.
+ * CHROME_BIN points the harness at another Chrome or Chromium binary; --remote runs the
+ * browser on another machine (lib/remote.mjs).
  */
 import { chromium } from 'playwright-core';
 import { access } from 'node:fs/promises';
@@ -13,10 +14,12 @@ async function exists(p) { try { await access(p); return true; } catch { return 
 
 /**
  * Launch the browser used for measurement.
- * @param {{ headed?: boolean }} [options]
+ * @param {{ headed?: boolean, remote?: { cdpUrl: string } | null }} [options] `remote`: a browser
+ *   started on another machine by lib/remote.mjs, connected to over its DevTools port
  * @returns {Promise<import('playwright-core').Browser>}
  */
-export async function launchBrowser({ headed = false } = {}) {
+export async function launchBrowser({ headed = false, remote = null } = {}) {
+  if (remote) return chromium.connectOverCDP(remote.cdpUrl);
   const args = ['--enable-precise-memory-info', '--js-flags=--expose-gc'];
   const custom = process.env.CHROME_BIN;
   if (custom) return chromium.launch({ executablePath: custom, headless: !headed, args });
