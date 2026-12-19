@@ -109,6 +109,8 @@ const start = (server: ServerAPI): Plugin => {
   const MIN_NODE_SQLITE_VERSION = '22.5.0';
   let streamUnsubscribes: (() => void)[] = [];
   const aisStatus = new AisStatusService(server, 'kip');
+  /** Display paths already declared event-driven this session (see declareDisplayPathEventDriven). */
+  const declaredEventPaths = new Set<string>();
   let historyApiProviderRegistered = false;
   let runtimeSqliteUnavailableMessage: string | null = null;
 
@@ -556,9 +558,34 @@ const start = (server: ServerAPI): Plugin => {
     return typeof displayId === 'string' && /^[A-Za-z0-9-]+$/.test(displayId);
   }
 
+  /**
+   * Declares a display path event-driven (`updateContract: 'event'`) so Signal K's
+   * Stale Data Detection never times it out: a display and its screen are written
+   * once and stand until the next write. Only path metadata the server saved
+   * (setDefaultMetadata) is read by its detector; meta carried in a delta is not.
+   * Called once per path per plugin session; the server call is idempotent and
+   * persisted, so later sessions cost no disk write. Servers without
+   * setDefaultMetadata have no stale data detection either, so they are skipped.
+   *
+   * @param path Signal K path under vessels.self, e.g. `displays.<id>.screenIndex`.
+   */
+  function declareDisplayPathEventDriven(path: string): void {
+    if (declaredEventPaths.has(path) || typeof server.setDefaultMetadata !== 'function') {
+      return;
+    }
+    declaredEventPaths.add(path);
+    void server.setDefaultMetadata(path, { updateContract: 'event' })
+      .then((applied) => server.debug(`[KIP][META] ${path} updateContract=event ${applied ? 'declared' : 'already set'}`))
+      .catch((error: unknown) => {
+        declaredEventPaths.delete(path);
+        server.error(`[KIP][META] failed to declare ${path} event-driven: ${String((error as Error)?.message ?? error)}`);
+      });
+  }
+
   function applyDisplayWrite(displayId: string, suffix: 'screenIndex' | 'activeScreen' | null, value: string | number | boolean | object | null): ActionResult {
     const path = suffix ? `displays.${displayId}.${suffix}` : `displays.${displayId}`;
     server.debug(`[KIP][WRITE] applyDisplayWrite path=${path} value=${JSON.stringify(value)}`);
+    declareDisplayPathEventDriven(path);
     try {
       server.handleMessage(
         plugin.id,

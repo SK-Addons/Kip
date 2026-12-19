@@ -42,6 +42,10 @@ Base path for plugin routes: `/plugins/kip`
   - Sets: `self.displays.{displayId}.activeScreen`
   - Returns: `{ state: "SUCCESS", statusCode: 200 }` on success.
 
+## Display paths and stale data detection
+
+A display, its screen index and its requested screen are written once and stand until the next write. The first time the plugin writes each of `displays.{displayId}`, `displays.{displayId}.screenIndex` and `displays.{displayId}.activeScreen` in a session, it declares the path event-driven with `setDefaultMetadata(path, { updateContract: 'event' })`. Signal K's Stale Data Detection (server 2.31+, off by default) then never times these paths out. The server stores the declaration, so it holds across restarts; a value the user sets in the path's metadata still wins.
+
 ## Examples
 
 - List displays
