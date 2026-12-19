@@ -457,6 +457,56 @@ test('requestActiveScreen command writes to displays.<id>.activeScreen', async (
   assert.equal(server.messages[0].delta.updates[0].values[0].path, 'displays.abc-123.activeScreen');
 });
 
+test('display writes declare each display path event-driven once per session', async () => {
+  const server = createServerMock();
+  const metadataCalls = [];
+  server.setDefaultMetadata = async (path, value) => {
+    metadataCalls.push({ path, value });
+    return true;
+  };
+  const start = require('../../plugin/index.js');
+  const plugin = registerPluginForCleanup(start(server));
+
+  await startPlugin(plugin, {});
+
+  const setDisplayHandler = server.putHandlers.find((h) => h.path === 'kip.remote.setDisplay').handler;
+  const setScreenHandler = server.putHandlers.find((h) => h.path === 'kip.remote.setScreenIndex').handler;
+  setDisplayHandler('vessels.self', 'kip.remote.setDisplay', { displayId: 'abc-123', display: { displayName: 'Mast', screens: [] } });
+  setDisplayHandler('vessels.self', 'kip.remote.setDisplay', { displayId: 'abc-123', display: { displayName: 'Helm', screens: [] } });
+  setScreenHandler('vessels.self', 'kip.remote.setScreenIndex', { displayId: 'abc-123', screenIdx: 1 });
+  setScreenHandler('vessels.self', 'kip.remote.setScreenIndex', { displayId: 'abc-123', screenIdx: 2 });
+
+  assert.deepEqual(metadataCalls, [
+    { path: 'displays.abc-123', value: { updateContract: 'event' } },
+    { path: 'displays.abc-123.screenIndex', value: { updateContract: 'event' } }
+  ]);
+  assert.equal(server.messages.length, 4);
+});
+
+test('a failed event-driven declaration is retried on the next display write', async () => {
+  const server = createServerMock();
+  let attempts = 0;
+  server.setDefaultMetadata = async () => {
+    attempts++;
+    if (attempts === 1) {
+      throw new Error('disk full');
+    }
+    return true;
+  };
+  const start = require('../../plugin/index.js');
+  const plugin = registerPluginForCleanup(start(server));
+
+  await startPlugin(plugin, {});
+
+  const activeScreenHandler = server.putHandlers.find((h) => h.path === 'kip.remote.requestActiveScreen').handler;
+  activeScreenHandler('vessels.self', 'kip.remote.requestActiveScreen', { displayId: 'abc-123', screenIdx: 1 });
+  await new Promise((resolve) => setImmediate(resolve));
+  activeScreenHandler('vessels.self', 'kip.remote.requestActiveScreen', { displayId: 'abc-123', screenIdx: 2 });
+
+  assert.equal(attempts, 2);
+  assert.equal(server.messages.length, 2);
+});
+
 testRequiresNodeSqlite('REST PUT /screenIndex uses shared handler and writes screenIndex path', async () => {
   const server = createServerMock();
   const start = require('../../plugin/index.js');
