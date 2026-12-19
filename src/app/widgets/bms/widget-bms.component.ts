@@ -12,7 +12,7 @@ import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electr
 import type { BmsBankSummary, BmsBatterySnapshot, BmsReadingStates } from './widget.bms.types';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { ITheme } from '../../core/services/app-service';
 
 @Component({
@@ -24,6 +24,14 @@ import type { ITheme } from '../../core/services/app-service';
 export class WidgetBmsComponent {
   private static readonly BMS_DESCRIPTOR = getElectricalWidgetFamilyDescriptor('widget-bms');
   private static readonly ROOT_PATTERN = `${WidgetBmsComponent.BMS_DESCRIPTOR?.selfRootPath ?? 'self.electrical.batteries'}.*`;
+  /** Live battery readings applyBatteryValue reads: their staleness counts for the widget. */
+  private static readonly READING_KEYS: ReadonlySet<string> = new Set([
+    'voltage', 'current', 'temperature', 'capacity.remaining', 'capacity.stateOfCharge', 'capacity.timeRemaining'
+  ]);
+  /** Descriptive battery values applyBatteryValue reads, often sent once: applied, but their staleness does not count. */
+  private static readonly DESCRIPTIVE_KEYS: ReadonlySet<string> = new Set([
+    'name', 'location', 'associatedBus', 'chemistry', 'capacity.nominal', 'capacity.actual'
+  ]);
 
   public id = input.required<string>();
   public type = input.required<string>();
@@ -264,14 +272,19 @@ export class WidgetBmsComponent {
     this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
   }
 
-  /** One battery path update: discovers the battery and applies the value. */
-  private onPathUpdate(path: string, update: IPathUpdate): void {
-    if (!path) return;
+  /**
+   * One battery path update: discovers the battery and applies the value. Returns whether the widget
+   * uses the path: a reading, of a battery it shows.
+   */
+  private onPathUpdate(path: string, update: IPathUpdate): boolean {
+    if (!path) return false;
     const match = this.parseBatteryPath(path);
-    if (!match) return;
+    if (!match) return false;
 
     const { id, key } = match;
     this.trackDiscoveredBattery(id);
+    const reading = WidgetBmsComponent.READING_KEYS.has(key);
+    if (!reading && !WidgetBmsComponent.DESCRIPTIVE_KEYS.has(key)) return false;
 
     this.batteries.update(current => {
       const next = { ...(current[id] ?? { id }) } as BmsBatterySnapshot;
@@ -291,6 +304,12 @@ export class WidgetBmsComponent {
       if (!valueChanged && !powerChanged) return current;
       return { ...current, [id]: next };
     });
+    return reading && this.isBatteryShown(id);
+  }
+
+  /** A battery shows when the selection is empty (all batteries), names it, or a bank holds it. */
+  private isBatteryShown(id: string): boolean {
+    return isDeviceShown(this.trackedBatteryDeviceIds(), id) || this.banks().some(bank => bank.batteryIds.includes(id));
   }
 
   private parseBatteryPath(path: string): { id: string; key: string } | null {

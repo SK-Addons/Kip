@@ -23,6 +23,8 @@ export interface IFakeStreamSource {
 export class FakeWidgetStreams {
   /** Path keys passed to observe(), in call order. */
   public readonly observed: string[] = [];
+  /** Per path, whether the widget's callback last said it uses it (anything but `false`). */
+  public readonly used = new Map<string, boolean>();
   private readonly callbacks = new Map<string, PathUpdateCallback>();
   private readonly subscriptions = new Map<string, Subscription>();
   private readonly last = new Map<string, { key: string; update: IPathUpdate }>();
@@ -66,6 +68,7 @@ export class FakeWidgetStreams {
       : this.metaByPath.get(path) ?? update.meta;
     const withMeta = { ...update, meta };
     this.last.set(path, { key, update: withMeta });
-    this.callbacks.get(key)?.(withMeta, path);
+    const callback = this.callbacks.get(key);
+    if (callback) this.used.set(path, callback(withMeta, path) !== false);
   }
 }

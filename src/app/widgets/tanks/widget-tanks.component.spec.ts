@@ -135,6 +135,26 @@ describe('WidgetTanksComponent', () => {
     expect(views().map(t => t.id)).toEqual(['freshWater.0']);
   });
 
+  it('reports a path unused when its tank is outside the selection or its key is not read', async () => {
+    options.tank.trackedDevices = [{ id: 'freshWater.0', source: 'default', key: 'freshWater.0||default' }];
+    await create([...boat, update('self.tanks.freshWater.0.temperature', 290)]);
+    expect(streams.used.get('self.tanks.freshWater.0.currentLevel')).toBe(true);
+    expect(streams.used.get('self.tanks.fuel.0.currentLevel')).toBe(false);
+    expect(streams.used.get('self.tanks.freshWater.0.temperature')).toBe(false);
+  });
+
+  it('reports every tank path it reads as used when no tank is selected', async () => {
+    await create(boat);
+    expect(streams.used.get('self.tanks.fuel.0.currentLevel')).toBe(true);
+    expect(streams.used.get('self.tanks.blackWater.0.currentLevel')).toBe(true);
+  });
+
+  it('applies the capacity but reports it unused: a rating, its staleness does not count', async () => {
+    await create(boat);
+    expect(views().find(t => t.id === 'fuel.0')!.volumeText).not.toBe('');
+    expect(streams.used.get('self.tanks.fuel.0.capacity')).toBe(false);
+  });
+
   it('shows a tank with volume and capacity but no level, at volume / capacity', async () => {
     await create([update('self.tanks.fuel.0.currentVolume', 0.1), update('self.tanks.fuel.0.capacity', 0.4)]);
     const [fuel] = views();

@@ -16,6 +16,7 @@
     "file": "chartplotter.md"
   },
   { "title": "Zones, Notifications and Highlights", "file": "zones.md" },
+  { "title": "Stale Data", "file": "stale-data.md" },
   { "title": "Digital Switching and PUT", "file": "putcontrols.md" },
   { "title": "Historical Widget Data", "file": "time-series.md" },
   {

@@ -20,7 +20,7 @@ import {
 } from './electrical-card-layout.constants';
 import type { AlternatorDisplayModel, AlternatorSnapshot, AlternatorWidgetConfig, ElectricalCardModeConfig } from './widget-alternator.types';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -47,6 +47,18 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   })();
   private static readonly ROOT_PATTERN = `${WidgetAlternatorComponent.SELF_ROOT_PATH}.*`;
   private static readonly PATH_REGEX = new RegExp(`^${escapeRegex(WidgetAlternatorComponent.SELF_ROOT_PATH)}\\.([^.]+)\\.(.+)$`);
+  /** Live readings applyValue reads: their staleness counts for the widget. */
+  private static readonly READING_KEYS: ReadonlySet<string> = new Set([
+    'chargingMode', 'voltage', 'current', 'power', 'realPower', 'temperature', 'revolutions', 'fieldDrive',
+    'regulatorTemperature'
+  ]);
+  /**
+   * Descriptive values and settings applyValue reads, often sent once or rarely: applied, but their
+   * staleness does not count.
+   */
+  private static readonly DESCRIPTIVE_KEYS: ReadonlySet<string> = new Set([
+    'name', 'location', 'associatedBus', 'setpointVoltage', 'setpointCurrent'
+  ]);
   private static readonly VIEWBOX_WIDTH = ELECTRICAL_DIRECT_CARD_VIEWBOX_WIDTH;
   private static readonly CARD_HEIGHT = ELECTRICAL_DIRECT_CARD_HEIGHT;
   private static readonly COMPACT_CARD_HEIGHT = ELECTRICAL_DIRECT_COMPACT_CARD_HEIGHT;
@@ -407,17 +419,24 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
     return { id: match[1], key: match[2] };
   }
 
-  /** One alternator path update, applied to the snapshot of each device key it belongs to. */
-  private onPathUpdate(path: string, update: IPathUpdate): void {
+  /**
+   * One alternator path update, applied to the snapshot of each device key it belongs to. Returns
+   * whether the widget uses the path: a reading, of an alternator it shows.
+   */
+  private onPathUpdate(path: string, update: IPathUpdate): boolean {
     const parsed = this.parsePath(path);
     if (!parsed) {
-      return;
+      return false;
     }
 
     const { id, key: metric } = parsed;
     const value = update.data?.value ?? null;
     const state = update.state ?? null;
     this.trackDiscoveredAlternator(id);
+    const reading = WidgetAlternatorComponent.READING_KEYS.has(metric);
+    if (!reading && !WidgetAlternatorComponent.DESCRIPTIVE_KEYS.has(metric)) {
+      return false;
+    }
 
     const keysForId = this.idToDeviceKeys().get(id);
     const isTracked = !!keysForId?.length;
@@ -457,6 +476,8 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
       }
       return nextState;
     });
+    // With a selection, an alternator it does not name is stored under its own id but not shown.
+    return reading && isDeviceShown(this.trackedDevices().map(device => device.id), id);
   }
 
   private trackDiscoveredAlternator(id: string): void {

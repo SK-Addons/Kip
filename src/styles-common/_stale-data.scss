@@ -1,0 +1,31 @@
+/* KIP's look of stale data. Colours on the body, where the themes set them.
+   - A widget whose data is all stale (Signal K Stale Data Detection): a soft red veil over the card
+     and a short message. Same recipe as the edit veil (_grid-edit.scss): a theme colour mixed into
+     the card background.
+   - A lost connection to Signal K: one pale grey veil over the whole dashboard; the connection
+     toast says what happens. */
+body {
+  --kip-connection-veil-color: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+
+  --kip-stale-hue: var(--mat-sys-error-container);
+  --kip-stale-tint: 30%;
+  --kip-stale-veil: 70%;
+  --kip-stale-veil-color: color-mix(in srgb,
+    color-mix(in srgb, var(--kip-stale-hue) var(--kip-stale-tint), var(--kip-widget-card-background-color)) var(--kip-stale-veil),
+    transparent);
+  --kip-stale-message-background: var(--mat-sys-surface-container-high);
+  --kip-stale-message-color: var(--mat-sys-on-surface);
+}
+
+/* The light theme's error container is pale: its error colour gives the same soft red. */
+body.light-theme {
+  --kip-stale-hue: var(--mat-sys-error);
+  --kip-stale-tint: 22%;
+}
+
+/* Dark red readings must stay visible under the veil. */
+body.night-theme {
+  --kip-stale-tint: 45%;
+  --kip-stale-veil: 55%;
+  --kip-connection-veil-color: color-mix(in srgb, var(--mat-sys-on-surface) 7%, transparent);
+}

@@ -181,6 +181,35 @@ describe('WidgetBmsComponent', () => {
         expect(items().map(i => [i.name, i.isBank])).toEqual([['House Bank', true], ['Battery bat2', false]]);
     });
 
+    it('reports a path used for a selected or banked battery, unused for another battery or an unread key', () => {
+        runtimeOptions.bms.trackedDevices = [{ id: 'bat2', source: 'default', key: 'bat2||default' }];
+        runtimeOptions.bms.banks = [{ id: 'bank-1', name: 'House Bank', batteryIds: ['bat1'], connectionMode: 'parallel' }];
+        createWith([
+            makeUpdate('self.electrical.batteries.bat1.voltage', 12.4),
+            makeUpdate('self.electrical.batteries.bat2.voltage', 12.6),
+            makeUpdate('self.electrical.batteries.bat3.voltage', 12.7),
+            makeUpdate('self.electrical.batteries.bat2.lifetimeDischarge', 1000)
+        ]);
+
+        expect(streams.used.get('self.electrical.batteries.bat1.voltage')).toBe(true);
+        expect(streams.used.get('self.electrical.batteries.bat2.voltage')).toBe(true);
+        expect(streams.used.get('self.electrical.batteries.bat3.voltage')).toBe(false);
+        expect(streams.used.get('self.electrical.batteries.bat2.lifetimeDischarge')).toBe(false);
+    });
+
+    it('applies descriptive paths but reports them unused: their staleness does not count', () => {
+        createWith([
+            makeUpdate('self.electrical.batteries.house.name', 'House'),
+            makeUpdate('self.electrical.batteries.house.capacity.nominal', 720000),
+            makeUpdate('self.electrical.batteries.house.capacity.stateOfCharge', 0.78)
+        ]);
+
+        expect(items().find(i => i.id === 'house')?.name).toBe('House');
+        expect(streams.used.get('self.electrical.batteries.house.name')).toBe(false);
+        expect(streams.used.get('self.electrical.batteries.house.capacity.nominal')).toBe(false);
+        expect(streams.used.get('self.electrical.batteries.house.capacity.stateOfCharge')).toBe(true);
+    });
+
     it('renders rings when the rings layout is selected', () => {
         runtimeOptions.bmsLayout = 'rings';
         const host = createWith([makeUpdate('self.electrical.batteries.bat1.capacity.stateOfCharge', 0.5)]);

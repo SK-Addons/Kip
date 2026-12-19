@@ -27,3 +27,18 @@ export function deviceDiscoveryPath(rootPattern: string, description: string, sa
     sampleTime
   };
 }
+
+/**
+ * Whether a device widget shows a device: an empty selection shows every discovered device.
+ *
+ * @param trackedIds The ids of the selected devices (`trackedDevices`), empty for "show all".
+ * @param id The device id under the family root.
+ * @returns True when the selection is empty or names the device.
+ *
+ * @example
+ * isDeviceShown([], 'port') // true
+ * isDeviceShown(['main'], 'port') // false
+ */
+export function isDeviceShown(trackedIds: readonly string[], id: string): boolean {
+  return !trackedIds.length || trackedIds.includes(id);
+}

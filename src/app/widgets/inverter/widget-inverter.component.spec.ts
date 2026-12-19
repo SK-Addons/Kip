@@ -324,6 +324,7 @@ describe('WidgetInverterComponent', () => {
     pvInitial = [update('self.electrical.pvinverter.100.l1.power', 320)];
     await create(boat);
     expect(view().pv).toBeNull();
+    expect(streams.used.get('self.electrical.pvinverter.100.l1.power')).toBe(false);
   });
 
   it('hides AC PV when switched off, and shows the latest PV reading when switched on again', async () => {
@@ -338,6 +339,7 @@ describe('WidgetInverterComponent', () => {
     // Readings that arrive while it is off are not shown, but kept.
     live.next(update('self.electrical.pvinverter.100.l1.power', 350));
     expect(view().pv).toBeNull();
+    expect(streams.used.get('self.electrical.pvinverter.100.l1.power')).toBe(false);
 
     runtimeOptions.set({ ...options, inverterShowAcPv: true });
     fixture.detectChanges();
@@ -409,6 +411,7 @@ describe('WidgetInverterComponent', () => {
     expect(v.feedingIn).toBe(true);
     expect(v.fraction).toBe(0);
     expect(views().map(x => x.id)).toEqual(['276']);
+    expect(streams.used.get(`${charger}.voltage`)).toBe(true);
   });
 
   it('keeps charger readings that arrive before their inverter, and applies them when it appears', async () => {
@@ -455,12 +458,17 @@ describe('WidgetInverterComponent', () => {
     const before = views();
     live.next(update('self.electrical.chargers.solo.voltage', 13.1));
     expect(views()).toBe(before);
+    expect(streams.used.get('self.electrical.chargers.solo.voltage')).toBe(false);
   });
 
   it('shows only the tracked inverters', async () => {
     options.inverter.trackedDevices = [{ id: '0', source: 'default', key: '0||default' }];
-    await create([...boat, update('self.electrical.inverters.0.dc.voltage', 24.6)]);
+    await create([...boat, update('self.electrical.inverters.0.dc.voltage', 24.6), update('self.electrical.inverters.0.serialNumber', 'HQ1')]);
     expect(views().map(v => v.id)).toEqual(['0']);
+    // Paths of an inverter outside the selection, and keys the widget does not read, are not used.
+    expect(streams.used.get('self.electrical.inverters.0.dc.voltage')).toBe(true);
+    expect(streams.used.get(`${MULTI}.dc.voltage`)).toBe(false);
+    expect(streams.used.get('self.electrical.inverters.0.serialNumber')).toBe(false);
   });
 
   it('parses inverter paths', () => {

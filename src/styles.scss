@@ -13,6 +13,8 @@
 @use "gridstack/dist/gridstack.min.css";
 // KIP's look of edit mode: after GridStack, which it overrides
 @use './styles-common/grid-edit';
+// KIP's look of stale data: a widget's veil, and the dashboard's when the connection is lost
+@use './styles-common/stale-data';
 
 @use '@angular/material' as mat;
 

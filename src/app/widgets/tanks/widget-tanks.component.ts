@@ -12,7 +12,7 @@ import { IControlColors, controlColors } from '../../widget-kit/controls/control
 import { clamp01, formatNumber } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta } from '../../widget-kit/devices/electrical-meta';
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { ITheme } from '../../core/services/app-service';
 import type { TankSnapshot, TankView } from './widget-tanks.types';
 
@@ -57,6 +57,11 @@ export class WidgetTanksComponent {
     baitWell: { label: 'Bait well', color: 'green', order: 7 },
     ballast: { label: 'Ballast', color: 'grey', order: 8 },
   };
+
+  /** Live tank readings applyValue reads: their staleness counts for the widget. */
+  private static readonly READING_KEYS: ReadonlySet<string> = new Set(['currentLevel', 'currentVolume']);
+  /** Descriptive tank values applyValue reads, often sent once: applied, but their staleness does not count. */
+  private static readonly DESCRIPTIVE_KEYS: ReadonlySet<string> = new Set(['name', 'capacity']);
 
   private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetStreamsDirective);
@@ -154,21 +159,27 @@ export class WidgetTanksComponent {
     this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
   }
 
-  /** One tank path update: its metadata (display name) and its value. */
-  private onPathUpdate(path: string, update: IPathUpdate): void {
+  /**
+   * One tank path update: its metadata (display name) and its value. Returns whether the widget
+   * uses the path: a reading, of a tank it shows.
+   */
+  private onPathUpdate(path: string, update: IPathUpdate): boolean {
     const match = WidgetTanksComponent.parsePath(path);
-    if (!match) return;
+    if (!match) return false;
     // A display name set in Signal K can arrive or change after the levels.
     if (this.pathMeta.record(path, update.meta) && match.key === 'currentLevel') {
       this.metaRevision.update(v => v + 1);
     }
     const { id, type, instance, key } = match;
     if (!this.discoveredIds().includes(id)) this.discoveredIds.update(ids => WidgetTanksComponent.sortIds([...ids, id]));
+    const reading = WidgetTanksComponent.READING_KEYS.has(key);
+    if (!reading && !WidgetTanksComponent.DESCRIPTIVE_KEYS.has(key)) return false;
     this.tanks.update(current => {
       const tank = { ...(current[id] ?? { id, type, instance }) } as TankSnapshot;
       if (!WidgetTanksComponent.applyValue(tank, key, update.data.value ?? null, update.state ?? null)) return current;
       return { ...current, [id]: tank };
     });
+    return reading && isDeviceShown(this.trackedIds(), id);
   }
 
   /** Fill level 0-1: the published level, else volume / capacity; null when neither is known. */

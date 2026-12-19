@@ -15,7 +15,7 @@ import type { ChargerSnapshot } from './widget-charger.types';
 import { CHARGE_STAGES, chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -36,6 +36,14 @@ export class WidgetChargerComponent {
   })();
   private static readonly ROOT_PATTERN = `${WidgetChargerComponent.SELF_ROOT_PATH}.*`;
   private static readonly PATH_REGEX = new RegExp(`^${escapeRegex(WidgetChargerComponent.SELF_ROOT_PATH)}\\.([^.]+)\\.(.+)$`);
+  /** Live readings applyValue reads: their staleness counts for the widget. */
+  private static readonly READING_KEYS: ReadonlySet<string> = new Set([
+    'state', 'offReason', 'error', 'mode', 'modeState', 'modeNumber', 'chargingMode', 'chargingModeNumber',
+    'output.voltage', 'input.voltage', 'voltage', 'current', 'power', 'temperature', 'leds.absorption', 'leds.bulk',
+    'leds.float', 'leds.inverter', 'leds.lowBattery', 'leds.mains', 'leds.overload', 'leds.temperature'
+  ]);
+  /** Descriptive values applyValue reads, often sent once: applied, but their staleness does not count. */
+  private static readonly DESCRIPTIVE_KEYS: ReadonlySet<string> = new Set(['name', 'location', 'associatedBus']);
 
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
     paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetChargerComponent.ROOT_PATTERN, 'Chargers') },
@@ -295,11 +303,14 @@ export class WidgetChargerComponent {
     return { id: match[1], key: match[2] };
   }
 
-  /** One charger path update, applied to the snapshot of each device key it belongs to. */
-  private onPathUpdate(path: string, update: IPathUpdate): void {
+  /**
+   * One charger path update, applied to the snapshot of each device key it belongs to. Returns whether
+   * the widget uses the path: a reading, of a charger it shows.
+   */
+  private onPathUpdate(path: string, update: IPathUpdate): boolean {
     const parsed = this.parsePath(path);
     if (!parsed) {
-      return;
+      return false;
     }
 
     const { id, key: metric } = parsed;
@@ -307,6 +318,10 @@ export class WidgetChargerComponent {
     const state = update.state ?? null;
     const source = this.extractUpdateSource(update);
     this.trackDiscoveredCharger(id);
+    const reading = WidgetChargerComponent.READING_KEYS.has(metric);
+    if (!reading && !WidgetChargerComponent.DESCRIPTIVE_KEYS.has(metric)) {
+      return false;
+    }
 
     const affectedKeys = this.idToDeviceKeys().get(id);
     const isTracked = !!affectedKeys?.length;
@@ -322,7 +337,7 @@ export class WidgetChargerComponent {
       keysToUpdate = [source ? `${id}||${source}` : id];
     }
     if (!keysToUpdate.length) {
-      return;
+      return false;
     }
 
     this.chargersByKey.update(current => {
@@ -359,6 +374,8 @@ export class WidgetChargerComponent {
       }
       return nextState;
     });
+    // With a selection, a charger it does not name is stored under its own key but not shown.
+    return reading && isDeviceShown(this.trackedDevices().map(device => device.id), id);
   }
 
   private extractUpdateSource(update: IPathUpdate): string | null {

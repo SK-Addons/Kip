@@ -14,7 +14,7 @@ import { controlColors } from '../../widget-kit/controls/control-colors';
 import { autoScale, clamp01, formatNumber, formatPower, titleCase } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta, ValueAliases } from '../../widget-kit/devices/electrical-meta';
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { AcLine, AcLineSnapshot, AcLineView, AcSnapshot, AcView } from './widget-ac.types';
 
 /**
@@ -180,10 +180,13 @@ export class WidgetAcComponent {
     this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
   }
 
-  /** One AC path update: its metadata (name, limit, zones on a current) and its value. */
-  private onPathUpdate(path: string, update: IPathUpdate): void {
+  /**
+   * One AC path update: its metadata (name, limit, zones on a current) and its value. Returns
+   * whether the widget uses the path: a reading, of a source it shows.
+   */
+  private onPathUpdate(path: string, update: IPathUpdate): boolean {
     const match = WidgetAcComponent.parsePath(path);
-    if (!match) return;
+    if (!match) return false;
     // The name, the limit and the zones set in Signal K on a current can arrive or change after the values.
     if (this.pathMeta.record(path, update.meta) && /(^|\.)current$/.test(match.key)) {
       this.metaRevision.update(v => v + 1);
@@ -198,6 +201,22 @@ export class WidgetAcComponent {
       if (!WidgetAcComponent.applyValue(source, key, update.data.value ?? null, update.state ?? null, path)) return current;
       return { ...current, [id]: source };
     });
+    return WidgetAcComponent.isReading(key) && isDeviceShown(this.trackedIds(), id);
+  }
+
+  /**
+   * Whether the key is a live reading applyValue reads: mode, total power, or a line reading of a
+   * phase that maps to a line. The name is applied too, but it is descriptive (often sent once):
+   * its staleness does not count.
+   */
+  private static isReading(key: string): boolean {
+    if (key === 'mode' || key === 'total.realPower') return true;
+    const phase = /^phase\.([^.]+)\.([^.]+)$/.exec(key);
+    if (phase) {
+      const phaseName = phase[1].trim();
+      if (!/^\d+$/.test(phaseName) && !WidgetAcComponent.lineOf(phaseName)) return false;
+    }
+    return LINE_FIELDS.fieldOf(phase ? phase[2] : key) != null;
   }
 
   /** Applies one Signal K value to the source; false when nothing changed or the key is not used. */

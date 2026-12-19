@@ -48,6 +48,16 @@ ESLint checks the imports (`eslint.config.js`). Widget and kit code may not impo
 - New widgets start from the Host2 schematic (`npm run generate:widget`, see `docs/widget-schematic.md`). Manual creation is kept for widgets with non-standard runtime or stream wiring. The workflow is in the `kip-widget-creation` skill; Host2 runtime patterns are in the `kip-host2-widget` skill.
 - Device widgets (electrical families, engines, tanks) share one framework: shared config contracts and family descriptors, a shared device setup UI, and shared helpers for formatting, Signal K metadata and colours. Each family keeps its own parsing and rendering, so a family can change its layout without touching the others, and a fix in the shared framework reaches every family.
 
+## Stale data
+
+KIP never times data out itself: Signal K server's Stale Data Detection does (server 2.31+, off by default), and KIP shows what it reports. One clock, on the server, for every display; the delay is set per path in Signal K (`meta.timeout`, `updateContract`).
+
+- **Signal K → `DataService`.** A timed-out value arrives as `null` with `state.timedOut`. `SignalKDeltaService` reads it (a timed-out object times out its flattened leaves); `DataService` stores it per path and per source and exposes `IPathUpdate.staleness { stale, since }` next to the value, so a widget tells a stale `null` from a `null` the sensor sent. The next normal delta clears it. Fresh updates share one frozen object: nothing is allocated for them.
+- **Connection loss.** `ConnectionStateMachine.dataStreamLost` is one signal, set when a live connection drops and cleared when the WebSocket is back; `DataService` passes it through. Nothing walks the paths. The dashboard shows it once: a pale grey veil over the whole dashboard (`DashboardComponent`), with the connection toast explaining; widgets do not show it one by one. On reconnect, Signal K sends its cached values, stale ones included.
+- **`WidgetStreamsDirective` → the widget's level.** The directive counts (through `WidgetStalenessTracker`, `core/utils/`), per widget, the paths it uses and which are stale (`staleness()`: `none`, `partial`, `all`, and for `all` the last good reading). A path counts once the widget's callback has taken it without returning `false`; a widget returns `false` for a path it does not show or a value that never changes (a name, a rating). When the callback changes (new options), the directive replays each path's last update so the widget decides again. Counts change only when a path flips; the hot path allocates nothing.
+- **`WidgetHost2Component` → the card.** When the level is `all`, the host puts `WidgetStaleOverlayComponent` over the card: a veil and *No data · Last update 10:02 · 14 min ago*. Its colours are tokens in `styles-common/_stale-data.scss`, mixed like the edit veil; the edit veil stays on top, and touches pass through. A widget shows `partial` itself, path by path, from `update.staleness`.
+- **Charts.** `DatasetStreamService` adds no point while a value is stale or the stream is lost.
+
 ## Input and actions
 
 Gestures, keys and buttons often ask for the same action. Each part answers one question:

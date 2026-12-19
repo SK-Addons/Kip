@@ -10,6 +10,15 @@
   position: relative; /* what is laid over the dashboard stays in it, beside the chartplotter too */
 }
 
+/* Over the dashboard while the connection is lost; touches pass through. Colour: styles-common/_stale-data.scss. */
+.connection-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--kip-connection-veil-color);
+  pointer-events: none;
+}
+
 .grid-stack {
   width: 100%;
   height: 100%;

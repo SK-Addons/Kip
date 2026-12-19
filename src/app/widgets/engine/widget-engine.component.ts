@@ -18,7 +18,7 @@ import { controlColors } from '../../widget-kit/controls/control-colors';
 import { type ElectricalBand, clamp01, formatNumber } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta } from '../../widget-kit/devices/electrical-meta';
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import { ENGINE_ICONS, EngineIconKind, EngineIconPart } from './engine-icons';
 import type { ITheme } from '../../core/services/app-service';
 import type {
@@ -61,8 +61,10 @@ export class WidgetEngineComponent {
 
   /** Readings whose Signal K metadata (display name, display range, zones) the widget uses. */
   private static readonly META_KEYS = new Set(['revolutions', 'oilPressure', 'temperature', 'coolantTemperature', 'alternatorVoltage', 'fuel.rate', 'engineLoad']);
-  /** Keys `applyValue` uses; other `propulsion.*` keys are dropped before batching. */
-  private static readonly VALUE_KEYS = new Set([...WidgetEngineComponent.META_KEYS, 'label', 'runTime']);
+  /** Live readings `applyValue` uses: their staleness counts for the widget. */
+  private static readonly READING_KEYS = new Set([...WidgetEngineComponent.META_KEYS, 'runTime']);
+  /** Descriptive values `applyValue` uses, often sent once: applied, but their staleness does not count. */
+  private static readonly DESCRIPTIVE_KEYS = new Set(['label']);
   private static readonly ALARM_PREFIX = 'notifications.propulsion.';
 
   /** On/off alarms and the lamp / reading they belong to. Informational flags (preheat, neutral start) are left out. */
@@ -227,10 +229,16 @@ export class WidgetEngineComponent {
     this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
   }
 
-  /** One engine path update: its metadata (names, display ranges, zones) and its value. */
-  private onPathUpdate(path: string, update: IPathUpdate): void {
+  /**
+   * One engine path update: its metadata (names, display ranges, zones) and its value. Returns
+   * whether the widget uses the path: a reading it shows, of an engine it shows. Other
+   * `propulsion.*` keys are dropped.
+   */
+  private onPathUpdate(path: string, update: IPathUpdate): boolean {
     const match = WidgetEngineComponent.parsePath(path);
-    if (!match || !WidgetEngineComponent.VALUE_KEYS.has(match.key)) return;
+    if (!match) return false;
+    const reading = WidgetEngineComponent.READING_KEYS.has(match.key);
+    if (!reading && !WidgetEngineComponent.DESCRIPTIVE_KEYS.has(match.key)) return false;
     // Metadata can arrive or change after the values: a change recomputes the views.
     if (this.pathMeta.record(path, update.meta) && WidgetEngineComponent.META_KEYS.has(match.key)) {
       this.metaRevision.update(v => v + 1);
@@ -242,6 +250,7 @@ export class WidgetEngineComponent {
       if (!WidgetEngineComponent.applyValue(engine, key, update.data.value ?? null, update.state ?? null)) return current;
       return { ...current, [id]: engine };
     });
+    return reading && isDeviceShown(this.trackedIds(), id);
   }
 
   public static parsePath(path: string): { id: string; key: string } | null {

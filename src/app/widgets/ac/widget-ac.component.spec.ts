@@ -187,6 +187,21 @@ describe('WidgetAcComponent', () => {
     expect(views().map(v => v.id)).toEqual(['shore']);
   });
 
+  it('reports a path unused when its source is outside the selection or its reading is not read', async () => {
+    options.ac.trackedDevices = [{ id: 'shore', source: 'default', key: 'shore||default' }];
+    await create([...boat, update(`${SHORE}.phase.A.apparentPower`, 3300), update(`${SHORE}.phase.X.current`, 1)]);
+    expect(streams.used.get(`${SHORE}.phase.A.current`)).toBe(true);
+    expect(streams.used.get(`${GEN}.phase.A.current`)).toBe(false);
+    expect(streams.used.get(`${SHORE}.phase.A.apparentPower`)).toBe(false);
+    expect(streams.used.get(`${SHORE}.phase.X.current`)).toBe(false);
+  });
+
+  it('reports every source path it reads as used when no source is selected', async () => {
+    await create(boat);
+    expect(streams.used.get(`${GEN}.total.realPower`)).toBe(true);
+    expect(streams.used.get(`${SHORE}.phase.A.frequency`)).toBe(true);
+  });
+
   it('shows a source that publishes only power and frequency, or only a total power', async () => {
     await create([update('self.electrical.ac.pv.phase.A.realPower', 640), update('self.electrical.ac.pv.phase.A.frequency', 50),
       update('self.electrical.ac.grid.total.realPower', 1200)]);

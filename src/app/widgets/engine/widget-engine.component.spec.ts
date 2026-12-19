@@ -202,6 +202,31 @@ describe('WidgetEngineComponent', () => {
     expect(views().map(v => v.id)).toEqual(['starboard']);
   });
 
+  it('reports a path unused when its engine is outside the selection or its key is not read', async () => {
+    options.engine.trackedDevices = [{ id: 'starboard', source: 'default', key: 'starboard||default' }];
+    await create([
+      ...portFull,
+      update('self.propulsion.starboard.revolutions', 35),
+      update('self.propulsion.starboard.transmission.gear', 'forward'),
+    ]);
+    expect(streams.used.get('self.propulsion.starboard.revolutions')).toBe(true);
+    expect(streams.used.get('self.propulsion.port.revolutions')).toBe(false);
+    expect(streams.used.get('self.propulsion.starboard.transmission.gear')).toBe(false);
+  });
+
+  it('applies a descriptive path but reports it unused: its staleness does not count', async () => {
+    await create([...portFull, update('self.propulsion.port.label', 'Main')]);
+    expect(views()[0].name).toBe('Main');
+    expect(streams.used.get('self.propulsion.port.label')).toBe(false);
+    expect(streams.used.get('self.propulsion.port.runTime')).toBe(true);
+  });
+
+  it('reports every engine path it reads as used when no engine is selected', async () => {
+    await create([...portFull, update('self.propulsion.starboard.revolutions', 35)]);
+    expect(streams.used.get('self.propulsion.port.oilPressure')).toBe(true);
+    expect(streams.used.get('self.propulsion.starboard.revolutions')).toBe(true);
+  });
+
   it('shows up to three small dials per engine when several engines share the classic tile', async () => {
     await create([
       ...portFull,

@@ -15,7 +15,7 @@ import { chargeStageStep } from '../../widget-kit/devices/charge-stage';
 import { autoScale, clamp01, formatNumber, formatPower, formatTemperature, positiveOrNull, ratingOf, titleCase } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta, ValueAliases } from '../../widget-kit/devices/electrical-meta';
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { InverterPvView, InverterShoreView, InverterSnapshot, InverterView } from './widget-inverter.types';
 
 /** A battery reading from the charger half of an inverter/charger. */
@@ -240,10 +240,13 @@ export class WidgetInverterComponent {
     }
   }
 
-  /** One inverter path update: its metadata (name, ratings, zones on an output) and its value. */
-  private onInverterUpdate(path: string, update: IPathUpdate): void {
+  /**
+   * One inverter path update: its metadata (name, ratings, zones on an output) and its value. Returns
+   * whether the widget uses the path: a reading, of an inverter it shows.
+   */
+  private onInverterUpdate(path: string, update: IPathUpdate): boolean {
     const match = WidgetInverterComponent.parsePath(path);
-    if (!match) return;
+    if (!match) return false;
     // The name, the ratings and the zones set in Signal K on an output can arrive or change after the values.
     const field = INVERTER_FIELDS.fieldOf(match.key);
     if (this.pathMeta.record(path, update.meta) && field && PATH_FIELDS[field] && this.inverters()[match.id]) this.metaChanged();
@@ -254,6 +257,7 @@ export class WidgetInverterComponent {
       for (const reading of parked) changed = WidgetInverterComponent.applyChargerValue(draft, reading.key, reading.value) || changed;
       return WidgetInverterComponent.applyValue(draft, key, update.data?.value ?? null, update.state ?? null, path) || changed;
     });
+    return !!field && !DESCRIPTIVE_FIELDS.has(field) && isDeviceShown(this.trackedIds(), id);
   }
 
   /** Adds an inverter id seen for the first time; returns the charger readings parked until it showed up. */
@@ -273,14 +277,19 @@ export class WidgetInverterComponent {
   /**
    * Battery readings from the charger half of an inverter/charger; never adds an inverter of its own.
    * Readings of chargers that are not inverters are parked, so plain chargers don't rebuild the view.
+   * Returns whether the widget uses the path: a battery reading of an inverter it shows (parked ones are not).
    */
-  private onChargerUpdate(path: string, update: IPathUpdate): void {
+  private onChargerUpdate(path: string, update: IPathUpdate): boolean {
     const match = /^self\.electrical\.chargers\.([^.]+)\.(voltage|current|power|capacity\.stateOfCharge)$/.exec(path);
-    if (!match) return;
+    if (!match) return false;
     const [, id, key] = match;
     const value = update.data?.value ?? null;
-    if (this.inverterIds.has(id)) this.updateInverter(id, draft => WidgetInverterComponent.applyChargerValue(draft, key, value));
-    else this.parkedChargerUpdates.set(`${id}::${key}`, { id, key, value });
+    if (!this.inverterIds.has(id)) {
+      this.parkedChargerUpdates.set(`${id}::${key}`, { id, key, value });
+      return false;
+    }
+    this.updateInverter(id, draft => WidgetInverterComponent.applyChargerValue(draft, key, value));
+    return isDeviceShown(this.trackedIds(), id);
   }
 
   /** Applies readings to a copy of the inverter's snapshot; the map stays the same object when nothing changed. */
@@ -292,12 +301,17 @@ export class WidgetInverterComponent {
     });
   }
 
-  /** A PV inverter power update: kept for when AC PV is switched on, applied while it is on. */
-  private onPvUpdate(path: string, update: IPathUpdate): void {
+  /**
+   * A PV inverter power update: kept for when AC PV is switched on, applied while it is on. Returns
+   * whether the widget uses the path: a PV power while AC PV is shown.
+   */
+  private onPvUpdate(path: string, update: IPathUpdate): boolean {
     const match = WidgetInverterComponent.PV_POWER_PATH.exec(path);
-    if (!match) return;
+    if (!match) return false;
     this.latestPvUpdates.set(path, update);
-    if (this.showAcPv()) this.applyPvPathUpdate(path, update, match);
+    const shown = this.showAcPv();
+    if (shown) this.applyPvPathUpdate(path, update, match);
+    return shown;
   }
 
   /**
@@ -556,6 +570,9 @@ const INVERTER_FIELDS = new ValueAliases<InverterField>({
 });
 
 /** The zone state kept beside a field. */
+/** Descriptive fields and settings, often sent once or rarely: applied, but their staleness does not count. */
+const DESCRIPTIVE_FIELDS: ReadonlySet<InverterField> = new Set<InverterField>(['name', 'acInCurrentLimit']);
+
 const STATE_FIELDS: Partial<Record<InverterField, keyof InverterSnapshot>> = {
   mode: 'modeState', dcVoltage: 'dcVoltageState', dcCurrent: 'dcCurrentState', acOutVoltage: 'acOutVoltageState',
   acOutCurrent: 'acOutCurrentState', acOutPower: 'acOutPowerState', acInCurrent: 'acInCurrentState', temperature: 'temperatureState',

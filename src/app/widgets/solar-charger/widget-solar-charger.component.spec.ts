@@ -150,6 +150,14 @@ describe('WidgetSolarChargerComponent', () => {
 
     expect(itemFor('sc1||sourceA')).toBeDefined();
     expect(itemFor('sc1||sourceB')).toBeDefined();
+
+    // A charger outside the selection, and a key the widget does not read, do not count as used.
+    liveSubject.next(makeUpdate('self.electrical.solar.sc1.voltage', 14.3));
+    liveSubject.next(makeUpdate('self.electrical.solar.sc2.voltage', 14.5));
+    liveSubject.next(makeUpdate('self.electrical.solar.sc1.unsupportedMetric', 1));
+    expect(streams.used.get('self.electrical.solar.sc1.voltage')).toBe(true);
+    expect(streams.used.get('self.electrical.solar.sc2.voltage')).toBe(false);
+    expect(streams.used.get('self.electrical.solar.sc1.unsupportedMetric')).toBe(false);
   });
 
   it('falls back to showing all discovered chargers when trackedDevices is cleared after being set', () => {

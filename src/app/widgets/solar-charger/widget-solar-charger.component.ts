@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
@@ -31,6 +31,19 @@ export class WidgetSolarChargerComponent {
     return root;
   })();
   private static readonly ROOT_PATTERN = `${WidgetSolarChargerComponent.SELF_ROOT_PATH}.*`;
+  /** Live readings applyChargerValue reads (after normalizeSolarMetricKey): their staleness counts for the widget. */
+  private static readonly READING_KEYS: ReadonlySet<string> = new Set([
+    'voltage', 'current', 'power', 'temperature', 'chargingMode', 'controllerMode', 'panelVoltage', 'panelCurrent',
+    'panelPower', 'panelTemperature', 'yieldToday', 'load', 'loadState', 'load.state', 'loadCurrent'
+  ]);
+  /**
+   * Descriptive values and settings applyChargerValue reads, often sent once or rarely: applied, but
+   * their staleness does not count.
+   */
+  private static readonly DESCRIPTIVE_KEYS: ReadonlySet<string> = new Set([
+    'name', 'location', 'associatedBus', 'chargingAlgorithm', 'chargerRole', 'setpointVoltage', 'setpointCurrent',
+    'yieldYesterday'
+  ]);
 
   public id = input.required<string>();
   public type = input.required<string>();
@@ -322,16 +335,21 @@ export class WidgetSolarChargerComponent {
     this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
   }
 
-  /** One solar charger path update: discovers the charger and applies the value to its snapshot(s). */
-  private onPathUpdate(path: string, update: IPathUpdate): void {
-    if (!path) return;
+  /**
+   * One solar charger path update: discovers the charger and applies the value to its snapshot(s).
+   * Returns whether the widget uses the path: a reading, of a charger it shows.
+   */
+  private onPathUpdate(path: string, update: IPathUpdate): boolean {
+    if (!path) return false;
     const match = this.parseSolarPath(path);
-    if (!match) return;
+    if (!match) return false;
 
     const { id, key } = match;
     const value = update.data.value ?? null;
     const state = update.state ?? null;
     this.trackDiscoveredSolar(id);
+    const reading = WidgetSolarChargerComponent.READING_KEYS.has(key);
+    if (!reading && !WidgetSolarChargerComponent.DESCRIPTIVE_KEYS.has(key)) return false;
 
     this.chargersByKey.update(current => {
       let nextState = current;
@@ -378,6 +396,7 @@ export class WidgetSolarChargerComponent {
 
       return hasChanges ? nextState : current;
     });
+    return reading && isDeviceShown(this.trackedDevices().map(device => device.id), id);
   }
 
   private parseSolarPath(path: string): { id: string; key: string } | null {

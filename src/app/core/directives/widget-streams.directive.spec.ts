@@ -524,23 +524,21 @@ describe('WidgetStreamsDirective stale signal', () => {
         vi.useFakeTimers();
         directive.observe('p', () => 0); // rebuild the pipeline under fake timers
         const subj = dataSvc.subjects.get('env.stale|default')!;
-        expect(directive.stale()).toBe(false);
+        expect(directive.staleness().level).toBe('none');
 
         subj.next(staleUpdate());
-        expect(directive.stale()).toBe(true);
+        expect(directive.staleness().level).not.toBe('none');
 
         subj.next(freshUpdate(4));
         await vi.advanceTimersByTimeAsync(1000); // next sample
-        expect(directive.stale()).toBe(false);
+        expect(directive.staleness().level).toBe('none');
         vi.useRealTimers();
     });
 
-    it('is true while KIP has lost its data stream, without any path update', () => {
+    it('ignores a lost data stream: the dashboard shows it, not each widget', () => {
         dataStreamLost.set({ lost: true, since: new Date() });
-        expect(directive.stale()).toBe(true);
-
+        expect(directive.staleness().level).toBe('none');
         dataStreamLost.set({ lost: false, since: null });
-        expect(directive.stale()).toBe(false);
     });
 
     it('forgets a stale path once the widget no longer reads it', () => {
@@ -548,7 +546,7 @@ describe('WidgetStreamsDirective stale signal', () => {
 
         directive.applyStreamsConfigDiff(makeCfg({ path: 'env.other', pathType: 'number' }));
 
-        expect(directive.stale()).toBe(false);
+        expect(directive.staleness().level).toBe('none');
     });
 });
 
@@ -776,10 +774,10 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
 
         dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T00:02:00.000Z', lastValue: 30 }));
-        expect(directive.stale()).toBe(true);
+        expect(directive.staleness().level).not.toBe('none');
 
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 29));
-        expect(directive.stale()).toBe(false);
+        expect(directive.staleness().level).toBe('none');
     });
 
     it('delivers metadata changes as updates of the path', async () => {
@@ -795,20 +793,78 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
         expect(hits.at(-1)).toEqual(['self.propulsion.port.revolutions', 30, 'Main']);
     });
 
-    it('swaps the callback of an unchanged wildcard without scanning the cache again', async () => {
+    it('swaps the callback of an unchanged wildcard without resubscribing, replaying each path\'s latest update', async () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
-        const first: string[] = [];
-        const second: string[] = [];
-        directive.observe('p', (_u, path) => first.push(path));
-        directive.observe('p', (_u, path) => second.push(path));
-        expect(second).toEqual([]);
+        const subscribeTree = vi.spyOn(TestBed.inject(DataService), 'subscribePathTreeWithMeta');
+        const first: unknown[] = [];
+        const second: unknown[] = [];
+        directive.observe('p', u => first.push(u.data.value));
+        directive.observe('p', u => second.push(u.data.value));
+        expect(second).toEqual([30]); // replayed, so the new callback decides again
 
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 31));
         await vi.advanceTimersByTimeAsync(1000);
-        expect(first).toEqual(['self.propulsion.port.revolutions']);
-        expect(second).toEqual(['self.propulsion.port.revolutions']);
+        expect(first).toEqual([30]);
+        expect(second).toEqual([30, 31]);
+        expect(subscribeTree).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports partial when some used paths are stale, all when every one is, with the last good reading', () => {
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
+        dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.observe('p', () => undefined);
+        expect(directive.staleness()).toEqual({ level: 'none', lastUpdate: null });
+
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', null,
+            { timestamp: '2026-01-01T10:00:00.000Z', staleSince: '2026-01-01T10:01:15.000Z', lastValue: 30 }));
+        expect(directive.staleness().level).toBe('partial');
+
+        dataPathUpdates$.next(reading('propulsion.starboard.revolutions', null,
+            { timestamp: '2026-01-01T10:02:00.000Z', staleSince: '2026-01-01T10:03:15.000Z', lastValue: 31 }));
+        expect(directive.staleness()).toEqual({ level: 'all', lastUpdate: new Date('2026-01-01T10:02:00.000Z') });
+    });
+
+    it('does not count a path the widget does not use', () => {
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
+        dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        // The widget shows the port engine only.
+        directive.observe('p', (_update, path) => path.startsWith('self.propulsion.port.'));
+
+        dataPathUpdates$.next(reading('propulsion.starboard.revolutions', null, { staleSince: '2026-01-01T10:01:15.000Z', lastValue: 31 }));
+        expect(directive.staleness().level).toBe('none');
+
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T10:01:15.000Z', lastValue: 30 }));
+        expect(directive.staleness().level).toBe('all');
+    });
+
+    it('decides again which paths count when the callback changes (a new device selection)', () => {
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
+        dataPathUpdates$.next(reading('propulsion.starboard.revolutions', null, { staleSince: '2026-01-01T10:01:15.000Z', lastValue: 31 }));
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.observe('p', (_u, path) => path.startsWith('self.propulsion.port.'));
+        expect(directive.staleness().level).toBe('none');
+
+        // The user now shows the starboard engine only: it is stale, and silent.
+        directive.observe('p', (_u, path) => path.startsWith('self.propulsion.starboard.'));
+        expect(directive.staleness().level).toBe('all');
+    });
+
+    it('counts a new path only once the widget has said it uses it', async () => {
+        vi.useFakeTimers();
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T10:01:15.000Z', lastValue: 30 }));
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        directive.observe('p', (_u, path) => path.startsWith('self.propulsion.port.'));
+        expect(directive.staleness().level).toBe('all');
+
+        // A device the widget does not show appears: no flicker to partial while its sample waits.
+        dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 40));
+        expect(directive.staleness().level).toBe('all');
+        await vi.advanceTimersByTimeAsync(500);
+        expect(directive.staleness().level).toBe('all');
     });
 
     it('gives a pending sample to the new callback when the callback is swapped', async () => {
@@ -835,7 +891,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
         directive.observe('p', update => values.push(update.data.value));
 
         dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T00:02:00.000Z', lastValue: 30 }));
-        expect(directive.stale()).toBe(true);
+        expect(directive.staleness().level).not.toBe('none');
         expect(values).toEqual([30]);
 
         await vi.advanceTimersByTimeAsync(500);
@@ -862,14 +918,14 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
         directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
         directive.observe('p', (_update, path) => hits.push(path));
         dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T00:02:00.000Z', lastValue: 30 }));
-        expect(directive.stale()).toBe(true);
+        expect(directive.staleness().level).not.toBe('none');
 
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 28)); // pending in the sample
         directive.applyStreamsConfigDiff(makeCfg({ path: '' }));
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 29));
         await vi.advanceTimersByTimeAsync(2000);
 
-        expect(directive.stale()).toBe(false);
+        expect(directive.staleness().level).toBe('none');
         expect(hits).toEqual(['self.propulsion.port.revolutions', '']);
     });
 });

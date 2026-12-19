@@ -100,6 +100,43 @@ describe('WidgetChargerComponent', () => {
     expect(visible).toEqual(['c1||default']);
   });
 
+  it('reports a path unused when its charger is outside the selection or its key is not read', async () => {
+    await setup(
+      [
+        makeUpdate('self.electrical.chargers.c1.voltage', 28),
+        makeUpdate('self.electrical.chargers.c2.voltage', 29),
+        makeUpdate('self.electrical.chargers.c1.firmwareVersion', '1.2')
+      ],
+      { charger: { trackedDevices: [{ id: 'c1', source: 'default', key: 'c1||default' }] } }
+    );
+
+    expect(streams.used.get('self.electrical.chargers.c1.voltage')).toBe(true);
+    expect(streams.used.get('self.electrical.chargers.c2.voltage')).toBe(false);
+    expect(streams.used.get('self.electrical.chargers.c1.firmwareVersion')).toBe(false);
+  });
+
+  it('reports every charger path it reads as used when no charger is selected', async () => {
+    await setup([
+      makeUpdate('self.electrical.chargers.c1.voltage', 28),
+      makeUpdate('self.electrical.chargers.c2.chargingMode', 'float')
+    ]);
+
+    expect(streams.used.get('self.electrical.chargers.c1.voltage')).toBe(true);
+    expect(streams.used.get('self.electrical.chargers.c2.chargingMode')).toBe(true);
+  });
+
+  it('applies a descriptive path but reports it unused: its staleness does not count', async () => {
+    await setup([
+      makeUpdate('self.electrical.chargers.c1.name', 'Main Charger'),
+      makeUpdate('self.electrical.chargers.c1.voltage', 28)
+    ]);
+
+    const visible = (component as unknown as { visibleChargers: () => { id: string; name?: string | null }[] }).visibleChargers();
+    expect(visible[0]).toMatchObject({ id: 'c1', name: 'Main Charger' });
+    expect(streams.used.get('self.electrical.chargers.c1.name')).toBe(false);
+    expect(streams.used.get('self.electrical.chargers.c1.voltage')).toBe(true);
+  });
+
   it('shows all discovered chargers when no trackedDevices are configured', async () => {
     await setup([
       makeUpdate('self.electrical.chargers.c1.voltage', 28),

@@ -109,6 +109,8 @@ describe('WidgetAlternatorComponent', () => {
 
     const visible = (component as unknown as { visibleAlternatorKeys: () => string[] }).visibleAlternatorKeys();
     expect(visible).toEqual(['a1||default']);
+    expect(streams.used.get('self.electrical.alternators.a1.voltage')).toBe(true);
+    expect(streams.used.get('self.electrical.alternators.a2.voltage')).toBe(false);
   });
 
   it('shows all discovered alternators when no trackedDevices are configured', async () => {
@@ -282,6 +284,7 @@ describe('WidgetAlternatorComponent', () => {
 
     const map = (component as unknown as { alternatorsByKey: () => Record<string, unknown> }).alternatorsByKey();
     expect(map.a1).toBeUndefined();
+    expect(streams.used.get('self.electrical.alternators.a1.customMetric')).toBe(false);
   });
 
   it('does not process paths with wrong family prefix', async () => {

@@ -1,4 +1,5 @@
 import { Component, inject, Type, ViewChild, ViewContainerRef, effect, ComponentRef, OnDestroy, OnInit, untracked, ElementRef, input, inputBinding, computed, Signal } from '@angular/core';
+import { WidgetStaleOverlayComponent } from '../widget-stale-overlay/widget-stale-overlay.component';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
 import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/directives/gesture.directive';
@@ -29,7 +30,7 @@ interface WidgetViewComponentBase { defaultConfig?: IWidgetSvcConfig }
 
 @Component({
   selector: 'widget-host2',
-  imports: [MatCardModule, GestureDirective, TwoFingerTapDirective],
+  imports: [MatCardModule, GestureDirective, TwoFingerTapDirective, WidgetStaleOverlayComponent],
   templateUrl: './widget-host2.component.html',
   styleUrl: './widget-host2.component.scss',
   hostDirectives: [
@@ -71,6 +72,11 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private readonly kipSeries = inject(KipSeriesApiClientService);
 
   private readonly settings = inject(SettingsService);
+  /** The widget's staleness when all its data is stale: the card shows the stale overlay. */
+  protected readonly staleAll = computed(() => {
+    const staleness = this.streams?.staleness();
+    return staleness?.level === 'all' ? staleness : null;
+  });
 
   protected theme = toSignal(this.app.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
   /** Colour of the unit symbols in the widget: the dim shade of the widget colour. */

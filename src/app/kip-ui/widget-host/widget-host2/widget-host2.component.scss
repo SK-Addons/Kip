@@ -14,6 +14,8 @@
   // Clip the widget to the card's rounded corners (e.g. the Numeric minichart, which reaches the
   // card's edges).
   overflow: hidden;
+  // The stale data overlay covers the card.
+  position: relative;
 }
 
 .widget-content {

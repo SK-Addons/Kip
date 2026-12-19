@@ -1,4 +1,5 @@
-import { computed, Directive, DestroyRef, inject, OnDestroy, signal } from '@angular/core';
+import { computed, Directive, DestroyRef, inject, OnDestroy } from '@angular/core';
+import { IWidgetStaleness, WidgetStalenessTracker } from '../utils/widget-staleness-tracker.util';
 import { isWildcardPath } from '../utils/wildcard-path.util';
 import { DataService, FRESH_STALENESS, IPathUpdate } from '../services/data.service';
 import { UnitsService } from '../services/units.service';
@@ -12,8 +13,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
  * wildcard key the path found under the prefix). Single-path widgets can ignore `path`.
  * When the widget's path is cleared, one empty update arrives with `path` `''`: drop all
  * the data that key delivered.
+ * Return `false` for a path the widget does not use (a device it does not show, a metric it does
+ * not read): its staleness then does not count for the widget's stale indicator.
  */
-export type PathUpdateCallback = (update: IPathUpdate, path: string) => void;
+// Any return but `false` means the path is used; `unknown` keeps expression callbacks (e.g. `u => list.push(u)`) valid.
+export type PathUpdateCallback = (update: IPathUpdate, path: string) => unknown;
 
 /** The parts of a widget path config that shape its stream; together they form its signature. */
 interface IStreamPathConfig {
@@ -24,6 +28,9 @@ interface IStreamPathConfig {
   source?: string | null;
   suppressBootstrapNull?: boolean;
 }
+
+const NOT_STALE: IWidgetStaleness = Object.freeze({ level: 'none', lastUpdate: null });
+const PARTIALLY_STALE: IWidgetStaleness = Object.freeze({ level: 'partial', lastUpdate: null });
 
 @Directive({
   selector: '[widget-streams]',
@@ -45,7 +52,7 @@ interface IStreamPathConfig {
  * - Each update carries the path's value, zone state, staleness and Signal K metadata
  * - Fast first emission (take(1)) merged with sampled stream for immediate render
  * - Automatic unit conversion for numeric paths via UnitsService
- * - Staleness: a `stale` signal from Signal K path staleness and the data stream loss guard
+ * - Staleness: a `staleness` signal (none / partial / all) from the paths the widget uses
  * - Path validation: null/undefined/empty paths trigger cleanup
  * - Signature tracking: path + pathType + sampleTime + convertUnitTo + source + bootstrap null policy
  *
@@ -61,21 +68,28 @@ export class WidgetStreamsDirective implements OnDestroy {
   private readonly dataService = inject(DataService);
   private readonly unitsService = inject(UnitsService);
   private readonly destroyRef = inject(DestroyRef);
-  /** Per path key, the paths whose latest update Signal K reported stale (a wildcard key holds many). */
-  private readonly stalePaths = new Map<string, Set<string>>();
-  private staleCount = 0;
-  /** Whether any observed path is stale; only written when that changes. */
-  private readonly anyPathStale = signal(false);
+  /** The paths the widget uses and which are stale. */
+  private readonly staleTracker = new WidgetStalenessTracker();
   /**
-   * True while any of the widget's observed paths is stale (Signal K Stale Data Detection)
-   * or KIP lost its live data stream. Recomputed only when either changes.
+   * How much of the data the widget uses is stale (Signal K Stale Data Detection): `all` when every
+   * path it uses is, `partial` when some are. Recomputed only when a count changes. The host shows
+   * `all` on the card; a widget may show `partial` itself, path by path. A lost connection is shown
+   * once, on the dashboard, not per widget.
    */
-  public readonly stale = computed(() => this.anyPathStale() || this.dataService.dataStreamLost().lost);
+  public readonly staleness = computed<IWidgetStaleness>(() => {
+    const { stale, used } = this.staleTracker.counts();
+    if (stale === 0) return NOT_STALE;
+    if (stale < used) return PARTIALLY_STALE;
+    return { level: 'all', lastUpdate: this.staleTracker.lastGoodReading() };
+  });
   // Base raw observables per logical path key
   private streams: Map<string, Observable<IPathUpdate>> | undefined;
   private registrations: { pathName: string; next: PathUpdateCallback }[] = [];
-  /** Per wildcard key, the callback its subscription calls: swapped in place, never resubscribed. */
-  private readonly wildcardCallbacks = new Map<string, { next: PathUpdateCallback }>();
+  /**
+   * Per wildcard key, the callback its subscription calls (swapped in place, never resubscribed)
+   * and the updates waiting for the next sample.
+   */
+  private readonly wildcardCallbacks = new Map<string, { next: PathUpdateCallback; pending: Map<string, IPathUpdate> }>();
   // Active subscriptions per path (so we can surgically unsubscribe changed/removed paths)
   private subscriptions = new Map<string, { sub: Subscription; signature: string }>();
   // Track identity of the cached base observable (path + normalized source) per path key
@@ -86,41 +100,10 @@ export class WidgetStreamsDirective implements OnDestroy {
   // regardless of how many times widgets pointed at it come and go.
   private baseIdentities = new Map<string, { path: string; source: string }>();
 
-  /**
-   * Records whether a path's latest update is stale. Allocation-free while nothing changes;
-   * writes the signal only when the widget's state flips.
-   */
-  private markStale(pathName: string, path: string, stale: boolean): void {
-    let paths = this.stalePaths.get(pathName);
-    if ((paths?.has(path) ?? false) === stale) return;
-    if (stale) {
-      if (!paths) {
-        paths = new Set<string>();
-        this.stalePaths.set(pathName, paths);
-      }
-      paths.add(path);
-      this.staleCount++;
-    } else {
-      paths!.delete(path);
-      this.staleCount--;
-      if (paths!.size === 0) this.stalePaths.delete(pathName);
-    }
-    this.anyPathStale.set(this.staleCount > 0);
-  }
-
-  /** Drops the staleness of every path a path key read. */
-  private forgetStale(pathName: string): void {
-    const paths = this.stalePaths.get(pathName);
-    if (!paths) return;
-    this.staleCount -= paths.size;
-    this.stalePaths.delete(pathName);
-    this.anyPathStale.set(this.staleCount > 0);
-  }
-
   /** Release this path key's DataService base registration, if it currently holds one. */
   private releaseBase(pathName: string): void {
     // The path key no longer reads that data: drop its staleness and wildcard callback with it.
-    this.forgetStale(pathName);
+    this.staleTracker.forget(pathName);
     this.wildcardCallbacks.delete(pathName);
     const identity = this.baseIdentities.get(pathName);
     if (identity) {
@@ -139,8 +122,8 @@ export class WidgetStreamsDirective implements OnDestroy {
   private buildObserver(pathKey: string, path: string, next: PathUpdateCallback): Observer<IPathUpdate> {
     return {
       next: v => {
-        this.markStale(pathKey, path, v?.staleness?.stale === true);
-        next(v, path);
+        if (v?.staleness) this.staleTracker.arrive(pathKey, path, v);
+        this.staleTracker.delivered(pathKey, path, next(v, path) !== false);
       },
       error: err => console.error('[Widget] Observer got an error: ' + err),
       complete: () => { }
@@ -286,11 +269,11 @@ export class WidgetStreamsDirective implements OnDestroy {
     this.baseSignatures.delete(pathName);
     this.releaseBase(pathName);
 
-    const callback = { next };
-    this.wildcardCallbacks.set(pathName, callback);
-    const sampleMs = this.sampleTimeOf(pathCfg);
     // Latest update per path since the last delivery: at most one per path per sampleTime.
     const pending = new Map<string, IPathUpdate>();
+    const callback = { next, pending };
+    this.wildcardCallbacks.set(pathName, callback);
+    const sampleMs = this.sampleTimeOf(pathCfg);
     let timer: ReturnType<typeof setTimeout> | null = null;
     // Known paths arrive synchronously within subscribe(): delivered at once (one first paint).
     // With nothing known yet, the first update is delivered at once too; later ones are sampled.
@@ -298,7 +281,7 @@ export class WidgetStreamsDirective implements OnDestroy {
     let delivered = false;
     const deliverPending = () => {
       timer = null;
-      for (const [path, update] of pending) callback.next(update, path);
+      for (const [path, update] of pending) this.staleTracker.delivered(pathName, path, callback.next(update, path) !== false);
       pending.clear();
     };
 
@@ -307,10 +290,10 @@ export class WidgetStreamsDirective implements OnDestroy {
       .subscribe({
         next: ({ path, update }) => {
           // Staleness counts at once: the host's indicator does not wait for the sample.
-          this.markStale(pathName, path, update.staleness.stale);
+          this.staleTracker.arrive(pathName, path, update);
           if (subscribing || !delivered) {
             delivered = true;
-            callback.next(update, path);
+            this.staleTracker.delivered(pathName, path, callback.next(update, path) !== false);
             return;
           }
           pending.set(path, update);
@@ -406,9 +389,7 @@ export class WidgetStreamsDirective implements OnDestroy {
       for (const pathName of [...this.baseIdentities.keys()]) {
         this.releaseBase(pathName);
       }
-      for (const pathName of [...this.stalePaths.keys()]) {
-        this.forgetStale(pathName);
-      }
+      this.staleTracker.forgetAll();
       this.registrations = [];
       return;
     }
@@ -559,6 +540,12 @@ export class WidgetStreamsDirective implements OnDestroy {
     const wildcardCallback = existing?.signature === sig ? this.wildcardCallbacks.get(pathName) : undefined;
     if (wildcardCallback) {
       wildcardCallback.next = next;
+      // The new callback (e.g. a new device selection) gets each path's latest update, the ones
+      // waiting for the sample included, and decides again which paths it uses.
+      wildcardCallback.pending.clear();
+      for (const [path, update] of this.staleTracker.latest(pathName)) {
+        this.staleTracker.delivered(pathName, path, next(update, path) !== false);
+      }
       return;
     }
     if (existing && existing.signature === sig && prevReg === next) return;
