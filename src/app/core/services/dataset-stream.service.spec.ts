@@ -6,12 +6,14 @@ import { SettingsService } from './settings.service';
 import { IAppConfig } from '../interfaces/app-settings.interfaces';
 import { DataService, FRESH_STALENESS, IPathUpdate } from './data.service';
 import { HistoryApiClientService } from './history-api-client.service';
+import { IDataStreamLoss } from './connection-state-machine.service';
 import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
 
 
 describe('DatasetStreamService', () => {
     let historyServiceMock: { getValues: ReturnType<typeof vi.fn> };
     let dataServiceMock: Partial<DataService> & { subscribePath: ReturnType<typeof vi.fn>; unsubscribePath: ReturnType<typeof vi.fn> };
+    const dataStreamLost = signal<IDataStreamLoss>({ lost: false, since: null });
 
     beforeEach(() => {
         historyServiceMock = {
@@ -29,6 +31,7 @@ describe('DatasetStreamService', () => {
 
         dataServiceMock = {
             getPathUnitType: () => 'number',
+            dataStreamLost: dataStreamLost.asReadonly(),
             subscribePath: vi.fn(() => of({ data: { value: 1, timestamp: null }, state: 'normal' as const, staleness: FRESH_STALENESS })).mockName("DataService.subscribePath"),
             unsubscribePath: vi.fn().mockName("DataService.unsubscribePath")
         };
@@ -41,6 +44,7 @@ describe('DatasetStreamService', () => {
                 { provide: HistoryApiClientService, useValue: historyServiceMock }
             ]
         });
+        dataStreamLost.set({ lost: false, since: null });
     });
 
     it('should be created', inject([DatasetStreamService], (service: DatasetStreamService) => {
@@ -554,6 +558,42 @@ describe('DatasetStreamService', () => {
         path$.next(fresh(6));
         await tick();
         expect(dataSource.historicalData.at(-1)).toBe(6);
+
+        service.ngOnDestroy();
+        vi.useRealTimers();
+    }));
+
+    it('stops adding datapoints while KIP has lost its data stream', inject([DatasetStreamService], async (service: DatasetStreamService) => {
+        vi.useFakeTimers();
+        const config: IDatasetServiceDatasetConfig = {
+            uuid: 'ds-loss',
+            path: 'navigation.speedOverGround',
+            pathSource: 'default',
+            baseUnit: 'number',
+            timeScaleFormat: 'minute',
+            period: 10,
+            label: 'ds-loss'
+        };
+        const privateApi = service as unknown as {
+            _svcDatasetConfigs: IDatasetServiceDatasetConfig[];
+            start: (uuid: string) => Promise<void>;
+            _svcDataSource: { uuid: string; historicalData: number[]; sampleTime: number }[];
+        };
+        privateApi._svcDatasetConfigs = [config];
+        await privateApi.start(config.uuid);
+        const dataSource = privateApi._svcDataSource.find(entry => entry.uuid === config.uuid)!;
+        const tick = () => vi.advanceTimersByTimeAsync(dataSource.sampleTime);
+        await tick();
+        const beforeLoss = dataSource.historicalData.length;
+
+        dataStreamLost.set({ lost: true, since: new Date() });
+        await tick();
+        await tick();
+        expect(dataSource.historicalData.length).toBe(beforeLoss);
+
+        dataStreamLost.set({ lost: false, since: null });
+        await tick();
+        expect(dataSource.historicalData.length).toBe(beforeLoss + 1);
 
         service.ngOnDestroy();
         vi.useRealTimers();

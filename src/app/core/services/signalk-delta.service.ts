@@ -26,6 +26,14 @@ export interface IStreamStatus {
   hasToken: boolean;
 }
 
+/** What `emitValue` adds for a value Signal K timed out. */
+interface ITimedOutEmit {
+  staleSince: string;
+  /** The source's last good reading timestamp. */
+  timestamp: string;
+  lastValue: unknown;
+}
+
 @Injectable({
     providedIn: 'root'
   })
@@ -59,6 +67,10 @@ export class SignalKDeltaService implements OnDestroy {
   private readonly WS_CONNECTION_SUBSCRIBE = "?subscribe=";
   private readonly WS_CONNECTION_META = "&sendMeta=all"; // default but we could use none + specific paths in the future
   private socketWS$: WebSocketSubject<object> | null = null;
+  /** Generation of the current socket: each new socket gets the next number. */
+  private _socketGeneration = 0;
+  /** Generation of the last socket KIP closed itself (closeWS). */
+  private _closedOnPurposeGeneration = 0;
   public socketWSCloseEvent$ = new Subject<CloseEvent>();
   public socketWSOpenEvent$ = new Subject<Event>();
 
@@ -153,24 +165,32 @@ export class SignalKDeltaService implements OnDestroy {
         this.connectionStateMachine.onWebSocketConnected();
       });
 
-    // WebSocket closed Event Handling
-    this.socketWSCloseEvent$
-      .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe(event => {
-        if (event.wasClean) {
-          console.log('[Delta Service] WebSocket closed cleanly');
-          this.streamEndpoint.message = "WebSocket closed";
-          this.streamEndpoint.operation = 0;
-        } else {
-          console.log('[Delta Service] WebSocket terminated due to socket error');
-          this.streamEndpoint.message = "WebSocket error";
-          this.streamEndpoint.operation = 3;
+  }
 
-          // Notify ConnectionStateMachine of WebSocket error
-          this.connectionStateMachine.onWebSocketError('WebSocket connection lost');
-        }
-        this.streamEndpoint$.next(this.streamEndpoint);
-      });
+  /**
+   * Handles the close of the socket of a given generation. Only a close KIP asked for (closeWS)
+   * is normal. Any other close of the current socket is a lost connection, even a clean one:
+   * the server sends a clean close when it shuts down or restarts. A late close event from a
+   * socket KIP already replaced is ignored.
+   */
+  private handleSocketClosed(event: CloseEvent, generation: number): void {
+    this.socketWSCloseEvent$.next(event);
+    if (generation !== this._socketGeneration) {
+      return;
+    }
+    if (generation === this._closedOnPurposeGeneration) {
+      console.log('[Delta Service] WebSocket closed');
+      this.streamEndpoint.message = "WebSocket closed";
+      this.streamEndpoint.operation = 0;
+    } else {
+      console.log(`[Delta Service] WebSocket ${event.wasClean ? 'closed by the server' : 'terminated due to socket error'}`);
+      this.streamEndpoint.message = "WebSocket error";
+      this.streamEndpoint.operation = 3;
+
+      // Notify ConnectionStateMachine of WebSocket error
+      this.connectionStateMachine.onWebSocketError('WebSocket connection lost');
+    }
+    this.streamEndpoint$.next(this.streamEndpoint);
   }
 
   /**
@@ -256,9 +276,10 @@ export class SignalKDeltaService implements OnDestroy {
     } else {
       this.streamEndpoint.hasToken = false;
     }
+    const generation = ++this._socketGeneration;
     return webSocket({
       url: this.endpointWS + args,
-      closeObserver: this.socketWSCloseEvent$,
+      closeObserver: { next: (event: CloseEvent) => this.handleSocketClosed(event, generation) },
       openObserver: this.socketWSOpenEvent$
     })
   }
@@ -268,6 +289,7 @@ export class SignalKDeltaService implements OnDestroy {
   */
   public closeWS(reason: string) {
     if (this.socketWS$) {
+      this._closedOnPurposeGeneration = this._socketGeneration;
       this.streamEndpoint.operation = 4; // closing status. Internal - no need to push to Observers
       console.log("[Delta Service] " + reason + ": WebSocket closing...");
       this.socketWS$.complete();
@@ -372,17 +394,25 @@ export class SignalKDeltaService implements OnDestroy {
     }
   }
 
-  /** Emits one path value. `objectRoot` is the path of the object it was flattened out of, if any. */
-  private emitValue(context: string, path: string, update: ISignalKUpdateMessage, value: unknown, objectRoot?: string): void {
+  /**
+   * Emits one path value. `objectRoot` is the path of the object it was flattened out of, if any.
+   * `timedOut` is set for a value Signal K timed out. Optional fields are only added when set,
+   * so a plain reading stays the smallest object.
+   */
+  private emitValue(context: string, path: string, update: ISignalKUpdateMessage, value: unknown, objectRoot?: string, timedOut?: ITimedOutEmit): void {
     const dataPath: IPathValueData = {
       context,
       path,
       source: update.$source,
-      timestamp: update.timestamp,
+      timestamp: timedOut?.timestamp ?? update.timestamp,
       value,
     };
     if (objectRoot !== undefined) {
       dataPath.objectRoot = objectRoot;
+    }
+    if (timedOut !== undefined) {
+      dataPath.staleSince = timedOut.staleSince;
+      dataPath.lastValue = timedOut.lastValue;
     }
     this._skValue$.next(dataPath);
   }
@@ -395,33 +425,22 @@ export class SignalKDeltaService implements OnDestroy {
    * times out as well, so leaves KIP holds that the last reading lacked go stale with them.
    */
   private emitTimedOut(context: string, path: string, update: ISignalKUpdateMessage, state: ISignalKValueState): void {
+    const staleSince = update.timestamp;
     const timestamp = state.lastValue?.timestamp ?? update.timestamp;
-    let flattened = false;
-    const emit = (leafPath: string, leafLastValue: unknown, objectRoot?: string): void => {
-      flattened ||= objectRoot !== undefined;
-      const dataPath: IPathValueData = {
-        context,
-        path: leafPath,
-        source: update.$source,
-        timestamp,
-        value: null,
-        staleSince: update.timestamp,
-        lastValue: leafLastValue,
-      };
-      if (objectRoot !== undefined) {
-        dataPath.objectRoot = objectRoot;
-      }
-      this._skValue$.next(dataPath);
-    };
-
     const lastValue = state.lastValue?.value;
-    if (typeof lastValue === 'object' && lastValue !== null) {
-      this.forEachLeaf(path, lastValue, emit);
-      if (flattened) {
-        this._skValue$.next({ context, path, source: update.$source, timestamp, value: null, staleSince: update.timestamp });
-      }
-    } else {
-      emit(path, lastValue);
+
+    if (typeof lastValue !== 'object' || lastValue === null) {
+      this.emitValue(context, path, update, null, undefined, { staleSince, timestamp, lastValue });
+      return;
+    }
+
+    let flattened = false;
+    this.forEachLeaf(path, lastValue, (leafPath, leafLastValue, objectRoot) => {
+      flattened ||= objectRoot !== undefined;
+      this.emitValue(context, leafPath, update, null, objectRoot, { staleSince, timestamp, lastValue: leafLastValue });
+    });
+    if (flattened) {
+      this.emitValue(context, path, update, null, undefined, { staleSince, timestamp, lastValue: undefined });
     }
   }
 

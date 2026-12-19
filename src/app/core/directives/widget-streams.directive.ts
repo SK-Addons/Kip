@@ -1,4 +1,4 @@
-import { Directive, DestroyRef, inject, OnDestroy, signal } from '@angular/core';
+import { computed, Directive, DestroyRef, inject, OnDestroy, signal } from '@angular/core';
 import { DataService, FRESH_STALENESS, IPathUpdate } from '../services/data.service';
 import { UnitsService } from '../services/units.service';
 import { IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
@@ -37,6 +37,15 @@ export class WidgetStreamsDirective implements OnDestroy {
   private readonly dataService = inject(DataService);
   private readonly unitsService = inject(UnitsService);
   private readonly destroyRef = inject(DestroyRef);
+  /** Path keys whose latest update Signal K reported stale. */
+  private readonly stalePaths = new Set<string>();
+  /** Whether `stalePaths` is non-empty; only written when that changes. */
+  private readonly anyPathStale = signal(false);
+  /**
+   * True while any of the widget's observed paths is stale (Signal K Stale Data Detection)
+   * or KIP lost its live data stream. Recomputed only when either changes.
+   */
+  public readonly stale = computed(() => this.anyPathStale() || this.dataService.dataStreamLost().lost);
   // Base raw observables per logical path key
   private streams: Map<string, Observable<IPathUpdate>> | undefined;
   private registrations: { pathName: string; next: (value: IPathUpdate) => void }[] = [];
@@ -53,8 +62,21 @@ export class WidgetStreamsDirective implements OnDestroy {
   private reset$ = new Subject<void>();
   private rootSignature: string | undefined;
 
+  /** Records whether a path key's latest update is stale; writes the signal only when the widget's state flips. */
+  private markStale(pathName: string, stale: boolean): void {
+    if (this.stalePaths.has(pathName) === stale) return;
+    if (stale) {
+      this.stalePaths.add(pathName);
+    } else {
+      this.stalePaths.delete(pathName);
+    }
+    this.anyPathStale.set(this.stalePaths.size > 0);
+  }
+
   /** Release this path key's DataService base registration, if it currently holds one. */
   private releaseBase(pathName: string): void {
+    // The path key no longer reads that data: drop its staleness with it.
+    this.markStale(pathName, false);
     const identity = this.baseIdentities.get(pathName);
     if (identity) {
       this.dataService.unsubscribePath(identity.path, identity.source);
@@ -71,7 +93,10 @@ export class WidgetStreamsDirective implements OnDestroy {
   /** Build a simple Observer wrapper for a given path key. */
   private buildObserver(pathKey: string, next: ((value: IPathUpdate) => void)): Observer<IPathUpdate> {
     return {
-      next: v => next(v),
+      next: v => {
+        this.markStale(pathKey, v?.staleness?.stale === true);
+        next(v);
+      },
       error: err => console.error('[Widget] Observer got an error: ' + err),
       complete: () => { }
     };
@@ -194,7 +219,8 @@ export class WidgetStreamsDirective implements OnDestroy {
         map(x => ({
           data: {
             value: x.data.value == null ? null : toUnit(x.data.value as number),
-            timestamp: x.data.timestamp
+            // Keep the timestamp lazy: most widgets never read it, so no Date is built per emission.
+            get timestamp() { return x.data.timestamp; }
           },
           state: x.state,
           staleness: x.staleness

@@ -5,10 +5,15 @@ import { WidgetStreamsDirective } from './widget-streams.directive';
 import { DataService, IPathUpdate } from '../services/data.service';
 import { SignalKDeltaService } from '../services/signalk-delta.service';
 import { UnitsService } from '../services/units.service';
+import { IDataStreamLoss } from '../services/connection-state-machine.service';
+import { signal } from '@angular/core';
 import { IWidgetSvcConfig, IWidgetPath } from '../interfaces/widgets-interface';
 import { IPathValueData } from '../interfaces/app-interfaces';
 
+const fakeDataStreamLost = signal<IDataStreamLoss>({ lost: false, since: null });
+
 class FakeDataService {
+    readonly dataStreamLost = fakeDataStreamLost.asReadonly();
     calls: {
         path: string;
         source: string;
@@ -601,6 +606,63 @@ describe('WidgetStreamsDirective TTL value reset (#1069)', () => {
         expect(dataSvc.timeoutCalls.length).toBeGreaterThanOrEqual(1);
         // The widget must be reset to null ("--"), not left showing the stale 500.
         expect(hits[hits.length - 1]).toBeNull();
+    });
+});
+
+describe('WidgetStreamsDirective stale signal', () => {
+    let directive: WidgetStreamsDirective;
+    let dataSvc: FakeDataService;
+    const dataStreamLost = fakeDataStreamLost;
+
+    const staleUpdate = (): IPathUpdate =>
+        ({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since: new Date() } });
+    const freshUpdate = (value: number): IPathUpdate =>
+        ({ data: { value, timestamp: new Date() }, state: 'normal', staleness: { stale: false, since: null } });
+
+    beforeEach(() => {
+        dataStreamLost.set({ lost: false, since: null });
+        TestBed.configureTestingModule({
+            providers: [
+                WidgetStreamsDirective,
+                { provide: DataService, useClass: FakeDataService },
+                { provide: UnitsService, useClass: FakeUnitsService }
+            ]
+        });
+        directive = TestBed.inject(WidgetStreamsDirective);
+        dataSvc = TestBed.inject(DataService) as unknown as FakeDataService;
+        directive.setStreamsConfig(makeCfg({ path: 'env.stale', pathType: 'number' }));
+        directive.observe('p', () => undefined);
+    });
+
+    it('is true while an observed path is stale, false again once it recovers', async () => {
+        vi.useFakeTimers();
+        directive.observe('p', () => 0); // rebuild the pipeline under fake timers
+        const subj = dataSvc.subjects.get('env.stale|default')!;
+        expect(directive.stale()).toBe(false);
+
+        subj.next(staleUpdate());
+        expect(directive.stale()).toBe(true);
+
+        subj.next(freshUpdate(4));
+        await vi.advanceTimersByTimeAsync(1000); // next sample
+        expect(directive.stale()).toBe(false);
+        vi.useRealTimers();
+    });
+
+    it('is true while KIP has lost its data stream, without any path update', () => {
+        dataStreamLost.set({ lost: true, since: new Date() });
+        expect(directive.stale()).toBe(true);
+
+        dataStreamLost.set({ lost: false, since: null });
+        expect(directive.stale()).toBe(false);
+    });
+
+    it('forgets a stale path once the widget no longer reads it', () => {
+        dataSvc.subjects.get('env.stale|default')!.next(staleUpdate());
+
+        directive.applyStreamsConfigDiff(makeCfg({ path: 'env.other', pathType: 'number' }));
+
+        expect(directive.stale()).toBe(false);
     });
 });
 

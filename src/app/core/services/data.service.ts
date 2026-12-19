@@ -3,6 +3,7 @@ import { Observable, BehaviorSubject, ReplaySubject, Subject, map, combineLatest
 import { ISkPathData, IPathValueData, IPathMetaData, IMeta, IPathUpdateEvent } from "../interfaces/app-interfaces";
 import { ISignalKDataValueUpdate, ISkMetadata, ISignalKNotification, States, TState } from '../interfaces/signalk-interfaces'
 import { SignalKDeltaService } from './signalk-delta.service';
+import { ConnectionStateMachine } from './connection-state-machine.service';
 import { cloneDeep, merge } from 'lodash-es';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -148,6 +149,11 @@ export interface IPathTreeSubscription {
 export class DataService implements OnDestroy {
   private delta = inject(SignalKDeltaService);
   private readonly _destroyRef = inject(DestroyRef);
+  /**
+   * Global data freshness guard, passed through from the connection layer: true while KIP has
+   * lost its live data stream. Combine it with `IPathUpdate.staleness` to know if a value is current.
+   */
+  public readonly dataStreamLost = inject(ConnectionStateMachine).dataStreamLost;
 
   // Performance stats
   private _deltaUpdatesCounter = 0;
@@ -401,35 +407,11 @@ export class DataService implements OnDestroy {
       return matchingPaths.pathDataUpdate$;
     }
 
-    let pathUpdate: IPathUpdate = {
-      data: {
-        value: null,
-        timestamp: null
-      },
-      state: States.Normal,
-      staleness: FRESH_STALENESS
-    };
-    let metaUpdate: ISkMetadata | null = null;
-
     const dataPath = this._skData.get(path);
-
-    if (dataPath) {
-      const useDefault = source === 'default';
-      const currentValue = useDefault ? dataPath.pathValue : dataPath.sources?.[source]?.sourceValue ?? null;
-      const currentTimestamp = useDefault ? dataPath.pathTimestamp : dataPath.sources?.[source]?.sourceTimestamp ?? null;
-      const currentStaleSince = useDefault ? dataPath.staleSince : dataPath.sources?.[source]?.sourceStaleSince;
-
-      pathUpdate = {
-        data: {
-          value: currentValue,
-          timestamp: currentTimestamp ? new Date(currentTimestamp) : null
-        },
-        state: dataPath.state || States.Normal,
-        staleness: toStaleness(currentStaleSince)
-      };
-
-      metaUpdate = dataPath.meta || null;
-    }
+    const pathUpdate: IPathUpdate = dataPath
+      ? this.buildPathUpdate(dataPath, source)
+      : { data: { value: null, timestamp: null }, state: States.Normal, staleness: FRESH_STALENESS };
+    const metaUpdate: ISkMetadata | null = dataPath?.meta || null;
 
     const newPathSubject: IPathRegistration = {
       path,

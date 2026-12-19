@@ -1,4 +1,4 @@
-import { inject, Injectable, OnDestroy } from '@angular/core';
+import { inject, Injectable, OnDestroy, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { AppLifecycleService } from './app-lifecycle.service';
@@ -30,6 +30,33 @@ export interface IConnectionStatus {
   maxRetries?: number;
   timestamp: Date;
 }
+
+/**
+ * Whether KIP lost its live data stream from Signal K. While `lost`, the values KIP
+ * holds are the last ones received and may no longer be true.
+ */
+export interface IDataStreamLoss {
+  /** True from the moment a live connection drops until the WebSocket is connected again. */
+  lost: boolean;
+  /** When the live connection dropped; `null` while the stream is live. */
+  since: Date | null;
+}
+
+const DATA_STREAM_LIVE: IDataStreamLoss = Object.freeze({ lost: false, since: null });
+
+/**
+ * States that mean a live data stream dropped. Starting a WebSocket on purpose
+ * (e.g. after a token change) is not a loss: KIP goes straight back to Connected.
+ */
+const DATA_STREAM_LOSS_STATES: ReadonlySet<ConnectionState> = new Set([
+  ConnectionState.Disconnected,
+  ConnectionState.HTTPDiscovering,
+  ConnectionState.HTTPError,
+  ConnectionState.HTTPRetrying,
+  ConnectionState.WebSocketError,
+  ConnectionState.WebSocketRetrying,
+  ConnectionState.PermanentFailure
+]);
 
 /**
  * Connection configuration interface
@@ -70,6 +97,18 @@ export class ConnectionStateMachine implements OnDestroy {
 
   // Mode tracking for APP_INITIALIZER compatibility
   private _isInitializationMode = true;
+
+  /** Whether the WebSocket was ever connected: a stream that never ran cannot be lost. */
+  private _hasConnected = false;
+  private readonly _dataStreamLost = signal<IDataStreamLoss>(DATA_STREAM_LIVE);
+  /**
+   * Global guard for data freshness: set once when a live connection drops, cleared when the
+   * WebSocket is connected again. Consumers read this one signal instead of marking each path.
+   *
+   * @example
+   * const stale = computed(() => pathStale() || connection.dataStreamLost().lost);
+   */
+  public readonly dataStreamLost = this._dataStreamLost.asReadonly();
 
   constructor() {
     console.log('[ConnectionStateMachine] Service initialized');
@@ -286,6 +325,8 @@ export class ConnectionStateMachine implements OnDestroy {
    * Check if currently connected (HTTP or WebSocket)
    */
   private setState(state: ConnectionState, message: string, retryCount?: number, maxRetries?: number): void {
+    // Update the guard first, so a state$ subscriber reading it sees it already in step.
+    this.updateDataStreamLoss(state);
     this._currentState$.next(state);
 
     const status = this.createStatus(state, message, retryCount, maxRetries);
@@ -304,6 +345,17 @@ export class ConnectionStateMachine implements OnDestroy {
       // Show other states immediately
       this.clearNotificationTimeout();
       this._status$.next(status);
+    }
+  }
+
+  private updateDataStreamLoss(state: ConnectionState): void {
+    if (state === ConnectionState.Connected) {
+      this._hasConnected = true;
+      if (this._dataStreamLost().lost) {
+        this._dataStreamLost.set(DATA_STREAM_LIVE);
+      }
+    } else if (this._hasConnected && !this._dataStreamLost().lost && DATA_STREAM_LOSS_STATES.has(state)) {
+      this._dataStreamLost.set({ lost: true, since: new Date() });
     }
   }
 

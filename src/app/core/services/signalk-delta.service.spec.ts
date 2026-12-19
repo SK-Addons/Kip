@@ -1,8 +1,9 @@
 import { TestBed, inject } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IPathValueData } from '../interfaces/app-interfaces';
 import { ISignalKDataValueUpdate, ISignalKDeltaMessage } from '../interfaces/signalk-interfaces';
 import { SignalKDeltaService } from './signalk-delta.service';
+import { ConnectionStateMachine } from './connection-state-machine.service';
 
 describe('SignalkDeltaService', () => {
   beforeEach(() => {
@@ -85,6 +86,50 @@ describe('SignalkDeltaService', () => {
         ['navigation.position.longitude', 'navigation.position'],
         ['navigation.speedOverGround', undefined],
       ]);
+    }));
+  });
+
+  describe('socket close', () => {
+    /** The socket internals the close handling works on: each socket gets a generation number. */
+    interface ISocketInternals {
+      _socketGeneration: number;
+      socketWS$: { complete(): void } | null;
+      handleSocketClosed(event: CloseEvent, generation: number): void;
+    }
+    const close = (wasClean: boolean) => ({ wasClean, code: wasClean ? 1001 : 1006 }) as CloseEvent;
+
+    const setup = (service: SignalKDeltaService) => {
+      vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      const onError = vi.spyOn(TestBed.inject(ConnectionStateMachine), 'onWebSocketError').mockImplementation(() => undefined);
+      const internals = service as unknown as ISocketInternals;
+      internals._socketGeneration = 3;
+      internals.socketWS$ = { complete: () => undefined };
+      return { internals, onError };
+    };
+
+    it('reports a clean close from the server as a lost connection', inject([SignalKDeltaService], (service: SignalKDeltaService) => {
+      const { internals, onError } = setup(service);
+
+      internals.handleSocketClosed(close(true), 3);
+
+      expect(onError).toHaveBeenCalledOnce();
+    }));
+
+    it('does not report a close KIP asked for', inject([SignalKDeltaService], (service: SignalKDeltaService) => {
+      const { internals, onError } = setup(service);
+
+      service.closeWS('test');
+      internals.handleSocketClosed(close(true), 3);
+
+      expect(onError).not.toHaveBeenCalled();
+    }));
+
+    it('ignores a late close from a socket KIP already replaced', inject([SignalKDeltaService], (service: SignalKDeltaService) => {
+      const { internals, onError } = setup(service);
+
+      internals.handleSocketClosed(close(false), 2);
+
+      expect(onError).not.toHaveBeenCalled();
     }));
   });
 });
