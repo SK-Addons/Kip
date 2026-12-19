@@ -75,9 +75,9 @@ export function radialGaugeWidget({ path = 'self.navigation.speedOverGround', un
   });
 }
 
-export function aisRadarWidget() {
+export function aisRadarWidget({ w = 24, h = 24 } = {}) {
   const uuid = uid('ais');
-  return (x, y) => node(24, 24, x, y, {
+  return (x, y) => node(w, h, x, y, {
     type: 'widget-ais-radar', uuid,
     config: {
       filterSelfPaths: false, color: 'grey',
@@ -104,14 +104,44 @@ export function buildDashboards(factories, cols = 24) {
   return [{ id: uid('dash'), name: 'Perf', icon: 'dashboard-dashboard', collapseSplitShell: false, configuration }];
 }
 
-/** The full localStorage bundle as {key: jsonString}. signalKUrl is patched to `origin` at inject time. */
-export function localStorageBundle({ origin, subscribeAll, dashboards, app = appConfig() }) {
+/** App configVersion the builders above produce. */
+export const CURRENT_CONFIG_VERSION = 13;
+
+/**
+ * Rewrite dashboards built for the current app config version into the shape an
+ * older build expects. configVersion 12 (before the GridStack 14 upgrade) stores
+ * grid items as `{ selector, input }` and widget configs carry the data timeout fields.
+ */
+export function dashboardsForConfigVersion(dashboards, configVersion = CURRENT_CONFIG_VERSION) {
+  if (configVersion >= CURRENT_CONFIG_VERSION) return dashboards;
+  return dashboards.map((dash) => ({
+    ...dash,
+    configuration: dash.configuration.map(({ component, props, ...item }) => ({
+      ...item,
+      selector: component,
+      input: {
+        ...props,
+        widgetProperties: {
+          ...props.widgetProperties,
+          config: { ...props.widgetProperties.config, enableTimeout: false, dataTimeout: 5 },
+        },
+      },
+    })),
+  }));
+}
+
+/**
+ * The full localStorage bundle as {key: jsonString}. signalKUrl is patched to `origin` at inject time.
+ * `configVersion` selects the config shape of the build under test (12 for builds before the
+ * GridStack 14 upgrade, 13 after it).
+ */
+export function localStorageBundle({ origin, subscribeAll, dashboards, configVersion = CURRENT_CONFIG_VERSION, app = appConfig({ configVersion }) }) {
   const cc = connectionConfig(subscribeAll);
   cc.signalKUrl = origin;
   return {
     connectionConfig: JSON.stringify(cc),
     appConfig: JSON.stringify(app),
-    dashboardsConfig: JSON.stringify(dashboards),
+    dashboardsConfig: JSON.stringify(dashboardsForConfigVersion(dashboards, configVersion)),
     themeConfig: JSON.stringify(themeConfig),
   };
 }

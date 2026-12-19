@@ -123,9 +123,15 @@ export async function startServer({ publicDir, base, port }) {
     try { if (!(await stat(file)).isFile()) throw 0; } catch {
       if (!extname(rel)) file = join(publicDir, 'index.html'); else { res.writeHead(404); return res.end('nf'); }
     }
+    // Caching as the Signal K server serves a webapp (Express static defaults): the browser
+    // may keep every file but revalidates it on each load (max-age=0, ETag → 304).
     try {
+      const info = await stat(file);
+      const etag = `W/"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
+      const headers = { 'Cache-Control': 'public, max-age=0', ETag: etag, 'Last-Modified': info.mtime.toUTCString() };
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
       const body = await readFile(file);
-      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      res.writeHead(200, { ...headers, 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' });
       res.end(body);
     } catch { res.writeHead(404); res.end('nf'); }
   });

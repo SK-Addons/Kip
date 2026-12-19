@@ -39,12 +39,13 @@ export function buildRadarScene() {
  * @param {boolean} [options.subscribeAll] Whether the app should subscribe to all paths.
  * @param {object} [options.control] Server control to apply when capturing from live scenario data.
  * @param {object} [options.staticScene] Optional fixed scene for the standalone helper.
+ * @param {number} [options.configVersion] App config version of the build (see localStorageBundle).
  * @returns {Promise<string>} Absolute screenshot path.
  */
-export async function captureRadarScreenshot({ browser, server, outDir, fileName, dashboards, subscribeAll = true, control, staticScene }) {
+export async function captureRadarScreenshot({ browser, server, outDir, fileName, dashboards, subscribeAll = true, control, staticScene, configVersion }) {
   const sceneDashboards = dashboards ?? buildDashboards([aisRadarWidget()]);
   const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: DEVICE_SCALE_FACTOR });
-  const bundle = localStorageBundle({ origin: server.origin, subscribeAll, dashboards: sceneDashboards });
+  const bundle = localStorageBundle({ origin: server.origin, subscribeAll, dashboards: sceneDashboards, configVersion });
   await ctx.addInitScript({ content: `window.__KIP_TEST__=true;` + Object.entries(bundle).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('') });
   const page = await ctx.newPage();
 
