@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetBmsComponent } from './widget-bms.component';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import { DataService, IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
@@ -62,7 +62,8 @@ describe('WidgetBmsComponent', () => {
         path,
         update: {
             data: { value, timestamp: new Date('2026-01-01T00:00:00.000Z') },
-            state: States.Normal
+            state: States.Normal,
+            staleness: FRESH_STALENESS
         }
     });
 
@@ -172,7 +173,7 @@ describe('WidgetBmsComponent', () => {
     });
 
     it('uses the widget colour for charge and status, and the zone colour for readings in a zone', () => {
-        const warn = (path: string, value: number): IPathUpdateWithPath => ({ ...makeUpdate(path, value), update: { data: { value, timestamp: new Date() }, state: States.Warn } });
+        const warn = (path: string, value: number): IPathUpdateWithPath => ({ ...makeUpdate(path, value), update: { data: { value, timestamp: new Date() }, state: States.Warn, staleness: FRESH_STALENESS } });
         createWith([
             makeUpdate('self.electrical.batteries.house.capacity.stateOfCharge', 0.78),
             makeUpdate('self.electrical.batteries.house.current', 18.4),

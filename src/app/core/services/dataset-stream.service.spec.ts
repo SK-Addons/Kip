@@ -4,9 +4,9 @@ import { signal } from '@angular/core';
 import { DatasetStreamService, IDatasetServiceDatasetConfig, TimeScaleFormat } from './dataset-stream.service';
 import { SettingsService } from './settings.service';
 import { IAppConfig } from '../interfaces/app-settings.interfaces';
-import { DataService } from './data.service';
+import { DataService, FRESH_STALENESS, IPathUpdate } from './data.service';
 import { HistoryApiClientService } from './history-api-client.service';
-import { firstValueFrom, of } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
 
 
 describe('DatasetStreamService', () => {
@@ -29,7 +29,7 @@ describe('DatasetStreamService', () => {
 
         dataServiceMock = {
             getPathUnitType: () => 'number',
-            subscribePath: vi.fn(() => of({ data: { value: 1, timestamp: null }, state: 'normal' as const })).mockName("DataService.subscribePath"),
+            subscribePath: vi.fn(() => of({ data: { value: 1, timestamp: null }, state: 'normal' as const, staleness: FRESH_STALENESS })).mockName("DataService.subscribePath"),
             unsubscribePath: vi.fn().mockName("DataService.unsubscribePath")
         };
 
@@ -517,5 +517,45 @@ describe('DatasetStreamService', () => {
         const datapoint = await firstValueFrom(owned$!);
         expect(datapoint.data.value).toBe(1);
         expect(service.getDataSourceInfo('orphan')).toBeUndefined();
+    }));
+
+    it('stops adding datapoints while the value is stale and resumes on the next reading', inject([DatasetStreamService], async (service: DatasetStreamService) => {
+        vi.useFakeTimers();
+        const fresh = (value: number): IPathUpdate => ({ data: { value, timestamp: null }, state: 'normal', staleness: FRESH_STALENESS });
+        const path$ = new BehaviorSubject<IPathUpdate>(fresh(4));
+        dataServiceMock.subscribePath.mockReturnValue(path$.asObservable());
+        const config: IDatasetServiceDatasetConfig = {
+            uuid: 'ds-stale',
+            path: 'navigation.speedOverGround',
+            pathSource: 'default',
+            baseUnit: 'number',
+            timeScaleFormat: 'minute',
+            period: 10,
+            label: 'ds-stale'
+        };
+        const privateApi = service as unknown as {
+            _svcDatasetConfigs: IDatasetServiceDatasetConfig[];
+            start: (uuid: string) => Promise<void>;
+            _svcDataSource: { uuid: string; historicalData: number[]; sampleTime: number }[];
+        };
+        privateApi._svcDatasetConfigs = [config];
+        await privateApi.start(config.uuid);
+        const dataSource = privateApi._svcDataSource.find(entry => entry.uuid === config.uuid)!;
+        const tick = () => vi.advanceTimersByTimeAsync(dataSource.sampleTime);
+
+        await tick();
+        const beforeStale = dataSource.historicalData.length;
+
+        path$.next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since: new Date() } });
+        await tick();
+        await tick();
+        expect(dataSource.historicalData.length).toBe(beforeStale);
+
+        path$.next(fresh(6));
+        await tick();
+        expect(dataSource.historicalData.at(-1)).toBe(6);
+
+        service.ngOnDestroy();
+        vi.useRealTimers();
     }));
 });

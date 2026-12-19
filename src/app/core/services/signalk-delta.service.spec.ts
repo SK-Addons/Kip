@@ -1,5 +1,7 @@
 import { TestBed, inject } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { IPathValueData } from '../interfaces/app-interfaces';
+import { ISignalKDataValueUpdate, ISignalKDeltaMessage } from '../interfaces/signalk-interfaces';
 import { SignalKDeltaService } from './signalk-delta.service';
 
 describe('SignalkDeltaService', () => {
@@ -12,4 +14,77 @@ describe('SignalkDeltaService', () => {
   it('should be created', inject([SignalKDeltaService], (service: SignalKDeltaService) => {
     expect(service).toBeTruthy();
   }));
+
+  describe('Signal K stale data detection', () => {
+    const SELF = 'vessels.urn:mrn:signalk:uuid:self';
+    const DECLARED_AT = '2026-03-28T10:01:15.000Z';
+    const LAST_READING_AT = '2026-03-28T10:00:00.000Z';
+
+    /** Feeds one websocket message to the service and returns the path values it emitted. */
+    const receive = (service: SignalKDeltaService, message: ISignalKDeltaMessage): IPathValueData[] => {
+      const emitted: IPathValueData[] = [];
+      const sub = service.subscribeDataPathsUpdates().subscribe(value => emitted.push(value));
+      (service as unknown as { processWebsocketMessage(msg: ISignalKDeltaMessage): void }).processWebsocketMessage(message);
+      sub.unsubscribe();
+      return emitted;
+    };
+
+    const delta = (values: ISignalKDataValueUpdate[], timestamp = DECLARED_AT): ISignalKDeltaMessage =>
+      ({ context: SELF, updates: [{ $source: 'n2k.1', timestamp, values }] });
+
+    it('emits a timed-out value as null, stale since the update, with the last good reading timestamp',
+      inject([SignalKDeltaService], (service: SignalKDeltaService) => {
+        const emitted = receive(service, delta([{
+          path: 'navigation.speedOverGround',
+          value: null,
+          state: { timedOut: true, lastValue: { timestamp: LAST_READING_AT, value: 5.5 } }
+        }]));
+
+        expect(emitted).toEqual([{
+          context: SELF,
+          path: 'navigation.speedOverGround',
+          source: 'n2k.1',
+          timestamp: LAST_READING_AT,
+          value: null,
+          staleSince: DECLARED_AT,
+          lastValue: 5.5
+        }]);
+      }));
+
+    it('times out each flattened leaf when the timed-out value was an object',
+      inject([SignalKDeltaService], (service: SignalKDeltaService) => {
+        const emitted = receive(service, delta([{
+          path: 'navigation.position',
+          value: null,
+          state: { timedOut: true, lastValue: { timestamp: LAST_READING_AT, value: { latitude: 45.1, longitude: -73.2 } } }
+        }]));
+
+        expect(emitted.map(v => [v.path, v.value, v.staleSince, v.lastValue, v.objectRoot])).toEqual([
+          ['navigation.position.latitude', null, DECLARED_AT, 45.1, 'navigation.position'],
+          ['navigation.position.longitude', null, DECLARED_AT, -73.2, 'navigation.position'],
+          ['navigation.position', null, DECLARED_AT, undefined, undefined],
+        ]);
+      }));
+
+    it('keeps a null the source sent as a fresh value', inject([SignalKDeltaService], (service: SignalKDeltaService) => {
+      const emitted = receive(service, delta([{ path: 'environment.depth.belowTransducer', value: null }]));
+
+      expect(emitted).toHaveLength(1);
+      expect(emitted[0].value).toBeNull();
+      expect(emitted[0].staleSince).toBeUndefined();
+    }));
+
+    it('tags values flattened out of an object with the object path', inject([SignalKDeltaService], (service: SignalKDeltaService) => {
+      const emitted = receive(service, delta([
+        { path: 'navigation.position', value: { latitude: 45.1, longitude: -73.2 } },
+        { path: 'navigation.speedOverGround', value: 5.5 }
+      ]));
+
+      expect(emitted.map(v => [v.path, v.objectRoot])).toEqual([
+        ['navigation.position.latitude', 'navigation.position'],
+        ['navigation.position.longitude', 'navigation.position'],
+        ['navigation.speedOverGround', undefined],
+      ]);
+    }));
+  });
 });

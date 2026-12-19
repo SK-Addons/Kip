@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { WidgetEngineComponent } from './widget-engine.component';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import { DataService, IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { INotification, NotificationsService } from '../../core/services/notifications.service';
@@ -63,7 +63,7 @@ describe('WidgetEngineComponent', () => {
 
   const update = (path: string, value: unknown, state: TState = States.Normal): IPathUpdateWithPath => ({
     path,
-    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state }
+    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS }
   });
   const alarm = (path: string, state: string): INotification =>
     ({ path, value: { state, method: [], message: '', timestamp: '2026-01-01T00:00:00Z' } }) as unknown as INotification;

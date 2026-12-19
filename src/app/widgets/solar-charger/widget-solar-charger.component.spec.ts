@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetSolarChargerComponent } from './widget-solar-charger.component';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import { DataService, IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
@@ -55,7 +55,8 @@ describe('WidgetSolarChargerComponent', () => {
     path,
     update: {
       data: { value, timestamp: new Date('2026-01-01T00:00:00.000Z') },
-      state
+      state,
+      staleness: FRESH_STALENESS
     }
   });
 

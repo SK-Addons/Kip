@@ -327,6 +327,36 @@ describe('WidgetStreamsDirective', () => {
         expect(hits).toEqual([21, null]);
     });
 
+    it('lets a stale null through suppressBootstrapNull, so a path stale at startup is reported', async () => {
+        vi.useFakeTimers();
+        const cfg = makeCfg({ path: 'env.stale-boot', source: null, pathType: 'number', sampleTime: 50, suppressBootstrapNull: true });
+        directive.setStreamsConfig(cfg);
+
+        const hits: IPathUpdate[] = [];
+        directive.observe('p', u => hits.push(u));
+
+        const since = new Date('2026-03-28T10:01:15.000Z');
+        dataSvc.subjects.get('env.stale-boot|default')!
+            .next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since } });
+
+        expect(hits.map(u => [u.data.value, u.staleness])).toEqual([[null, { stale: true, since }]]);
+    });
+
+    it('keeps staleness through unit conversion', async () => {
+        vi.useFakeTimers();
+        const cfg = makeCfg({ path: 'env.stale-units', source: null, pathType: 'number', sampleTime: 50, convertUnitTo: 'x10' });
+        directive.setStreamsConfig(cfg);
+
+        const hits: IPathUpdate[] = [];
+        directive.observe('p', u => hits.push(u));
+
+        const since = new Date('2026-03-28T10:01:15.000Z');
+        dataSvc.subjects.get('env.stale-units|default')!
+            .next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since } });
+
+        expect(hits[0].staleness).toEqual({ stale: true, since });
+    });
+
     it('treats suppressBootstrapNull as part of the path signature', () => {
         const cfg1 = makeCfg({ path: 'env.sig', source: null, pathType: 'number', sampleTime: 50, suppressBootstrapNull: false });
         directive.setStreamsConfig(cfg1);

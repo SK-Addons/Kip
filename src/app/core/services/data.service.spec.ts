@@ -3,7 +3,7 @@ import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { IMeta, IPathMetaData, IPathValueData, ISkPathData } from '../interfaces/app-interfaces';
 import { ISignalKDataValueUpdate, States } from '../interfaces/signalk-interfaces';
-import { DataService, IPathUpdate, IPathUpdateWithPath } from './data.service';
+import { DataService, FRESH_STALENESS, IPathUpdate, IPathUpdateWithPath } from './data.service';
 import { SignalKDeltaService } from './signalk-delta.service';
 
 describe('DataService', () => {
@@ -462,5 +462,102 @@ describe('DataService', () => {
 
     expect(service.getPathObject('self.navigation.speedOverGround')).toBeTruthy();
     expect(service.getCachedPaths()).toContain('self.navigation.speedOverGround');
+  });
+
+  describe('Signal K stale data', () => {
+    const DECLARED_AT = '2026-03-28T10:01:15.000Z';
+    const LAST_READING_AT = '2026-03-28T10:00:00.000Z';
+
+    const reading = (path: string, value: unknown, extra: Partial<IPathValueData> = {}): IPathValueData => ({
+      context: 'self',
+      path,
+      source: 'n2k.1',
+      timestamp: LAST_READING_AT,
+      value,
+      ...extra,
+    });
+
+    const timedOut = (path: string, lastValue: unknown, extra: Partial<IPathValueData> = {}): IPathValueData =>
+      reading(path, null, { staleSince: DECLARED_AT, lastValue, ...extra });
+
+    const latest = (path: string, source = 'default'): IPathUpdate => {
+      let update: IPathUpdate | undefined;
+      service.subscribePath(path, source).subscribe(u => (update = u)).unsubscribe();
+      return update!;
+    };
+
+    it('reports a timed-out value as stale, null, with the last good reading timestamp', () => {
+      const updates: IPathUpdate[] = [];
+      service.subscribePath('self.navigation.speedOverGround', 'default').subscribe(u => updates.push(u));
+
+      dataPathUpdates$.next(reading('navigation.speedOverGround', 5.5));
+      dataPathUpdates$.next(timedOut('navigation.speedOverGround', 5.5));
+
+      const stale = updates.at(-1)!;
+      expect(stale.data.value).toBeNull();
+      expect(stale.data.timestamp).toEqual(new Date(LAST_READING_AT));
+      expect(stale.staleness).toEqual({ stale: true, since: new Date(DECLARED_AT) });
+    });
+
+    it('tells a null the source sent from a stale null', () => {
+      dataPathUpdates$.next(reading('environment.depth.belowTransducer', null));
+
+      const update = latest('self.environment.depth.belowTransducer');
+      expect(update.data.value).toBeNull();
+      expect(update.staleness).toBe(FRESH_STALENESS);
+    });
+
+    it('recovers on the next normal reading', () => {
+      dataPathUpdates$.next(timedOut('navigation.speedOverGround', 5.5));
+      dataPathUpdates$.next(reading('navigation.speedOverGround', 6.1));
+
+      const update = latest('self.navigation.speedOverGround');
+      expect(update.data.value).toBe(6.1);
+      expect(update.staleness).toBe(FRESH_STALENESS);
+    });
+
+    it('gives a late subscriber, a source read and a tree read the same staleness', () => {
+      dataPathUpdates$.next(timedOut('navigation.speedOverGround', 5.5));
+
+      const tree: IPathUpdateWithPath[] = [];
+      service.subscribePathTree('self.navigation.*').subscribe(item => tree.push(item));
+
+      expect(latest('self.navigation.speedOverGround').staleness.stale).toBe(true);
+      expect(latest('self.navigation.speedOverGround', 'n2k.1').staleness.stale).toBe(true);
+      expect(tree[0].update.staleness.stale).toBe(true);
+    });
+
+    it('types a path that arrives already stale from its last good value', () => {
+      dataPathUpdates$.next(timedOut('navigation.speedOverGround', 5.5));
+
+      expect(service.getPathsByType('number')).toContain('self.navigation.speedOverGround');
+    });
+
+    it('times out every leaf KIP holds for an object, also those the last reading lacked', () => {
+      const root = 'navigation.position';
+      dataPathUpdates$.next(reading(`${root}.latitude`, 45.1, { objectRoot: root }));
+      dataPathUpdates$.next(reading(`${root}.altitude`, 12, { objectRoot: root }));
+
+      // As the delta service emits it: the last reading's leaves, then the object path.
+      dataPathUpdates$.next(timedOut(`${root}.latitude`, 45.1, { objectRoot: root }));
+      dataPathUpdates$.next(timedOut(root, undefined));
+
+      expect(latest('self.navigation.position.latitude').staleness.stale).toBe(true);
+      expect(latest('self.navigation.position.altitude').staleness.stale).toBe(true);
+      expect(latest('self.navigation.position.altitude').data.value).toBeNull();
+      expect(service.getCachedPaths()).not.toContain('self.navigation.position');
+    });
+
+    it('applies a null the source sent for a whole object to the leaves flattened out of it', () => {
+      const root = 'navigation.position';
+      dataPathUpdates$.next(reading(`${root}.latitude`, 45.1, { objectRoot: root }));
+      dataPathUpdates$.next(reading(`${root}.longitude`, -73.2, { objectRoot: root }));
+
+      dataPathUpdates$.next(reading(root, null));
+
+      expect(latest('self.navigation.position.latitude').data.value).toBeNull();
+      expect(latest('self.navigation.position.longitude').data.value).toBeNull();
+      expect(service.getCachedPaths()).not.toContain('self.navigation.position');
+    });
   });
 });

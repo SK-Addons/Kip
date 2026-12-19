@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetAcComponent } from './widget-ac.component';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import { DataService, IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
@@ -38,7 +38,7 @@ describe('WidgetAcComponent', () => {
 
   const update = (path: string, value: unknown, state: TState = States.Normal): IPathUpdateWithPath => ({
     path,
-    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state }
+    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS }
   });
   const SHORE = 'self.electrical.ac.shore';
   const GEN = 'self.electrical.ac.generator';

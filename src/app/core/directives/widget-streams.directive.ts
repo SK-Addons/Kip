@@ -1,5 +1,5 @@
 import { Directive, DestroyRef, inject, OnDestroy, signal } from '@angular/core';
-import { DataService, IPathUpdate } from '../services/data.service';
+import { DataService, FRESH_STALENESS, IPathUpdate } from '../services/data.service';
 import { UnitsService } from '../services/units.service';
 import { IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { States } from '../interfaces/signalk-interfaces';
@@ -177,10 +177,10 @@ export class WidgetStreamsDirective implements OnDestroy {
       // everything through - including a later null produced by a TTL timeout. The flag is
       // captured here, outside the operator, so it survives the timeout/retry resubscription
       // below; a plain skipWhile would reset on every retry and swallow the timeout null (#1069)
-      // so using filter.
+      // so using filter. A stale null always passes: the widget must learn the data is stale.
       let seenNonNull = false;
       data$ = data$.pipe(filter(x => {
-        if (x?.data?.value != null) seenNonNull = true;
+        if (x?.data?.value != null || x?.staleness?.stale) seenNonNull = true;
         return seenNonNull;
       }));
     }
@@ -196,7 +196,8 @@ export class WidgetStreamsDirective implements OnDestroy {
             value: x.data.value == null ? null : toUnit(x.data.value as number),
             timestamp: x.data.timestamp
           },
-          state: x.state
+          state: x.state,
+          staleness: x.staleness
         } as IPathUpdate))
       );
     }
@@ -328,7 +329,7 @@ export class WidgetStreamsDirective implements OnDestroy {
         if (existing) {
           existing.sub.unsubscribe();
           // The path was cleared: tell the widget there is no data, so it doesn't keep the last value.
-          this.registrations.find(r => r.pathName === p)?.next({ data: { value: null, timestamp: null }, state: States.Normal });
+          this.registrations.find(r => r.pathName === p)?.next({ data: { value: null, timestamp: null }, state: States.Normal, staleness: FRESH_STALENESS });
         }
         this.subscriptions.delete(p);
         this.streams?.delete(p);

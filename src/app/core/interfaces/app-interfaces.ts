@@ -20,9 +20,16 @@ import { ISkMetadata, TState } from "./signalk-interfaces";
   context: string;
   path: string;
   source: string;
+  /** Reading timestamp. For a timed-out value: the timestamp of the source's last good reading. */
   timestamp: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   value: any;
+  /** Set when Signal K timed the value out: when the server declared it stale. */
+  staleSince?: string;
+  /** For a timed-out value: the source's last good value, used to infer the path type. */
+  lastValue?: unknown;
+  /** For a value flattened out of an object: the object's path (e.g. `navigation.position`). */
+  objectRoot?: string;
 }
 
 /**
@@ -61,10 +68,14 @@ export interface IPathUpdateEvent {
   type: string | undefined;
   state: TState;
   defaultSource?: string; // default source
+  /** When Signal K declared the path value stale (last delta wins); undefined while fresh. */
+  staleSince?: string;
   sources: Record<string, { // per source data
       sourceTimestamp: string;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       sourceValue: any;
+      /** When Signal K declared this source's value stale; undefined while fresh. */
+      sourceStaleSince?: string;
     }>;
   meta?: ISkMetadata;
 }

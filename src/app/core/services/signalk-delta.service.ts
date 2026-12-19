@@ -2,7 +2,7 @@ import { DestroyRef, inject, Injectable, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { webSocket, WebSocketSubject } from 'rxjs/webSocket';
 
-import { ISignalKDataValueUpdate, ISignalKDeltaMessage, ISignalKMeta, ISignalKUpdateMessage } from '../interfaces/signalk-interfaces';
+import { ISignalKDataValueUpdate, ISignalKDeltaMessage, ISignalKMeta, ISignalKUpdateMessage, ISignalKValueState } from '../interfaces/signalk-interfaces';
 import { IMeta, IPathValueData } from "../interfaces/app-interfaces";
 import { SignalKConnectionService, IEndpointStatus } from './signalk-connection.service'
 import { AuthenticationService, IAuthorizationToken } from './authentication.service';
@@ -327,64 +327,102 @@ export class SignalKDeltaService implements OnDestroy {
       }
 
       if (update.values !== undefined) {
+        const resolvedContext = this.resolveContext(context);
         update.values.forEach(item => {
           if (item.path.startsWith("notifications.")) {  // It's a notification message, pass to notification service
             this._skNotificationsMsg$.next(item);
-          } else {
-            // It's a path value source update.
-            if ((typeof(item.value) == 'object') && (item.value !== null)) {
-              if (this.DO_NOT_FLATTEN_PATHS.some(sub_string => item.path.includes(sub_string))) {
-                // Skip flattening, treat as a single value
-                const dataPath: IPathValueData = {
-                  context: this.resolveContext(context),
-                  path: item.path,
-                  source: update.$source,
-                  timestamp: update.timestamp,
-                  value: item.value,
-                };
-                this._skValue$.next(dataPath);
-              } else if (this.FLATTEN_CONFIG.enableFlattening &&
-                this.canFlattenCompletely(item.value, this.FLATTEN_CONFIG.maxDepth, this.FLATTEN_CONFIG.maxObjectSize)) {
-                // Perform recursive flattening
-                const flattenedItems = this.flattenObjectValue(item.value, item.path);
-                flattenedItems.forEach(flatItem => {
-                  const dataPath: IPathValueData = {
-                    context: this.resolveContext(context),
-                    path: flatItem.path,
-                    source: update.$source,
-                    timestamp: update.timestamp,
-                    value: flatItem.value,
-                  };
-                  this._skValue$.next(dataPath);
-                });
-              } else {
-                // Fall back to single-level flattening for objects that exceed limits
-                Object.keys(item.value).forEach(key => {
-                  const dataPath: IPathValueData = {
-                    context: this.resolveContext(context),
-                    path: `${item.path}.${key}`,
-                    source: update.$source,
-                    timestamp: update.timestamp,
-                    value: item.value[key],
-                  };
-                  this._skValue$.next(dataPath);
-                });
-              }
-            } else {
-              // It's a Primitive type or a null value
-              const dataPath: IPathValueData = {
-                context: this.resolveContext(context),
-                path: item.path,
-                source: update.$source,
-                timestamp: update.timestamp,
-                value: item.value,
-              };
-              this._skValue$.next(dataPath);
-            }
+            return;
           }
+
+          if (item.state?.timedOut === true) {
+            this.emitTimedOut(resolvedContext, item.path, update, item.state);
+            return;
+          }
+
+          if ((typeof(item.value) != 'object') || (item.value === null)) {
+            // It's a Primitive type or a null value
+            this.emitValue(resolvedContext, item.path, update, item.value);
+            return;
+          }
+
+          // It's an object value: emit its leaves
+          this.forEachLeaf(item.path, item.value, (leafPath, leafValue, objectRoot) =>
+            this.emitValue(resolvedContext, leafPath, update, leafValue, objectRoot));
         });
       }
     });
+  }
+
+  /**
+   * Splits an object value into the path values KIP stores, applying the flattening rules:
+   * `DO_NOT_FLATTEN_PATHS` stay whole, objects within the limits are flattened recursively,
+   * larger ones one level deep. `objectRoot` is passed for flattened leaves only.
+   */
+  private forEachLeaf(path: string, value: object, visit: (path: string, value: unknown, objectRoot?: string) => void): void {
+    if (this.DO_NOT_FLATTEN_PATHS.some(sub_string => path.includes(sub_string))) {
+      // Skip flattening, treat as a single value
+      visit(path, value);
+    } else if (this.FLATTEN_CONFIG.enableFlattening &&
+      this.canFlattenCompletely(value, this.FLATTEN_CONFIG.maxDepth, this.FLATTEN_CONFIG.maxObjectSize)) {
+      // Perform recursive flattening
+      this.flattenObjectValue(value, path).forEach(flatItem => visit(flatItem.path, flatItem.value, path));
+    } else {
+      // Fall back to single-level flattening for objects that exceed limits
+      Object.keys(value).forEach(key => visit(`${path}.${key}`, (value as Record<string, unknown>)[key], path));
+    }
+  }
+
+  /** Emits one path value. `objectRoot` is the path of the object it was flattened out of, if any. */
+  private emitValue(context: string, path: string, update: ISignalKUpdateMessage, value: unknown, objectRoot?: string): void {
+    const dataPath: IPathValueData = {
+      context,
+      path,
+      source: update.$source,
+      timestamp: update.timestamp,
+      value,
+    };
+    if (objectRoot !== undefined) {
+      dataPath.objectRoot = objectRoot;
+    }
+    this._skValue$.next(dataPath);
+  }
+
+  /**
+   * Emits a value Signal K timed out (Stale Data Detection) as `null` with `staleSince`, the
+   * time the server declared it stale. The value keeps the timestamp of the source's last good
+   * reading. When that reading was an object, each of its leaves times out, so the paths KIP
+   * flattened out of it (e.g. `navigation.position.latitude`) go stale too. The object path then
+   * times out as well, so leaves KIP holds that the last reading lacked go stale with them.
+   */
+  private emitTimedOut(context: string, path: string, update: ISignalKUpdateMessage, state: ISignalKValueState): void {
+    const timestamp = state.lastValue?.timestamp ?? update.timestamp;
+    let flattened = false;
+    const emit = (leafPath: string, leafLastValue: unknown, objectRoot?: string): void => {
+      flattened ||= objectRoot !== undefined;
+      const dataPath: IPathValueData = {
+        context,
+        path: leafPath,
+        source: update.$source,
+        timestamp,
+        value: null,
+        staleSince: update.timestamp,
+        lastValue: leafLastValue,
+      };
+      if (objectRoot !== undefined) {
+        dataPath.objectRoot = objectRoot;
+      }
+      this._skValue$.next(dataPath);
+    };
+
+    const lastValue = state.lastValue?.value;
+    if (typeof lastValue === 'object' && lastValue !== null) {
+      this.forEachLeaf(path, lastValue, emit);
+      if (flattened) {
+        this._skValue$.next({ context, path, source: update.$source, timestamp, value: null, staleSince: update.timestamp });
+      }
+    } else {
+      emit(path, lastValue);
+    }
   }
 
   /**

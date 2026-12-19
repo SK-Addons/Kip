@@ -12,7 +12,33 @@ export interface IPathUpdate {
   data: IPathData;
   /** The state of the data sent by SK, as per server Zones definitions. Defaults to 'normal' if no zones are defined, or if the value does not match any zone. */
   state: TState;
+  /** Whether Signal K timed the value out (Stale Data Detection). Tells a stale `null` from a `null` the source sent. */
+  staleness: IPathStaleness;
 };
+
+/**
+ * Staleness of a path value, as Signal K server's Stale Data Detection reports it.
+ * When `stale` is true, `data.value` is `null` and `data.timestamp` is the time of the
+ * source's last good reading.
+ */
+export interface IPathStaleness {
+  /** True when Signal K declared the value stale. */
+  stale: boolean;
+  /** When Signal K declared the value stale; `null` while fresh. */
+  since: Date | null;
+}
+
+/** Shared staleness of every fresh value, so fresh updates allocate nothing for it. */
+export const FRESH_STALENESS: IPathStaleness = Object.freeze({ stale: false, since: null });
+
+const toStaleness = (staleSince: string | undefined): IPathStaleness =>
+  staleSince ? { stale: true, since: new Date(staleSince) } : FRESH_STALENESS;
+
+/** What a registration's data subject carries: the value and its staleness, emitted together. */
+interface IPathSample {
+  data: IPathData;
+  staleness: IPathStaleness;
+}
 
 interface IPathData {
   /** The path value */
@@ -80,7 +106,7 @@ const buildPathData = (value: unknown, rawTimestamp: string | number | Date | nu
  *
  * @property {string} path - A Signal K path.
  * @property {string} source - The Signal K data path source. This is used when multiple sources exist for the same path. If set, the Signal K default source will be ignored.
- * @property {BehaviorSubject<IPathData>} _pathData$ - A BehaviorSubject of the private path value.
+ * @property {BehaviorSubject<IPathSample>} _pathData$ - A BehaviorSubject of the private path value and its staleness.
  * @property {BehaviorSubject<TState>} _pathState$ - A BehaviorSubject of the private path data state property.
  * @property {BehaviorSubject<IPathUpdate>} pathDataUpdate$ - A BehaviorSubject that contains path value and value state.
  * @property {BehaviorSubject<ISkMetadata | null>} pathMeta$ - A BehaviorSubject containing available meta or null.
@@ -92,7 +118,7 @@ interface IPathRegistration {
   source: string;
   /** Number of live callers sharing this registration; only torn down at 0 (see unsubscribePath). */
   refCount: number;
-  _pathData$: BehaviorSubject<IPathData>;
+  _pathData$: BehaviorSubject<IPathSample>;
   _pathState$: BehaviorSubject<TState>;
   pathDataUpdate$: BehaviorSubject<IPathUpdate>;
   pathMeta$: BehaviorSubject<ISkMetadata | null>;
@@ -158,6 +184,11 @@ export class DataService implements OnDestroy {
   private _pathRegister: IPathRegistration[] = []; // List of paths used by Kip (Widgets or App (Notifications and such))
   /** Path -> registrations index for fast lookups during updates. */
   private _pathRegisterByPath = new Map<string, IPathRegistration[]>();
+  /**
+   * Object path -> paths flattened out of it, both as full paths. Lets a `null` the source sends
+   * for a whole object (e.g. `self.navigation.position`) reach its leaves (`...latitude`).
+   */
+  private _objectLeaves = new Map<string, Set<string>>();
 
   constructor() {
     // Emit Delta message update counter every second (RxJS based)
@@ -226,6 +257,7 @@ export class DataService implements OnDestroy {
   private resetSignalKData() {
     this._skData = new Map<string, ISkPathData>();
     this._pendingPathStates.clear();
+    this._objectLeaves.clear();
     this._skDataArrayCache = [];
     this._skDataIndexByPath.clear();
     this._selfUrn = 'self';
@@ -265,6 +297,10 @@ export class DataService implements OnDestroy {
 
     for (const path of this._pendingPathStates.keys()) {
       if (path.startsWith(prefix)) this._pendingPathStates.delete(path);
+    }
+
+    for (const path of this._objectLeaves.keys()) {
+      if (path.startsWith(prefix)) this._objectLeaves.delete(path);
     }
 
     if (removedSkData && this._isSkDataFullTreeActive) {
@@ -370,7 +406,8 @@ export class DataService implements OnDestroy {
         value: null,
         timestamp: null
       },
-      state: States.Normal
+      state: States.Normal,
+      staleness: FRESH_STALENESS
     };
     let metaUpdate: ISkMetadata | null = null;
 
@@ -380,13 +417,15 @@ export class DataService implements OnDestroy {
       const useDefault = source === 'default';
       const currentValue = useDefault ? dataPath.pathValue : dataPath.sources?.[source]?.sourceValue ?? null;
       const currentTimestamp = useDefault ? dataPath.pathTimestamp : dataPath.sources?.[source]?.sourceTimestamp ?? null;
+      const currentStaleSince = useDefault ? dataPath.staleSince : dataPath.sources?.[source]?.sourceStaleSince;
 
       pathUpdate = {
         data: {
           value: currentValue,
           timestamp: currentTimestamp ? new Date(currentTimestamp) : null
         },
-        state: dataPath.state || States.Normal
+        state: dataPath.state || States.Normal,
+        staleness: toStaleness(currentStaleSince)
       };
 
       metaUpdate = dataPath.meta || null;
@@ -396,14 +435,14 @@ export class DataService implements OnDestroy {
       path,
       source,
       refCount: 1,
-      _pathData$: new BehaviorSubject<IPathData>(pathUpdate.data),
+      _pathData$: new BehaviorSubject<IPathSample>({ data: pathUpdate.data, staleness: pathUpdate.staleness }),
       _pathState$: new BehaviorSubject<TState>(pathUpdate.state),
       pathDataUpdate$: new BehaviorSubject<IPathUpdate>(pathUpdate),
       pathMeta$: new BehaviorSubject<ISkMetadata | null>(metaUpdate ? cloneDeep(metaUpdate) : null)
     };
 
     const combined$ = combineLatest([newPathSubject._pathData$, newPathSubject._pathState$]).pipe(
-      map(([d, s]) => ({ data: d, state: s } as IPathUpdate))
+      map(([sample, state]) => ({ data: sample.data, state, staleness: sample.staleness } as IPathUpdate))
     );
 
     newPathSubject.combinedSub = combined$.subscribe(value => newPathSubject.pathDataUpdate$.next(value));
@@ -514,13 +553,27 @@ export class DataService implements OnDestroy {
   private updatePathData(dataPath: IPathValueData): void {
     this._deltaUpdatesCounter++;
     const updatePath = this.setPathContext(dataPath.context, dataPath.path);
-    const pendingState = this._pendingPathStates.get(updatePath);
-
     // Find the path item in _skData or create a new one if it doesn't exist
     let pathItem = this._skData.get(updatePath);
+
+    if (dataPath.objectRoot !== undefined) {
+      // Index the leaf on its source's first value only: keeps the hot path free of it.
+      if (!pathItem?.sources[dataPath.source]) {
+        this.indexObjectLeaf(this.setPathContext(dataPath.context, dataPath.objectRoot), updatePath);
+      }
+    } else if (dataPath.value === null && this._objectLeaves.has(updatePath)) {
+      // The source sent null for a whole object KIP stores as flattened leaves.
+      this.nullObjectLeaves(dataPath, updatePath);
+      return;
+    }
+
+    const pendingState = this._pendingPathStates.get(updatePath);
+    // A timed-out value is null: take its type from the last good value.
+    const typedValue = dataPath.value ?? dataPath.lastValue ?? null;
+
     if (!pathItem) {
-      let pathType: string | undefined = dataPath.value === null ? undefined : typeof (dataPath.value);
-      if (pathType === "string" && isRfc3339StringDate(dataPath.value)) {
+      let pathType: string | undefined = typedValue === null ? undefined : typeof (typedValue);
+      if (pathType === "string" && isRfc3339StringDate(typedValue as string)) {
         pathType = "Date";
       }
 
@@ -531,10 +584,12 @@ export class DataService implements OnDestroy {
         defaultSource: dataPath.source,
         type: pathType,
         state: pendingState ?? States.Normal,
+        staleSince: dataPath.staleSince,
         sources: {
           [dataPath.source]: {
             sourceTimestamp: dataPath.timestamp,
-            sourceValue: dataPath.value
+            sourceValue: dataPath.value,
+            sourceStaleSince: dataPath.staleSince
           }
         }
       };
@@ -548,24 +603,29 @@ export class DataService implements OnDestroy {
       if (pathItem.defaultSource === undefined) {
         pathItem.defaultSource = dataPath.source;
       }
-      if (pathItem.type === undefined && dataPath.value !== null) {
-        pathItem.type = typeof (dataPath.value);
-        if (pathItem.type === "string" && isRfc3339StringDate(dataPath.value)) {
+      if (pathItem.type === undefined && typedValue !== null) {
+        pathItem.type = typeof (typedValue);
+        if (pathItem.type === "string" && isRfc3339StringDate(typedValue as string)) {
           pathItem.type = "Date";
         }
       }
       pathItem.pathValue = dataPath.value;
       pathItem.pathTimestamp = dataPath.timestamp;
+      pathItem.staleSince = dataPath.staleSince;
       pathItem.sources[dataPath.source] = {
         sourceTimestamp: dataPath.timestamp,
         sourceValue: dataPath.value,
+        sourceStaleSince: dataPath.staleSince,
       };
     }
 
     // Update path register Subjects with new data
     const pathRegisterItems = this._pathRegisterByPath.get(updatePath) ?? [];
     if (pathRegisterItems.length) {
-      const pathData = buildPathData(pathItem.pathValue, pathItem.pathTimestamp);
+      const pathData: IPathSample = {
+        data: buildPathData(pathItem.pathValue, pathItem.pathTimestamp),
+        staleness: toStaleness(pathItem.staleSince)
+      };
       const defaultSource = pathRegisterItems.find(item => item.source === "default");
       if (defaultSource) {
         defaultSource._pathData$.next(pathData);
@@ -589,6 +649,36 @@ export class DataService implements OnDestroy {
       kind: 'data',
       update: dataPath
     });
+  }
+
+  /** Records `leafPath` as flattened out of the object at `objectPath` (both full paths). */
+  private indexObjectLeaf(objectPath: string, leafPath: string): void {
+    const leaves = this._objectLeaves.get(objectPath);
+    if (leaves) {
+      leaves.add(leafPath);
+    } else {
+      this._objectLeaves.set(objectPath, new Set([leafPath]));
+    }
+  }
+
+  /**
+   * Applies a `null` the source sent, or Signal K timed out, for a whole object to each leaf
+   * flattened out of it, with the update's source, timestamp and staleness. Leaves already
+   * timed out by the same declaration are skipped. No entry is created for the object path itself.
+   */
+  private nullObjectLeaves(dataPath: IPathValueData, objectPath: string): void {
+    const objectPrefixLength = objectPath.length - dataPath.path.length;
+    for (const leafPath of this._objectLeaves.get(objectPath) ?? []) {
+      if (dataPath.staleSince !== undefined
+        && this._skData.get(leafPath)?.sources[dataPath.source]?.sourceStaleSince === dataPath.staleSince) {
+        continue;
+      }
+      this.updatePathData({
+        ...dataPath,
+        path: leafPath.slice(objectPrefixLength),
+        objectRoot: dataPath.path
+      });
+    }
   }
 
   private setMeta(meta: IMeta): void {
@@ -782,10 +872,12 @@ export class DataService implements OnDestroy {
     const useDefault = source === 'default';
     const value = useDefault ? pathItem.pathValue : pathItem.sources?.[source]?.sourceValue ?? null;
     const timestamp = useDefault ? pathItem.pathTimestamp : pathItem.sources?.[source]?.sourceTimestamp ?? null;
+    const staleSince = useDefault ? pathItem.staleSince : pathItem.sources?.[source]?.sourceStaleSince;
 
     return {
       data: buildPathData(value, timestamp),
-      state: pathItem.state || States.Normal
+      state: pathItem.state || States.Normal,
+      staleness: toStaleness(staleSince)
     };
   }
 
@@ -859,8 +951,14 @@ export class DataService implements OnDestroy {
           value: null,
           timestamp: null
         },
-        state: States.Normal
+        state: States.Normal,
+        staleness: FRESH_STALENESS
       };
+
+      // A value Signal K already timed out stays reported as stale.
+      if (pathRegister.pathDataUpdate$.value.staleness.stale) {
+        return;
+      }
 
       if (['string', 'Date', 'number', 'multiple'].includes(pathType)) {
         pathRegister.pathDataUpdate$.next(timeoutValue);
