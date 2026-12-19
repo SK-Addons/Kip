@@ -2,13 +2,14 @@ import { NgTemplateOutlet } from '@angular/common';
 import { chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
-import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import type { IPathUpdate } from '../../core/services/data.service';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { UnitsService } from '../../core/services/units.service';
 import type { ITheme } from '../../core/services/app-service';
 import { TState } from '../../core/interfaces/signalk-interfaces';
@@ -22,7 +23,7 @@ import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electr
   styleUrl: './widget-solar-charger.component.scss',
   imports: [NgTemplateOutlet, WidgetLayoutComponent]
 })
-export class WidgetSolarChargerComponent implements OnDestroy {
+export class WidgetSolarChargerComponent {
   private static readonly SOLAR_DESCRIPTOR = getElectricalWidgetFamilyDescriptor('widget-solar-charger');
   private static readonly SELF_ROOT_PATH = (() => {
     const root = WidgetSolarChargerComponent.SOLAR_DESCRIPTOR?.selfRootPath;
@@ -30,12 +31,26 @@ export class WidgetSolarChargerComponent implements OnDestroy {
     return root;
   })();
   private static readonly ROOT_PATTERN = `${WidgetSolarChargerComponent.SELF_ROOT_PATH}.*`;
+  /** Live readings applyChargerValue reads (after normalizeSolarMetricKey): their staleness counts for the widget. */
+  private static readonly READING_KEYS: ReadonlySet<string> = new Set([
+    'voltage', 'current', 'power', 'temperature', 'chargingMode', 'controllerMode', 'panelVoltage', 'panelCurrent',
+    'panelPower', 'panelTemperature', 'yieldToday', 'load', 'loadState', 'load.state', 'loadCurrent'
+  ]);
+  /**
+   * Descriptive values and settings applyChargerValue reads, often sent once or rarely: applied, but
+   * their staleness does not count.
+   */
+  private static readonly DESCRIPTIVE_KEYS: ReadonlySet<string> = new Set([
+    'name', 'location', 'associatedBus', 'chargingAlgorithm', 'chargerRole', 'setpointVoltage', 'setpointCurrent',
+    'yieldYesterday'
+  ]);
 
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
+    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetSolarChargerComponent.ROOT_PATTERN, 'Solar chargers') },
     color: 'contrast',
     ignoreZones: false,
     solarLayout: 'flow',
@@ -45,12 +60,9 @@ export class WidgetSolarChargerComponent implements OnDestroy {
     }
   };
 
-  private static readonly PATH_BATCH_WINDOW_MS = 500;
-
   protected readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly data = inject(DataService);
+  private readonly streams = inject(WidgetStreamsDirective);
   private readonly units = inject(UnitsService);
-  private readonly destroyRef = inject(DestroyRef);
 
   /** Widget title: the unit's name when there is one unit, else 'Solar Chargers'. */
   protected readonly displayLabel = computed(() => {
@@ -63,10 +75,6 @@ export class WidgetSolarChargerComponent implements OnDestroy {
   });
   /** Widget colour (readings, yield bars, flow arrows) and its dim tone, from the KIP palette. */
   protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
-
-  private pathBatchTimerId: number | null = null;
-  private initialPathPaintDone = false;
-  private readonly pendingPathUpdates = new Map<string, { id: string; key: string; value: unknown; state: TState | null }>();
 
   protected readonly discoveredSolarIds = signal<string[]>([]);
   protected readonly trackedDevices = signal<ElectricalTrackedDevice[]>([]);
@@ -189,32 +197,12 @@ export class WidgetSolarChargerComponent implements OnDestroy {
       const cfg = this.runtime.options();
       if (!cfg) return;
       untracked(() => {
+        // Observe before the first config: the initial snapshot then keeps every charger (not only
+        // the tracked ones), so clearing the selection shows them all at once.
+        this.observeSolarChargers();
         this.applyConfig(cfg);
       });
     });
-
-    const solarTree = this.data.subscribePathTreeWithInitial(WidgetSolarChargerComponent.ROOT_PATTERN);
-
-    if (solarTree.initial.length) {
-      for (const update of solarTree.initial) {
-        this.enqueuePathUpdate(update, true);
-      }
-      this.flushPendingPathUpdates();
-      this.initialPathPaintDone = true;
-    }
-
-    solarTree.live$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(update => {
-        this.enqueuePathUpdate(update);
-      });
-  }
-
-  ngOnDestroy(): void {
-    if (this.pathBatchTimerId !== null) {
-      clearTimeout(this.pathBatchTimerId);
-      this.pathBatchTimerId = null;
-    }
   }
 
   private applyConfig(cfg: IWidgetSvcConfig): void {
@@ -339,39 +327,29 @@ export class WidgetSolarChargerComponent implements OnDestroy {
     return normalized.length > 0 ? normalized : null;
   }
 
-  private enqueuePathUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
-    const match = this.parseSolarPath(update.path);
-    if (!match) return;
-
-    const { id, key } = match;
-    const value = update.update?.data?.value ?? null;
-    const state = update.update?.state ?? null;
-    const updateKey = `${id}::${key}`;
-    this.pendingPathUpdates.set(updateKey, { id, key, value, state });
-
-    if (fromInitial) return;
-
-    if (!this.initialPathPaintDone) {
-      this.initialPathPaintDone = true;
-      this.flushPendingPathUpdates();
-      return;
-    }
-
-    if (this.pathBatchTimerId !== null) return;
-    this.pathBatchTimerId = window.setTimeout(() => {
-      this.pathBatchTimerId = null;
-      this.flushPendingPathUpdates();
-    }, WidgetSolarChargerComponent.PATH_BATCH_WINDOW_MS);
+  /**
+   * Observes the solar charger paths. The directive delivers the known ones at once, then each
+   * path's latest update once per sample. Observing again (config change) keeps the subscription.
+   */
+  private observeSolarChargers(): void {
+    this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
   }
 
-  private flushPendingPathUpdates(): void {
-    if (!this.pendingPathUpdates.size) return;
+  /**
+   * One solar charger path update: discovers the charger and applies the value to its snapshot(s).
+   * Returns whether the widget uses the path: a reading, of a charger it shows.
+   */
+  private onPathUpdate(path: string, update: IPathUpdate): boolean {
+    if (!path) return false;
+    const match = this.parseSolarPath(path);
+    if (!match) return false;
 
-    const updates = Array.from(this.pendingPathUpdates.values());
-    this.pendingPathUpdates.clear();
-
-    const uniqueIds = new Set(updates.map(update => update.id));
-    uniqueIds.forEach(id => this.trackDiscoveredSolar(id));
+    const { id, key } = match;
+    const value = update.data.value ?? null;
+    const state = update.state ?? null;
+    this.trackDiscoveredSolar(id);
+    const reading = WidgetSolarChargerComponent.READING_KEYS.has(key);
+    if (!reading && !WidgetSolarChargerComponent.DESCRIPTIVE_KEYS.has(key)) return false;
 
     this.chargersByKey.update(current => {
       let nextState = current;
@@ -379,56 +357,46 @@ export class WidgetSolarChargerComponent implements OnDestroy {
 
       const tracked = this.trackedDevices();
       const hasTracked = tracked.length > 0;
-      const idToTracked = new Map<string, string[]>();
-      if (hasTracked) {
-        tracked.forEach(device => {
-          const existing = idToTracked.get(device.id) ?? [];
-          existing.push(device.key);
-          idToTracked.set(device.id, existing);
-        });
-      }
+      const targetKeys = hasTracked
+        ? tracked.filter(device => device.id === id).map(device => device.key)
+        : [id];
 
-      for (const update of updates) {
-        const targetKeys = hasTracked
-          ? (idToTracked.get(update.id) ?? [])
-          : [update.id];
+      for (const targetKey of targetKeys) {
+        const trackedDevice = tracked.find(device => device.key === targetKey);
+        const existing = nextState[targetKey] ?? {
+          id,
+          source: trackedDevice?.source ?? null,
+          deviceKey: hasTracked ? targetKey : undefined
+        } as SolarChargerSnapshot;
+        const next = { ...existing } as SolarChargerSnapshot;
+        const changed = this.applyChargerValue(next, key, value, state);
 
-        for (const targetKey of targetKeys) {
-          const trackedDevice = tracked.find(device => device.key === targetKey);
-          const existing = nextState[targetKey] ?? {
-            id: update.id,
-            source: trackedDevice?.source ?? null,
-            deviceKey: hasTracked ? targetKey : undefined
-          } as SolarChargerSnapshot;
-          const next = { ...existing } as SolarChargerSnapshot;
-          const changed = this.applyChargerValue(next, update.key, update.value, update.state);
-
-          let derivedChanged = false;
-          const batteryPower = this.resolvePowerValue(next.rawBatteryPower, next.voltage, next.current);
-          if (!Object.is(next.power, batteryPower)) {
-            next.power = batteryPower;
-            derivedChanged = true;
-          }
-
-          const panelPower = this.resolvePowerValue(next.rawPanelPower, next.panelVoltage, next.panelCurrent);
-          if (!Object.is(next.panelPower, panelPower)) {
-            next.panelPower = panelPower;
-            derivedChanged = true;
-          }
-
-          if (!changed && !derivedChanged) continue;
-
-          if (!hasChanges) {
-            nextState = { ...nextState };
-            hasChanges = true;
-          }
-
-          nextState[targetKey] = next;
+        let derivedChanged = false;
+        const batteryPower = this.resolvePowerValue(next.rawBatteryPower, next.voltage, next.current);
+        if (!Object.is(next.power, batteryPower)) {
+          next.power = batteryPower;
+          derivedChanged = true;
         }
+
+        const panelPower = this.resolvePowerValue(next.rawPanelPower, next.panelVoltage, next.panelCurrent);
+        if (!Object.is(next.panelPower, panelPower)) {
+          next.panelPower = panelPower;
+          derivedChanged = true;
+        }
+
+        if (!changed && !derivedChanged) continue;
+
+        if (!hasChanges) {
+          nextState = { ...nextState };
+          hasChanges = true;
+        }
+
+        nextState[targetKey] = next;
       }
 
       return hasChanges ? nextState : current;
     });
+    return reading && isDeviceShown(this.trackedDevices().map(device => device.id), id);
   }
 
   private parseSolarPath(path: string): { id: string; key: string } | null {
@@ -606,8 +574,8 @@ export class WidgetSolarChargerComponent implements OnDestroy {
 }
 
 /**
- * The unit's headline power: panel power, else battery power. Both already fall back on flush
- * to their raw path value, then to V x I (see resolvePowerValue).
+ * The unit's headline power: panel power, else battery power. Both already fall back on each
+ * update to their raw path value, then to V x I (see resolvePowerValue).
  */
 function displayPower(s: SolarChargerSnapshot): number | null {
   return s.panelPower ?? s.power ?? null;

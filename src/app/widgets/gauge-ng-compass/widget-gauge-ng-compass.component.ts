@@ -60,9 +60,7 @@ export class WidgetGaugeNgCompassComponent {
       compassUseNumbers: false,
       showValueBox: false
     },
-    enableTimeout: false,
     color: "contrast",
-    dataTimeout: 5,
     ignoreZones: false
   };
 

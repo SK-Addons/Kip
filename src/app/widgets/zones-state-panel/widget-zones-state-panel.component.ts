@@ -25,8 +25,6 @@ export class WidgetZonesStatePanelComponent {
     filterSelfPaths: true,
     // Each control uses a matching path entry by pathID. For Host2 we preserve existing shape.
     paths: [],
-    enableTimeout: false,
-    dataTimeout: 5,
     color: 'contrast',
     putEnable: false,
     zonesOnlyPaths: true,

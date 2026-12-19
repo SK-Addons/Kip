@@ -43,7 +43,7 @@
                   <svg-dial-gauge label="RPM" [valueText]="v.rpmText" [value]="v.rpmK" [min]="0"
                     [max]="v.rpmMaxK" [majorTicks]="v.rpmDial.majorTicks" [highlights]="v.rpmDial.highlights"
                     [color]="v.rpmColor" [scaleColor]="widgetColors().dim" [valueColor]="v.rpmColor"
-                    [showTicks]="false" [animationMs]="dialAnimationMs" />
+                    [showTicks]="false" [animationMs]="dialAnimationMs()" />
                   <div class="dial-extra">
                     <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
                   </div>
@@ -131,7 +131,7 @@
       [max]="v.rpmMaxK" [majorTicks]="v.rpmDial.majorTicks" [minorTicks]="v.rpmDial.minorTicks" [labelTicks]="v.rpmDial.labelTicks"
       [highlights]="v.rpmDial.highlights" [color]="v.rpmColor" [scaleColor]="widgetColors().dim" [valueColor]="v.rpmColor"
       [showBar]="dialShowBar()" [showNeedle]="dialShowNeedle()" [needleStyle]="dialNeedleStyle()"
-      [animationMs]="dialAnimationMs" />
+      [animationMs]="dialAnimationMs()" />
     <div class="dial-extra">
       @if (v.hoursText) { <span class="hours">{{ v.hoursText }}</span> }
       <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
@@ -145,7 +145,7 @@
     [value]="r.value" [min]="r.scale.min" [max]="r.scale.max" [majorTicks]="r.scale.majorTicks" [minorTicks]="r.scale.minorTicks"
     [highlights]="r.scale.highlights" [color]="r.valueColor" [scaleColor]="widgetColors().dim" [valueColor]="r.valueColor"
     [showBar]="dialShowBar()" [showNeedle]="dialShowNeedle()"
-    [needleStyle]="dialNeedleStyle()" [animationMs]="dialAnimationMs" />
+    [needleStyle]="dialNeedleStyle()" [animationMs]="dialAnimationMs()" />
 </ng-template>
 
 <ng-template #rpmBar let-v>

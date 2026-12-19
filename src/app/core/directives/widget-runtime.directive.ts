@@ -2,6 +2,20 @@ import { Directive, computed, effect, input, signal, untracked } from '@angular/
 import { cloneDeep, merge } from 'lodash-es';
 import type { IPathArray, IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
 
+/**
+ * A path the widget declares not configurable (`isPathConfigurable: false`) belongs to the code:
+ * its default replaces whatever a saved config holds, so a changed root or sample time in the code
+ * reaches widgets saved before. List paths (`IWidgetPath[]`) are the user's and are left alone.
+ */
+function withFixedPaths(merged: IWidgetSvcConfig, base: IWidgetSvcConfig): IWidgetSvcConfig {
+  const defaults = base.paths;
+  if (!defaults || Array.isArray(defaults) || !merged.paths || Array.isArray(merged.paths)) return merged;
+  for (const [key, path] of Object.entries(defaults)) {
+    if (path?.isPathConfigurable === false) (merged.paths as IPathArray)[key] = cloneDeep(path);
+  }
+  return merged;
+}
+
 @Directive({
   selector: '[widget-runtime]',
   exportAs: 'widgetRuntime'
@@ -37,7 +51,7 @@ export class WidgetRuntimeDirective {
     }
     let merged: IWidgetSvcConfig | undefined;
     if (base && user) {
-      merged = merge(cloneDeep(base), cloneDeep(user));
+      merged = withFixedPaths(merge(cloneDeep(base), cloneDeep(user)), base);
     } else if (base && !user) {
       merged = cloneDeep(base);
     } else if (!base && user) {

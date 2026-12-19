@@ -39,9 +39,7 @@ export class <%= className %> {
       }
     },<% if (isNumber) { %>
     numDecimal: 1,<% } %>
-    color: 'contrast',
-    enableTimeout: false,
-    dataTimeout: 5<% if (zonesSupport) { %>,
+    color: 'contrast'<% if (zonesSupport) { %>,
     ignoreZones: false<% } %>
   };
 

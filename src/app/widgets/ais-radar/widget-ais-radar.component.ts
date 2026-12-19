@@ -142,8 +142,6 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
 
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
     filterSelfPaths: false,
-    enableTimeout: false,
-    dataTimeout: 5,
     ais: {
       filters: {
         anchoredMoored: false,

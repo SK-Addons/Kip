@@ -28,6 +28,14 @@ describe('ToastSnackbarComponent', () => {
         fixture.detectChanges();
     };
 
+    it('shows a lost connection with its own icon and title', () => {
+        createComponent({ message: 'WebSocket connection failed. Retry attempt 2...', severity: 'disconnected' });
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(element.querySelector('.icon')?.textContent?.trim()).toBe('signal_disconnected');
+        expect(element.querySelector('.toast-title')?.textContent?.trim()).toBe('Connection lost');
+    });
+
     it('renders action button when action label exists', () => {
         createComponent({ message: 'Plugin disabled', action: 'Enable Plugin', severity: 'issue' });
 

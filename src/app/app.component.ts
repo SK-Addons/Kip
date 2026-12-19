@@ -251,13 +251,13 @@ export class AppComponent implements OnDestroy {
       case 2:
         break;
       case 3:
-        this.toast.show(message, 3000, silentDuringBootstrap, 'issue');
+        this.toast.show(message, 3000, silentDuringBootstrap, 'disconnected');
         break;
       case 4:
         this.toast.show(message, 3000, true, 'feedback');
         break;
       case 5:
-        this.toast.show(message, 0, silentDuringBootstrap);
+        this.toast.show(message, 0, silentDuringBootstrap, 'disconnected');
         break;
       default:
         console.error('[AppComponent] Unknown operation code:', connectionStatus.operation);

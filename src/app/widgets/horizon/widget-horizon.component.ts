@@ -179,9 +179,7 @@ export class WidgetHorizonComponent implements OnDestroy {
       invertPitch: false,
       invertRoll: false
     },
-    color: 'contrast',
-    enableTimeout: false,
-    dataTimeout: 5
+    color: 'contrast'
   };
 
   private readonly runtime = inject(WidgetRuntimeDirective);

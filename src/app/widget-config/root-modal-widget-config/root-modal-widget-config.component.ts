@@ -260,9 +260,6 @@ export class RootModalWidgetConfigComponent implements OnInit {
             case "datasetUUID": groups.addControl(key, new UntypedFormControl(value, Validators.required));
               break;
 
-            case "dataTimeout": groups.addControl(key, new UntypedFormControl(value, Validators.required));
-              break;
-
             case "engineMaxRpm": groups.addControl(key, new UntypedFormControl(value, Validators.min(1000)));
               break;
 
@@ -381,12 +378,16 @@ export class RootModalWidgetConfigComponent implements OnInit {
     return this.formMaster.get('filterSelfPaths') as UntypedFormControl;
   }
 
-  get dataTimeoutToControl(): UntypedFormControl {
-    return this.formMaster.get('dataTimeout') as UntypedFormControl;
-  }
-
-  get enableTimeoutToControl(): UntypedFormControl {
-    return this.formMaster.get('enableTimeout') as UntypedFormControl;
+  /**
+   * Whether the Paths tab has something to set: a path list (paths are added from another tab) or at
+   * least one configurable path. A widget whose paths are all fixed, such as a device widget's
+   * discovery path, has no Paths tab.
+   */
+  get hasConfigurablePaths(): boolean {
+    const paths = this.widgetConfig?.paths;
+    if (!paths) return false;
+    if (Array.isArray(paths)) return true;
+    return Object.values(paths).some(path => path?.isPathConfigurable !== false);
   }
 
   get dateTimezoneToControl(): UntypedFormControl {

@@ -3,7 +3,7 @@ import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { IMeta, IPathMetaData, IPathValueData, ISkPathData } from '../interfaces/app-interfaces';
 import { ISignalKDataValueUpdate, States } from '../interfaces/signalk-interfaces';
-import { DataService, IPathUpdate, IPathUpdateWithPath } from './data.service';
+import { DataService, FRESH_STALENESS, IPathUpdate, IPathUpdateWithPath } from './data.service';
 import { SignalKDeltaService } from './signalk-delta.service';
 
 describe('DataService', () => {
@@ -183,7 +183,7 @@ describe('DataService', () => {
     expect(latest!.data.timestamp).toBe(ts);
   });
 
-  it('emits metadata changes on the tree meta$ only, not as live value updates', () => {
+  it('emits a metadata change as an update on subscribePathTreeWithMeta only', () => {
     dataPathUpdates$.next({
       context: 'self',
       path: 'propulsion.port.revolutions',
@@ -191,156 +191,78 @@ describe('DataService', () => {
       timestamp: '2026-01-01T00:00:01.000Z',
       value: 30,
     });
-    const tree = service.subscribePathTreeWithInitial('self.propulsion.*');
-    const live: string[] = [];
-    const meta: string[] = [];
-    const events: string[] = [];
+    const plain: string[] = [];
+    const withMeta: IPathUpdateWithPath[] = [];
     const subs = [
-      tree.live$.subscribe(u => live.push(u.path)),
-      tree.meta$.subscribe(path => meta.push(path)),
-      service.subscribePathTree('self.propulsion.*').subscribe(u => events.push(u.path)),
+      service.subscribePathTree('self.propulsion.*').subscribe(u => plain.push(u.path)),
+      service.subscribePathTreeWithMeta('self.propulsion.*').subscribe(u => withMeta.push(u)),
     ];
-    events.length = 0;
+    plain.length = 0; // drop the initial snapshots
+    withMeta.length = 0;
 
     const revMeta = { description: 'Revs', units: 'Hz', displayName: 'Main', properties: {} };
     metadataUpdates$.next({ context: 'self', path: 'propulsion.port.revolutions', meta: revMeta });
     metadataUpdates$.next({ context: 'self', path: 'electrical.batteries.1.voltage', meta: { description: 'V', units: 'V', properties: {} } });
 
-    expect(meta).toEqual(['self.propulsion.port.revolutions']);
-    expect(live).toEqual([]);
-    expect(events).toEqual([]);
-    expect(service.getPathMeta('self.propulsion.port.revolutions')?.displayName).toBe('Main');
+    expect(plain).toEqual([]);
+    expect(withMeta.map(u => [u.path, u.update.data.value, u.update.meta?.displayName])).toEqual([
+      ['self.propulsion.port.revolutions', 30, 'Main'],
+    ]);
     subs.forEach(sub => sub.unsubscribe());
   });
 
-  it('emits equivalent sequences for subscribePathTree and subscribePathTreeWithInitial', () => {
-    dataPathUpdates$.next({
-      context: 'self',
-      path: 'electrical.batteries.10.voltage',
-      source: 'test-source',
-      timestamp: '2026-01-01T00:00:01.000Z',
-      value: 12.5,
-    });
-    dataPathUpdates$.next({
-      context: 'self',
-      path: 'electrical.batteries.11.voltage',
-      source: 'test-source',
-      timestamp: '2026-01-01T00:00:02.000Z',
-      value: 12.7,
-    });
-    dataPathUpdates$.next({
-      context: 'self',
-      path: 'electrical.solar.1.voltage',
-      source: 'test-source',
-      timestamp: '2026-01-01T00:00:03.000Z',
-      value: 24.1,
-    });
+  it('does not emit metadata that Signal K resends unchanged', () => {
+    const sogMeta = { description: 'SOG', units: 'm/s', properties: {} };
+    metadataUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', meta: sogMeta });
+    const updates: IPathUpdate[] = [];
+    const tree: string[] = [];
+    service.subscribePath('self.navigation.speedOverGround', 'default').subscribe(u => updates.push(u));
+    service.subscribePathTreeWithMeta('self.navigation.*').subscribe(u => tree.push(u.path));
+    tree.length = 0;
 
-    const treeWithInitial = service.subscribePathTreeWithInitial('self.electrical.batteries.*');
-    const treeInitial = treeWithInitial.initial;
+    metadataUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', meta: { ...sogMeta } });
 
-    const fromTreeInitial: IPathUpdateWithPath[] = [];
-    const fromTreeLive: IPathUpdateWithPath[] = [];
-    let seen = 0;
-    const subA = service.subscribePathTree('self.electrical.batteries.*').subscribe(update => {
-      if (seen < treeInitial.length) {
-        fromTreeInitial.push(update);
-        seen++;
-      } else {
-        fromTreeLive.push(update);
-      }
-    });
-
-    const fromInitialApiLive: IPathUpdateWithPath[] = [];
-    const subB = treeWithInitial.live$.subscribe(update => {
-      fromInitialApiLive.push(update);
-    });
-
-    expect(fromTreeInitial.length).toBe(treeInitial.length);
-    expect(fromTreeInitial.map(item => item.path)).toEqual(treeInitial.map(item => item.path));
-    expect(fromTreeInitial.map(item => item.update.data.value)).toEqual(treeInitial.map(item => item.update.data.value));
-
-    dataPathUpdates$.next({
-      context: 'self',
-      path: 'electrical.batteries.12.voltage',
-      source: 'test-source',
-      timestamp: '2026-01-01T00:00:04.000Z',
-      value: 12.9,
-    });
-
-    expect(fromTreeLive.length).toBe(1);
-    expect(fromInitialApiLive.length).toBe(1);
-    expect(fromTreeLive[0].path).toBe('self.electrical.batteries.12.voltage');
-    expect(fromInitialApiLive[0].path).toBe('self.electrical.batteries.12.voltage');
-    expect(fromTreeLive[0].update.data.value).toBe(12.9);
-    expect(fromInitialApiLive[0].update.data.value).toBe(12.9);
-
-    subA.unsubscribe();
-    subB.unsubscribe();
+    expect(updates).toHaveLength(1);
+    expect(tree).toEqual([]);
   });
 
-  it('emits equivalent sequences for source-specific reads', () => {
+  it('delivers a tree\'s cached paths on subscribe, then its updates; a specific source skips the others\' values', () => {
+    dataPathUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', source: 'gps-1', timestamp: '2026-01-01T00:00:01.000Z', value: 5 });
+    dataPathUpdates$.next({ context: 'self', path: 'environment.depth.belowTransducer', source: 'gps-1', timestamp: '2026-01-01T00:00:01.000Z', value: 9 });
+
+    const all: [string, unknown][] = [];
+    const gps1: unknown[] = [];
+    service.subscribePathTree('self.navigation.*').subscribe(u => all.push([u.path, u.update.data.value]));
+    service.subscribePathTree('self.navigation.*', 'gps-1').subscribe(u => gps1.push(u.update.data.value));
+    expect(all).toEqual([['self.navigation.speedOverGround', 5]]);
+
+    dataPathUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', source: 'gps-2', timestamp: '2026-01-01T00:00:02.000Z', value: 6 });
+    dataPathUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', source: 'gps-1', timestamp: '2026-01-01T00:00:03.000Z', value: 7 });
+
+    expect(all).toEqual([['self.navigation.speedOverGround', 5], ['self.navigation.speedOverGround', 6], ['self.navigation.speedOverGround', 7]]);
+    expect(gps1).toEqual([5, 7]);
+  });
+
+  it('carries the path metadata in path updates, and emits it again when it changes', () => {
+    metadataUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', meta: { description: 'SOG', units: 'm/s', properties: {} } });
     dataPathUpdates$.next({
       context: 'self',
-      path: 'electrical.batteries.10.voltage',
+      path: 'navigation.speedOverGround',
       source: 'test-source',
       timestamp: '2026-01-01T00:00:01.000Z',
-      value: 12.5,
-    });
-    dataPathUpdates$.next({
-      context: 'self',
-      path: 'electrical.batteries.11.voltage',
-      source: 'other-source',
-      timestamp: '2026-01-01T00:00:02.000Z',
-      value: 99.1,
+      value: 3,
     });
 
-    const treeWithInitial = service.subscribePathTreeWithInitial('self.electrical.batteries.*', 'test-source');
-    const treeInitial = treeWithInitial.initial;
+    const updates: IPathUpdate[] = [];
+    service.subscribePath('self.navigation.speedOverGround', 'default').subscribe(u => updates.push(u));
+    expect(updates.at(-1)?.meta?.units).toBe('m/s');
 
-    const fromTreeInitial: IPathUpdateWithPath[] = [];
-    const fromTreeLive: IPathUpdateWithPath[] = [];
-    let seen = 0;
-    const subA = service.subscribePathTree('self.electrical.batteries.*', 'test-source').subscribe(update => {
-      if (seen < treeInitial.length) {
-        fromTreeInitial.push(update);
-        seen++;
-      } else {
-        fromTreeLive.push(update);
-      }
-    });
+    metadataUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', meta: { description: 'SOG', units: 'm/s', displayName: 'Speed', properties: {} } });
 
-    const fromInitialApiLive: IPathUpdateWithPath[] = [];
-    const subB = treeWithInitial.live$.subscribe(update => {
-      fromInitialApiLive.push(update);
-    });
-
-    expect(fromTreeInitial.length).toBe(treeInitial.length);
-    expect(fromTreeInitial.map(item => item.path)).toEqual(treeInitial.map(item => item.path));
-    expect(fromTreeInitial.map(item => item.update.data.value)).toEqual(treeInitial.map(item => item.update.data.value));
-
-    dataPathUpdates$.next({
-      context: 'self',
-      path: 'electrical.batteries.10.voltage',
-      source: 'other-source',
-      timestamp: '2026-01-01T00:00:03.000Z',
-      value: 77.7,
-    });
-    dataPathUpdates$.next({
-      context: 'self',
-      path: 'electrical.batteries.12.voltage',
-      source: 'test-source',
-      timestamp: '2026-01-01T00:00:04.000Z',
-      value: 12.9,
-    });
-
-    expect(fromTreeLive.length).toBe(2);
-    expect(fromInitialApiLive.length).toBe(2);
-    expect(fromTreeLive.map(item => item.path)).toEqual(fromInitialApiLive.map(item => item.path));
-    expect(fromTreeLive.map(item => item.update.data.value)).toEqual(fromInitialApiLive.map(item => item.update.data.value));
-
-    subA.unsubscribe();
-    subB.unsubscribe();
+    const last = updates.at(-1)!;
+    expect(last.data.value).toBe(3);
+    expect(last.meta?.displayName).toBe('Speed');
+    expect(last.meta).not.toBe(updates.at(-2)!.meta);
   });
 
   it('removePathsForContext removes cached path data for a context, leaving other contexts untouched', () => {
@@ -462,5 +384,102 @@ describe('DataService', () => {
 
     expect(service.getPathObject('self.navigation.speedOverGround')).toBeTruthy();
     expect(service.getCachedPaths()).toContain('self.navigation.speedOverGround');
+  });
+
+  describe('Signal K stale data', () => {
+    const DECLARED_AT = '2026-03-28T10:01:15.000Z';
+    const LAST_READING_AT = '2026-03-28T10:00:00.000Z';
+
+    const reading = (path: string, value: unknown, extra: Partial<IPathValueData> = {}): IPathValueData => ({
+      context: 'self',
+      path,
+      source: 'n2k.1',
+      timestamp: LAST_READING_AT,
+      value,
+      ...extra,
+    });
+
+    const timedOut = (path: string, lastValue: unknown, extra: Partial<IPathValueData> = {}): IPathValueData =>
+      reading(path, null, { staleSince: DECLARED_AT, lastValue, ...extra });
+
+    const latest = (path: string, source = 'default'): IPathUpdate => {
+      let update: IPathUpdate | undefined;
+      service.subscribePath(path, source).subscribe(u => (update = u)).unsubscribe();
+      return update!;
+    };
+
+    it('reports a timed-out value as stale, null, with the last good reading timestamp', () => {
+      const updates: IPathUpdate[] = [];
+      service.subscribePath('self.navigation.speedOverGround', 'default').subscribe(u => updates.push(u));
+
+      dataPathUpdates$.next(reading('navigation.speedOverGround', 5.5));
+      dataPathUpdates$.next(timedOut('navigation.speedOverGround', 5.5));
+
+      const stale = updates.at(-1)!;
+      expect(stale.data.value).toBeNull();
+      expect(stale.data.timestamp).toEqual(new Date(LAST_READING_AT));
+      expect(stale.staleness).toEqual({ stale: true, since: new Date(DECLARED_AT) });
+    });
+
+    it('tells a null the source sent from a stale null', () => {
+      dataPathUpdates$.next(reading('environment.depth.belowTransducer', null));
+
+      const update = latest('self.environment.depth.belowTransducer');
+      expect(update.data.value).toBeNull();
+      expect(update.staleness).toBe(FRESH_STALENESS);
+    });
+
+    it('recovers on the next normal reading', () => {
+      dataPathUpdates$.next(timedOut('navigation.speedOverGround', 5.5));
+      dataPathUpdates$.next(reading('navigation.speedOverGround', 6.1));
+
+      const update = latest('self.navigation.speedOverGround');
+      expect(update.data.value).toBe(6.1);
+      expect(update.staleness).toBe(FRESH_STALENESS);
+    });
+
+    it('gives a late subscriber, a source read and a tree read the same staleness', () => {
+      dataPathUpdates$.next(timedOut('navigation.speedOverGround', 5.5));
+
+      const tree: IPathUpdateWithPath[] = [];
+      service.subscribePathTree('self.navigation.*').subscribe(item => tree.push(item));
+
+      expect(latest('self.navigation.speedOverGround').staleness.stale).toBe(true);
+      expect(latest('self.navigation.speedOverGround', 'n2k.1').staleness.stale).toBe(true);
+      expect(tree[0].update.staleness.stale).toBe(true);
+    });
+
+    it('types a path that arrives already stale from its last good value', () => {
+      dataPathUpdates$.next(timedOut('navigation.speedOverGround', 5.5));
+
+      expect(service.getPathsByType('number')).toContain('self.navigation.speedOverGround');
+    });
+
+    it('times out every leaf KIP holds for an object, also those the last reading lacked', () => {
+      const root = 'navigation.position';
+      dataPathUpdates$.next(reading(`${root}.latitude`, 45.1, { objectRoot: root }));
+      dataPathUpdates$.next(reading(`${root}.altitude`, 12, { objectRoot: root }));
+
+      // As the delta service emits it: the last reading's leaves, then the object path.
+      dataPathUpdates$.next(timedOut(`${root}.latitude`, 45.1, { objectRoot: root }));
+      dataPathUpdates$.next(timedOut(root, undefined));
+
+      expect(latest('self.navigation.position.latitude').staleness.stale).toBe(true);
+      expect(latest('self.navigation.position.altitude').staleness.stale).toBe(true);
+      expect(latest('self.navigation.position.altitude').data.value).toBeNull();
+      expect(service.getCachedPaths()).not.toContain('self.navigation.position');
+    });
+
+    it('applies a null the source sent for a whole object to the leaves flattened out of it', () => {
+      const root = 'navigation.position';
+      dataPathUpdates$.next(reading(`${root}.latitude`, 45.1, { objectRoot: root }));
+      dataPathUpdates$.next(reading(`${root}.longitude`, -73.2, { objectRoot: root }));
+
+      dataPathUpdates$.next(reading(root, null));
+
+      expect(latest('self.navigation.position.latitude').data.value).toBeNull();
+      expect(latest('self.navigation.position.longitude').data.value).toBeNull();
+      expect(service.getCachedPaths()).not.toContain('self.navigation.position');
+    });
   });
 });

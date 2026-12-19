@@ -923,7 +923,7 @@
         </mat-tab>
       }
       <!-- Paths stuff -->
-      @if (($safeNavigationMigration(widgetConfig?.paths) !== undefined)) {
+      @if (hasConfigurablePaths) {
         <mat-tab label="Paths">
           <div class="tab-content">
             <div>
@@ -945,8 +945,6 @@
             <paths-options
               formGroupName="paths"
               [isArray]="isPathArray"
-              [enableTimeout]="enableTimeoutToControl"
-              [dataTimeout]="dataTimeoutToControl"
               [filterSelfPaths]="filterSelfPathsToControl"
               [addPathEvent]="addPathEvent"
               [delPathEvent]="delPathEvent"

@@ -5,11 +5,23 @@ const angular = require("angular-eslint");
 
 // Which folder of src/app may import which: docs/architecture.md, "Folders".
 // Lazy imports (`import()`) are not checked by no-restricted-imports.
+// A pattern is [regex, message] or [regex, message, importNames] (only those names are forbidden).
 const forbidImports = (...patterns) => ({
-  "no-restricted-imports": ["error", { patterns: patterns.map(([regex, message]) => ({ regex, message })) }],
+  "no-restricted-imports": ["error", {
+    patterns: patterns.map(([regex, message, importNames]) => (importNames ? { regex, message, importNames } : { regex, message })),
+  }],
 });
 const folders = (names) => `(^|/)(${names})/`;
 const OWN_WIDGET_ONLY = "A widget does not import another widget: move the shared part to widget-kit/.";
+// Widgets read their data through WidgetStreamsDirective (exact or wildcard paths). Specs may still
+// provide a DataService stand-in.
+const NO_DATA_SERVICE = ["(^|/)core/services/data\\.service$", "A widget reads its data through WidgetStreamsDirective (exact or wildcard paths), not DataService.", ["DataService"]];
+const SPECS = ["**/*.spec.ts"];
+/** The same import rules for a folder's code and specs; the code also may not import DataService. */
+const widgetCode = (files, ...patterns) => [
+  { files, ignores: SPECS, rules: forbidImports(...patterns, NO_DATA_SERVICE) },
+  { files: files.map(glob => glob.replace(/\.ts$/, ".spec.ts")), rules: forbidImports(...patterns) },
+];
 
 module.exports = tseslint.config(
   {
@@ -52,24 +64,16 @@ module.exports = tseslint.config(
     ignores: ["dialog", "toast", "notification-overlay", "widget-edit"].map(name => `src/app/core/services/${name}.service*.ts`),
     rules: forbidImports([folders("widget-kit|widgets|widget-config|kip-ui"), "core/ only imports from core/."]),
   },
-  {
-    files: ["src/app/widget-kit/**/*.ts"],
-    rules: forbidImports([folders("widgets|widget-config|kip-ui"), "widget-kit/ only imports from core/ and widget-kit/."]),
-  },
-  {
-    files: ["src/app/widgets/*/*.ts"],
-    rules: forbidImports(
-      [folders("widget-config|kip-ui"), "A widget only imports from core/ and widget-kit/."],
-      ["^\\.\\./(?!\\.\\./)", OWN_WIDGET_ONLY],
-    ),
-  },
-  {
-    files: ["src/app/widgets/*/*/*.ts"],
-    rules: forbidImports(
-      [folders("widget-config|kip-ui"), "A widget only imports from core/ and widget-kit/."],
-      ["^\\.\\./\\.\\./(?!\\.\\./)", OWN_WIDGET_ONLY],
-    ),
-  },
+  ...widgetCode(["src/app/widget-kit/**/*.ts"],
+    [folders("widgets|widget-config|kip-ui"), "widget-kit/ only imports from core/ and widget-kit/."]),
+  ...widgetCode(["src/app/widgets/*/*.ts"],
+    [folders("widget-config|kip-ui"), "A widget only imports from core/ and widget-kit/."],
+    ["^\\.\\./(?!\\.\\./)", OWN_WIDGET_ONLY],
+  ),
+  ...widgetCode(["src/app/widgets/*/*/*.ts"],
+    [folders("widget-config|kip-ui"), "A widget only imports from core/ and widget-kit/."],
+    ["^\\.\\./\\.\\./(?!\\.\\./)", OWN_WIDGET_ONLY],
+  ),
   {
     files: ["src/app/widget-config/**/*.ts"],
     rules: forbidImports([folders("kip-ui"), "widget-config/ does not import from kip-ui/."]),

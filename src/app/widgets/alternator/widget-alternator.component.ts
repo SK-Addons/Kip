@@ -1,8 +1,8 @@
-import { AfterViewInit, Component, DestroyRef, ElementRef, OnDestroy, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AfterViewInit, Component, ElementRef, OnDestroy, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { select, type Selection } from 'd3-selection';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import type { IPathUpdate } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import type { ITheme } from '../../core/services/app-service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import type { ElectricalTrackedDevice, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
@@ -20,6 +20,7 @@ import {
 } from './electrical-card-layout.constants';
 import type { AlternatorDisplayModel, AlternatorSnapshot, AlternatorWidgetConfig, ElectricalCardModeConfig } from './widget-alternator.types';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -46,13 +47,25 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   })();
   private static readonly ROOT_PATTERN = `${WidgetAlternatorComponent.SELF_ROOT_PATH}.*`;
   private static readonly PATH_REGEX = new RegExp(`^${escapeRegex(WidgetAlternatorComponent.SELF_ROOT_PATH)}\\.([^.]+)\\.(.+)$`);
+  /** Live readings applyValue reads: their staleness counts for the widget. */
+  private static readonly READING_KEYS: ReadonlySet<string> = new Set([
+    'chargingMode', 'voltage', 'current', 'power', 'realPower', 'temperature', 'revolutions', 'fieldDrive',
+    'regulatorTemperature'
+  ]);
+  /**
+   * Descriptive values and settings applyValue reads, often sent once or rarely: applied, but their
+   * staleness does not count.
+   */
+  private static readonly DESCRIPTIVE_KEYS: ReadonlySet<string> = new Set([
+    'name', 'location', 'associatedBus', 'setpointVoltage', 'setpointCurrent'
+  ]);
   private static readonly VIEWBOX_WIDTH = ELECTRICAL_DIRECT_CARD_VIEWBOX_WIDTH;
   private static readonly CARD_HEIGHT = ELECTRICAL_DIRECT_CARD_HEIGHT;
   private static readonly COMPACT_CARD_HEIGHT = ELECTRICAL_DIRECT_COMPACT_CARD_HEIGHT;
   private static readonly CARD_GAP = ELECTRICAL_DIRECT_CARD_GAP;
-  private static readonly PATH_BATCH_WINDOW_MS = 500;
 
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
+    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetAlternatorComponent.ROOT_PATTERN, 'Alternators') },
     color: 'contrast',
     ignoreZones: false,
     alternator: {
@@ -67,22 +80,28 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   public renderMode = input<ElectricalCardDisplayMode | null>(null);
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly data = inject(DataService);
+  private readonly streams = inject(WidgetStreamsDirective);
   private readonly units = inject(UnitsService);
-  private readonly destroyRef = inject(DestroyRef);
 
   private readonly svgRef = viewChild.required<ElementRef<SVGSVGElement>>('alternatorSvg');
   private svg?: Selection<SVGSVGElement, unknown, null, undefined>;
   private layer?: Selection<SVGGElement, unknown, null, undefined>;
 
-  private readonly pendingPathUpdates = new Map<string, { id: string; key: string; value: unknown; state: TState | null }>();
-  private pathBatchTimerId: number | null = null;
-  private initialPathPaintDone = false;
   private renderFrameId: number | null = null;
   private pendingRenderSnapshot: AlternatorRenderSnapshot | null = null;
 
   protected readonly discoveredAlternatorIds = signal<string[]>([]);
   protected readonly trackedDevices = signal<ElectricalTrackedDevice[]>([]);
+  /** Device keys per tracked id; rebuilt only when the selection changes, not on every update. */
+  private readonly idToDeviceKeys = computed(() => {
+    const map = new Map<string, string[]>();
+    this.trackedDevices().forEach(device => {
+      const existing = map.get(device.id) ?? [];
+      existing.push(device.key);
+      map.set(device.id, existing);
+    });
+    return map;
+  });
   protected readonly optionsById = signal<AlternatorWidgetConfig['optionsById']>({});
   protected readonly cardMode = signal<ElectricalCardModeConfig>({
     displayMode: 'full',
@@ -207,33 +226,10 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
       this.requestRender({ alternators, displayModels: models, widgetColors });
     });
 
-    const alternatorTrees = [
-      this.data.subscribePathTreeWithInitial(WidgetAlternatorComponent.ROOT_PATTERN)
-    ];
-
-    let hasInitialUpdates = false;
-    for (const tree of alternatorTrees) {
-      if (!tree.initial.length) {
-        continue;
-      }
-      hasInitialUpdates = true;
-      for (const update of tree.initial) {
-        this.enqueuePathUpdate(update, true);
-      }
-    }
-
-    if (hasInitialUpdates) {
-      this.flushPendingPathUpdates();
-      this.initialPathPaintDone = true;
-    }
-
-    for (const tree of alternatorTrees) {
-      tree.live$
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(update => {
-          this.enqueuePathUpdate(update);
-        });
-    }
+    effect(() => {
+      if (!this.runtime.options()) return;
+      untracked(() => this.observeAlternators());
+    });
   }
 
   ngAfterViewInit(): void {
@@ -242,11 +238,6 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.pathBatchTimerId !== null) {
-      clearTimeout(this.pathBatchTimerId);
-      this.pathBatchTimerId = null;
-    }
-
     if (this.renderFrameId !== null) {
       cancelAnimationFrame(this.renderFrameId);
       this.renderFrameId = null;
@@ -350,15 +341,6 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
     return [...devices.values()].sort((left, right) => left.key.localeCompare(right.key));
   }
 
-  private buildIdToDeviceKeysMap(): Map<string, string[]> {
-    const map = new Map<string, string[]>();
-    this.trackedDevices().forEach(device => {
-      const existing = map.get(device.id) ?? [];
-      existing.push(device.key);
-      map.set(device.id, existing);
-    });
-    return map;
-  }
 
   private normalizeCardMode(value: unknown): ElectricalCardModeConfig {
     const candidate = (value && typeof value === 'object') ? value as { displayMode?: unknown; metrics?: unknown } : null;
@@ -423,35 +405,12 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
     return normalized.length > 0 ? normalized : null;
   }
 
-  private enqueuePathUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
-    const parsed = this.parsePath(update.path);
-    if (!parsed) {
-      return;
-    }
-
-    const value = update.update?.data?.value ?? null;
-    const state = update.update?.state ?? null;
-    const updateKey = `${parsed.id}::${parsed.key}`;
-    this.pendingPathUpdates.set(updateKey, { id: parsed.id, key: parsed.key, value, state });
-
-    if (fromInitial) {
-      return;
-    }
-
-    if (!this.initialPathPaintDone) {
-      this.initialPathPaintDone = true;
-      this.flushPendingPathUpdates();
-      return;
-    }
-
-    if (this.pathBatchTimerId !== null) {
-      return;
-    }
-
-    this.pathBatchTimerId = window.setTimeout(() => {
-      this.pathBatchTimerId = null;
-      this.flushPendingPathUpdates();
-    }, WidgetAlternatorComponent.PATH_BATCH_WINDOW_MS);
+  /**
+   * Observes the alternator paths. The directive delivers the known ones at once, then each path's
+   * latest update once per sample. Observing again (config change) keeps the subscription.
+   */
+  private observeAlternators(): void {
+    this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
   }
 
   private parsePath(path: string): { id: string; key: string } | null {
@@ -460,66 +419,65 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
     return { id: match[1], key: match[2] };
   }
 
-  private flushPendingPathUpdates(): void {
-    if (!this.pendingPathUpdates.size) {
-      return;
+  /**
+   * One alternator path update, applied to the snapshot of each device key it belongs to. Returns
+   * whether the widget uses the path: a reading, of an alternator it shows.
+   */
+  private onPathUpdate(path: string, update: IPathUpdate): boolean {
+    const parsed = this.parsePath(path);
+    if (!parsed) {
+      return false;
     }
 
-    const updates = Array.from(this.pendingPathUpdates.values());
-    this.pendingPathUpdates.clear();
+    const { id, key: metric } = parsed;
+    const value = update.data?.value ?? null;
+    const state = update.state ?? null;
+    this.trackDiscoveredAlternator(id);
+    const reading = WidgetAlternatorComponent.READING_KEYS.has(metric);
+    if (!reading && !WidgetAlternatorComponent.DESCRIPTIVE_KEYS.has(metric)) {
+      return false;
+    }
 
-    const uniqueIds = new Set(updates.map(update => update.id));
-    uniqueIds.forEach(id => this.trackDiscoveredAlternator(id));
-
-    const idToKeys = this.buildIdToDeviceKeysMap();
+    const keysForId = this.idToDeviceKeys().get(id);
+    const isTracked = !!keysForId?.length;
+    const targetKeys: string[] = keysForId?.length ? keysForId : [id];
 
     this.alternatorsByKey.update(current => {
       let nextState = current;
-      let changed = false;
-
-      for (const update of updates) {
-        const keysForId = idToKeys.get(update.id);
-        const targetKeys: string[] = keysForId?.length ? keysForId : [update.id];
-
-        for (const deviceKey of targetKeys) {
-          const isTracked = !!(keysForId?.length);
-          const trackedDevice = isTracked ? this.trackedDevices().find(device => device.key === deviceKey) : null;
-          const existing = nextState[deviceKey] ?? {
-            id: update.id,
-            source: trackedDevice?.source ?? null,
-            deviceKey: isTracked ? deviceKey : undefined
-          };
-          const next = { ...existing } as AlternatorSnapshot;
-          const fieldChanged = this.applyValue(next, update.key, update.value, update.state);
-
-          if (!fieldChanged) {
-            continue;
-          }
-
-          const derivedPower = next.rawPower != null
-            ? next.rawPower
-            : (next.voltage != null && next.current != null ? next.voltage * next.current : null);
-          if (derivedPower != null) {
-            next.power = Number.isFinite(derivedPower) ? derivedPower : null;
-          } else {
-            next.power = null;
-          }
-
-          if (next.rawPower == null) {
-            next.powerState = this.resolveMostSevereState(next.voltageState ?? null, next.currentState ?? null);
-          }
-
-          if (!changed) {
-            nextState = { ...nextState };
-            changed = true;
-          }
-
-          nextState[deviceKey] = next;
+      for (const deviceKey of targetKeys) {
+        const trackedDevice = isTracked ? this.trackedDevices().find(device => device.key === deviceKey) : null;
+        const existing = nextState[deviceKey] ?? {
+          id,
+          source: trackedDevice?.source ?? null,
+          deviceKey: isTracked ? deviceKey : undefined
+        };
+        const next = { ...existing } as AlternatorSnapshot;
+        if (!this.applyValue(next, metric, value, state)) {
+          continue;
         }
-      }
 
-      return changed ? nextState : current;
+        const derivedPower = next.rawPower != null
+          ? next.rawPower
+          : (next.voltage != null && next.current != null ? next.voltage * next.current : null);
+        if (derivedPower != null) {
+          next.power = Number.isFinite(derivedPower) ? derivedPower : null;
+        } else {
+          next.power = null;
+        }
+
+        if (next.rawPower == null) {
+          next.powerState = this.resolveMostSevereState(next.voltageState ?? null, next.currentState ?? null);
+        }
+
+        if (nextState === current) {
+          nextState = { ...current };
+        }
+        nextState[deviceKey] = next;
+      }
+      return nextState;
     });
+    // With a selection, an alternator it does not name is stored under its own id but not shown.
+    return reading && isDeviceShown(this.trackedDevices().map(device => device.id), id);
   }
 
   private trackDiscoveredAlternator(id: string): void {

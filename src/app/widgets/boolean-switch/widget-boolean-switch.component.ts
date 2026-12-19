@@ -26,8 +26,6 @@ export class WidgetBooleanSwitchComponent {
     filterSelfPaths: true,
     // Each control uses a matching path entry by pathID. For Host2 we preserve existing shape.
     paths: [],
-    enableTimeout: false,
-    dataTimeout: 5,
     color: 'contrast',
     zonesOnlyPaths: false,
     putEnable: true,

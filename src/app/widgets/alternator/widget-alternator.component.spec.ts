@@ -2,8 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetAlternatorComponent } from './widget-alternator.component';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
 import { UnitsService } from '../../core/services/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import type { ITheme } from '../../core/services/app-service';
@@ -28,7 +30,8 @@ const makeUpdate = (
   path,
   update: {
     data: { value, timestamp: new Date('2026-01-01T00:00:00.000Z') },
-    state
+    state,
+    staleness: FRESH_STALENESS, meta: null
   }
 });
 
@@ -36,8 +39,8 @@ describe('WidgetAlternatorComponent', () => {
   let fixture: ComponentFixture<WidgetAlternatorComponent>;
   let component: WidgetAlternatorComponent;
   let liveSubject: Subject<IPathUpdateWithPath>;
+  let streams: FakeWidgetStreams;
 
-  const dataServiceMock = { subscribePathTreeWithInitial: vi.fn() };
   const runtimeMock = { options: vi.fn() };
   const unitsMock = {
     convertToUnit: (_unit: string, value: unknown) => value,
@@ -50,15 +53,12 @@ describe('WidgetAlternatorComponent', () => {
   ) => {
     liveSubject = new Subject<IPathUpdateWithPath>();
     runtimeMock.options.mockReturnValue(options);
-    dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
-      initial: initialUpdates,
-      live$: liveSubject.asObservable()
-    });
+    streams = new FakeWidgetStreams({ devices: { initial: initialUpdates, live$: liveSubject.asObservable() } });
 
     await TestBed.configureTestingModule({
       imports: [WidgetAlternatorComponent],
       providers: [
-        { provide: DataService, useValue: dataServiceMock },
+        { provide: WidgetStreamsDirective, useValue: streams },
         { provide: WidgetRuntimeDirective, useValue: runtimeMock },
         { provide: UnitsService, useValue: unitsMock }
       ]
@@ -77,11 +77,11 @@ describe('WidgetAlternatorComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('subscribes to the alternator path tree', async () => {
+  it('observes the alternator path tree', async () => {
     await setup();
     const descriptor = getElectricalWidgetFamilyDescriptor('widget-alternator');
-    expect(dataServiceMock.subscribePathTreeWithInitial).toHaveBeenCalledWith(`${descriptor?.selfRootPath}.*`);
-    expect(dataServiceMock.subscribePathTreeWithInitial).toHaveBeenCalledTimes(1);
+    expect(WidgetAlternatorComponent.DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: `${descriptor?.selfRootPath}.*`, isPathConfigurable: false } });
+    expect(streams.observed).toEqual(['devices']);
   });
 
   it('does not process non-self electrical alternator prefix', async () => {
@@ -109,6 +109,8 @@ describe('WidgetAlternatorComponent', () => {
 
     const visible = (component as unknown as { visibleAlternatorKeys: () => string[] }).visibleAlternatorKeys();
     expect(visible).toEqual(['a1||default']);
+    expect(streams.used.get('self.electrical.alternators.a1.voltage')).toBe(true);
+    expect(streams.used.get('self.electrical.alternators.a2.voltage')).toBe(false);
   });
 
   it('shows all discovered alternators when no trackedDevices are configured', async () => {
@@ -180,12 +182,10 @@ describe('WidgetAlternatorComponent', () => {
   });
 
   it('derives power from voltage and current', async () => {
-    vi.useFakeTimers();
     await setup();
 
     liveSubject.next(makeUpdate('self.electrical.alternators.a1.voltage', 14.2));
     liveSubject.next(makeUpdate('self.electrical.alternators.a1.current', 45));
-    await vi.advanceTimersByTimeAsync(500);
 
     const map = (component as unknown as { alternatorsByKey: () => Record<string, { power?: number | null }> }).alternatorsByKey();
     expect(map.a1?.power).toBeCloseTo(639);
@@ -202,22 +202,16 @@ describe('WidgetAlternatorComponent', () => {
     expect(map.a1?.fieldDrive).toBe(63);
   });
 
-  it('batches live updates after the first flush', async () => {
-    vi.useFakeTimers();
+  it('applies each live update as it arrives', async () => {
     await setup();
+    const visible = () => (component as unknown as { visibleAlternators: () => { id: string; voltage?: number | null; current?: number | null }[] }).visibleAlternators();
 
     liveSubject.next(makeUpdate('self.electrical.alternators.a1.voltage', 14.2));
-    let visible = (component as unknown as { visibleAlternators: () => { id: string; voltage?: number | null; current?: number | null }[] }).visibleAlternators();
-    expect(visible[0]).toMatchObject({ id: 'a1', voltage: 14.2 });
+    expect(visible()[0]).toMatchObject({ id: 'a1', voltage: 14.2 });
+    expect(visible()[0]?.current).toBeUndefined();
 
     liveSubject.next(makeUpdate('self.electrical.alternators.a1.current', 45));
-    await vi.advanceTimersByTimeAsync(499);
-    visible = (component as unknown as { visibleAlternators: () => { id: string; voltage?: number | null; current?: number | null }[] }).visibleAlternators();
-    expect(visible[0]?.current).toBeUndefined();
-
-    await vi.advanceTimersByTimeAsync(1);
-    visible = (component as unknown as { visibleAlternators: () => { id: string; current?: number | null }[] }).visibleAlternators();
-    expect(visible[0]?.current).toBe(45);
+    expect(visible()[0]).toMatchObject({ id: 'a1', voltage: 14.2, current: 45 });
   });
 
   it('renders after live data arrives once svg is initialized', async () => {
@@ -228,7 +222,6 @@ describe('WidgetAlternatorComponent', () => {
     liveSubject.next(makeUpdate('self.electrical.alternators.a1.voltage', 14.2));
     liveSubject.next(makeUpdate('self.electrical.alternators.a1.current', 45));
 
-    await vi.advanceTimersByTimeAsync(500);
     await vi.runAllTimersAsync();
     fixture.detectChanges();
 
@@ -291,6 +284,7 @@ describe('WidgetAlternatorComponent', () => {
 
     const map = (component as unknown as { alternatorsByKey: () => Record<string, unknown> }).alternatorsByKey();
     expect(map.a1).toBeUndefined();
+    expect(streams.used.get('self.electrical.alternators.a1.customMetric')).toBe(false);
   });
 
   it('does not process paths with wrong family prefix', async () => {

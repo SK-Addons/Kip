@@ -49,9 +49,7 @@ export class WidgetSimpleLinearComponent {
     numInt: 1,
     numDecimal: 2,
     ignoreZones: false,
-    color: 'contrast',
-    enableTimeout: false,
-    dataTimeout: 5
+    color: 'contrast'
   };
 
   // Inject directives/services

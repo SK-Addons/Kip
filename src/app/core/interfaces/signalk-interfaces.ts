@@ -148,6 +148,22 @@ export interface ISignalKDataValueUpdate {
   path: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   value: any;
+  /** Set by Signal K server (2.31+) when its Stale Data Detection times the value out. Absent on a normal reading. */
+  state?: ISignalKValueState;
+}
+
+/**
+ * Out-of-band state Signal K server adds to a value it timed out (Stale Data Detection).
+ * The delta then carries `value: null`; the next normal delta has no `state`.
+ */
+export interface ISignalKValueState {
+  /** True on the delta the server emits when the source's timeout elapsed. */
+  timedOut?: boolean;
+  /** The source's last good reading, if it ever sent one. */
+  lastValue?: {
+    timestamp: string;
+    value: unknown;
+  };
 }
 
 /**

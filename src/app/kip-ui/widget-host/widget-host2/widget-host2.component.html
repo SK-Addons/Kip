@@ -8,4 +8,7 @@
   <div class="widget-content" [inert]="dashboard.isEditMode()">
     <ng-container #childOutlet></ng-container>
   </div>
+  @if (staleAll(); as stale) {
+    <widget-stale-overlay [lastUpdate]="stale.lastUpdate" />
+  }
 </mat-card>

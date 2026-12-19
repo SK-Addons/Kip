@@ -59,8 +59,6 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
     inverseYAxis: false,
     verticalChart: false,
     color: 'contrast',
-    enableTimeout: false,
-    dataTimeout: 5,
     ignoreZones: false
   };
   private readonly runtime = inject(WidgetRuntimeDirective);

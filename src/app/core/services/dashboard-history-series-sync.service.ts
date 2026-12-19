@@ -1,4 +1,5 @@
 import { DestroyRef, effect, inject, Injectable } from '@angular/core';
+import { isWildcardPath } from '../utils/wildcard-path.util';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { Dashboard, DashboardService } from './dashboard.service';
@@ -436,7 +437,8 @@ export class DashboardHistorySeriesSyncService {
       }
 
       const path = this.normalizeString(pathCfg.path);
-      if (!path) {
+      // A wildcard (a device widget's discovery path) is no single series.
+      if (!path || isWildcardPath(path)) {
         return;
       }
 

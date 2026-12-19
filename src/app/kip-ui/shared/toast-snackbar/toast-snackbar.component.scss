@@ -31,6 +31,12 @@
 .toast[data-severity='confirmation'] {
   --toast-color: var(--kip-starboard-color);
 }
+
+/* The connection to Signal K is lost. Error container: the red that reads on the inverse surface of a toast in
+   every theme. */
+.toast[data-severity='disconnected'] {
+  --toast-color: var(--mat-sys-error-container);
+}
 .toast .icon {
   display: inline-flex;
   width: 36px;

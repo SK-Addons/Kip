@@ -64,9 +64,7 @@ export class WidgetGaugeNgRadialComponent {
     },
     numInt: 1,
     numDecimal: 0,
-    enableTimeout: false,
     color: 'contrast',
-    dataTimeout: 5,
     ignoreZones: false
   };
 

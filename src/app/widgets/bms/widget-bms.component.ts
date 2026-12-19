@@ -1,17 +1,18 @@
-import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { BmsBankConfig, BmsBankConnectionMode, BmsWidgetConfig, ElectricalTrackedDevice, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import type { IPathUpdate } from '../../core/services/data.service';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { TState } from '../../core/interfaces/signalk-interfaces';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
 import type { BmsBankSummary, BmsBatterySnapshot, BmsReadingStates } from './widget.bms.types';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { ITheme } from '../../core/services/app-service';
 
 @Component({
@@ -20,15 +21,24 @@ import type { ITheme } from '../../core/services/app-service';
   styleUrl: './widget-bms.component.scss',
   imports: [WidgetLayoutComponent]
 })
-export class WidgetBmsComponent implements OnDestroy {
+export class WidgetBmsComponent {
   private static readonly BMS_DESCRIPTOR = getElectricalWidgetFamilyDescriptor('widget-bms');
   private static readonly ROOT_PATTERN = `${WidgetBmsComponent.BMS_DESCRIPTOR?.selfRootPath ?? 'self.electrical.batteries'}.*`;
+  /** Live battery readings applyBatteryValue reads: their staleness counts for the widget. */
+  private static readonly READING_KEYS: ReadonlySet<string> = new Set([
+    'voltage', 'current', 'temperature', 'capacity.remaining', 'capacity.stateOfCharge', 'capacity.timeRemaining'
+  ]);
+  /** Descriptive battery values applyBatteryValue reads, often sent once: applied, but their staleness does not count. */
+  private static readonly DESCRIPTIVE_KEYS: ReadonlySet<string> = new Set([
+    'name', 'location', 'associatedBus', 'chemistry', 'capacity.nominal', 'capacity.actual'
+  ]);
 
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
+    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetBmsComponent.ROOT_PATTERN, 'Batteries') },
     color: 'contrast',
     ignoreZones: false,
     bmsLayout: 'rows',
@@ -39,16 +49,9 @@ export class WidgetBmsComponent implements OnDestroy {
     }
   };
 
-  private static readonly PATH_BATCH_WINDOW_MS = 500;
-
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly data = inject(DataService);
+  private readonly streams = inject(WidgetStreamsDirective);
   private readonly units = inject(UnitsService);
-  private readonly destroyRef = inject(DestroyRef);
-
-  private pathBatchTimerId: number | null = null;
-  private initialPathPaintDone = false;
-  private readonly pendingPathUpdates = new Map<string, { id: string; key: string; value: unknown; state: TState | null }>();
 
   protected readonly discoveredBatteryIds = signal<string[]>([]);
   protected readonly trackedBatteryDeviceIds = signal<string[]>([]);
@@ -136,28 +139,10 @@ export class WidgetBmsComponent implements OnDestroy {
         untracked(() => this.applyConfig(cfg));
     });
 
-    const batteryTree = this.data.subscribePathTreeWithInitial(WidgetBmsComponent.ROOT_PATTERN);
-
-    if (batteryTree.initial.length) {
-      for (const update of batteryTree.initial) {
-        this.enqueuePathUpdate(update, true);
-      }
-      this.flushPendingPathUpdates();
-      this.initialPathPaintDone = true;
-    }
-
-    batteryTree.live$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(update => {
-        this.enqueuePathUpdate(update);
-      });
-  }
-
-  ngOnDestroy(): void {
-    if (this.pathBatchTimerId !== null) {
-      clearTimeout(this.pathBatchTimerId);
-      this.pathBatchTimerId = null;
-    }
+    effect(() => {
+      if (!this.runtime.options()) return;
+      untracked(() => this.observeBatteries());
+    });
   }
 
   private applyConfig(cfg: IWidgetSvcConfig): void {
@@ -279,72 +264,52 @@ export class WidgetBmsComponent implements OnDestroy {
     return mode === 'series' ? 'series' : 'parallel';
   }
 
-  private enqueuePathUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
-    const match = this.parseBatteryPath(update.path);
-    if (!match) return;
-
-    const { id, key } = match;
-    const value = update.update?.data?.value ?? null;
-    const state = update.update?.state ?? null;
-    const updateKey = `${id}::${key}`;
-    this.pendingPathUpdates.set(updateKey, { id, key, value, state });
-
-    if (fromInitial) return;
-
-    if (!this.initialPathPaintDone) {
-      this.initialPathPaintDone = true;
-      this.flushPendingPathUpdates();
-      return;
-    }
-
-    if (this.pathBatchTimerId !== null) return;
-    this.pathBatchTimerId = window.setTimeout(() => {
-      this.pathBatchTimerId = null;
-      this.flushPendingPathUpdates();
-    }, WidgetBmsComponent.PATH_BATCH_WINDOW_MS);
+  /**
+   * Observes the battery paths. The directive delivers the known ones at once, then each path's
+   * latest update once per sample. Observing again (config change) keeps the subscription.
+   */
+  private observeBatteries(): void {
+    this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
   }
 
-  private flushPendingPathUpdates(): void {
-    if (!this.pendingPathUpdates.size) return;
+  /**
+   * One battery path update: discovers the battery and applies the value. Returns whether the widget
+   * uses the path: a reading, of a battery it shows.
+   */
+  private onPathUpdate(path: string, update: IPathUpdate): boolean {
+    if (!path) return false;
+    const match = this.parseBatteryPath(path);
+    if (!match) return false;
 
-    const updates = Array.from(this.pendingPathUpdates.values());
-    this.pendingPathUpdates.clear();
-
-    const uniqueBatteryIds = new Set(updates.map(update => update.id));
-    uniqueBatteryIds.forEach(id => this.trackDiscoveredBattery(id));
+    const { id, key } = match;
+    this.trackDiscoveredBattery(id);
+    const reading = WidgetBmsComponent.READING_KEYS.has(key);
+    if (!reading && !WidgetBmsComponent.DESCRIPTIVE_KEYS.has(key)) return false;
 
     this.batteries.update(current => {
-      let nextState = current;
-      let hasChanges = false;
+      const next = { ...(current[id] ?? { id }) } as BmsBatterySnapshot;
+      const valueChanged = this.applyBatteryValue(next, key, update.data.value ?? null, update.state ?? null);
 
-      for (const update of updates) {
-        const existing = nextState[update.id] ?? { id: update.id } as BmsBatterySnapshot;
-        const next = { ...existing } as BmsBatterySnapshot;
-        const valueChanged = this.applyBatteryValue(next, update.key, update.value, update.state);
-
-        let powerChanged = false;
-        if (next.voltage != null && next.current != null) {
-          const power = Number.isFinite(next.voltage) && Number.isFinite(next.current)
-            ? next.voltage * next.current
-            : null;
-          if (!Object.is(next.power, power)) {
-            next.power = power;
-            powerChanged = true;
-          }
+      let powerChanged = false;
+      if (next.voltage != null && next.current != null) {
+        const power = Number.isFinite(next.voltage) && Number.isFinite(next.current)
+          ? next.voltage * next.current
+          : null;
+        if (!Object.is(next.power, power)) {
+          next.power = power;
+          powerChanged = true;
         }
-
-        if (!valueChanged && !powerChanged) continue;
-
-        if (!hasChanges) {
-          nextState = { ...nextState };
-          hasChanges = true;
-        }
-
-        nextState[update.id] = next;
       }
 
-      return hasChanges ? nextState : current;
+      if (!valueChanged && !powerChanged) return current;
+      return { ...current, [id]: next };
     });
+    return reading && this.isBatteryShown(id);
+  }
+
+  /** A battery shows when the selection is empty (all batteries), names it, or a bank holds it. */
+  private isBatteryShown(id: string): boolean {
+    return isDeviceShown(this.trackedBatteryDeviceIds(), id) || this.banks().some(bank => bank.batteryIds.includes(id));
   }
 
   private parseBatteryPath(path: string): { id: string; key: string } | null {

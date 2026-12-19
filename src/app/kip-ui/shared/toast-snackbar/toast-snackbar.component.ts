@@ -3,7 +3,7 @@ import { MAT_SNACK_BAR_DATA, MatSnackBarRef } from '@angular/material/snack-bar'
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
-export type ToastSeverity = 'message' | 'feedback' | 'issue' | 'problem' | 'confirmation';
+export type ToastSeverity = 'message' | 'feedback' | 'issue' | 'problem' | 'confirmation' | 'disconnected';
 
 export interface ToastSnackbarData {
   message: string;
@@ -49,6 +49,8 @@ export class ToastSnackbarComponent {
         return 'Failed';
       case 'feedback':
         return 'Feedback';
+      case 'disconnected':
+        return 'Connection lost';
       default:
         return 'Message';
     }
@@ -64,6 +66,8 @@ export class ToastSnackbarComponent {
         return 'problem';
       case 'feedback':
         return 'toast';
+      case 'disconnected':
+        return 'signal_disconnected';
       default:
         return 'message';
     }

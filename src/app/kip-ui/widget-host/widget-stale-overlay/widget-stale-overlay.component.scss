@@ -1,0 +1,36 @@
+// The veil covers the card; colours and mix: styles-common/_stale-data.scss.
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: 1; // over the widget, under the edit veil
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--kip-stale-veil-color);
+  pointer-events: none;
+}
+
+.stale-message {
+  width: 82%;
+  max-width: 16rem;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--kip-stale-message-background);
+  color: var(--kip-stale-message-color);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.stale-title {
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+}
+
+.stale-detail {
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+}

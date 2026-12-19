@@ -1,10 +1,12 @@
 import { SvgDialGaugeComponent } from '../../widget-kit/gauges/svg-dial-gauge/svg-dial-gauge.component';
 import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { WidgetEngineComponent } from './widget-engine.component';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { INotification, NotificationsService } from '../../core/services/notifications.service';
@@ -16,7 +18,7 @@ describe('WidgetEngineComponent', () => {
   let fixture: ComponentFixture<WidgetEngineComponent>;
   let component: WidgetEngineComponent;
   let live: Subject<IPathUpdateWithPath>;
-  let metaEvents: Subject<string>;
+  let streams: FakeWidgetStreams;
   let notifications: BehaviorSubject<INotification[]>;
 
   const options = {
@@ -32,14 +34,10 @@ describe('WidgetEngineComponent', () => {
 
   const meta: Record<string, unknown> = {};
   let flowUnit = 'l/h';
-  const data = {
-    subscribePathTreeWithInitial: vi.fn(),
-    getPathMeta: vi.fn((path: string) => meta[path] ?? null)
-  };
-  /** Signal K metadata arriving after the values: DataService emits the path on the tree's meta$. */
+  /** Signal K metadata arriving after the values: the path's update arrives again with it. */
   const setMeta = (path: string, value: unknown) => {
     meta[path] = value;
-    metaEvents.next(path);
+    streams.metaChanged(path);
   };
   const units = {
     convertToUnit: (unit: string, v: number) => {
@@ -63,7 +61,7 @@ describe('WidgetEngineComponent', () => {
 
   const update = (path: string, value: unknown, state: TState = States.Normal): IPathUpdateWithPath => ({
     path,
-    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state }
+    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS, meta: null }
   });
   const alarm = (path: string, state: string): INotification =>
     ({ path, value: { state, method: [], message: '', timestamp: '2026-01-01T00:00:00Z' } }) as unknown as INotification;
@@ -78,13 +76,12 @@ describe('WidgetEngineComponent', () => {
 
   const create = async (initial: IPathUpdateWithPath[], alarms: INotification[] = []) => {
     live = new Subject<IPathUpdateWithPath>();
-    metaEvents = new Subject<string>();
     notifications = new BehaviorSubject<INotification[]>(alarms);
-    data.subscribePathTreeWithInitial.mockReturnValue({ initial, live$: live.asObservable(), meta$: metaEvents.asObservable() });
+    streams = new FakeWidgetStreams({ devices: { initial, live$: live.asObservable() } }, path => meta[path] ?? null);
     await TestBed.configureTestingModule({
       imports: [WidgetEngineComponent],
       providers: [
-        { provide: DataService, useValue: data },
+        { provide: WidgetStreamsDirective, useValue: streams },
         { provide: WidgetRuntimeDirective, useValue: { options: () => options } },
         { provide: UnitsService, useValue: units },
         { provide: NotificationsService, useValue: { observeNotifications: () => notifications.asObservable() } },
@@ -112,9 +109,10 @@ describe('WidgetEngineComponent', () => {
     for (const k of Object.keys(meta)) delete meta[k];
   });
 
-  it('subscribes to the propulsion tree and converts readings to display units', async () => {
+  it('observes the propulsion tree and converts readings to display units', async () => {
     await create(portFull);
-    expect(data.subscribePathTreeWithInitial).toHaveBeenCalledWith('self.propulsion.*');
+    expect(WidgetEngineComponent.DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.propulsion.*', isPathConfigurable: false } });
+    expect(streams.observed).toContain('devices');
     const [v] = views();
     expect(v.name).toBe('Port');
     expect(v.rpmText).toBe((2150).toLocaleString());
@@ -202,6 +200,31 @@ describe('WidgetEngineComponent', () => {
     options.engine.trackedDevices = [{ id: 'starboard', source: 'default', key: 'starboard||default' }];
     await create(twin);
     expect(views().map(v => v.id)).toEqual(['starboard']);
+  });
+
+  it('reports a path unused when its engine is outside the selection or its key is not read', async () => {
+    options.engine.trackedDevices = [{ id: 'starboard', source: 'default', key: 'starboard||default' }];
+    await create([
+      ...portFull,
+      update('self.propulsion.starboard.revolutions', 35),
+      update('self.propulsion.starboard.transmission.gear', 'forward'),
+    ]);
+    expect(streams.used.get('self.propulsion.starboard.revolutions')).toBe(true);
+    expect(streams.used.get('self.propulsion.port.revolutions')).toBe(false);
+    expect(streams.used.get('self.propulsion.starboard.transmission.gear')).toBe(false);
+  });
+
+  it('applies a descriptive path but reports it unused: its staleness does not count', async () => {
+    await create([...portFull, update('self.propulsion.port.label', 'Main')]);
+    expect(views()[0].name).toBe('Main');
+    expect(streams.used.get('self.propulsion.port.label')).toBe(false);
+    expect(streams.used.get('self.propulsion.port.runTime')).toBe(true);
+  });
+
+  it('reports every engine path it reads as used when no engine is selected', async () => {
+    await create([...portFull, update('self.propulsion.starboard.revolutions', 35)]);
+    expect(streams.used.get('self.propulsion.port.oilPressure')).toBe(true);
+    expect(streams.used.get('self.propulsion.starboard.revolutions')).toBe(true);
   });
 
   it('shows up to three small dials per engine when several engines share the classic tile', async () => {
@@ -341,11 +364,8 @@ describe('WidgetEngineComponent', () => {
 
   it('grows the default fuel dial with the highest rate seen and keeps it when the rate falls', async () => {
     await create(portFull);
-    // Live updates are batched every 500 ms; send them in separate batches as a real feed would.
     live.next(update('self.propulsion.port.fuel.rate', 30 / 3600000));
-    await new Promise(r => setTimeout(r, 600));
     live.next(update('self.propulsion.port.fuel.rate', 5 / 3600000));
-    await new Promise(r => setTimeout(r, 600));
     const fuel = views()[0].readings.find(r => r.kind === 'fuel')!;
     expect(fuel.valueText).toBe('5.0');
     expect(fuel.scale?.max).toBe(40);
@@ -360,13 +380,12 @@ describe('WidgetEngineComponent', () => {
     expect(scale.minorTicks).toEqual([0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5]);
   });
 
-  it('keeps the static dial parts between batches while their inputs do not change', async () => {
+  it('keeps the static dial parts between updates while their inputs do not change', async () => {
     meta['self.propulsion.port.revolutions'] = { zones: [{ lower: 3000 / 60, upper: 3500 / 60, state: 'alarm' }] };
     await create(portFull);
     const before = views()[0];
     live.next(update('self.propulsion.port.revolutions', 2200 / 60));
     live.next(update('self.propulsion.port.oilPressure', 390000));
-    await new Promise(r => setTimeout(r, 600));
     const after = views()[0];
     expect(after.rpmText).toBe((2200).toLocaleString());
     expect(after.rpmDial).toBe(before.rpmDial);

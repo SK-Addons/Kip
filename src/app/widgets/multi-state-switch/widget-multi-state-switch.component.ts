@@ -60,8 +60,6 @@ export class WidgetMultiStateSwitchComponent {
         sampleTime: 500
       }
     },
-    enableTimeout: false,
-    dataTimeout: 5,
     color: 'contrast',
   };
 

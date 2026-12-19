@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { DataService } from '../../core/services/data.service';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 
@@ -99,6 +101,7 @@ describe('WidgetDataChartComponent', () => {
       getDatasetConfig: () => ({ period: 10, timeScaleFormat: 'minute' }),
       getDataSourceInfo: () => ({ maxDataPoints: 30, sampleTime: 1000 }),
       getDatasetBatchThenLiveObservable: () => of([]),
+      getDatasetSourceObservable: () => null,
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -119,6 +122,8 @@ describe('WidgetDataChartComponent', () => {
         { provide: DatasetStreamService, useValue: datasetServiceStub },
         { provide: WidgetDatasetOrchestratorService, useValue: datasetLifecycleStub },
         { provide: UnitsService, useValue: unitsServiceStub },
+        WidgetStreamsDirective,
+        { provide: DataService, useValue: {} },
       ],
     }).compileComponents();
 

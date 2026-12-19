@@ -92,4 +92,52 @@ describe('ConnectionStateMachine', () => {
       expect(service.currentState).toBe(ConnectionState.Disconnected);
     });
   });
+
+  describe('data stream loss guard', () => {
+    const connect = () => {
+      service.enableWebSocketMode();
+      connectHttp();
+      service.onWebSocketConnected();
+    };
+
+    it('is not lost before the stream ever ran', () => {
+      service.enableWebSocketMode();
+      service.startHTTPDiscovery();
+      service.onHTTPDiscoveryError('unreachable');
+
+      expect(service.dataStreamLost().lost).toBe(false);
+    });
+
+    it('is lost from the moment a live connection drops until it is connected again', () => {
+      connect();
+
+      service.onWebSocketError('connection lost');
+      const loss = service.dataStreamLost();
+      expect(loss.lost).toBe(true);
+      expect(loss.since).toBeInstanceOf(Date);
+
+      service.onWebSocketError('still down');
+      expect(service.dataStreamLost()).toBe(loss);
+
+      service.onWebSocketConnected();
+      expect(service.dataStreamLost()).toEqual({ lost: false, since: null });
+    });
+
+    it('stays lost while the WebSocket is being started again after a loss', () => {
+      connect();
+      service.onWebSocketError('connection lost');
+
+      service.startWebSocketConnection();
+
+      expect(service.dataStreamLost().lost).toBe(true);
+    });
+
+    it('is not lost when the WebSocket is restarted on purpose', () => {
+      connect();
+
+      service.startWebSocketConnection();
+
+      expect(service.dataStreamLost().lost).toBe(false);
+    });
+  });
 });

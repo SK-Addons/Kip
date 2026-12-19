@@ -2,7 +2,7 @@ import { DestroyRef, inject, Injectable, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { webSocket, WebSocketSubject } from 'rxjs/webSocket';
 
-import { ISignalKDataValueUpdate, ISignalKDeltaMessage, ISignalKMeta, ISignalKUpdateMessage } from '../interfaces/signalk-interfaces';
+import { ISignalKDataValueUpdate, ISignalKDeltaMessage, ISignalKMeta, ISignalKUpdateMessage, ISignalKValueState } from '../interfaces/signalk-interfaces';
 import { IMeta, IPathValueData } from "../interfaces/app-interfaces";
 import { SignalKConnectionService, IEndpointStatus } from './signalk-connection.service'
 import { AuthenticationService, IAuthorizationToken } from './authentication.service';
@@ -24,6 +24,14 @@ export interface IStreamStatus {
   operation: number;
   message: string;
   hasToken: boolean;
+}
+
+/** What `emitValue` adds for a value Signal K timed out. */
+interface ITimedOutEmit {
+  staleSince: string;
+  /** The source's last good reading timestamp. */
+  timestamp: string;
+  lastValue: unknown;
 }
 
 @Injectable({
@@ -59,6 +67,10 @@ export class SignalKDeltaService implements OnDestroy {
   private readonly WS_CONNECTION_SUBSCRIBE = "?subscribe=";
   private readonly WS_CONNECTION_META = "&sendMeta=all"; // default but we could use none + specific paths in the future
   private socketWS$: WebSocketSubject<object> | null = null;
+  /** Generation of the current socket: each new socket gets the next number. */
+  private _socketGeneration = 0;
+  /** Generation of the last socket KIP closed itself (closeWS). */
+  private _closedOnPurposeGeneration = 0;
   public socketWSCloseEvent$ = new Subject<CloseEvent>();
   public socketWSOpenEvent$ = new Subject<Event>();
 
@@ -153,24 +165,32 @@ export class SignalKDeltaService implements OnDestroy {
         this.connectionStateMachine.onWebSocketConnected();
       });
 
-    // WebSocket closed Event Handling
-    this.socketWSCloseEvent$
-      .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe(event => {
-        if (event.wasClean) {
-          console.log('[Delta Service] WebSocket closed cleanly');
-          this.streamEndpoint.message = "WebSocket closed";
-          this.streamEndpoint.operation = 0;
-        } else {
-          console.log('[Delta Service] WebSocket terminated due to socket error');
-          this.streamEndpoint.message = "WebSocket error";
-          this.streamEndpoint.operation = 3;
+  }
 
-          // Notify ConnectionStateMachine of WebSocket error
-          this.connectionStateMachine.onWebSocketError('WebSocket connection lost');
-        }
-        this.streamEndpoint$.next(this.streamEndpoint);
-      });
+  /**
+   * Handles the close of the socket of a given generation. Only a close KIP asked for (closeWS)
+   * is normal. Any other close of the current socket is a lost connection, even a clean one:
+   * the server sends a clean close when it shuts down or restarts. A late close event from a
+   * socket KIP already replaced is ignored.
+   */
+  private handleSocketClosed(event: CloseEvent, generation: number): void {
+    this.socketWSCloseEvent$.next(event);
+    if (generation !== this._socketGeneration) {
+      return;
+    }
+    if (generation === this._closedOnPurposeGeneration) {
+      console.log('[Delta Service] WebSocket closed');
+      this.streamEndpoint.message = "WebSocket closed";
+      this.streamEndpoint.operation = 0;
+    } else {
+      console.log(`[Delta Service] WebSocket ${event.wasClean ? 'closed by the server' : 'terminated due to socket error'}`);
+      this.streamEndpoint.message = "WebSocket error";
+      this.streamEndpoint.operation = 3;
+
+      // Notify ConnectionStateMachine of WebSocket error
+      this.connectionStateMachine.onWebSocketError('WebSocket connection lost');
+    }
+    this.streamEndpoint$.next(this.streamEndpoint);
   }
 
   /**
@@ -256,9 +276,10 @@ export class SignalKDeltaService implements OnDestroy {
     } else {
       this.streamEndpoint.hasToken = false;
     }
+    const generation = ++this._socketGeneration;
     return webSocket({
       url: this.endpointWS + args,
-      closeObserver: this.socketWSCloseEvent$,
+      closeObserver: { next: (event: CloseEvent) => this.handleSocketClosed(event, generation) },
       openObserver: this.socketWSOpenEvent$
     })
   }
@@ -268,6 +289,7 @@ export class SignalKDeltaService implements OnDestroy {
   */
   public closeWS(reason: string) {
     if (this.socketWS$) {
+      this._closedOnPurposeGeneration = this._socketGeneration;
       this.streamEndpoint.operation = 4; // closing status. Internal - no need to push to Observers
       console.log("[Delta Service] " + reason + ": WebSocket closing...");
       this.socketWS$.complete();
@@ -327,64 +349,99 @@ export class SignalKDeltaService implements OnDestroy {
       }
 
       if (update.values !== undefined) {
+        const resolvedContext = this.resolveContext(context);
         update.values.forEach(item => {
           if (item.path.startsWith("notifications.")) {  // It's a notification message, pass to notification service
             this._skNotificationsMsg$.next(item);
-          } else {
-            // It's a path value source update.
-            if ((typeof(item.value) == 'object') && (item.value !== null)) {
-              if (this.DO_NOT_FLATTEN_PATHS.some(sub_string => item.path.includes(sub_string))) {
-                // Skip flattening, treat as a single value
-                const dataPath: IPathValueData = {
-                  context: this.resolveContext(context),
-                  path: item.path,
-                  source: update.$source,
-                  timestamp: update.timestamp,
-                  value: item.value,
-                };
-                this._skValue$.next(dataPath);
-              } else if (this.FLATTEN_CONFIG.enableFlattening &&
-                this.canFlattenCompletely(item.value, this.FLATTEN_CONFIG.maxDepth, this.FLATTEN_CONFIG.maxObjectSize)) {
-                // Perform recursive flattening
-                const flattenedItems = this.flattenObjectValue(item.value, item.path);
-                flattenedItems.forEach(flatItem => {
-                  const dataPath: IPathValueData = {
-                    context: this.resolveContext(context),
-                    path: flatItem.path,
-                    source: update.$source,
-                    timestamp: update.timestamp,
-                    value: flatItem.value,
-                  };
-                  this._skValue$.next(dataPath);
-                });
-              } else {
-                // Fall back to single-level flattening for objects that exceed limits
-                Object.keys(item.value).forEach(key => {
-                  const dataPath: IPathValueData = {
-                    context: this.resolveContext(context),
-                    path: `${item.path}.${key}`,
-                    source: update.$source,
-                    timestamp: update.timestamp,
-                    value: item.value[key],
-                  };
-                  this._skValue$.next(dataPath);
-                });
-              }
-            } else {
-              // It's a Primitive type or a null value
-              const dataPath: IPathValueData = {
-                context: this.resolveContext(context),
-                path: item.path,
-                source: update.$source,
-                timestamp: update.timestamp,
-                value: item.value,
-              };
-              this._skValue$.next(dataPath);
-            }
+            return;
           }
+
+          if (item.state?.timedOut === true) {
+            this.emitTimedOut(resolvedContext, item.path, update, item.state);
+            return;
+          }
+
+          if ((typeof(item.value) != 'object') || (item.value === null)) {
+            // It's a Primitive type or a null value
+            this.emitValue(resolvedContext, item.path, update, item.value);
+            return;
+          }
+
+          // It's an object value: emit its leaves
+          this.forEachLeaf(item.path, item.value, (leafPath, leafValue, objectRoot) =>
+            this.emitValue(resolvedContext, leafPath, update, leafValue, objectRoot));
         });
       }
     });
+  }
+
+  /**
+   * Splits an object value into the path values KIP stores, applying the flattening rules:
+   * `DO_NOT_FLATTEN_PATHS` stay whole, objects within the limits are flattened recursively,
+   * larger ones one level deep. `objectRoot` is passed for flattened leaves only.
+   */
+  private forEachLeaf(path: string, value: object, visit: (path: string, value: unknown, objectRoot?: string) => void): void {
+    if (this.DO_NOT_FLATTEN_PATHS.some(sub_string => path.includes(sub_string))) {
+      // Skip flattening, treat as a single value
+      visit(path, value);
+    } else if (this.FLATTEN_CONFIG.enableFlattening &&
+      this.canFlattenCompletely(value, this.FLATTEN_CONFIG.maxDepth, this.FLATTEN_CONFIG.maxObjectSize)) {
+      // Perform recursive flattening
+      this.flattenObjectValue(value, path).forEach(flatItem => visit(flatItem.path, flatItem.value, path));
+    } else {
+      // Fall back to single-level flattening for objects that exceed limits
+      Object.keys(value).forEach(key => visit(`${path}.${key}`, (value as Record<string, unknown>)[key], path));
+    }
+  }
+
+  /**
+   * Emits one path value. `objectRoot` is the path of the object it was flattened out of, if any.
+   * `timedOut` is set for a value Signal K timed out. Optional fields are only added when set,
+   * so a plain reading stays the smallest object.
+   */
+  private emitValue(context: string, path: string, update: ISignalKUpdateMessage, value: unknown, objectRoot?: string, timedOut?: ITimedOutEmit): void {
+    const dataPath: IPathValueData = {
+      context,
+      path,
+      source: update.$source,
+      timestamp: timedOut?.timestamp ?? update.timestamp,
+      value,
+    };
+    if (objectRoot !== undefined) {
+      dataPath.objectRoot = objectRoot;
+    }
+    if (timedOut !== undefined) {
+      dataPath.staleSince = timedOut.staleSince;
+      dataPath.lastValue = timedOut.lastValue;
+    }
+    this._skValue$.next(dataPath);
+  }
+
+  /**
+   * Emits a value Signal K timed out (Stale Data Detection) as `null` with `staleSince`, the
+   * time the server declared it stale. The value keeps the timestamp of the source's last good
+   * reading. When that reading was an object, each of its leaves times out, so the paths KIP
+   * flattened out of it (e.g. `navigation.position.latitude`) go stale too. The object path then
+   * times out as well, so leaves KIP holds that the last reading lacked go stale with them.
+   */
+  private emitTimedOut(context: string, path: string, update: ISignalKUpdateMessage, state: ISignalKValueState): void {
+    const staleSince = update.timestamp;
+    const timestamp = state.lastValue?.timestamp ?? update.timestamp;
+    const lastValue = state.lastValue?.value;
+
+    if (typeof lastValue !== 'object' || lastValue === null) {
+      this.emitValue(context, path, update, null, undefined, { staleSince, timestamp, lastValue });
+      return;
+    }
+
+    let flattened = false;
+    this.forEachLeaf(path, lastValue, (leafPath, leafLastValue, objectRoot) => {
+      flattened ||= objectRoot !== undefined;
+      this.emitValue(context, leafPath, update, null, objectRoot, { staleSince, timestamp, lastValue: leafLastValue });
+    });
+    if (flattened) {
+      this.emitValue(context, path, update, null, undefined, { staleSince, timestamp, lastValue: undefined });
+    }
   }
 
   /**

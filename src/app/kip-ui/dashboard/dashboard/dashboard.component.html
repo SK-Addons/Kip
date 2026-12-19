@@ -17,6 +17,10 @@
   (press)="addNewWidget($event)"
 >
 </gridstack>
+@if (dataStreamLost()) {
+  <!-- One veil over the dashboard while the connection to Signal K is lost; the connection toast explains. -->
+  <div class="connection-veil" aria-hidden="true"></div>
+}
 @if (gridIsEmpty()) {
   <div
     class="dashboard-empty-state-container"

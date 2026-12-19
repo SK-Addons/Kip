@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, DestroyRef, inject, OnDestroy, viewChild, effect, untracked, signal } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, inject, OnDestroy, viewChild, effect, untracked, signal, computed } from '@angular/core';
 import { GestureDirective, GesturePoint, TOUCH_DOUBLE_TAP_MS } from '../../../core/directives/gesture.directive';
 import { KipResizeObserverDirective } from '../../../core/directives/kip-resize-observer.directive';
 import { GridstackComponent, NgGridStackNode, NgGridStackWidget, NgGridStackOptions, elementCB, GridItemCompHTMLElement, nodesCB } from 'gridstack/dist/angular';
@@ -24,6 +24,7 @@ import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-b
 import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, GroupGridEngine, syncGroupCellHeight } from '../../../core/utils/gridstack.util';
 import { hideHandlesAround, isTooSmallForHandles, showHandlesAround } from '../../../core/utils/handles-out.util';
 import { PluginConfigClientService } from '../../../core/services/plugin-config-client.service';
+import { DataService } from '../../../core/services/data.service';
 
 /** Marks the group under a moved widget when it has no room for it, see `_grid-edit.scss`. */
 const FULL_GROUP_CLASS = 'kip-group-full';
@@ -49,6 +50,9 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   private readonly _dialog = inject(DialogService);
   private readonly _bottomSheet = inject(MatBottomSheet);
   protected readonly dashboard = inject(DashboardService);
+  private readonly data = inject(DataService);
+  /** True while the connection to Signal K is lost: the dashboard shows one veil. */
+  protected readonly dataStreamLost = computed(() => this.data.dataStreamLost().lost);
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _drag = inject(DragStateService);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);

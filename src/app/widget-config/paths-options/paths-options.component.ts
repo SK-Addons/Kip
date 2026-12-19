@@ -1,9 +1,7 @@
 import { Component, OnChanges, OnInit, SimpleChanges, input, inject } from '@angular/core';
-import { AbstractControl, FormGroupDirective, UntypedFormArray, UntypedFormBuilder, UntypedFormControl, UntypedFormGroup, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { AbstractControl, FormGroupDirective, UntypedFormArray, UntypedFormBuilder, UntypedFormControl, UntypedFormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import type { IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
 import { PathControlConfigComponent } from '../path-control-config/path-control-config.component';
-import { MatInput } from '@angular/material/input';
-import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { IAddNewPathObject } from '../boolean-multicontrol-options/boolean-multicontrol-options.component';
 
@@ -17,7 +15,7 @@ export interface IAddNewPath {
     selector: 'paths-options',
     templateUrl: './paths-options.component.html',
     styleUrls: ['./paths-options.component.scss'],
-    imports: [MatCheckbox, FormsModule, ReactiveFormsModule, MatFormField, MatLabel, MatInput, MatSuffix, PathControlConfigComponent]
+    imports: [MatCheckbox, ReactiveFormsModule, PathControlConfigComponent]
 })
 export class PathsOptionsComponent implements OnInit, OnChanges {
   private rootFormGroup = inject(FormGroupDirective);
@@ -25,8 +23,6 @@ export class PathsOptionsComponent implements OnInit, OnChanges {
 
   readonly formGroupName = input.required<string>();
   readonly isArray = input.required<boolean>();
-  readonly enableTimeout = input.required<UntypedFormControl>();
-  readonly dataTimeout = input.required<UntypedFormControl>();
   readonly filterSelfPaths = input.required<UntypedFormControl>();
   readonly addPathEvent = input<IAddNewPathObject | undefined>();
   readonly delPathEvent = input<string | undefined>();

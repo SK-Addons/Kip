@@ -1,8 +1,9 @@
-import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import type { IPathUpdate } from '../../core/services/data.service';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { NotificationsService, INotification } from '../../core/services/notifications.service';
 import { EngineLayout, IDataHighlight, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
@@ -16,6 +17,8 @@ import { SvgDialGaugeComponent, DialNeedleStyle } from '../../widget-kit/gauges/
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { type ElectricalBand, clamp01, formatNumber } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta } from '../../widget-kit/devices/electrical-meta';
+import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import { ENGINE_ICONS, EngineIconKind, EngineIconPart } from './engine-icons';
 import type { ITheme } from '../../core/services/app-service';
 import type {
@@ -35,12 +38,15 @@ import type {
   styleUrl: './widget-engine.component.scss',
   imports: [WidgetLayoutComponent, SvgDialGaugeComponent, NgTemplateOutlet]
 })
-export class WidgetEngineComponent implements OnDestroy {
+export class WidgetEngineComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
+  private static readonly ROOT_PATTERN = 'self.propulsion.*';
+
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
+    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetEngineComponent.ROOT_PATTERN, 'Engines') },
     color: 'contrast',
     ignoreZones: false,
     engineLayout: 'classic',
@@ -53,15 +59,13 @@ export class WidgetEngineComponent implements OnDestroy {
     }
   };
 
-  private static readonly ROOT_PATTERN = 'self.propulsion.*';
   /** Readings whose Signal K metadata (display name, display range, zones) the widget uses. */
   private static readonly META_KEYS = new Set(['revolutions', 'oilPressure', 'temperature', 'coolantTemperature', 'alternatorVoltage', 'fuel.rate', 'engineLoad']);
-  /** Keys `applyValue` uses; other `propulsion.*` keys are dropped before batching. */
-  private static readonly VALUE_KEYS = new Set([...WidgetEngineComponent.META_KEYS, 'label', 'runTime']);
+  /** Live readings `applyValue` uses: their staleness counts for the widget. */
+  private static readonly READING_KEYS = new Set([...WidgetEngineComponent.META_KEYS, 'runTime']);
+  /** Descriptive values `applyValue` uses, often sent once: applied, but their staleness does not count. */
+  private static readonly DESCRIPTIVE_KEYS = new Set(['label']);
   private static readonly ALARM_PREFIX = 'notifications.propulsion.';
-  private static readonly PATH_BATCH_WINDOW_MS = 500;
-  /** Dial needle and bar move to a new value over (almost) one update batch. */
-  protected readonly dialAnimationMs = WidgetEngineComponent.PATH_BATCH_WINDOW_MS - 25;
 
   /** On/off alarms and the lamp / reading they belong to. Informational flags (preheat, neutral start) are left out. */
   private static readonly ALARM_KINDS: Record<string, EngineIconKind> = {
@@ -83,17 +87,16 @@ export class WidgetEngineComponent implements OnDestroy {
   };
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly data = inject(DataService);
+  private readonly streams = inject(WidgetStreamsDirective);
   private readonly units = inject(UnitsService);
   private readonly notifications = inject(NotificationsService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly meta = new ElectricalMeta(this.data, this.units);
+  /** Signal K metadata of the engine paths, as their updates deliver it. */
+  private readonly pathMeta = new PathMetaStore();
+  private readonly meta = new ElectricalMeta(this.pathMeta.get, this.units);
   /** Static dial parts (ticks, zones), kept per engine and reading while their inputs do not change. */
   private readonly dialParts = new Memo();
 
-  private pathBatchTimerId: number | null = null;
-  private initialPathPaintDone = false;
-  private readonly pendingPathUpdates = new Map<string, { id: string; key: string; value: unknown; state: TState | null }>();
   /** Bumped when Signal K metadata changes on an engine path: recomputes the views. */
   private readonly metaRevision = signal(0);
 
@@ -105,6 +108,12 @@ export class WidgetEngineComponent implements OnDestroy {
   protected readonly visibleIds = computed(() => {
     const tracked = this.trackedIds();
     return tracked.length ? tracked : this.discoveredIds();
+  });
+
+  /** Dial needle and bar move to a new value over (almost) one sample of the engine paths. */
+  protected readonly dialAnimationMs = computed(() => {
+    const paths = this.runtime.options()?.paths as Record<string, { sampleTime?: number }> | undefined;
+    return Math.max(0, (paths?.[DEVICE_PATHS_KEY]?.sampleTime ?? 500) - 25);
   });
 
   protected readonly layout = computed<EngineLayout>(() => {
@@ -172,19 +181,9 @@ export class WidgetEngineComponent implements OnDestroy {
       untracked(() => this.trackedIds.set(this.normalizeTracked(cfg)));
     });
 
-    const tree = this.data.subscribePathTreeWithInitial(WidgetEngineComponent.ROOT_PATTERN);
-    if (tree.initial.length) {
-      for (const update of tree.initial) this.enqueuePathUpdate(update, true);
-      this.flushPendingPathUpdates();
-      this.initialPathPaintDone = true;
-    }
-    tree.live$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update => this.enqueuePathUpdate(update));
-    // Signal K metadata (names, display ranges, zones) can arrive or change after the values.
-    tree.meta$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(path => {
-      const match = WidgetEngineComponent.parsePath(path);
-      if (match && WidgetEngineComponent.META_KEYS.has(match.key) && this.engines()[match.id]) {
-        this.metaRevision.update(v => v + 1);
-      }
+    effect(() => {
+      if (!this.runtime.options()) return;
+      untracked(() => this.observeEngines());
     });
 
     this.notifications.observeNotifications()
@@ -193,13 +192,6 @@ export class WidgetEngineComponent implements OnDestroy {
         const next = WidgetEngineComponent.activeAlarms(list);
         if (!sameAlarms(this.alarms(), next)) this.alarms.set(next);
       });
-  }
-
-  ngOnDestroy(): void {
-    if (this.pathBatchTimerId !== null) {
-      clearTimeout(this.pathBatchTimerId);
-      this.pathBatchTimerId = null;
-    }
   }
 
   /** Active engine alarms per engine id, from the notification list. */
@@ -229,54 +221,41 @@ export class WidgetEngineComponent implements OnDestroy {
 
   // ---- Data -------------------------------------------------------------------
 
-  private enqueuePathUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
-    const match = WidgetEngineComponent.parsePath(update.path);
-    if (!match || !WidgetEngineComponent.VALUE_KEYS.has(match.key)) return;
-    const value = update.update?.data?.value ?? null;
-    const state = update.update?.state ?? null;
-    this.pendingPathUpdates.set(`${match.id}::${match.key}`, { ...match, value, state });
+  /**
+   * Observes the engine paths. The directive delivers the known ones at once, then each path's
+   * latest update once per sample.
+   */
+  private observeEngines(): void {
+    this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
+  }
 
-    if (fromInitial) return;
-    if (!this.initialPathPaintDone) {
-      this.initialPathPaintDone = true;
-      this.flushPendingPathUpdates();
-      return;
+  /**
+   * One engine path update: its metadata (names, display ranges, zones) and its value. Returns
+   * whether the widget uses the path: a reading it shows, of an engine it shows. Other
+   * `propulsion.*` keys are dropped.
+   */
+  private onPathUpdate(path: string, update: IPathUpdate): boolean {
+    const match = WidgetEngineComponent.parsePath(path);
+    if (!match) return false;
+    const reading = WidgetEngineComponent.READING_KEYS.has(match.key);
+    if (!reading && !WidgetEngineComponent.DESCRIPTIVE_KEYS.has(match.key)) return false;
+    // Metadata can arrive or change after the values: a change recomputes the views.
+    if (this.pathMeta.record(path, update.meta) && WidgetEngineComponent.META_KEYS.has(match.key)) {
+      this.metaRevision.update(v => v + 1);
     }
-    if (this.pathBatchTimerId !== null) return;
-    this.pathBatchTimerId = window.setTimeout(() => {
-      this.pathBatchTimerId = null;
-      this.flushPendingPathUpdates();
-    }, WidgetEngineComponent.PATH_BATCH_WINDOW_MS);
+    const { id, key } = match;
+    if (!this.discoveredIds().includes(id)) this.discoveredIds.update(ids => [...ids, id].sort(compareIds));
+    this.engines.update(current => {
+      const engine = { ...(current[id] ?? { id }) } as EngineSnapshot;
+      if (!WidgetEngineComponent.applyValue(engine, key, update.data.value ?? null, update.state ?? null)) return current;
+      return { ...current, [id]: engine };
+    });
+    return reading && isDeviceShown(this.trackedIds(), id);
   }
 
   public static parsePath(path: string): { id: string; key: string } | null {
     const match = /^self\.propulsion\.([^.]+)\.(.+)$/.exec(path);
     return match ? { id: match[1], key: match[2] } : null;
-  }
-
-  private flushPendingPathUpdates(): void {
-    if (!this.pendingPathUpdates.size) return;
-    const updates = [...this.pendingPathUpdates.values()];
-    this.pendingPathUpdates.clear();
-
-    const known = new Set(this.discoveredIds());
-    let discovered = false;
-    for (const u of updates) {
-      if (!known.has(u.id)) { known.add(u.id); discovered = true; }
-    }
-    if (discovered) this.discoveredIds.set([...known].sort(compareIds));
-
-    this.engines.update(current => {
-      let next = current;
-      let changed = false;
-      for (const u of updates) {
-        const engine = { ...(next[u.id] ?? { id: u.id }) } as EngineSnapshot;
-        if (!WidgetEngineComponent.applyValue(engine, u.key, u.value, u.state)) continue;
-        if (!changed) { next = { ...next }; changed = true; }
-        next[u.id] = engine;
-      }
-      return changed ? next : current;
-    });
   }
 
   /** Applies one Signal K value to the snapshot; false when nothing changed or the key is not used. */
@@ -484,7 +463,7 @@ export class WidgetEngineComponent implements OnDestroy {
   }
 
   private highlights(path: string, unit: string, min: number, max: number, theme: ITheme): IDataHighlight[] {
-    const zones = this.data.getPathMeta(path)?.zones as ISkZone[] | undefined;
+    const zones = this.pathMeta.get(path)?.zones as ISkZone[] | undefined;
     if (!Array.isArray(zones) || !zones.length) return [];
     return getHighlights(zones, theme, unit, this.units, min, max);
   }

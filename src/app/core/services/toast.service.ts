@@ -42,6 +42,7 @@ export class ToastService {
    * - 'issue': yellow issue icon and Issue title
    * - 'problem': red problem icon and Failed title
    * - 'confirmation': green check list icon and Confirmation title
+   * - 'disconnected': red signal-disconnected icon and Connection lost title, for a lost connection to Signal K
    * @param action Optional label for the snackbar action button. When omitted, no action button is displayed.
    * @returns MatSnackBarRef you can use to dismiss, subscribe to `onAction()` and handle lifecycle events.
    *

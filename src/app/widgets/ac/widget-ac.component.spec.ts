@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetAcComponent } from './widget-ac.component';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
@@ -13,7 +15,7 @@ describe('WidgetAcComponent', () => {
   let fixture: ComponentFixture<WidgetAcComponent>;
   let component: WidgetAcComponent;
   let live: Subject<IPathUpdateWithPath>;
-  let metaEvents: Subject<string>;
+  let streams: FakeWidgetStreams;
 
   const options = {
     color: 'blue',
@@ -22,11 +24,10 @@ describe('WidgetAcComponent', () => {
     ac: { trackedDevices: [] as { id: string; source: string; key: string }[], optionsById: {} }
   };
   const meta: Record<string, unknown> = {};
-  const data = { subscribePathTreeWithInitial: vi.fn(), getPathMeta: vi.fn((path: string) => meta[path] ?? null) };
-  /** Signal K metadata arriving after the values: DataService emits the path on the tree's meta$. */
+  /** Signal K metadata arriving after the values: the path's update arrives again with it. */
   const setMeta = (path: string, value: unknown) => {
     meta[path] = value;
-    metaEvents.next(path);
+    streams.metaChanged(path);
   };
   const units = { convertToUnit: (_unit: string, v: number) => v };
   const theme = {
@@ -38,7 +39,7 @@ describe('WidgetAcComponent', () => {
 
   const update = (path: string, value: unknown, state: TState = States.Normal): IPathUpdateWithPath => ({
     path,
-    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state }
+    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS, meta: null }
   });
   const SHORE = 'self.electrical.ac.shore';
   const GEN = 'self.electrical.ac.generator';
@@ -59,12 +60,11 @@ describe('WidgetAcComponent', () => {
 
   const create = async (initial: IPathUpdateWithPath[]) => {
     live = new Subject<IPathUpdateWithPath>();
-    metaEvents = new Subject<string>();
-    data.subscribePathTreeWithInitial.mockReturnValue({ initial, live$: live.asObservable(), meta$: metaEvents.asObservable() });
+    streams = new FakeWidgetStreams({ devices: { initial, live$: live.asObservable() } }, path => meta[path] ?? null);
     await TestBed.configureTestingModule({
       imports: [WidgetAcComponent],
       providers: [
-        { provide: DataService, useValue: data },
+        { provide: WidgetStreamsDirective, useValue: streams },
         { provide: WidgetRuntimeDirective, useValue: { options: () => options } },
         { provide: UnitsService, useValue: units },
       ]
@@ -89,7 +89,8 @@ describe('WidgetAcComponent', () => {
 
   it('discovers AC sources and names them from their id', async () => {
     await create(boat);
-    expect(data.subscribePathTreeWithInitial).toHaveBeenCalledWith('self.electrical.ac.*');
+    expect(WidgetAcComponent.DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.electrical.ac.*', isPathConfigurable: false } });
+    expect(streams.observed).toContain('devices');
     expect(views().map(v => [v.id, v.name])).toEqual([['generator', 'Generator'], ['shore', 'Shore']]);
   });
 
@@ -186,6 +187,21 @@ describe('WidgetAcComponent', () => {
     expect(views().map(v => v.id)).toEqual(['shore']);
   });
 
+  it('reports a path unused when its source is outside the selection or its reading is not read', async () => {
+    options.ac.trackedDevices = [{ id: 'shore', source: 'default', key: 'shore||default' }];
+    await create([...boat, update(`${SHORE}.phase.A.apparentPower`, 3300), update(`${SHORE}.phase.X.current`, 1)]);
+    expect(streams.used.get(`${SHORE}.phase.A.current`)).toBe(true);
+    expect(streams.used.get(`${GEN}.phase.A.current`)).toBe(false);
+    expect(streams.used.get(`${SHORE}.phase.A.apparentPower`)).toBe(false);
+    expect(streams.used.get(`${SHORE}.phase.X.current`)).toBe(false);
+  });
+
+  it('reports every source path it reads as used when no source is selected', async () => {
+    await create(boat);
+    expect(streams.used.get(`${GEN}.total.realPower`)).toBe(true);
+    expect(streams.used.get(`${SHORE}.phase.A.frequency`)).toBe(true);
+  });
+
   it('shows a source that publishes only power and frequency, or only a total power', async () => {
     await create([update('self.electrical.ac.pv.phase.A.realPower', 640), update('self.electrical.ac.pv.phase.A.frequency', 50),
       update('self.electrical.ac.grid.total.realPower', 1200)]);
@@ -215,7 +231,6 @@ describe('WidgetAcComponent', () => {
     expect(view('shore').voltageText).toBe('230');
     live.next(update(`${id}.phase.A.voltage`, 401));
     live.next(update(`${id}.phase.A.power`, 901));
-    await new Promise(r => setTimeout(r, 600));
     expect(view('shore').voltageText).toBe('230');
     expect(view('shore').powerText).toBe('500');
   });

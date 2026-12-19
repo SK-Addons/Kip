@@ -1,5 +1,5 @@
 import { Injectable, inject, OnDestroy } from '@angular/core';
-import { Subscription, Observable, ReplaySubject, withLatestFrom, concat, skip, from, filter, merge, shareReplay, take, timer } from 'rxjs';
+import { BehaviorSubject, Subscription, Observable, ReplaySubject, withLatestFrom, concat, skip, from, filter, merge, shareReplay, take, tap, timer } from 'rxjs';
 import { SettingsService } from './settings.service';
 import { DataService, IPathUpdate } from './data.service';
 import { HistoryApiClientService, IHistoryValuesResponse, IHistoryValuesQueryParams } from './history-api-client.service';
@@ -48,6 +48,8 @@ interface IDatasetServiceDataSource extends IDatasetServiceDataSourceInfo {
   pathSource: string;
   pathObserverSubscription: Subscription | null;
   historicalData: number[];
+  /** The latest update of the dataset's source path (value, staleness), for its widget's stale indicator. */
+  source$: BehaviorSubject<IPathUpdate | null>;
 };
 interface IDatasetServiceObserverRegistration {
   datasetUuid: string;
@@ -134,7 +136,8 @@ export class DatasetStreamService implements OnDestroy {
       sampleTime: sampleTimeMs,
       maxDataPoints,
       smoothingPeriod,
-      historicalData: []
+      historicalData: [],
+      source$: new BehaviorSubject<IPathUpdate | null>(null)
     }
 
     // Enforce minimum of 1 for maxDataPoints to prevent infinite size array
@@ -251,15 +254,21 @@ export class DatasetStreamService implements OnDestroy {
     // Share the latest non-null value so we can:
     // 1) emit immediately on first value (chart isn't blank)
     // 2) then emit periodically using the latest known value
+    // A stale update is kept as the latest so sampling stops while the data is stale,
+    // rather than repeating the last good value. Sampling also stops while KIP has lost
+    // its data stream: the last value received may no longer be true.
     const path$ = this.data.subscribePath(configuration.path, configuration.pathSource).pipe(
-      filter((u: IPathUpdate) => u?.data?.value !== null),
+      tap((u: IPathUpdate) => dataSource.source$.next(u)),
+      filter((u: IPathUpdate) => u?.data?.value !== null || u?.staleness?.stale === true),
       shareReplay({ bufferSize: 1, refCount: true })
     );
 
-    const firstValue$ = path$.pipe(take(1));
+    const isCurrent = (u: IPathUpdate) => !u.staleness.stale && !this.data.dataStreamLost().lost;
+    const firstValue$ = path$.pipe(filter(isCurrent), take(1));
 
     const sampled$ = timer(newDataSourceConfig.sampleTime, newDataSourceConfig.sampleTime).pipe(
-      withLatestFrom(path$, (_tick, value) => value)
+      withLatestFrom(path$, (_tick, value) => value),
+      filter(isCurrent)
     );
 
     // Subscribe to path data, update historicalData/stats and send new values to Observers
@@ -387,6 +396,7 @@ export class DatasetStreamService implements OnDestroy {
       dataSource.pathObserverSubscription.unsubscribe();
       this.data.unsubscribePath(dataSource.path, dataSource.pathSource);
     }
+    dataSource.source$.complete();
     this._svcDataSource.splice(dsIndex, 1);
   }
 
@@ -541,6 +551,20 @@ export class DatasetStreamService implements OnDestroy {
     }
 
     return null;
+  }
+
+  /**
+   * The updates of a dataset's source path (value and staleness), from its latest one. Lets the
+   * widget that shows the dataset report its data as stale. Completes when the dataset stops.
+   *
+   * @param {string} dataSetUuid The UUID of the dataset.
+   * @returns {Observable<IPathUpdate> | null} The source updates, or null for an unknown dataset.
+   */
+  public getDatasetSourceObservable(dataSetUuid: string): Observable<IPathUpdate> | null {
+    const dataSource = this._svcDataSource.find(ds => ds.uuid === dataSetUuid);
+    return dataSource
+      ? dataSource.source$.pipe(filter((u): u is IPathUpdate => u !== null))
+      : null;
   }
 
   /**

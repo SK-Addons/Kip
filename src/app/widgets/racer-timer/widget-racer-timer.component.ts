@@ -47,8 +47,6 @@ export class WidgetRacerTimerComponent {
       dtsPath: { description: 'Distance to Start Line path, used to determine OCS', path: 'self.navigation.racing.distanceStartline', source: 'default', pathType: 'number', pathRequired: false, isPathConfigurable: false, convertUnitTo: 'm', showPathSkUnitsFilter: false, pathSkUnitsFilter: 'm', sampleTime: 500 }
     },
     color: 'contrast',
-    enableTimeout: false,
-    dataTimeout: 5,
     ignoreZones: true
   };
 
