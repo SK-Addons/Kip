@@ -3,8 +3,10 @@ import { Component, DestroyRef, computed, inject, input, signal } from '@angular
 const MINUTE_MS = 60_000;
 
 /**
- * Shown by the widget host over a card whose data is all stale: a veil and a short message with
- * when the widget last had data ("Last update 10:02 · 14 min ago"). Lets touches through to the card.
+ * Shown by the widget host on a card whose data is all stale: the stale marker along the card's
+ * edge and, in its bottom padding, one line with how long ago the widget last had data
+ * ("No data · 14 min ago"). Drawn outside the widget's content, so every widget
+ * gets it with no code. Lets touches through to the card.
  */
 @Component({
   selector: 'widget-stale-overlay',
@@ -18,24 +20,16 @@ export class WidgetStaleOverlayComponent {
   /** Ticks once a minute while shown, for the "min ago" part. */
   private readonly now = signal(Date.now());
 
-  protected readonly lastUpdateText = computed(() => {
+  protected readonly message = computed(() => {
     const at = this.lastUpdate();
-    if (!at) return '';
-    return `Last update ${formatTime(at, this.now())} · ${formatAgo(this.now() - at.getTime())}`;
+    if (!at) return 'No data';
+    return `No data · ${formatAgo(this.now() - at.getTime())}`;
   });
 
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), MINUTE_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
-}
-
-/** The time of day; with the date when it is not today. */
-function formatTime(at: Date, now: number): string {
-  const time = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return new Date(now).toDateString() === at.toDateString()
-    ? time
-    : `${at.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`;
 }
 
 /** How long ago, in whole minutes, hours or days. */

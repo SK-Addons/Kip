@@ -4,11 +4,11 @@
       @if (layout() === 'rows') {
         <div class="tank-rows" role="list">
           @for (t of views(); track t.id) {
-            <div class="tank-row" role="listitem" [attr.aria-label]="t.ariaLabel">
+            <div class="tank-row" role="listitem" [attr.aria-label]="t.ariaLabel" kipStaleGroup>
               <div class="tank-row-head">
                 <span class="name">{{ t.name }}</span>
-                <span class="volume">{{ t.volumeText }}</span>
-                <span class="pct" [style.color]="t.valueColor"><ng-container *ngTemplateOutlet="pct; context: { $implicit: t }" /></span>
+                <span class="volume" [kipStale]="t.volumeStaleness">{{ t.volumeText }}</span>
+                <span class="pct" [style.color]="t.valueColor" [kipStale]="t.levelStaleness"><ng-container *ngTemplateOutlet="pct; context: { $implicit: t }" /></span>
               </div>
               <div class="bar"><i [style.width.%]="(t.fraction ?? 0) * 100" [style.background]="t.shapeColor"></i></div>
             </div>
@@ -17,11 +17,11 @@
       } @else {
         <div class="tank-cols" role="list">
           @for (t of views(); track t.id) {
-            <div class="tank-col" role="listitem" [attr.aria-label]="t.ariaLabel">
+            <div class="tank-col" role="listitem" [attr.aria-label]="t.ariaLabel" kipStaleGroup>
               <div class="column"><i [style.height.%]="(t.fraction ?? 0) * 100" [style.background]="t.shapeColor"></i></div>
-              <div class="pct" [style.color]="t.valueColor"><ng-container *ngTemplateOutlet="pct; context: { $implicit: t }" /></div>
+              <div class="pct" [style.color]="t.valueColor" [kipStale]="t.levelStaleness"><ng-container *ngTemplateOutlet="pct; context: { $implicit: t }" /></div>
               <div class="name">{{ t.name }}</div>
-              <div class="volume">{{ t.volumeText || ' ' }}</div>
+              <div class="volume" [kipStale]="t.volumeStaleness">{{ t.volumeText || ' ' }}</div>
             </div>
           }
         </div>

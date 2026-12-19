@@ -181,4 +181,30 @@ describe('WidgetTanksComponent', () => {
     expect(WidgetTanksComponent.parsePath('self.tanks.fuel.0.currentLevel')).toEqual({ id: 'fuel.0', type: 'fuel', instance: '0', key: 'currentLevel' });
     expect(WidgetTanksComponent.parsePath('self.tanks.fuel.0')).toBeNull();
   });
+
+  it('keeps a stale level at its last good value; the tank shows one stale marker', async () => {
+    await create(boat);
+    live.next(FakeWidgetData.staleUpdate('self.tanks.freshWater.0.currentLevel', 0.7));
+    fixture.detectChanges();
+    const water = views().find(t => t.id === 'freshWater.0')!;
+    expect(water.percentText).toBe('70');
+    expect(water.levelStaleness?.stale).toBe(true);
+    // Its volume is worked out from the level: as stale as the level.
+    expect(water.volumeStaleness?.stale).toBe(true);
+    expect(views().find(t => t.id === 'fuel.1')!.levelStaleness).toBeNull();
+
+    const waterCol = fixture.nativeElement.querySelectorAll('.tank-col')[views().indexOf(water)];
+    expect(waterCol.classList.contains('kip-stale-mark')).toBe(true);
+    expect(waterCol.querySelector('.pct').classList.contains('kip-stale-mark')).toBe(false);
+  });
+
+  it('takes the staleness of the value it shows: the volume when the level has no reading', async () => {
+    await create([...boat, update('self.tanks.fuel.1.currentLevel', null), update('self.tanks.fuel.1.capacity', 0.5), update('self.tanks.fuel.1.currentVolume', 0.2)]);
+    live.next(FakeWidgetData.staleUpdate('self.tanks.fuel.1.currentVolume', 0.25));
+    fixture.detectChanges();
+    const fuel = views().find(t => t.id === 'fuel.1')!;
+    expect(fuel.percentText).toBe('50');
+    expect(fuel.levelStaleness?.stale).toBe(true);
+    expect(fuel.volumeStaleness?.stale).toBe(true);
+  });
 });

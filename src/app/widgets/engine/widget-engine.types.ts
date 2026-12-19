@@ -1,4 +1,6 @@
 import type { TState } from '../../core/interfaces/signalk-interfaces';
+import type { IPathStaleness } from '../../core/services/data.service';
+import type { StaleByKey } from '../../widget-kit/stale/stale-reading';
 import type { IDataHighlight } from '../../core/interfaces/widgets-interface';
 import type { ElectricalBand } from '../../widget-kit/devices/electrical-format';
 import type { EngineIconKind } from './engine-icons';
@@ -31,6 +33,8 @@ export interface EngineSnapshot {
   engineLoadState?: TState | null;
   /** s */
   runTime?: number | null;
+  /** Readings Signal K declared stale, by path key; their values above are the last good ones. */
+  stale?: StaleByKey;
 }
 
 /** Readings that can appear on a layout. Revs are always shown. */
@@ -73,6 +77,8 @@ export interface EngineReadingView {
   state?: TState;
   /** Value in display units; null when the path has no reading now. */
   value: number | null;
+  /** Set while Signal K declares the reading stale: the value is the last good one, shown greyed. */
+  staleness: IPathStaleness | null;
   /** Dial scale: classic layout only, else null. */
   scale: EngineDialScale | null;
 }
@@ -93,6 +99,8 @@ export interface EngineView {
   id: string;
   name: string;
   rpmText: string;
+  /** Set while the revs are stale (last good value shown greyed). */
+  rpmStaleness: IPathStaleness | null;
   /** Revs in thousands, for the tachometer scale. */
   rpmK: number | null;
   /** Tachometer scale in thousands of rpm: Signal K display range, else the widget setting. */
@@ -106,6 +114,8 @@ export interface EngineView {
   rpmBands: ElectricalBand[];
   /** Hour meter on the tachometer (classic layout; empty on the others). */
   hoursText: string;
+  /** Set while the hours are stale (last good value shown greyed). */
+  hoursStaleness: IPathStaleness | null;
   readings: EngineReadingView[];
   /** Lit lamps: active alarms not already shown by a reading on this layout. */
   lamps: EngineLamp[];

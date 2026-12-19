@@ -7,6 +7,9 @@ import { of } from 'rxjs';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { WidgetHost2Component } from './widget-host2.component';
 import { WidgetRuntimeDirective } from '../../../core/directives/widget-runtime.directive';
+import { WidgetDataDirective } from '../../../core/directives/widget-data.directive';
+import type { IWidgetStaleness } from '../../../core/utils/widget-staleness-tracker.util';
+import { StaleGroup } from '../../../widget-kit/stale/stale-group';
 import { DialogService } from '../../../core/services/dialog.service';
 import { Dashboard, DashboardService } from '../../../core/services/dashboard.service';
 import { WidgetService } from '../../../core/services/widget.service';
@@ -515,5 +518,32 @@ describe('WidgetHost2Component', () => {
         runtime.setRuntimeConfig({});
         fixture.detectChanges();
         expect(unitColor()).toBe('');
+    });
+
+    it('greys the widget and marks its card while all its data is stale, and takes the marker from its readings', () => {
+        const staleness = signal<IWidgetStaleness>({ level: 'partial', lastUpdate: null });
+        // The level comes from the paths the widget uses; set it directly here.
+        Object.defineProperty(fixture.debugElement.injector.get(WidgetDataDirective), 'staleness', { value: staleness });
+        const card = () => fixture.nativeElement.querySelector('.widget-card') as HTMLElement;
+        const group = () => fixture.debugElement.injector.get(StaleGroup);
+        const content = () => fixture.nativeElement.querySelector('.widget-content') as HTMLElement;
+        const message = () => card().querySelector(':scope > widget-stale-overlay .stale-message');
+
+        fixture.detectChanges();
+        expect(group().marked()).toBe(false);
+        expect(content().classList.contains('kip-stale')).toBe(false);
+        expect(message()).toBeNull();
+
+        staleness.set({ level: 'all', lastUpdate: null });
+        fixture.detectChanges();
+        expect(group().marked()).toBe(true);
+        expect(content().classList.contains('kip-stale')).toBe(true);
+        expect(message()?.textContent?.trim()).toBe('No data');
+        expect(content().querySelector('widget-stale-overlay')).toBeNull();
+
+        staleness.set({ level: 'none', lastUpdate: null });
+        fixture.detectChanges();
+        expect(group().marked()).toBe(false);
+        expect(message()).toBeNull();
     });
 });

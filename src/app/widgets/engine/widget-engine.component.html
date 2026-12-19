@@ -19,11 +19,11 @@
           } @else {
             <div class="engine-columns">
               @for (v of views(); track v.id) {
-                <div class="classic-col">
+                <div class="classic-col" kipStaleGroup #group="kipStaleGroup">
                   <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
-                  <ng-container *ngTemplateOutlet="tach; context: { $implicit: v }" />
+                  <ng-container *ngTemplateOutlet="tach; context: { $implicit: v }; injector: group.injector" />
                   <div class="small-row" [style.--n]="smallDialSlots()">
-                    @for (r of v.readings; track r.kind) { <ng-container *ngTemplateOutlet="smallDial; context: { $implicit: r }" /> }
+                    @for (r of v.readings; track r.kind) { <ng-container *ngTemplateOutlet="smallDial; context: { $implicit: r }; injector: group.injector" /> }
                   </div>
                 </div>
               }
@@ -35,12 +35,12 @@
         @case ('dial') {
           <div class="engine-columns">
             @for (v of views(); track v.id) {
-              <div class="dial-col" [class.named]="showNames()">
+              <div class="dial-col" [class.named]="showNames()" kipStaleGroup>
                 @if (showNames()) {
                   <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
                 }
                 <div class="dial-wrap rev-dial">
-                  <svg-dial-gauge label="RPM" [valueText]="v.rpmText" [value]="v.rpmK" [min]="0"
+                  <svg-dial-gauge label="RPM" [kipStale]="v.rpmStaleness" [valueText]="v.rpmText" [value]="v.rpmK" [min]="0"
                     [max]="v.rpmMaxK" [majorTicks]="v.rpmDial.majorTicks" [highlights]="v.rpmDial.highlights"
                     [color]="v.rpmColor" [scaleColor]="widgetColors().dim" [valueColor]="v.rpmColor"
                     [showTicks]="false" [animationMs]="dialAnimationMs()" />
@@ -50,7 +50,7 @@
                 </div>
                 <div class="reading-grid">
                   @for (r of v.readings; track r.kind) {
-                    <div class="reading-cell">
+                    <div class="reading-cell" [kipStale]="r.staleness">
                       <ng-container *ngTemplateOutlet="readingBody; context: { $implicit: r }" />
                     </div>
                   }
@@ -64,18 +64,18 @@
         @case ('columns') {
           <div class="engine-columns">
             @for (v of views(); track v.id) {
-              <div class="col" [class.single]="!showNames()">
+              <div class="col" [class.single]="!showNames()" kipStaleGroup #group="kipStaleGroup">
                 @if (showNames()) {
                   <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
                 }
                 <div class="rpm-line">
-                  <ng-container *ngTemplateOutlet="rpmText; context: { $implicit: v }" />
+                  <ng-container *ngTemplateOutlet="rpmText; context: { $implicit: v }; injector: group.injector" />
                   <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
                 </div>
                 <ng-container *ngTemplateOutlet="rpmBar; context: { $implicit: v }" />
                 <div class="reading-rows">
                   @for (r of v.readings; track r.kind) {
-                    <div class="reading-row">
+                    <div class="reading-row" [kipStale]="r.staleness">
                       <ng-container *ngTemplateOutlet="readingBody; context: { $implicit: r }" />
                     </div>
                   }
@@ -89,12 +89,12 @@
         @case ('compact') {
           <div class="compact-rows" role="list">
             @for (v of views(); track v.id) {
-              <div class="compact-row" role="listitem">
+              <div class="compact-row" role="listitem" kipStaleGroup #group="kipStaleGroup">
                 @if (showNames()) {
                   <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
                 }
                 <div class="rpm-line">
-                  <ng-container *ngTemplateOutlet="rpmText; context: { $implicit: v }" />
+                  <ng-container *ngTemplateOutlet="rpmText; context: { $implicit: v }; injector: group.injector" />
                   <ng-container *ngTemplateOutlet="rpmBar; context: { $implicit: v }" />
                   <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
                 </div>
@@ -117,7 +117,7 @@
 </ng-template>
 
 <ng-template #rpmText let-v>
-  <span class="rpm" [style.color]="v.rpmColor">{{ v.rpmText }}<span class="kip-unit">{{ rpmUnit() }}</span></span>
+  <span class="rpm" [style.color]="v.rpmColor" [kipStale]="v.rpmStaleness">{{ v.rpmText }}<span class="kip-unit">{{ rpmUnit() }}</span></span>
 </ng-template>
 
 <ng-template #readingBody let-r>
@@ -127,13 +127,13 @@
 
 <ng-template #tach let-v>
   <div class="dial-wrap tach">
-    <svg-dial-gauge label="RPM × 1000" [valueText]="v.rpmText" [value]="v.rpmK" [min]="0"
+    <svg-dial-gauge label="RPM × 1000" [kipStale]="v.rpmStaleness" [valueText]="v.rpmText" [value]="v.rpmK" [min]="0"
       [max]="v.rpmMaxK" [majorTicks]="v.rpmDial.majorTicks" [minorTicks]="v.rpmDial.minorTicks" [labelTicks]="v.rpmDial.labelTicks"
       [highlights]="v.rpmDial.highlights" [color]="v.rpmColor" [scaleColor]="widgetColors().dim" [valueColor]="v.rpmColor"
       [showBar]="dialShowBar()" [showNeedle]="dialShowNeedle()" [needleStyle]="dialNeedleStyle()"
       [animationMs]="dialAnimationMs()" />
     <div class="dial-extra">
-      @if (v.hoursText) { <span class="hours">{{ v.hoursText }}</span> }
+      @if (v.hoursText) { <span class="hours" [kipStale]="v.hoursStaleness">{{ v.hoursText }}</span> }
       <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
     </div>
   </div>
@@ -141,7 +141,7 @@
 
 <!-- Small dials: ticks without numerals, so the reading stays legible at small sizes -->
 <ng-template #smallDial let-r>
-  <svg-dial-gauge class="small-dial" [label]="r.label" [valueText]="r.valueText" [unit]="r.unit"
+  <svg-dial-gauge class="small-dial" [kipStale]="r.staleness" [label]="r.label" [valueText]="r.valueText" [unit]="r.unit"
     [value]="r.value" [min]="r.scale.min" [max]="r.scale.max" [majorTicks]="r.scale.majorTicks" [minorTicks]="r.scale.minorTicks"
     [highlights]="r.scale.highlights" [color]="r.valueColor" [scaleColor]="widgetColors().dim" [valueColor]="r.valueColor"
     [showBar]="dialShowBar()" [showNeedle]="dialShowNeedle()"

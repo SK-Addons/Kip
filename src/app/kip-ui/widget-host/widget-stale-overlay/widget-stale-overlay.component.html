@@ -1,6 +1,2 @@
-<div class="stale-message" role="status">
-  <span class="stale-title">No data</span>
-  @if (lastUpdateText(); as text) {
-    <span class="stale-detail">{{ text }}</span>
-  }
-</div>
+<span class="stale-edge" aria-hidden="true"></span>
+<span class="stale-message" role="status">{{ message() }}</span>

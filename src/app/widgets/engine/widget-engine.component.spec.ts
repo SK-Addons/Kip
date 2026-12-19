@@ -434,4 +434,77 @@ describe('WidgetEngineComponent', () => {
     expect(WidgetEngineComponent.parsePath('self.electrical.batteries.1.voltage')).toBeNull();
     expect(WidgetEngineComponent.parsePath('self.propulsion.port')).toBeNull();
   });
+
+  it('keeps a stale reading at its last good value, marked stale, and the revs too', async () => {
+    options.engineLayout = 'columns';
+    await create(portFull);
+    live.next(FakeWidgetData.staleUpdate('self.propulsion.port.oilPressure', 350000));
+    live.next(FakeWidgetData.staleUpdate('self.propulsion.port.revolutions', 1800 / 60));
+    fixture.detectChanges();
+    const [v] = views();
+    const oil = v.readings.find(r => r.kind === 'oil')!;
+    expect(oil.valueText).toBe('3.5');
+    expect(oil.staleness?.stale).toBe(true);
+    expect(v.readings.find(r => r.kind === 'volts')!.staleness).toBeNull();
+    expect(v.rpmText).toBe((1800).toLocaleString());
+    expect(v.rpmStaleness?.stale).toBe(true);
+    const rows = fixture.nativeElement.querySelectorAll('.reading-row');
+    expect(rows[0].classList.contains('kip-stale-mark')).toBe(true);
+    expect(rows[1].classList.contains('kip-stale')).toBe(false);
+
+    live.next(update('self.propulsion.port.oilPressure', 360000));
+    fixture.detectChanges();
+    expect(views()[0].readings.find(r => r.kind === 'oil')!.staleness).toBeNull();
+    expect(fixture.nativeElement.querySelector('.reading-row').classList.contains('kip-stale')).toBe(false);
+  });
+
+  describe('one stale marker per engine', () => {
+    const portReadings = ['revolutions', 'oilPressure', 'temperature', 'alternatorVoltage', 'fuel.rate', 'runTime'];
+    const twoEngines = [...portFull, update('self.propulsion.starboard.revolutions', 30)];
+    const goStale = (keys: string[]) => {
+      for (const key of keys) live.next(FakeWidgetData.staleUpdate(`self.propulsion.port.${key}`, 1));
+      fixture.detectChanges();
+    };
+    const marked = (selector: string) => [...fixture.nativeElement.querySelectorAll(selector)]
+      .map((el: Element) => el.classList.contains('kip-stale-mark'));
+
+    it('columns: stale revs alone are marked; with every reading stale, the column carries the marker', async () => {
+      options.engineLayout = 'columns';
+      await create(twoEngines);
+      goStale(['revolutions']);
+      expect(marked('.rpm')).toEqual([true, false]);
+      expect(marked('.col')).toEqual([false, false]);
+
+      goStale(portReadings);
+      expect(marked('.col')).toEqual([true, false]);
+      expect(marked('.rpm')).toEqual([false, false]);
+      expect(marked('.reading-row').some(Boolean)).toBe(false);
+    });
+
+    it('columns: stale readings with live revs keep the column unmarked', async () => {
+      options.engineLayout = 'columns';
+      await create(twoEngines);
+      goStale(portReadings.filter(key => key !== 'revolutions'));
+      expect(marked('.col')).toEqual([false, false]);
+      expect(fixture.nativeElement.querySelector('.rpm').classList.contains('kip-stale')).toBe(false);
+    });
+
+    it('compact: the engine row carries the marker when its revs are stale', async () => {
+      options.engineLayout = 'compact';
+      await create(twoEngines);
+      goStale(['revolutions']);
+      expect(marked('.compact-row')).toEqual([true, false]);
+    });
+
+    it('classic: dials and the hour meter join their engine; all stale, the engine carries one marker', async () => {
+      await create(twoEngines);
+      goStale(['runTime']);
+      expect(marked('.hours')).toEqual([true]);
+      expect(marked('.classic-col')).toEqual([false, false]);
+
+      goStale(portReadings);
+      expect(marked('.classic-col')).toEqual([true, false]);
+      expect(marked('.small-dial').some(Boolean)).toBe(false);
+    });
+  });
 });

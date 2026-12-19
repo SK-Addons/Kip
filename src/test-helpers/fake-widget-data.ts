@@ -35,6 +35,16 @@ export class FakeWidgetData {
     return { path, update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS, meta: null } };
   }
 
+  /**
+   * A path update Signal K declared stale: value `null`, with the last good value in `staleness`.
+   *
+   * @example live.next(FakeWidgetData.staleUpdate('self.tanks.fuel.0.currentLevel', 0.5));
+   */
+  public static staleUpdate(path: string, lastValue: unknown): IPathUpdateWithPath {
+    const item = FakeWidgetData.pathUpdate(path, null);
+    return { path, update: { ...item.update, staleness: { stale: true, since: new Date('2026-01-01T10:02:00Z'), lastValue } } };
+  }
+
   constructor(
     private readonly sources: Record<string, IFakeStreamSource>,
     private readonly metaOf?: (path: string) => unknown

@@ -11,16 +11,15 @@ describe('WidgetStaleOverlayComponent', () => {
     fixture.detectChanges();
     return fixture;
   };
-  /** The message's lines, in order. */
+  /** The message line. */
   const text = (fixture: ReturnType<typeof render>) =>
-    [...(fixture.nativeElement as HTMLElement).querySelectorAll('.stale-message > span')].map(span => span.textContent?.trim()).join(' | ');
+    (fixture.nativeElement as HTMLElement).querySelector('.stale-message')?.textContent?.trim();
   const at = (h: number, m: number) => new Date(2026, 11, 19, h, m);
 
-  it('says there is no data, when the widget last had data and how long ago', () => {
+  it('says there is no data, and how long ago the widget last had data', () => {
     vi.useFakeTimers({ now: at(10, 16) });
-    const time = at(10, 2).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-    expect(text(render(at(10, 2)))).toBe(`No data | Last update ${time} · 14 min ago`);
+    expect(text(render(at(10, 2)))).toBe('No data · 14 min ago');
   });
 
   it('keeps the elapsed time current while shown', async () => {

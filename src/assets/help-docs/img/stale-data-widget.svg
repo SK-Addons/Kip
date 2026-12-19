@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="250" viewBox="0 0 640 250" font-family="Roboto, Helvetica, Arial, sans-serif" role="img" aria-label="Two widgets: one with live data, one whose data is stale: greyed, with a red line along its left edge and the message No data, 14 min ago at its bottom">
+  <rect width="640" height="250" fill="#1b1b1f"/>
+  <!-- Live widget -->
+  <g transform="translate(20 20)">
+    <rect width="290" height="210" rx="12" fill="#000000" stroke="#252525"/>
+    <text x="16" y="30" font-size="15" font-weight="500" fill="#ffffffb6">Speed Through Water</text>
+    <text x="130" y="135" font-size="64" font-weight="500" fill="#3298ff" text-anchor="middle">6.4</text>
+    <text x="210" y="135" font-size="22" fill="#3298ff" fill-opacity="0.7">kn</text>
+  </g>
+  <!-- Stale widget: greyed, red line along its edge, message in the bottom padding -->
+  <defs>
+    <clipPath id="stale-card"><rect width="290" height="210" rx="12"/></clipPath>
+  </defs>
+  <g transform="translate(330 20)">
+    <rect width="290" height="210" rx="12" fill="#000000" stroke="#252525"/>
+    <text x="16" y="30" font-size="15" font-weight="500" fill="#e3e2e6" fill-opacity="0.38">Depth</text>
+    <text x="130" y="135" font-size="64" font-weight="500" fill="#e3e2e6" fill-opacity="0.38" text-anchor="middle">--</text>
+    <text x="200" y="135" font-size="22" fill="#e3e2e6" fill-opacity="0.38">m</text>
+    <path d="M4 0 V210 H2 A2 2 0 0 1 0 208 V2 A2 2 0 0 1 2 0 Z" fill="#ffb4ab" clip-path="url(#stale-card)"/>
+    <text x="145" y="203" font-size="10" fill="#ffb4ab" text-anchor="middle">No data · 14 min ago</text>
+  </g>
+</svg>

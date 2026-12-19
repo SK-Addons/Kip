@@ -5,7 +5,7 @@
   (doubletap)="openOptions()"
   (press)="openMenu()"
   (contextmenu)="openWidgetHistoryDialog($event)">
-  <div class="widget-content" [inert]="dashboard.isEditMode()">
+  <div class="widget-content" [inert]="dashboard.isEditMode()" [class.kip-stale]="!!staleAll()">
     <ng-container #childOutlet></ng-container>
   </div>
   @if (staleAll(); as stale) {
