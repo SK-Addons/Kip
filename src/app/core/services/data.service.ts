@@ -4,7 +4,7 @@ import { ISkPathData, IPathValueData, IPathMetaData, IMeta, IPathUpdateEvent } f
 import { ISignalKDataValueUpdate, ISkMetadata, ISignalKNotification, States, TState } from '../interfaces/signalk-interfaces'
 import { SignalKDeltaService } from './signalk-delta.service';
 import { ConnectionStateMachine } from './connection-state-machine.service';
-import { cloneDeep, merge } from 'lodash-es';
+import { cloneDeep, isEqual, merge } from 'lodash-es';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 const SELFROOTDEF = "self";
@@ -15,6 +15,12 @@ export interface IPathUpdate {
   state: TState;
   /** Whether Signal K timed the value out (Stale Data Detection). Tells a stale `null` from a `null` the source sent. */
   staleness: IPathStaleness;
+  /**
+   * The path's Signal K metadata (units, displayName, zones, displayScale…), or `null` when none.
+   * Shared with the cache: read it, never mutate it. A metadata change emits a new update with
+   * the same value and a new `meta` object.
+   */
+  meta: Readonly<ISkMetadata> | null;
 };
 
 /**
@@ -35,10 +41,11 @@ export const FRESH_STALENESS: IPathStaleness = Object.freeze({ stale: false, sin
 const toStaleness = (staleSince: string | undefined): IPathStaleness =>
   staleSince ? { stale: true, since: new Date(staleSince) } : FRESH_STALENESS;
 
-/** What a registration's data subject carries: the value and its staleness, emitted together. */
+/** What a registration's data subject carries: the value, its staleness and the path metadata, emitted together. */
 interface IPathSample {
   data: IPathData;
   staleness: IPathStaleness;
+  meta: Readonly<ISkMetadata> | null;
 }
 
 interface IPathData {
@@ -410,21 +417,21 @@ export class DataService implements OnDestroy {
     const dataPath = this._skData.get(path);
     const pathUpdate: IPathUpdate = dataPath
       ? this.buildPathUpdate(dataPath, source)
-      : { data: { value: null, timestamp: null }, state: States.Normal, staleness: FRESH_STALENESS };
+      : { data: { value: null, timestamp: null }, state: States.Normal, staleness: FRESH_STALENESS, meta: null };
     const metaUpdate: ISkMetadata | null = dataPath?.meta || null;
 
     const newPathSubject: IPathRegistration = {
       path,
       source,
       refCount: 1,
-      _pathData$: new BehaviorSubject<IPathSample>({ data: pathUpdate.data, staleness: pathUpdate.staleness }),
+      _pathData$: new BehaviorSubject<IPathSample>({ data: pathUpdate.data, staleness: pathUpdate.staleness, meta: pathUpdate.meta }),
       _pathState$: new BehaviorSubject<TState>(pathUpdate.state),
       pathDataUpdate$: new BehaviorSubject<IPathUpdate>(pathUpdate),
       pathMeta$: new BehaviorSubject<ISkMetadata | null>(metaUpdate ? cloneDeep(metaUpdate) : null)
     };
 
     const combined$ = combineLatest([newPathSubject._pathData$, newPathSubject._pathState$]).pipe(
-      map(([sample, state]) => ({ data: sample.data, state, staleness: sample.staleness } as IPathUpdate))
+      map(([sample, state]) => ({ data: sample.data, state, staleness: sample.staleness, meta: sample.meta } as IPathUpdate))
     );
 
     newPathSubject.combinedSub = combined$.subscribe(value => newPathSubject.pathDataUpdate$.next(value));
@@ -472,12 +479,52 @@ export class DataService implements OnDestroy {
    * - `live$`: observable for future matching path updates only (values and states)
    * - `meta$`: observable of matching paths whose Signal K metadata was set or changed
    *
+   * With a specific `source`, `live$` skips value updates from other sources.
+   *
    * Useful when consumers need to render all cached data first, then process
    * incremental updates with their own batching strategy.
    */
   public subscribePathTreeWithInitial(pathPrefix: string, source = 'default'): IPathTreeSubscription {
     const normalizedPrefix = this.normalizePathPrefix(pathPrefix);
+    const meta$ = this._pathUpdates$.pipe(
+      filter(update => update.kind === 'meta' && update.fullPath.startsWith(normalizedPrefix)),
+      map(update => update.fullPath),
+      takeUntilDestroyed(this._destroyRef)
+    );
+    return {
+      initial: this.treeSnapshot(normalizedPrefix, source),
+      live$: this.treeUpdates(normalizedPrefix, source, false),
+      meta$
+    };
+  }
 
+  /**
+   * Observes every path under a prefix as one stream: the cached paths first (synchronously, on
+   * subscribe), then each change of a path's value, state or metadata, as that path's update.
+   * A metadata change emits the path's current value again with its new `meta`.
+   *
+   * @param {string} pathPrefix Prefix, e.g. 'self.propulsion.*'.
+   * @param {string} source 'default' (server priority) or a source key; with a source, value
+   * updates from other sources are skipped.
+   * @returns {Observable<IPathUpdateWithPath>} Each matching path's update, with its full path.
+   *
+   * @example
+   * dataService.subscribePathTreeWithMeta('self.propulsion.*')
+   *   .subscribe(({ path, update }) => console.log(path, update.data.value, update.meta?.units));
+   */
+  public subscribePathTreeWithMeta(pathPrefix: string, source = 'default'): Observable<IPathUpdateWithPath> {
+    const normalizedPrefix = this.normalizePathPrefix(pathPrefix);
+    return new Observable<IPathUpdateWithPath>(subscriber => {
+      for (const item of this.treeSnapshot(normalizedPrefix, source)) {
+        subscriber.next(item);
+      }
+      const sub = this.treeUpdates(normalizedPrefix, source, true).subscribe(subscriber);
+      return () => sub.unsubscribe();
+    });
+  }
+
+  /** The cached paths under a normalized prefix, as updates. */
+  private treeSnapshot(normalizedPrefix: string, source: string): IPathUpdateWithPath[] {
     const initial: IPathUpdateWithPath[] = [];
     for (const item of this._skData.values()) {
       if (!item.path.startsWith(normalizedPrefix)) continue;
@@ -486,9 +533,19 @@ export class DataService implements OnDestroy {
         update: this.buildPathUpdate(item, source)
       });
     }
+    return initial;
+  }
 
-    const live$ = this._pathUpdates$.pipe(
-      filter(update => update.kind !== 'meta' && update.fullPath.startsWith(normalizedPrefix)),
+  /**
+   * Future updates of the paths under a normalized prefix: value and state changes, plus
+   * metadata changes when `withMeta`. With a specific source, other sources' values are skipped.
+   */
+  private treeUpdates(normalizedPrefix: string, source: string, withMeta: boolean): Observable<IPathUpdateWithPath> {
+    const useDefault = source === 'default';
+    return this._pathUpdates$.pipe(
+      filter(update => update.fullPath.startsWith(normalizedPrefix)
+        && (withMeta || update.kind !== 'meta')
+        && (useDefault || update.kind !== 'data' || update.update?.source === source)),
       map(update => {
         const item = this._skData.get(update.fullPath);
         if (!item) return null;
@@ -500,14 +557,6 @@ export class DataService implements OnDestroy {
       filter((update): update is IPathUpdateWithPath => update !== null),
       takeUntilDestroyed(this._destroyRef)
     );
-
-    const meta$ = this._pathUpdates$.pipe(
-      filter(update => update.kind === 'meta' && update.fullPath.startsWith(normalizedPrefix)),
-      map(update => update.fullPath),
-      takeUntilDestroyed(this._destroyRef)
-    );
-
-    return { initial, live$, meta$ };
   }
 
   /**
@@ -606,7 +655,8 @@ export class DataService implements OnDestroy {
     if (pathRegisterItems.length) {
       const pathData: IPathSample = {
         data: buildPathData(pathItem.pathValue, pathItem.pathTimestamp),
-        staleness: toStaleness(pathItem.staleSince)
+        staleness: toStaleness(pathItem.staleSince),
+        meta: pathItem.meta ?? null
       };
       const defaultSource = pathRegisterItems.find(item => item.source === "default");
       if (defaultSource) {
@@ -696,7 +746,12 @@ export class DataService implements OnDestroy {
         }
         // IMPORTANT: Avoid in-place mutation of the meta object. Consumers using Angular
         // signals depend on reference changes to trigger recomputation.
-        pathObject.meta = merge({}, pathObject.meta, meta.meta);
+        const merged = merge({}, pathObject.meta, meta.meta);
+        // Signal K resends metadata (sendMeta=all, reconnects): only a real change is news.
+        if (isEqual(merged, pathObject.meta)) {
+          return;
+        }
+        pathObject.meta = merged;
       }
 
       if (!pathObject) {
@@ -705,13 +760,16 @@ export class DataService implements OnDestroy {
 
       const entries = this._pathRegisterByPath.get(metaPath);
       if (entries?.length) {
+        const meta = pathObject.meta ?? null;
         for (const entry of entries) {
           // Emit a snapshot to guarantee a new reference for downstream consumers.
-          entry.pathMeta$.next(pathObject.meta ? cloneDeep(pathObject.meta) : null);
+          entry.pathMeta$.next(meta ? cloneDeep(meta) : null);
+          // Same value and staleness, new metadata: `pathObject.meta` is a new object on each change.
+          entry._pathData$.next({ ...entry._pathData$.value, meta });
         }
       }
 
-      // Lightweight event for path-tree subscribers (meta$); data consumers ignore it.
+      // Event for path-tree subscribers: meta$ emits its path, subscribePathTreeWithMeta its update.
       this._pathUpdates$.next({ fullPath: metaPath, kind: 'meta' });
 
       // If full meta tree is active, push the full tree
@@ -859,7 +917,8 @@ export class DataService implements OnDestroy {
     return {
       data: buildPathData(value, timestamp),
       state: pathItem.state || States.Normal,
-      staleness: toStaleness(staleSince)
+      staleness: toStaleness(staleSince),
+      meta: pathItem.meta ?? null
     };
   }
 

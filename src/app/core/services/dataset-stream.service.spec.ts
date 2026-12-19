@@ -32,7 +32,7 @@ describe('DatasetStreamService', () => {
         dataServiceMock = {
             getPathUnitType: () => 'number',
             dataStreamLost: dataStreamLost.asReadonly(),
-            subscribePath: vi.fn(() => of({ data: { value: 1, timestamp: null }, state: 'normal' as const, staleness: FRESH_STALENESS })).mockName("DataService.subscribePath"),
+            subscribePath: vi.fn(() => of({ data: { value: 1, timestamp: null }, state: 'normal' as const, staleness: FRESH_STALENESS, meta: null })).mockName("DataService.subscribePath"),
             unsubscribePath: vi.fn().mockName("DataService.unsubscribePath")
         };
 
@@ -525,7 +525,7 @@ describe('DatasetStreamService', () => {
 
     it('stops adding datapoints while the value is stale and resumes on the next reading', inject([DatasetStreamService], async (service: DatasetStreamService) => {
         vi.useFakeTimers();
-        const fresh = (value: number): IPathUpdate => ({ data: { value, timestamp: null }, state: 'normal', staleness: FRESH_STALENESS });
+        const fresh = (value: number): IPathUpdate => ({ data: { value, timestamp: null }, state: 'normal', staleness: FRESH_STALENESS, meta: null });
         const path$ = new BehaviorSubject<IPathUpdate>(fresh(4));
         dataServiceMock.subscribePath.mockReturnValue(path$.asObservable());
         const config: IDatasetServiceDatasetConfig = {
@@ -550,7 +550,7 @@ describe('DatasetStreamService', () => {
         await tick();
         const beforeStale = dataSource.historicalData.length;
 
-        path$.next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since: new Date() } });
+        path$.next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since: new Date() }, meta: null });
         await tick();
         await tick();
         expect(dataSource.historicalData.length).toBe(beforeStale);

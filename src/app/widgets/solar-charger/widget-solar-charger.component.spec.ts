@@ -56,7 +56,7 @@ describe('WidgetSolarChargerComponent', () => {
     update: {
       data: { value, timestamp: new Date('2026-01-01T00:00:00.000Z') },
       state,
-      staleness: FRESH_STALENESS
+      staleness: FRESH_STALENESS, meta: null
     }
   });
 

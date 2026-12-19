@@ -183,7 +183,7 @@ describe('DataService', () => {
     expect(latest!.data.timestamp).toBe(ts);
   });
 
-  it('emits metadata changes on the tree meta$ only, not as live value updates', () => {
+  it('emits a metadata change on meta$ and as an update on subscribePathTreeWithMeta, not on live$', () => {
     dataPathUpdates$.next({
       context: 'self',
       path: 'propulsion.port.revolutions',
@@ -194,13 +194,13 @@ describe('DataService', () => {
     const tree = service.subscribePathTreeWithInitial('self.propulsion.*');
     const live: string[] = [];
     const meta: string[] = [];
-    const events: string[] = [];
+    const withMeta: IPathUpdateWithPath[] = [];
     const subs = [
       tree.live$.subscribe(u => live.push(u.path)),
       tree.meta$.subscribe(path => meta.push(path)),
-      service.subscribePathTree('self.propulsion.*').subscribe(u => events.push(u.path)),
+      service.subscribePathTreeWithMeta('self.propulsion.*').subscribe(u => withMeta.push(u)),
     ];
-    events.length = 0;
+    withMeta.length = 0; // drop the initial snapshot
 
     const revMeta = { description: 'Revs', units: 'Hz', displayName: 'Main', properties: {} };
     metadataUpdates$.next({ context: 'self', path: 'propulsion.port.revolutions', meta: revMeta });
@@ -208,9 +208,56 @@ describe('DataService', () => {
 
     expect(meta).toEqual(['self.propulsion.port.revolutions']);
     expect(live).toEqual([]);
-    expect(events).toEqual([]);
-    expect(service.getPathMeta('self.propulsion.port.revolutions')?.displayName).toBe('Main');
+    expect(withMeta.map(u => [u.path, u.update.data.value, u.update.meta?.displayName])).toEqual([
+      ['self.propulsion.port.revolutions', 30, 'Main'],
+    ]);
     subs.forEach(sub => sub.unsubscribe());
+  });
+
+  it('does not emit metadata that Signal K resends unchanged', () => {
+    const sogMeta = { description: 'SOG', units: 'm/s', properties: {} };
+    metadataUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', meta: sogMeta });
+    const updates: IPathUpdate[] = [];
+    const metaPaths: string[] = [];
+    service.subscribePath('self.navigation.speedOverGround', 'default').subscribe(u => updates.push(u));
+    service.subscribePathTreeWithInitial('self.navigation.*').meta$.subscribe(path => metaPaths.push(path));
+
+    metadataUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', meta: { ...sogMeta } });
+
+    expect(updates).toHaveLength(1);
+    expect(metaPaths).toEqual([]);
+  });
+
+  it('skips other sources\' values on a tree read from a specific source', () => {
+    const live: unknown[] = [];
+    service.subscribePathTreeWithInitial('self.navigation.*', 'gps-1').live$.subscribe(u => live.push(u.update.data.value));
+
+    dataPathUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', source: 'gps-1', timestamp: '2026-01-01T00:00:01.000Z', value: 5 });
+    dataPathUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', source: 'gps-2', timestamp: '2026-01-01T00:00:02.000Z', value: 9 });
+
+    expect(live).toEqual([5]);
+  });
+
+  it('carries the path metadata in path updates, and emits it again when it changes', () => {
+    metadataUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', meta: { description: 'SOG', units: 'm/s', properties: {} } });
+    dataPathUpdates$.next({
+      context: 'self',
+      path: 'navigation.speedOverGround',
+      source: 'test-source',
+      timestamp: '2026-01-01T00:00:01.000Z',
+      value: 3,
+    });
+
+    const updates: IPathUpdate[] = [];
+    service.subscribePath('self.navigation.speedOverGround', 'default').subscribe(u => updates.push(u));
+    expect(updates.at(-1)?.meta?.units).toBe('m/s');
+
+    metadataUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', meta: { description: 'SOG', units: 'm/s', displayName: 'Speed', properties: {} } });
+
+    const last = updates.at(-1)!;
+    expect(last.data.value).toBe(3);
+    expect(last.meta?.displayName).toBe('Speed');
+    expect(last.meta).not.toBe(updates.at(-2)!.meta);
   });
 
   it('emits equivalent sequences for subscribePathTree and subscribePathTreeWithInitial', () => {
@@ -334,8 +381,9 @@ describe('DataService', () => {
       value: 12.9,
     });
 
-    expect(fromTreeLive.length).toBe(2);
-    expect(fromInitialApiLive.length).toBe(2);
+    // The other source's value is skipped: only test-source's update arrives.
+    expect(fromTreeLive.map(item => item.update.data.value)).toEqual([12.9]);
+    expect(fromInitialApiLive.length).toBe(1);
     expect(fromTreeLive.map(item => item.path)).toEqual(fromInitialApiLive.map(item => item.path));
     expect(fromTreeLive.map(item => item.update.data.value)).toEqual(fromInitialApiLive.map(item => item.update.data.value));
 

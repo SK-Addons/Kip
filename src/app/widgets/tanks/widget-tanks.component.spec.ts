@@ -47,7 +47,7 @@ describe('WidgetTanksComponent', () => {
 
   const update = (path: string, value: unknown, state: TState = States.Normal): IPathUpdateWithPath => ({
     path,
-    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS }
+    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS, meta: null }
   });
   const boat = [
     update('self.tanks.blackWater.0.currentLevel', 0.86, States.Warn),

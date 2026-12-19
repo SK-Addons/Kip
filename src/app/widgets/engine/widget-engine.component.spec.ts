@@ -63,7 +63,7 @@ describe('WidgetEngineComponent', () => {
 
   const update = (path: string, value: unknown, state: TState = States.Normal): IPathUpdateWithPath => ({
     path,
-    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS }
+    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS, meta: null }
   });
   const alarm = (path: string, state: string): INotification =>
     ({ path, value: { state, method: [], message: '', timestamp: '2026-01-01T00:00:00Z' } }) as unknown as INotification;

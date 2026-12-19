@@ -63,7 +63,7 @@ describe('WidgetBmsComponent', () => {
         update: {
             data: { value, timestamp: new Date('2026-01-01T00:00:00.000Z') },
             state: States.Normal,
-            staleness: FRESH_STALENESS
+            staleness: FRESH_STALENESS, meta: null
         }
     });
 
@@ -173,7 +173,7 @@ describe('WidgetBmsComponent', () => {
     });
 
     it('uses the widget colour for charge and status, and the zone colour for readings in a zone', () => {
-        const warn = (path: string, value: number): IPathUpdateWithPath => ({ ...makeUpdate(path, value), update: { data: { value, timestamp: new Date() }, state: States.Warn, staleness: FRESH_STALENESS } });
+        const warn = (path: string, value: number): IPathUpdateWithPath => ({ ...makeUpdate(path, value), update: { data: { value, timestamp: new Date() }, state: States.Warn, staleness: FRESH_STALENESS, meta: null } });
         createWith([
             makeUpdate('self.electrical.batteries.house.capacity.stateOfCharge', 0.78),
             makeUpdate('self.electrical.batteries.house.current', 18.4),

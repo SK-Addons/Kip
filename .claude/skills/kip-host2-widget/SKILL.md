@@ -26,8 +26,8 @@ Companion to `.claude/rules/widgets.md`.
 - Guard `runtime.options()` and optional path keys before observing streams.
 - Register stream observations from effects that react to config, inside `untracked()`; keep the wiring in one place in the component.
 - Use deterministic explicit-path stream wiring by default.
-- Allow `DataService.subscribePathTree()` only for wildcard-based dynamic path discovery scenarios where path keys are not known ahead of time.
-- Keep `subscribePathTree()` usage scoped to discovery/aggregation flows and normalize discovered values into deterministic widget state.
+- For dynamic discovery, where path keys are not known ahead of time, configure a wildcard path (`self.propulsion.*`) and observe it like any other: the callback's second argument names each path found. Normalize discovered values into deterministic widget state.
+- Read staleness (`update.staleness`) and Signal K metadata (`update.meta`) from the update; a widget does not call `DataService`.
 - Keep transient UI state in signals; do not mutate merged config objects.
 - Use existing units/formatting services instead of hardcoded conversions.
 
@@ -35,7 +35,7 @@ Companion to `.claude/rules/widgets.md`.
 
 - Reintroducing legacy base-widget inheritance patterns.
 - Registering `streams.observe(...)` from lifecycle hooks or scattering it across the component.
-- Using `subscribePathTree()` as a generic replacement for deterministic explicit-path stream patterns.
+- Using a wildcard path as a generic replacement for deterministic explicit-path stream patterns.
 - Adding widget-local logic that bypasses existing runtime/stream directives.
 - Writing widget-local title, text-fitting, animation or colour code when a shared building block exists (see `docs/widget-styling.md`).
 

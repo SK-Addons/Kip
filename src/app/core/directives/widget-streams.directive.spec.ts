@@ -8,7 +8,7 @@ import { UnitsService } from '../services/units.service';
 import { IDataStreamLoss } from '../services/connection-state-machine.service';
 import { signal } from '@angular/core';
 import { IWidgetSvcConfig, IWidgetPath } from '../interfaces/widgets-interface';
-import { IPathValueData } from '../interfaces/app-interfaces';
+import { IMeta, IPathValueData } from '../interfaces/app-interfaces';
 
 const fakeDataStreamLost = signal<IDataStreamLoss>({ lost: false, since: null });
 
@@ -329,7 +329,7 @@ describe('WidgetStreamsDirective', () => {
 
         const since = new Date('2026-03-28T10:01:15.000Z');
         dataSvc.subjects.get('env.stale-boot|default')!
-            .next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since } });
+            .next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since }, meta: null });
 
         expect(hits.map(u => [u.data.value, u.staleness])).toEqual([[null, { stale: true, since }]]);
     });
@@ -344,7 +344,7 @@ describe('WidgetStreamsDirective', () => {
 
         const since = new Date('2026-03-28T10:01:15.000Z');
         dataSvc.subjects.get('env.stale-units|default')!
-            .next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since } });
+            .next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since }, meta: null });
 
         expect(hits[0].staleness).toEqual({ stale: true, since });
     });
@@ -501,9 +501,9 @@ describe('WidgetStreamsDirective stale signal', () => {
     const dataStreamLost = fakeDataStreamLost;
 
     const staleUpdate = (): IPathUpdate =>
-        ({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since: new Date() } });
+        ({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since: new Date() }, meta: null });
     const freshUpdate = (value: number): IPathUpdate =>
-        ({ data: { value, timestamp: new Date() }, state: 'normal', staleness: { stale: false, since: null } });
+        ({ data: { value, timestamp: new Date() }, state: 'normal', staleness: { stale: false, since: null }, meta: null });
 
     beforeEach(() => {
         dataStreamLost.set({ lost: false, since: null });
@@ -694,5 +694,107 @@ describe('WidgetStreamsDirective shared DataService registrations (real DataServ
         });
         await vi.advanceTimersByTimeAsync(1100); // past the default 1000ms sampleTime
         expect(hitsB[hitsB.length - 1].data.value).toBe(7.7);
+    });
+});
+
+describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
+    let directive: WidgetStreamsDirective;
+    let dataPathUpdates$: Subject<IPathValueData>;
+    let metadataUpdates$: Subject<IMeta>;
+    const reading = (path: string, value: unknown, extra: Partial<IPathValueData> = {}): IPathValueData =>
+        ({ context: 'self', path, source: 'n2k.1', timestamp: '2026-01-01T00:00:01.000Z', value, ...extra });
+
+    beforeEach(() => {
+        dataPathUpdates$ = new Subject<IPathValueData>();
+        metadataUpdates$ = new Subject<IMeta>();
+        TestBed.configureTestingModule({
+            providers: [
+                WidgetStreamsDirective,
+                DataService,
+                {
+                    provide: SignalKDeltaService,
+                    useValue: {
+                        subscribeDataPathsUpdates: () => dataPathUpdates$.asObservable(),
+                        subscribeMetadataUpdates: () => metadataUpdates$.asObservable(),
+                        subscribeNotificationsUpdates: () => new Subject().asObservable(),
+                        subscribeSelfUpdates: () => new Subject().asObservable(),
+                    },
+                },
+                { provide: UnitsService, useClass: FakeUnitsService }
+            ]
+        });
+        directive = TestBed.inject(WidgetStreamsDirective);
+    });
+
+    it('delivers the known paths under the prefix before observe() returns, then each update, with its path', () => {
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
+        dataPathUpdates$.next(reading('navigation.speedOverGround', 5));
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', pathType: 'number', convertUnitTo: 'x10' }));
+
+        const hits: [string, unknown][] = [];
+        directive.observe('p', (update, path) => hits.push([path, update.data.value]));
+        expect(hits).toEqual([['self.propulsion.port.revolutions', 30]]);
+
+        dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 32));
+
+        // Raw: no sampling delay, no unit conversion.
+        expect(hits).toEqual([
+            ['self.propulsion.port.revolutions', 30],
+            ['self.propulsion.starboard.revolutions', 31],
+            ['self.propulsion.port.revolutions', 32],
+        ]);
+    });
+
+    it('tracks staleness per path found under the prefix', () => {
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.observe('p', () => undefined);
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
+        dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
+
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T00:02:00.000Z', lastValue: 30 }));
+        expect(directive.stale()).toBe(true);
+
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 29));
+        expect(directive.stale()).toBe(false);
+    });
+
+    it('delivers metadata changes as updates of the path', () => {
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        const hits: [string, unknown, string | undefined][] = [];
+        directive.observe('p', (update, path) => hits.push([path, update.data.value, update.meta?.displayName]));
+
+        metadataUpdates$.next({ context: 'self', path: 'propulsion.port.revolutions', meta: { description: 'Revs', units: 'Hz', displayName: 'Main', properties: {} } });
+
+        expect(hits.at(-1)).toEqual(['self.propulsion.port.revolutions', 30, 'Main']);
+    });
+
+    it('swaps the callback of an unchanged wildcard without scanning the cache again', () => {
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        const first: string[] = [];
+        const second: string[] = [];
+        directive.observe('p', (_u, path) => first.push(path));
+        directive.observe('p', (_u, path) => second.push(path));
+        expect(second).toEqual([]);
+
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 31));
+        expect(first).toEqual(['self.propulsion.port.revolutions']);
+        expect(second).toEqual(['self.propulsion.port.revolutions']);
+    });
+
+    it('stops the wildcard and forgets its staleness when the path is removed', () => {
+        const hits: string[] = [];
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.observe('p', (_update, path) => hits.push(path));
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T00:02:00.000Z', lastValue: 30 }));
+        expect(directive.stale()).toBe(true);
+
+        directive.applyStreamsConfigDiff(makeCfg({ path: '' }));
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 29));
+
+        expect(directive.stale()).toBe(false);
+        expect(hits).toEqual(['self.propulsion.port.revolutions', '']);
     });
 });

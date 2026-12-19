@@ -38,11 +38,11 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## Data flow
 
-- Discover devices by subscribing to the family root (wildcard tree), with the root taken from the shared family descriptor.
+- Discover devices with a wildcard path on the family root (from the shared family descriptor) in `DEFAULT_CONFIG.paths`, observed through `WidgetStreamsDirective`: the known paths arrive before `observe()` returns, then each update, raw (no sampling or unit conversion).
 - Parse paths strictly into device + metric; ignore what does not match. Apply values through typed code, not loose property tables.
 - Paint the initial snapshot at once, then batch live updates with the shared batch window.
 - Keep the layers apart: raw snapshots → visible devices → view models → template. Templates render view models only. Combined severity is computed in the view model from per-metric states.
-- Ratings, ranges, names and zones from Signal K metadata go through the shared metadata helper.
+- Ratings, ranges, names and zones come from `update.meta` (a metadata change arrives as an update of the path) and go through the shared metadata helper.
 
 ## Rendering and colours
 
