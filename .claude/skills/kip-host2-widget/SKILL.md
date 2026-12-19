@@ -27,7 +27,7 @@ Companion to `.claude/rules/widgets.md`.
 - Register stream observations from effects that react to config, inside `untracked()`; keep the wiring in one place in the component.
 - Use deterministic explicit-path stream wiring by default.
 - For dynamic discovery, where path keys are not known ahead of time, configure a wildcard path (`self.propulsion.*`) and observe it like any other: the callback's second argument names each path found. Normalize discovered values into deterministic widget state.
-- Read staleness (`update.staleness`) and Signal K metadata (`update.meta`) from the update; a widget does not call `DataService`.
+- Read staleness (`update.staleness`) and Signal K metadata (`update.meta`) from the update, or the metadata as a signal with `streams.metaOf(key)` (zones, possible values); a widget does not call `DataService`.
 - Return `false` from an `observe()` callback for a path the widget does not use, so its staleness does not light the host's stale veil.
 - Keep transient UI state in signals; do not mutate merged config objects.
 - Use existing units/formatting services instead of hardcoded conversions.

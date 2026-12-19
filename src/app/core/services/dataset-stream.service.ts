@@ -251,19 +251,18 @@ export class DatasetStreamService implements OnDestroy {
       return;
     }
 
-    // Share the latest non-null value so we can:
-    // 1) emit immediately on first value (chart isn't blank)
-    // 2) then emit periodically using the latest known value
-    // A stale update is kept as the latest so sampling stops while the data is stale,
-    // rather than repeating the last good value. Sampling also stops while KIP has lost
-    // its data stream: the last value received may no longer be true.
+    // Share the latest update so we can:
+    // 1) emit immediately on the first value (chart isn't blank)
+    // 2) then emit periodically using the latest value
+    // A null (no reading) or stale update is kept as the latest so sampling stops, leaving a gap
+    // rather than repeating the last good value. Sampling also stops while KIP has lost its data
+    // stream: the last value received may no longer be true.
     const path$ = this.data.subscribePath(configuration.path, configuration.pathSource).pipe(
       tap((u: IPathUpdate) => dataSource.source$.next(u)),
-      filter((u: IPathUpdate) => u?.data?.value !== null || u?.staleness?.stale === true),
       shareReplay({ bufferSize: 1, refCount: true })
     );
 
-    const isCurrent = (u: IPathUpdate) => !u.staleness.stale && !this.data.dataStreamLost().lost;
+    const isCurrent = (u: IPathUpdate) => u.data.value != null && !u.staleness.stale && !this.data.dataStreamLost().lost;
     const firstValue$ = path$.pipe(filter(isCurrent), take(1));
 
     const sampled$ = timer(newDataSourceConfig.sampleTime, newDataSourceConfig.sampleTime).pipe(

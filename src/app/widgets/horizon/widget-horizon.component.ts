@@ -1,7 +1,7 @@
 import { Component, ElementRef, OnDestroy, WritableSignal, afterRenderEffect, computed, effect, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { IPathUpdate } from '../../core/services/data.service';
 import { ITheme } from '../../core/services/app-service';
 import { formatFixed } from '../../core/utils/number-format.util';
@@ -183,7 +183,7 @@ export class WidgetHorizonComponent implements OnDestroy {
   };
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly config = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetHorizonComponent.DEFAULT_CONFIG);
   private readonly paths = computed(() => (this.config().paths as Record<string, IWidgetPath> | undefined) ?? {});
@@ -269,7 +269,7 @@ export class WidgetHorizonComponent implements OnDestroy {
     stopTween(this.host.nativeElement, 'roll');
   }
 
-  /** Observes an axis's path once it is set and the axis shown; the streams directive follows later path changes itself. */
+  /** Observes an axis's path once it is set and the axis shown; the data directive follows later path changes itself. */
   private observe(axis: Axis, shown: () => boolean): void {
     effect(() => {
       const path = this.paths()[PATH_KEYS[axis]]?.path;

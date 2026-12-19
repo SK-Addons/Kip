@@ -41,7 +41,8 @@ const TWEEN = 'heading';
 export class SvgCompassDialComponent implements OnDestroy {
   public readonly label = input<string>('');
   /** Heading / angle in degrees, 0-360. */
-  public readonly value = input<number>(0);
+  /** Heading in degrees; `null` (no reading) hides the needle. */
+  public readonly value = input<number | null>(0);
   public readonly valueText = input<string>('--');
   /** Unit symbol shown after the value. */
   public readonly unit = input<string>('°');
@@ -92,7 +93,10 @@ export class SvgCompassDialComponent implements OnDestroy {
   }));
 
   /** 8-point compass direction of the current value, e.g. 'SW'. */
-  protected readonly direction = computed(() => POINTS_8[Math.round(normalizeAngle(this.value()) / 45) % 8]);
+  protected readonly direction = computed(() => {
+    const value = this.value();
+    return value == null ? '' : POINTS_8[Math.round(normalizeAngle(value) / 45) % 8];
+  });
 
   protected readonly ariaLabel = computed(() => `${this.label()} ${this.valueText()}${this.unit()} ${this.direction()}`.trim());
 
@@ -115,14 +119,17 @@ export class SvgCompassDialComponent implements OnDestroy {
 
   private animate(): void {
     afterRenderEffect(() => {
-      const target = normalizeAngle(this.value());
+      const value = this.value();
       const duration = this.animationMs();
       // Labels and mode change what is drawn: draw the fixed parts, then place the moving ones.
       this.labels();
       this.mode();
       untracked(() => {
         this.drawStatic();
-        tweenTo(this.svg().nativeElement, TWEEN, this.shown, target, duration, interpolateAngle, v => this.render(v));
+        if (value == null) return this.clear();
+        // Drawn again after no reading: show the needle (hidden by clear()) before it moves.
+        if (this.shown === null) this.needleShape().nativeElement.removeAttribute('visibility');
+        tweenTo(this.svg().nativeElement, TWEEN, this.shown, normalizeAngle(value), duration, interpolateAngle, v => this.render(v));
       });
     });
   }
@@ -139,6 +146,13 @@ export class SvgCompassDialComponent implements OnDestroy {
     } else {
       this.rotateCard(0);
     }
+  }
+
+  /** No reading: the needle goes (the card stays put), and the next heading is drawn at once rather than turned to. */
+  private clear(): void {
+    stopTween(this.svg().nativeElement, TWEEN);
+    this.shown = null;
+    this.needleShape().nativeElement.setAttribute('visibility', 'hidden');
   }
 
   /** Draws what moves: the card turns under the fixed needle, or the needle turns over the fixed card. */

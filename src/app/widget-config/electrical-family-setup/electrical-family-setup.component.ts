@@ -10,6 +10,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PathDiscoveryService, PathDiscoveryToken } from '../../core/services/path-discovery.service';
 import { DataService } from '../../core/services/data.service';
 import type { BmsBankConnectionMode, ElectricalGroupConfig, ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
+import { normalizeMemberIds, normalizeTrackedDevices } from '../../core/utils/tracked-devices.util';
 
 @Component({
   selector: 'electrical-family-setup',
@@ -40,25 +41,12 @@ export class ElectricalFamilySetupComponent implements OnInit, OnDestroy {
   private readonly data = inject(DataService);
   private readonly destroyRef = inject(DestroyRef);
 
-  // AC and Inverter track devices by id only (one entry per device, whatever its source).
-  private static readonly SOURCE_AWARE_FAMILIES = new Set(['charger', 'alternator']);
-
   protected familyFormGroup!: UntypedFormGroup;
   protected trackedDevicesControl!: UntypedFormControl;
   protected groupsFormArray?: UntypedFormArray;
+  /** Devices by id: a device's data comes from the widget's one source, so sources are not listed. */
   protected readonly discoveredIds = signal<string[]>([]);
-  protected readonly discoveredTrackedDevices = signal<ElectricalTrackedDevice[]>([]);
-  protected readonly isSourceAwareFamily = computed(() => ElectricalFamilySetupComponent.SOURCE_AWARE_FAMILIES.has(this.formGroupName().trim()));
-  protected readonly memberOptions = computed(() => {
-    if (this.isSourceAwareFamily()) {
-      return this.discoveredTrackedDevices().map(device => ({
-        value: device.key,
-        label: `${device.id} (${device.source})`
-      }));
-    }
-
-    return this.discoveredIds().map(id => ({ value: id, label: id }));
-  });
+  protected readonly discoveredTrackedDevices = computed<ElectricalTrackedDevice[]>(() => this.discoveredIds().map(id => ({ id })));
   protected readonly hasGroups = computed(() => (this.groupsFormArray?.length ?? 0) > 0);
   protected readonly supportsGroups = computed(() => !!this.groupsFormArray);
 
@@ -154,20 +142,19 @@ export class ElectricalFamilySetupComponent implements OnInit, OnDestroy {
       return false;
     }
 
-    return left.key === right.key;
+    return left.id === right.id;
   }
 
   private ensureTrackedControl(): void {
     const trackedControl = this.familyFormGroup.get('trackedDevices');
     if (trackedControl instanceof UntypedFormControl) {
       this.trackedDevicesControl = trackedControl;
-      this.trackedDevicesControl.setValue(this.normalizeTrackedDeviceArray(this.trackedDevicesControl.value), { emitEvent: false });
+      this.trackedDevicesControl.setValue(normalizeTrackedDevices(this.trackedDevicesControl.value), { emitEvent: false });
       return;
     }
 
     this.trackedDevicesControl = new UntypedFormControl([]);
     this.familyFormGroup.addControl('trackedDevices', this.trackedDevicesControl);
-    this.trackedDevicesControl.setValue(this.normalizeTrackedDeviceArray(this.trackedDevicesControl.value), { emitEvent: false });
   }
 
   private ensureGroupsArray(): void {
@@ -192,7 +179,7 @@ export class ElectricalFamilySetupComponent implements OnInit, OnDestroy {
     return new UntypedFormGroup({
       id: new UntypedFormControl(group.id, Validators.required),
       name: new UntypedFormControl(group.name, Validators.required),
-      memberIds: new UntypedFormControl(group.memberIds ?? []),
+      memberIds: new UntypedFormControl(normalizeMemberIds(group.memberIds)),
       connectionMode: new UntypedFormControl(group.connectionMode ?? 'parallel', Validators.required)
     });
   }
@@ -212,26 +199,6 @@ export class ElectricalFamilySetupComponent implements OnInit, OnDestroy {
     this.discovery.changes(this.discoveryToken)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.updateDiscoveredIds());
-
-    if (this.isSourceAwareFamily()) {
-      this.data.observePathUpdates()
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(event => {
-          if (event.kind !== 'data' || !this.matchesDiscoveryPath(event.fullPath)) {
-            return;
-          }
-
-          this.updateDiscoveredIds();
-        });
-    }
-  }
-
-  private matchesDiscoveryPath(path: string | null | undefined): boolean {
-    if (!path) {
-      return false;
-    }
-
-    return this.resolveCriteria().idRegex.test(path);
   }
 
   private updateDiscoveredIds(): void {
@@ -246,97 +213,12 @@ export class ElectricalFamilySetupComponent implements OnInit, OnDestroy {
     ]);
 
     const discoveredIds = new Set<string>();
-    const sourcesById = new Map<string, Set<string>>();
-
-    Array.from(paths).forEach(path => {
-      const match = idRegex.exec(path);
-      const id = match ? match[1] : null;
-      if (!id) {
-        return;
-      }
-
-      discoveredIds.add(id);
-
-      if (!sourcesById.has(id)) {
-        sourcesById.set(id, new Set<string>());
-      }
-
-      const pathObject = this.data.getPathObject(path);
-      const sourceKeys = Object.keys(pathObject?.sources ?? {});
-      const discoveredSources = sourcesById.get(id);
-      if (!discoveredSources) {
-        return;
-      }
-
-      sourceKeys.forEach(source => {
-        const trimmedSource = source.trim();
-        if (!trimmedSource) {
-          return;
-        }
-
-        discoveredSources.add(trimmedSource);
-      });
+    paths.forEach(path => {
+      const id = idRegex.exec(path)?.[1];
+      if (id) discoveredIds.add(id);
     });
 
-    const sortedIds = [...discoveredIds].sort((left, right) => left.localeCompare(right));
-    this.discoveredIds.set(sortedIds);
-
-    if (this.isSourceAwareFamily()) {
-      const discoveredDevices = new Map<string, ElectricalTrackedDevice>();
-      sortedIds.forEach(id => {
-        const sources = sourcesById.get(id);
-        const normalizedSources = sources && sources.size > 0
-          ? [...sources].sort((left, right) => left.localeCompare(right))
-          : ['default'];
-
-        normalizedSources.forEach(source => {
-          const key = `${id}||${source}`;
-          discoveredDevices.set(key, { id, source, key });
-        });
-      });
-
-      this.discoveredTrackedDevices.set([...discoveredDevices.values()].sort((left, right) => left.key.localeCompare(right.key)));
-      return;
-    }
-
-    this.discoveredTrackedDevices.set(sortedIds
-      .map(id => ({ id, source: 'default', key: `${id}||default` }))
-      .sort((left, right) => left.key.localeCompare(right.key)));
-  }
-
-  private normalizeTrackedDeviceArray(value: unknown): ElectricalTrackedDevice[] {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-
-    const devices = new Map<string, ElectricalTrackedDevice>();
-    value.forEach(item => {
-      if (typeof item !== 'string' && (!item || typeof item !== 'object')) {
-        return;
-      }
-
-      const candidate = typeof item === 'string' ? null : item as { id?: unknown; source?: unknown; key?: unknown };
-      const rawId = candidate ? candidate.id : item;
-      const id = typeof rawId === 'string' ? rawId.trim() : '';
-      // Plain id strings, and every entry of a family tracked by id only, keep one default entry per
-      // id, so older picks with a source still match.
-      if (!candidate || !this.isSourceAwareFamily()) {
-        if (id) devices.set(`${id}||default`, { id, source: 'default', key: `${id}||default` });
-        return;
-      }
-      const source = typeof candidate.source === 'string' ? candidate.source.trim() : 'default';
-      if (!id || !source) {
-        return;
-      }
-
-      const key = typeof candidate.key === 'string' && candidate.key.trim().length > 0
-        ? candidate.key.trim()
-        : `${id}||${source}`;
-
-      devices.set(key, { id, source, key });
-    });
-
-    return [...devices.values()].sort((left, right) => left.key.localeCompare(right.key));
+    this.discoveredIds.set([...discoveredIds].sort((left, right) => left.localeCompare(right)));
   }
 
   private resolveCriteria(): { patterns: string[]; pathPrefixes: string[]; idRegex: RegExp } {

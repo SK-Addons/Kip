@@ -6,8 +6,7 @@ import { Component, effect, signal, inject, input, untracked, computed } from '@
 import type { IDataHighlight, IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { WidgetMetadataDirective } from '../../core/directives/widget-metadata.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { getHighlights } from '../../core/utils/zones-highlight.utils';
@@ -54,8 +53,7 @@ export class WidgetSimpleLinearComponent {
 
   // Inject directives/services
   protected readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
-  private readonly metadata = inject(WidgetMetadataDirective, { optional: true }); // Only used when ignoreZones=false
+  private readonly streams = inject(WidgetDataDirective);
   private readonly unitsService = inject(UnitsService);
 
   /** Clamped value; undefined until the first datapoint arrives, null when the path has no value. */
@@ -91,8 +89,8 @@ export class WidgetSimpleLinearComponent {
     const theme = this.theme();
     const gaugePath = this.gaugePathConfig();
     if (!theme) return [];
-    if (cfg.ignoreZones || !this.metadata) return [];
-    const zones = this.metadata.zones();
+    if (cfg.ignoreZones) return [];
+    const zones = this.streams.metaOf('gaugePath')()?.zones;
     if (!zones?.length) return [];
     return getHighlights(zones, theme, gaugePath?.convertUnitTo ?? '', this.unitsService, this.min(), this.max());
   });
@@ -121,14 +119,6 @@ export class WidgetSimpleLinearComponent {
           this.currentState.set(pkt.state);
         }
       }));
-    });
-
-    // Zones metadata observation (only when needed)
-    effect(() => {
-      const cfg = this.cfg();
-      const metadata = this.metadata;
-      if (cfg.ignoreZones || !metadata) return;
-      untracked(() => metadata.observe('gaugePath'));
     });
   }
 }

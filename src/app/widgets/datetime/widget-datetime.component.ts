@@ -2,7 +2,7 @@ import { Component, effect, inject, signal, input, computed, untracked } from '@
 import { formatDate } from '@angular/common';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { balancedLines, FIT_FONT_WEIGHT } from '../../core/utils/widget-text.util';
@@ -20,7 +20,7 @@ export class WidgetDatetimeComponent {
   public theme = input.required<ITheme>();
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
 
   // Static DEFAULT_CONFIG for Host2
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { WidgetHeelGaugeComponent } from './widget-heel-gauge.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 
 describe('WidgetHeelGaugeComponent', () => {
   let fixture: ComponentFixture<WidgetHeelGaugeComponent>;
@@ -32,7 +32,7 @@ describe('WidgetHeelGaugeComponent', () => {
           },
         },
         {
-          provide: WidgetStreamsDirective,
+          provide: WidgetDataDirective,
           useValue: {
             observe: (_key: string, cb: (pkt: { data: { value: unknown } }) => void) => {
               send = value => cb({ data: { value } });

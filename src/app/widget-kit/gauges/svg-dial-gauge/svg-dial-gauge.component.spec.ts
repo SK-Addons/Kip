@@ -129,4 +129,17 @@ describe('SvgDialGaugeComponent', () => {
     expect(Math.abs(x)).toBeLessThan(6);
     expect(y).toBeLessThan(-90);
   });
+
+  it('hides the bar and needle with no reading (null), and draws them again on the next value', () => {
+    setInputs({ value: 30, min: 0, max: 100, majorTicks: [0, 100], showNeedle: true });
+    expect(query('.bar')?.getAttribute('d')).not.toBe('');
+
+    setInputs({ value: null });
+    expect(query('.bar')?.getAttribute('d')).toBe('');
+    expect(query('.needle-shape')?.getAttribute('visibility')).toBe('hidden');
+
+    setInputs({ value: 60 });
+    expect(query('.bar')?.getAttribute('d')).not.toBe('');
+    expect(query('.needle-shape')?.hasAttribute('visibility')).toBe(false);
+  });
 });

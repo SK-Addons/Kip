@@ -12,6 +12,8 @@ import type { BmsBankConnectionMode } from '../../widgets/bms/widget.bms.types';
 import type { ElectricalGroupConfig, ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
 import { TitleCasePipe } from '@angular/common';
 
+import { normalizeMemberIds, normalizeTrackedDevices } from '../../core/utils/tracked-devices.util';
+
 @Component({
   selector: 'bms-bank-setup',
   templateUrl: './bms-bank-setup.component.html',
@@ -37,7 +39,7 @@ export class BmsBankSetupComponent implements OnInit, OnDestroy {
   protected groupsFormArray!: UntypedFormArray;
   protected trackedDevicesControl!: UntypedFormControl;
   protected readonly discoveredBatteryIds = signal<string[]>([]);
-  protected readonly discoveredTrackedDevices = computed(() => this.discoveredBatteryIds().map(id => ({ id, source: 'default', key: `${id}||default` })));
+  protected readonly discoveredTrackedDevices = computed<ElectricalTrackedDevice[]>(() => this.discoveredBatteryIds().map(id => ({ id })));
   protected readonly hasGroups = computed(() => this.groupsFormArray?.length > 0);
 
   private discoveryToken?: PathDiscoveryToken;
@@ -93,7 +95,7 @@ export class BmsBankSetupComponent implements OnInit, OnDestroy {
     const trackedControl = this.bmsFormGroup.get('trackedDevices');
     if (trackedControl instanceof UntypedFormControl) {
       this.trackedDevicesControl = trackedControl;
-      this.trackedDevicesControl.setValue(this.normalizeTrackedDeviceArray(this.trackedDevicesControl.value), { emitEvent: false });
+      this.trackedDevicesControl.setValue(normalizeTrackedDevices(this.trackedDevicesControl.value), { emitEvent: false });
       return;
     }
 
@@ -106,35 +108,7 @@ export class BmsBankSetupComponent implements OnInit, OnDestroy {
     right: ElectricalTrackedDevice | null
   ): boolean {
     if (!left || !right) return left === right;
-    return left.key === right.key;
-  }
-
-  private normalizeTrackedDeviceArray(value: unknown): ElectricalTrackedDevice[] {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-
-    const devices = new Map<string, ElectricalTrackedDevice>();
-    value.forEach(item => {
-      if (!item || typeof item !== 'object') {
-        return;
-      }
-
-      const candidate = item as { id?: unknown; source?: unknown; key?: unknown };
-      const id = typeof candidate.id === 'string' ? candidate.id.trim() : '';
-      const source = typeof candidate.source === 'string' ? candidate.source.trim() : 'default';
-      if (!id || !source) {
-        return;
-      }
-
-      const key = typeof candidate.key === 'string' && candidate.key.trim().length > 0
-        ? candidate.key.trim()
-        : `${id}||${source}`;
-
-      devices.set(key, { id, source, key });
-    });
-
-    return [...devices.values()].sort((left, right) => left.key.localeCompare(right.key));
+    return left.id === right.id;
   }
 
   private ensureBanksArray(): void {
@@ -153,9 +127,7 @@ export class BmsBankSetupComponent implements OnInit, OnDestroy {
   }
 
   private createGroup(group: ElectricalGroupConfig): UntypedFormGroup {
-    const memberIds = Array.isArray(group.memberIds)
-      ? group.memberIds
-      : (Array.isArray(group.batteryIds) ? group.batteryIds : []);
+    const memberIds = normalizeMemberIds(Array.isArray(group.memberIds) ? group.memberIds : group.batteryIds);
 
     return new UntypedFormGroup({
       id: new UntypedFormControl(group.id, Validators.required),

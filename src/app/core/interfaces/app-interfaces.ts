@@ -70,12 +70,16 @@ export interface IPathUpdateEvent {
   defaultSource?: string; // default source
   /** When Signal K declared the path value stale (last delta wins); undefined while fresh. */
   staleSince?: string;
+  /** While stale: the last good value; undefined while fresh. */
+  lastValue?: unknown;
   sources: Record<string, { // per source data
       sourceTimestamp: string;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       sourceValue: any;
       /** When Signal K declared this source's value stale; undefined while fresh. */
       sourceStaleSince?: string;
+      /** While stale: this source's last good value; undefined while fresh. */
+      sourceLastValue?: unknown;
     }>;
   meta?: ISkMetadata;
 }

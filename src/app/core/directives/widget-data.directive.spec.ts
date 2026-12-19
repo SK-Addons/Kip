@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { DatasetStreamService, IDatasetServiceDatapoint } from '../services/dataset-stream.service';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject, Subject, Observable } from 'rxjs';
-import { WidgetStreamsDirective } from './widget-streams.directive';
+import { WidgetDataDirective } from './widget-data.directive';
 import { DataService, IPathUpdate } from '../services/data.service';
 import { SignalKDeltaService } from '../services/signalk-delta.service';
 import { UnitsService } from '../services/units.service';
@@ -85,19 +85,19 @@ function makeCfg(opts: {
     };
 }
 
-describe('WidgetStreamsDirective', () => {
-    let directive: WidgetStreamsDirective;
+describe('WidgetDataDirective', () => {
+    let directive: WidgetDataDirective;
     let dataSvc: FakeDataService;
 
     beforeEach(() => {
         TestBed.configureTestingModule({
             providers: [
-                WidgetStreamsDirective,
+                WidgetDataDirective,
                 { provide: DataService, useClass: FakeDataService },
                 { provide: UnitsService, useClass: FakeUnitsService }
             ]
         });
-        directive = TestBed.inject(WidgetStreamsDirective);
+        directive = TestBed.inject(WidgetDataDirective);
         dataSvc = TestBed.inject(DataService) as unknown as FakeDataService;
     });
 
@@ -108,7 +108,7 @@ describe('WidgetStreamsDirective', () => {
 
     it('subscribes and receives updates for a valid path', async () => {
         const cfg = makeCfg({ path: 'env.test', source: null, pathType: 'string', sampleTime: 50 });
-        directive.setStreamsConfig(cfg);
+        directive.setDataConfig(cfg);
 
         const received: unknown[] = [];
         directive.observe('p', update => {
@@ -126,7 +126,7 @@ describe('WidgetStreamsDirective', () => {
 
     it('resubscribes to DataService when source changes', async () => {
         const cfg1 = makeCfg({ path: 'env.switch', source: null, pathType: 'string', sampleTime: 50 });
-        directive.setStreamsConfig(cfg1);
+        directive.setDataConfig(cfg1);
 
         const hits: string[] = [];
         directive.observe('p', update => {
@@ -144,7 +144,7 @@ describe('WidgetStreamsDirective', () => {
         subjDefault.next({ data: { value: 'A1', timestamp: new Date() }, state: 'normal' } as IPathUpdate);
 
         const cfg2 = makeCfg({ path: 'env.switch', source: 'n2k', pathType: 'string', sampleTime: 50 });
-        directive.applyStreamsConfigDiff(cfg2);
+        directive.applyDataConfigDiff(cfg2);
 
         // Old source should no longer be listened to
         subjDefault.next({ data: { value: 'A2', timestamp: new Date() }, state: 'normal' } as IPathUpdate);
@@ -156,23 +156,23 @@ describe('WidgetStreamsDirective', () => {
 
     it('does not resubscribe within the default source cluster', () => {
         const cfg1 = makeCfg({ path: 'nav.x', source: undefined });
-        directive.setStreamsConfig(cfg1);
+        directive.setDataConfig(cfg1);
         directive.observe('p', () => { });
 
         const initialCalls = dataSvc.calls.length;
 
         const cfg2 = makeCfg({ path: 'nav.x', source: '' });
-        directive.applyStreamsConfigDiff(cfg2);
+        directive.applyDataConfigDiff(cfg2);
 
         const cfg3 = makeCfg({ path: 'nav.x', source: null });
-        directive.applyStreamsConfigDiff(cfg3);
+        directive.applyDataConfigDiff(cfg3);
 
         expect(dataSvc.calls.length).toBe(initialCalls);
     });
 
     it('replaces observer when observe() is called with a new callback', async () => {
         const cfg = makeCfg({ path: 'env.obs', source: null });
-        directive.setStreamsConfig(cfg);
+        directive.setDataConfig(cfg);
 
         const hitsA: string[] = [];
         const hitsB: string[] = [];
@@ -198,7 +198,7 @@ describe('WidgetStreamsDirective', () => {
 
     it('cleans up subscription when path becomes empty and reports no data once', () => {
         const cfg1 = makeCfg({ path: 'env.clean', source: null });
-        directive.setStreamsConfig(cfg1);
+        directive.setDataConfig(cfg1);
 
         const received: unknown[] = [];
         directive.observe('p', u => received.push(u?.data?.value));
@@ -208,7 +208,7 @@ describe('WidgetStreamsDirective', () => {
         expect(received).toEqual(['C1']);
 
         const cfg2 = makeCfg({ path: '' as string, source: null });
-        directive.applyStreamsConfigDiff(cfg2);
+        directive.applyDataConfigDiff(cfg2);
 
         // The cleared path sends one null so the widget stops showing 'C1'; later values don't arrive.
         subj.next({ data: { value: 'C2', timestamp: new Date() }, state: 'normal' } as IPathUpdate);
@@ -217,7 +217,7 @@ describe('WidgetStreamsDirective', () => {
 
     it('does nothing when observing the same signature twice', async () => {
         const cfg = makeCfg({ path: 'env.same', source: null, pathType: 'string', sampleTime: 50 });
-        directive.setStreamsConfig(cfg);
+        directive.setDataConfig(cfg);
 
         const hits: string[] = [];
         const cb = (u: IPathUpdate) => {
@@ -244,7 +244,7 @@ describe('WidgetStreamsDirective', () => {
 
     it('does not subscribe when observing empty path twice', () => {
         const cfg = makeCfg({ path: '' as string, source: null });
-        directive.setStreamsConfig(cfg);
+        directive.setDataConfig(cfg);
 
         const cb = () => { };
         directive.observe('p', cb);
@@ -257,7 +257,7 @@ describe('WidgetStreamsDirective', () => {
     it('rewires pipeline on signature change (convertUnitTo) while reusing base stream', () => {
         // Initial config: number path, no conversion
         const cfg1 = makeCfg({ path: 'env.rewire', source: null, pathType: 'number', sampleTime: 50 });
-        directive.setStreamsConfig(cfg1);
+        directive.setDataConfig(cfg1);
 
         const hits: number[] = [];
         directive.observe('p', u => hits.push(u?.data?.value as number));
@@ -272,7 +272,7 @@ describe('WidgetStreamsDirective', () => {
 
         // Change only convertUnitTo (part of signature), keep base identity (path+source) the same
         const cfg2 = makeCfg({ path: 'env.rewire', source: null, pathType: 'number', convertUnitTo: 'x10', sampleTime: 50 });
-        directive.applyStreamsConfigDiff(cfg2);
+        directive.applyDataConfigDiff(cfg2);
 
         // DataService should NOT have been called again (base reused)
         expect(dataSvc.calls.length).toBe(1);
@@ -285,7 +285,7 @@ describe('WidgetStreamsDirective', () => {
     it('suppresses leading bootstrap null values when configured', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.bootstrap', source: null, pathType: 'number', sampleTime: 50, suppressBootstrapNull: true });
-        directive.setStreamsConfig(cfg);
+        directive.setDataConfig(cfg);
 
         const hits: (number | null)[] = [];
         directive.observe('p', u => hits.push((u?.data?.value as number | null) ?? null));
@@ -302,7 +302,7 @@ describe('WidgetStreamsDirective', () => {
     it('still emits later null values after the first non-null when suppressBootstrapNull is enabled', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.bootstrap-reset', source: null, pathType: 'number', sampleTime: 30, suppressBootstrapNull: true });
-        directive.setStreamsConfig(cfg);
+        directive.setDataConfig(cfg);
 
         const hits: (number | null)[] = [];
         directive.observe('p', u => hits.push((u?.data?.value as number | null) ?? null));
@@ -323,42 +323,42 @@ describe('WidgetStreamsDirective', () => {
     it('lets a stale null through suppressBootstrapNull, so a path stale at startup is reported', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.stale-boot', source: null, pathType: 'number', sampleTime: 50, suppressBootstrapNull: true });
-        directive.setStreamsConfig(cfg);
+        directive.setDataConfig(cfg);
 
         const hits: IPathUpdate[] = [];
         directive.observe('p', u => hits.push(u));
 
         const since = new Date('2026-03-28T10:01:15.000Z');
         dataSvc.subjects.get('env.stale-boot|default')!
-            .next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since }, meta: null });
+            .next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since, lastValue: null }, meta: null });
 
-        expect(hits.map(u => [u.data.value, u.staleness])).toEqual([[null, { stale: true, since }]]);
+        expect(hits.map(u => [u.data.value, u.staleness])).toEqual([[null, { stale: true, since, lastValue: null }]]);
     });
 
-    it('keeps staleness through unit conversion', async () => {
+    it('keeps staleness through unit conversion, converting the last good value too', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.stale-units', source: null, pathType: 'number', sampleTime: 50, convertUnitTo: 'x10' });
-        directive.setStreamsConfig(cfg);
+        directive.setDataConfig(cfg);
 
         const hits: IPathUpdate[] = [];
         directive.observe('p', u => hits.push(u));
 
         const since = new Date('2026-03-28T10:01:15.000Z');
         dataSvc.subjects.get('env.stale-units|default')!
-            .next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since }, meta: null });
+            .next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since, lastValue: 3 }, meta: null });
 
-        expect(hits[0].staleness).toEqual({ stale: true, since });
+        expect(hits[0].staleness).toEqual({ stale: true, since, lastValue: 30 });
     });
 
     it('treats suppressBootstrapNull as part of the path signature', () => {
         const cfg1 = makeCfg({ path: 'env.sig', source: null, pathType: 'number', sampleTime: 50, suppressBootstrapNull: false });
-        directive.setStreamsConfig(cfg1);
+        directive.setDataConfig(cfg1);
         directive.observe('p', () => { });
 
         expect(dataSvc.calls.length).toBe(1);
 
         const cfg2 = makeCfg({ path: 'env.sig', source: null, pathType: 'number', sampleTime: 50, suppressBootstrapNull: true });
-        directive.applyStreamsConfigDiff(cfg2);
+        directive.applyDataConfigDiff(cfg2);
 
         expect(dataSvc.calls.length).toBe(1);
     });
@@ -366,7 +366,7 @@ describe('WidgetStreamsDirective', () => {
     it('applies sampleTime: emits initial immediately and latest per interval', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.sample', source: null, pathType: 'string', sampleTime: 50 });
-        directive.setStreamsConfig(cfg);
+        directive.setDataConfig(cfg);
 
         const hits: string[] = [];
         directive.observe('p', u => hits.push(String(u?.data?.value)));
@@ -388,7 +388,7 @@ describe('WidgetStreamsDirective', () => {
     it('applies convertUnitTo to numeric values (initial + sampled)', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.units', source: null, pathType: 'number', sampleTime: 50, convertUnitTo: 'x10' });
-        directive.setStreamsConfig(cfg);
+        directive.setDataConfig(cfg);
 
         const hits: number[] = [];
         directive.observe('p', u => hits.push(u?.data?.value as number));
@@ -406,7 +406,7 @@ describe('WidgetStreamsDirective', () => {
     it('supports observer-level min/max compounding with sampling', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.stats', source: null, pathType: 'number', sampleTime: 40 });
-        directive.setStreamsConfig(cfg);
+        directive.setDataConfig(cfg);
 
         const stats = { min: Number.POSITIVE_INFINITY, max: Number.NEGATIVE_INFINITY, values: [] as number[] };
         directive.observe('p', u => {
@@ -449,7 +449,7 @@ describe('WidgetStreamsDirective', () => {
         vi.useFakeTimers();
         // Initial sampleTime: 100ms
         const cfg1 = makeCfg({ path: 'env.cadence', source: null, pathType: 'string', sampleTime: 100 });
-        directive.setStreamsConfig(cfg1);
+        directive.setDataConfig(cfg1);
 
         const hits: string[] = [];
         directive.observe('p', u => hits.push(String(u?.data?.value)));
@@ -473,7 +473,7 @@ describe('WidgetStreamsDirective', () => {
 
         // Change only sampleTime to 30ms; base identity (path+source) unchanged
         const cfg2 = makeCfg({ path: 'env.cadence', source: null, pathType: 'string', sampleTime: 30 });
-        directive.applyStreamsConfigDiff(cfg2);
+        directive.applyDataConfigDiff(cfg2);
 
         // DataService should NOT have been called again (no new base subscription)
         expect(dataSvc.calls.length).toBe(1);
@@ -494,30 +494,54 @@ describe('WidgetStreamsDirective', () => {
         await vi.advanceTimersByTimeAsync(35);
         expect(hits).toEqual(['A', 'C', 'D', 'E', 'F']);
     });
+
+    it('gives a path key\'s metadata as a signal, asked for before or after it arrives', () => {
+        directive.setDataConfig(makeCfg({ path: 'env.meta' }));
+        const early = directive.metaOf('p');
+        expect(early()).toBeNull();
+        directive.observe('p', () => undefined);
+
+        const zones = { zones: [{ lower: 0, upper: 10, state: 'alarm' }] } as unknown as IPathUpdate['meta'];
+        dataSvc.subjects.get('env.meta|default')!.next({ data: { value: 'A', timestamp: new Date() }, state: 'normal', meta: zones } as IPathUpdate);
+
+        expect(early()).toBe(zones);
+        expect(directive.metaOf('p')()).toBe(zones);
+    });
+
+    it('clears a path key\'s metadata once the path is removed', () => {
+        directive.setDataConfig(makeCfg({ path: 'env.meta2' }));
+        const meta = directive.metaOf('p');
+        directive.observe('p', () => undefined);
+        dataSvc.subjects.get('env.meta2|default')!.next({ data: { value: 'A', timestamp: new Date() }, state: 'normal', meta: { units: 'm' } } as IPathUpdate);
+        expect(meta()).toEqual({ units: 'm' });
+
+        directive.applyDataConfigDiff(makeCfg({ path: '' as string }));
+        expect(meta()).toBeNull();
+    });
 });
 
-describe('WidgetStreamsDirective stale signal', () => {
-    let directive: WidgetStreamsDirective;
+describe('WidgetDataDirective stale signal', () => {
+    let directive: WidgetDataDirective;
     let dataSvc: FakeDataService;
     const dataStreamLost = fakeDataStreamLost;
 
     const staleUpdate = (): IPathUpdate =>
-        ({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since: new Date() }, meta: null });
+        ({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since: new Date(), lastValue: null }, meta: null });
     const freshUpdate = (value: number): IPathUpdate =>
-        ({ data: { value, timestamp: new Date() }, state: 'normal', staleness: { stale: false, since: null }, meta: null });
+        ({ data: { value, timestamp: new Date() }, state: 'normal', staleness: { stale: false, since: null, lastValue: null }, meta: null });
 
     beforeEach(() => {
         dataStreamLost.set({ lost: false, since: null });
         TestBed.configureTestingModule({
             providers: [
-                WidgetStreamsDirective,
+                WidgetDataDirective,
                 { provide: DataService, useClass: FakeDataService },
                 { provide: UnitsService, useClass: FakeUnitsService }
             ]
         });
-        directive = TestBed.inject(WidgetStreamsDirective);
+        directive = TestBed.inject(WidgetDataDirective);
         dataSvc = TestBed.inject(DataService) as unknown as FakeDataService;
-        directive.setStreamsConfig(makeCfg({ path: 'env.stale', pathType: 'number' }));
+        directive.setDataConfig(makeCfg({ path: 'env.stale', pathType: 'number' }));
         directive.observe('p', () => undefined);
     });
 
@@ -545,25 +569,25 @@ describe('WidgetStreamsDirective stale signal', () => {
     it('forgets a stale path once the widget no longer reads it', () => {
         dataSvc.subjects.get('env.stale|default')!.next(staleUpdate());
 
-        directive.applyStreamsConfigDiff(makeCfg({ path: 'env.other', pathType: 'number' }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'env.other', pathType: 'number' }));
 
         expect(directive.staleness().level).toBe('none');
     });
 });
 
-describe('WidgetStreamsDirective releasing DataService registrations', () => {
-    let directive: WidgetStreamsDirective;
+describe('WidgetDataDirective releasing DataService registrations', () => {
+    let directive: WidgetDataDirective;
     let dataSvc: FakeDataService;
 
     beforeEach(() => {
         TestBed.configureTestingModule({
             providers: [
-                WidgetStreamsDirective,
+                WidgetDataDirective,
                 { provide: DataService, useClass: FakeDataService },
                 { provide: UnitsService, useClass: FakeUnitsService }
             ]
         });
-        directive = TestBed.inject(WidgetStreamsDirective);
+        directive = TestBed.inject(WidgetDataDirective);
         dataSvc = TestBed.inject(DataService) as unknown as FakeDataService;
     });
 
@@ -577,7 +601,7 @@ describe('WidgetStreamsDirective releasing DataService registrations', () => {
             ...cfg.paths,
             p2: { ...(cfg.paths as Record<string, IWidgetPath>)['p1'], path: 'navigation.headingTrue', source: 'compass-1' }
         };
-        directive.setStreamsConfig(cfg);
+        directive.setDataConfig(cfg);
         directive.observe('p1', () => { });
         directive.observe('p2', () => { });
 
@@ -591,19 +615,19 @@ describe('WidgetStreamsDirective releasing DataService registrations', () => {
 
     it('releases the old path when a widget is reconfigured to point at a different path, and does not release the new one', () => {
         const cfgA = makeCfg({ path: 'navigation.speedOverGround', source: 'gps-1' });
-        directive.setStreamsConfig(cfgA);
+        directive.setDataConfig(cfgA);
         directive.observe('p', () => { });
         expect(dataSvc.unsubCalls).toEqual([]);
 
         const cfgB = makeCfg({ path: 'navigation.headingTrue', source: 'compass-1' });
-        directive.applyStreamsConfigDiff(cfgB);
+        directive.applyDataConfigDiff(cfgB);
 
         expect(dataSvc.unsubCalls).toEqual([{ path: 'navigation.speedOverGround', source: 'gps-1' }]);
     });
 
     it('does not release the registration when only the callback changes and the path stays the same', () => {
         const cfg = makeCfg({ path: 'navigation.speedOverGround', source: 'gps-1' });
-        directive.setStreamsConfig(cfg);
+        directive.setDataConfig(cfg);
         directive.observe('p', () => { });
         directive.observe('p', () => { }); // different callback, same path/source
 
@@ -611,18 +635,18 @@ describe('WidgetStreamsDirective releasing DataService registrations', () => {
         expect(dataSvc.unsubCalls).toEqual([]);
     });
 
-    it('releases a path removed from the widget config via applyStreamsConfigDiff', () => {
+    it('releases a path removed from the widget config via applyDataConfigDiff', () => {
         const cfgA = makeCfg({ key: 'p1', path: 'navigation.speedOverGround', source: 'gps-1' });
-        directive.setStreamsConfig(cfgA);
+        directive.setDataConfig(cfgA);
         directive.observe('p1', () => { });
 
-        directive.applyStreamsConfigDiff(makeCfg({ key: 'p2', path: 'navigation.headingTrue', source: 'compass-1' }));
+        directive.applyDataConfigDiff(makeCfg({ key: 'p2', path: 'navigation.headingTrue', source: 'compass-1' }));
 
         expect(dataSvc.unsubCalls).toEqual([{ path: 'navigation.speedOverGround', source: 'gps-1' }]);
     });
 });
 
-describe('WidgetStreamsDirective shared DataService registrations (real DataService, two widgets)', () => {
+describe('WidgetDataDirective shared DataService registrations (real DataService, two widgets)', () => {
     afterEach(() => {
         vi.useRealTimers();
     });
@@ -632,7 +656,7 @@ describe('WidgetStreamsDirective shared DataService registrations (real DataServ
         const dataPathUpdates$ = new Subject<IPathValueData>();
         TestBed.configureTestingModule({
             providers: [
-                WidgetStreamsDirective,
+                WidgetDataDirective,
                 DataService,
                 {
                     provide: SignalKDeltaService,
@@ -648,12 +672,12 @@ describe('WidgetStreamsDirective shared DataService registrations (real DataServ
         });
 
         // directiveA: the module's own singleton instance (a first widget).
-        const directiveA = TestBed.inject(WidgetStreamsDirective);
+        const directiveA = TestBed.inject(WidgetDataDirective);
         // directiveB: a genuinely independent second instance (a second widget), created
         // inside the same injection context so its inject(DataService) resolves to the
         // SAME real DataService instance as directiveA - exactly like two separate
         // widget-host2 instances on a dashboard both pointing at the same sensor path.
-        const directiveB = TestBed.runInInjectionContext(() => new WidgetStreamsDirective());
+        const directiveB = TestBed.runInInjectionContext(() => new WidgetDataDirective());
 
         // Widget configs store the fully-resolved path (as DataService itself keys on),
         // while the mock delta below uses the raw Signal K wire format (context + bare
@@ -670,11 +694,11 @@ describe('WidgetStreamsDirective shared DataService registrations (real DataServ
             timestamp: '2026-01-01T00:00:01.000Z', value: 5.1,
         });
 
-        directiveA.setStreamsConfig(cfg);
+        directiveA.setDataConfig(cfg);
         const hitsA: IPathUpdate[] = [];
         directiveA.observe('p', u => hitsA.push(u));
 
-        directiveB.setStreamsConfig(cfg);
+        directiveB.setDataConfig(cfg);
         const hitsB: IPathUpdate[] = [];
         directiveB.observe('p', u => hitsB.push(u));
 
@@ -696,8 +720,8 @@ describe('WidgetStreamsDirective shared DataService registrations (real DataServ
     });
 });
 
-describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
-    let directive: WidgetStreamsDirective;
+describe('WidgetDataDirective wildcard paths (real DataService)', () => {
+    let directive: WidgetDataDirective;
     let dataPathUpdates$: Subject<IPathValueData>;
     let metadataUpdates$: Subject<IMeta>;
     const reading = (path: string, value: unknown, extra: Partial<IPathValueData> = {}): IPathValueData =>
@@ -708,7 +732,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
         metadataUpdates$ = new Subject<IMeta>();
         TestBed.configureTestingModule({
             providers: [
-                WidgetStreamsDirective,
+                WidgetDataDirective,
                 DataService,
                 {
                     provide: SignalKDeltaService,
@@ -722,7 +746,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
                 { provide: UnitsService, useClass: FakeUnitsService }
             ]
         });
-        directive = TestBed.inject(WidgetStreamsDirective);
+        directive = TestBed.inject(WidgetDataDirective);
     });
 
     afterEach(() => vi.useRealTimers());
@@ -731,7 +755,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('navigation.speedOverGround', 5));
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', pathType: 'number', convertUnitTo: 'x10', sampleTime: 500 }));
+        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*', pathType: 'number', convertUnitTo: 'x10', sampleTime: 500 }));
 
         const hits: [string, unknown][] = [];
         directive.observe('p', (update, path) => hits.push([path, update.data.value]));
@@ -754,7 +778,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
 
     it('delivers the first update at once when no path was known, then samples', async () => {
         vi.useFakeTimers();
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
         const hits: unknown[] = [];
         directive.observe('p', update => hits.push(update.data.value));
         expect(hits).toEqual([]);
@@ -769,7 +793,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
     });
 
     it('tracks staleness per path found under the prefix, without waiting for the sample', () => {
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
         directive.observe('p', () => undefined);
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
@@ -784,7 +808,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
     it('delivers metadata changes as updates of the path', async () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
         const hits: [string, unknown, string | undefined][] = [];
         directive.observe('p', (update, path) => hits.push([path, update.data.value, update.meta?.displayName]));
 
@@ -797,7 +821,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
     it('swaps the callback of an unchanged wildcard without resubscribing, replaying each path\'s latest update', async () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
         const subscribeTree = vi.spyOn(TestBed.inject(DataService), 'subscribePathTreeWithMeta');
         const first: unknown[] = [];
         const second: unknown[] = [];
@@ -815,7 +839,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
     it('reports partial when some used paths are stale, all when every one is, with the last good reading', () => {
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
         directive.observe('p', () => undefined);
         expect(directive.staleness()).toEqual({ level: 'none', lastUpdate: null });
 
@@ -831,7 +855,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
     it('does not count a path the widget does not use', () => {
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
         // The widget shows the port engine only.
         directive.observe('p', (_update, path) => path.startsWith('self.propulsion.port.'));
 
@@ -845,7 +869,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
     it('decides again which paths count when the callback changes (a new device selection)', () => {
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', null, { staleSince: '2026-01-01T10:01:15.000Z', lastValue: 31 }));
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
         directive.observe('p', (_u, path) => path.startsWith('self.propulsion.port.'));
         expect(directive.staleness().level).toBe('none');
 
@@ -857,7 +881,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
     it('counts a new path only once the widget has said it uses it', async () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T10:01:15.000Z', lastValue: 30 }));
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
         directive.observe('p', (_u, path) => path.startsWith('self.propulsion.port.'));
         expect(directive.staleness().level).toBe('all');
 
@@ -871,7 +895,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
     it('gives a pending sample to the new callback when the callback is swapped', async () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
         const first: unknown[] = [];
         const second: unknown[] = [];
         directive.observe('p', update => first.push(update.data.value));
@@ -887,7 +911,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
     it('marks a path stale on arrival, before the sample delivers its value', async () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
         const values: unknown[] = [];
         directive.observe('p', update => values.push(update.data.value));
 
@@ -902,7 +926,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
     it('drops a pending sample when the directive is destroyed', async () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
         const values: unknown[] = [];
         directive.observe('p', update => values.push(update.data.value));
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 31)); // pending
@@ -916,13 +940,13 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
     it('stops the wildcard, its pending sample and its staleness when the path is removed', async () => {
         vi.useFakeTimers();
         const hits: string[] = [];
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
         directive.observe('p', (_update, path) => hits.push(path));
         dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T00:02:00.000Z', lastValue: 30 }));
         expect(directive.staleness().level).not.toBe('none');
 
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 28)); // pending in the sample
-        directive.applyStreamsConfigDiff(makeCfg({ path: '' }));
+        directive.applyDataConfigDiff(makeCfg({ path: '' }));
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 29));
         await vi.advanceTimersByTimeAsync(2000);
 
@@ -931,7 +955,7 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
     });
 });
 
-describe('WidgetStreamsDirective releases everything when a widget goes (real DataService)', () => {
+describe('WidgetDataDirective releases everything when a widget goes (real DataService)', () => {
     it('leaves no DataService registration, tree listener or timer after 100 widgets came and went', async () => {
         vi.useFakeTimers();
         const dataPathUpdates$ = new Subject<IPathValueData>();
@@ -959,9 +983,9 @@ describe('WidgetStreamsDirective releases everything when a widget goes (real Da
         const timersBefore = vi.getTimerCount(); // DataService's own statistics interval
 
         for (let i = 0; i < 100; i++) {
-            const injector = createEnvironmentInjector([WidgetStreamsDirective], parent);
-            const directive = injector.get(WidgetStreamsDirective);
-            directive.setStreamsConfig({
+            const injector = createEnvironmentInjector([WidgetDataDirective], parent);
+            const directive = injector.get(WidgetDataDirective);
+            directive.setDataConfig({
                 ...makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }),
                 paths: {
                     devices: { ...makeCfg({ path: 'self.propulsion.*' }).paths!['p' as never] as object, path: 'self.propulsion.*', pathID: 'devices', sampleTime: 500 } as never,
@@ -981,16 +1005,16 @@ describe('WidgetStreamsDirective releases everything when a widget goes (real Da
     });
 });
 
-describe('WidgetStreamsDirective observeDataset', () => {
-    const staleUpdate = (): IPathUpdate => ({ data: { value: null, timestamp: new Date('2026-01-01T10:00:00Z') }, state: 'normal', staleness: { stale: true, since: new Date() }, meta: null });
-    const freshUpdate = (): IPathUpdate => ({ data: { value: 4, timestamp: new Date() }, state: 'normal', staleness: { stale: false, since: null }, meta: null });
+describe('WidgetDataDirective observeDataset', () => {
+    const staleUpdate = (): IPathUpdate => ({ data: { value: null, timestamp: new Date('2026-01-01T10:00:00Z') }, state: 'normal', staleness: { stale: true, since: new Date(), lastValue: null }, meta: null });
+    const freshUpdate = (): IPathUpdate => ({ data: { value: 4, timestamp: new Date() }, state: 'normal', staleness: { stale: false, since: null, lastValue: null }, meta: null });
 
     it('delivers the dataset points and reports its source as stale, until the subscription stops', () => {
         const points$ = new Subject<IDatasetServiceDatapoint[] | IDatasetServiceDatapoint>();
         const source$ = new BehaviorSubject<IPathUpdate>(freshUpdate());
         TestBed.configureTestingModule({
             providers: [
-                WidgetStreamsDirective,
+                WidgetDataDirective,
                 { provide: DataService, useClass: FakeDataService },
                 { provide: UnitsService, useClass: FakeUnitsService },
                 { provide: DatasetStreamService, useValue: {
@@ -999,7 +1023,7 @@ describe('WidgetStreamsDirective observeDataset', () => {
                 } }
             ]
         });
-        const directive = TestBed.inject(WidgetStreamsDirective);
+        const directive = TestBed.inject(WidgetDataDirective);
         const received: unknown[] = [];
 
         expect(directive.observeDataset('unknown', () => undefined)).toBeNull();

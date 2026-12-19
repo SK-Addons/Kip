@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetBmsComponent } from './widget-bms.component';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
@@ -14,14 +14,14 @@ describe('WidgetBmsComponent', () => {
     let fixture: ComponentFixture<WidgetBmsComponent>;
     let component: WidgetBmsComponent;
     let liveSubject: Subject<IPathUpdateWithPath>;
-    let streams: FakeWidgetStreams;
+    let streams: FakeWidgetData;
 
     const runtimeOptions = {
         color: 'contrast',
         ignoreZones: false,
         bmsLayout: 'rows' as 'rows' | 'rings',
         bms: {
-            trackedDevices: [] as { id: string; source: string; key: string }[],
+            trackedDevices: [] as { id: string }[],
             banks: [] as unknown[],
             cardMode: {
                 displayMode: 'full' as 'full' | 'compact',
@@ -80,7 +80,7 @@ describe('WidgetBmsComponent', () => {
             imports: [WidgetBmsComponent],
             providers: [
                 // Resolved when the component is created, so each test's createWith() sets its paths first.
-                { provide: WidgetStreamsDirective, useFactory: () => streams },
+                { provide: WidgetDataDirective, useFactory: () => streams },
                 { provide: WidgetRuntimeDirective, useValue: runtimeMock },
                 { provide: UnitsService, useValue: unitsMock }
             ]
@@ -88,7 +88,7 @@ describe('WidgetBmsComponent', () => {
     });
 
     const createWith = (initial: IPathUpdateWithPath[]) => {
-        streams = new FakeWidgetStreams({ devices: { initial, live$: liveSubject.asObservable() } });
+        streams = new FakeWidgetData({ devices: { initial, live$: liveSubject.asObservable() } });
         fixture = TestBed.createComponent(WidgetBmsComponent);
         component = fixture.componentInstance;
         fixture.componentRef.setInput('id', 'w-bms-1');
@@ -181,8 +181,23 @@ describe('WidgetBmsComponent', () => {
         expect(items().map(i => [i.name, i.isBank])).toEqual([['House Bank', true], ['Battery bat2', false]]);
     });
 
+    it('shows no bank total while a member has no reading, and no power for a battery without current', () => {
+        runtimeOptions.bms.banks = [{ id: 'bank-1', name: 'House Bank', batteryIds: ['bat1', 'bat2'], connectionMode: 'parallel' }];
+        createWith([
+            makeUpdate('self.electrical.batteries.bat1.voltage', 13),
+            makeUpdate('self.electrical.batteries.bat1.current', 10),
+            makeUpdate('self.electrical.batteries.bat2.voltage', 13),
+            makeUpdate('self.electrical.batteries.bat2.current', 5)
+        ]);
+        const bank = () => items().find(i => i.isBank)!;
+        expect(bank()).toMatchObject({ ampsText: '+15.0', details: '195 W' });
+
+        liveSubject.next(makeUpdate('self.electrical.batteries.bat2.current', null));
+        expect(bank()).toMatchObject({ ampsText: '', details: '' });
+    });
+
     it('reports a path used for a selected or banked battery, unused for another battery or an unread key', () => {
-        runtimeOptions.bms.trackedDevices = [{ id: 'bat2', source: 'default', key: 'bat2||default' }];
+        runtimeOptions.bms.trackedDevices = [{ id: 'bat2' }];
         runtimeOptions.bms.banks = [{ id: 'bank-1', name: 'House Bank', batteryIds: ['bat1'], connectionMode: 'parallel' }];
         createWith([
             makeUpdate('self.electrical.batteries.bat1.voltage', 12.4),

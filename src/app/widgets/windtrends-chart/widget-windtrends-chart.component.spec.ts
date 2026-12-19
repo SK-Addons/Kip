@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { DataService } from '../../core/services/data.service';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { WidgetWindTrendsChartComponent } from './widget-windtrends-chart.component';
@@ -35,7 +35,7 @@ describe('WidgetWindTrendsChartComponent', () => {
         { provide: DatasetStreamService, useValue: mockDatasetStream },
         { provide: WidgetDatasetOrchestratorService, useValue: mockDatasetLifecycle },
         { provide: UnitsService, useValue: mockUnitsService },
-        WidgetStreamsDirective,
+        WidgetDataDirective,
         { provide: DataService, useValue: {} },
       ]
     }).compileComponents();

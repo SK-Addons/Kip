@@ -71,8 +71,8 @@ export interface EngineReadingView {
   valueColor: string;
   /** Alerting state (zone or matching alarm), when any. */
   state?: TState;
-  /** Value in display units. */
-  value: number;
+  /** Value in display units; null when the path has no reading now. */
+  value: number | null;
   /** Dial scale: classic layout only, else null. */
   scale: EngineDialScale | null;
 }
@@ -94,7 +94,7 @@ export interface EngineView {
   name: string;
   rpmText: string;
   /** Revs in thousands, for the tachometer scale. */
-  rpmK: number;
+  rpmK: number | null;
   /** Tachometer scale in thousands of rpm: Signal K display range, else the widget setting. */
   rpmMaxK: number;
   rpmFraction: number;

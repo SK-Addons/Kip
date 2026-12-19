@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import type { IPathUpdate } from '../../core/services/data.service';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { NotificationsService, INotification } from '../../core/services/notifications.service';
 import { EngineLayout, IDataHighlight, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
@@ -87,7 +87,7 @@ export class WidgetEngineComponent {
   };
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
   private readonly notifications = inject(NotificationsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -286,11 +286,11 @@ export class WidgetEngineComponent {
     }
   }
 
-  /** The Coolant reading: `coolantTemperature` when published, else the engine `temperature`. */
-  private static coolant(e: EngineSnapshot): { key: string; value: number | null; state: TState | null } {
-    return e.coolantTemperature != null
+  /** The Coolant reading: `coolantTemperature` when published (even with no reading now), else the engine `temperature`. */
+  private static coolant(e: EngineSnapshot): { key: string; value: number | null | undefined; state: TState | null } {
+    return e.coolantTemperature !== undefined
       ? { key: 'coolantTemperature', value: e.coolantTemperature, state: e.coolantTemperatureState ?? null }
-      : { key: 'temperature', value: e.temperature ?? null, state: e.temperatureState ?? null };
+      : { key: 'temperature', value: e.temperature, state: e.temperatureState ?? null };
   }
 
   // ---- Display model ------------------------------------------------------------
@@ -309,8 +309,9 @@ export class WidgetEngineComponent {
     const alarmState = (kind: EngineIconKind): TState | null =>
       mostSevereState(alarms.filter(a => a.kind === kind).map(a => a.state));
 
+    // A reading never published is left out; one published with no reading now (null) shows "--".
     const reading = (kind: EngineReadingKind, key: string, raw: number | null | undefined, zoneState: TState | null | undefined): void => {
-      if (raw == null) return;
+      if (raw === undefined) return;
       const { lamp, showsAlarms } = READING_LAMP[kind];
       const alarm = lamp && showsAlarms ? alarmState(lamp) : null;
       // An active alarm on the reading counts like its zone; the most severe one wins. Ignore zones
@@ -320,18 +321,18 @@ export class WidgetEngineComponent {
         if (lamp && alerting) hiddenStates[lamp] = mostSevereState([hiddenStates[lamp] ?? null, alerting]) ?? undefined;
         return;
       }
-      const fmt = this.format(kind, raw, e);
+      const fmt = this.format(kind, raw ?? 0, e);
       if (!fmt) return;
       const valueColor = resolveZoneAwareColor(alerting ?? (ignoreZones ? null : zoneState), widget.color, theme, false);
       const range = layout === 'classic' && fmt.range ? this.meta.scaleRange(enginePath(e.id, key), fmt.unitKey) ?? fmt.range : null;
       readings.push({
         kind,
         label: READING_LABELS[kind],
-        valueText: fmt.text,
+        valueText: raw == null ? '--' : fmt.text,
         unit: fmt.unit,
         valueColor,
         state: alerting ?? undefined,
-        value: fmt.value,
+        value: raw == null ? null : fmt.value,
         scale: range ? this.dialScale(e.id, key, fmt.unitKey, range, theme, ignoreZones, revision) : null
       });
       // The reading takes over its lamp only when it displays that lamp's alarm.
@@ -367,7 +368,7 @@ export class WidgetEngineComponent {
       // Names live in Signal K: the display name set on the engine's revs, then its label, then the id.
       name: this.meta.deviceName(rpmPath, e.label, /^\d+$/.test(e.id) ? `Engine ${e.id}` : e.id),
       rpmText: rpm == null ? '--' : formatNumber(Math.round(rpm), 0),
-      rpmK: rpm == null ? 0 : rpm / 1000,
+      rpmK: rpm == null ? null : rpm / 1000,
       rpmMaxK: rpmMax / 1000,
       rpmFraction: rpm == null ? 0 : clamp01(rpm / rpmMax),
       rpmColor,

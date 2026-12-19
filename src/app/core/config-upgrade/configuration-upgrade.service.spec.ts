@@ -179,6 +179,36 @@ describe('ConfigurationUpgradeService', () => {
             expect(service.error()).toBeNull();
         });
 
+        it('reduces a KIP 4.8 device selection to one id per device, in groups too', async () => {
+            const config = v12Config();
+            const charger = (widget: ReturnType<typeof v12Widget>) => {
+                widget.input.widgetProperties.config = {
+                    displayName: 'Chargers',
+                    charger: {
+                        trackedDevices: [
+                            { id: 'mppt1' },
+                            { id: 'mppt1' }
+                        ],
+                        groups: [{ id: 'g', name: 'All', memberIds: ['mppt1||Renogy Rover', 'mppt1||default'], connectionMode: 'parallel' }]
+                    }
+                } as never;
+                return widget;
+            };
+            const child = charger(v12Widget('child-1'));
+            config.dashboards[0].configuration = [charger(v12Widget('w-1')), { ...v12Widget('g-1', 'group-widget'), subGridOpts: { column: 4, children: [child] } }];
+            serverHas({ 11: { 'user/default': config } });
+
+            await service.runUpgrade(12);
+
+            const [w1, group] = mockStorage.setConfig.mock.calls[0][2].dashboards[0].configuration;
+            const expected = {
+                trackedDevices: [{ id: 'mppt1' }],
+                groups: [{ id: 'g', name: 'All', memberIds: ['mppt1'], connectionMode: 'parallel' }]
+            };
+            expect(w1.props.widgetProperties.config.charger).toEqual(expected);
+            expect(group.subGridOpts.children[0].props.widgetProperties.config.charger).toEqual(expected);
+        });
+
         it('takes a version 11 configuration to the current version', async () => {
             const config = v12Config();
             config.app.configVersion = 11;

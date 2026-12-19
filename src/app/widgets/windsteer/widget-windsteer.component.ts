@@ -3,7 +3,7 @@ import { Subscription, interval } from 'rxjs';
 import type { IPathArray, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { SvgWindsteerComponent } from './svg-windsteer/svg-windsteer.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { IPathUpdate } from '../../core/services/data.service';
 import { ITheme } from '../../core/services/app-service';
 import { UnitsService } from '../../core/services/units.service';
@@ -179,7 +179,7 @@ export class WidgetWindComponent implements OnDestroy {
   };
 
   public readonly runtime = inject(WidgetRuntimeDirective); // accessed in template
-  private readonly stream = inject(WidgetStreamsDirective);
+  private readonly stream = inject(WidgetDataDirective);
   private readonly unitsService = inject(UnitsService);
   protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetWindComponent.DEFAULT_CONFIG);
   protected readonly compassModeEnabledValue = computed(() => this.cfg().compassModeEnabled ?? false);
@@ -195,7 +195,7 @@ export class WidgetWindComponent implements OnDestroy {
   protected readonly driftEnabledValue = computed(() => this.cfg().driftEnable ?? false);
   protected readonly waypointEnabledValue = computed(() => this.cfg().waypointEnable ?? false);
 
-  // Removed local registeredPaths guard; rely on WidgetStreamsDirective diff + idempotent observe() with stable callbacks
+  // Removed local registeredPaths guard; rely on WidgetDataDirective diff + idempotent observe() with stable callbacks
 
   protected readonly hasHeading = signal(false);
   protected readonly hasCOG = signal(false);

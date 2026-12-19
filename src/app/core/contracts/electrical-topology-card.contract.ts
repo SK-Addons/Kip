@@ -7,8 +7,6 @@ export interface IElectricalCardModeConfig {
 
 export interface IElectricalTopologySnapshotCore {
   id: string;
-  source?: string | null;
-  deviceKey?: string;
   name?: string | null;
   location?: string | null;
   associatedBus?: string | null;

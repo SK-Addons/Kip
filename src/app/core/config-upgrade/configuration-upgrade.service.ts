@@ -7,6 +7,7 @@ import { v10IConfig, v10IThemeConfig } from './v10-config-interface';
 import { GridStackWidget } from 'gridstack';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { Dashboard } from '../services/dashboard.service';
+import { normalizeDeviceSelections } from '../utils/tracked-devices.util';
 
 /** Saved widget as written by KIP 4.x and older. */
 interface ILegacyGridWidget extends GridStackWidget {
@@ -283,6 +284,9 @@ export class ConfigurationUpgradeService {
       const { selector, input, ...converted } = widget as ILegacyGridWidget & NgGridStackWidget;
       if (selector !== undefined) converted.component ??= selector;
       if (input !== undefined) converted.props ??= input;
+      // KIP 4.8 saved a device selection per device and source, and charger and alternator groups by
+      // `<id>||<source>`: a device is now one id, read from the widget's one source.
+      normalizeDeviceSelections((converted.props as { widgetProperties?: { config?: unknown } } | undefined)?.widgetProperties?.config);
       const children = converted.subGridOpts?.children;
       if (Array.isArray(children)) {
         converted.subGridOpts = { ...converted.subGridOpts, children: this.convertWidgetsToV13(children) };

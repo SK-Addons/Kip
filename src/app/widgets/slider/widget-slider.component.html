@@ -1,5 +1,5 @@
 <widget-layout [titleText]="displayNameSafe()" [color]="colorRole()">
-  <div class="slider" data-no-swipe [style.--pos]="fraction() * 100 + '%'" [style.--ctrl-color]="colors().color"
+  <div class="slider" data-no-swipe [class.no-reading]="!hasReading()" [style.--pos]="fraction() * 100 + '%'" [style.--ctrl-color]="colors().color"
     [style.--chars]="knobChars()">
     <div
       #track
@@ -9,7 +9,7 @@
       [attr.aria-label]="displayNameSafe()"
       aria-valuemin="0"
       aria-valuemax="100"
-      [attr.aria-valuenow]="percent()"
+      [attr.aria-valuenow]="hasReading() ? percent() : null"
       [attr.aria-valuetext]="ariaValueText()"
       (pointerdown)="onPointerDown($event)"
       (pointermove)="onPointerMove($event)"

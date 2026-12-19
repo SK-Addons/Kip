@@ -7,8 +7,7 @@ import { TwoFingerTapDirective } from '../../../core/directives/two-finger-tap.d
 import { IWidget, IWidgetPath, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import type { NgCompInputs, NgGridStackWidget } from 'gridstack/dist/angular';
 import { BaseWidget } from 'gridstack/dist/angular';
-import { WidgetStreamsDirective } from '../../../core/directives/widget-streams.directive';
-import { WidgetMetadataDirective } from '../../../core/directives/widget-metadata.directive';
+import { WidgetDataDirective } from '../../../core/directives/widget-data.directive';
 import { WidgetRuntimeDirective } from '../../../core/directives/widget-runtime.directive';
 import { unitColorVar } from '../../../core/utils/themeColors.utils';
 import { DialogService } from '../../../core/services/dialog.service';
@@ -34,8 +33,7 @@ interface WidgetViewComponentBase { defaultConfig?: IWidgetSvcConfig }
   templateUrl: './widget-host2.component.html',
   styleUrl: './widget-host2.component.scss',
   hostDirectives: [
-    { directive: WidgetStreamsDirective },
-    { directive: WidgetMetadataDirective },
+    { directive: WidgetDataDirective },
     { directive: WidgetRuntimeDirective }
   ],
 })
@@ -49,9 +47,9 @@ interface WidgetViewComponentBase { defaultConfig?: IWidgetSvcConfig }
  * 1. Discovering the concrete widget view component from `WidgetService`.
  * 2. Obtaining default configuration (prefers static DEFAULT_CONFIG, else ephemeral instance).
  * 3. Initializing runtime directive with (default + saved passed by gridstack)
- *    config BEFORE child creation so streams/metadata directives can diff/attach immediately.
+ *    config BEFORE child creation so the data directive can diff/attach immediately.
  * 4. Creating the child component and supplying minimal structural inputs.
- * 5. Applying diff-based data & metadata configs (no wholesale resets) via directives.
+ * 5. Applying config changes as diffs (no wholesale resets) through the data directive.
  * 6. Persisting the merged runtime config during serialize for Gridstack state.
  */
 export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestroy {
@@ -63,8 +61,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private readonly dialog = inject(DialogService);
   protected readonly dashboard = inject(DashboardService);
   private readonly widgetEdit = inject(WidgetEditService);
-  private readonly streams = inject(WidgetStreamsDirective, { optional: true });
-  private readonly meta = inject(WidgetMetadataDirective, { optional: true });
+  private readonly streams = inject(WidgetDataDirective, { optional: true });
   private readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
   private readonly widgetService = inject(WidgetService);
   private readonly app = inject(AppService);
@@ -126,13 +123,12 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     // Resolve default configuration for this component type using helper
     const defaultCfg = this.getDefaultConfig();
 
-    // Initialize runtime with merged config prior to creating the visual component so streams/meta can bind early.
+    // Initialize runtime with merged config prior to creating the visual component so streams can bind early.
     this.runtime?.initialize?.(defaultCfg, this.widgetProperties().config);
     const merged = this.runtime?.options();
     if (merged) this.widgetProperties().config = merged;
     // Initial diff-based streams wiring (registrations occur when child calls observe)
-    this.streams?.applyStreamsConfigDiff?.(merged);
-    this.meta?.applyMetaConfigDiff?.(merged);
+    this.streams?.applyDataConfigDiff?.(merged);
 
     if (this.outlet && this.compType) {
       this.childRef = this.outlet.createComponent(this.compType, {
@@ -190,8 +186,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       this.widgetProperties().config = runtimeCfg;
     }
 
-    this.streams?.applyStreamsConfigDiff?.(runtimeCfg);
-    this.meta?.applyMetaConfigDiff?.(runtimeCfg);
+    this.streams?.applyDataConfigDiff?.(runtimeCfg);
   }
 
   /**
@@ -206,8 +201,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       this.runtime?.initialize?.(defaultCfg, cloneDeep(saved));
       const merged = this.runtime?.options();
       if (merged) this.widgetProperties().config = merged;
-      this.streams?.applyStreamsConfigDiff?.(merged);
-      this.meta?.applyMetaConfigDiff?.(merged);
+      this.streams?.applyDataConfigDiff?.(merged);
       // console.debug('[Host2] cancel revert applied', this.widgetProperties().uuid, { found: !!saved });
     } catch (error) {
       console.error('[Host2] failed to reinitialize saved config', {

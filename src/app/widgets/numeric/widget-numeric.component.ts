@@ -2,7 +2,7 @@ import { Component, OnDestroy, AfterViewInit, inject, signal, viewChild, effect,
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { MinichartComponent } from '../../widget-kit/charts/minichart/minichart.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { IPathUpdate } from '../../core/services/data.service';
 import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
 import { ITheme } from '../../core/services/app-service';
@@ -62,7 +62,7 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
     ignoreZones: false
   };
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly stream = inject(WidgetStreamsDirective);
+  private readonly stream = inject(WidgetDataDirective);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
   private readonly unitsService = inject(UnitsService);
   protected miniChart = viewChild(MinichartComponent);

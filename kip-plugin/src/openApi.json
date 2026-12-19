@@ -240,12 +240,13 @@
                       "type": "string"
                     },
                     "source": {
-                      "type": "string"
+                      "type": "string",
+                      "deprecated": true,
+                      "description": "Sent by KIP 4.8; ignored."
                     }
                   },
                   "required": [
-                    "id",
-                    "source"
+                    "id"
                   ]
                 },
                 "description": "Concrete series do not use tracked device template filters and should leave this null."
@@ -313,15 +314,16 @@
                       "type": "string"
                     },
                     "source": {
-                      "type": "string"
+                      "type": "string",
+                      "deprecated": true,
+                      "description": "Sent by KIP 4.8; ignored."
                     }
                   },
                   "required": [
-                    "id",
-                    "source"
+                    "id"
                   ]
                 },
-                "description": "Explicit tracked device id/source pairs to expand. When provided, template expansion skips self-tree discovery and emits one concrete series per pair and metric."
+                "description": "Explicit tracked device ids to expand. When provided, template expansion skips self-tree discovery and emits one concrete series per device and metric, from the series' source. A per-device source (sent by KIP 4.8) is accepted and ignored."
               }
             },
             "required": [

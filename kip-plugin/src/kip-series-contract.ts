@@ -3,9 +3,39 @@ export type THistoryMethod = 'min' | 'max' | 'avg' | 'sma' | 'ema';
 export type TElectricalFamilyKey = 'batteries' | 'solar' | 'chargers' | 'inverters' | 'alternators' | 'ac';
 export type TElectricalExpansionMode = 'bms-battery-tree' | 'solar-tree' | 'charger-tree' | 'inverter-tree' | 'alternator-tree' | 'ac-tree';
 
+/**
+ * A device selected in an electrical widget, by its id under the family root. Its data comes from
+ * the series' own source. KIP 4.8 also sent a per-device `source`: it is accepted and ignored.
+ */
 export interface IElectricalTrackedDeviceRef {
   id: string;
-  source: string;
+  /** @deprecated Sent by KIP 4.8; ignored. */
+  source?: string | null;
+}
+
+/**
+ * Tracked devices by id: one `{ id }` per device, sorted. A per-device `source` (KIP 4.8) is dropped.
+ *
+ * @param values The tracked devices as received.
+ * @returns The devices; empty when there is none.
+ *
+ * @example
+ * normalizeTrackedDeviceRefs([{ id: 'mppt1', source: 'a' }, { id: 'mppt1', source: 'b' }]) // [{ id: 'mppt1' }]
+ */
+export function normalizeTrackedDeviceRefs(values: readonly IElectricalTrackedDeviceRef[] | null | undefined): IElectricalTrackedDeviceRef[] {
+  if (!Array.isArray(values)) {
+    return [];
+  }
+
+  const ids = new Set<string>();
+  values.forEach(value => {
+    const id = value && typeof value === 'object' && typeof value.id === 'string' ? value.id.trim() : '';
+    if (id) {
+      ids.add(id);
+    }
+  });
+
+  return Array.from(ids).sort((left, right) => left.localeCompare(right)).map(id => ({ id }));
 }
 
 interface IKipSeriesDefinitionBase {

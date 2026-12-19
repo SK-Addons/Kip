@@ -56,7 +56,8 @@ export class SvgDialGaugeComponent implements OnDestroy {
   public readonly valueText = input<string>('--');
   /** Unit symbol shown after the value. */
   public readonly unit = input<string>('');
-  public readonly value = input<number>(0);
+  /** Value to draw; `null` (no reading) hides the bar and the needle. */
+  public readonly value = input<number | null>(0);
   public readonly min = input<number>(0);
   public readonly max = input<number>(100);
   /** Tick values from adjustLinearScaleAndMajorTicks: marks, half-length marks and printed numbers. */
@@ -99,7 +100,7 @@ export class SvgDialGaugeComponent implements OnDestroy {
   private readonly needleLine = viewChild<ElementRef<SVGLineElement>>('needleLine');
   private readonly needleShape = viewChild<ElementRef<SVGPolygonElement>>('needleShape');
 
-  /** Value currently drawn. */
+  /** Value currently drawn; null while nothing is (no reading yet, or none). */
   private shown: number | null = null;
 
   protected readonly isCapacity = computed(() => this.mode() === 'capacity');
@@ -168,8 +169,25 @@ export class SvgDialGaugeComponent implements OnDestroy {
       // Anything that changes the shapes: draw them again.
       this.min(); this.max(); this.mode(); this.barStart(); this.scaleStart();
       this.showBar(); this.showNeedle(); this.needleStyle();
-      untracked(() => tweenTo(this.svg().nativeElement, TWEEN, this.shown, target, duration, interpolateValue, v => this.render(v)));
+      untracked(() => {
+        if (target == null) return this.clear();
+        // Drawn again after no reading: show the needle (hidden by clear()) before it moves.
+        if (this.shown === null) {
+          this.needleLine()?.nativeElement.removeAttribute('visibility');
+          this.needleShape()?.nativeElement.removeAttribute('visibility');
+        }
+        tweenTo(this.svg().nativeElement, TWEEN, this.shown, target, duration, interpolateValue, v => this.render(v));
+      });
     });
+  }
+
+  /** No reading: no bar and no needle, and the next value is drawn at once rather than swept to. */
+  private clear(): void {
+    stopTween(this.svg().nativeElement, TWEEN);
+    this.shown = null;
+    this.barEl()?.nativeElement.setAttribute('d', '');
+    this.needleLine()?.nativeElement.setAttribute('visibility', 'hidden');
+    this.needleShape()?.nativeElement.setAttribute('visibility', 'hidden');
   }
 
   private render(v: number): void {

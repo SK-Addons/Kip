@@ -24,7 +24,7 @@ CI runs lint, app tests, schematic tests, plugin tests and the production build.
 - History series: `DashboardService` → `DashboardHistorySeriesSyncService` → `KipSeriesApiClientService` → plugin `/plugins/kip/series/reconcile`.
 - Datasets: `WidgetDatasetOrchestratorService` is the only write-owner (create/edit/remove). Cleanup is by owner widget UUID (`uuid` and `uuid-*`, group children included), never by selector or label.
 - History values → chart datapoints: only in `HistoryToChartMapperService` (`DatasetStreamService` delegates to it).
-- Widgets use the Host2 contract (`WidgetHost2Component`, `WidgetRuntimeDirective`, `WidgetStreamsDirective`). `WidgetHost2Component` and `GroupWidgetComponent` extend gridstack's `BaseWidget`; that is expected. Do not bring back the old KIP base-widget inheritance in widgets.
+- Widgets use the Host2 contract (`WidgetHost2Component`, `WidgetRuntimeDirective`, `WidgetDataDirective`). `WidgetHost2Component` and `GroupWidgetComponent` extend gridstack's `BaseWidget`; that is expected. Do not bring back the old KIP base-widget inheritance in widgets.
 - Plugin config goes through `PluginConfigClientService`. Do not add plugin install/uninstall behaviour unless asked.
 - Keep Signal K and plugin API contracts stable unless the change is deliberate and coordinated on both sides.
 

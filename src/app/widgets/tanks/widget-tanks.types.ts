@@ -23,8 +23,8 @@ export interface TankView {
   percentText: string;
   /** Accessible label: name and percentage. */
   ariaLabel: string;
-  /** 0-1 for the bar */
-  fraction: number;
+  /** 0-1 for the bar; null with no reading (empty bar, no percent sign) */
+  fraction: number | null;
   /** "124 / 690 L"; empty when neither volume nor capacity is known */
   volumeText: string;
   /** Bar colour: the tank type's palette colour, or the zone colour in a zone. */

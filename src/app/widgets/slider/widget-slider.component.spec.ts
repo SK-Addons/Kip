@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../core/services/app-service';
 import { IPathUpdate } from '../../core/services/data.service';
@@ -14,7 +14,7 @@ describe('WidgetSliderComponent', () => {
   let fixture: ComponentFixture<WidgetSliderComponent>;
   let track: HTMLElement;
   let answers: Subject<skRequest>;
-  let setFromServer: (value: number) => void;
+  let setFromServer: (value: number | null) => void;
   const putRequest = vi.fn<(path: string, value: unknown, uuid: string, errorLabel?: string) => string | null>();
 
   /** Values of the PUTs, in order. */
@@ -41,7 +41,7 @@ describe('WidgetSliderComponent', () => {
       providers: [
         { provide: WidgetRuntimeDirective, useValue: { options } },
         {
-          provide: WidgetStreamsDirective,
+          provide: WidgetDataDirective,
           useValue: {
             observe: (_path: string, next: (update: IPathUpdate) => void) => {
               setFromServer = value => next({ data: { value, timestamp: null }, state: 'normal' } as IPathUpdate);
@@ -171,5 +171,32 @@ describe('WidgetSliderComponent', () => {
     vi.advanceTimersByTime(250);
 
     expect(sent()).toEqual([0.23]);
+  });
+
+  it('rests at the start, shows "--" and looks disabled with no reading, and still sends a value', () => {
+    setFromServer(null);
+    fixture.detectChanges();
+    const slider = fixture.nativeElement.querySelector('.slider') as HTMLElement;
+    expect(slider.classList.contains('no-reading')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.knob-text')?.textContent?.trim()).toBe('--');
+    expect(track.hasAttribute('aria-valuenow')).toBe(false);
+    expect(track.getAttribute('aria-valuetext')).toBe('No reading');
+
+    press(60);
+    release();
+    expect(knob()).toBe(60);
+    expect(slider.classList.contains('no-reading')).toBe(false);
+    expect(sent()).toHaveLength(1);
+  });
+
+  it('goes back to "no reading" when the PUT is refused and the path has no reading', () => {
+    setFromServer(null);
+    press(60);
+    release();
+    answer(403);
+    fixture.detectChanges();
+    const slider = fixture.nativeElement.querySelector('.slider') as HTMLElement;
+    expect(slider.classList.contains('no-reading')).toBe(true);
+    expect(track.getAttribute('aria-valuetext')).toBe('No reading');
   });
 });

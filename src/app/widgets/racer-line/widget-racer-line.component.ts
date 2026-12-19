@@ -9,7 +9,7 @@ import {
   untracked
 } from '@angular/core';
 import {WidgetRuntimeDirective} from '../../core/directives/widget-runtime.directive';
-import {WidgetStreamsDirective} from '../../core/directives/widget-streams.directive';
+import {WidgetDataDirective} from '../../core/directives/widget-data.directive';
 import type {IWidgetPath, IWidgetSvcConfig} from '../../core/interfaces/widgets-interface';
 import {SignalkRequestsService} from '../../core/services/signalk-requests.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
@@ -36,7 +36,7 @@ export class WidgetRacerLineComponent {
   // Host2 directives/services
   protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly sound = inject(SoundService);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly signalk = inject(SignalkRequestsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly units = inject(UnitsService);
@@ -179,8 +179,8 @@ export class WidgetRacerLineComponent {
   protected readonly dtsUnit = computed(() => this.units.getSymbol(this.paths()['dtsPath']?.convertUnitTo || 'm'));
   /** Distance and unit width in em (digits measured as 8), for the fit-to-width size. */
   protected readonly readingEm = computed(() => readingWidthEm(this.dtsText(), 'bold') + unitWidthEm(this.dtsUnit()));
-  protected readonly ttlText = computed(() => formatClock(this.ttl() ?? 0));
-  protected readonly ttbText = computed(() => formatClock(this.ttb() ?? 0));
+  protected readonly ttlText = computed(() => formatClock(this.ttl()));
+  protected readonly ttbText = computed(() => formatClock(this.ttb()));
   /** Widest time line (caption at 0.6 em, a 0.4 em gap, the time; digits as 8) in em, for the fit-to-width size. */
   protected readonly timesEm = computed(() => 0.6 * textWidthEm('TTL') + 0.4 +
     Math.max(readingWidthEm(this.ttlText(), 'bold'), readingWidthEm(this.ttbText(), 'bold')));

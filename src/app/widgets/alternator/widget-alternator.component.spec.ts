@@ -4,8 +4,8 @@ import { Subject } from 'rxjs';
 import { WidgetAlternatorComponent } from './widget-alternator.component';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { UnitsService } from '../../core/services/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import type { ITheme } from '../../core/services/app-service';
@@ -39,7 +39,7 @@ describe('WidgetAlternatorComponent', () => {
   let fixture: ComponentFixture<WidgetAlternatorComponent>;
   let component: WidgetAlternatorComponent;
   let liveSubject: Subject<IPathUpdateWithPath>;
-  let streams: FakeWidgetStreams;
+  let streams: FakeWidgetData;
 
   const runtimeMock = { options: vi.fn() };
   const unitsMock = {
@@ -53,12 +53,12 @@ describe('WidgetAlternatorComponent', () => {
   ) => {
     liveSubject = new Subject<IPathUpdateWithPath>();
     runtimeMock.options.mockReturnValue(options);
-    streams = new FakeWidgetStreams({ devices: { initial: initialUpdates, live$: liveSubject.asObservable() } });
+    streams = new FakeWidgetData({ devices: { initial: initialUpdates, live$: liveSubject.asObservable() } });
 
     await TestBed.configureTestingModule({
       imports: [WidgetAlternatorComponent],
       providers: [
-        { provide: WidgetStreamsDirective, useValue: streams },
+        { provide: WidgetDataDirective, useValue: streams },
         { provide: WidgetRuntimeDirective, useValue: runtimeMock },
         { provide: UnitsService, useValue: unitsMock }
       ]
@@ -89,10 +89,10 @@ describe('WidgetAlternatorComponent', () => {
       makeUpdate('electrical.alternators.a1.voltage', 14.2)
     ]);
 
-    const visible = (component as unknown as { visibleAlternatorKeys: () => string[] }).visibleAlternatorKeys();
+    const visible = (component as unknown as { visibleAlternatorIds: () => string[] }).visibleAlternatorIds();
     expect(visible).toEqual([]);
 
-    const map = (component as unknown as { alternatorsByKey: () => Record<string, { voltage?: number | null }> }).alternatorsByKey();
+    const map = (component as unknown as { alternatorsById: () => Record<string, { voltage?: number | null }> }).alternatorsById();
     expect(map.a1).toBeUndefined();
   });
 
@@ -104,11 +104,11 @@ describe('WidgetAlternatorComponent', () => {
         makeUpdate('self.electrical.alternators.a1.voltage', 14.2),
         makeUpdate('self.electrical.alternators.a2.voltage', 14.1)
       ],
-      { alternator: { trackedDevices: [{ id: 'a1', source: 'default', key: 'a1||default' }] } }
+      { alternator: { trackedDevices: [{ id: 'a1' }] } }
     );
 
-    const visible = (component as unknown as { visibleAlternatorKeys: () => string[] }).visibleAlternatorKeys();
-    expect(visible).toEqual(['a1||default']);
+    const visible = (component as unknown as { visibleAlternatorIds: () => string[] }).visibleAlternatorIds();
+    expect(visible).toEqual(['a1']);
     expect(streams.used.get('self.electrical.alternators.a1.voltage')).toBe(true);
     expect(streams.used.get('self.electrical.alternators.a2.voltage')).toBe(false);
   });
@@ -129,7 +129,7 @@ describe('WidgetAlternatorComponent', () => {
         makeUpdate('self.electrical.alternators.a1.voltage', 14.2),
         makeUpdate('self.electrical.alternators.a2.voltage', 14.1)
       ],
-      { alternator: { trackedDevices: [{ id: 'a1', source: 'default', key: 'a1||default' }] } }
+      { alternator: { trackedDevices: [{ id: 'a1' }] } }
     );
 
     let visible = (component as unknown as { visibleAlternators: () => { id: string }[] }).visibleAlternators();
@@ -144,7 +144,7 @@ describe('WidgetAlternatorComponent', () => {
     expect(visible.map(v => v.id).sort()).toEqual(['a1', 'a2']);
   });
 
-  it('materializes separate cards for same id across different sources', async () => {
+  it('shows one card per alternator id, from a KIP 4.8 selection with one entry per source', async () => {
     await setup(
       [
         makeUpdate('self.electrical.alternators.a1.voltage', 14.2),
@@ -157,17 +157,11 @@ describe('WidgetAlternatorComponent', () => {
             { id: 'a1', source: 'sourceB', key: 'a1||sourceB' }
           ]
         }
-      }
+      } as never
     );
 
-    const visible = (component as unknown as { visibleAlternators: () => { id: string; source?: string | null; deviceKey?: string }[] }).visibleAlternators();
-    expect(visible).toHaveLength(2);
-    expect(visible.find(v => v.deviceKey === 'a1||sourceA')).toBeDefined();
-    expect(visible.find(v => v.deviceKey === 'a1||sourceB')).toBeDefined();
-
-    const models = (component as unknown as { displayModels: () => Record<string, { busText: string }> }).displayModels();
-    expect(models['a1||sourceA']?.busText).toBe('sourceA');
-    expect(models['a1||sourceB']?.busText).toBe('sourceB');
+    const visible = (component as unknown as { visibleAlternators: () => { id: string; voltage?: number | null }[] }).visibleAlternators();
+    expect(visible.map(v => [v.id, v.voltage])).toEqual([['a1', 14.2]]);
   });
 
   it('parses alternator voltage and current keys', async () => {
@@ -176,7 +170,7 @@ describe('WidgetAlternatorComponent', () => {
       makeUpdate('self.electrical.alternators.a1.current', 45)
     ]);
 
-    const map = (component as unknown as { alternatorsByKey: () => Record<string, { voltage?: number | null; current?: number | null }> }).alternatorsByKey();
+    const map = (component as unknown as { alternatorsById: () => Record<string, { voltage?: number | null; current?: number | null }> }).alternatorsById();
     expect(map.a1?.voltage).toBe(14.2);
     expect(map.a1?.current).toBe(45);
   });
@@ -187,7 +181,7 @@ describe('WidgetAlternatorComponent', () => {
     liveSubject.next(makeUpdate('self.electrical.alternators.a1.voltage', 14.2));
     liveSubject.next(makeUpdate('self.electrical.alternators.a1.current', 45));
 
-    const map = (component as unknown as { alternatorsByKey: () => Record<string, { power?: number | null }> }).alternatorsByKey();
+    const map = (component as unknown as { alternatorsById: () => Record<string, { power?: number | null }> }).alternatorsById();
     expect(map.a1?.power).toBeCloseTo(639);
   });
 
@@ -197,7 +191,7 @@ describe('WidgetAlternatorComponent', () => {
       makeUpdate('self.electrical.alternators.a1.fieldDrive', 63)
     ]);
 
-    const map = (component as unknown as { alternatorsByKey: () => Record<string, { revolutions?: number | null; fieldDrive?: number | null }> }).alternatorsByKey();
+    const map = (component as unknown as { alternatorsById: () => Record<string, { revolutions?: number | null; fieldDrive?: number | null }> }).alternatorsById();
     expect(map.a1?.revolutions).toBe(50);
     expect(map.a1?.fieldDrive).toBe(63);
   });
@@ -240,7 +234,7 @@ describe('WidgetAlternatorComponent', () => {
       ],
       {
         alternator: {
-          trackedDevices: [{ id: 'a1', source: 'default', key: 'a1||default' }],
+          trackedDevices: [{ id: 'a1' }],
           cardMode: {
             displayMode: 'compact',
             metrics: ['voltage', 'revolutions', 'fieldDrive']
@@ -250,7 +244,7 @@ describe('WidgetAlternatorComponent', () => {
     );
 
     const models = (component as unknown as { displayModels: () => Record<string, { metricsLineOne: string; metricsLineTwo: string }> }).displayModels();
-    const metricText = `${models['a1||default']?.metricsLineOne ?? ''} ${models['a1||default']?.metricsLineTwo ?? ''}`;
+    const metricText = `${models['a1']?.metricsLineOne ?? ''} ${models['a1']?.metricsLineTwo ?? ''}`;
     expect(metricText).toContain('V ');
     expect(metricText).toContain('RPM ');
     expect(metricText).toContain('FD ');
@@ -264,7 +258,7 @@ describe('WidgetAlternatorComponent', () => {
       ],
       {
         alternator: {
-          trackedDevices: [{ id: 'a1', source: 'default', key: 'a1||default' }],
+          trackedDevices: [{ id: 'a1' }],
           cardMode: {
             displayMode: 'compact',
             metrics: ['voltage', 'revolutions']
@@ -282,7 +276,7 @@ describe('WidgetAlternatorComponent', () => {
       makeUpdate('self.electrical.alternators.a1.customMetric', 12)
     ]);
 
-    const map = (component as unknown as { alternatorsByKey: () => Record<string, unknown> }).alternatorsByKey();
+    const map = (component as unknown as { alternatorsById: () => Record<string, unknown> }).alternatorsById();
     expect(map.a1).toBeUndefined();
     expect(streams.used.get('self.electrical.alternators.a1.customMetric')).toBe(false);
   });
@@ -292,7 +286,7 @@ describe('WidgetAlternatorComponent', () => {
       makeUpdate('self.electrical.chargers.c1.voltage', 14.2)
     ]);
 
-    const map = (component as unknown as { alternatorsByKey: () => Record<string, unknown> }).alternatorsByKey();
+    const map = (component as unknown as { alternatorsById: () => Record<string, unknown> }).alternatorsById();
     expect(map.c1).toBeUndefined();
   });
 });

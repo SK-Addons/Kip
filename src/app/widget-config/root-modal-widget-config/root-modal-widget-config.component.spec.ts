@@ -76,33 +76,23 @@ describe('ModalWidgetComponent', () => {
     expect(form.valid).toBe(true);
   });
 
-  it('normalizes tracked devices for charger, inverter, alternator, and ac on submit', () => {
+  it('saves each tracked device once by id, and group members by id, on submit', () => {
     component.formMaster = new UntypedFormGroup({
       charger: new UntypedFormGroup({
+        // As KIP 4.8 saved it: one entry per device and source.
         trackedDevices: new UntypedFormControl([
           { id: 'c1', source: 'venus.1', key: 'c1||venus.1' },
-          { id: 'c1', source: 'venus.1', key: 'c1||venus.1' }
+          { id: 'c1', source: 'n2k.42', key: 'c1||n2k.42' }
         ]),
+        groups: new UntypedFormControl([{ id: 'g', name: 'All', memberIds: ['c1||venus.1', 'c1||n2k.42'], connectionMode: 'parallel' }]),
         optionsById: new UntypedFormControl({})
       }),
       inverter: new UntypedFormGroup({
-        trackedDevices: new UntypedFormControl([
-          { id: 'i1', source: 'venus.1', key: 'i1||venus.1' },
-          { id: 'i1', source: 'n2k.42', key: 'i1||n2k.42' }
-        ]),
-        optionsById: new UntypedFormControl({})
-      }),
-      alternator: new UntypedFormGroup({
-        trackedDevices: new UntypedFormControl([
-          { id: 'a1', source: 'smartshunt.1' }
-        ]),
+        trackedDevices: new UntypedFormControl([{ id: 'i2' }, { id: 'i1' }, { id: 'i1' }]),
         optionsById: new UntypedFormControl({})
       }),
       ac: new UntypedFormGroup({
-        trackedDevices: new UntypedFormControl([
-          { id: 'grid', source: 'venus.1', key: 'grid||venus.1' },
-          { id: 'grid', source: 'venus.1', key: 'grid||venus.1' }
-        ]),
+        trackedDevices: new UntypedFormControl([]),
         optionsById: new UntypedFormControl({})
       })
     });
@@ -111,18 +101,9 @@ describe('ModalWidgetComponent', () => {
 
     expect(dialogRefSpy.close).toHaveBeenCalledTimes(1);
     const submitted = dialogRefSpy.close.mock.calls[0][0] as IWidgetSvcConfig;
-    expect(submitted.charger?.trackedDevices).toEqual([
-      { id: 'c1', source: 'venus.1', key: 'c1||venus.1' }
-    ]);
-    expect(submitted.inverter?.trackedDevices).toEqual([
-      { id: 'i1', source: 'n2k.42', key: 'i1||n2k.42' },
-      { id: 'i1', source: 'venus.1', key: 'i1||venus.1' }
-    ]);
-    expect(submitted.alternator?.trackedDevices).toEqual([
-      { id: 'a1', source: 'smartshunt.1', key: 'a1||smartshunt.1' }
-    ]);
-    expect(submitted.ac?.trackedDevices).toEqual([
-      { id: 'grid', source: 'venus.1', key: 'grid||venus.1' }
-    ]);
+    expect(submitted.charger?.trackedDevices).toEqual([{ id: 'c1' }]);
+    expect(submitted.charger?.groups?.[0].memberIds).toEqual(['c1']);
+    expect(submitted.inverter?.trackedDevices).toEqual([{ id: 'i1' }, { id: 'i2' }]);
+    expect(submitted.ac?.trackedDevices).toEqual([]);
   });
 });

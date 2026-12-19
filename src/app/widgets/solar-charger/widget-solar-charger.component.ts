@@ -9,13 +9,15 @@ import { mostSevereState } from '../../core/utils/zone-state.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import type { IPathUpdate } from '../../core/services/data.service';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { UnitsService } from '../../core/services/units.service';
 import type { ITheme } from '../../core/services/app-service';
 import { TState } from '../../core/interfaces/signalk-interfaces';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import type { ElectricalTrackedDevice, SolarChargerSnapshot, SolarOptionConfig, SolarWidgetConfig } from './widget.solar-charger.types';
+import type { SolarChargerSnapshot, SolarOptionConfig, SolarWidgetConfig } from './widget.solar-charger.types';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
+import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
+import { sameItems } from '../../widget-kit/devices/device-discovery';
 
 @Component({
   selector: 'widget-solar-charger',
@@ -61,7 +63,7 @@ export class WidgetSolarChargerComponent {
   };
 
   protected readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
 
   /** Widget title: the unit's name when there is one unit, else 'Solar Chargers'. */
@@ -77,28 +79,23 @@ export class WidgetSolarChargerComponent {
   protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
 
   protected readonly discoveredSolarIds = signal<string[]>([]);
-  protected readonly trackedDevices = signal<ElectricalTrackedDevice[]>([]);
+  /** Ids of the selected devices; empty shows every discovered one. */
+  protected readonly trackedIds = signal<string[]>([]);
   protected readonly optionsById = signal<Record<string, SolarOptionConfig>>({});
-  protected readonly chargersByKey = signal<Record<string, SolarChargerSnapshot>>({});
+  protected readonly chargersById = signal<Record<string, SolarChargerSnapshot>>({});
 
-  protected readonly visibleSolarKeys = computed(() => {
-    const tracked = this.trackedDevices();
-    if (tracked.length) return tracked.map(device => device.key);
-    const map = this.chargersByKey();
-    const ids = new Set(this.discoveredSolarIds());
-    return Object.keys(map)
-      .filter(key => {
-        const snapshot = map[key];
-        return !!snapshot && ids.has(snapshot.id);
-      })
-      .sort((left, right) => left.localeCompare(right));
+  /** The ids shown: the selected devices, else every discovered one. */
+  protected readonly visibleSolarIds = computed(() => {
+    const tracked = this.trackedIds();
+    if (tracked.length) return tracked;
+    const map = this.chargersById();
+    return this.discoveredSolarIds().filter(id => !!map[id]);
   });
 
   protected readonly visibleSolarUnits = computed<SolarChargerSnapshot[]>(() => {
-    const keys = this.visibleSolarKeys();
-    const map = this.chargersByKey();
-    return keys.map(key => map[key]).filter((item): item is SolarChargerSnapshot => !!item);
-  });
+    const map = this.chargersById();
+    return this.visibleSolarIds().map(id => map[id]).filter((item): item is SolarChargerSnapshot => !!item);
+  }, { equal: sameItems });
 
   protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'contrast');
   protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
@@ -107,7 +104,7 @@ export class WidgetSolarChargerComponent {
 
   protected readonly layout = computed(() => this.runtime.options()?.solarLayout === 'arc' ? 'arc' : 'flow');
 
-  /** Highest panel power seen today per unit key (resets at local midnight). */
+  /** Highest panel power seen today per unit id (resets at local midnight). */
   private readonly peaks = signal<Record<string, { day: string; watts: number }>>({});
 
   /** One unit: the widget title names it, so its row / card doesn't repeat the name. */
@@ -126,7 +123,6 @@ export class WidgetSolarChargerComponent {
     const day = new Date().toDateString();
     const join = (...parts: string[]) => parts.filter(Boolean).join(' · ');
     return this.visibleSolarUnits().map(s => {
-      const key = s.deviceKey ?? s.id;
       const mode = s.chargingMode ?? s.controllerMode ?? '';
       // State in the widget colour while charging (dim otherwise).
       const charging = chargeStageStep(mode) >= 0;
@@ -139,10 +135,10 @@ export class WidgetSolarChargerComponent {
       const yieldMax = Math.max(today ?? 0, yesterday ?? 0) || 1;
       // Arc scale: the array's rated power when set, else today's peak so far.
       const rated = options[s.id]?.arrayRatedPowerW ?? null;
-      const peak = peaks[key]?.day === day ? peaks[key].watts : 0;
+      const peak = peaks[s.id]?.day === day ? peaks[s.id].watts : 0;
       const scale = rated && rated > 0 ? rated : peak;
       return {
-        key,
+        key: s.id,
         name: this.resolveTitleText(s),
         stateText: chargeStageLabel(mode),
         stateColor: charging ? widgetColor : dim,
@@ -180,14 +176,13 @@ export class WidgetSolarChargerComponent {
         for (const s of units) {
           const watts = displayPower(s);
           if (watts == null) continue;
-          const key = s.deviceKey ?? s.id;
-          const prev = peaks[key];
+          const prev = peaks[s.id];
           if (prev && prev.day === day && watts <= prev.watts) continue;
           if (!copied) {
             peaks = { ...peaks };
             copied = true;
           }
-          peaks[key] = { day, watts };
+          peaks[s.id] = { day, watts };
         }
         if (copied) this.peaks.set(peaks);
       });
@@ -207,90 +202,19 @@ export class WidgetSolarChargerComponent {
 
   private applyConfig(cfg: IWidgetSvcConfig): void {
     const solarCfg = this.resolveSolarConfig(cfg);
-    this.trackedDevices.set(solarCfg.trackedDevices ?? []);
-    this.reprojectSnapshotsToDeviceKeys(solarCfg.trackedDevices ?? []);
+    this.trackedIds.set(trackedDeviceIds(solarCfg.trackedDevices));
     this.optionsById.set(solarCfg.optionsById ?? {});
   }
 
   private resolveSolarConfig(cfg: IWidgetSvcConfig): SolarWidgetConfig {
     const solar = cfg.solarCharger;
-    const trackedDevices = this.normalizeTrackedDevices(solar?.trackedDevices);
+    const trackedDevices = normalizeTrackedDevices(solar?.trackedDevices);
     const optionsById = this.normalizeOptionsById(solar?.optionsById);
 
     return {
       trackedDevices,
       optionsById
     };
-  }
-
-  private normalizeTrackedDevices(value: unknown): ElectricalTrackedDevice[] {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-
-    const devices = new Map<string, ElectricalTrackedDevice>();
-    value.forEach(item => {
-      if (typeof item === 'string') {
-        const id = item.trim();
-        if (!id) return;
-        const key = `${id}||default`;
-        devices.set(key, { id, source: 'default', key });
-        return;
-      }
-
-      if (!item || typeof item !== 'object') {
-        return;
-      }
-
-      const candidate = item as { id?: unknown; source?: unknown; key?: unknown };
-      const id = typeof candidate.id === 'string' ? candidate.id.trim() : '';
-      const source = typeof candidate.source === 'string' ? candidate.source.trim() : 'default';
-      if (!id || !source) {
-        return;
-      }
-
-      const key = typeof candidate.key === 'string' && candidate.key.trim().length > 0
-        ? candidate.key.trim()
-        : `${id}||${source}`;
-
-      devices.set(key, { id, source, key });
-    });
-
-    return [...devices.values()].sort((left, right) => left.key.localeCompare(right.key));
-  }
-
-  private reprojectSnapshotsToDeviceKeys(devices: ElectricalTrackedDevice[]): void {
-    if (!devices.length) return;
-
-    const idToKeys = new Map<string, string[]>();
-    devices.forEach(device => {
-      const existing = idToKeys.get(device.id) ?? [];
-      existing.push(device.key);
-      idToKeys.set(device.id, existing);
-    });
-
-    this.chargersByKey.update(current => {
-      let next = current;
-      let changed = false;
-
-      idToKeys.forEach((keys, id) => {
-        const sourceSnapshot = current[id];
-        if (!sourceSnapshot) return;
-
-        for (const deviceKey of keys) {
-          if (current[deviceKey]) continue;
-          const trackedDevice = devices.find(device => device.key === deviceKey);
-          if (!changed) { next = { ...current }; changed = true; }
-          next[deviceKey] = { ...sourceSnapshot, source: trackedDevice?.source ?? null, deviceKey };
-        }
-
-        if (changed && next[id]?.deviceKey === undefined) {
-          delete next[id];
-        }
-      });
-
-      return changed ? next : current;
-    });
   }
 
   private normalizeOptionsById(value: unknown): Record<string, SolarOptionConfig> {
@@ -351,52 +275,27 @@ export class WidgetSolarChargerComponent {
     const reading = WidgetSolarChargerComponent.READING_KEYS.has(key);
     if (!reading && !WidgetSolarChargerComponent.DESCRIPTIVE_KEYS.has(key)) return false;
 
-    this.chargersByKey.update(current => {
-      let nextState = current;
-      let hasChanges = false;
+    // One snapshot per device id: its data comes from the widget's one source.
+    this.chargersById.update(current => {
+      const next = { ...(current[id] ?? { id }) } as SolarChargerSnapshot;
+      const changed = this.applyChargerValue(next, key, value, state);
 
-      const tracked = this.trackedDevices();
-      const hasTracked = tracked.length > 0;
-      const targetKeys = hasTracked
-        ? tracked.filter(device => device.id === id).map(device => device.key)
-        : [id];
-
-      for (const targetKey of targetKeys) {
-        const trackedDevice = tracked.find(device => device.key === targetKey);
-        const existing = nextState[targetKey] ?? {
-          id,
-          source: trackedDevice?.source ?? null,
-          deviceKey: hasTracked ? targetKey : undefined
-        } as SolarChargerSnapshot;
-        const next = { ...existing } as SolarChargerSnapshot;
-        const changed = this.applyChargerValue(next, key, value, state);
-
-        let derivedChanged = false;
-        const batteryPower = this.resolvePowerValue(next.rawBatteryPower, next.voltage, next.current);
-        if (!Object.is(next.power, batteryPower)) {
-          next.power = batteryPower;
-          derivedChanged = true;
-        }
-
-        const panelPower = this.resolvePowerValue(next.rawPanelPower, next.panelVoltage, next.panelCurrent);
-        if (!Object.is(next.panelPower, panelPower)) {
-          next.panelPower = panelPower;
-          derivedChanged = true;
-        }
-
-        if (!changed && !derivedChanged) continue;
-
-        if (!hasChanges) {
-          nextState = { ...nextState };
-          hasChanges = true;
-        }
-
-        nextState[targetKey] = next;
+      let derivedChanged = false;
+      const batteryPower = this.resolvePowerValue(next.rawBatteryPower, next.voltage, next.current);
+      if (!Object.is(next.power, batteryPower)) {
+        next.power = batteryPower;
+        derivedChanged = true;
       }
 
-      return hasChanges ? nextState : current;
+      const panelPower = this.resolvePowerValue(next.rawPanelPower, next.panelVoltage, next.panelCurrent);
+      if (!Object.is(next.panelPower, panelPower)) {
+        next.panelPower = panelPower;
+        derivedChanged = true;
+      }
+
+      return changed || derivedChanged ? { ...current, [id]: next } : current;
     });
-    return reading && isDeviceShown(this.trackedDevices().map(device => device.id), id);
+    return reading && isDeviceShown(this.trackedIds(), id);
   }
 
   private parseSolarPath(path: string): { id: string; key: string } | null {

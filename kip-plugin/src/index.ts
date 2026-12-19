@@ -4,7 +4,7 @@ import * as openapi from './openApi.json';
 import { HistorySeriesService, IHistoryQueryParams, IHistoryValuesResponse, ISeriesDefinition, THistoryMethod, isKipConcreteSeriesDefinition, isKipElectricalTemplateSeriesDefinition, isKipSeriesEnabled, isKipTemplateSeriesDefinition } from './history-series.service';
 import { SqliteHistoryStorageService } from './sqlite-history-storage.service';
 import { HistoryApi, ValuesRequest, ValuesResponse, PathsRequest, PathsResponse, ContextsRequest, ContextsResponse } from '@signalk/server-api/history';
-import { IElectricalTrackedDeviceRef, TElectricalFamilyKey } from './kip-series-contract';
+import { IElectricalTrackedDeviceRef, normalizeTrackedDeviceRefs, TElectricalFamilyKey } from './kip-series-contract';
 import { AisStatusService } from './ais-status.service';
 
 type TSqliteModule = { DatabaseSync?: unknown; Database?: unknown } | null;
@@ -266,33 +266,6 @@ const start = (server: ServerAPI): Plugin => {
       .filter(id => id.length > 0);
   }
 
-  function normalizeTrackedDevices(series: ISeriesDefinition): IElectricalTrackedDeviceRef[] {
-    if (!Array.isArray(series.trackedDevices)) {
-      return [];
-    }
-
-    const trackedByKey = new Map<string, IElectricalTrackedDeviceRef>();
-    series.trackedDevices.forEach(item => {
-      if (!item || typeof item !== 'object') {
-        return;
-      }
-
-      const id = typeof item.id === 'string' ? item.id.trim() : '';
-      const normalizedSource = typeof item.source === 'string' ? item.source.trim() : '';
-      const source = normalizedSource.length > 0 ? normalizedSource : 'default';
-      if (!id) {
-        return;
-      }
-
-      trackedByKey.set(`${id}||${source}`, { id, source });
-    });
-
-    return Array.from(trackedByKey.values()).sort((left, right) => {
-      const idCompare = left.id.localeCompare(right.id);
-      return idCompare !== 0 ? idCompare : left.source.localeCompare(right.source);
-    });
-  }
-
   function resolveElectricalIdsFromSelfPath(rootPath: string): string[] {
     const node = server.getSelfPath(rootPath) as unknown;
 
@@ -371,7 +344,8 @@ const start = (server: ServerAPI): Plugin => {
       const seriesPrefix = ELECTRICAL_SERIES_PREFIX_BY_FAMILY[familyKey];
       const metricList = ELECTRICAL_METRICS_BY_FAMILY[familyKey];
       const selfRoot = `self.${ELECTRICAL_SELF_ROOT_BY_FAMILY[familyKey]}`;
-      const trackedDevices = normalizeTrackedDevices(series);
+      // By id only: a device's data comes from the series' source. A KIP 4.8 per-device source is ignored.
+      const trackedDevices = normalizeTrackedDeviceRefs(series.trackedDevices);
 
       let concreteDevices: IElectricalTrackedDeviceRef[] = trackedDevices;
       if (concreteDevices.length === 0) {
@@ -390,15 +364,12 @@ const start = (server: ServerAPI): Plugin => {
           return;
         }
 
-        const fallbackSource = series.source ?? 'default';
-        concreteDevices = filteredIds.map(deviceId => ({
-          id: deviceId,
-          source: fallbackSource
-        }));
+        concreteDevices = filteredIds.map(deviceId => ({ id: deviceId }));
       }
 
+      const source = series.source ?? 'default';
+      const sourceKey = slugify(source) || 'default';
       concreteDevices.forEach(device => {
-        const sourceKey = slugify(device.source || 'default') || 'default';
         metricList.forEach(metric => {
           const path = `${selfRoot}.${device.id}.${metric}`;
           const seriesId = `${series.ownerWidgetUuid}:${seriesPrefix}:${device.id}:${metric}:${sourceKey}`;
@@ -408,7 +379,7 @@ const start = (server: ServerAPI): Plugin => {
             seriesId,
             datasetUuid: `${series.ownerWidgetUuid}:${seriesPrefix}:${device.id}:${metric}:${sourceKey}`,
             path,
-            source: device.source,
+            source,
             retentionDurationMs: Number.isFinite(series.retentionDurationMs as number) ? series.retentionDurationMs : 24 * 60 * 60 * 1000,
             expansionMode: null,
             familyKey: null,
@@ -1512,7 +1483,7 @@ const start = (server: ServerAPI): Plugin => {
                 return [];
               }
 
-              if (normalizeTrackedDevices(series).length > 0) {
+              if (normalizeTrackedDeviceRefs(series.trackedDevices).length > 0) {
                 return [];
               }
 

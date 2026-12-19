@@ -1,5 +1,5 @@
 import { IDatasetServiceDatasetConfig } from '../../core/services/dataset-stream.service';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, input, untracked, computed, signal } from '@angular/core';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/services/dataset-stream.service';
@@ -46,7 +46,7 @@ export class WidgetDataChartComponent implements OnDestroy {
   private readonly runtime = inject(WidgetRuntimeDirective);
 
   private readonly dsService = inject(DatasetStreamService);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly ngZone = inject(NgZone);
   private readonly unitsService = inject(UnitsService);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
@@ -727,7 +727,7 @@ export class WidgetDataChartComponent implements OnDestroy {
     this.dsServiceSub?.unsubscribe();
     // A new stream (path, unit or decimals changed) starts without a reading until its first point.
     this.valueText.set('--');
-    // Through the streams directive: the dataset's staleness reaches the widget's stale indicator.
+    // Through the data directive: the dataset's staleness reaches the widget's stale indicator.
     this.dsServiceSub = this.streams.observeDataset(this.id(), dsPointOrBatch => {
       if (!this.chart) return;
       if (Array.isArray(dsPointOrBatch)) {

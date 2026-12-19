@@ -4,7 +4,7 @@ import { States } from '../../core/interfaces/signalk-interfaces';
 import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { ITheme } from '../../core/services/app-service';
 import { SvgCompassDialComponent } from '../../widget-kit/gauges/svg-compass-dial/svg-compass-dial.component';
 import { UnitsService } from '../../core/services/units.service';
@@ -30,7 +30,7 @@ export class WidgetGaugeNgCompassComponent {
 
   // Inject directives/services
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
 
   // Static DEFAULT_CONFIG for Host2

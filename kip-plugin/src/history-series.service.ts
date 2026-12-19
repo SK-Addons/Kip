@@ -1,5 +1,6 @@
 import {
   IElectricalTrackedDeviceRef,
+  normalizeTrackedDeviceRefs,
   IElectricalTemplateSeriesDefinition,
   isKipElectricalTemplateSeriesDefinition,
   isKipBmsTemplateSeriesDefinition,
@@ -466,17 +467,10 @@ export class HistorySeriesService {
   }
 
   private areTrackedDevicesEquivalent(left?: readonly IElectricalTrackedDeviceRef[] | null, right?: readonly IElectricalTrackedDeviceRef[] | null): boolean {
-    const normalizedLeft = this.normalizeComparableTrackedDevices(left) ?? [];
-    const normalizedRight = this.normalizeComparableTrackedDevices(right) ?? [];
-
-    if (normalizedLeft.length !== normalizedRight.length) {
-      return false;
-    }
-
-    return normalizedLeft.every((value, index) => {
-      const candidate = normalizedRight[index];
-      return value.id === candidate?.id && value.source === candidate?.source;
-    });
+    return this.areStringArraysEquivalent(
+      normalizeTrackedDeviceRefs(left).map(device => device.id),
+      normalizeTrackedDeviceRefs(right).map(device => device.id)
+    );
   }
 
   private areStringArraysEquivalent<T extends string>(left?: readonly T[] | null, right?: readonly T[] | null): boolean {
@@ -501,34 +495,8 @@ export class HistorySeriesService {
   }
 
   private normalizeComparableTrackedDevices(values?: readonly IElectricalTrackedDeviceRef[] | null): IElectricalTrackedDeviceRef[] | undefined {
-    if (!Array.isArray(values) || values.length === 0) {
-      return undefined;
-    }
-
-    const normalizedByKey = new Map<string, IElectricalTrackedDeviceRef>();
-    values.forEach(value => {
-      if (!value || typeof value !== 'object') {
-        return;
-      }
-
-      const id = typeof value.id === 'string' ? value.id.trim() : '';
-      const sourceText = typeof value.source === 'string' ? value.source.trim() : '';
-      const source = sourceText.length > 0 ? sourceText : 'default';
-      if (!id) {
-        return;
-      }
-
-      normalizedByKey.set(`${id}||${source}`, { id, source });
-    });
-
-    if (normalizedByKey.size === 0) {
-      return undefined;
-    }
-
-    return Array.from(normalizedByKey.values()).sort((left, right) => {
-      const idCompare = left.id.localeCompare(right.id);
-      return idCompare !== 0 ? idCompare : left.source.localeCompare(right.source);
-    });
+    const devices = normalizeTrackedDeviceRefs(values);
+    return devices.length > 0 ? devices : undefined;
   }
 
   private isChartWidget(ownerWidgetSelector: string | null, ownerWidgetUuid?: string): boolean {

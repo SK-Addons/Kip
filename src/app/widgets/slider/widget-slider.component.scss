@@ -69,6 +69,12 @@
   box-shadow: 0 0 0 calc(var(--knob) * 0.06) var(--kip-widget-card-background-color);
 }
 
+// No reading: greyed like a disabled slider (it still works).
+.no-reading .knob,
+.no-reading .track {
+  opacity: 0.38;
+}
+
 // The value, as large as fits inside the ring for its number of characters.
 .knob-text {
   font-size: min(calc(var(--knob) * 0.36), calc(var(--knob) * 1.25 / var(--chars)));

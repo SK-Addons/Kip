@@ -14,6 +14,7 @@ import {
   ElectricalFamilyKey,
   getElectricalWidgetFamilyDescriptor,
 } from '../contracts/electrical-widget-family.contract';
+import { deviceIdOf, normalizeTrackedDevices } from '../utils/tracked-devices.util';
 
 interface IBmsBankLike {
   memberIds?: unknown;
@@ -295,7 +296,7 @@ export class DashboardHistorySeriesSyncService {
     }
 
     const allowedIds = this.resolveElectricalAllowedIds(cfg, descriptor.familyKey);
-    const trackedDevices = this.resolveTrackedDevicePairs(cfg, descriptor.familyKey);
+    const trackedDevices = this.resolveTrackedDevices(cfg, descriptor.familyKey);
     const suffix = descriptor.familyKey;
     return {
       seriesId: `${widgetUuid}:${suffix}-template`,
@@ -323,7 +324,7 @@ export class DashboardHistorySeriesSyncService {
       return [];
     }
 
-    const tracked = this.resolveTrackedDevicePairs(cfg, familyKey);
+    const tracked = this.resolveTrackedDevices(cfg, familyKey);
 
     if (tracked.length === 0) {
       return [];
@@ -365,32 +366,9 @@ export class DashboardHistorySeriesSyncService {
     return null;
   }
 
-  private resolveTrackedDevicePairs(cfg: IWidgetSvcConfig | undefined, familyKey: ElectricalFamilyKey): IElectricalTrackedDeviceRef[] {
-    const familyCfg = this.resolveFamilyConfig(cfg, familyKey);
-    if (!familyCfg || !Array.isArray(familyCfg.trackedDevices)) {
-      return [];
-    }
-
-    const trackedByKey = new Map<string, IElectricalTrackedDeviceRef>();
-    familyCfg.trackedDevices.forEach(item => {
-      if (!item || typeof item !== 'object') {
-        return;
-      }
-
-      const candidate = item as { id?: unknown; source?: unknown };
-      const id = this.normalizeString(candidate.id);
-      if (!id) {
-        return;
-      }
-
-      const source = this.normalizeString(candidate.source) ?? 'default';
-      trackedByKey.set(`${id}||${source}`, { id, source });
-    });
-
-    return [...trackedByKey.values()].sort((left, right) => {
-      const idCompare = left.id.localeCompare(right.id);
-      return idCompare !== 0 ? idCompare : left.source.localeCompare(right.source);
-    });
+  /** Devices by id: their data comes from the widget's one source (the template's), never per device. */
+  private resolveTrackedDevices(cfg: IWidgetSvcConfig | undefined, familyKey: ElectricalFamilyKey): IElectricalTrackedDeviceRef[] {
+    return normalizeTrackedDevices(this.resolveFamilyConfig(cfg, familyKey)?.trackedDevices);
   }
 
   private collectStringIdsIntoSet(target: Set<string>, input: unknown, allowedIds?: ReadonlySet<string>): void {
@@ -399,32 +377,11 @@ export class DashboardHistorySeriesSyncService {
     }
 
     input.forEach(value => {
-      if (typeof value !== 'string') {
-        return;
-      }
-
-      const normalized = this.normalizeTrackedIdentifierToId(value);
-      if (normalized.length > 0) {
-        if (allowedIds && !allowedIds.has(normalized)) {
-          return;
-        }
-        target.add(normalized);
+      const id = deviceIdOf(value);
+      if (id && (!allowedIds || allowedIds.has(id))) {
+        target.add(id);
       }
     });
-  }
-
-  private normalizeTrackedIdentifierToId(value: string): string {
-    const normalized = value.trim();
-    if (normalized.length === 0) {
-      return '';
-    }
-
-    const separatorIndex = normalized.indexOf('||');
-    if (separatorIndex < 0) {
-      return normalized;
-    }
-
-    return normalized.slice(0, separatorIndex).trim();
   }
 
   private mapAutomaticHistorySeries(widgetUuid: string, widgetType: string, cfg: IWidgetSvcConfig | undefined): IKipConcreteSeriesDefinition[] {
@@ -532,12 +489,7 @@ export class DashboardHistorySeriesSyncService {
       familyKey: s.familyKey ?? null,
       allowedIds: Array.isArray(s.allowedIds) ? [...s.allowedIds].sort() : null,
       trackedDevices: Array.isArray(s.trackedDevices)
-        ? [...s.trackedDevices]
-          .map(device => ({ id: device.id, source: device.source }))
-          .sort((left, right) => {
-            const idCompare = left.id.localeCompare(right.id);
-            return idCompare !== 0 ? idCompare : left.source.localeCompare(right.source);
-          })
+        ? s.trackedDevices.map(device => device.id).sort()
         : null,
       context: s.context ?? null,
       source: s.source ?? null,

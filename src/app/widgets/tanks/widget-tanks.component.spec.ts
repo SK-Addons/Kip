@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetTanksComponent } from './widget-tanks.component';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
@@ -15,12 +15,12 @@ describe('WidgetTanksComponent', () => {
   let fixture: ComponentFixture<WidgetTanksComponent>;
   let component: WidgetTanksComponent;
   let live: Subject<IPathUpdateWithPath>;
-  let streams: FakeWidgetStreams;
+  let streams: FakeWidgetData;
 
   const options = {
     ignoreZones: false,
     tankLayout: 'columns' as string,
-    tank: { trackedDevices: [] as { id: string; source: string; key: string }[] }
+    tank: { trackedDevices: [] as { id: string }[] }
   };
   const meta: Record<string, unknown> = {};
   /** Signal K metadata arriving after the values: the path's update arrives again with it. */
@@ -59,11 +59,11 @@ describe('WidgetTanksComponent', () => {
 
   const create = async (initial: IPathUpdateWithPath[]) => {
     live = new Subject<IPathUpdateWithPath>();
-    streams = new FakeWidgetStreams({ devices: { initial, live$: live.asObservable() } }, path => meta[path] ?? null);
+    streams = new FakeWidgetData({ devices: { initial, live$: live.asObservable() } }, path => meta[path] ?? null);
     await TestBed.configureTestingModule({
       imports: [WidgetTanksComponent],
       providers: [
-        { provide: WidgetStreamsDirective, useValue: streams },
+        { provide: WidgetDataDirective, useValue: streams },
         { provide: WidgetRuntimeDirective, useValue: { options: () => options } },
         { provide: UnitsService, useValue: units },
       ]
@@ -130,13 +130,13 @@ describe('WidgetTanksComponent', () => {
   });
 
   it('shows only the tracked tanks', async () => {
-    options.tank.trackedDevices = [{ id: 'freshWater.0', source: 'default', key: 'freshWater.0||default' }];
+    options.tank.trackedDevices = [{ id: 'freshWater.0' }];
     await create(boat);
     expect(views().map(t => t.id)).toEqual(['freshWater.0']);
   });
 
   it('reports a path unused when its tank is outside the selection or its key is not read', async () => {
-    options.tank.trackedDevices = [{ id: 'freshWater.0', source: 'default', key: 'freshWater.0||default' }];
+    options.tank.trackedDevices = [{ id: 'freshWater.0' }];
     await create([...boat, update('self.tanks.freshWater.0.temperature', 290)]);
     expect(streams.used.get('self.tanks.freshWater.0.currentLevel')).toBe(true);
     expect(streams.used.get('self.tanks.fuel.0.currentLevel')).toBe(false);
@@ -161,6 +161,13 @@ describe('WidgetTanksComponent', () => {
     expect(fuel.percentText).toBe('25');
     expect(fuel.fraction).toBe(0.25);
     expect(fuel.volumeText).toBe(`${(100).toLocaleString()} / ${(400).toLocaleString()} L`);
+  });
+
+  it('shows "--" and an empty bar when a tank has no reading (null), with no volume from the capacity', async () => {
+    await create([update('self.tanks.fuel.0.currentLevel', null), update('self.tanks.fuel.0.capacity', 0.4)]);
+    const [fuel] = views();
+    expect([fuel.percentText, fuel.fraction, fuel.volumeText]).toEqual(['--', null, '']);
+    expect(fuel.ariaLabel).toBe(`${fuel.name} no reading`);
   });
 
   it('renames a tank when its Signal K display name arrives after the values', async () => {

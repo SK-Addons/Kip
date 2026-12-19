@@ -1,8 +1,8 @@
 /**
  * Responsibilities:
  *  - Reactive config via WidgetRuntimeDirective
- *  - Data subscription via WidgetStreamsDirective
- *  - Zones metadata via WidgetMetadataDirective (highlights + state colors)
+ *  - Data subscription via WidgetDataDirective
+ *  - Zones from the path's Signal K metadata (highlights + state colors)
  */
 import { Component, effect, input, inject, untracked, computed, signal } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig, IDataHighlight } from '../../core/interfaces/widgets-interface';
@@ -13,8 +13,7 @@ import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { WidgetMetadataDirective } from '../../core/directives/widget-metadata.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { ITheme } from '../../core/services/app-service';
 import { BarGaugeComponent } from '../../widget-kit/gauges/bar-gauge/bar-gauge.component';
@@ -34,8 +33,7 @@ export class WidgetGaugeNgLinearComponent {
 
   // Inject directives/services
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
-  private readonly metadata = inject(WidgetMetadataDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly unitsService = inject(UnitsService);
 
   // Static default config (legacy parity)
@@ -88,7 +86,7 @@ export class WidgetGaugeNgLinearComponent {
   /** Tick values; bar-gauge shows them only when ticks are enabled. */
   protected scale = computed<IScale>(() => adjustLinearScaleAndMajorTicks(this.lower(), this.upper()));
   protected highlights = computed<IDataHighlight[]>(() => {
-    const zones = this.metadata.zones();
+    const zones = this.streams.metaOf('gaugePath')()?.zones;
     const cfg = this.normalizedConfig();
     const theme = this.theme();
     const gaugePathCfg = this.gaugePathConfig();
@@ -135,13 +133,6 @@ export class WidgetGaugeNgLinearComponent {
           this.currentState.set(path.state);
         }
       }));
-    });
-
-    // Metadata observation
-    effect(() => {
-      const cfg = this.normalizedConfig();
-      if (cfg.ignoreZones) return;
-      untracked(() => this.metadata.observe('gaugePath'));
     });
   }
 }

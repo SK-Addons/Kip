@@ -78,6 +78,11 @@
   background: var(--kip-widget-card-background-color);
 }
 
+// No reading: off, and greyed like a disabled switch (it still works).
+.no-reading .switch {
+  opacity: 0.38;
+}
+
 .toggle-row:focus-visible {
   outline: 2px solid var(--mat-sys-primary);
   outline-offset: 2px;

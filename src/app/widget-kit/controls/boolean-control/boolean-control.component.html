@@ -22,9 +22,9 @@
   }
   @case ('3') {
     <div class="row light-row" [class.on]="isOn()" [style.--ctrl-color]="colors().color" role="status"
-      [attr.aria-label]="control().ctrlLabel + (isOn() ? ' on' : ' off')">
+      [attr.aria-label]="control().ctrlLabel + (hasReading() ? (isOn() ? ' on' : ' off') : ' no reading')">
       <span class="label">{{ control().ctrlLabel }}</span>
-      <span class="state">{{ isOn() ? 'On' : 'Off' }}</span>
+      <span class="state">{{ hasReading() ? (isOn() ? 'On' : 'Off') : '--' }}</span>
       <span class="led" aria-hidden="true"></span>
     </div>
   }
@@ -34,6 +34,7 @@
       role="switch"
       class="row toggle-row"
       [class.on]="isOn()"
+      [class.no-reading]="!hasReading()"
       [style.--ctrl-color]="colors().color"
       [attr.aria-checked]="isOn()"
       (pointerdown)="onTogglePointerDown($event)"

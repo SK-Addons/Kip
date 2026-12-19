@@ -1,5 +1,5 @@
 import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, input, untracked, signal, computed } from '@angular/core';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/services/dataset-stream.service';
 import { Subscription } from 'rxjs';
@@ -43,7 +43,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   };
   private readonly ngZone = inject(NgZone);
   private readonly _dataset = inject(DatasetStreamService);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
   private readonly unitsService = inject(UnitsService);
   readonly widgetDataChart = viewChild('widgetDataChart', { read: ElementRef });
@@ -624,7 +624,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
       return;
     }
 
-    // Through the streams directive: the datasets' staleness reaches the widget's stale indicator.
+    // Through the data directive: the datasets' staleness reaches the widget's stale indicator.
     this._dsDirectionSub = this.streams.observeDataset(`${this.id()}-twd`, points => this.onSeriesPoints(points, 0, 'deg', true));
     this._dsSpeedSub = this.streams.observeDataset(`${this.id()}-tws`, points => this.onSeriesPoints(points, 5, 'knots', false));
     if (!this._dsDirectionSub || !this._dsSpeedSub) {

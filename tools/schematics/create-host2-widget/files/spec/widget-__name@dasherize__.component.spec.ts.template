@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { <%= className %> } from './<%= selector %>.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 <% if (isNumber) { %>import { UnitsService } from '../../core/services/units.service';
 <% } %>import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { IPathUpdate } from '../../core/services/data.service';
@@ -45,7 +45,7 @@ describe('<%= className %>', () => {
         { provide: WidgetRuntimeDirective, useValue: { options } },<% if (isNumber) { %>
         { provide: UnitsService, useValue: { getSymbol: () => 'kn' } },<% } %>
         {
-          provide: WidgetStreamsDirective,
+          provide: WidgetDataDirective,
           useValue: {
             observe: (key: string, cb: (update: IPathUpdate) => void) => {
               observedKeys.push(key);

@@ -1,11 +1,11 @@
-import { computed, Directive, DestroyRef, inject, Injector, OnDestroy } from '@angular/core';
+import { computed, Directive, DestroyRef, inject, Injector, OnDestroy, Signal, signal, WritableSignal } from '@angular/core';
 import { DatasetStreamService, IDatasetServiceDatapoint } from '../services/dataset-stream.service';
 import { IWidgetStaleness, WidgetStalenessTracker } from '../utils/widget-staleness-tracker.util';
 import { isWildcardPath } from '../utils/wildcard-path.util';
 import { DataService, FRESH_STALENESS, IPathUpdate } from '../services/data.service';
 import { UnitsService } from '../services/units.service';
 import { IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
-import { States } from '../interfaces/signalk-interfaces';
+import { ISkMetadata, States } from '../interfaces/signalk-interfaces';
 import { Observable, Observer, filter, map, sampleTime, take, merge, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -34,11 +34,11 @@ const NOT_STALE: IWidgetStaleness = Object.freeze({ level: 'none', lastUpdate: n
 const PARTIALLY_STALE: IWidgetStaleness = Object.freeze({ level: 'partial', lastUpdate: null });
 
 @Directive({
-  selector: '[widget-streams]',
-  exportAs: 'widgetStreams'
+  selector: '[widget-data]',
+  exportAs: 'widgetData'
 })
 /**
- * Streams directive manages live data subscriptions for widget Signal K paths.
+ * Data directive manages live data subscriptions for widget Signal K paths.
  *
  * Architecture:
  * - Each widget instance gets its own directive instance (no cross-widget sharing)
@@ -50,7 +50,8 @@ const PARTIALLY_STALE: IWidgetStaleness = Object.freeze({ level: 'partial', last
  * - A path is exact (`self.navigation.speedOverGround`) or a wildcard (`self.propulsion.*`).
  *   A wildcard delivers every path found under the prefix, sampled per path by its `sampleTime`
  *   (no unit conversion: the paths differ)
- * - Each update carries the path's value, zone state, staleness and Signal K metadata
+ * - Each update carries the path's value, zone state, staleness and Signal K metadata;
+ *   `metaOf(pathKey)` gives an exact path's metadata as a signal (zones, possible values, supportsPut)
  * - Fast first emission (take(1)) merged with sampled stream for immediate render
  * - Automatic unit conversion for numeric paths via UnitsService
  * - Staleness: a `staleness` signal (none / partial / all) from the paths the widget uses
@@ -63,14 +64,16 @@ const PARTIALLY_STALE: IWidgetStaleness = Object.freeze({ level: 'partial', last
  * - Config changes automatically trigger diff-based subscription updates
  * - All subscriptions auto-cleanup on directive destroy
  */
-export class WidgetStreamsDirective implements OnDestroy {
+export class WidgetDataDirective implements OnDestroy {
   /** The widget's stream config; read when subscriptions are built, never observed. */
-  private streamsConfig: IWidgetSvcConfig | undefined;
+  private dataConfig: IWidgetSvcConfig | undefined;
   private readonly dataService = inject(DataService);
   private readonly unitsService = inject(UnitsService);
   private readonly destroyRef = inject(DestroyRef);
   /** Resolves the dataset service on first use: most widgets show no chart. */
   private readonly injector = inject(Injector);
+  /** Per exact path key, the latest Signal K metadata delivered. */
+  private readonly metaSignals = new Map<string, WritableSignal<Readonly<ISkMetadata> | null>>();
   /** The paths the widget uses and which are stale. */
   private readonly staleTracker = new WidgetStalenessTracker();
   /**
@@ -103,11 +106,37 @@ export class WidgetStreamsDirective implements OnDestroy {
   // regardless of how many times widgets pointed at it come and go.
   private baseIdentities = new Map<string, { path: string; source: string }>();
 
+  /**
+   * The Signal K metadata of an exact path key (zones, possible values, display scale…), as its
+   * updates deliver it: a signal for `computed()` and templates. `null` until the first update, or
+   * when the path has none. A wildcard key's metadata comes with each update (`update.meta`).
+   *
+   * @param pathKey Path key in the widget config (`config.paths[pathKey]`).
+   * @returns A read-only signal of the path's metadata.
+   *
+   * @example
+   * zones = computed(() => this.streams.metaOf('gaugePath')()?.zones ?? []);
+   */
+  public metaOf(pathKey: string): Signal<Readonly<ISkMetadata> | null> {
+    return this.metaSignal(pathKey).asReadonly();
+  }
+
+  /** A path key's metadata signal, made on first use. Setting the same object again notifies nobody. */
+  private metaSignal(pathKey: string): WritableSignal<Readonly<ISkMetadata> | null> {
+    let meta = this.metaSignals.get(pathKey);
+    if (!meta) {
+      meta = signal<Readonly<ISkMetadata> | null>(null);
+      this.metaSignals.set(pathKey, meta);
+    }
+    return meta;
+  }
+
   /** Release this path key's DataService base registration, if it currently holds one. */
   private releaseBase(pathName: string): void {
     // The path key no longer reads that data: drop its staleness and wildcard callback with it.
     this.staleTracker.forget(pathName);
     this.wildcardCallbacks.delete(pathName);
+    this.metaSignals.get(pathName)?.set(null);
     const identity = this.baseIdentities.get(pathName);
     if (identity) {
       this.dataService.unsubscribePath(identity.path, identity.source);
@@ -125,6 +154,7 @@ export class WidgetStreamsDirective implements OnDestroy {
   private buildObserver(pathKey: string, path: string, next: PathUpdateCallback): Observer<IPathUpdate> {
     return {
       next: v => {
+        this.metaSignal(pathKey).set(v?.meta ?? null);
         if (v?.staleness) this.staleTracker.arrive(pathKey, path, v);
         this.staleTracker.delivered(pathKey, path, next(v, path) !== false);
       },
@@ -245,7 +275,10 @@ export class WidgetStreamsDirective implements OnDestroy {
             get timestamp() { return x.data.timestamp; }
           },
           state: x.state,
-          staleness: x.staleness,
+          // A stale value's last good value is shown in the same unit as a fresh one.
+          staleness: typeof x.staleness?.lastValue === 'number'
+            ? { ...x.staleness, lastValue: toUnit(x.staleness.lastValue) }
+            : x.staleness,
           meta: x.meta
         } as IPathUpdate))
       );
@@ -326,26 +359,26 @@ export class WidgetStreamsDirective implements OnDestroy {
   }
 
   /**
-   * Programmatically set widget configuration for the streams directive.
+   * Programmatically set widget configuration for the data directive.
    *
    * This is a manual config injection mechanism primarily used when widgets are
    * embedded and require hardcoded or parent component configuration management.
    *
    * Behavior:
    * - Updates the internal config immediately
-   * - Does NOT trigger automatic subscription updates (unlike applyStreamsConfigDiff)
-   * - Widgets must call observe() after setStreamsConfig() to establish subscriptions
+   * - Does NOT trigger automatic subscription updates (unlike applyDataConfigDiff)
+   * - Widgets must call observe() after setDataConfig() to establish subscriptions
    * - Useful for runtime config injection without Host2 dependency
    *
    * Usage Patterns:
    * ```ts
    * // Embedded widget scenario
-   * const streams = inject(WidgetStreamsDirective);
-   * streams.setStreamsConfig(myWidgetConfig);
+   * const streams = inject(WidgetDataDirective);
+   * streams.setDataConfig(myWidgetConfig);
    * streams.observe('primaryPath', data => this.handleData(data));
    *
    * // Dynamic config updates
-   * streams.setStreamsConfig(newConfig);
+   * streams.setDataConfig(newConfig);
    * streams.observe('newPath', callback); // Creates subscription with new config
    * ```
    *
@@ -356,8 +389,8 @@ export class WidgetStreamsDirective implements OnDestroy {
    * @public For manual config injection in embedded/hardcoded contexts such the
    * Widget-autopilot widget in route mode.
    */
-  public setStreamsConfig(cfg: IWidgetSvcConfig | undefined) {
-    this.streamsConfig = cfg;
+  public setDataConfig(cfg: IWidgetSvcConfig | undefined) {
+    this.dataConfig = cfg;
   }
 
   /**
@@ -377,9 +410,9 @@ export class WidgetStreamsDirective implements OnDestroy {
    * @param cfg New widget config or undefined to clear all subscriptions
    * @internal Used by Host2 runtime - widgets should not call directly
    */
-  public applyStreamsConfigDiff(cfg: IWidgetSvcConfig | undefined): void {
-    const prevCfg = this.streamsConfig;
-    this.streamsConfig = cfg;
+  public applyDataConfigDiff(cfg: IWidgetSvcConfig | undefined): void {
+    const prevCfg = this.dataConfig;
+    this.dataConfig = cfg;
 
     // If no previous config just exit (widget view will call observe and build on demand)
     if (!prevCfg || !prevCfg.paths || !this.getPathKeys(prevCfg.paths).length) return;
@@ -536,7 +569,7 @@ export class WidgetStreamsDirective implements OnDestroy {
     this.registrations = this.registrations.filter(r => r.pathName !== pathName);
     this.registrations.push({ pathName, next });
 
-    const cfg = this.streamsConfig;
+    const cfg = this.dataConfig;
     const pathCfg = this.getPathConfig(cfg?.paths, pathName);
     if (!cfg || !pathCfg) {
       // Config missing - cleanup existing subscription but keep registration for later

@@ -12,6 +12,7 @@ import type { ElectricalGroupConfig, SolarOptionConfig } from '../../widgets/sol
 import type { BmsBankConnectionMode, ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
 import { TitleCasePipe } from '@angular/common';
 import { DataService } from '../../core/services/data.service';
+import { normalizeMemberIds, normalizeTrackedDevices } from '../../core/utils/tracked-devices.util';
 
 @Component({
   selector: 'solar-charger-setup',
@@ -43,7 +44,8 @@ export class SolarChargerSetupComponent implements OnInit, OnDestroy {
   protected groupsFormArray?: UntypedFormArray;
   protected optionsByIdGroup!: UntypedFormGroup;
   protected readonly discoveredSolarIds = signal<string[]>([]);
-  protected readonly discoveredTrackedDevices = signal<ElectricalTrackedDevice[]>([]);
+  /** Devices by id: a device's data comes from the widget's one source, so sources are not listed. */
+  protected readonly discoveredTrackedDevices = computed<ElectricalTrackedDevice[]>(() => this.discoveredSolarIds().map(id => ({ id })));
   protected readonly selectedTrackedDeviceIds = signal<string[]>([]);
   protected readonly hasGroups = computed(() => (this.groupsFormArray?.length ?? 0) > 0);
   protected readonly supportsGroups = computed(() => !!this.groupsFormArray);
@@ -87,14 +89,14 @@ export class SolarChargerSetupComponent implements OnInit, OnDestroy {
     right: ElectricalTrackedDevice | null
   ): boolean {
     if (!left || !right) return left === right;
-    return left.key === right.key;
+    return left.id === right.id;
   }
 
   private ensureTrackedControl(): void {
     const trackedControl = this.solarFormGroup.get('trackedDevices');
     if (trackedControl instanceof UntypedFormControl) {
       this.trackedDevicesControl = trackedControl;
-      this.trackedDevicesControl.setValue(this.normalizeTrackedDeviceArray(this.trackedDevicesControl.value), { emitEvent: false });
+      this.trackedDevicesControl.setValue(normalizeTrackedDevices(this.trackedDevicesControl.value), { emitEvent: false });
       this.syncSelectedTrackedDeviceIds(this.trackedDevicesControl.value);
       this.trackedDevicesControl.valueChanges
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -170,7 +172,7 @@ export class SolarChargerSetupComponent implements OnInit, OnDestroy {
     return new UntypedFormGroup({
       id: new UntypedFormControl(group.id, Validators.required),
       name: new UntypedFormControl(group.name, Validators.required),
-      memberIds: new UntypedFormControl(group.memberIds ?? []),
+      memberIds: new UntypedFormControl(normalizeMemberIds(group.memberIds)),
       connectionMode: new UntypedFormControl(group.connectionMode ?? 'parallel', Validators.required)
     });
   }
@@ -209,52 +211,15 @@ export class SolarChargerSetupComponent implements OnInit, OnDestroy {
       .filter((id): id is string => !!id);
 
     const sorted = [...new Set(ids)].sort();
-    const sourcesById = new Map<string, Set<string>>();
-    Array.from(paths).forEach(path => {
-      const id = this.extractSolarId(path);
-      if (!id) return;
-
-      const pathObject = this.data.getPathObject(path);
-      const sourceKeys = Object.keys(pathObject?.sources ?? {});
-      if (!sourcesById.has(id)) {
-        sourcesById.set(id, new Set<string>());
-      }
-
-      const discoveredSources = sourcesById.get(id);
-      if (!discoveredSources) {
-        return;
-      }
-
-      sourceKeys.forEach(source => {
-        const trimmedSource = source.trim();
-        if (!trimmedSource) return;
-        discoveredSources.add(trimmedSource);
-      });
-    });
-
-    const devices = new Map<string, ElectricalTrackedDevice>();
-    sorted.forEach(id => {
-      const sources = sourcesById.get(id);
-      const normalizedSources = sources && sources.size > 0
-        ? [...sources].sort((left, right) => left.localeCompare(right))
-        : ['default'];
-
-      normalizedSources.forEach(source => {
-        const key = `${id}||${source}`;
-        devices.set(key, { id, source, key });
-      });
-    });
-
     for (const id of sorted) {
       this.ensureSolarOption(id);
     }
     this.discoveredSolarIds.set(sorted);
-    this.discoveredTrackedDevices.set([...devices.values()].sort((left, right) => left.key.localeCompare(right.key)));
     this.syncOptionControlStates();
   }
 
   private syncSelectedTrackedDeviceIds(value: unknown): void {
-    const selectedIds = [...new Set(this.normalizeTrackedDeviceArray(value).map(device => device.id))].sort();
+    const selectedIds = normalizeTrackedDevices(value).map(device => device.id);
     selectedIds.forEach(id => this.ensureSolarOption(id));
     this.selectedTrackedDeviceIds.set(selectedIds);
     this.syncOptionControlStates();
@@ -291,41 +256,5 @@ export class SolarChargerSetupComponent implements OnInit, OnDestroy {
   private extractSolarId(path: string): string | null {
     const match = path.match(/^self\.electrical\.solar\.([^.]+)(?:\.|$)/);
     return match ? match[1] : null;
-  }
-
-  private normalizeTrackedDeviceArray(value: unknown): ElectricalTrackedDevice[] {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-
-    const devices = new Map<string, ElectricalTrackedDevice>();
-    value.forEach(item => {
-      if (typeof item === 'string') {
-        const id = item.trim();
-        if (!id) return;
-        const key = `${id}||default`;
-        devices.set(key, { id, source: 'default', key });
-        return;
-      }
-
-      if (!item || typeof item !== 'object') {
-        return;
-      }
-
-      const candidate = item as { id?: unknown; source?: unknown; key?: unknown };
-      const id = typeof candidate.id === 'string' ? candidate.id.trim() : '';
-      const source = typeof candidate.source === 'string' ? candidate.source.trim() : 'default';
-      if (!id || !source) {
-        return;
-      }
-
-      const key = typeof candidate.key === 'string' && candidate.key.trim().length > 0
-        ? candidate.key.trim()
-        : `${id}||${source}`;
-
-      devices.set(key, { id, source, key });
-    });
-
-    return [...devices.values()].sort((left, right) => left.key.localeCompare(right.key));
   }
 }

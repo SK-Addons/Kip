@@ -1,7 +1,7 @@
 import { Component, effect, inject, signal, input, untracked, computed } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { IPathUpdate } from '../../core/services/data.service';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
@@ -35,7 +35,7 @@ export class WidgetTextComponent {
     color: 'contrast'
   };
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly stream = inject(WidgetStreamsDirective);
+  private readonly stream = inject(WidgetDataDirective);
   private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetTextComponent.DEFAULT_CONFIG);
   private readonly stringPathConfig = computed<IWidgetPath | undefined>(() => {
     const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;

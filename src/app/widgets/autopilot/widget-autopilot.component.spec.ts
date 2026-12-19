@@ -4,7 +4,7 @@ import { EMPTY, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetAutopilotComponent } from './widget-autopilot.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
 import { UnitsService } from '../../core/services/units.service';
 import { DataService } from '../../core/services/data.service';
@@ -58,7 +58,7 @@ describe('WidgetAutopilotComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: WidgetRuntimeDirective, useValue: runtimeMock },
-        { provide: WidgetStreamsDirective, useValue: streamsMock },
+        { provide: WidgetDataDirective, useValue: streamsMock },
         { provide: SignalkRequestsService, useValue: requestsMock },
         { provide: HttpClient, useValue: httpMock },
         { provide: UnitsService, useValue: unitsMock },

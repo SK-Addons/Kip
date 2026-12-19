@@ -2,10 +2,10 @@ import { AfterViewInit, Component, ElementRef, OnDestroy, computed, effect, inje
 import { select, type Selection } from 'd3-selection';
 import type { IPathUpdate } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import type { ITheme } from '../../core/services/app-service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
-import type { ElectricalTrackedDevice, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { UnitsService } from '../../core/services/units.service';
 import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
@@ -21,6 +21,8 @@ import {
 import type { AlternatorDisplayModel, AlternatorSnapshot, AlternatorWidgetConfig, ElectricalCardModeConfig } from './widget-alternator.types';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
+import { sameItems } from '../../widget-kit/devices/device-discovery';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -80,7 +82,7 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   public renderMode = input<ElectricalCardDisplayMode | null>(null);
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
 
   private readonly svgRef = viewChild.required<ElementRef<SVGSVGElement>>('alternatorSvg');
@@ -91,42 +93,28 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   private pendingRenderSnapshot: AlternatorRenderSnapshot | null = null;
 
   protected readonly discoveredAlternatorIds = signal<string[]>([]);
-  protected readonly trackedDevices = signal<ElectricalTrackedDevice[]>([]);
-  /** Device keys per tracked id; rebuilt only when the selection changes, not on every update. */
-  private readonly idToDeviceKeys = computed(() => {
-    const map = new Map<string, string[]>();
-    this.trackedDevices().forEach(device => {
-      const existing = map.get(device.id) ?? [];
-      existing.push(device.key);
-      map.set(device.id, existing);
-    });
-    return map;
-  });
+  /** Ids of the selected devices; empty shows every discovered one. */
+  protected readonly trackedIds = signal<string[]>([]);
   protected readonly optionsById = signal<AlternatorWidgetConfig['optionsById']>({});
   protected readonly cardMode = signal<ElectricalCardModeConfig>({
     displayMode: 'full',
     metrics: ['voltage', 'current', 'power', 'revolutions']
   });
-  protected readonly alternatorsByKey = signal<Record<string, AlternatorSnapshot>>({});
+  /** One snapshot per device id: its data comes from the widget's one source. */
+  protected readonly alternatorsById = signal<Record<string, AlternatorSnapshot>>({});
 
-  protected readonly visibleAlternatorKeys = computed(() => {
-    const tracked = this.trackedDevices();
-    if (tracked.length) return tracked.map(device => device.key);
-    const map = this.alternatorsByKey();
-    const ids = new Set(this.discoveredAlternatorIds());
-    return Object.keys(map)
-      .filter(key => {
-        const snapshot = map[key];
-        return !!snapshot && ids.has(snapshot.id);
-      })
-      .sort((left, right) => left.localeCompare(right));
+  /** The ids shown: the selected devices, else every discovered one. */
+  protected readonly visibleAlternatorIds = computed(() => {
+    const tracked = this.trackedIds();
+    if (tracked.length) return tracked;
+    const map = this.alternatorsById();
+    return this.discoveredAlternatorIds().filter(id => !!map[id]);
   });
 
   protected readonly visibleAlternators = computed<AlternatorSnapshot[]>(() => {
-    const keys = this.visibleAlternatorKeys();
-    const map = this.alternatorsByKey();
-    return keys.map(key => map[key]).filter((item): item is AlternatorSnapshot => !!item);
-  });
+    const map = this.alternatorsById();
+    return this.visibleAlternatorIds().map(id => map[id]).filter((item): item is AlternatorSnapshot => !!item);
+  }, { equal: sameItems });
 
   protected readonly hasAlternators = computed(() => this.visibleAlternators().length > 0);
   protected readonly activeDisplayMode = computed<ElectricalCardDisplayMode>(() => this.renderMode() ?? this.cardMode().displayMode ?? 'full');
@@ -154,16 +142,8 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
     const widgetColors = this.widgetColors();
     const ignoreZones = this.ignoreZones();
 
-    const idCount = new Map<string, number>();
-    alternators.forEach(alternator => idCount.set(alternator.id, (idCount.get(alternator.id) ?? 0) + 1));
-    const duplicateIds = new Set<string>(
-      [...idCount.entries()].filter(([, count]) => count > 1).map(([id]) => id)
-    );
-
     const models: Record<string, AlternatorDisplayModel> = {};
     for (const alternator of alternators) {
-      const modelKey = alternator.deviceKey ?? alternator.id;
-      const showSource = !!alternator.source && duplicateIds.has(alternator.id);
       const aggregateState = this.resolveMostSevereState(
         alternator.powerState ?? null,
         alternator.currentState ?? null,
@@ -183,12 +163,12 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
       );
       const [metricsLineOne, metricsLineTwo] = this.buildMetricRows(alternator);
 
-      models[modelKey] = {
+      models[alternator.id] = {
         id: alternator.id,
         titleText: this.resolveTitleText(alternator),
         modeText: this.isCompactCardMode() ? '' : this.resolveModeText(alternator),
         busText: this.isCompactCardMode() ? '' : (
-          showSource ? (alternator.source ?? '-') : (alternator.associatedBus || alternator.location || '-')
+          alternator.associatedBus || alternator.location || '-'
         ),
         metricsLineOne,
         metricsLineTwo,
@@ -259,47 +239,9 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
 
   private applyConfig(cfg: IWidgetSvcConfig): void {
     const alternatorCfg = this.resolveAlternatorConfig(cfg);
-    this.trackedDevices.set(alternatorCfg.trackedDevices ?? []);
-    this.reprojectSnapshotsToDeviceKeys(alternatorCfg.trackedDevices ?? []);
+    this.trackedIds.set(trackedDeviceIds(alternatorCfg.trackedDevices));
     this.optionsById.set(alternatorCfg.optionsById);
     this.cardMode.set(this.normalizeCardMode(alternatorCfg.cardMode));
-  }
-
-  private reprojectSnapshotsToDeviceKeys(devices: ElectricalTrackedDevice[]): void {
-    if (!devices.length) return;
-
-    const idToKeys = new Map<string, string[]>();
-    devices.forEach(device => {
-      const existing = idToKeys.get(device.id) ?? [];
-      existing.push(device.key);
-      idToKeys.set(device.id, existing);
-    });
-
-    this.alternatorsByKey.update(current => {
-      let next = current;
-      let changed = false;
-
-      idToKeys.forEach((keys, id) => {
-        const sourceSnapshot = current[id];
-        if (!sourceSnapshot) return;
-
-        for (const deviceKey of keys) {
-          if (current[deviceKey]) continue;
-          const trackedDevice = devices.find(device => device.key === deviceKey);
-          if (!changed) {
-            next = { ...current };
-            changed = true;
-          }
-          next[deviceKey] = { ...sourceSnapshot, source: trackedDevice?.source ?? null, deviceKey };
-        }
-
-        if (changed && next[id]?.deviceKey === undefined) {
-          delete next[id];
-        }
-      });
-
-      return changed ? next : current;
-    });
   }
 
   private resolveAlternatorConfig(cfg: IWidgetSvcConfig): AlternatorWidgetConfig {
@@ -310,37 +252,11 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
     );
 
     return {
-      trackedDevices: this.normalizeTrackedDevices(alternator?.trackedDevices),
+      trackedDevices: normalizeTrackedDevices(alternator?.trackedDevices),
       optionsById,
       cardMode: this.normalizeCardMode(alternator?.cardMode)
     };
   }
-
-  private normalizeTrackedDevices(value: unknown): ElectricalTrackedDevice[] {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-
-    const devices = new Map<string, ElectricalTrackedDevice>();
-    value.forEach(item => {
-      if (!item || typeof item !== 'object') {
-        return;
-      }
-
-      const candidate = item as { id?: unknown; source?: unknown; key?: unknown };
-      const id = this.normalizeOptionalString(candidate.id);
-      const source = this.normalizeOptionalString(candidate.source);
-      if (!id || !source) {
-        return;
-      }
-
-      const key = this.normalizeOptionalString(candidate.key) ?? `${id}||${source}`;
-      devices.set(key, { id, source, key });
-    });
-
-    return [...devices.values()].sort((left, right) => left.key.localeCompare(right.key));
-  }
-
 
   private normalizeCardMode(value: unknown): ElectricalCardModeConfig {
     const candidate = (value && typeof value === 'object') ? value as { displayMode?: unknown; metrics?: unknown } : null;
@@ -420,7 +336,7 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * One alternator path update, applied to the snapshot of each device key it belongs to. Returns
+   * One alternator path update, applied to its device's snapshot. Returns
    * whether the widget uses the path: a reading, of an alternator it shows.
    */
   private onPathUpdate(path: string, update: IPathUpdate): boolean {
@@ -438,46 +354,25 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
       return false;
     }
 
-    const keysForId = this.idToDeviceKeys().get(id);
-    const isTracked = !!keysForId?.length;
-    const targetKeys: string[] = keysForId?.length ? keysForId : [id];
-
-    this.alternatorsByKey.update(current => {
-      let nextState = current;
-      for (const deviceKey of targetKeys) {
-        const trackedDevice = isTracked ? this.trackedDevices().find(device => device.key === deviceKey) : null;
-        const existing = nextState[deviceKey] ?? {
-          id,
-          source: trackedDevice?.source ?? null,
-          deviceKey: isTracked ? deviceKey : undefined
-        };
-        const next = { ...existing } as AlternatorSnapshot;
-        if (!this.applyValue(next, metric, value, state)) {
-          continue;
-        }
-
-        const derivedPower = next.rawPower != null
-          ? next.rawPower
-          : (next.voltage != null && next.current != null ? next.voltage * next.current : null);
-        if (derivedPower != null) {
-          next.power = Number.isFinite(derivedPower) ? derivedPower : null;
-        } else {
-          next.power = null;
-        }
-
-        if (next.rawPower == null) {
-          next.powerState = this.resolveMostSevereState(next.voltageState ?? null, next.currentState ?? null);
-        }
-
-        if (nextState === current) {
-          nextState = { ...current };
-        }
-        nextState[deviceKey] = next;
+    this.alternatorsById.update(current => {
+      const next = { ...(current[id] ?? { id }) } as AlternatorSnapshot;
+      if (!this.applyValue(next, metric, value, state)) {
+        return current;
       }
-      return nextState;
+
+      const derivedPower = next.rawPower != null
+        ? next.rawPower
+        : (next.voltage != null && next.current != null ? next.voltage * next.current : null);
+      next.power = derivedPower != null && Number.isFinite(derivedPower) ? derivedPower : null;
+
+      if (next.rawPower == null) {
+        next.powerState = this.resolveMostSevereState(next.voltageState ?? null, next.currentState ?? null);
+      }
+
+      return { ...current, [id]: next };
     });
     // With a selection, an alternator it does not name is stored under its own id but not shown.
-    return reading && isDeviceShown(this.trackedDevices().map(device => device.id), id);
+    return reading && isDeviceShown(this.trackedIds(), id);
   }
 
   private trackDiscoveredAlternator(id: string): void {
@@ -586,7 +481,7 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
     const layout = compact ? ELECTRICAL_DIRECT_CARD_COMPACT_LAYOUT : ELECTRICAL_DIRECT_CARD_FULL_LAYOUT;
     const cardHeight = compact ? WidgetAlternatorComponent.COMPACT_CARD_HEIGHT : WidgetAlternatorComponent.CARD_HEIGHT;
     const cards = snapshot.alternators.map((alternator, index) => ({
-      key: alternator.deviceKey ?? alternator.id,
+      key: alternator.id,
       alternator,
       y: index * (cardHeight + WidgetAlternatorComponent.CARD_GAP)
     }));

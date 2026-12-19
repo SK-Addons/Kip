@@ -721,8 +721,8 @@ describe('DashboardHistorySeriesSyncService', () => {
             config: {
                 bms: {
                 trackedDevices: [
-                  { id: 'house', source: 'default', key: 'house||default' },
-                  { id: 'starter', source: 'default', key: 'starter||default' }
+                  { id: 'house' },
+                  { id: 'starter' }
                 ],
                     banks: [
                         { id: 'bank-1', name: 'House', connectionMode: 'parallel', batteryIds: ['house', 'aux'] }
@@ -743,7 +743,7 @@ describe('DashboardHistorySeriesSyncService', () => {
       type: 'widget-bms',
       config: {
         bms: {
-          trackedDevices: [{ id: 'house', source: 'default', key: 'house||default' }],
+          trackedDevices: [{ id: 'house' }],
           groups: [
             { id: 'bank-1', name: 'House', connectionMode: 'parallel', memberIds: ['house', 'starter'] }
           ]
@@ -802,8 +802,8 @@ describe('DashboardHistorySeriesSyncService', () => {
             config: {
                 solarCharger: {
                 trackedDevices: [
-                  { id: 'port-array', source: 'default', key: 'port-array||default' },
-                  { id: 'starboard-array', source: 'default', key: 'starboard-array||default' }
+                  { id: 'port-array' },
+                  { id: 'starboard-array' }
                 ],
                 optionsById: {}
                 }
@@ -814,12 +814,12 @@ describe('DashboardHistorySeriesSyncService', () => {
         expect(series.length).toBe(1);
       expect(series[0].allowedIds).toEqual(['port-array', 'starboard-array']);
       expect(series[0].trackedDevices).toEqual([
-        { id: 'port-array', source: 'default' },
-        { id: 'starboard-array', source: 'default' }
+        { id: 'port-array' },
+        { id: 'starboard-array' }
       ]);
     });
 
-  it('emits source-qualified trackedDevices for same device id across multiple sources', () => {
+  it('sends each tracked device once, by id, from a KIP 4.8 selection with one entry per source', () => {
     const service = TestBed.inject(DashboardHistorySeriesSyncService);
     const widget: IWidget = {
       uuid: 'widget-charger-source-1',
@@ -833,16 +833,14 @@ describe('DashboardHistorySeriesSyncService', () => {
           groups: [],
           optionsById: {}
         }
-      }
+      } as never
     };
 
     const series = service.resolveSeriesForWidget(widget);
     expect(series.length).toBe(1);
     expect(series[0].allowedIds).toEqual(['mppt1']);
-    expect(series[0].trackedDevices).toEqual([
-      { id: 'mppt1', source: 'default' },
-      { id: 'mppt1', source: 'Renogy Rover' }
-    ]);
+    expect(series[0].trackedDevices).toEqual([{ id: 'mppt1' }]);
+    expect(series[0].source).toBe('default');
   });
 
   it('normalizes source-qualified group memberIds when building allowedIds', () => {
@@ -853,8 +851,8 @@ describe('DashboardHistorySeriesSyncService', () => {
       config: {
         charger: {
           trackedDevices: [
-            { id: 'mppt1', source: 'Renogy Rover', key: 'mppt1||Renogy Rover' },
-            { id: 'mppt2', source: 'default', key: 'mppt2||default' }
+            { id: 'mppt1' },
+            { id: 'mppt2' }
           ],
           groups: [
             {
@@ -882,8 +880,8 @@ describe('DashboardHistorySeriesSyncService', () => {
         config: {
           charger: {
             trackedDevices: [
-              { id: 'dc-a', source: 'default', key: 'dc-a||default' },
-              { id: 'dc-b', source: 'default', key: 'dc-b||default' }
+              { id: 'dc-a' },
+              { id: 'dc-b' }
             ],
             groups: [],
             optionsById: {}
@@ -895,7 +893,7 @@ describe('DashboardHistorySeriesSyncService', () => {
         type: 'widget-inverter',
         config: {
           inverter: {
-            trackedDevices: [{ id: 'inv-a', source: 'default', key: 'inv-a||default' }],
+            trackedDevices: [{ id: 'inv-a' }],
             groups: [],
             optionsById: {}
           }
@@ -906,7 +904,7 @@ describe('DashboardHistorySeriesSyncService', () => {
         type: 'widget-alternator',
         config: {
           alternator: {
-            trackedDevices: [{ id: 'alt-a', source: 'default', key: 'alt-a||default' }],
+            trackedDevices: [{ id: 'alt-a' }],
             groups: [],
             optionsById: {}
           }
@@ -917,7 +915,7 @@ describe('DashboardHistorySeriesSyncService', () => {
         type: 'widget-ac',
         config: {
           ac: {
-            trackedDevices: [{ id: 'ac-main', source: 'default', key: 'ac-main||default' }],
+            trackedDevices: [{ id: 'ac-main' }],
             groups: [],
             optionsById: {}
           }
@@ -939,8 +937,8 @@ describe('DashboardHistorySeriesSyncService', () => {
       familyKey: 'chargers',
       allowedIds: ['dc-a', 'dc-b'],
       trackedDevices: [
-        { id: 'dc-a', source: 'default' },
-        { id: 'dc-b', source: 'default' }
+        { id: 'dc-a' },
+        { id: 'dc-b' }
       ]
     });
 
@@ -948,21 +946,21 @@ describe('DashboardHistorySeriesSyncService', () => {
       expansionMode: 'inverter-tree',
       familyKey: 'inverters',
       allowedIds: ['inv-a'],
-      trackedDevices: [{ id: 'inv-a', source: 'default' }]
+      trackedDevices: [{ id: 'inv-a' }]
     });
 
     expect(resolved.find(item => item.seriesId === 'widget-alternator-1:alternators-template')).toMatchObject({
       expansionMode: 'alternator-tree',
       familyKey: 'alternators',
       allowedIds: ['alt-a'],
-      trackedDevices: [{ id: 'alt-a', source: 'default' }]
+      trackedDevices: [{ id: 'alt-a' }]
     });
 
     expect(resolved.find(item => item.seriesId === 'widget-ac-1:ac-template')).toMatchObject({
       expansionMode: 'ac-tree',
       familyKey: 'ac',
       allowedIds: ['ac-main'],
-      trackedDevices: [{ id: 'ac-main', source: 'default' }]
+      trackedDevices: [{ id: 'ac-main' }]
     });
   });
 

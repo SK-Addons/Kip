@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import type { IPathUpdate } from '../../core/services/data.service';
 import { UnitsService } from '../../core/services/units.service';
 import { InverterLayout, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
@@ -17,6 +17,7 @@ import { ElectricalMeta, ValueAliases } from '../../widget-kit/devices/electrica
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { InverterPvView, InverterShoreView, InverterSnapshot, InverterView } from './widget-inverter.types';
+import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 
 /** A battery reading from the charger half of an inverter/charger. */
 interface ChargerReading { id: string; key: string; value: unknown }
@@ -97,7 +98,7 @@ export class WidgetInverterComponent {
   private static readonly PV_PRODUCING_W = 20;
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
   /** Signal K metadata of the inverter, PV and AC PV paths, as their updates deliver it. */
   private readonly pathMeta = new PathMetaStore();
@@ -165,7 +166,7 @@ export class WidgetInverterComponent {
     effect(() => {
       const cfg = this.runtime.options();
       if (!cfg) return;
-      untracked(() => this.trackedIds.set(this.normalizeTracked(cfg)));
+      untracked(() => this.trackedIds.set(trackedDeviceIds(cfg.inverter?.trackedDevices)));
     });
 
     effect(() => {
@@ -207,15 +208,6 @@ export class WidgetInverterComponent {
     this.metaRevision.update(v => v + 1);
   }
 
-  private normalizeTracked(cfg: IWidgetSvcConfig): string[] {
-    const devices = cfg.inverter?.trackedDevices;
-    if (!Array.isArray(devices)) return [];
-    const ids = devices
-      .map(d => (d && typeof d.id === 'string' ? d.id.trim() : ''))
-      .filter(id => id.length > 0);
-    return [...new Set(ids)];
-  }
-
   // ---- Data -------------------------------------------------------------------
 
   public static parsePath(path: string): { id: string; key: string } | null {
@@ -223,9 +215,13 @@ export class WidgetInverterComponent {
     return match ? { id: match[1], key: match[2] } : null;
   }
 
-  /** An inverter shows once it reports something to draw: DC, AC out or AC in. */
+  /**
+   * An inverter shows once it reports something to draw: DC, AC out or AC in, even with no reading
+   * now (null): it keeps its place and shows '--'.
+   */
   public static hasReadings(s: InverterSnapshot): boolean {
-    return s.dcVoltage != null || s.acOutVoltage != null || s.acOutCurrent != null || s.acOutPower != null || s.acInVoltage != null;
+    return s.dcVoltage !== undefined || s.acOutVoltage !== undefined || s.acOutCurrent !== undefined
+      || s.acOutPower !== undefined || s.acInVoltage !== undefined;
   }
 
   /**

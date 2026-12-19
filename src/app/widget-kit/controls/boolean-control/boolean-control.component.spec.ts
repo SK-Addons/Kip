@@ -78,4 +78,21 @@ describe('BooleanControlComponent', () => {
     pointer(el('.light-row'), 'pointerup');
     expect(emitted).toEqual([]);
   });
+
+  it('light: shows "--" and stays unlit with no reading', () => {
+    make({ type: '3', value: null });
+    expect(el('.state').textContent?.trim()).toBe('--');
+    expect(el('.light-row').classList.contains('on')).toBe(false);
+    expect(el('.light-row').getAttribute('aria-label')).toBe('Nav lights no reading');
+  });
+
+  it('toggle: stays off and greyed with no reading, and still turns on', () => {
+    make({ type: '1', value: null });
+    const row = el('[role=switch]');
+    expect(row.classList.contains('no-reading')).toBe(true);
+    expect(row.getAttribute('aria-checked')).toBe('false');
+    pointer(row, 'pointerdown');
+    pointer(row, 'pointerup');
+    expect(emitted.map(c => c.value)).toEqual([true]);
+  });
 });

@@ -94,10 +94,13 @@ export interface ElectricalCardModeConfig {
   metrics: IElectricalCardModeConfig['metrics'];
 }
 
+/**
+ * A device selected in a device widget, by its id under the family root. Its data comes from the
+ * widget's one source (see docs/architecture.md, Widgets, Sources). KIP 4.8 saved `{ id, source, key }`:
+ * the config upgrade to v13 reduces those to `{ id }`.
+ */
 export interface ElectricalTrackedDevice {
   id: string;
-  source: string;
-  key: string;
 }
 
 export interface ElectricalFamilyConfig<TOptions = Record<string, never>> {

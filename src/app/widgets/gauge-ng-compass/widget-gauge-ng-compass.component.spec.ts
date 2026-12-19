@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { WidgetGaugeNgCompassComponent } from './widget-gauge-ng-compass.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { UnitsService } from '../../core/services/units.service';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { IPathUpdate } from '../../core/services/data.service';
@@ -44,7 +44,7 @@ describe('WidgetGaugeNgCompassComponent', () => {
         { provide: WidgetRuntimeDirective, useValue: { options } },
         { provide: UnitsService, useValue: { getSymbol: () => '°' } },
         {
-          provide: WidgetStreamsDirective,
+          provide: WidgetDataDirective,
           useValue: {
             observe: (_key: string, cb: (update: IPathUpdate) => void) => {
               send = (value, state) => cb({ data: { value, timestamp: new Date() }, state } as IPathUpdate);

@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { NgTemplateOutlet } from '@angular/common';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import type { IPathUpdate } from '../../core/services/data.service';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { AcLayout, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { TState } from '../../core/interfaces/signalk-interfaces';
@@ -16,6 +16,7 @@ import { ElectricalMeta, ValueAliases } from '../../widget-kit/devices/electrica
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { AcLine, AcLineSnapshot, AcLineView, AcSnapshot, AcView } from './widget-ac.types';
+import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 
 /**
  * AC sources (Signal K `electrical.ac.<id>`: shore power, generator, inverter output) as rows,
@@ -55,7 +56,7 @@ export class WidgetAcComponent {
   protected readonly arcPath = 'M 21.7 78.3 A 40 40 0 1 1 78.3 78.3';
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
+  private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
   /** Signal K metadata of the AC paths, as their updates deliver it. */
   private readonly pathMeta = new PathMetaStore();
@@ -108,22 +109,13 @@ export class WidgetAcComponent {
     effect(() => {
       const cfg = this.runtime.options();
       if (!cfg) return;
-      untracked(() => this.trackedIds.set(this.normalizeTracked(cfg)));
+      untracked(() => this.trackedIds.set(trackedDeviceIds(cfg.ac?.trackedDevices)));
     });
 
     effect(() => {
       if (!this.runtime.options()) return;
       untracked(() => this.observeSources());
     });
-  }
-
-  private normalizeTracked(cfg: IWidgetSvcConfig): string[] {
-    const devices = cfg.ac?.trackedDevices;
-    if (!Array.isArray(devices)) return [];
-    const ids = devices
-      .map(d => (d && typeof d.id === 'string' ? d.id.trim() : ''))
-      .filter(id => id.length > 0);
-    return [...new Set(ids)];
   }
 
   // ---- Data -------------------------------------------------------------------
@@ -164,12 +156,13 @@ export class WidgetAcComponent {
   }
 
   private static hasLineReading(line: AcLineSnapshot | undefined): boolean {
-    return !!line && (line.voltage != null || line.current != null || line.realPower != null || line.frequency != null);
+    // Received, even with no reading now (null): the line keeps its place and shows '--'.
+    return !!line && (line.voltage !== undefined || line.current !== undefined || line.realPower !== undefined || line.frequency !== undefined);
   }
 
-  /** A source shows once it has a line reading or a total power. */
+  /** A source shows once it has a line reading or a total power, even with no reading now (null): it then shows '--'. */
   public static hasReadings(s: AcSnapshot): boolean {
-    return s.totalPower != null || WidgetAcComponent.activeLines(s).length > 0;
+    return s.totalPower !== undefined || WidgetAcComponent.activeLines(s).length > 0;
   }
 
   /**
@@ -293,8 +286,11 @@ export class WidgetAcComponent {
     const busiestSnap = snapshots[busiestIndex];
     const range = busiest.range;
 
-    const power = s.totalPower ?? (snapshots.some(l => l.realPower != null)
-      ? snapshots.reduce((sum, l) => sum + (l.realPower ?? 0), 0) : null);
+    // The published total (null: no reading now), else the sum of the lines that publish power;
+    // none while one of them has no reading, as a partial sum is not the total.
+    const powers = snapshots.map(l => l.realPower).filter(p => p !== undefined);
+    const power = s.totalPower !== undefined ? s.totalPower
+      : powers.length && !powers.includes(null) ? powers.reduce<number>((sum, p) => sum + (p ?? 0), 0) : null;
     const [powerText, powerUnit] = formatPower(power, 'kW');
     const frequency = snapshots.find(l => l.frequency != null)?.frequency ?? null;
     const voltage = volts.length ? volts.reduce((a, b) => a + b, 0) / volts.length : null;

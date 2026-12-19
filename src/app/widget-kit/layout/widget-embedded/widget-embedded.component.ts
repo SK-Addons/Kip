@@ -2,8 +2,7 @@ import { Component, inject, Type, ViewChild, ViewContainerRef, Input, computed, 
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
 import { IWidget, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
-import { WidgetStreamsDirective } from '../../../core/directives/widget-streams.directive';
-import { WidgetMetadataDirective } from '../../../core/directives/widget-metadata.directive';
+import { WidgetDataDirective } from '../../../core/directives/widget-data.directive';
 import { WidgetRuntimeDirective } from '../../../core/directives/widget-runtime.directive';
 import { unitColorVar } from '../../../core/utils/themeColors.utils';
 import { WidgetService } from '../../../core/services/widget.service';
@@ -19,8 +18,7 @@ interface WidgetViewComponentBase { defaultConfig?: IWidgetSvcConfig }
   templateUrl: './widget-embedded.component.html',
   styleUrl: './widget-embedded.component.scss',
   hostDirectives: [
-    { directive: WidgetStreamsDirective },
-    { directive: WidgetMetadataDirective },
+    { directive: WidgetDataDirective },
     { directive: WidgetRuntimeDirective }
   ]
 })
@@ -81,8 +79,7 @@ export class WidgetEmbeddedComponent implements OnInit, OnDestroy {
   // Mark static:true so the outlet is available during ngOnInit allowing
   // runtime initialization + child creation before the first stability check.
   @ViewChild('childOutlet', { read: ViewContainerRef, static: true }) private outlet!: ViewContainerRef;
-  private readonly _streams = inject(WidgetStreamsDirective, { optional: true });
-  private readonly _meta = inject(WidgetMetadataDirective, { optional: true });
+  private readonly _streams = inject(WidgetDataDirective, { optional: true });
   private readonly _runtime = inject(WidgetRuntimeDirective, { optional: true });
   private readonly _widgetService = inject(WidgetService);
   private readonly _app = inject(AppService);
@@ -123,8 +120,7 @@ export class WidgetEmbeddedComponent implements OnInit, OnDestroy {
     const merged = this._runtime?.options();
     if (merged) this.widgetProperties.config = merged;
     // Initial diff-based streams wiring (registrations occur when child calls observe)
-    this._streams?.applyStreamsConfigDiff?.(merged);
-    this._meta?.applyMetaConfigDiff?.(merged);
+    this._streams?.applyDataConfigDiff?.(merged);
 
     if (this.outlet && this.compType) {
       this.childRef = this.outlet.createComponent(this.compType);

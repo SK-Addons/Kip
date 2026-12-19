@@ -4,11 +4,10 @@ import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ISkPossibleValue } from '../../core/interfaces/signalk-interfaces';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { MatIconModule } from '@angular/material/icon';
 import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
-import { WidgetMetadataDirective } from '../../core/directives/widget-metadata.directive';
 import { createSwipeGuard } from '../../core/utils/pointer-swipe-guard.util';
 
 interface NumComparable {
@@ -64,10 +63,11 @@ export class WidgetMultiStateSwitchComponent {
   };
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly streams = inject(WidgetStreamsDirective);
-  private readonly meta = inject(WidgetMetadataDirective);
+  private readonly streams = inject(WidgetDataDirective);
 
   private readonly signalkRequestsService = inject(SignalkRequestsService);
+  /** The control path's Signal K metadata: its possible values and whether it takes a PUT. */
+  private readonly controlMeta = this.streams.metaOf('controlPath');
   protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetMultiStateSwitchComponent.DEFAULT_CONFIG);
   protected readonly displayName = computed(() => this.cfg().displayName ?? 'Switch Label');
   protected readonly showLabel = computed(() => this.cfg().showLabel ?? true);
@@ -81,7 +81,7 @@ export class WidgetMultiStateSwitchComponent {
   protected readonly currentValue = signal<unknown>(null);
 
   protected readonly sortedOptions = computed<UiOption[]>(() => {
-    const opts = this.meta.possibleValues();
+    const opts = this.controlMeta()?.possibleValues ?? [];
     if (!opts.length) return [];
 
     const mapped = opts.map(raw => ({
@@ -107,7 +107,7 @@ export class WidgetMultiStateSwitchComponent {
 
   protected readonly optionsCount = computed(() => this.sortedOptions().length);
   protected readonly hasOptions = computed(() => this.optionsCount() > 0);
-  protected readonly canPut = computed(() => this.meta.supportsPut());
+  protected readonly canPut = computed(() => this.controlMeta()?.supportsPut === true);
   private readonly swipeGuard = createSwipeGuard();
 
 
@@ -123,7 +123,6 @@ export class WidgetMultiStateSwitchComponent {
         this.streams.observe('controlPath', pkt => {
           this.currentValue.set(pkt?.data?.value ?? null);
         });
-        this.meta.observe('controlPath');
       });
     });
   }

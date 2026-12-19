@@ -4,8 +4,8 @@ import { Subject } from 'rxjs';
 import { WidgetChargerComponent } from './widget-charger.component';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
+import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { UnitsService } from '../../core/services/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import type { ITheme } from '../../core/services/app-service';
@@ -25,16 +25,14 @@ const themeMock = {
 const makeUpdate = (
   path: string,
   value: unknown,
-  state = States.Normal,
-  source?: string
+  state = States.Normal
 ): IPathUpdateWithPath => ({
   path,
   update: {
     data: { value, timestamp: new Date('2026-01-01T00:00:00.000Z') },
     state,
     staleness: FRESH_STALENESS,
-    meta: null,
-    ...(source ? { source } : {})
+    meta: null
   }
 });
 
@@ -42,7 +40,7 @@ describe('WidgetChargerComponent', () => {
   let fixture: ComponentFixture<WidgetChargerComponent>;
   let component: WidgetChargerComponent;
   let liveSubject: Subject<IPathUpdateWithPath>;
-  let streams: FakeWidgetStreams;
+  let streams: FakeWidgetData;
 
   const runtimeMock = { options: vi.fn() };
   const unitsMock = {
@@ -57,12 +55,12 @@ describe('WidgetChargerComponent', () => {
   ) => {
     liveSubject = new Subject<IPathUpdateWithPath>();
     runtimeMock.options.mockReturnValue(options);
-    streams = new FakeWidgetStreams({ devices: { initial: initialUpdates, live$: liveSubject.asObservable() } });
+    streams = new FakeWidgetData({ devices: { initial: initialUpdates, live$: liveSubject.asObservable() } });
 
     await TestBed.configureTestingModule({
       imports: [WidgetChargerComponent],
       providers: [
-        { provide: WidgetStreamsDirective, useValue: streams },
+        { provide: WidgetDataDirective, useValue: streams },
         { provide: WidgetRuntimeDirective, useValue: runtimeMock },
         { provide: UnitsService, useValue: unitsMock }
       ]
@@ -93,11 +91,11 @@ describe('WidgetChargerComponent', () => {
         makeUpdate('self.electrical.chargers.c1.voltage', 28),
         makeUpdate('self.electrical.chargers.c2.voltage', 29)
       ],
-      { charger: { trackedDevices: [{ id: 'c1', source: 'default', key: 'c1||default' }] } }
+      { charger: { trackedDevices: [{ id: 'c1' }] } }
     );
 
-    const visible = (component as unknown as { visibleChargerKeys: () => string[] }).visibleChargerKeys();
-    expect(visible).toEqual(['c1||default']);
+    const visible = (component as unknown as { visibleChargerIds: () => string[] }).visibleChargerIds();
+    expect(visible).toEqual(['c1']);
   });
 
   it('reports a path unused when its charger is outside the selection or its key is not read', async () => {
@@ -107,7 +105,7 @@ describe('WidgetChargerComponent', () => {
         makeUpdate('self.electrical.chargers.c2.voltage', 29),
         makeUpdate('self.electrical.chargers.c1.firmwareVersion', '1.2')
       ],
-      { charger: { trackedDevices: [{ id: 'c1', source: 'default', key: 'c1||default' }] } }
+      { charger: { trackedDevices: [{ id: 'c1' }] } }
     );
 
     expect(streams.used.get('self.electrical.chargers.c1.voltage')).toBe(true);
@@ -153,7 +151,7 @@ describe('WidgetChargerComponent', () => {
         makeUpdate('self.electrical.chargers.c1.voltage', 28),
         makeUpdate('self.electrical.chargers.c2.voltage', 29)
       ],
-      { charger: { trackedDevices: [{ id: 'c1', source: 'default', key: 'c1||default' }] } }
+      { charger: { trackedDevices: [{ id: 'c1' }] } }
     );
 
     let visible = (component as unknown as { visibleChargers: () => { id: string }[] }).visibleChargers();
@@ -168,7 +166,7 @@ describe('WidgetChargerComponent', () => {
     expect(visible.map(v => v.id).sort()).toEqual(['c1', 'c2']);
   });
 
-  it('materializes separate cards for same id across different sources', async () => {
+  it('shows one card per charger id, from a KIP 4.8 selection with one entry per source', async () => {
     await setup(
       [
         makeUpdate('self.electrical.chargers.c1.voltage', 28),
@@ -181,64 +179,13 @@ describe('WidgetChargerComponent', () => {
             { id: 'c1', source: 'sourceB', key: 'c1||sourceB' }
           ]
         }
-      }
+      } as never
     );
 
-    const visible = (component as unknown as { visibleChargers: () => { id: string; source?: string | null; deviceKey?: string }[] }).visibleChargers();
-    expect(visible).toHaveLength(2);
-    expect(visible.find(v => v.deviceKey === 'c1||sourceA')).toBeDefined();
-    expect(visible.find(v => v.deviceKey === 'c1||sourceB')).toBeDefined();
-
-    const titles = (component as unknown as { titles: () => Record<string, string> }).titles();
-    expect(titles['c1||sourceA']).toBe('Charger c1 [sourceA]');
-    expect(titles['c1||sourceB']).toBe('Charger c1 [sourceB]');
-  });
-
-  it('applies source-qualified updates only to the matching tracked device key', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.chargers.c1.voltage', 28, States.Normal, 'sourceA'),
-        makeUpdate('self.electrical.chargers.c1.voltage', 31, States.Normal, 'sourceB')
-      ],
-      {
-        charger: {
-          trackedDevices: [
-            { id: 'c1', source: 'sourceA', key: 'c1||sourceA' },
-            { id: 'c1', source: 'sourceB', key: 'c1||sourceB' }
-          ]
-        }
-      }
-    );
-
-    const map = (component as unknown as {
-      chargersByKey: () => Record<string, { voltage?: number | null }>;
-    }).chargersByKey();
-
-    expect(map['c1||sourceA']?.voltage).toBe(28);
-    expect(map['c1||sourceB']?.voltage).toBe(31);
-  });
-
-  it('falls back to fanout when source is missing on updates', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.chargers.c1.voltage', 28)
-      ],
-      {
-        charger: {
-          trackedDevices: [
-            { id: 'c1', source: 'sourceA', key: 'c1||sourceA' },
-            { id: 'c1', source: 'sourceB', key: 'c1||sourceB' }
-          ]
-        }
-      }
-    );
-
-    const map = (component as unknown as {
-      chargersByKey: () => Record<string, { voltage?: number | null }>;
-    }).chargersByKey();
-
-    expect(map['c1||sourceA']?.voltage).toBe(28);
-    expect(map['c1||sourceB']?.voltage).toBe(28);
+    const visible = (component as unknown as { visibleChargers: () => { id: string; voltage?: number | null }[] }).visibleChargers();
+    expect(visible.map(v => [v.id, v.voltage])).toEqual([['c1', 28]]);
+    const items = (component as unknown as { modernItems: () => { key: string; name: string }[] }).modernItems();
+    expect(items.map(i => [i.key, i.name])).toEqual([['c1', 'Charger c1']]);
   });
 
   it('derives power from voltage and current', async () => {
@@ -247,7 +194,7 @@ describe('WidgetChargerComponent', () => {
     liveSubject.next(makeUpdate('self.electrical.chargers.c1.voltage', 28));
     liveSubject.next(makeUpdate('self.electrical.chargers.c1.current', 5));
 
-    const map = (component as unknown as { chargersByKey: () => Record<string, { power?: number }> }).chargersByKey();
+    const map = (component as unknown as { chargersById: () => Record<string, { power?: number }> }).chargersById();
     expect(map['c1']?.power).toBe(140);
   });
 
@@ -356,15 +303,15 @@ describe('WidgetChargerComponent', () => {
       {
         charger: {
           trackedDevices: [
-            { id: 'orion', source: 'default', key: 'orion||default' },
-            { id: 'house', source: 'default', key: 'house||default' }
+            { id: 'orion' },
+            { id: 'house' }
           ]
         }
       }
     );
 
     const map = (component as unknown as {
-      chargersByKey: () => Record<string, {
+      chargersById: () => Record<string, {
         state?: string | null;
         outputVoltage?: number | null;
         voltage?: number | null;
@@ -386,31 +333,31 @@ describe('WidgetChargerComponent', () => {
         ledsBulk?: boolean | null;
         ledsAbsorption?: boolean | null;
       }>;
-    }).chargersByKey();
+    }).chargersById();
 
-    expect(map['orion||default']?.state).toBe('on');
-    expect(map['orion||default']?.outputVoltage).toBe(27.8);
-    expect(map['orion||default']?.voltage).toBe(27.8);
-    expect(map['orion||default']?.offReason).toBe('none');
-    expect(map['orion||default']?.mode).toBe('bulk');
-    expect(map['orion||default']?.inputVoltage).toBe(12.4);
-    expect(map['orion||default']?.error).toBe('0');
+    expect(map['orion']?.state).toBe('on');
+    expect(map['orion']?.outputVoltage).toBe(27.8);
+    expect(map['orion']?.voltage).toBe(27.8);
+    expect(map['orion']?.offReason).toBe('none');
+    expect(map['orion']?.mode).toBe('bulk');
+    expect(map['orion']?.inputVoltage).toBe(12.4);
+    expect(map['orion']?.error).toBe('0');
 
-    expect(map['house||default']?.voltage).toBe(27.5);
-    expect(map['house||default']?.temperature).toBe(31.2);
-    expect(map['house||default']?.rawPower).toBe(300);
-    expect(map['house||default']?.modeNumber).toBe(2);
-    expect(map['house||default']?.mode).toBe('absorption');
-    expect(map['house||default']?.ledsTemperature).toBe(true);
-    expect(map['house||default']?.ledsOverload).toBe(false);
-    expect(map['house||default']?.ledsMains).toBe(true);
-    expect(map['house||default']?.ledsLowBattery).toBe(false);
-    expect(map['house||default']?.ledsInverter).toBe(false);
-    expect(map['house||default']?.ledsFloat).toBe(true);
-    expect(map['house||default']?.ledsBulk).toBe(false);
-    expect(map['house||default']?.ledsAbsorption).toBe(true);
-    expect(map['house||default']?.chargingModeNumber).toBe(3);
-    expect(map['house||default']?.chargingMode).toBe('float');
+    expect(map['house']?.voltage).toBe(27.5);
+    expect(map['house']?.temperature).toBe(31.2);
+    expect(map['house']?.rawPower).toBe(300);
+    expect(map['house']?.modeNumber).toBe(2);
+    expect(map['house']?.mode).toBe('absorption');
+    expect(map['house']?.ledsTemperature).toBe(true);
+    expect(map['house']?.ledsOverload).toBe(false);
+    expect(map['house']?.ledsMains).toBe(true);
+    expect(map['house']?.ledsLowBattery).toBe(false);
+    expect(map['house']?.ledsInverter).toBe(false);
+    expect(map['house']?.ledsFloat).toBe(true);
+    expect(map['house']?.ledsBulk).toBe(false);
+    expect(map['house']?.ledsAbsorption).toBe(true);
+    expect(map['house']?.chargingModeNumber).toBe(3);
+    expect(map['house']?.chargingMode).toBe('float');
   });
 
   it('does not create a snapshot from root-node updates (no leaf key)', async () => {
@@ -429,7 +376,7 @@ describe('WidgetChargerComponent', () => {
     ]);
 
     // applyValue returns false for unrecognized keys — no snapshot materialized
-    const map = (component as unknown as { chargersByKey: () => Record<string, unknown> }).chargersByKey();
+    const map = (component as unknown as { chargersById: () => Record<string, unknown> }).chargersById();
     expect(map['c9']).toBeUndefined();
   });
 });
