@@ -37,6 +37,10 @@ const exists = async (p) => { try { await access(p); return true; } catch { retu
 const BRANCH = arg('branch', 'master');
 const LABEL = arg('label', BRANCH.replace(/[^\w.-]/g, '_'));
 const THROTTLE = Number(arg('throttle', '10'));
+if (!Number.isFinite(THROTTLE) || THROTTLE < 1) {
+  console.error(`--throttle must be a number >= 1 (got "${arg('throttle')}")`);
+  process.exit(2);
+}
 const PORT = Number(arg('port', '4399'));
 const [SCENARIO] = selectScenarios({ labels: [arg('scenario', 'idle-numeric-24')] });
 

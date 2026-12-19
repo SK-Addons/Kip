@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { buildBranch, WORKTREES } from './lib/build-serve.mjs';
 import { startServer } from './lib/server.mjs';
 import { captureRadarScreenshot } from './lib/radar-shot.mjs';
-import { launchBrowser } from './lib/browser.mjs';
+import { closeBrowser, launchBrowser } from './lib/browser.mjs';
 import { startRemoteChromium, removeRemoteImage } from './lib/remote.mjs';
 import { measureRep, formatRep, resolveConfigVersion } from './lib/measure.mjs';
 import { aggregate } from './lib/metrics.mjs';
@@ -44,6 +44,10 @@ const REPEATS = arg('repeats', '') ? Number(arg('repeats')) : null;
 const REMOTE = arg('remote', '');
 // On a remote machine the hardware is the point: no throttling unless asked.
 const THROTTLE = Number(arg('throttle', REMOTE ? '1' : '10'));
+if (!Number.isFinite(THROTTLE) || THROTTLE < 1) {
+  console.error(`--throttle must be a number >= 1 (got "${arg('throttle')}")`);
+  process.exit(2);
+}
 const PORT = Number(arg('port', '4399'));
 const SHOTS = flag('shots');
 const list = (name) => (arg(name, '') || '').split(',').filter(Boolean);
@@ -106,11 +110,11 @@ async function main() {
   const probeJs = await readFile(join(HERE, 'probe.js'), 'utf8');
   const publicDir = await prepareBuild();
   if (REMOTE) remote = await startRemoteChromium({ context: REMOTE, appHost: arg('app-host', '') });
-  const server = await startServer({ publicDir, base: BASE, port: PORT, host: remote?.appHost });
+  server = await startServer({ publicDir, base: BASE, port: PORT, host: remote?.appHost });
   console.log(`[serve] ${server.appUrl}  (SignalK mock @ ${server.origin})`);
 
   const configVersion = await resolveConfigVersion(publicDir, arg('config-version', ''));
-  const browser = await launchBrowser({ headed: flag('headed'), remote });
+  browser = await launchBrowser({ headed: flag('headed'), remote });
 
   const results = { label: LABEL, branch: BRANCH, throttle: THROTTLE, configVersion, interleaved: false, chrome: await browser.version(), device: remote?.label ?? 'local', scenarios: {} };
 
@@ -127,8 +131,6 @@ async function main() {
     await maybeCaptureScreenshot({ browser, server, scenario: s, configVersion });
   }
 
-  await server.stop();
-  await browser.close();
 
   await mkdir(join(HERE, 'results'), { recursive: true });
   const outPath = join(HERE, 'results', `${LABEL}.json`);
@@ -137,10 +139,15 @@ async function main() {
 }
 
 let remote = null;
+let browser = null;
+let server = null;
 const cleanupOnly = flag('remote-cleanup') && !arg('a', '') && !arg('a-public', '') && !arg('branch', '') && !arg('public', '');
 (cleanupOnly ? removeRemoteImage(REMOTE || 'pi') : main())
   .catch((e) => { console.error(e); process.exitCode = 1; })
   .finally(async () => {
+    // Also after a failed measurement: an open browser or server would keep the process alive.
+    await closeBrowser(browser);
+    await server?.stop().catch(() => {});
     await remote?.stop();
     if (!cleanupOnly && REMOTE && flag('remote-cleanup')) await removeRemoteImage(REMOTE);
   });

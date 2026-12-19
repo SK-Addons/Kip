@@ -30,3 +30,18 @@ export async function launchBrowser({ headed = false, remote = null } = {}) {
   // channel 'chromium' = the full browser in new headless mode, not the headless shell.
   return chromium.launch({ channel: 'chromium', headless: !headed, args });
 }
+
+/**
+ * Closes the browser at the end of a run, failed or not. Gives up after `timeoutMs`: a browser
+ * that crashed can leave `close()` waiting forever, which would keep the process alive.
+ * @param {import('playwright-core').Browser | null} browser
+ * @param {number} [timeoutMs]
+ * @returns {Promise<void>}
+ */
+export async function closeBrowser(browser, timeoutMs = 10000) {
+  if (!browser) return;
+  let timer;
+  const gaveUp = new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs); });
+  await Promise.race([browser.close().catch(() => {}), gaveUp]);
+  clearTimeout(timer);
+}
