@@ -143,13 +143,6 @@ export interface IPathUpdateWithPath {
   update: IPathUpdate;
 }
 
-export interface IPathTreeSubscription {
-  initial: IPathUpdateWithPath[];
-  live$: Observable<IPathUpdateWithPath>;
-  /** Paths under the prefix whose Signal K metadata was set or changed (read it with getPathMeta). */
-  meta$: Observable<string>;
-}
-
 @Injectable({
   providedIn: 'root'
 })
@@ -461,41 +454,7 @@ export class DataService implements OnDestroy {
    *   .subscribe(({ path, update }) => console.log(path, update.data.value));
    */
   public subscribePathTree(pathPrefix: string, source = 'default'): Observable<IPathUpdateWithPath> {
-    const tree = this.subscribePathTreeWithInitial(pathPrefix, source);
-
-    return new Observable<IPathUpdateWithPath>(subscriber => {
-      for (const item of tree.initial) {
-        subscriber.next(item);
-      }
-
-      const sub = tree.live$.subscribe(subscriber);
-      return () => sub.unsubscribe();
-    }).pipe(takeUntilDestroyed(this._destroyRef));
-  }
-
-  /**
-   * Returns a two-phase subscription object for a path tree:
-   * - `initial`: snapshot of all currently cached matching paths (synchronous)
-   * - `live$`: observable for future matching path updates only (values and states)
-   * - `meta$`: observable of matching paths whose Signal K metadata was set or changed
-   *
-   * With a specific `source`, `live$` skips value updates from other sources.
-   *
-   * Useful when consumers need to render all cached data first, then process
-   * incremental updates with their own batching strategy.
-   */
-  public subscribePathTreeWithInitial(pathPrefix: string, source = 'default'): IPathTreeSubscription {
-    const normalizedPrefix = this.normalizePathPrefix(pathPrefix);
-    const meta$ = this._pathUpdates$.pipe(
-      filter(update => update.kind === 'meta' && update.fullPath.startsWith(normalizedPrefix)),
-      map(update => update.fullPath),
-      takeUntilDestroyed(this._destroyRef)
-    );
-    return {
-      initial: this.treeSnapshot(normalizedPrefix, source),
-      live$: this.treeUpdates(normalizedPrefix, source, false),
-      meta$
-    };
+    return this.treeStream(pathPrefix, source, false);
   }
 
   /**
@@ -513,12 +472,17 @@ export class DataService implements OnDestroy {
    *   .subscribe(({ path, update }) => console.log(path, update.data.value, update.meta?.units));
    */
   public subscribePathTreeWithMeta(pathPrefix: string, source = 'default'): Observable<IPathUpdateWithPath> {
+    return this.treeStream(pathPrefix, source, true);
+  }
+
+  /** The cached paths under a prefix on subscribe, then their updates (and metadata changes when `withMeta`). */
+  private treeStream(pathPrefix: string, source: string, withMeta: boolean): Observable<IPathUpdateWithPath> {
     const normalizedPrefix = this.normalizePathPrefix(pathPrefix);
     return new Observable<IPathUpdateWithPath>(subscriber => {
       for (const item of this.treeSnapshot(normalizedPrefix, source)) {
         subscriber.next(item);
       }
-      const sub = this.treeUpdates(normalizedPrefix, source, true).subscribe(subscriber);
+      const sub = this.treeUpdates(normalizedPrefix, source, withMeta).subscribe(subscriber);
       return () => sub.unsubscribe();
     });
   }
@@ -769,7 +733,7 @@ export class DataService implements OnDestroy {
         }
       }
 
-      // Event for path-tree subscribers: meta$ emits its path, subscribePathTreeWithMeta its update.
+      // Event for path-tree subscribers: subscribePathTreeWithMeta emits the path's update again.
       this._pathUpdates$.next({ fullPath: metaPath, kind: 'meta' });
 
       // If full meta tree is active, push the full tree

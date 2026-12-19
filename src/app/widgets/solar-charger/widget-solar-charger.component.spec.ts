@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetSolarChargerComponent } from './widget-solar-charger.component';
-import { DataService, IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
+import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
@@ -12,6 +14,7 @@ describe('WidgetSolarChargerComponent', () => {
   let fixture: ComponentFixture<WidgetSolarChargerComponent>;
   let component: WidgetSolarChargerComponent;
   let liveSubject: Subject<IPathUpdateWithPath>;
+  let streams: FakeWidgetStreams;
 
   let runtimeOptions: {
     color?: string;
@@ -20,10 +23,6 @@ describe('WidgetSolarChargerComponent', () => {
       trackedDevices?: { id: string; source: string; key: string }[];
       optionsById?: Record<string, { arrayRatedPowerW?: number | null }>;
     };
-  };
-
-  const dataServiceMock = {
-    subscribePathTreeWithInitial: vi.fn()
   };
 
   const runtimeMock = {
@@ -69,22 +68,26 @@ describe('WidgetSolarChargerComponent', () => {
       }
     };
 
-    dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
+    streams = new FakeWidgetStreams({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.sc1.voltage', 14.2),
         makeUpdate('self.electrical.solar.sc2.voltage', 14.4)
       ],
       live$: liveSubject.asObservable()
-    });
+    } });
 
     await TestBed.configureTestingModule({
       imports: [WidgetSolarChargerComponent],
       providers: [
-        { provide: DataService, useValue: dataServiceMock },
         { provide: WidgetRuntimeDirective, useValue: runtimeMock },
         { provide: UnitsService, useValue: unitsMock }
       ]
-    }).compileComponents();
+    })
+      // Each created component gets the streams set just before its creation.
+      .overrideComponent(WidgetSolarChargerComponent, {
+        add: { providers: [{ provide: WidgetStreamsDirective, useFactory: () => streams }] }
+      })
+      .compileComponents();
 
     fixture = TestBed.createComponent(WidgetSolarChargerComponent);
     component = fixture.componentInstance;
@@ -100,29 +103,20 @@ describe('WidgetSolarChargerComponent', () => {
   const itemFor = (key: string): Item | undefined =>
     (component as unknown as { modernItems: () => (Item & { key: string })[] }).modernItems().find(i => i.key === key);
 
-  it('flushes all initial cached paths once, then batches live updates', async () => {
-    vi.useFakeTimers();
-    try {
-      fixture.detectChanges();
+  it('paints the initial cached paths at once, then applies each live update', () => {
+    fixture.detectChanges();
 
-      expect(dataServiceMock.subscribePathTreeWithInitial).toHaveBeenCalledWith('self.electrical.solar.*');
-      expect((component as unknown as { discoveredSolarIds: () => string[] }).discoveredSolarIds()).toEqual(['sc1', 'sc2']);
+    expect(WidgetSolarChargerComponent.DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.electrical.solar.*', isPathConfigurable: false } });
+    expect(streams.observed).toContain('devices');
+    const discovered = () => (component as unknown as { discoveredSolarIds: () => string[] }).discoveredSolarIds();
+    expect(discovered()).toEqual(['sc1', 'sc2']);
 
-      const flushSpy = vi.spyOn(component as unknown as { flushPendingPathUpdates: () => void }, 'flushPendingPathUpdates');
-      flushSpy.mockClear();
+    liveSubject.next(makeUpdate('self.electrical.solar.sc3.voltage', 14.5));
+    liveSubject.next(makeUpdate('self.electrical.solar.sc1.voltage', 13.1));
 
-      liveSubject.next(makeUpdate('self.electrical.solar.sc3.voltage', 14.5));
-
-      expect(flushSpy).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(499);
-      expect(flushSpy).not.toHaveBeenCalled();
-
-      await vi.advanceTimersByTimeAsync(1);
-      expect(vi.mocked(flushSpy).mock.calls.length).toBe(1);
-      expect((component as unknown as { discoveredSolarIds: () => string[] }).discoveredSolarIds()).toEqual(['sc1', 'sc2', 'sc3']);
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(discovered()).toEqual(['sc1', 'sc2', 'sc3']);
+    expect(itemFor('sc3')?.batterySub).toBe('14.5 V');
+    expect(itemFor('sc1')?.batterySub).toBe('13.1 V');
   });
 
   it('shows all discovered chargers when no trackedDevices are configured', () => {
@@ -199,7 +193,7 @@ describe('WidgetSolarChargerComponent', () => {
   });
 
   it('keeps zero numeric values visible, including the load line', () => {
-    dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
+    streams = new FakeWidgetStreams({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.sc1.controllerMode', 'bulk'),
         makeUpdate('self.electrical.solar.sc1.current', 0),
@@ -212,7 +206,7 @@ describe('WidgetSolarChargerComponent', () => {
         makeUpdate('self.electrical.solar.sc1.loadCurrent', 0)
       ],
       live$: liveSubject.asObservable()
-    });
+    } });
 
     fixture = TestBed.createComponent(WidgetSolarChargerComponent);
     component = fixture.componentInstance;
@@ -236,7 +230,7 @@ describe('WidgetSolarChargerComponent', () => {
     runtimeOptions.color = 'contrast';
     runtimeOptions.ignoreZones = false;
 
-    dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
+    streams = new FakeWidgetStreams({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.sc1.controllerMode', 'bulk'),
         makeUpdate('self.electrical.solar.sc1.panelPower', 1200, States.Alarm),
@@ -244,7 +238,7 @@ describe('WidgetSolarChargerComponent', () => {
         makeUpdate('self.electrical.solar.sc1.current', 30, States.Nominal)
       ],
       live$: liveSubject.asObservable()
-    });
+    } });
 
     fixture = TestBed.createComponent(WidgetSolarChargerComponent);
     component = fixture.componentInstance;
@@ -262,12 +256,12 @@ describe('WidgetSolarChargerComponent', () => {
   });
 
   it('rejects root-only solar id paths in runtime parsing', () => {
-    dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
+    streams = new FakeWidgetStreams({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.power', 1)
       ],
       live$: liveSubject.asObservable()
-    });
+    } });
 
     fixture = TestBed.createComponent(WidgetSolarChargerComponent);
     component = fixture.componentInstance;
@@ -282,12 +276,12 @@ describe('WidgetSolarChargerComponent', () => {
   });
 
   it('accepts positional ids with metric suffix and safely ignores unsupported metric keys', () => {
-    dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
+    streams = new FakeWidgetStreams({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.power.generated.today', 42)
       ],
       live$: liveSubject.asObservable()
-    });
+    } });
 
     fixture = TestBed.createComponent(WidgetSolarChargerComponent);
     component = fixture.componentInstance;
@@ -314,13 +308,13 @@ describe('WidgetSolarChargerComponent', () => {
   });
 
   it('fills the arc against the array rating, else today\'s peak', () => {
-    dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
+    streams = new FakeWidgetStreams({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.sc1.panelPower', 300),
         makeUpdate('self.electrical.solar.sc2.panelPower', 120)
       ],
       live$: liveSubject.asObservable()
-    });
+    } });
     runtimeOptions.solarCharger = { trackedDevices: [], optionsById: { sc1: { arrayRatedPowerW: 400 } } };
     (runtimeOptions as Record<string, unknown>)['solarLayout'] = 'arc';
     fixture = TestBed.createComponent(WidgetSolarChargerComponent);
@@ -337,7 +331,6 @@ describe('WidgetSolarChargerComponent', () => {
     expect(arcItem('sc2')).toMatchObject({ arcPct: 100, scaleText: 'peak 120 W' });
 
     liveSubject.next(makeUpdate('self.electrical.solar.sc2.panelPower', 60));
-    (component as unknown as { flushPendingPathUpdates: () => void }).flushPendingPathUpdates();
     fixture.detectChanges();
     expect(arcItem('sc2')).toMatchObject({ arcPct: 50, scaleText: 'peak 120 W' });
 
@@ -347,7 +340,7 @@ describe('WidgetSolarChargerComponent', () => {
   });
 
   it('normalizes controller.* sub-path prefix so nested Signal K paths apply metric values correctly', () => {
-    dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
+    streams = new FakeWidgetStreams({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.bimini.controller.temperature', 38.5),
         makeUpdate('self.electrical.solar.bimini.controller.panelVoltage', 24.1),
@@ -356,7 +349,7 @@ describe('WidgetSolarChargerComponent', () => {
         makeUpdate('self.electrical.solar.bimini.controller.current', 12.0)
       ],
       live$: liveSubject.asObservable()
-    });
+    } });
 
     fixture = TestBed.createComponent(WidgetSolarChargerComponent);
     component = fixture.componentInstance;
@@ -377,12 +370,12 @@ describe('WidgetSolarChargerComponent', () => {
   });
 
   it('maps solar.power nested paths to panel power when available', () => {
-    dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
+    streams = new FakeWidgetStreams({ devices: {
       initial: [
         makeUpdate('self.electrical.solar.bimini.solar.power', 512, States.Warn)
       ],
       live$: liveSubject.asObservable()
-    });
+    } });
 
     fixture = TestBed.createComponent(WidgetSolarChargerComponent);
     component = fixture.componentInstance;

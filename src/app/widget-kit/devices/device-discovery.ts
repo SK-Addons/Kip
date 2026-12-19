@@ -1,0 +1,29 @@
+import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
+
+/** The `DEFAULT_CONFIG.paths` key under which a device widget declares its discovery path. */
+export const DEVICE_PATHS_KEY = 'devices';
+
+/**
+ * The config entry of a device widget's discovery path: a wildcard on the family root, observed
+ * through `WidgetStreamsDirective` like any path. Fixed (not shown in the options dialog), and of
+ * no single type, so it never becomes an automatic history series. Its `sampleTime` is the window
+ * the directive samples each device path by: at most one update per path per window.
+ *
+ * @param rootPattern The family root with a wildcard, e.g. `self.propulsion.*`.
+ * @param description What the widget discovers there, e.g. 'Engines'.
+ * @param sampleTime Sample window in ms; 500 by default.
+ * @returns The path config to put in `DEFAULT_CONFIG.paths[DEVICE_PATHS_KEY]`.
+ *
+ * @example
+ * paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.tanks.*', 'Tanks') }
+ */
+export function deviceDiscoveryPath(rootPattern: string, description: string, sampleTime = 500): IWidgetPath {
+  return {
+    description,
+    path: rootPattern,
+    source: 'default',
+    pathType: null,
+    isPathConfigurable: false,
+    sampleTime
+  };
+}

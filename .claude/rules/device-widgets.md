@@ -27,8 +27,8 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## Device identity
 
-- A family identifies devices either by id, or by id + source (source-aware) when the same id can come from several sources. The family's choice is deliberate; do not change it as a side effect.
-- Source-aware families keep the source through the whole flow and show the same id from two sources as two devices. If data arrives before the config, re-map it once the selected devices are known.
+- A device is identified by its id under the family root. Its data comes from the widget's one source (see `docs/architecture.md`, Widgets, Sources): two sources publishing the same id are one device, and choosing between them is done in Signal K (source priority). Do not build per-source devices: the data flow has no source to key them on.
+- If data arrives before the config, re-map it once the selected devices are known.
 
 ## Config
 
@@ -38,9 +38,9 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## Data flow
 
-- Discover devices with a wildcard path on the family root (from the shared family descriptor) in `DEFAULT_CONFIG.paths`, observed through `WidgetStreamsDirective`: the known paths arrive before `observe()` returns, then each update, raw (no sampling or unit conversion).
+- Discover devices with a wildcard path on the family root (from the shared family descriptor) in `DEFAULT_CONFIG.paths`, built with `deviceDiscoveryPath()`, observed through `WidgetStreamsDirective`.
 - Parse paths strictly into device + metric; ignore what does not match. Apply values through typed code, not loose property tables.
-- Paint the initial snapshot at once, then batch live updates with the shared batch window.
+- The directive paces the data: the known paths arrive before `observe()` returns (one first paint), then each path's latest update at most once per the path's `sampleTime` (500 ms by default), without unit conversion. Apply each update as it comes; a widget keeps no queue or timer of its own.
 - Keep the layers apart: raw snapshots → visible devices → view models → template. Templates render view models only. Combined severity is computed in the view model from per-metric states.
 - Ratings, ranges, names and zones come from `update.meta` (a metadata change arrives as an update of the path) and go through the shared metadata helper.
 
@@ -60,5 +60,5 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## Tests
 
-- Each family tests: discovery and subscription, initial paint and batching, device selection and its "show all" fallback, view models and layout choice, data arriving before the view or the config.
+- Each family tests: discovery and subscription, initial paint, device selection and its "show all" fallback, view models and layout choice, data arriving before the view or the config.
 - Source-aware families also test two sources for one id. Any family-specific parsing exception has its own regression test.

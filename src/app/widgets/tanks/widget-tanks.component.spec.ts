@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetTanksComponent } from './widget-tanks.component';
-import { DataService, IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
+import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
@@ -13,7 +15,7 @@ describe('WidgetTanksComponent', () => {
   let fixture: ComponentFixture<WidgetTanksComponent>;
   let component: WidgetTanksComponent;
   let live: Subject<IPathUpdateWithPath>;
-  let metaEvents: Subject<string>;
+  let streams: FakeWidgetStreams;
 
   const options = {
     ignoreZones: false,
@@ -21,14 +23,10 @@ describe('WidgetTanksComponent', () => {
     tank: { trackedDevices: [] as { id: string; source: string; key: string }[] }
   };
   const meta: Record<string, unknown> = {};
-  const data = {
-    subscribePathTreeWithInitial: vi.fn(),
-    getPathMeta: vi.fn((path: string) => meta[path] ?? null)
-  };
-  /** Signal K metadata arriving after the values: DataService emits the path on the tree's meta$. */
+  /** Signal K metadata arriving after the values: the path's update arrives again with it. */
   const setMeta = (path: string, value: unknown) => {
     meta[path] = value;
-    metaEvents.next(path);
+    streams.metaChanged(path);
   };
   const units = {
     convertToUnit: (unit: string, v: number) => unit === 'liter' ? v * 1000 : unit === 'gallon' ? v * 264.172 : v,
@@ -61,12 +59,11 @@ describe('WidgetTanksComponent', () => {
 
   const create = async (initial: IPathUpdateWithPath[]) => {
     live = new Subject<IPathUpdateWithPath>();
-    metaEvents = new Subject<string>();
-    data.subscribePathTreeWithInitial.mockReturnValue({ initial, live$: live.asObservable(), meta$: metaEvents.asObservable() });
+    streams = new FakeWidgetStreams({ devices: { initial, live$: live.asObservable() } }, path => meta[path] ?? null);
     await TestBed.configureTestingModule({
       imports: [WidgetTanksComponent],
       providers: [
-        { provide: DataService, useValue: data },
+        { provide: WidgetStreamsDirective, useValue: streams },
         { provide: WidgetRuntimeDirective, useValue: { options: () => options } },
         { provide: UnitsService, useValue: units },
       ]
@@ -89,7 +86,8 @@ describe('WidgetTanksComponent', () => {
 
   it('discovers tanks and orders them fuel, water, grey, black', async () => {
     await create(boat);
-    expect(data.subscribePathTreeWithInitial).toHaveBeenCalledWith('self.tanks.*');
+    expect(WidgetTanksComponent.DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.tanks.*', isPathConfigurable: false } });
+    expect(streams.observed).toContain('devices');
     expect(views().map(t => t.id)).toEqual(['fuel.0', 'fuel.1', 'freshWater.0', 'blackWater.0']);
   });
 

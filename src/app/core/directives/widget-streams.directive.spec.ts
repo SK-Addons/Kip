@@ -6,7 +6,7 @@ import { DataService, IPathUpdate } from '../services/data.service';
 import { SignalKDeltaService } from '../services/signalk-delta.service';
 import { UnitsService } from '../services/units.service';
 import { IDataStreamLoss } from '../services/connection-state-machine.service';
-import { signal } from '@angular/core';
+import { createEnvironmentInjector, EnvironmentInjector, signal } from '@angular/core';
 import { IWidgetSvcConfig, IWidgetPath } from '../interfaces/widgets-interface';
 import { IMeta, IPathValueData } from '../interfaces/app-interfaces';
 
@@ -726,27 +726,50 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
         directive = TestBed.inject(WidgetStreamsDirective);
     });
 
-    it('delivers the known paths under the prefix before observe() returns, then each update, with its path', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('delivers the known paths before observe() returns, then each path\'s latest update once per sampleTime', async () => {
+        vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('navigation.speedOverGround', 5));
-        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', pathType: 'number', convertUnitTo: 'x10' }));
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', pathType: 'number', convertUnitTo: 'x10', sampleTime: 500 }));
 
         const hits: [string, unknown][] = [];
         directive.observe('p', (update, path) => hits.push([path, update.data.value]));
         expect(hits).toEqual([['self.propulsion.port.revolutions', 30]]);
 
-        dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 31));
+        dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 40));
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 32));
+        await vi.advanceTimersByTimeAsync(499);
+        expect(hits).toHaveLength(1);
 
-        // Raw: no sampling delay, no unit conversion.
+        await vi.advanceTimersByTimeAsync(1);
+        // The latest of each path, together; no unit conversion.
         expect(hits).toEqual([
             ['self.propulsion.port.revolutions', 30],
-            ['self.propulsion.starboard.revolutions', 31],
             ['self.propulsion.port.revolutions', 32],
+            ['self.propulsion.starboard.revolutions', 40],
         ]);
     });
 
-    it('tracks staleness per path found under the prefix', () => {
+    it('delivers the first update at once when no path was known, then samples', async () => {
+        vi.useFakeTimers();
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        const hits: unknown[] = [];
+        directive.observe('p', update => hits.push(update.data.value));
+        expect(hits).toEqual([]);
+
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
+        expect(hits).toEqual([30]);
+
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 31));
+        expect(hits).toEqual([30]);
+        await vi.advanceTimersByTimeAsync(500);
+        expect(hits).toEqual([30, 31]);
+    });
+
+    it('tracks staleness per path found under the prefix, without waiting for the sample', () => {
         directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
         directive.observe('p', () => undefined);
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
@@ -759,18 +782,21 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
         expect(directive.stale()).toBe(false);
     });
 
-    it('delivers metadata changes as updates of the path', () => {
+    it('delivers metadata changes as updates of the path', async () => {
+        vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
         const hits: [string, unknown, string | undefined][] = [];
         directive.observe('p', (update, path) => hits.push([path, update.data.value, update.meta?.displayName]));
 
         metadataUpdates$.next({ context: 'self', path: 'propulsion.port.revolutions', meta: { description: 'Revs', units: 'Hz', displayName: 'Main', properties: {} } });
+        await vi.advanceTimersByTimeAsync(1000);
 
         expect(hits.at(-1)).toEqual(['self.propulsion.port.revolutions', 30, 'Main']);
     });
 
-    it('swaps the callback of an unchanged wildcard without scanning the cache again', () => {
+    it('swaps the callback of an unchanged wildcard without scanning the cache again', async () => {
+        vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
         const first: string[] = [];
@@ -780,21 +806,120 @@ describe('WidgetStreamsDirective wildcard paths (real DataService)', () => {
         expect(second).toEqual([]);
 
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 31));
+        await vi.advanceTimersByTimeAsync(1000);
         expect(first).toEqual(['self.propulsion.port.revolutions']);
         expect(second).toEqual(['self.propulsion.port.revolutions']);
     });
 
-    it('stops the wildcard and forgets its staleness when the path is removed', () => {
+    it('gives a pending sample to the new callback when the callback is swapped', async () => {
+        vi.useFakeTimers();
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        const first: unknown[] = [];
+        const second: unknown[] = [];
+        directive.observe('p', update => first.push(update.data.value));
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 31)); // pending
+
+        directive.observe('p', update => second.push(update.data.value));
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(first).toEqual([30]);
+        expect(second).toEqual([31]);
+    });
+
+    it('marks a path stale on arrival, before the sample delivers its value', async () => {
+        vi.useFakeTimers();
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        const values: unknown[] = [];
+        directive.observe('p', update => values.push(update.data.value));
+
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T00:02:00.000Z', lastValue: 30 }));
+        expect(directive.stale()).toBe(true);
+        expect(values).toEqual([30]);
+
+        await vi.advanceTimersByTimeAsync(500);
+        expect(values).toEqual([30, null]);
+    });
+
+    it('drops a pending sample when the directive is destroyed', async () => {
+        vi.useFakeTimers();
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
+        directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        const values: unknown[] = [];
+        directive.observe('p', update => values.push(update.data.value));
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 31)); // pending
+
+        TestBed.resetTestingModule(); // destroys the directive's injector
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(values).toEqual([30]);
+    });
+
+    it('stops the wildcard, its pending sample and its staleness when the path is removed', async () => {
+        vi.useFakeTimers();
         const hits: string[] = [];
         directive.setStreamsConfig(makeCfg({ path: 'self.propulsion.*' }));
         directive.observe('p', (_update, path) => hits.push(path));
         dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T00:02:00.000Z', lastValue: 30 }));
         expect(directive.stale()).toBe(true);
 
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 28)); // pending in the sample
         directive.applyStreamsConfigDiff(makeCfg({ path: '' }));
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 29));
+        await vi.advanceTimersByTimeAsync(2000);
 
         expect(directive.stale()).toBe(false);
         expect(hits).toEqual(['self.propulsion.port.revolutions', '']);
+    });
+});
+
+describe('WidgetStreamsDirective releases everything when a widget goes (real DataService)', () => {
+    it('leaves no DataService registration, tree listener or timer after 100 widgets came and went', async () => {
+        vi.useFakeTimers();
+        const dataPathUpdates$ = new Subject<IPathValueData>();
+        TestBed.configureTestingModule({
+            providers: [
+                DataService,
+                {
+                    provide: SignalKDeltaService,
+                    useValue: {
+                        subscribeDataPathsUpdates: () => dataPathUpdates$.asObservable(),
+                        subscribeMetadataUpdates: () => new Subject().asObservable(),
+                        subscribeNotificationsUpdates: () => new Subject().asObservable(),
+                        subscribeSelfUpdates: () => new Subject().asObservable(),
+                    },
+                },
+                { provide: UnitsService, useClass: FakeUnitsService }
+            ]
+        });
+        const data = TestBed.inject(DataService);
+        const internals = data as unknown as { _pathRegister: unknown[]; _pathUpdates$: Subject<unknown> };
+        const parent = TestBed.inject(EnvironmentInjector);
+        const reading = (path: string, value: number): IPathValueData =>
+            ({ context: 'self', path, source: 'n2k.1', timestamp: '2026-01-01T00:00:01.000Z', value });
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
+        const timersBefore = vi.getTimerCount(); // DataService's own statistics interval
+
+        for (let i = 0; i < 100; i++) {
+            const injector = createEnvironmentInjector([WidgetStreamsDirective], parent);
+            const directive = injector.get(WidgetStreamsDirective);
+            directive.setStreamsConfig({
+                ...makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }),
+                paths: {
+                    devices: { ...makeCfg({ path: 'self.propulsion.*' }).paths!['p' as never] as object, path: 'self.propulsion.*', pathID: 'devices', sampleTime: 500 } as never,
+                    speed: { ...makeCfg({ path: 'self.navigation.speedOverGround' }).paths!['p' as never] as object, path: 'self.navigation.speedOverGround', pathID: 'speed' } as never,
+                }
+            });
+            directive.observe('devices', () => undefined);
+            directive.observe('speed', () => undefined);
+            dataPathUpdates$.next(reading('propulsion.port.revolutions', 31 + i)); // leaves a sample pending
+            injector.destroy();
+        }
+
+        expect(internals._pathRegister).toHaveLength(0);
+        expect(internals._pathUpdates$.observed).toBe(false);
+        expect(vi.getTimerCount()).toBe(timersBefore);
+        vi.useRealTimers();
     });
 });

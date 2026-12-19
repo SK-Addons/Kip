@@ -1,8 +1,8 @@
-import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import type { IPathUpdate } from '../../core/services/data.service';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { AcLayout, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { TState } from '../../core/interfaces/signalk-interfaces';
@@ -13,6 +13,8 @@ import type { ITheme } from '../../core/services/app-service';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { autoScale, clamp01, formatNumber, formatPower, titleCase } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta, ValueAliases } from '../../widget-kit/devices/electrical-meta';
+import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 import type { AcLine, AcLineSnapshot, AcLineView, AcSnapshot, AcView } from './widget-ac.types';
 
 /**
@@ -27,12 +29,15 @@ import type { AcLine, AcLineSnapshot, AcLineView, AcSnapshot, AcView } from './w
   styleUrl: './widget-ac.component.scss',
   imports: [NgTemplateOutlet, WidgetLayoutComponent]
 })
-export class WidgetAcComponent implements OnDestroy {
+export class WidgetAcComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
+  private static readonly ROOT_PATTERN = 'self.electrical.ac.*';
+
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
+    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetAcComponent.ROOT_PATTERN, 'AC sources') },
     color: 'blue',
     ignoreZones: false,
     acLayout: 'rows',
@@ -42,8 +47,6 @@ export class WidgetAcComponent implements OnDestroy {
     }
   };
 
-  private static readonly ROOT_PATTERN = 'self.electrical.ac.*';
-  private static readonly PATH_BATCH_WINDOW_MS = 500;
   /** Below this a source counts as having no supply. */
   private static readonly OFF_VOLTS = 50;
   private static readonly LINES: AcLine[] = ['line1', 'line2', 'line3'];
@@ -52,14 +55,12 @@ export class WidgetAcComponent implements OnDestroy {
   protected readonly arcPath = 'M 21.7 78.3 A 40 40 0 1 1 78.3 78.3';
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly data = inject(DataService);
+  private readonly streams = inject(WidgetStreamsDirective);
   private readonly units = inject(UnitsService);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly meta = new ElectricalMeta(this.data, this.units);
+  /** Signal K metadata of the AC paths, as their updates deliver it. */
+  private readonly pathMeta = new PathMetaStore();
+  private readonly meta = new ElectricalMeta(this.pathMeta.get, this.units);
 
-  private pathBatchTimerId: number | null = null;
-  private initialPathPaintDone = false;
-  private readonly pendingPathUpdates = new Map<string, { id: string; key: string; path: string; value: unknown; state: TState | null }>();
   /** Highest current seen per "<id>.<phase name>", the bar's scale when Signal K sets no range. It never shrinks. */
   private readonly maxCurrentSeen = new Map<string, number>();
   /** Bumped when Signal K metadata changes on a source's current: recomputes the views. */
@@ -110,25 +111,10 @@ export class WidgetAcComponent implements OnDestroy {
       untracked(() => this.trackedIds.set(this.normalizeTracked(cfg)));
     });
 
-    const tree = this.data.subscribePathTreeWithInitial(WidgetAcComponent.ROOT_PATTERN);
-    if (tree.initial.length) {
-      for (const update of tree.initial) this.enqueuePathUpdate(update, true);
-      this.flushPendingPathUpdates();
-      this.initialPathPaintDone = true;
-    }
-    tree.live$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update => this.enqueuePathUpdate(update));
-    // The name, the limit and the zones set in Signal K on a current can arrive or change after the values.
-    tree.meta$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(path => {
-      const match = WidgetAcComponent.parsePath(path);
-      if (match && /(^|\.)current$/.test(match.key) && this.sources()[match.id]) this.metaRevision.update(v => v + 1);
+    effect(() => {
+      if (!this.runtime.options()) return;
+      untracked(() => this.observeSources());
     });
-  }
-
-  ngOnDestroy(): void {
-    if (this.pathBatchTimerId !== null) {
-      clearTimeout(this.pathBatchTimerId);
-      this.pathBatchTimerId = null;
-    }
   }
 
   private normalizeTracked(cfg: IWidgetSvcConfig): string[] {
@@ -186,55 +172,32 @@ export class WidgetAcComponent implements OnDestroy {
     return s.totalPower != null || WidgetAcComponent.activeLines(s).length > 0;
   }
 
-  private enqueuePathUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
-    const match = WidgetAcComponent.parsePath(update.path);
-    if (!match) return;
-    const value = update.update?.data?.value ?? null;
-    const state = update.update?.state ?? null;
-    this.pendingPathUpdates.set(`${match.id}::${match.key}`, { ...match, path: update.path, value, state });
-
-    if (fromInitial) return;
-    if (!this.initialPathPaintDone) {
-      this.initialPathPaintDone = true;
-      this.flushPendingPathUpdates();
-      return;
-    }
-    if (this.pathBatchTimerId !== null) return;
-    this.pathBatchTimerId = window.setTimeout(() => {
-      this.pathBatchTimerId = null;
-      this.flushPendingPathUpdates();
-    }, WidgetAcComponent.PATH_BATCH_WINDOW_MS);
+  /**
+   * Observes the AC source paths. The directive delivers the known ones at once, then each path's
+   * latest update once per sample.
+   */
+  private observeSources(): void {
+    this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
   }
 
-  private flushPendingPathUpdates(): void {
-    if (!this.pendingPathUpdates.size) return;
-    const updates = [...this.pendingPathUpdates.values()];
-    this.pendingPathUpdates.clear();
-
-    const known = new Set(this.discoveredIds());
-    let discovered = false;
-    for (const u of updates) {
-      if (!known.has(u.id)) { known.add(u.id); discovered = true; }
+  /** One AC path update: its metadata (name, limit, zones on a current) and its value. */
+  private onPathUpdate(path: string, update: IPathUpdate): void {
+    const match = WidgetAcComponent.parsePath(path);
+    if (!match) return;
+    // The name, the limit and the zones set in Signal K on a current can arrive or change after the values.
+    if (this.pathMeta.record(path, update.meta) && /(^|\.)current$/.test(match.key)) {
+      this.metaRevision.update(v => v + 1);
     }
-    if (discovered) this.discoveredIds.set([...known].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
-
-    // Each source's snapshot is copied once per batch.
-    const current = this.sources();
-    const drafts = new Map<string, AcSnapshot>();
-    const changed = new Set<string>();
-    for (const u of updates) {
-      let draft = drafts.get(u.id);
-      if (!draft) {
-        const prev = current[u.id];
-        draft = prev ? { ...prev, phases: { ...prev.phases } } : { id: u.id, phases: {} };
-        drafts.set(u.id, draft);
-      }
-      if (WidgetAcComponent.applyValue(draft, u.key, u.value, u.state, u.path)) changed.add(u.id);
+    const { id, key } = match;
+    if (!this.discoveredIds().includes(id)) {
+      this.discoveredIds.update(ids => [...ids, id].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
     }
-    if (!changed.size) return;
-    const next = { ...current };
-    for (const id of changed) next[id] = drafts.get(id)!;
-    this.sources.set(next);
+    this.sources.update(current => {
+      const prev = current[id];
+      const source: AcSnapshot = prev ? { ...prev, phases: { ...prev.phases } } : { id, phases: {} };
+      if (!WidgetAcComponent.applyValue(source, key, update.data.value ?? null, update.state ?? null, path)) return current;
+      return { ...current, [id]: source };
+    });
   }
 
   /** Applies one Signal K value to the source; false when nothing changed or the key is not used. */

@@ -923,7 +923,7 @@
         </mat-tab>
       }
       <!-- Paths stuff -->
-      @if (($safeNavigationMigration(widgetConfig?.paths) !== undefined)) {
+      @if (hasConfigurablePaths) {
         <mat-tab label="Paths">
           <div class="tab-content">
             <div>

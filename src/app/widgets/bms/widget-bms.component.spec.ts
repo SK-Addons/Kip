@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetBmsComponent } from './widget-bms.component';
-import { DataService, IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
+import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
@@ -12,6 +14,7 @@ describe('WidgetBmsComponent', () => {
     let fixture: ComponentFixture<WidgetBmsComponent>;
     let component: WidgetBmsComponent;
     let liveSubject: Subject<IPathUpdateWithPath>;
+    let streams: FakeWidgetStreams;
 
     const runtimeOptions = {
         color: 'contrast',
@@ -25,10 +28,6 @@ describe('WidgetBmsComponent', () => {
                 metrics: [] as string[]
             }
         }
-    };
-
-    const dataServiceMock = {
-        subscribePathTreeWithInitial: vi.fn()
     };
 
     const runtimeMock = {
@@ -77,64 +76,19 @@ describe('WidgetBmsComponent', () => {
         runtimeOptions.bms.cardMode.displayMode = 'full';
         runtimeOptions.bms.cardMode.metrics = [];
 
-        dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
-            initial: [
-                makeUpdate('self.electrical.batteries.bat1.voltage', 12.4),
-                makeUpdate('self.electrical.batteries.bat2.voltage', 12.6)
-            ],
-            live$: liveSubject.asObservable()
-        });
-
         await TestBed.configureTestingModule({
             imports: [WidgetBmsComponent],
             providers: [
-                { provide: DataService, useValue: dataServiceMock },
+                // Resolved when the component is created, so each test's createWith() sets its paths first.
+                { provide: WidgetStreamsDirective, useFactory: () => streams },
                 { provide: WidgetRuntimeDirective, useValue: runtimeMock },
                 { provide: UnitsService, useValue: unitsMock }
             ]
         }).compileComponents();
-
-        fixture = TestBed.createComponent(WidgetBmsComponent);
-        component = fixture.componentInstance;
-        fixture.componentRef.setInput('id', 'w-bms-1');
-        fixture.componentRef.setInput('type', 'widget-bms');
-        fixture.componentRef.setInput('theme', themeMock);
-    });
-
-    it('flushes all initial cached paths once, then batches live updates', async () => {
-        vi.useFakeTimers();
-        try {
-            fixture.detectChanges();
-
-            expect(dataServiceMock.subscribePathTreeWithInitial).toHaveBeenCalledWith('self.electrical.batteries.*');
-            expect((component as unknown as {
-                discoveredBatteryIds: () => string[];
-            }).discoveredBatteryIds()).toEqual(['bat1', 'bat2']);
-
-            const flushSpy = vi.spyOn(component as unknown as {
-                flushPendingPathUpdates: () => void;
-            }, 'flushPendingPathUpdates');
-
-            flushSpy.mockClear();
-
-            liveSubject.next(makeUpdate('self.electrical.batteries.bat3.voltage', 12.7));
-
-            expect(flushSpy).not.toHaveBeenCalled();
-            await vi.advanceTimersByTimeAsync(499);
-            expect(flushSpy).not.toHaveBeenCalled();
-
-            await vi.advanceTimersByTimeAsync(1);
-            expect(vi.mocked(flushSpy).mock.calls.length).toBe(1);
-            expect((component as unknown as {
-                discoveredBatteryIds: () => string[];
-            }).discoveredBatteryIds()).toEqual(['bat1', 'bat2', 'bat3']);
-        } finally {
-            vi.useRealTimers();
-        }
     });
 
     const createWith = (initial: IPathUpdateWithPath[]) => {
-        dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({ initial, live$: liveSubject.asObservable() });
+        streams = new FakeWidgetStreams({ devices: { initial, live$: liveSubject.asObservable() } });
         fixture = TestBed.createComponent(WidgetBmsComponent);
         component = fixture.componentInstance;
         fixture.componentRef.setInput('id', 'w-bms-1');
@@ -143,6 +97,25 @@ describe('WidgetBmsComponent', () => {
         fixture.detectChanges();
         return fixture.nativeElement as HTMLElement;
     };
+
+    it('paints the initial cached paths at once, then applies each live update', () => {
+        createWith([
+            makeUpdate('self.electrical.batteries.bat1.voltage', 12.4),
+            makeUpdate('self.electrical.batteries.bat2.voltage', 12.6)
+        ]);
+
+        expect(WidgetBmsComponent.DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.electrical.batteries.*', isPathConfigurable: false } });
+        expect(streams.observed).toContain('devices');
+        const discovered = () => (component as unknown as { discoveredBatteryIds: () => string[] }).discoveredBatteryIds();
+        expect(discovered()).toEqual(['bat1', 'bat2']);
+
+        liveSubject.next(makeUpdate('self.electrical.batteries.bat3.voltage', 12.7));
+        liveSubject.next(makeUpdate('self.electrical.batteries.bat1.voltage', 12.9));
+
+        expect(discovered()).toEqual(['bat1', 'bat2', 'bat3']);
+        expect(items().find(i => i.id === 'bat3')?.voltsText).toBe('12.7');
+        expect(items().find(i => i.id === 'bat1')?.voltsText).toBe('12.9');
+    });
 
     const items = () => (component as unknown as {
         modernItems: () => { id: string; name: string; isBank: boolean; socValue: string; stateText: string; voltsText: string; ampsText: string; details: string; timeText: string; litSegments: number }[];

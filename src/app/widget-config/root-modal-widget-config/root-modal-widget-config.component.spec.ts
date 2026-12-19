@@ -55,6 +55,19 @@ describe('ModalWidgetComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('shows the Paths tab only when a path is configurable', () => {
+    const fixed = { description: 'Engines', path: 'self.propulsion.*', source: 'default', pathType: null, isPathConfigurable: false, sampleTime: 500 };
+    const shows = (paths: IWidgetSvcConfig['paths']) => {
+      (component as unknown as { widgetConfig: IWidgetSvcConfig }).widgetConfig = { paths };
+      return component.hasConfigurablePaths;
+    };
+
+    expect(shows(undefined)).toBe(false);
+    expect(shows({ devices: fixed })).toBe(false);
+    expect(shows({ devices: fixed, acPvPower: { ...fixed, isPathConfigurable: true } })).toBe(true);
+    expect(shows([])).toBe(true); // a path list: paths are added from another tab
+  });
+
   it('rejects a tachometer maximum below 1000 rpm', () => {
     const generate = (component as unknown as { generateFormGroups: (data: object) => UntypedFormGroup }).generateFormGroups.bind(component);
     const form = generate({ engineMaxRpm: 500 });

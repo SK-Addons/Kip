@@ -1,10 +1,8 @@
-import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription } from 'rxjs';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import type { IPathUpdate } from '../../core/services/data.service';
 import { UnitsService } from '../../core/services/units.service';
 import { InverterLayout, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
@@ -16,13 +14,12 @@ import { controlColors } from '../../widget-kit/controls/control-colors';
 import { chargeStageStep } from '../../widget-kit/devices/charge-stage';
 import { autoScale, clamp01, formatNumber, formatPower, formatTemperature, positiveOrNull, ratingOf, titleCase } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta, ValueAliases } from '../../widget-kit/devices/electrical-meta';
+import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 import type { InverterPvView, InverterShoreView, InverterSnapshot, InverterView } from './widget-inverter.types';
 
-/** A Signal K update waiting for the next batch: an inverter reading, the battery side from its charger, or AC PV. */
-type PendingUpdate =
-  | { kind: 'inverter'; id: string; key: string; path: string; value: unknown; state: TState | null }
-  | { kind: 'charger'; id: string; key: string; value: unknown }
-  | { kind: 'pv'; id: string; line: string | null; path: string; value: unknown };
+/** A battery reading from the charger half of an inverter/charger. */
+interface ChargerReading { id: string; key: string; value: unknown }
 
 /**
  * Inverters and inverter/chargers (Signal K `electrical.inverters.<id>`): battery DC in, AC power
@@ -35,10 +32,21 @@ type PendingUpdate =
   styleUrl: './widget-inverter.component.scss',
   imports: [NgTemplateOutlet, WidgetLayoutComponent]
 })
-export class WidgetInverterComponent implements OnDestroy {
+export class WidgetInverterComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
+
+  private static readonly ROOT_PATTERN = 'self.electrical.inverters.*';
+  /** Inverter/chargers (Victron Multis) publish their battery side under the charger with the same id. */
+  private static readonly CHARGER_PATTERN = 'self.electrical.chargers.*';
+  /** Config path key of the charger tree. */
+  private static readonly CHARGERS_KEY = 'chargers';
+  /** AC-coupled PV inverters (Victron publishes them as electrical.pvinverter.<id>): config path key -> pattern. */
+  private static readonly PV_PATTERNS: Readonly<Record<string, string>> = {
+    pvInverter: 'self.electrical.pvinverter.*',
+    pvInverters: 'self.electrical.pvinverters.*'
+  };
 
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
     color: 'blue',
@@ -50,6 +58,10 @@ export class WidgetInverterComponent implements OnDestroy {
     // The Paths tab's picker lists only this boat's paths.
     filterSelfPaths: true,
     paths: {
+      [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetInverterComponent.ROOT_PATTERN, 'Inverters'),
+      [WidgetInverterComponent.CHARGERS_KEY]: deviceDiscoveryPath(WidgetInverterComponent.CHARGER_PATTERN, 'Inverter/charger battery side'),
+      pvInverter: deviceDiscoveryPath(WidgetInverterComponent.PV_PATTERNS['pvInverter'], 'AC PV inverters'),
+      pvInverters: deviceDiscoveryPath(WidgetInverterComponent.PV_PATTERNS['pvInverters'], 'AC PV inverters (plural root)'),
       // Optional. Empty: find AC-coupled PV automatically (electrical.pvinverter(s).*). Set: use this path.
       acPvPower: {
         description: 'AC PV Power (optional; empty finds the PV inverter automatically)',
@@ -71,14 +83,8 @@ export class WidgetInverterComponent implements OnDestroy {
     }
   };
 
-  private static readonly ROOT_PATTERN = 'self.electrical.inverters.*';
-  /** Inverter/chargers (Victron Multis) publish their battery side under the charger with the same id. */
-  private static readonly CHARGER_PATTERN = 'self.electrical.chargers.*';
-  /** AC-coupled PV inverters (Victron publishes them as electrical.pvinverter.<id>). */
-  private static readonly PV_PATTERNS = ['self.electrical.pvinverter.*', 'self.electrical.pvinverters.*'];
   /** AC PV power of a PV inverter: its total, or one line's. */
   private static readonly PV_POWER_PATH = /^self\.electrical\.pvinverters?\.([^.]+)\.(?:(l[123])\.)?power$/;
-  private static readonly PATH_BATCH_WINDOW_MS = 500;
   /** Below this the output counts as off. */
   private static readonly OFF_VOLTS = 50;
   /** Reverse flow smaller than this is treated as no flow, so the arrow does not flicker around zero. */
@@ -91,18 +97,21 @@ export class WidgetInverterComponent implements OnDestroy {
   private static readonly PV_PRODUCING_W = 20;
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly data = inject(DataService);
+  private readonly streams = inject(WidgetStreamsDirective);
   private readonly units = inject(UnitsService);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly meta = new ElectricalMeta(this.data, this.units);
+  /** Signal K metadata of the inverter, PV and AC PV paths, as their updates deliver it. */
+  private readonly pathMeta = new PathMetaStore();
+  private readonly meta = new ElectricalMeta(this.pathMeta.get, this.units);
 
-  private pathBatchTimerId: number | null = null;
-  private initialPathPaintDone = false;
-  private readonly pendingPathUpdates = new Map<string, PendingUpdate>();
   /** Every inverter id seen under electrical.inverters (discoveredIds, as a set). */
   private readonly inverterIds = new Set<string>();
   /** Latest charger readings for ids not (yet) seen as inverters: plain chargers, or an inverter/charger not discovered yet. */
-  private readonly parkedChargerUpdates = new Map<string, PendingUpdate>();
+  private readonly parkedChargerUpdates = new Map<string, ChargerReading>();
+  /**
+   * Latest update of each PV inverter path, kept while AC PV is hidden too: the PV trees are observed
+   * once (there is no unobserve), so switching AC PV back on repaints from here.
+   */
+  private readonly latestPvUpdates = new Map<string, IPathUpdate>();
   /** Highest output current seen per inverter: the bar's scale when Signal K sets no rating. It never shrinks. */
   private readonly maxCurrentSeen = new Map<string, number>();
   /** Highest AC PV power seen: its bar's scale without a rating. It never shrinks. */
@@ -117,7 +126,6 @@ export class WidgetInverterComponent implements OnDestroy {
   protected readonly pvPower = signal<Record<string, { total?: number | null; lines?: Record<string, number | null> }>>({});
   /** AC-coupled PV from the path set in the widget options, in W. */
   protected readonly pvManual = signal<number | null>(null);
-  private readonly streams = inject(WidgetStreamsDirective, { optional: true });
   protected readonly showAcPv = computed(() => this.runtime.options()?.inverterShowAcPv === true);
   private readonly pvManualPath = computed(() => {
     const paths = this.runtime.options()?.paths;
@@ -160,45 +168,19 @@ export class WidgetInverterComponent implements OnDestroy {
       untracked(() => this.trackedIds.set(this.normalizeTracked(cfg)));
     });
 
-    const tree = this.data.subscribePathTreeWithInitial(WidgetInverterComponent.ROOT_PATTERN);
-    if (tree.initial.length) {
-      for (const update of tree.initial) this.enqueuePathUpdate(update, true);
-      this.flushPendingPathUpdates();
-      this.initialPathPaintDone = true;
-    }
-    tree.live$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update => this.enqueuePathUpdate(update));
-    // The name, the ratings and the zones set in Signal K on an output can arrive or change after the values.
-    tree.meta$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(path => {
-      const match = WidgetInverterComponent.parsePath(path);
-      const field = match && INVERTER_FIELDS.fieldOf(match.key);
-      if (field && PATH_FIELDS[field] && this.inverters()[match.id]) this.metaChanged();
+    effect(() => {
+      if (!this.runtime.options()) return;
+      untracked(() => this.observeDevices());
     });
 
-    const chargers = this.data.subscribePathTreeWithInitial(WidgetInverterComponent.CHARGER_PATTERN);
-    for (const update of chargers.initial) this.enqueueChargerUpdate(update, true);
-    this.flushPendingPathUpdates();
-    chargers.live$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update => this.enqueueChargerUpdate(update));
-
-    // Found automatically: Victron-style electrical.pvinverter(s).<id>, observed only while AC PV is shown.
+    // AC PV found automatically is shown only while switched on: turning it on paints the PV paths
+    // received so far, turning it off drops them.
     effect(onCleanup => {
       if (!this.showAcPv()) return;
-      const subscriptions = new Subscription();
       untracked(() => {
-        for (const pattern of WidgetInverterComponent.PV_PATTERNS) {
-          const pv = this.data.subscribePathTreeWithInitial(pattern);
-          for (const update of pv.initial) this.enqueuePvUpdate(update, true);
-          subscriptions.add(pv.live$.subscribe(update => this.enqueuePvUpdate(update)));
-          subscriptions.add(pv.meta$.subscribe(path => {
-            if (WidgetInverterComponent.PV_POWER_PATH.test(path)) this.metaChanged();
-          }));
-        }
-        this.flushPendingPathUpdates();
+        for (const [path, update] of this.latestPvUpdates) this.applyPvPathUpdate(path, update);
       });
       onCleanup(() => {
-        subscriptions.unsubscribe();
-        for (const [key, update] of this.pendingPathUpdates) {
-          if (update.kind === 'pv') this.pendingPathUpdates.delete(key);
-        }
         this.pvPaths.clear();
         this.pvPower.set({});
       });
@@ -206,28 +188,19 @@ export class WidgetInverterComponent implements OnDestroy {
 
     // Set by hand: the AC PV power path in the widget options (any path, in W). Observed again whenever
     // the path changes: the streams helper drops the registration while the path is empty.
-    effect(onCleanup => {
+    effect(() => {
       const path = this.pvManualPath();
       untracked(() => {
         this.pvManual.set(null);
         if (!path) return;
-        const metaChanges = this.data.subscribePathTreeWithInitial(path).meta$.subscribe(changed => {
-          if (changed === path) this.metaChanged();
-        });
-        onCleanup(() => metaChanges.unsubscribe());
-        this.streams?.observe('acPvPower', update => {
+        this.streams.observe('acPvPower', (update, updatePath) => {
+          // Its display range can arrive or change after the value.
+          if (updatePath && this.pathMeta.record(updatePath, update.meta)) this.metaChanged();
           const value = update?.data?.value;
           this.pvManual.set(typeof value === 'number' && Number.isFinite(value) ? value : null);
         });
       });
     });
-  }
-
-  ngOnDestroy(): void {
-    if (this.pathBatchTimerId !== null) {
-      clearTimeout(this.pathBatchTimerId);
-      this.pathBatchTimerId = null;
-    }
   }
 
   private metaChanged(): void {
@@ -255,120 +228,97 @@ export class WidgetInverterComponent implements OnDestroy {
     return s.dcVoltage != null || s.acOutVoltage != null || s.acOutCurrent != null || s.acOutPower != null || s.acInVoltage != null;
   }
 
-  private enqueuePathUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
-    const match = WidgetInverterComponent.parsePath(update.path);
+  /**
+   * Observes the inverter, charger and PV inverter trees. The directive delivers the known paths at
+   * once, then each path's latest update once per sample. Observing again (config change) keeps the subscriptions.
+   */
+  private observeDevices(): void {
+    this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onInverterUpdate(path, update));
+    this.streams.observe(WidgetInverterComponent.CHARGERS_KEY, (update, path) => this.onChargerUpdate(path, update));
+    for (const key of Object.keys(WidgetInverterComponent.PV_PATTERNS)) {
+      this.streams.observe(key, (update, path) => this.onPvUpdate(path, update));
+    }
+  }
+
+  /** One inverter path update: its metadata (name, ratings, zones on an output) and its value. */
+  private onInverterUpdate(path: string, update: IPathUpdate): void {
+    const match = WidgetInverterComponent.parsePath(path);
     if (!match) return;
-    this.enqueue(`${match.id}::${match.key}`, {
-      kind: 'inverter', ...match, path: update.path, value: update.update?.data?.value ?? null, state: update.update?.state ?? null
-    }, fromInitial);
+    // The name, the ratings and the zones set in Signal K on an output can arrive or change after the values.
+    const field = INVERTER_FIELDS.fieldOf(match.key);
+    if (this.pathMeta.record(path, update.meta) && field && PATH_FIELDS[field] && this.inverters()[match.id]) this.metaChanged();
+    const { id, key } = match;
+    const parked = this.discoverInverter(id);
+    this.updateInverter(id, draft => {
+      let changed = false;
+      for (const reading of parked) changed = WidgetInverterComponent.applyChargerValue(draft, reading.key, reading.value) || changed;
+      return WidgetInverterComponent.applyValue(draft, key, update.data?.value ?? null, update.state ?? null, path) || changed;
+    });
+  }
+
+  /** Adds an inverter id seen for the first time; returns the charger readings parked until it showed up. */
+  private discoverInverter(id: string): ChargerReading[] {
+    if (this.inverterIds.has(id)) return [];
+    this.inverterIds.add(id);
+    this.discoveredIds.set([...this.inverterIds].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
+    const parked: ChargerReading[] = [];
+    for (const [key, reading] of this.parkedChargerUpdates) {
+      if (reading.id !== id) continue;
+      parked.push(reading);
+      this.parkedChargerUpdates.delete(key);
+    }
+    return parked;
   }
 
   /**
    * Battery readings from the charger half of an inverter/charger; never adds an inverter of its own.
    * Readings of chargers that are not inverters are parked, so plain chargers don't rebuild the view.
    */
-  private enqueueChargerUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
-    const match = /^self\.electrical\.chargers\.([^.]+)\.(voltage|current|power|capacity\.stateOfCharge)$/.exec(update.path);
+  private onChargerUpdate(path: string, update: IPathUpdate): void {
+    const match = /^self\.electrical\.chargers\.([^.]+)\.(voltage|current|power|capacity\.stateOfCharge)$/.exec(path);
     if (!match) return;
     const [, id, key] = match;
-    const pending: PendingUpdate = { kind: 'charger', id, key, value: update.update?.data?.value ?? null };
-    const pendingKey = `${id}::charger.${key}`;
-    if (this.inverterIds.has(id)) this.enqueue(pendingKey, pending, fromInitial);
-    else this.parkedChargerUpdates.set(pendingKey, pending);
+    const value = update.data?.value ?? null;
+    if (this.inverterIds.has(id)) this.updateInverter(id, draft => WidgetInverterComponent.applyChargerValue(draft, key, value));
+    else this.parkedChargerUpdates.set(`${id}::${key}`, { id, key, value });
   }
 
-  /** AC PV power per PV inverter: a total `power`, or `l1/l2/l3.power` per line (three-phase). */
-  private enqueuePvUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
-    const match = WidgetInverterComponent.PV_POWER_PATH.exec(update.path);
+  /** Applies readings to a copy of the inverter's snapshot; the map stays the same object when nothing changed. */
+  private updateInverter(id: string, apply: (draft: InverterSnapshot) => boolean): void {
+    this.inverters.update(current => {
+      const prev = current[id];
+      const draft: InverterSnapshot = prev ? { ...prev, readings: { ...prev.readings } } : { id, readings: {} };
+      return apply(draft) ? { ...current, [id]: draft } : current;
+    });
+  }
+
+  /** A PV inverter power update: kept for when AC PV is switched on, applied while it is on. */
+  private onPvUpdate(path: string, update: IPathUpdate): void {
+    const match = WidgetInverterComponent.PV_POWER_PATH.exec(path);
     if (!match) return;
+    this.latestPvUpdates.set(path, update);
+    if (this.showAcPv()) this.applyPvPathUpdate(path, update, match);
+  }
+
+  /**
+   * AC PV power per PV inverter: a total `power`, or `l1/l2/l3.power` per line (three-phase). The PV
+   * state stays the same object when the value did not change.
+   */
+  private applyPvPathUpdate(path: string, update: IPathUpdate, match = WidgetInverterComponent.PV_POWER_PATH.exec(path)): void {
+    if (!match) return;
+    // Its display range can arrive or change after the value.
+    if (this.pathMeta.record(path, update.meta)) this.metaChanged();
     const [, id, line] = match;
-    this.enqueue(`pv::${update.path}`, { kind: 'pv', id, line: line ?? null, path: update.path, value: update.update?.data?.value ?? null }, fromInitial);
-  }
+    const known = this.pvPaths.get(id) ?? { lines: {} };
+    if (line) known.lines[line] = path; else known.total = path;
+    this.pvPaths.set(id, known);
 
-  private enqueue(key: string, update: PendingUpdate, fromInitial: boolean): void {
-    this.pendingPathUpdates.set(key, update);
-    if (!fromInitial) this.scheduleFlush();
-  }
-
-  /** The first live update paints at once (when nothing came with the initial values); later ones in batches. */
-  private scheduleFlush(): void {
-    if (!this.initialPathPaintDone) {
-      this.initialPathPaintDone = true;
-      this.flushPendingPathUpdates();
-      return;
-    }
-    if (this.pathBatchTimerId !== null) return;
-    this.pathBatchTimerId = window.setTimeout(() => {
-      this.pathBatchTimerId = null;
-      this.flushPendingPathUpdates();
-    }, WidgetInverterComponent.PATH_BATCH_WINDOW_MS);
-  }
-
-  private flushPendingPathUpdates(): void {
-    if (!this.pendingPathUpdates.size) return;
-    const updates = [...this.pendingPathUpdates.values()];
-    this.pendingPathUpdates.clear();
-
-    // New inverters, then the charger readings parked until their inverter showed up.
-    let discovered = false;
-    for (const u of updates) {
-      if (u.kind === 'inverter' && !this.inverterIds.has(u.id)) { this.inverterIds.add(u.id); discovered = true; }
-    }
-    if (discovered) {
-      this.discoveredIds.set([...this.inverterIds].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
-      for (const [key, u] of this.parkedChargerUpdates) {
-        if (!this.inverterIds.has(u.id)) continue;
-        updates.push(u);
-        this.parkedChargerUpdates.delete(key);
-      }
-    }
-
-    this.applyInverterUpdates(updates);
-    this.applyPvUpdates(updates);
-  }
-
-  /** Applies inverter and charger readings, copying each inverter's snapshot once per batch. */
-  private applyInverterUpdates(updates: PendingUpdate[]): void {
-    const current = this.inverters();
-    const drafts = new Map<string, InverterSnapshot>();
-    const changed = new Set<string>();
-    for (const u of updates) {
-      if (u.kind === 'pv') continue;
-      let draft = drafts.get(u.id);
-      if (!draft) {
-        const prev = current[u.id];
-        draft = prev ? { ...prev, readings: { ...prev.readings } } : { id: u.id, readings: {} };
-        drafts.set(u.id, draft);
-      }
-      const applied = u.kind === 'charger'
-        ? WidgetInverterComponent.applyChargerValue(draft, u.key, u.value)
-        : WidgetInverterComponent.applyValue(draft, u.key, u.value, u.state, u.path);
-      if (applied) changed.add(u.id);
-    }
-    if (!changed.size) return;
-    const next = { ...current };
-    for (const id of changed) next[id] = drafts.get(id)!;
-    this.inverters.set(next);
-  }
-
-  /** Applies AC PV readings; the PV state stays the same object when no value changed. */
-  private applyPvUpdates(updates: PendingUpdate[]): void {
-    const pv = updates.filter((u): u is Extract<PendingUpdate, { kind: 'pv' }> => u.kind === 'pv');
-    if (!pv.length) return;
+    const value = update.data?.value;
+    const watts = typeof value === 'number' && Number.isFinite(value) ? value : null;
     this.pvPower.update(current => {
-      let next = current;
-      for (const u of pv) {
-        const known = this.pvPaths.get(u.id) ?? { lines: {} };
-        if (u.line) known.lines[u.line] = u.path; else known.total = u.path;
-        this.pvPaths.set(u.id, known);
-
-        const watts = typeof u.value === 'number' && Number.isFinite(u.value) ? u.value : null;
-        const prev = next[u.id] ?? {};
-        if (Object.is(u.line ? prev.lines?.[u.line] : prev.total, watts)) continue;
-        if (next === current) next = { ...current };
-        next[u.id] = u.line ? { ...prev, lines: { ...prev.lines, [u.line]: watts } } : { ...prev, total: watts };
-      }
-      return next;
+      const prev = current[id] ?? {};
+      if (Object.is(line ? prev.lines?.[line] : prev.total, watts)) return current;
+      return { ...current, [id]: line ? { ...prev, lines: { ...prev.lines, [line]: watts } } : { ...prev, total: watts } };
     });
   }
 

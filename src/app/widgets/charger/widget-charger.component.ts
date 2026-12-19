@@ -1,7 +1,7 @@
-import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import type { IPathUpdate } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { UnitsService } from '../../core/services/units.service';
@@ -15,6 +15,7 @@ import type { ChargerSnapshot } from './widget-charger.types';
 import { CHARGE_STAGES, chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -26,7 +27,7 @@ function escapeRegex(value: string): string {
   styleUrl: './widget-charger.component.scss',
   imports: [NgTemplateOutlet, WidgetLayoutComponent],
 })
-export class WidgetChargerComponent implements OnDestroy {
+export class WidgetChargerComponent {
   private static readonly CHARGER_DESCRIPTOR = getElectricalWidgetFamilyDescriptor('widget-charger');
   private static readonly SELF_ROOT_PATH = (() => {
     const root = WidgetChargerComponent.CHARGER_DESCRIPTOR?.selfRootPath;
@@ -35,9 +36,9 @@ export class WidgetChargerComponent implements OnDestroy {
   })();
   private static readonly ROOT_PATTERN = `${WidgetChargerComponent.SELF_ROOT_PATH}.*`;
   private static readonly PATH_REGEX = new RegExp(`^${escapeRegex(WidgetChargerComponent.SELF_ROOT_PATH)}\\.([^.]+)\\.(.+)$`);
-  private static readonly PATH_BATCH_WINDOW_MS = 500;
 
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
+    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetChargerComponent.ROOT_PATTERN, 'Chargers') },
     color: 'contrast',
     ignoreZones: false,
     chargerLayout: 'rows',
@@ -52,16 +53,21 @@ export class WidgetChargerComponent implements OnDestroy {
   public theme = input.required<ITheme>();
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly data = inject(DataService);
+  private readonly streams = inject(WidgetStreamsDirective);
   private readonly units = inject(UnitsService);
-  private readonly destroyRef = inject(DestroyRef);
-
-  private readonly pendingPathUpdates = new Map<string, { id: string; key: string; source: string | null; value: unknown; state: TState | null }>();
-  private pathBatchTimerId: number | null = null;
-  private initialPathPaintDone = false;
 
   protected readonly discoveredChargerIds = signal<string[]>([]);
   protected readonly trackedDevices = signal<ElectricalTrackedDevice[]>([]);
+  /** Device keys per tracked id; rebuilt only when the selection changes, not on every update. */
+  private readonly idToDeviceKeys = computed(() => {
+    const map = new Map<string, string[]>();
+    this.trackedDevices().forEach(device => {
+      const existing = map.get(device.id) ?? [];
+      existing.push(device.key);
+      map.set(device.id, existing);
+    });
+    return map;
+  });
   protected readonly chargersByKey = signal<Record<string, ChargerSnapshot>>({});
 
   protected readonly visibleChargerKeys = computed(() => {
@@ -185,41 +191,10 @@ export class WidgetChargerComponent implements OnDestroy {
       untracked(() => this.applyConfig(cfg));
     });
 
-    const chargerTrees = [
-      this.data.subscribePathTreeWithInitial(WidgetChargerComponent.ROOT_PATTERN)
-    ];
-
-    let hasInitialUpdates = false;
-    for (const tree of chargerTrees) {
-      if (!tree.initial.length) {
-        continue;
-      }
-
-      hasInitialUpdates = true;
-      for (const update of tree.initial) {
-        this.enqueuePathUpdate(update, true);
-      }
-    }
-
-    if (hasInitialUpdates) {
-      this.flushPendingPathUpdates();
-      this.initialPathPaintDone = true;
-    }
-
-    for (const tree of chargerTrees) {
-      tree.live$
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(update => {
-          this.enqueuePathUpdate(update);
-        });
-    }
-  }
-
-  ngOnDestroy(): void {
-    if (this.pathBatchTimerId !== null) {
-      clearTimeout(this.pathBatchTimerId);
-      this.pathBatchTimerId = null;
-    }
+    effect(() => {
+      if (!this.runtime.options()) return;
+      untracked(() => this.observeChargers());
+    });
   }
 
   private applyConfig(cfg: IWidgetSvcConfig): void {
@@ -253,15 +228,6 @@ export class WidgetChargerComponent implements OnDestroy {
     return [...devices.values()].sort((left, right) => left.key.localeCompare(right.key));
   }
 
-  private buildIdToDeviceKeysMap(): Map<string, string[]> {
-    const map = new Map<string, string[]>();
-    this.trackedDevices().forEach(device => {
-      const existing = map.get(device.id) ?? [];
-      existing.push(device.key);
-      map.set(device.id, existing);
-    });
-    return map;
-  }
 
   private reprojectSnapshotsToDeviceKeys(devices: ElectricalTrackedDevice[]): void {
     if (!devices.length) return;
@@ -312,36 +278,12 @@ export class WidgetChargerComponent implements OnDestroy {
     return normalized.length > 0 ? normalized : null;
   }
 
-  private enqueuePathUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
-    const parsed = this.parsePath(update.path);
-    if (!parsed) {
-      return;
-    }
-
-    const value = update.update?.data?.value ?? null;
-    const state = update.update?.state ?? null;
-    const source = this.extractUpdateSource(update);
-    const updateKey = `${parsed.id}::${source ?? '*'}::${parsed.key}`;
-    this.pendingPathUpdates.set(updateKey, { id: parsed.id, key: parsed.key, source, value, state });
-
-    if (fromInitial) {
-      return;
-    }
-
-    if (!this.initialPathPaintDone) {
-      this.initialPathPaintDone = true;
-      this.flushPendingPathUpdates();
-      return;
-    }
-
-    if (this.pathBatchTimerId !== null) {
-      return;
-    }
-
-    this.pathBatchTimerId = window.setTimeout(() => {
-      this.pathBatchTimerId = null;
-      this.flushPendingPathUpdates();
-    }, WidgetChargerComponent.PATH_BATCH_WINDOW_MS);
+  /**
+   * Observes the charger paths. The directive delivers the known ones at once, then each path's
+   * latest update once per sample. Observing again (config change) keeps the subscription.
+   */
+  private observeChargers(): void {
+    this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
   }
 
   private parsePath(path: string): { id: string; key: string } | null {
@@ -353,88 +295,79 @@ export class WidgetChargerComponent implements OnDestroy {
     return { id: match[1], key: match[2] };
   }
 
-  private flushPendingPathUpdates(): void {
-    if (!this.pendingPathUpdates.size) {
+  /** One charger path update, applied to the snapshot of each device key it belongs to. */
+  private onPathUpdate(path: string, update: IPathUpdate): void {
+    const parsed = this.parsePath(path);
+    if (!parsed) {
       return;
     }
 
-    const updates = Array.from(this.pendingPathUpdates.values());
-    this.pendingPathUpdates.clear();
+    const { id, key: metric } = parsed;
+    const value = update.data?.value ?? null;
+    const state = update.state ?? null;
+    const source = this.extractUpdateSource(update);
+    this.trackDiscoveredCharger(id);
 
-    const uniqueIds = new Set(updates.map(update => update.id));
-    uniqueIds.forEach(id => this.trackDiscoveredCharger(id));
-
-    const idToKeys = this.buildIdToDeviceKeysMap();
-    const trackedDevicesByKey = new Map<string, ElectricalTrackedDevice>();
-    this.trackedDevices().forEach(device => trackedDevicesByKey.set(device.key, device));
+    const affectedKeys = this.idToDeviceKeys().get(id);
+    const isTracked = !!affectedKeys?.length;
+    let keysToUpdate: string[];
+    if (isTracked) {
+      if (source) {
+        const exactDeviceKey = `${id}||${source}`;
+        keysToUpdate = affectedKeys?.includes(exactDeviceKey) ? [exactDeviceKey] : [];
+      } else {
+        keysToUpdate = affectedKeys ?? [];
+      }
+    } else {
+      keysToUpdate = [source ? `${id}||${source}` : id];
+    }
+    if (!keysToUpdate.length) {
+      return;
+    }
 
     this.chargersByKey.update(current => {
       let nextState = current;
-      let changed = false;
+      for (const key of keysToUpdate) {
+        const trackedDevice = isTracked ? this.trackedDevices().find(device => device.key === key) : null;
+        const existing = nextState[key] ?? {
+          id,
+          source: trackedDevice?.source ?? source ?? null,
+          deviceKey: isTracked || source ? key : undefined
+        };
+        const next = { ...existing } as ChargerSnapshot;
+        if (!this.applyValue(next, metric, value, state)) {
+          continue;
+        }
 
-      for (const update of updates) {
-        const affectedKeys = idToKeys.get(update.id);
-        const isTracked = !!affectedKeys?.length;
-        let keysToUpdate: string[] = [];
-
-        if (isTracked) {
-          if (update.source) {
-            const exactDeviceKey = `${update.id}||${update.source}`;
-            keysToUpdate = affectedKeys?.includes(exactDeviceKey) ? [exactDeviceKey] : [];
-          } else {
-            keysToUpdate = affectedKeys ?? [];
-          }
+        const derivedPower = next.rawPower != null
+          ? next.rawPower
+          : (next.voltage != null && next.current != null ? next.voltage * next.current : null);
+        if (derivedPower != null) {
+          next.power = Number.isFinite(derivedPower) ? derivedPower : null;
         } else {
-          keysToUpdate = [update.source ? `${update.id}||${update.source}` : update.id];
+          next.power = null;
         }
 
-        for (const key of keysToUpdate) {
-          const trackedDevice = isTracked ? trackedDevicesByKey.get(key) : null;
-          const existing = nextState[key] ?? {
-            id: update.id,
-            source: trackedDevice?.source ?? update.source ?? null,
-            deviceKey: isTracked || update.source ? key : undefined
-          };
-          const next = { ...existing } as ChargerSnapshot;
-          const fieldChanged = this.applyValue(next, update.key, update.value, update.state);
-
-          if (!fieldChanged) {
-            continue;
-          }
-
-          const derivedPower = next.rawPower != null
-            ? next.rawPower
-            : (next.voltage != null && next.current != null ? next.voltage * next.current : null);
-          if (derivedPower != null) {
-            next.power = Number.isFinite(derivedPower) ? derivedPower : null;
-          } else {
-            next.power = null;
-          }
-
-          if (next.rawPower == null) {
-            next.powerState = mostSevereState([next.voltageState, next.currentState]);
-          }
-
-          if (!changed) {
-            nextState = { ...nextState };
-            changed = true;
-          }
-
-          nextState[key] = next;
+        if (next.rawPower == null) {
+          next.powerState = mostSevereState([next.voltageState, next.currentState]);
         }
+
+        if (nextState === current) {
+          nextState = { ...current };
+        }
+        nextState[key] = next;
       }
-
-      return changed ? nextState : current;
+      return nextState;
     });
   }
 
-  private extractUpdateSource(update: IPathUpdateWithPath): string | null {
+  private extractUpdateSource(update: IPathUpdate): string | null {
     const sourceFromUpdate = this.normalizeOptionalString((update as { source?: unknown }).source);
     if (sourceFromUpdate) {
       return sourceFromUpdate;
     }
 
-    const sourceFromData = this.normalizeOptionalString((update.update?.data as { source?: unknown } | undefined)?.source);
+    const sourceFromData = this.normalizeOptionalString((update.data as { source?: unknown } | undefined)?.source);
     return sourceFromData ?? null;
   }
 

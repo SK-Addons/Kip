@@ -15,6 +15,7 @@ Implementation patterns: skill `kip-host2-widget`. New widgets: skill `kip-widge
 
 - Every widget is a Host2 widget: the host gives it config through `WidgetRuntimeDirective` (`runtime.options()`). No widget base class.
 - Data comes from `WidgetStreamsDirective` for every configured path, exact or wildcard (`self.propulsion.*` for discovery when paths are not known ahead): `observe(key, (update, path) => …)`. Each update carries the value, zone state, staleness (`update.staleness`) and Signal K metadata (`update.meta`), so a widget does not call `DataService`. A domain service only when one owns the data (datasets, AIS, notifications, timers).
+- One source per path, from the config (`default` or a specific source); an update carries no source and a widget never arbitrates between sources. Why: `docs/architecture.md`, Widgets, Sources.
 - A static, complete `DEFAULT_CONFIG` declares every config key the widget uses. The options dialog only shows controls for keys that exist in the config, so a missing key means a missing option.
 
 ## Behaviour

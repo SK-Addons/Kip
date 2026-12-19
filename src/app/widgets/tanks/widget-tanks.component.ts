@@ -1,8 +1,8 @@
-import { Component, DestroyRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import type { IPathUpdate } from '../../core/services/data.service';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
 import { UnitsService } from '../../core/services/units.service';
 import { IWidgetSvcConfig, TankLayout } from '../../core/interfaces/widgets-interface';
 import { TState } from '../../core/interfaces/signalk-interfaces';
@@ -11,6 +11,8 @@ import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/wid
 import { IControlColors, controlColors } from '../../widget-kit/controls/control-colors';
 import { clamp01, formatNumber } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta } from '../../widget-kit/devices/electrical-meta';
+import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 import type { ITheme } from '../../core/services/app-service';
 import type { TankSnapshot, TankView } from './widget-tanks.types';
 
@@ -24,21 +26,21 @@ import type { TankSnapshot, TankView } from './widget-tanks.types';
   styleUrl: './widget-tanks.component.scss',
   imports: [WidgetLayoutComponent, NgTemplateOutlet]
 })
-export class WidgetTanksComponent implements OnDestroy {
+export class WidgetTanksComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
+  private static readonly ROOT_PATTERN = 'self.tanks.*';
+
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
+    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetTanksComponent.ROOT_PATTERN, 'Tanks') },
     ignoreZones: false,
     tankLayout: 'columns',
     tank: {
       trackedDevices: []
     }
   };
-
-  private static readonly ROOT_PATTERN = 'self.tanks.*';
-  private static readonly PATH_BATCH_WINDOW_MS = 500;
 
   /**
    * Display order, names and KIP palette colour for the Signal K tank types; unknown types sort
@@ -57,14 +59,12 @@ export class WidgetTanksComponent implements OnDestroy {
   };
 
   private readonly runtime = inject(WidgetRuntimeDirective);
-  private readonly data = inject(DataService);
+  private readonly streams = inject(WidgetStreamsDirective);
   private readonly units = inject(UnitsService);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly meta = new ElectricalMeta(this.data, this.units);
+  /** Signal K metadata of the tank paths, as their updates deliver it. */
+  private readonly pathMeta = new PathMetaStore();
+  private readonly meta = new ElectricalMeta(this.pathMeta.get, this.units);
 
-  private pathBatchTimerId: number | null = null;
-  private initialPathPaintDone = false;
-  private readonly pendingPathUpdates = new Map<string, { id: string; type: string; instance: string; key: string; value: unknown; state: TState | null }>();
   /** Bumped when Signal K metadata changes on a tank's level: recomputes the views. */
   private readonly metaRevision = signal(0);
 
@@ -100,7 +100,7 @@ export class WidgetTanksComponent implements OnDestroy {
     const tanks = this.visibleIds().map(id => map[id]).filter((t): t is TankSnapshot => !!t && WidgetTanksComponent.level(t) != null);
     const perType = new Map<string, number>();
     tanks.forEach(t => perType.set(t.type, (perType.get(t.type) ?? 0) + 1));
-    // Volume unit once per batch: the user's volume unit, litres unless gallons.
+    // Volume unit once per recompute: the user's volume unit, litres unless gallons.
     const unit = this.units.getDefaults()['Volume'] === 'gallon' ? 'gallon' : 'liter';
     const volume = { unit, symbol: this.units.getSymbol(unit) };
     const colors = this.typeColors();
@@ -116,25 +116,10 @@ export class WidgetTanksComponent implements OnDestroy {
       untracked(() => this.trackedIds.set(this.normalizeTracked(cfg)));
     });
 
-    const tree = this.data.subscribePathTreeWithInitial(WidgetTanksComponent.ROOT_PATTERN);
-    if (tree.initial.length) {
-      for (const update of tree.initial) this.enqueuePathUpdate(update, true);
-      this.flushPendingPathUpdates();
-      this.initialPathPaintDone = true;
-    }
-    tree.live$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update => this.enqueuePathUpdate(update));
-    // A display name set in Signal K can arrive or change after the levels.
-    tree.meta$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(path => {
-      const match = WidgetTanksComponent.parsePath(path);
-      if (match?.key === 'currentLevel' && this.tanks()[match.id]) this.metaRevision.update(v => v + 1);
+    effect(() => {
+      if (!this.runtime.options()) return;
+      untracked(() => this.observeTanks());
     });
-  }
-
-  ngOnDestroy(): void {
-    if (this.pathBatchTimerId !== null) {
-      clearTimeout(this.pathBatchTimerId);
-      this.pathBatchTimerId = null;
-    }
   }
 
   private normalizeTracked(cfg: IWidgetSvcConfig): string[] {
@@ -161,48 +146,28 @@ export class WidgetTanksComponent implements OnDestroy {
     return { id: `${type}.${instance}`, type, instance, key };
   }
 
-  private enqueuePathUpdate(update: IPathUpdateWithPath, fromInitial = false): void {
-    const match = WidgetTanksComponent.parsePath(update.path);
-    if (!match) return;
-    const value = update.update?.data?.value ?? null;
-    const state = update.update?.state ?? null;
-    this.pendingPathUpdates.set(`${match.id}::${match.key}`, { ...match, value, state });
-
-    if (fromInitial) return;
-    if (!this.initialPathPaintDone) {
-      this.initialPathPaintDone = true;
-      this.flushPendingPathUpdates();
-      return;
-    }
-    if (this.pathBatchTimerId !== null) return;
-    this.pathBatchTimerId = window.setTimeout(() => {
-      this.pathBatchTimerId = null;
-      this.flushPendingPathUpdates();
-    }, WidgetTanksComponent.PATH_BATCH_WINDOW_MS);
+  /**
+   * Observes the tank paths. The directive delivers the known ones at once, then each path's
+   * latest update once per sample.
+   */
+  private observeTanks(): void {
+    this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
   }
 
-  private flushPendingPathUpdates(): void {
-    if (!this.pendingPathUpdates.size) return;
-    const updates = [...this.pendingPathUpdates.values()];
-    this.pendingPathUpdates.clear();
-
-    const known = new Set(this.discoveredIds());
-    let discovered = false;
-    for (const u of updates) {
-      if (!known.has(u.id)) { known.add(u.id); discovered = true; }
+  /** One tank path update: its metadata (display name) and its value. */
+  private onPathUpdate(path: string, update: IPathUpdate): void {
+    const match = WidgetTanksComponent.parsePath(path);
+    if (!match) return;
+    // A display name set in Signal K can arrive or change after the levels.
+    if (this.pathMeta.record(path, update.meta) && match.key === 'currentLevel') {
+      this.metaRevision.update(v => v + 1);
     }
-    if (discovered) this.discoveredIds.set(WidgetTanksComponent.sortIds([...known]));
-
+    const { id, type, instance, key } = match;
+    if (!this.discoveredIds().includes(id)) this.discoveredIds.update(ids => WidgetTanksComponent.sortIds([...ids, id]));
     this.tanks.update(current => {
-      let next = current;
-      let changed = false;
-      for (const u of updates) {
-        const tank = { ...(next[u.id] ?? { id: u.id, type: u.type, instance: u.instance }) } as TankSnapshot;
-        if (!WidgetTanksComponent.applyValue(tank, u.key, u.value, u.state)) continue;
-        if (!changed) { next = { ...next }; changed = true; }
-        next[u.id] = tank;
-      }
-      return changed ? next : current;
+      const tank = { ...(current[id] ?? { id, type, instance }) } as TankSnapshot;
+      if (!WidgetTanksComponent.applyValue(tank, key, update.data.value ?? null, update.state ?? null)) return current;
+      return { ...current, [id]: tank };
     });
   }
 

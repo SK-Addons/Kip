@@ -2,8 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetChargerComponent } from './widget-charger.component';
-import { DataService, IPathUpdateWithPath } from '../../core/services/data.service';
+import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetStreamsDirective } from '../../core/directives/widget-streams.directive';
+import { FakeWidgetStreams } from '../../../test-helpers/fake-widget-streams';
 import { UnitsService } from '../../core/services/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import type { ITheme } from '../../core/services/app-service';
@@ -29,17 +31,19 @@ const makeUpdate = (
   path,
   update: {
     data: { value, timestamp: new Date('2026-01-01T00:00:00.000Z') },
-    state
-  },
-  ...(source ? { source } : {})
-} as IPathUpdateWithPath);
+    state,
+    staleness: FRESH_STALENESS,
+    meta: null,
+    ...(source ? { source } : {})
+  }
+});
 
 describe('WidgetChargerComponent', () => {
   let fixture: ComponentFixture<WidgetChargerComponent>;
   let component: WidgetChargerComponent;
   let liveSubject: Subject<IPathUpdateWithPath>;
+  let streams: FakeWidgetStreams;
 
-  const dataServiceMock = { subscribePathTreeWithInitial: vi.fn() };
   const runtimeMock = { options: vi.fn() };
   const unitsMock = {
     convertToUnit: (_unit: string, value: unknown) => value,
@@ -53,15 +57,12 @@ describe('WidgetChargerComponent', () => {
   ) => {
     liveSubject = new Subject<IPathUpdateWithPath>();
     runtimeMock.options.mockReturnValue(options);
-    dataServiceMock.subscribePathTreeWithInitial.mockReturnValue({
-      initial: initialUpdates,
-      live$: liveSubject.asObservable()
-    });
+    streams = new FakeWidgetStreams({ devices: { initial: initialUpdates, live$: liveSubject.asObservable() } });
 
     await TestBed.configureTestingModule({
       imports: [WidgetChargerComponent],
       providers: [
-        { provide: DataService, useValue: dataServiceMock },
+        { provide: WidgetStreamsDirective, useValue: streams },
         { provide: WidgetRuntimeDirective, useValue: runtimeMock },
         { provide: UnitsService, useValue: unitsMock }
       ]
@@ -76,15 +77,14 @@ describe('WidgetChargerComponent', () => {
   };
 
   afterEach(() => {
-    vi.useRealTimers();
     TestBed.resetTestingModule();
   });
 
-  it('subscribes to charger tree', async () => {
+  it('observes the charger tree', async () => {
     await setup();
     const descriptor = getElectricalWidgetFamilyDescriptor('widget-charger');
-    expect(dataServiceMock.subscribePathTreeWithInitial).toHaveBeenNthCalledWith(1, `${descriptor?.selfRootPath}.*`);
-    expect(dataServiceMock.subscribePathTreeWithInitial).toHaveBeenCalledTimes(1);
+    expect(WidgetChargerComponent.DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: `${descriptor?.selfRootPath}.*`, isPathConfigurable: false } });
+    expect(streams.observed).toEqual(['devices']);
   });
 
   it('filters visible chargers by trackedDevices', async () => {
@@ -205,48 +205,34 @@ describe('WidgetChargerComponent', () => {
   });
 
   it('derives power from voltage and current', async () => {
-    vi.useFakeTimers();
     await setup();
 
     liveSubject.next(makeUpdate('self.electrical.chargers.c1.voltage', 28));
     liveSubject.next(makeUpdate('self.electrical.chargers.c1.current', 5));
-    await vi.advanceTimersByTimeAsync(500);
 
     const map = (component as unknown as { chargersByKey: () => Record<string, { power?: number }> }).chargersByKey();
     expect(map['c1']?.power).toBe(140);
   });
 
-  it('flushes the first live charger update immediately, then batches subsequent updates', async () => {
-    vi.useFakeTimers();
+  it('applies each live charger update as it arrives', async () => {
     await setup();
+    const visible = () => (component as unknown as { visibleChargers: () => { id: string; voltage?: number | null; current?: number | null; power?: number | null }[] }).visibleChargers();
 
     liveSubject.next(makeUpdate('self.electrical.chargers.c1.voltage', 28));
-
-    let visible = (component as unknown as { visibleChargers: () => { id: string; voltage?: number | null; current?: number | null; power?: number | null }[] }).visibleChargers();
-    expect(visible.map(item => item.id)).toEqual(['c1']);
+    expect(visible().map(item => item.id)).toEqual(['c1']);
+    expect(visible()[0]).toMatchObject({ id: 'c1', voltage: 28 });
+    expect(visible()[0]?.current).toBeUndefined();
 
     liveSubject.next(makeUpdate('self.electrical.chargers.c1.current', 5));
-
-    await vi.advanceTimersByTimeAsync(499);
-    visible = (component as unknown as { visibleChargers: () => { id: string; voltage?: number | null; current?: number | null; power?: number | null }[] }).visibleChargers();
-    expect(visible[0]).toMatchObject({ id: 'c1', voltage: 28 });
-    expect(visible[0]?.current).toBeUndefined();
-
-    await vi.advanceTimersByTimeAsync(1);
-    visible = (component as unknown as { visibleChargers: () => { id: string; voltage?: number | null; current?: number | null; power?: number | null }[] }).visibleChargers();
-    expect(visible[0]).toMatchObject({ id: 'c1', voltage: 28, current: 5, power: 140 });
+    expect(visible()[0]).toMatchObject({ id: 'c1', voltage: 28, current: 5, power: 140 });
   });
 
   it('shows chargers once live data arrives', async () => {
-    vi.useFakeTimers();
     await setup();
 
     liveSubject.next(makeUpdate('self.electrical.chargers.c1.name', 'Main Charger'));
     liveSubject.next(makeUpdate('self.electrical.chargers.c1.voltage', 28));
     liveSubject.next(makeUpdate('self.electrical.chargers.c1.current', 5));
-
-    await vi.advanceTimersByTimeAsync(500);
-    await vi.runAllTimersAsync();
     fixture.detectChanges();
 
     const visible = (component as unknown as { visibleChargers: () => { id: string; name?: string | null }[] }).visibleChargers();

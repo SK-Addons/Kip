@@ -648,6 +648,22 @@ describe('DashboardHistorySeriesSyncService', () => {
         expect((vi.mocked(reconcileSpy).mock.lastCall?.[0] ?? []).length).toBe(1);
     });
 
+    it('makes no series of a wildcard path, even typed as a number', () => {
+        const service = TestBed.inject(DashboardHistorySeriesSyncService);
+        const widget: IWidget = {
+            uuid: 'widget-engine-1',
+            type: 'widget-engine',
+            config: {
+                paths: {
+                    devices: { description: 'Engines', path: 'self.propulsion.*', source: 'default', pathType: 'number', isPathConfigurable: false, sampleTime: 0 },
+                    rpm: { description: 'Revs', path: 'self.propulsion.port.revolutions', source: 'default', pathType: 'number', isPathConfigurable: true, sampleTime: 500 }
+                }
+            }
+        };
+
+        expect(service.resolveSeriesForWidget(widget).map(item => item.path)).toEqual(['self.propulsion.port.revolutions']);
+    });
+
     it('resolves dedicated data chart and wind trends mappings via public widget resolver', () => {
         const service = TestBed.inject(DashboardHistorySeriesSyncService);
         const dataChartWidget: IWidget = {

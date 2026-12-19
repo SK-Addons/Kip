@@ -26,7 +26,7 @@ A piece of the kit is easiest to reuse when it takes its values and colours as i
 
 A widget's folder is its name without `widget-` (`widgets/numeric/`). Its files, class and selector keep the prefix (`widget-numeric.component.ts`). Saved dashboards hold the selector: it never changes.
 
-ESLint checks the imports (`eslint.config.js`). Two kinds of links go from `core/` to the folders above it:
+ESLint checks the imports (`eslint.config.js`). Widget and kit code may not import `DataService`: a widget reads its paths, exact or wildcard, through `WidgetStreamsDirective`, and each update carries the value, zone state, staleness and metadata. Two kinds of links go from `core/` to the folders above it:
 - `WidgetService` is the registry of the widgets and loads each one on first use.
 - `DialogService`, `ToastService`, `NotificationOverlayService` and `WidgetEditService` open a part of the interface.
 
@@ -41,6 +41,7 @@ ESLint checks the imports (`eslint.config.js`). Two kinds of links go from `core
 ## Widgets
 
 - Widgets are Host2 widgets: the host provides config (`WidgetRuntimeDirective`) and data streams (`WidgetStreamsDirective`); the widget renders.
+- **Sources.** A widget reads each path, exact or wildcard, from one source: `default` or the one source set in the widget config. A path update carries no source. `default` is the value Signal K's source priority lets through; when several sources write one path without a priority, each delta overwrites the last and the value alternates. Picking among sources is the user's job, in Signal K (source priority) or in the widget config (a specific source): KIP never merges, compares or arbitrates sources, and a widget does not tell devices apart by source.
 - The host owns edit mode. It puts the native `inert` attribute around the widget, so touches go to the host's card (move, widget menu, options) and the keyboard cannot reach a control. One rule covers every widget on the dashboard, the ones nested in another widget and iframes: none of their controls can operate a device while the dashboard is edited. The Chartplotter panel is next to the dashboard, without a host: it stays usable.
 - `WidgetEditService` opens the widget menu and the options, for the host and for groups (`GroupWidgetComponent`). It is the one place that checks edit mode and keeps a second menu or dialog from opening. Groups are not hosted: they take the gestures on their title and empty areas themselves.
 - Widgets render in HTML or SVG with shared KIP tokens, the KIP widget title and zone colours. Which one to use, and the shared building blocks: `docs/widget-styling.md`.

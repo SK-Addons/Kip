@@ -1,0 +1,71 @@
+import { Observable, Subscription } from 'rxjs';
+import { FRESH_STALENESS, type IPathUpdate, type IPathUpdateWithPath } from '../app/core/services/data.service';
+import { States, type ISkMetadata, type TState } from '../app/core/interfaces/signalk-interfaces';
+import type { PathUpdateCallback } from '../app/core/directives/widget-streams.directive';
+
+/** What one observed path key delivers: the paths already known, then live updates. */
+export interface IFakeStreamSource {
+  initial?: IPathUpdateWithPath[];
+  live$?: Observable<IPathUpdateWithPath>;
+}
+
+/**
+ * A stand-in for `WidgetStreamsDirective` in widget specs, for wildcard (device) paths: `observe()`
+ * delivers the key's known paths synchronously, then its live updates at once (the directive's
+ * sampling is tested with the directive). Each delivered update takes its `meta` from `metaOf`
+ * when given, else from `setMeta()`, so a spec can set metadata before or after the values;
+ * `metaChanged()` re-delivers a path, as DataService does when its metadata changes.
+ *
+ * @example
+ * const streams = new FakeWidgetStreams({ devices: { initial, live$ } }, path => meta[path] ?? null);
+ * providers: [{ provide: WidgetStreamsDirective, useValue: streams }]
+ */
+export class FakeWidgetStreams {
+  /** Path keys passed to observe(), in call order. */
+  public readonly observed: string[] = [];
+  private readonly callbacks = new Map<string, PathUpdateCallback>();
+  private readonly subscriptions = new Map<string, Subscription>();
+  private readonly last = new Map<string, { key: string; update: IPathUpdate }>();
+  private readonly metaByPath = new Map<string, Readonly<ISkMetadata> | null>();
+
+  /** A fresh path update with a value and zone state, as a spec's initial or live data. */
+  public static pathUpdate(path: string, value: unknown, state: TState = States.Normal): IPathUpdateWithPath {
+    return { path, update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS, meta: null } };
+  }
+
+  constructor(
+    private readonly sources: Record<string, IFakeStreamSource>,
+    private readonly metaOf?: (path: string) => unknown
+  ) {}
+
+  public observe(key: string, next: PathUpdateCallback): void {
+    this.observed.push(key);
+    const subscribed = this.callbacks.has(key);
+    this.callbacks.set(key, next);
+    if (subscribed) return; // as the directive: an unchanged path swaps its callback
+    const source = this.sources[key] ?? {};
+    for (const item of source.initial ?? []) this.deliver(key, item);
+    if (source.live$) this.subscriptions.set(key, source.live$.subscribe(item => this.deliver(key, item)));
+  }
+
+  /** Sets a path's metadata and re-delivers the path with it, as a metadata change does. */
+  public setMeta(path: string, meta: Readonly<ISkMetadata> | null): void {
+    this.metaByPath.set(path, meta);
+    this.metaChanged(path);
+  }
+
+  /** Re-delivers a path's last update with its current metadata. */
+  public metaChanged(path: string): void {
+    const last = this.last.get(path);
+    if (last) this.deliver(last.key, { path, update: last.update });
+  }
+
+  private deliver(key: string, { path, update }: IPathUpdateWithPath): void {
+    const meta = this.metaOf
+      ? (this.metaOf(path) as Readonly<ISkMetadata> | null)
+      : this.metaByPath.get(path) ?? update.meta;
+    const withMeta = { ...update, meta };
+    this.last.set(path, { key, update: withMeta });
+    this.callbacks.get(key)?.(withMeta, path);
+  }
+}

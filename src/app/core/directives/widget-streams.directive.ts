@@ -1,4 +1,5 @@
 import { computed, Directive, DestroyRef, inject, OnDestroy, signal } from '@angular/core';
+import { isWildcardPath } from '../utils/wildcard-path.util';
 import { DataService, FRESH_STALENESS, IPathUpdate } from '../services/data.service';
 import { UnitsService } from '../services/units.service';
 import { IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
@@ -39,7 +40,8 @@ interface IStreamPathConfig {
  *
  * Key Features:
  * - A path is exact (`self.navigation.speedOverGround`) or a wildcard (`self.propulsion.*`).
- *   A wildcard delivers every path found under the prefix, raw: no sampling, no unit conversion
+ *   A wildcard delivers every path found under the prefix, sampled per path by its `sampleTime`
+ *   (no unit conversion: the paths differ)
  * - Each update carries the path's value, zone state, staleness and Signal K metadata
  * - Fast first emission (take(1)) merged with sampled stream for immediate render
  * - Automatic unit conversion for numeric paths via UnitsService
@@ -208,7 +210,7 @@ export class WidgetStreamsDirective implements OnDestroy {
     }
 
     const source = pathCfg.source?.trim() || 'default';
-    if (normalizedPath.endsWith('*')) {
+    if (isWildcardPath(normalizedPath)) {
       this.subscribeWildcard(pathName, next, { ...pathCfg, path: normalizedPath }, source);
       return;
     }
@@ -228,8 +230,7 @@ export class WidgetStreamsDirective implements OnDestroy {
     const pathType = pathCfg.pathType ?? '';
     const convert = pathCfg.convertUnitTo;
     const suppressBootstrapNull = !!pathCfg.suppressBootstrapNull;
-    let sample = Number(pathCfg.sampleTime);
-    if (!Number.isFinite(sample) || sample <= 0) sample = 1000;
+    const sample = this.sampleTimeOf(pathCfg);
     const toUnit = (val: number) => convert ? this.unitsService.convertToUnit(convert, val) : val;
 
     let data$: Observable<IPathUpdate> = base$;
@@ -274,9 +275,10 @@ export class WidgetStreamsDirective implements OnDestroy {
   }
 
   /**
-   * Subscribes a wildcard path key to every path under its prefix. The paths already known
-   * are delivered synchronously, before this returns, so a widget can paint them in one pass;
-   * then each update as it comes, raw (no sampling or unit conversion: the paths differ).
+   * Subscribes a wildcard path key to every path under its prefix. The paths already known are
+   * delivered synchronously, before this returns, so a widget paints them in one pass (with none,
+   * the first update is delivered at once). Then each path's latest update, at most once per
+   * `sampleTime`, all paths together. No unit conversion: the paths differ.
    */
   private subscribeWildcard(pathName: string, next: PathUpdateCallback, pathCfg: IStreamPathConfig, source: string): void {
     // A key that read an exact path before holds a DataService registration: release it.
@@ -286,16 +288,47 @@ export class WidgetStreamsDirective implements OnDestroy {
 
     const callback = { next };
     this.wildcardCallbacks.set(pathName, callback);
+    const sampleMs = this.sampleTimeOf(pathCfg);
+    // Latest update per path since the last delivery: at most one per path per sampleTime.
+    const pending = new Map<string, IPathUpdate>();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    // Known paths arrive synchronously within subscribe(): delivered at once (one first paint).
+    // With nothing known yet, the first update is delivered at once too; later ones are sampled.
+    let subscribing = true;
+    let delivered = false;
+    const deliverPending = () => {
+      timer = null;
+      for (const [path, update] of pending) callback.next(update, path);
+      pending.clear();
+    };
+
     const sub = this.dataService.subscribePathTreeWithMeta(pathCfg.path, source)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ path, update }) => {
+          // Staleness counts at once: the host's indicator does not wait for the sample.
           this.markStale(pathName, path, update.staleness.stale);
-          callback.next(update, path);
+          if (subscribing || !delivered) {
+            delivered = true;
+            callback.next(update, path);
+            return;
+          }
+          pending.set(path, update);
+          timer ??= setTimeout(deliverPending, sampleMs);
         },
         error: err => console.error('[Widget] Observer got an error: ' + err)
       });
+    subscribing = false;
+    sub.add(() => {
+      if (timer !== null) clearTimeout(timer);
+    });
     this.replaceSubscription(pathName, sub, pathCfg);
+  }
+
+  /** The path's sample time in ms; 1000 when missing or not positive. */
+  private sampleTimeOf(pathCfg: IStreamPathConfig): number {
+    const sample = Number(pathCfg.sampleTime);
+    return Number.isFinite(sample) && sample > 0 ? sample : 1000;
   }
 
   /** Keeps `sub` as the path key's subscription, ending the one it replaces. */
@@ -452,8 +485,9 @@ export class WidgetStreamsDirective implements OnDestroy {
    *
    * Wildcard paths: a config path ending in `*` (e.g. `self.propulsion.*`) observes every path
    * under the prefix. The callback's second argument names the path; the paths already known
-   * arrive synchronously within this call, then each update as it comes, without sampling or
-   * unit conversion. Metadata changes arrive as updates too (`update.meta`).
+   * arrive synchronously within this call, then each path's latest update at most once per the
+   * path config's `sampleTime`, without unit conversion. Metadata changes arrive as updates too
+   * (`update.meta`).
    *
    * Examples:
    * ```ts
