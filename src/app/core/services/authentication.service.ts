@@ -27,7 +27,7 @@ const UNKNOWN_SESSION: ISession = {
   sso: { enabled: false, autoLogin: false, loginUrl: null, providerName: null }
 };
 
-/** Shape of the device token as stored in the browser (KIP 4 reads it too). */
+/** Shape of the device token as stored in the browser. */
 interface IStoredDeviceToken {
   token: string;
   expiry: number | null;

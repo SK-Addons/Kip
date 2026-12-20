@@ -32,9 +32,8 @@ export const defaultConfig: IConfig = {
 }
 
 export const DefaultConnectionConfig: IConnectionConfig = {
-  "configVersion": 12,
+  "configVersion": 13,
   "kipUUID": UUID.create(),
   "signalKSubscribeAll": false,
-  "useSharedConfig": true,
-  "sharedConfigName": "default"
+  "signInExpected": true
 }

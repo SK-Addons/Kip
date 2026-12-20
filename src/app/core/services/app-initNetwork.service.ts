@@ -21,9 +21,37 @@ import { ConnectionState, ConnectionStateMachine } from './connection-state-mach
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
 import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
-import { CONFIG_FILE_VERSION, isAutoUpgradable, PREVIOUS_CONFIG_FILE_VERSION } from './settings.service';
+import { CONFIG_FILE_VERSION, isAutoUpgradable, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './settings.service';
 
 const CONNECTION_CONFIG_KEY = 'connectionConfig';
+
+/** Connection settings up to version 12: the server address, the stored sign-in and the server config name. */
+interface IConnectionConfigV12 {
+  configVersion: number;
+  kipUUID: string;
+  signalKSubscribeAll?: boolean;
+  /** The configuration is on the server, so a user signs in on this device. */
+  useSharedConfig?: boolean;
+  signalKUrl?: string;
+  proxyEnabled?: boolean;
+  loginName?: string;
+  loginPassword?: string;
+  useDeviceToken?: boolean;
+  sharedConfigName?: string;
+}
+
+/**
+ * Keeps only what KIP still needs. The server is always the one that serves KIP, the session cookie
+ * replaces the stored user name and password, and the server config name is always `default`.
+ */
+function upgradeConnectionV12(config: IConnectionConfigV12): IConnectionConfig {
+  return {
+    configVersion: 13,
+    kipUUID: config.kipUUID,
+    signalKSubscribeAll: config.signalKSubscribeAll ?? false,
+    signInExpected: config.useSharedConfig ?? true
+  };
+}
 /** Id of the status line under the startup spinner, in index.html. */
 const LOADER_STATUS_ID = 'loader-status';
 export type TBootstrapStatus = 'starting' | 'ready' | 'degraded';
@@ -92,9 +120,9 @@ export class AppNetworkInitService {
         if (!storageReady) {
           throw new Error('[AppInit Network Service] StorageService did not become ready in time. Cannot bootstrap remote configuration.');
         } else {
-          const remoteConfig = await this.loadSharedConfig(this.config.sharedConfigName);
+          const remoteConfig = await this.loadSharedConfig(SHARED_CONFIG_NAME);
           const bootstrapContext: IStorageRemoteBootstrapContext = {
-            sharedConfigName: this.config.sharedConfigName,
+            sharedConfigName: SHARED_CONFIG_NAME,
             configFileVersion: CONFIG_FILE_VERSION,
             initConfig: remoteConfig
           };
@@ -117,11 +145,11 @@ export class AppNetworkInitService {
       startupDegraded = true;
       const status = this.getErrorStatus(error);
       if (status === 404 && this.auth.isSignedIn()) {
-        const legacyUpgradeAvailable = await this.probeLegacyUpgradeAvailability(this.config.sharedConfigName);
+        const legacyUpgradeAvailable = await this.probeLegacyUpgradeAvailability(SHARED_CONFIG_NAME);
         this._bootstrapIssue$.next({
           reason: 'missing-shared-config',
           statusCode: 404,
-          sharedConfigName: this.config.sharedConfigName,
+          sharedConfigName: SHARED_CONFIG_NAME,
           legacyUpgradeAvailable
         });
       } else if (status === 0) {
@@ -284,8 +312,7 @@ export class AppNetworkInitService {
    * device signs in (the user did not choose to continue without signing in).
    */
   private needsSignIn(session: ISession): boolean {
-    const signInExpected = this.config.useSharedConfig; // stored under the name KIP 4 reads
-    return session.kind === 'signed-out' || (session.kind === 'anonymous' && signInExpected);
+    return session.kind === 'signed-out' || (session.kind === 'anonymous' && this.config.signInExpected);
   }
 
   private setLocalStorageConfig(): void {
@@ -316,22 +343,11 @@ export class AppNetworkInitService {
       this.setLocalStorageConfig();
       console.log(`[AppInit Network Service] Upgrading Connection version from 11 to 12`);
     }
-    this.removeStoredCredentials();
-  }
-
-  /**
-   * Earlier versions kept the user name and password in the browser to sign in again at each start.
-   * The server's session cookie replaces them: they are removed. The version stays 12, so KIP 4
-   * keeps the other connection settings.
-   */
-  private removeStoredCredentials(): void {
-    const stored: IConnectionConfig & { loginName?: string; loginPassword?: string; useDeviceToken?: boolean } = this.config;
-    if (!('loginName' in stored || 'loginPassword' in stored || 'useDeviceToken' in stored)) return;
-    delete stored.loginName;
-    delete stored.loginPassword;
-    delete stored.useDeviceToken;
-    this.setLocalStorageConfig();
-    console.log('[AppInit Network Service] Removed the stored sign-in credentials');
+    if (this.config.configVersion == 12) {
+      this.config = upgradeConnectionV12(this.config as IConnectionConfigV12);
+      this.setLocalStorageConfig();
+      console.log(`[AppInit Network Service] Upgrading Connection version from 12 to 13`);
+    }
   }
 
   /** Writes the step under way under the startup spinner. */

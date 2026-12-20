@@ -35,7 +35,9 @@ export const LATEST_CONFIG_VERSION = 13;
 export function isAutoUpgradable(version: number | undefined): version is number {
   return version === 11 || version === 12;
 }
-const latestConnectionConfigVersion = 12; // connectionConfig has its own version: it stays in the browser and is not part of a saved configuration. KIP 4 resets any other version, so removing a field does not change it.
+/** Name of the configuration KIP uses on the server, in the user's (or device's) applicationData. */
+export const SHARED_CONFIG_NAME = 'default';
+const latestConnectionConfigVersion = 13; // connectionConfig has its own version: it stays in the browser and is not part of a saved configuration.
 @Injectable({
   providedIn: 'root'
 })
@@ -62,11 +64,10 @@ export class SettingsService {
   private widgetTitleSize: BehaviorSubject<WidgetTitleSize | undefined> = new BehaviorSubject<WidgetTitleSize | undefined>(undefined);
 
   public signalKSubscribeAll = false;
-  /** A user signs in on this device (stored as `useSharedConfig` in the connection settings). */
+  /** A user signs in on this device. */
   private signInExpected = true;
   /** The configuration is on the server: a user or a device was signed in when KIP started. */
   public configOnServer = false;
-  private sharedConfigName = 'default';
   private activeConfig: IConfig = { app: null, theme: null, dashboards: [] };
 
   private kipUUID = '';
@@ -118,23 +119,11 @@ export class SettingsService {
   }
 
   private loadConnectionConfig(): void {
-    const config :IConnectionConfig = this.loadConfigFromLocalStorage("connectionConfig");
-
-    switch (config.configVersion) {
-      case 11:
-        break;
-      case 12:
-        break;
-      default:
-        console.error(`[AppSettings Service] Invalid connectionConfig version ${config.configVersion}. Resetting and loading connection configuration default`);
-        this.resetConnection();
-        break;
-    }
+    const config: IConnectionConfig = this.loadConfigFromLocalStorage("connectionConfig");
 
     this.signalKSubscribeAll = config.signalKSubscribeAll;
-    this.signInExpected = config.useSharedConfig ?? true;
+    this.signInExpected = config.signInExpected ?? true;
     this.configOnServer = this.auth.isSignedIn();
-    this.sharedConfigName = config.sharedConfigName;
     this.kipUUID = config.kipUUID;
   }
 
@@ -681,7 +670,7 @@ export class SettingsService {
     const config = this.browserConfig();
     if (!config || !this.configOnServer) return;
     try {
-      await this.storage.setConfig('user', this.sharedConfigName, config);
+      await this.storage.setConfig('user', SHARED_CONFIG_NAME, config);
       this.reloadApp();
     } catch (error) {
       console.error("[AppSettings Service] Error copying the browser configuration to the server", error);
@@ -698,13 +687,13 @@ export class SettingsService {
 
       if (this.configOnServer) {
         if (this.storage.storageServiceReady$.getValue()) {
-          this.storage.setConfig('user', this.sharedConfigName, newDefaultConfig)
+          this.storage.setConfig('user', SHARED_CONFIG_NAME, newDefaultConfig)
             .then(() => {
-              console.log("[AppSettings Service] Replaced server config name: " + this.sharedConfigName + ", with default configuration values");
+              console.log("[AppSettings Service] Replaced server config name: " + SHARED_CONFIG_NAME + ", with default configuration values");
               this.reloadApp();
             })
             .catch(error => {
-              console.error("[AppSettings Service] Error replacing server config name: " + this.sharedConfigName + ", with default configuration values", error);
+              console.error("[AppSettings Service] Error replacing server config name: " + SHARED_CONFIG_NAME + ", with default configuration values", error);
               this.snackBar.open(
                 'Problem saving configuration to the server. Resolve this issue before KIP can be used reliably.',
                 'Close',
@@ -749,7 +738,7 @@ export class SettingsService {
       // Wait for the server write to land before reloading; reloading mid-request
       // aborts the POST and leaves the previous configuration in place.
       if (this.storage.storageServiceReady$.getValue()) {
-        this.storage.setConfig('user', this.sharedConfigName, demoConfig)
+        this.storage.setConfig('user', SHARED_CONFIG_NAME, demoConfig)
           .then(() => {
             this.reloadApp();
           })
@@ -812,8 +801,7 @@ export class SettingsService {
       configVersion: latestConnectionConfigVersion,
       kipUUID: this.kipUUID,
       signalKSubscribeAll: this.signalKSubscribeAll,
-      useSharedConfig: this.signInExpected,
-      sharedConfigName: this.sharedConfigName
+      signInExpected: this.signInExpected
     }
     return storageObject;
   }

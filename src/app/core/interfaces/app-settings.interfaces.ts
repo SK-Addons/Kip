@@ -2,16 +2,18 @@ import { IDatasetServiceDatasetConfig } from '../services/dataset-stream.service
 import { IUnitDefaults } from '../services/units.service';
 import { Dashboard } from './../services/dashboard.service';
 
+/** What KIP keeps in this browser to start: who this display is and how it connects. */
 export interface IConnectionConfig {
   configVersion: number;
+  /** This display's id: remote control, and the client id of its device access token. */
   kipUUID: string;
+  /** The WebSocket subscribes to remote sources (AIS, DSC targets) too. */
   signalKSubscribeAll: boolean;
   /**
    * A user signs in on this device: with no session, KIP opens the sign-in page. False once the user
-   * chose to continue without signing in. (The name is the one KIP 4 reads.)
+   * chose to continue without signing in, or signed out.
    */
-  useSharedConfig: boolean;
-  sharedConfigName: string;
+  signInExpected: boolean;
 }
 export interface IConfig {
   app: IAppConfig | null;

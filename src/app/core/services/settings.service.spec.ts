@@ -92,7 +92,7 @@ describe('SettingsService', () => {
 
   describe('startup with a configuration to upgrade', () => {
     const connection = {
-      configVersion: 12, kipUUID: 'kip-1', signalKSubscribeAll: false, useSharedConfig: true, sharedConfigName: 'default'
+      configVersion: 13, kipUUID: 'kip-1', signalKSubscribeAll: false, signInExpected: true
     };
     const dashboards = [{ id: 'd-0', name: 'Main', configuration: [] }];
     let patchConfig: ReturnType<typeof vi.fn>;
@@ -129,7 +129,7 @@ describe('SettingsService', () => {
       const service = start(version, true);
 
       expect(service.configUpgrade()).toBe(version === 12);
-      expect(service.getConnectionConfig()).toMatchObject({ configVersion: 12, kipUUID: 'kip-1', useSharedConfig: true });
+      expect(service.getConnectionConfig()).toMatchObject({ configVersion: 13, kipUUID: 'kip-1', signInExpected: true });
     });
 
     it('does not save the old shared configuration over the upgraded one', () => {

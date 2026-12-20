@@ -127,9 +127,9 @@ describe('AppNetworkInitService', () => {
     });
 
     describe('sign-in at startup', () => {
-        const storeConnection = (useSharedConfig: boolean, extra: Record<string, unknown> = {}): void =>
+        const storeConnection = (signInExpected: boolean): void =>
             localStorage.setItem('connectionConfig', JSON.stringify({
-                configVersion: 12, kipUUID: 'kip-1', signalKSubscribeAll: false, useSharedConfig, sharedConfigName: 'default', ...extra
+                configVersion: 13, kipUUID: 'kip-1', signalKSubscribeAll: false, signInExpected
             }));
         afterEach(() => localStorage.removeItem('connectionConfig'));
 
@@ -168,14 +168,15 @@ describe('AppNetworkInitService', () => {
             expect(mockRouter.navigate).not.toHaveBeenCalled();
         });
 
-        it('removes the user name and password an earlier version stored', async () => {
-            storeConnection(true, { loginName: 'captain', loginPassword: 'secret', useDeviceToken: false });
+        it.each([true, false])('upgrades version 12 settings to what KIP still needs (useSharedConfig %s)', async useSharedConfig => {
+            localStorage.setItem('connectionConfig', JSON.stringify({
+                configVersion: 12, kipUUID: 'kip-1', signalKUrl: 'http://boat:3000', proxyEnabled: false, signalKSubscribeAll: true,
+                useDeviceToken: false, loginName: 'captain', loginPassword: 'secret', useSharedConfig, sharedConfigName: 'default'
+            }));
             await service.initNetworkServices();
-            const stored = JSON.parse(localStorage.getItem('connectionConfig') ?? '{}');
-            expect(stored).toMatchObject({ configVersion: 12, kipUUID: 'kip-1', useSharedConfig: true });
-            expect(stored).not.toHaveProperty('loginName');
-            expect(stored).not.toHaveProperty('loginPassword');
-            expect(stored).not.toHaveProperty('useDeviceToken');
+            expect(JSON.parse(localStorage.getItem('connectionConfig') ?? '{}')).toEqual({
+                configVersion: 13, kipUUID: 'kip-1', signalKSubscribeAll: true, signInExpected: useSharedConfig
+            });
         });
     });
 

@@ -380,10 +380,9 @@ class SettingsServiceStub {
   // Connection & identity fields used by various services (RemoteDashboardsService, Freeboard, etc.)
   private _kipUUID = 'test-uuid';
   private _connectionConfig: import('./app/core/interfaces/app-settings.interfaces').IConnectionConfig = {
-    configVersion: 12,
+    configVersion: 13,
     signalKSubscribeAll: false,
-    useSharedConfig: false,
-    sharedConfigName: '',
+    signInExpected: false,
     kipUUID: 'test-uuid'
   };
   private _notificationConfig = new BehaviorSubject<import('./app/core/interfaces/app-settings.interfaces').INotificationConfig>({
@@ -480,7 +479,7 @@ class SettingsServiceStub {
   // Additional APIs required by various specs/services
   public getConnectionConfig() { return this._connectionConfig; }
   public setSubscribeAll(v: boolean) { this._connectionConfig = { ...this._connectionConfig, signalKSubscribeAll: v }; }
-  public setSignInExpected(v: boolean) { this._connectionConfig = { ...this._connectionConfig, useSharedConfig: v }; }
+  public setSignInExpected(v: boolean) { this._connectionConfig = { ...this._connectionConfig, signInExpected: v }; }
   public getNightModeBrightness(): number { return this.nightModeBrightnessSubject.value; }
   public getNotificationServiceConfigAsO(): Observable<import('./app/core/interfaces/app-settings.interfaces').INotificationConfig> { return this._notificationConfig.asObservable(); }
   public getNotificationConfig(): import('./app/core/interfaces/app-settings.interfaces').INotificationConfig { return this._notificationConfig.value; }
