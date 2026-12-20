@@ -78,4 +78,15 @@ describe('MinichartComponent', () => {
 
     expect(testComponent.lineChartOptions.plugins?.annotation).toEqual({ annotations: {} });
   });
+
+  it('leaves the plugin one update per window, to drop the points that left it', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const testComponent = component as any;
+    testComponent.datasetConfig = { timeScaleFormat: 'minute' };
+    testComponent.dataSourceInfo = { maxDataPoints: 24, sampleTime: 500 };
+
+    testComponent.setChartOptions();
+
+    expect(testComponent.lineChartOptions.plugins?.streaming).toMatchObject({ duration: 12000, delay: 500, refresh: 12000 });
+  });
 });

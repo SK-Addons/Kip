@@ -292,6 +292,9 @@ export class MinichartComponent implements OnDestroy {
        streaming: {
         duration: dataSourceInfo.maxDataPoints * dataSourceInfo.sampleTime,
         delay: dataSourceInfo.sampleTime,
+        // The chart is updated as each point arrives (see startStreaming): the plugin's own update
+        // only has to drop the points that left the window, once per window instead of every second.
+        refresh: dataSourceInfo.maxDataPoints * dataSourceInfo.sampleTime,
         frameRate: datasetConfig.timeScaleFormat === "day" ? 5 : datasetConfig.timeScaleFormat === "hour" ? 8 : datasetConfig.timeScaleFormat === "minute" ? 15 : 30,
        }
     }

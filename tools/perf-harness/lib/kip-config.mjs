@@ -50,9 +50,9 @@ function node(w, h, x, y, widgetProperties) {
   return { x, y, w, h, id, component: 'widget-host2', props: { widgetProperties } };
 }
 
-export function numericWidget({ path = 'self.navigation.speedOverGround', unit = 'knots', sampleTime = 500, miniChart = false } = {}) {
+export function numericWidget({ path = 'self.navigation.speedOverGround', unit = 'knots', sampleTime = 500, miniChart = false, w = 4, h = 6 } = {}) {
   const uuid = uid('num');
-  return (x, y) => node(4, 6, x, y, {
+  return (x, y) => node(w, h, x, y, {
     type: 'widget-numeric', uuid,
     config: {
       displayName: 'N', filterSelfPaths: true,
@@ -104,6 +104,19 @@ export function buildDashboards(factories, cols = 24) {
   return [{ id: uid('dash'), name: 'Perf', icon: 'dashboard-dashboard', collapseSplitShell: false, configuration }];
 }
 
+/**
+ * The saved datasets of the Numeric mini-charts on these dashboards, as KIP persists them: they
+ * start with the app, whichever dashboard is shown.
+ */
+export function miniChartDataSets(dashboards) {
+  return dashboards.flatMap((dash) => dash.configuration)
+    .filter((n) => n.props?.widgetProperties?.type === 'widget-numeric' && n.props.widgetProperties.config.showMiniChart)
+    .map((n) => ({
+      uuid: n.id, path: n.props.widgetProperties.config.paths.numericPath.path, pathSource: 'default', baseUnit: 'm/s',
+      timeScaleFormat: 'minute', period: 0.2, label: `simple-chart-${n.id}`, editable: false, sampleTime: 500,
+    }));
+}
+
 /** App configVersion the builders above produce. */
 export const CURRENT_CONFIG_VERSION = 13;
 
@@ -135,7 +148,7 @@ export function dashboardsForConfigVersion(dashboards, configVersion = CURRENT_C
  * `configVersion` selects the config shape of the build under test (12 for builds before the
  * GridStack 14 upgrade, 13 after it).
  */
-export function localStorageBundle({ origin, subscribeAll, dashboards, configVersion = CURRENT_CONFIG_VERSION, app = appConfig({ configVersion }) }) {
+export function localStorageBundle({ origin, subscribeAll, dashboards, configVersion = CURRENT_CONFIG_VERSION, dataSets = [], app = appConfig({ configVersion, dataSets }) }) {
   const cc = connectionConfig(subscribeAll);
   cc.signalKUrl = origin;
   return {
