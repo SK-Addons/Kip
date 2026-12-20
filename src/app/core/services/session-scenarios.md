@@ -16,6 +16,13 @@ through the combinations.
 Principle: **configurations live on the server whenever the server allows it.** The browser, or memory
 only, is a fallback for the cases where the server cannot read or write them.
 
+Scope:
+- This file sets the **expected result**: where a configuration is read from, and whether changes are
+  saved. How it is carried out (memory, browser, server, reading, validating, retrying) belongs to the
+  configuration engine (#1268). Today `SettingsService` and `StorageService` carry it out as an interim.
+- The Configuration page (Settings › Configuration: backups, scopes, upload, restore) is not covered
+  here; its redesign is #1267.
+
 ## 1. Criteria
 
 ### P: participants
@@ -53,7 +60,7 @@ Where a KIP configuration can live, and who may read or write it.
 | S2 | Server, device folder (`applicationData/users/<device id>/kip/`) | off | the device | the device, if approved readwrite or admin |
 | S3 | Server, Global (`applicationData/global/kip/`) | off | anyone, anonymous readers too (M2+/M3+) | admins |
 | S4 | Browser (localStorage) | yes | yes | yes |
-| S5 | Memory only (lost at reload) | yes | yes | yes |
+| S5 | Not saved: changes last until KIP reloads (kept by the configuration engine, #1268) | yes | yes | yes |
 
 S3 holds the **default configuration template** (D2): the Global configuration named
 `defaultConfigTemplate`, which the admin saves by hand from Settings › Configuration. KIP only reads it,
