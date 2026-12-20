@@ -49,6 +49,11 @@ describe('toSkHttpError', () => {
     expect(toSkHttpError(error).message).toBe('No history api provider configured');
   });
 
+  it('drops inline HTML tags from a text message (Signal K 401 page)', () => {
+    const error = httpError(401, "You do not have permission to view this resource, <a href='/admin/#/login'>Please Login</a>");
+    expect(toSkHttpError(error).message).toBe('You do not have permission to view this resource, Please Login');
+  });
+
   it('ignores an HTML error page as message', () => {
     const error = httpError(404, '<!DOCTYPE html><pre>Cannot GET /signalk/v2/api/x</pre>');
     expect(toSkHttpError(error).message).not.toContain('<');

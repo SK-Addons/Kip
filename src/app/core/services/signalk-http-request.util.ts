@@ -104,8 +104,8 @@ function reasonForStatus(status: number): TSkHttpErrorReason {
 function serverMessage(body: unknown): string | null {
   if (typeof body === 'string') {
     const text = body.trim();
-    // An HTML error page (Express "Cannot GET ...") is not a readable message.
-    return text && !text.startsWith('<') ? text : null;
+    // An HTML error page (Express "Cannot GET ...") is not a readable message; inline tags are dropped.
+    return text && !text.startsWith('<') ? text.replace(/<[^>]*>/g, '').trim() : null;
   }
   if (body && typeof body === 'object') {
     const { message, error } = body as { message?: unknown; error?: unknown };

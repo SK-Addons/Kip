@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient } from '@angular/common/http';
-import { EMPTY, of } from 'rxjs';
+import { EMPTY } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { WidgetAutopilotComponent } from './widget-autopilot.component';
+import { apModeKind, WidgetAutopilotComponent } from './widget-autopilot.component';
+import { AutopilotApiClientService } from '../../core/services/autopilot-api-client.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
@@ -28,19 +28,29 @@ describe('WidgetAutopilotComponent', () => {
     options: () => runtimeOptions
   };
 
+  type TObserver = (update: { data: { value: unknown } }) => void;
+  const observers = new Map<string, TObserver>();
   const streamsMock = {
-    observe: vi.fn()
+    observe: vi.fn((key: string, observer: TObserver) => { observers.set(key, observer); })
   };
+  const push = (key: string, value: unknown) => observers.get(key)?.({ data: { value } });
 
   const requestsMock = {
     subscribeRequest: () => EMPTY,
     putRequest: vi.fn()
   };
 
-  const httpMock = {
-    post: vi.fn(() => of({ statusCode: 200 })),
-    put: vi.fn(() => of({ statusCode: 200 })),
-    delete: vi.fn(() => of({ statusCode: 200 }))
+  const ok = () => Promise.resolve({ ok: true as const, statusCode: 200, data: null });
+  const autopilotMock = {
+    getInfo: vi.fn(() => Promise.resolve({ ok: false as const, error: { reason: 'not-found' as const, message: 'none' } })),
+    engage: vi.fn(ok),
+    disengage: vi.fn(ok),
+    adjustTarget: vi.fn(ok),
+    adjustDodge: vi.fn(ok),
+    tack: vi.fn(ok),
+    gybe: vi.fn(ok),
+    advanceWaypoint: vi.fn(ok),
+    selectMode: vi.fn(ok)
   };
 
   const unitsMock = {
@@ -54,13 +64,15 @@ describe('WidgetAutopilotComponent', () => {
   beforeEach(async () => {
     runtimeOptions.autopilot.apiVersion = 'v2';
     streamsMock.observe.mockClear();
+    observers.clear();
+    Object.values(autopilotMock).forEach(mock => mock.mockClear());
 
     TestBed.configureTestingModule({
       providers: [
         { provide: WidgetRuntimeDirective, useValue: runtimeMock },
         { provide: WidgetDataDirective, useValue: streamsMock },
         { provide: SignalkRequestsService, useValue: requestsMock },
-        { provide: HttpClient, useValue: httpMock },
+        { provide: AutopilotApiClientService, useValue: autopilotMock },
         { provide: UnitsService, useValue: unitsMock },
         { provide: DataService, useValue: dataMock }
       ]
@@ -92,5 +104,106 @@ describe('WidgetAutopilotComponent', () => {
     const label = (component as unknown as { standbyButtonLabel: () => string }).standbyButtonLabel();
 
     expect(label).toBe('Disengage');
+  });
+
+  describe('V2 commands', () => {
+    const internals = () => component as unknown as {
+      startWidget(): void;
+      buildAndSendCommand(cmd: string): Promise<void>;
+      performTackOrGybe(operation: 'tack' | 'gybe', direction: 'port' | 'starboard'): Promise<void>;
+      apMode(): string | null;
+      apEngaged: { set: (value: boolean) => void };
+      apKind(): string;
+      autopilotTarget(): number | null;
+      errorOverlayText(): string;
+    };
+
+    beforeEach(() => {
+      // Built without a host, so the required `id` input is given directly.
+      Object.defineProperty(component, 'id', { value: () => 'widget-autopilot-1' });
+      internals().startWidget();
+    });
+
+    it('shows the state as the mode when the provider has no mode (#1146)', () => {
+      push('autopilotState', 'wind');
+      push('autopilotMode', null);
+      expect(internals().apMode()).toBe('wind');
+
+      push('autopilotMode', 'compass');
+      expect(internals().apMode()).toBe('compass');
+    });
+
+    it('draws a disengaged pilot as standby when the mode comes from an unknown state name', () => {
+      push('autopilotMode', null);
+      push('autopilotState', 'idle');
+      push('autopilotEngaged', false);
+      expect(internals().apKind()).toBe('standby');
+
+      push('autopilotEngaged', true);
+      expect(internals().apKind()).toBe('auto');
+    });
+
+    it('keeps the V2 target when the steering changes', () => {
+      push('autopilotV2Target', 1.2);
+      push('autopilotState', 'auto');
+      push('autopilotState', 'wind');
+      expect(internals().autopilotTarget()).toBe(1.2);
+    });
+
+    it('lets the provider decide on a mode the saved list does not have', async () => {
+      await internals().buildAndSendCommand('heading');
+      expect(autopilotMock.selectMode).toHaveBeenCalledWith('test-autopilot', 'heading');
+    });
+
+    it('engages or disengages with the standby key', async () => {
+      internals().apEngaged.set(false);
+      await internals().buildAndSendCommand('standby');
+      internals().apEngaged.set(true);
+      await internals().buildAndSendCommand('standby');
+
+      expect(autopilotMock.engage).toHaveBeenCalledWith('test-autopilot');
+      expect(autopilotMock.disengage).toHaveBeenCalledWith('test-autopilot');
+    });
+
+    it('moves the target with the +/- keys', async () => {
+      await internals().buildAndSendCommand('-10');
+      expect(autopilotMock.adjustTarget).toHaveBeenCalledWith('test-autopilot', -10);
+    });
+
+    it('selects a mode the provider offers, whatever its name', async () => {
+      await internals().buildAndSendCommand('wind');
+      expect(autopilotMock.selectMode).toHaveBeenCalledWith('test-autopilot', 'wind');
+    });
+
+    it('gybes with the direction, not an object', async () => {
+      await internals().performTackOrGybe('gybe', 'port');
+      expect(autopilotMock.gybe).toHaveBeenCalledWith('test-autopilot', 'port');
+    });
+
+    it('advances the waypoint after the route key is confirmed', async () => {
+      push('autopilotState', 'route');
+      await internals().buildAndSendCommand('route');
+      expect(autopilotMock.advanceWaypoint).not.toHaveBeenCalled();
+      await internals().buildAndSendCommand('route');
+      expect(autopilotMock.advanceWaypoint).toHaveBeenCalled();
+    });
+
+    it("shows the provider's message when a command fails", async () => {
+      autopilotMock.gybe.mockResolvedValueOnce({ ok: false, error: { reason: 'server', statusCode: 500, message: 'Not implemented!' } } as never);
+      await internals().performTackOrGybe('gybe', 'port');
+      expect(internals().errorOverlayText()).toContain('Not implemented!');
+    });
+  });
+});
+
+describe('apModeKind', () => {
+  it('maps provider mode names to the steering KIP draws', () => {
+    expect(apModeKind(null)).toBe('off-line');
+    expect(apModeKind('compass')).toBe('compass');
+    expect(apModeKind('windApparent')).toBe('wind');
+    expect(apModeKind('windTrue')).toBe('true wind');
+    expect(apModeKind('disabled')).toBe('standby');
+    expect(apModeKind('heading')).toBe('auto');
+    expect(apModeKind('route')).toBe('route');
   });
 });

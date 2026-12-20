@@ -2,7 +2,7 @@
   <!-- Mode and engage / disengage -->
   <div class="ap-modes">
     <button type="button" class="ap-key ap-mode-btn" [disabled]="(apState() === 'off-line') || (apMode() === 'off-line')" (click)="toggleMenu()">
-      <span class="ap-mode-value">{{ apMode() | titlecase }}<svg class="ap-caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1 L5 5 L9 1" /></svg></span>
+      <span class="ap-mode-value">{{ apModeLabel() | titlecase }}<svg class="ap-caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1 L5 5 L9 1" /></svg></span>
     </button>
     <button type="button" class="ap-key ap-engage-btn" [disabled]="apEngageBtnDisabled()"
       [class.engaged]="isEngaged()" [class.standby]="!isEngaged()" (click)="buildAndSendCommand('standby')">
@@ -23,17 +23,17 @@
       [rudderAngle]="rudder()"
     ></app-svg-autopilot>
     <div class="ap-screen-overlay" [style.visibility]="countdownOverlayVisibility()">
-      <div class="ap-overlay-msg" [innerHTML]="countdownOverlayText()"></div>
+      <div class="ap-overlay-msg">{{ countdownOverlayText() }}</div>
       <div class="ap-overlay-count" [style.visibility]="countDownValue >= 0 ? 'visible' : 'hidden'">{{ countDownValue + 1 }}</div>
     </div>
     <div class="ap-screen-overlay ap-error" [style.visibility]="errorOverlayVisibility()">
       <svg class="ap-error-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L22 20 H2 Z M12 9 V14 M12 16.5 V17" /></svg>
-      <div class="ap-overlay-msg" [innerHTML]="errorOverlayText()"></div>
+      <div class="ap-overlay-msg">{{ errorOverlayText() }}</div>
     </div>
   </div>
 
   <!-- Heading adjust: -1 / +1, -10 / +10 -->
-  @if (adjustHdgBtnVisibility() || (apMode() === 'nav' && this.dodgeModeActive())) {
+  @if (adjustHdgBtnVisibility() || (apKind() === 'nav' && this.dodgeModeActive())) {
     <button type="button" class="ap-key" [disabled]="apBtnDisabled()" (click)="buildAndSendCommand('-1')">
       <svg class="ap-icon" viewBox="0 0 100 70" aria-hidden="true"><path d="M60 8 L36 35 L60 62" /></svg>
       <span class="ap-key-label">−1°</span>
