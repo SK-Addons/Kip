@@ -4,6 +4,7 @@ import { BehaviorSubject } from 'rxjs';
 import { activationPromptMessage, AppComponent } from './app.component';
 import { SidebarsService } from './core/services/sidebars.service';
 import { AppNetworkInitService } from './core/services/app-initNetwork.service';
+import { provideRouter, Router } from '@angular/router';
 
 describe('AppComponent', () => {
   const appNetworkInitServiceStub = {
@@ -16,6 +17,7 @@ describe('AppComponent', () => {
       imports: [AppComponent],
       providers: [
         { provide: AppNetworkInitService, useValue: appNetworkInitServiceStub },
+        provideRouter([{ path: 'settings', children: [] }]),
       ],
     }).compileComponents();
   });
@@ -26,18 +28,25 @@ describe('AppComponent', () => {
     expect(app).toBeTruthy();
   });
 
-  it('opens and closes a side bar with a swipe', () => {
+  /** Shows KIP at an address, and gives a swipe over the whole app. */
+  const showAt = async (url: string) => {
     const fixture = TestBed.createComponent(AppComponent);
-    const sidebars = TestBed.inject(SidebarsService);
+    await TestBed.inject(Router).navigateByUrl(url);
     fixture.detectChanges();
     const container: HTMLElement = fixture.nativeElement.querySelector('mat-sidenav-container');
     const send = (type: string, clientX: number) =>
       container.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerType: 'touch', clientX }));
-    const swipe = (distance: number) => {
+    return (distance: number) => {
+      fixture.detectChanges();
       send('pointerdown', 300);
       send('pointermove', 300 + distance);
       send('pointerup', 300 + distance);
     };
+  };
+
+  it('opens and closes a side bar with a swipe on a dashboard', async () => {
+    const swipe = await showAt('/');
+    const sidebars = TestBed.inject(SidebarsService);
 
     swipe(-100);
     expect(sidebars.actionsOpen()).toBe(true);
@@ -48,6 +57,18 @@ describe('AppComponent', () => {
     expect(sidebars.notificationsOpen()).toBe(true);
     swipe(100);
     expect(sidebars.notificationsOpen()).toBe(false);
+  });
+
+  it('opens no side bar with a swipe on another page, and closes one that is open', async () => {
+    const swipe = await showAt('/settings');
+    const sidebars = TestBed.inject(SidebarsService);
+
+    swipe(-100);
+    expect(sidebars.actionsOpen()).toBe(false);
+
+    sidebars.toggleActions();
+    swipe(-100);
+    expect(sidebars.actionsOpen()).toBe(false);
   });
 
   it.each(['actions', 'notifications'])('opens the %s side bar with a shortcut, and closes it with Escape', name => {

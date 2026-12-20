@@ -1,4 +1,4 @@
-import { DestroyRef, Directive, ElementRef, inject, input, output } from '@angular/core';
+import { booleanAttribute, DestroyRef, Directive, ElementRef, inject, input, output } from '@angular/core';
 import { DragStateService } from '../services/drag-state.service';
 
 /**
@@ -117,8 +117,9 @@ function distance(a: GesturePoint, b: GesturePoint): number {
 @Directive({
   selector: '[kipGestures]',
   host: {
-    // The browser must not scroll, select text or show its own long press menu.
-    style: 'touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent',
+    // The browser must not select text or show its own long press menu, nor scroll unless the host lets it.
+    style: 'user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent',
+    '[style.touch-action]': 'scrollable() ? "pan-y" : "none"',
     '(contextmenu)': '$event.preventDefault()'
   }
 })
@@ -131,12 +132,19 @@ export class GestureDirective {
    * - `all`: all of them.
    */
   readonly mode = input<keyof typeof MODE_LANES>('all');
+  /** Recognizes swipes, in the modes that have them. Off, the host leaves them to the hosts inside it. */
+  readonly enableSwipes = input(true);
   /** Recognizes long presses, in the modes that have them. */
   readonly enablePress = input(true);
   /** Recognizes double taps, in the modes that have them. */
   readonly enableDoubleTap = input(true);
   /** Duration (ms) of a long press with a finger. */
   readonly longPressMs = input(500);
+  /**
+   * Lets a finger scroll the page up and down from the host: for a host in a list that scrolls. A scroll ends a long
+   * press, and the host gets no vertical swipe.
+   */
+  readonly scrollable = input(false, { transform: booleanAttribute });
   /** CSS selector of the parts of the host that take no long press or double tap. */
   readonly ignorePressIn = input<string>();
 
@@ -219,13 +227,13 @@ export class GestureDirective {
   private claimLanes(event: PointerEvent): Gesture['owners'] | null {
     const owners = laneOwners.get(event) ?? {};
     laneOwners.set(event, owners);
-    const isFreeOfSwipes = !!(event.target as Element).closest('[data-no-swipe]');
+    const takesSwipes = this.enableSwipes() && !(event.target as Element).closest('[data-no-swipe]');
     const takesPresses = (this.enablePress() || this.enableDoubleTap()) && !this.isPressIgnored(event);
 
     for (const lane of MODE_LANES[this.mode()]) {
       if (lane === 'press') {
         if (takesPresses) owners.press = this;
-      } else if (!isFreeOfSwipes) {
+      } else if (takesSwipes) {
         owners[lane] ??= this;
       }
     }

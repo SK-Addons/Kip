@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject, signal, DestroyRef } from '@angular/core';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { PageContentDirective } from '../../shared/page-content/page-content.directive';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatListModule } from '@angular/material/list';
 import { MatButtonModule } from '@angular/material/button';
@@ -15,7 +16,7 @@ import { SignalkRequestsService } from '../../../core/services/signalk-requests.
 
 @Component({
   selector: 'remote-control',
-  imports: [ PageHeaderComponent, MatSidenavModule, MatListModule, MatButtonModule, MatProgressSpinnerModule, TileLargeIconComponent, MatIconModule ],
+  imports: [ PageHeaderComponent, PageContentDirective, MatSidenavModule, MatListModule, MatButtonModule, MatProgressSpinnerModule, TileLargeIconComponent, MatIconModule ],
   templateUrl: './remote-control.component.html',
   styleUrl: './remote-control.component.scss'
 })

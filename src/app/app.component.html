@@ -1,4 +1,4 @@
-<mat-sidenav-container kipGestures mode="horizontal" class="sidenav-container" (swipeleft)="sidebars.toggleActions()" (swiperight)="sidebars.toggleNotifications()" (backdropClick)="sidebars.close()">
+<mat-sidenav-container kipGestures mode="horizontal" [enableSwipes]="sidebars.swipesEnabled()" class="sidenav-container" (swipeleft)="sidebars.toggleActions()" (swiperight)="sidebars.toggleNotifications()" (backdropClick)="sidebars.close()">
   <mat-sidenav class="sidenav-notifications" [(opened)]="sidebars.notificationsOpen" (keydown.escape)="sidebars.close()" mode="over" position="start" autoFocus="true" disableClose>
     <menu-notifications />
   </mat-sidenav>

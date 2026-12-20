@@ -1,4 +1,4 @@
-import { Component, input, output, signal, effect, untracked } from '@angular/core';
+import { Component, ElementRef, computed, input, output, signal, effect, untracked, viewChildren } from '@angular/core';
 
 import { MatIconModule } from '@angular/material/icon';
 
@@ -19,6 +19,9 @@ export class SelectIconComponent {
 
   icons = signal<IconData[]>([]);
   selected = signal<string>('');
+  /** The one icon that Tab reaches, as in a group of radio buttons: the selected one, else the first. */
+  protected readonly focusIndex = computed(() => Math.max(0, this.icons().findIndex(icon => icon.id === this.selected())));
+  private readonly items = viewChildren<ElementRef<HTMLElement>>('item');
 
   constructor() {
     this.loadIcons();
@@ -66,5 +69,33 @@ export class SelectIconComponent {
   selectIcon(iconId: string) {
     this.selected.set(iconId);
     this.selectedIcon.emit(iconId);
+  }
+
+  /** `dashboard-sail-boat` is read "sail boat". */
+  protected iconLabel(iconId: string): string {
+    return iconId.replace(/^dashboard-/, '').replaceAll('-', ' ');
+  }
+
+  /** The arrow keys, Home and End select another icon and move the focus to it, as in a group of radio buttons. */
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.altKey || event.ctrlKey || event.metaKey) return; // the browser's and KIP's shortcuts
+    const count = this.icons().length;
+    // With none checked, the first arrow checks the icon that has the focus.
+    const isChecked = this.icons().some(icon => icon.id === this.selected());
+    const current = isChecked ? this.focusIndex() : this.focusIndex() - (['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1);
+    const next = {
+      ArrowRight: current + 1,
+      ArrowDown: current + 1,
+      ArrowLeft: current - 1,
+      ArrowUp: current - 1,
+      Home: 0,
+      End: count - 1
+    }[event.key];
+    if (next === undefined || count === 0) return;
+
+    event.preventDefault(); // the arrows would scroll the dialog
+    const index = (next + count) % count;
+    this.selectIcon(this.icons()[index].id);
+    this.items()[index]?.nativeElement.focus();
   }
 }

@@ -20,6 +20,7 @@ import 'prismjs';
 import 'prismjs/components/prism-bash';
 import 'prismjs/components/prism-typescript';
 import ClipboardJS from 'clipboard';
+import { PageContentDirective } from '../../shared/page-content/page-content.directive';
 (window as unknown as { ClipboardJS?: typeof ClipboardJS }).ClipboardJS = ClipboardJS;
 
 interface HelpMenuEntry {
@@ -43,7 +44,7 @@ interface RawHelpMenuEntry {
 @Component({
   selector: 'app-help',
   standalone: true,
-  imports: [MarkdownComponent, MatButtonModule, MatMenuModule, MatDividerModule, MatIconModule],
+  imports: [MarkdownComponent, PageContentDirective, MatButtonModule, MatMenuModule, MatDividerModule, MatIconModule],
   templateUrl: './app-help.component.html',
   styleUrl: './app-help.component.scss'
 })

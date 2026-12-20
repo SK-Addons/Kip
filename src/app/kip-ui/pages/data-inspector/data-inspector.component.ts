@@ -20,6 +20,7 @@ import { DataService } from '../../../core/services/data.service';
 import { UnitsService, type IConversionPathList } from '../../../core/services/units.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { PageContentDirective } from '../../shared/page-content/page-content.directive';
 import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.directive';
 import {
   INSPECTOR_FILTERS, KIP_PATH_TYPES, filterCounts, filterPaths, pageOf, toInspectorPath, toListItems,
@@ -40,7 +41,7 @@ import { PathDetailsSheetComponent, type PathDetailsSheetData } from './path-det
   templateUrl: './data-inspector.component.html',
   styleUrl: './data-inspector.component.scss',
   imports: [
-    PageHeaderComponent, MatButtonModule, MatButtonToggleModule, MatChipsModule, MatFormFieldModule, MatIconModule,
+    PageHeaderComponent, PageContentDirective, MatButtonModule, MatButtonToggleModule, MatChipsModule, MatFormFieldModule, MatIconModule,
     MatInputModule, MatMenuModule, MatPaginatorModule, MatSidenavModule, MatTableModule, MatTooltipModule,
     StaleReadingDirective, PathDetailsComponent
   ],
@@ -209,6 +210,11 @@ export class DataInspectorComponent {
 
   protected closeDetails(): void {
     this.selectedPath.set(null);
+  }
+
+  /** The drawer closed by itself (Escape, with the focus in the details): no path chosen any more. */
+  protected onDrawerClosed(): void {
+    if (this.drawerOpen()) this.closeDetails();
   }
 
   protected setUnit(unit: string): void {

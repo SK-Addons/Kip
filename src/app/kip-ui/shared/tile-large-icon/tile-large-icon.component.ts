@@ -20,6 +20,7 @@ export class TileLargeIconComponent {
   public label = input.required<string>();
   public iconOnly = input<boolean>(false);
   public compact = input<boolean>(false);
+  /** The current one of its list (the dashboard shown, the screen chosen): marked for screen readers too. */
   public active = input<boolean>(false);
 
   protected onKeyboardActivate(event: Event): void {

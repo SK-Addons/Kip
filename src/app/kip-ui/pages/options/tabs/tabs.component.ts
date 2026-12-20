@@ -5,6 +5,7 @@ import { SettingsSignalkComponent } from '../signalk/signalk.component';
 import { SettingsDisplayComponent } from '../display/display.component';
 import { MatTabGroup, MatTab } from '@angular/material/tabs';
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { PageContentDirective } from '../../../shared/page-content/page-content.directive';
 import { SettingsConfigComponent } from '../configuration/config.component';
 
 @Component({
@@ -12,6 +13,7 @@ import { SettingsConfigComponent } from '../configuration/config.component';
     templateUrl: './tabs.component.html',
     styleUrls: ['./tabs.component.scss'],
     imports: [
+      PageContentDirective,
       MatTabGroup,
       MatTab,
       SettingsSignalkComponent,

@@ -87,6 +87,14 @@ Gestures, keys and buttons often ask for the same action. Each part answers one 
 - `blockBrowserSwipes()` keeps the browser's own swipes (history, reload) from acting on KIP. `AppComponent` calls it for KIP's window, `EmbeddedPageDirective` for each page in an iframe. Safari, also as an installed app, decides on back and forward when the finger touches the screen, not when it moves: there, a touch that starts very near a side of the screen is refused, and makes no click.
 - The close requests of the browser (the back gesture and button of Android, Escape on a computer) close what is in front, as in an Android app: the dialog or menu, with a tap on its backdrop, else the side bar. `ShortcutsService` binds them with the keys: it keeps a `CloseWatcher` only while something is open, so that with nothing open, back still goes to the dashboard shown before. Safari has no `CloseWatcher` and keeps its behaviour.
 - `SidebarsService` holds the state of the two side bars. Swipes, keys, the notification badge and the pages in iframes all go through it.
+- Swipes left and right open the side bars on a dashboard, and close or switch a bar that is open on any page: `SidebarsService.swipesEnabled`, bound to `enableSwipes` on the root host in `app.component.html`. The other pages take no swipes. A drag there belongs to the page (text fields, sliders, scrolling), and each page has its own close button. The root host still keeps the browser's text selection and long press menu away on every page.
+
+### Keyboard focus
+
+- Tab follows the order of the DOM: no positive `tabindex`, and no CSS that shows a control somewhere other than its place in that order.
+- The content of a page, after its header, carries `kipPageContent` (`kip-ui/shared/page-content/`): the main landmark, named by the page title. It takes the focus when the page opens, so the first Tab goes to the first control of the page; the buttons of the header stay one Shift+Tab away. A field never takes the focus by itself: a tablet would show its keyboard.
+- A panel that opens beside the content (the side bars, the details of the Data Inspector) takes the focus, and gives it back to what opened it when it closes: the `autoFocus` of the Material drawer.
+- A group of choices with one selected (the dashboard icons) is one Tab stop, and the arrows move the choice inside it (`role="radiogroup"`).
 
 ### Pages in iframes
 
