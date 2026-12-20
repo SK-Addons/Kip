@@ -43,6 +43,8 @@ KIP picks the provider from Settings → Options → Display → Widget Historic
 - **KIP:** KIP asks its own provider by name, whatever the server's default is.
 - **Other:** KIP asks the server's default provider.
 
+When a widget's path uses a specific source instead of **default**, KIP asks the provider for that source only (Signal K server 2.29 or later; with an older server, KIP asks for the path without a source). Your provider must record the source of each value (signalk-to-influxdb2 does). If it has nothing for that source, the chart starts from live data. With **default**, KIP asks for the path without a source and the provider returns what it recorded.
+
 When no default has been chosen, Signal K makes the first provider that starts the default. If you run KIP's Time-Series alongside another provider, choose the one other apps should use with the **Default History Provider** setting on the plugin configuration page of the Signal K Admin UI (Signal K server 2.31 or later). This does not change what KIP shows.
 
 ## How History Data Works in KIP

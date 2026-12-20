@@ -21,7 +21,7 @@ import {
 import { HistoryToChartMapperService } from '../../../core/services/history-to-chart-mapper.service';
 import { AppService, ITheme } from '../../../core/services/app-service';
 import { UnitsService } from '../../../core/services/units.service';
-import { HistoryApiClientService } from '../../../core/services/history-api-client.service';
+import { HistoryApiClientService, withHistorySource } from '../../../core/services/history-api-client.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { FormsModule} from '@angular/forms';
@@ -185,7 +185,7 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
     const duration = this.resolveDuration(series);
     const resolutionSeconds = this.resolveResolutionSeconds(duration);
 
-    const requestCandidates = this.buildHistoryRequestCandidates(rawPath, series.context);
+    const requestCandidates = this.buildHistoryRequestCandidates(rawPath, series.context, series.source);
     const dualAxisSeries = this.describeDualAxisSeries(rawPath);
     let chartPoints: ChartPoint[] = [];
     let labelPath = this.normalizeHistoryPath(rawPath);
@@ -336,14 +336,14 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
     return palette[safeIndex % palette.length];
   }
 
-  private buildHistoryRequestCandidates(rawPath: string, context: string | null | undefined): { paths: string; context: string | undefined; labelPath: string }[] {
+  private buildHistoryRequestCandidates(rawPath: string, context: string | null | undefined, source: string | null | undefined): { paths: string; context: string | undefined; labelPath: string }[] {
     const normalizedPath = this.normalizeHistoryPath(rawPath);
     const contextCandidate = this.resolveHistoryContext(rawPath, context);
     const pathVariants = [normalizedPath].filter(path => path.length > 0);
     const requests: { paths: string; context: string | undefined; labelPath: string }[] = [];
 
     pathVariants.forEach(path => {
-      requests.push({ paths: `${path}:avg`, context: contextCandidate, labelPath: this.normalizeHistoryPath(path) });
+      requests.push({ paths: withHistorySource(`${path}:avg`, source), context: contextCandidate, labelPath: this.normalizeHistoryPath(path) });
     });
 
     return requests;

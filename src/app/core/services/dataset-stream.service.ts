@@ -2,7 +2,7 @@ import { Injectable, inject, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Subscription, Observable, ReplaySubject, withLatestFrom, concat, skip, from, filter, merge, shareReplay, take, tap, timer } from 'rxjs';
 import { SettingsService } from './settings.service';
 import { DataService, IPathUpdate } from './data.service';
-import { HistoryApiClientService, IHistoryValuesResponse, IHistoryValuesQueryParams } from './history-api-client.service';
+import { HistoryApiClientService, IHistoryValuesResponse, IHistoryValuesQueryParams, withHistorySource } from './history-api-client.service';
 import { HistoryToChartMapperService } from './history-to-chart-mapper.service';
 import { UUID } from '../utils/uuid.util'
 import { cloneDeep } from 'lodash-es';
@@ -306,6 +306,7 @@ export class DatasetStreamService implements OnDestroy {
       // Build history request path with aggregations
       const historyPath = this.buildHistoryPathString(
         configuration.path,
+        configuration.pathSource,
         dataSource.smoothingPeriod
       );
 
@@ -761,10 +762,11 @@ export class DatasetStreamService implements OnDestroy {
    *
    * @private
    * @param {string} path The Signal K path (e.g., 'navigation.speedThroughWater')
+   * @param {string} source The dataset's source; a specific source is sent as `|sourceRef` on each aggregation
    * @param {number} smoothingPeriod The smoothing period for SMA calculation
    * @returns {string} The formatted path string with aggregations (e.g., 'navigation.speedThroughWater:sma:5,navigation.speedThroughWater:avg,navigation.speedThroughWater:min,navigation.speedThroughWater:max')
    */
-  private buildHistoryPathString(path: string, smoothingPeriod: number): string {
+  private buildHistoryPathString(path: string, source: string, smoothingPeriod: number): string {
     // Normalize path: remove 'self.' or 'vessels.self.' prefix for History API
     const normalizedPath = path.replace(/^(vessels\.)?self\./, '');
 
@@ -776,7 +778,7 @@ export class DatasetStreamService implements OnDestroy {
       `${normalizedPath}:max`
     ];
 
-    return aggregations.join(',');
+    return aggregations.map(spec => withHistorySource(spec, source)).join(',');
   }
 
   /**

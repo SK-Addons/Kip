@@ -243,6 +243,21 @@ describe('WidgetHistoryChartDialogComponent', () => {
     expect(current2?.borderDash).toEqual([6, 4]);
   });
 
+  it('asks the History API for the series source, and for no source on default', async () => {
+    const buildDatasetForSeries = (component as unknown as {
+      buildDatasetForSeries: (series: IKipSeriesDefinition, index: number) => Promise<unknown>;
+    }).buildDatasetForSeries.bind(component);
+
+    await buildDatasetForSeries({ ...seriesDefinitions[1], source: 'can0.115' }, 0);
+    await buildDatasetForSeries({ ...seriesDefinitions[1], source: 'default' }, 1);
+
+    const paths = historyApiClientMock.getValues.mock.calls.map(call => (call[0] as { paths: string }).paths);
+    expect(paths).toEqual([
+      'electrical.batteries.battery-1.current:avg|can0.115',
+      'electrical.batteries.battery-1.current:avg'
+    ]);
+  });
+
   it('builds dual y-axes for BMS charts and colors axis titles by metric', () => {
     (component as unknown as {
       pendingDatasets: {

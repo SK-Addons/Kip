@@ -23,11 +23,14 @@ interface IRequestedPath {
   path: string;
   method?: THistoryMethod;
   period?: number;
+  /** Only rows recorded for this source (the series' source); all rows when absent. */
+  sourceRef?: string;
 }
 
 interface IPathRow {
   ts_ms: number;
   value: number;
+  source: string | null;
 }
 
 interface IPathValueRow extends IPathRow {
@@ -714,7 +717,8 @@ export class SqliteHistoryStorageService {
     const timestampRows = new Map<number, (number | null)[]>();
     for (let index = 0; index < requested.length; index += 1) {
       const item = requested[index];
-      const rows = rowsByPath.get(item.path) ?? [];
+      const pathRows = rowsByPath.get(item.path) ?? [];
+      const rows = item.sourceRef ? pathRows.filter(row => row.source === item.sourceRef) : pathRows;
       const transformed = this.applyMethod(item, rows);
       const merged = this.downsampleIfNeeded(transformed, resolutionMs, item.method ?? 'avg');
 
@@ -737,7 +741,8 @@ export class SqliteHistoryStorageService {
       },
       values: requested.map(item => ({
         path: item.path,
-        method: item.method ?? 'avg'
+        method: item.method ?? 'avg',
+        ...(item.sourceRef ? { $source: item.sourceRef } : {})
       })),
       data
     };
@@ -993,7 +998,7 @@ export class SqliteHistoryStorageService {
 
     const pathFilter = paths.map(path => this.escape(path)).join(', ');
     const sql = `
-      SELECT path, ts_ms, value
+      SELECT path, source, ts_ms, value
       FROM history_samples
       WHERE context = ${this.escape(context)}
         AND path IN (${pathFilter})
@@ -1005,7 +1010,7 @@ export class SqliteHistoryStorageService {
     const rows = await this.querySql<IPathValueRow>(sql);
     rows.forEach(row => {
       const list = rowsByPath.get(row.path) ?? [];
-      list.push({ ts_ms: Number(row.ts_ms), value: Number(row.value) });
+      list.push({ ts_ms: Number(row.ts_ms), value: Number(row.value), source: row.source ?? null });
       rowsByPath.set(row.path, list);
     });
 
@@ -1018,14 +1023,19 @@ export class SqliteHistoryStorageService {
       .map(item => item.trim())
       .filter(Boolean)
       .map(raw => {
-        const [pathToken, maybeMethod, maybePeriod] = raw.split(':');
+        // `path:method:period|sourceRef`: the source goes after the first `|` and may itself hold `:`.
+        const pipeIndex = raw.indexOf('|');
+        const expression = pipeIndex >= 0 ? raw.slice(0, pipeIndex) : raw;
+        const sourceRef = pipeIndex >= 0 ? raw.slice(pipeIndex + 1).trim() : '';
+        const [pathToken, maybeMethod, maybePeriod] = expression.split(':');
         const path = this.normalizePathIdentifier(pathToken);
         const method = this.parseMethod(maybeMethod);
         const parsedPeriod = maybePeriod !== undefined ? Number(maybePeriod) : undefined;
         return {
           path,
           method,
-          period: Number.isFinite(parsedPeriod as number) ? parsedPeriod : undefined
+          period: Number.isFinite(parsedPeriod as number) ? parsedPeriod : undefined,
+          ...(sourceRef ? { sourceRef } : {})
         };
       });
   }
