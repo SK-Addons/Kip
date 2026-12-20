@@ -73,6 +73,7 @@ load sample dashboards (for example on demo.signalk.org).
 - A device's rights are the server's: when the access request names no permission, the admin picks it at
   approval (default Read only) and can change it later in Security › Devices, at once, without a new
   token. When the request names a permission, the admin can no longer change it at approval.
+- A denied write (rights too low) is answered with 401, like a missing session, not 403.
 - A revoked or expired device token is refused: `loginStatus` answers "not logged in" and every other
   request gets 401, even where anonymous read is allowed.
 - With SSO, the server creates a local Signal K user at the first SSO sign-in (rights from the SSO
@@ -105,8 +106,9 @@ configuration, in order. "Default" is KIP's blank configuration.
 | C7 | P5 readonly | M2, M3 | Never | S2, else S3 template, else default | S5 | Same as C6, says it cannot change the boat data [ok] |
 | C8 | P5 | M1 | Never | Same as C1 (no token needed, device access not offered) | S4 | Same as C1 [ok] |
 
-A write the server refuses (rights lowered while KIP runs): KIP keeps the changes in memory (S5), tells
-the user they are not saved, and checks the session again. [ok]
+A write of the active configuration the server refuses: KIP checks the session first. Signed out or
+another identity: KIP restarts (E4). Rights lowered: KIP keeps the changes in memory (S5) and tells the
+user they are not saved. [ok]
 
 ## 4. Use cases
 

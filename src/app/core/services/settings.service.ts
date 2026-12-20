@@ -101,15 +101,19 @@ export class SettingsService {
 
     this.storage.writeRefused$
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.keepChangesInMemory());
+      .subscribe(() => void this.onWriteRefused());
   }
 
-  /** The server refused a save (rights lowered while KIP runs): later changes stay in memory. */
-  private keepChangesInMemory(): void {
+  /**
+   * The server refused a save. Signed out or another identity: KIP restarts (`identityChanged$`).
+   * Rights lowered to read-only: later changes stay in memory, and the user is told.
+   */
+  private async onWriteRefused(): Promise<void> {
     if (this.configStorage !== 'server') return;
+    const session = await this.auth.refreshLoginStatus({ force: true });
+    if (configStorageFor(session) !== 'server-read-only') return;
     this.configStorage = 'server-read-only';
     this.snackBar.open(READ_ONLY_REFUSED_MESSAGE, 'Close', { duration: 0, verticalPosition: 'top' });
-    void this.auth.refreshLoginStatus({ force: true });
   }
 
   /** Read-only access cannot replace the configuration on the server: says so and returns true. */

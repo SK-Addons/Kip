@@ -39,18 +39,18 @@ describe('StorageService', () => {
   });
 
   describe('D9 refused writes', () => {
-    it('reports a 403 on the active configuration', () => {
+    it('reports a refused write of the active configuration (Signal K answers 401)', () => {
       let count = 0;
       service.writeRefused$.subscribe(() => count++);
-      httpMock.post.mockReturnValue(throwError(() => ({ status: 403 })));
+      httpMock.post.mockReturnValue(throwError(() => ({ status: 401 })));
       service.patchConfig('Dashboards', []);
       expect(count).toBe(1);
     });
 
-    it('does not report a 403 on Global, which only admins can write', async () => {
+    it('does not report a refused write to Global, which only admins can write', async () => {
       let count = 0;
       service.writeRefused$.subscribe(() => count++);
-      httpMock.post.mockReturnValue(throwError(() => ({ status: 403 })));
+      httpMock.post.mockReturnValue(throwError(() => ({ status: 401 })));
       await service.removeItem('global', 'race-config').catch(() => undefined);
       expect(count).toBe(0);
     });

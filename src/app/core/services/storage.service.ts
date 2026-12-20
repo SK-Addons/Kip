@@ -59,7 +59,7 @@ export class StorageService {
 
 
   private patchQueue$ = new Subject<IPatchAction>();  // REST call queue to force sequential calls
-  /** The server refused to save a change (403): the principal's rights no longer allow writing. */
+  /** The server refused a change to the active configuration (401 or 403): signed out, or rights lowered. */
   public readonly writeRefused$ = new Subject<void>();
   private patch = (arg: IPatchAction) => { // http JSON Patch function
     //console.log(`[Storage Service] Send patch request:\n${JSON.stringify(arg.document)}`);
@@ -74,8 +74,9 @@ export class StorageService {
         }),
         catchError((error: HttpErrorResponse) => {
           this.logError(error);
-          // Only the active configuration says the rights changed: Global needs admin, a 403 there is not that.
-          if (error.status === 403 && arg.activeConfig) this.writeRefused$.next();
+          // Signal K answers a denied write with 401. Only the active configuration tells about this
+          // session: Global needs admin, so a refusal there says nothing about it.
+          if ((error.status === 401 || error.status === 403) && arg.activeConfig) this.writeRefused$.next();
           arg.reject?.(error);
           // Swallow the error so the sequential patch queue keeps processing
           // subsequent requests instead of terminating on the first failure.

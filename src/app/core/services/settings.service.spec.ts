@@ -214,17 +214,30 @@ describe('SettingsService', () => {
       expect(setConfig).toHaveBeenCalledWith('user', 'default', template ?? expect.objectContaining({ dashboards: [] }));
     });
 
-    it('D9 keeps changes in memory once the server refuses a save', () => {
+    it('D9 keeps changes in memory once the server refuses a save because the rights were lowered', async () => {
       const service = start(13, true);
+      refreshLoginStatus.mockResolvedValue(sessionOf('user', { name: 'captain', level: 'readonly' }));
       patchConfig.mockClear();
 
       writeRefused$.next();
+      await vi.waitFor(() => expect(service.configStorage).toBe('server-read-only'));
       service.saveDashboards([]);
 
-      expect(service.configStorage).toBe('server-read-only');
+      expect(refreshLoginStatus).toHaveBeenCalledWith({ force: true });
       expect(patchConfig).not.toHaveBeenCalled();
       expect(snackOpen).toHaveBeenCalledTimes(1);
-      expect(refreshLoginStatus).toHaveBeenCalledWith({ force: true });
+    });
+
+    it('D9 leaves a refused save to the restart when the user is no longer signed in', async () => {
+      const service = start(13, true);
+      refreshLoginStatus.mockResolvedValue(sessionOf('signed-out'));
+
+      writeRefused$.next();
+      await vi.waitFor(() => expect(refreshLoginStatus).toHaveBeenCalled());
+      await Promise.resolve();
+
+      expect(service.configStorage).toBe('server');
+      expect(snackOpen).not.toHaveBeenCalled();
     });
 
     it.each([{}, { widgetTitleSize: 'huge' }])('has no widget title size until the user chooses one: %o', appExtra => {
