@@ -480,7 +480,7 @@ export class WidgetBmsComponent {
     const details = [
       power != null ? `${power.toFixed(0)} W` : '',
       formatTemperature(this.units, temperature == null ? null : this.units.convertToUnit(this.units.getDefaults().Temperature, temperature), 1),
-      this.formatEnergy(remainingCapacity),
+      this.formatCharge(remainingCapacity),
     ].filter(Boolean).join(' · ');
     const pct = soc == null ? null : Math.round(soc * 100);
     return {
@@ -500,11 +500,12 @@ export class WidgetBmsComponent {
     return battery.name || `Battery ${battery.id}`;
   }
 
-  /** Remaining capacity in kWh (Signal K sends joules), as KIP showed it. */
-  private formatEnergy(value: number | null): string {
+  /** Remaining capacity in Ah: Signal K sends battery capacities as charge, in coulombs (server 2.38+). */
+  private formatCharge(value: number | null): string {
     if (value == null || !Number.isFinite(value) || value <= 0) return '';
-    const kwh = this.units.convertToUnit('kWh', value);
-    return kwh == null ? '' : `${kwh.toFixed(1)} kWh`;
+    const ah = this.units.convertToUnit('Ah', value);
+    if (ah == null) return '';
+    return `${ah.toFixed(ah < 100 ? 1 : 0)} Ah`;
   }
 
   /**

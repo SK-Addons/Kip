@@ -19,6 +19,7 @@
 * A reading with no value now shows "--": gauges hide their needle or bar instead of dropping to the minimum, charts leave a gap, a switch panel light shows "--", and a toggle or slider with no reading looks disabled but still works. Device widgets keep a reading in place when it has no value instead of removing it, and bank or line totals show "--" while one of their members has no reading.
 * Engine and Tanks widgets: a stale reading keeps its last value, greyed, with a red marker beside it; when all of an engine's or a tank's readings are stale, one marker shows for it, and when all the widget's data is stale, the widget's own marker replaces them.
 * Battery Monitor, Solar Charger, Charger and Alternator widgets pick devices by name only. A device sent by two sources is one device: choose which source wins with Signal K's source priority. Your saved device selections are kept; a device you had picked once per source now shows once.
+* Battery capacities follow Signal K server 2.38, which sends them as a charge (C) instead of an energy (J). The Battery Monitor widget now shows the remaining capacity in Ah instead of kWh. If one of your other widgets shows a battery capacity (nominal, actual, remaining or discharge limit), open its options and choose Ah (or C): a value it still converts to kWh or J is wrong.
 # v4.8.5
 ## Improvements
 * New Widgets help documentation section and AIS Radar Widget help documentation.
