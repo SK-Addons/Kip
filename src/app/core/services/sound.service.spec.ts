@@ -18,7 +18,7 @@ class FakeAudioContext {
   public currentTime = 0;
   public readonly destination = {};
   public readonly sampleRate = 48000;
-  public readonly oscillators: { frequency: { value: number }; start: ReturnType<typeof vi.fn> }[] = [];
+  public readonly oscillators: { type: string; frequency: { value: number }; start: ReturnType<typeof vi.fn> }[] = [];
   public readonly sources: { loop: boolean; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }[] = [];
   public readonly gains: { gain: { value: number } }[] = [];
 
@@ -96,6 +96,19 @@ describe('SoundService', () => {
     await vi.waitFor(() => expect(context().sources).toHaveLength(1));
   });
 
+  it('plays the notes of a chime one after the other', async () => {
+    activation.hasBeenActive.set(true);
+
+    service.chime('connected');
+
+    await vi.waitFor(() => expect(context().oscillators).toHaveLength(2));
+    const [first, second] = context().oscillators;
+    expect([first.type, second.type]).toEqual(['triangle', 'triangle']);
+    expect([first.frequency.value, second.frequency.value]).toEqual([587, 784]);
+    expect(first.start).toHaveBeenCalledWith(0);
+    expect(second.start.mock.calls[0][0]).toBeCloseTo(0.105); // 80 ms note, then 25 ms of silence
+  });
+
   it('loads a sound file once', async () => {
     activation.hasBeenActive.set(true);
 
@@ -111,6 +124,7 @@ describe('SoundService', () => {
 
     config.next({ sound: { disableSound: false, muteApp: true } });
     service.beep();
+    service.chime('disconnected');
     service.play('notification');
     config.next({ sound: { disableSound: true, muteApp: false } });
     service.beep();

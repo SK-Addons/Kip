@@ -7,6 +7,9 @@ import { UserActivationService } from './user-activation.service';
 /** A sound file of KIP: `src/assets/<name>.mp3`. */
 export type TSoundName = 'notification' | 'alert' | 'warn' | 'alarm' | 'emergency';
 
+/** A short synthesized sound of KIP: a few notes, played one after the other. */
+export type TChimeName = 'connected' | 'disconnected';
+
 /** A sound that repeats until it is stopped. */
 export interface ISoundLoop {
   /** Silences the sound, or brings it back, without stopping it. */
@@ -15,10 +18,25 @@ export interface ISoundLoop {
   stop(): void;
 }
 
-/** Volume of the beeps: a sine wave is loud at full scale. */
+/** Volume of the beeps and chimes: a sine wave is loud at full scale. */
 const BEEP_VOLUME = 0.1;
-/** Fade in and out of a beep, in seconds: a sound that starts or stops at once clicks. */
+/** Fade in and out of a note, in seconds: a sound that starts or stops at once clicks. */
 const BEEP_FADE_S = 0.005;
+
+/** The notes of a chime: each one's pitch in Hz and length in milliseconds, the silence between them, the wave shape. */
+interface ISoundChime {
+  wave: OscillatorType;
+  gapMs: number;
+  notes: readonly { frequency: number; durationMs: number }[];
+}
+
+const CHIMES: Record<TChimeName, ISoundChime> = {
+  // A rising fourth: the connection to the server is back.
+  connected: { wave: 'triangle', gapMs: 25, notes: [{ frequency: 587, durationMs: 80 }, { frequency: 784, durationMs: 180 }] },
+  // The same fourth, falling: the connection to the server is lost.
+  disconnected: { wave: 'triangle', gapMs: 25, notes: [{ frequency: 784, durationMs: 80 }, { frequency: 587, durationMs: 240 }] }
+};
+
 /** A short sound that waits longer than this for the browser to start the audio is dropped: it would come too late. */
 const LATE_MS = 250;
 
@@ -29,8 +47,8 @@ type NavigatorWithAudioSession = Navigator & { audioSession?: { type: string } }
 /**
  * Plays KIP's sounds, all through one Web Audio context: one place starts the audio, volumes work on iOS too, and loops
  * play without a gap.
- * - App sounds (`beep()`, `play()`): toasts and widget beeps. Silent when the user disables all sounds or mutes the
- *   app sounds.
+ * - App sounds (`beep()`, `chime()`, `play()`): toasts, connection chimes and widget beeps. Silent when the user
+ *   disables all sounds or mutes the app sounds.
  * - Alarm sounds (`loop()`): the caller decides when they play.
  *
  * Browsers play sounds only after the user touched the page. When the browser holds the audio back, the service asks
@@ -83,25 +101,26 @@ export class SoundService {
    */
   public beep(frequency = 440, durationMs = 100): void {
     if (!this.appSoundsOn()) return;
+    this.playSoon(context => this.tone(context, 'sine', frequency, context.currentTime, durationMs));
+  }
+
+  /**
+   * Plays a chime: a few short notes, one after the other. An app sound.
+   *
+   * @param name The chime.
+   *
+   * @example
+   * sound.chime('disconnected');
+   */
+  public chime(name: TChimeName): void {
+    if (!this.appSoundsOn()) return;
+    const { wave, gapMs, notes } = CHIMES[name];
     this.playSoon(context => {
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      const start = context.currentTime;
-      const end = start + durationMs / 1000;
-      const fade = Math.min(BEEP_FADE_S, (end - start) / 2);
-      oscillator.type = 'sine';
-      oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(BEEP_VOLUME, start + fade);
-      gain.gain.setValueAtTime(BEEP_VOLUME, end - fade);
-      gain.gain.linearRampToValueAtTime(0, end);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.onended = () => {
-        oscillator.disconnect();
-        gain.disconnect();
-      };
-      oscillator.start(start);
-      oscillator.stop(end);
+      let start = context.currentTime;
+      for (const note of notes) {
+        this.tone(context, wave, note.frequency, start, note.durationMs);
+        start += (note.durationMs + gapMs) / 1000;
+      }
     });
   }
 
@@ -197,6 +216,27 @@ export class SoundService {
     silence.connect(context.destination);
     silence.onended = () => silence.disconnect();
     silence.start();
+  }
+
+  /** Plays one note on the audio clock, from `start` (seconds), with a short fade in and out. */
+  private tone(context: AudioContext, wave: OscillatorType, frequency: number, start: number, durationMs: number): void {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const end = start + durationMs / 1000;
+    const fade = Math.min(BEEP_FADE_S, (end - start) / 2);
+    oscillator.type = wave;
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(BEEP_VOLUME, start + fade);
+    gain.gain.setValueAtTime(BEEP_VOLUME, end - fade);
+    gain.gain.linearRampToValueAtTime(0, end);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.onended = () => {
+      oscillator.disconnect();
+      gain.disconnect();
+    };
+    oscillator.start(start);
+    oscillator.stop(end);
   }
 
   /** Plays a short sound now when the audio runs, or as soon as the browser starts it, unless that comes too late. */

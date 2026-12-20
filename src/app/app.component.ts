@@ -2,7 +2,7 @@ import { Component, OnDestroy, inject, effect, Signal, DestroyRef, viewChild, El
 import { AuthenticationService } from './core/services/authentication.service';
 import { isAutoUpgradable, SettingsService } from './core/services/settings.service';
 import { SignalKDeltaService } from './core/services/signalk-delta.service';
-import { ConnectionStateMachine, IConnectionStatus } from './core/services/connection-state-machine.service';
+import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './core/services/connection-state-machine.service';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
 import { MenuNotificationsComponent } from './kip-ui/menus/menu-notifications/menu-notifications.component';
@@ -24,6 +24,7 @@ import { DatasetStreamService } from './core/services/dataset-stream.service';
 import { ConfigurationUpgradeService } from './core/config-upgrade/configuration-upgrade.service';
 import { RemoteDashboardsService } from './core/services/remote-dashboards.service';
 import { ToastService } from './core/services/toast.service';
+import { SoundService } from './core/services/sound.service';
 import { TActivationNeed, UserActivationService } from './core/services/user-activation.service';
 import { ScreenService } from './core/services/screen.service';
 import { AppNetworkInitService, IBootstrapIssue } from './core/services/app-initNetwork.service';
@@ -77,6 +78,7 @@ export class AppComponent implements OnDestroy {
   private readonly _dashboard = inject(DashboardService);
   private readonly _remoteControl = inject(RemoteDashboardsService);
   private readonly toast = inject(ToastService);
+  private readonly _sound = inject(SoundService);
   private readonly _activation = inject(UserActivationService);
   private readonly _screen = inject(ScreenService);
   private readonly isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -99,6 +101,8 @@ export class AppComponent implements OnDestroy {
   private scheduledOpen: number | null = null;
   private readonly OPEN_DELAY_MS = 300; // should match/ exceed sidenav close animation time
   private missingConfigPromptShown = false;
+  /** True from the chime of a lost connection until the chime of its return. */
+  private _connectionLossChimed = false;
   private readonly soundOn = toSignal(
     this.settings.getNotificationServiceConfigAsO().pipe(map(config => !config.sound.disableSound)),
     { initialValue: !this.settings.getNotificationConfig().sound.disableSound }
@@ -208,6 +212,11 @@ export class AppComponent implements OnDestroy {
       .subscribe((status: IConnectionStatus) => this.displayConnectionsStatusNotification(status));
 
     effect(() => {
+      const lost = this._connectionStateMachine.dataStreamLost().lost;
+      untracked(() => this.chimeConnectionChange(lost));
+    });
+
+    effect(() => {
       const issue = this.bootstrapIssue();
       if (issue.reason !== 'missing-shared-config' || this.missingConfigPromptShown) {
         return;
@@ -251,18 +260,29 @@ export class AppComponent implements OnDestroy {
       case 2:
         break;
       case 3:
-        this.toast.show(message, 3000, silentDuringBootstrap, 'disconnected');
+        this.toast.show(message, 3000, true, 'disconnected');
         break;
       case 4:
         this.toast.show(message, 3000, true, 'feedback');
         break;
       case 5:
-        this.toast.show(message, 0, silentDuringBootstrap, 'disconnected');
+        this.toast.show(message, 0, true, 'disconnected');
         break;
       default:
         console.error('[AppComponent] Unknown operation code:', connectionStatus.operation);
         this.toast.show(`Unknown connection status: ${connectionStatus.state}`, 0, silentDuringBootstrap, 'problem');
     }
+  }
+
+  /**
+   * One chime when the live connection to Signal K drops, however many retries follow, and one when it is back. A
+   * shutdown on purpose (a new server URL) stays silent, and so does its return.
+   */
+  private chimeConnectionChange(lost: boolean): void {
+    if (lost === this._connectionLossChimed) return;
+    if (lost && this._connectionStateMachine.currentState === ConnectionState.Disconnected) return;
+    this._connectionLossChimed = lost;
+    this._sound.chime(lost ? 'disconnected' : 'connected');
   }
 
   ngOnDestroy() {
