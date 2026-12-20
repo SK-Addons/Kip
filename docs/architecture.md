@@ -38,6 +38,8 @@ KIP is always loaded from the Signal K server it talks to, and `SignalKConnectio
 
 ## Session and access
 
+The supported scenarios (who connects, server modes, where configurations are stored, and what KIP does for each combination) are in [`src/app/core/services/session-scenarios.md`](../src/app/core/services/session-scenarios.md).
+
 - **The server's session cookie.** KIP signs a user in with `POST /signalk/v1/auth/login` (`rememberMe`); the server sets its httpOnly cookie, shared with the Admin UI and the other web apps of this browser, and renews it itself. KIP stores no password and no user token. Signal K recommends this for web apps: one session per browser, so devices never sign each other out.
 - **One source of truth.** `AuthenticationService.session` comes from `GET /skServer/loginStatus`: who is signed in (`user`, `device`, `anonymous`, `signed-out`, or `open` when the server's security is off), the access level (`isAdmin`, `canWrite`) and the SSO settings. It is checked at startup, after sign-in and sign-out, when the WebSocket opens or drops, and when KIP comes back to the screen. A check that gets no answer keeps the last session; only the latest of overlapping checks applies.
 - **Identity change restarts KIP.** When the identity changes after startup (a sign-in in another tab, an expired session), `identityChanged$` makes `AppComponent` reload: the configuration in use belongs to the previous identity and must not be saved under the new one.
