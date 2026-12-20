@@ -28,11 +28,16 @@ import { isStale, type StaleInput } from './stale-reading';
 export class StaleReadingDirective {
   /** The reading's staleness (`update.staleness`), or a flag. */
   public readonly kipStale = input<StaleInput>(null);
+  /**
+   * False: grey only, no marker, because an outer element that no group can reach carries it
+   * (a table row whose cells are templates).
+   */
+  public readonly kipStaleMarker = input(true);
 
   private readonly group = inject(StaleGroup, { optional: true });
 
   protected readonly stale = computed(() => isStale(this.kipStale()));
-  protected readonly marked = computed(() => this.stale() && !this.group?.marked());
+  protected readonly marked = computed(() => this.stale() && this.kipStaleMarker() && !this.group?.marked());
 
   constructor() {
     if (this.group) inject(DestroyRef).onDestroy(this.group.register(this.stale));

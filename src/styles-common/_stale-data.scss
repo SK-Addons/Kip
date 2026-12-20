@@ -43,6 +43,12 @@ body.night-theme {
   color: var(--kip-stale-reading-color) !important;
 }
 
+/* A line that says the data is stale keeps the message colour, also inside a greyed element. */
+.kip-stale-message,
+.kip-stale .kip-stale-message {
+  color: var(--kip-stale-message-color) !important;
+}
+
 .kip-stale :is(text, tspan) {
   fill: var(--kip-stale-reading-color) !important;
 }

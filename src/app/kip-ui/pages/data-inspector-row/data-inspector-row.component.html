@@ -1,5 +1,12 @@
 <mat-cell class="cell-source cells">{{ source() }}</mat-cell>
-<mat-cell class="cell-value cells">{{ convertValue(pathValue(), type()) }}</mat-cell>
+<mat-cell class="cell-value cells">
+  <span class="value-lines">
+    <span>{{ convertValue(pathValue(), type()) }}</span>
+    @if (ageText()) {
+      <span class="kip-stale-message stale-age">{{ ageText() }}</span>
+    }
+  </span>
+</mat-cell>
 <mat-cell class="cell-action cells">
   @switch (type()) {
     @case ('boolean') {

@@ -14,14 +14,20 @@ import { map, debounceTime, throttleTime } from 'rxjs/operators';
 import { BreakpointObserver, Breakpoints, BreakpointState } from '@angular/cdk/layout';
 import { Clipboard } from '@angular/cdk/clipboard';
 
-import { DataService } from '../../../core/services/data.service';
+import { DataService, toStaleness, type IPathStaleness } from '../../../core/services/data.service';
 import { ISkPathData } from "../../../core/interfaces/app-interfaces";
 import { ToastService } from '../../../core/services/toast.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.directive';
+import { formatStaleAge } from '../../../widget-kit/stale/stale-age';
 
 interface DataInspectorSourceRow {
   key: string;
+  /** The source's value; while stale, its last good value. */
   value: unknown;
+  staleness: IPathStaleness;
+  /** "Stale · 14 min ago" while stale, else empty. Follows the table's refresh. */
+  ageText: string;
 }
 
 interface DataInspectorViewRow {
@@ -29,13 +35,15 @@ interface DataInspectorViewRow {
   type: string;
   supportsPut: boolean;
   sourceRows: DataInspectorSourceRow[];
+  /** Every source of the path is stale: the whole row is marked. */
+  allStale: boolean;
 }
 
 @Component({
   selector: 'data-inspector',
   templateUrl: './data-inspector.component.html',
   styleUrls: ['./data-inspector.component.scss'],
-  imports: [ MatFormFieldModule, MatTableModule, MatInputModule, MatPaginatorModule, MatSortModule, DataInspectorRowComponent, PageHeaderComponent, MatButtonModule, MatIconModule, MatTooltipModule]
+  imports: [ MatFormFieldModule, MatTableModule, MatInputModule, MatPaginatorModule, MatSortModule, DataInspectorRowComponent, PageHeaderComponent, MatButtonModule, MatIconModule, MatTooltipModule, StaleReadingDirective]
 })
 export class DataInspectorComponent implements AfterViewInit, OnDestroy {
   private readonly dataService = inject(DataService);
@@ -145,14 +153,22 @@ export class DataInspectorComponent implements AfterViewInit, OnDestroy {
   }
 
   private toViewRow(path: ISkPathData): DataInspectorViewRow {
+    const sourceRows = Object.entries(path.sources ?? {}).map(([key, source]) => {
+      // A stale source shows its last good value, marked stale, as widgets do.
+      const staleness = toStaleness(source?.sourceStaleSince, source?.sourceLastValue);
+      return {
+        key,
+        value: this.snapshotSourceValue(staleness.stale ? staleness.lastValue : source?.sourceValue),
+        staleness,
+        ageText: staleness.since ? `Stale · ${formatStaleAge(Date.now() - staleness.since.getTime())}` : ''
+      };
+    });
     return {
       path: path.path,
       type: path.type ?? '',
       supportsPut: path.meta?.supportsPut === true,
-      sourceRows: Object.entries(path.sources ?? {}).map(([key, source]) => ({
-        key,
-        value: this.snapshotSourceValue(source?.sourceValue)
-      }))
+      sourceRows,
+      allStale: sourceRows.length > 0 && sourceRows.every(row => row.staleness.stale)
     };
   }
 

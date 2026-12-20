@@ -1,4 +1,5 @@
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { formatStaleAge } from '../../../widget-kit/stale/stale-age';
 
 const MINUTE_MS = 60_000;
 
@@ -23,21 +24,11 @@ export class WidgetStaleOverlayComponent {
   protected readonly message = computed(() => {
     const at = this.lastUpdate();
     if (!at) return 'No data';
-    return `No data · ${formatAgo(this.now() - at.getTime())}`;
+    return `No data · ${formatStaleAge(this.now() - at.getTime())}`;
   });
 
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), MINUTE_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
-}
-
-/** How long ago, in whole minutes, hours or days. */
-function formatAgo(elapsedMs: number): string {
-  const minutes = Math.floor(Math.max(0, elapsedMs) / MINUTE_MS);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return `${Math.floor(hours / 24)} d ago`;
 }

@@ -43,7 +43,15 @@ export interface IPathStaleness {
 /** Shared staleness of every fresh value, so fresh updates allocate nothing for it. */
 export const FRESH_STALENESS: IPathStaleness = Object.freeze({ stale: false, since: null, lastValue: null });
 
-const toStaleness = (staleSince: string | undefined, lastValue: unknown): IPathStaleness =>
+/**
+ * The staleness of a stored path or source value, as widgets receive it.
+ *
+ * @param staleSince When Signal K declared it stale (`staleSince`, `sourceStaleSince`); undefined while fresh.
+ * @param lastValue The last good value kept while stale.
+ * @returns `FRESH_STALENESS` while fresh.
+ * @example toStaleness(source.sourceStaleSince, source.sourceLastValue)
+ */
+export const toStaleness = (staleSince: string | undefined, lastValue: unknown): IPathStaleness =>
   staleSince ? { stale: true, since: new Date(staleSince), lastValue: lastValue ?? null } : FRESH_STALENESS;
 
 /** What a registration's data subject carries: the value, its staleness and the path metadata, emitted together. */
