@@ -21,7 +21,9 @@ CI runs lint, app tests, schematic tests, plugin tests and the production build.
 ## Architecture anchors
 
 - Live data: `SignalKConnectionService` → `SignalKDeltaService` → `DataService` → widgets. `DataService` hands out RxJS Observables: bridge them with `toSignal()`, or subscribe with `takeUntilDestroyed()`. No hand-written unsubscribe bookkeeping.
-- Signal K v2 REST: `SignalKV2ApiService` (URL beside the v1 URL from discovery, normalized results); each API client keeps its own parameters and parsing.
+- Target Signal K server 2.38 or later. No code, fallback or test for older servers.
+- Signal K v2 REST: call through `SignalKV2ApiService` and the API's client (`HistoryApiClientService`, `AutopilotApiClientService`, `NotificationsApiClientService`). No hardcoded `/signalk/v2/api` URL. No `HttpClient` in widgets, widget config or KIP UI.
+- Signal K types: `import type` from `@signalk/server-api` (`PathValue`, `AlarmStatus`, `AutopilotInfo`, `DiscoveryData`…); never import its values (CommonJS). Keep KIP's `ISkMetadata`, `States`, `Methods` and zone types. Do not write an interface that server-api already has.
 - History series: `DashboardService` → `DashboardHistorySeriesSyncService` → `KipSeriesApiClientService` → plugin `/plugins/kip/series/reconcile`.
 - Datasets: `WidgetDatasetOrchestratorService` is the only write-owner (create/edit/remove). Cleanup is by owner widget UUID (`uuid` and `uuid-*`, group children included), never by selector or label.
 - History values → chart datapoints: only in `HistoryToChartMapperService` (`DatasetStreamService` delegates to it).
@@ -87,7 +89,7 @@ The repo holds only documentation that is true now and in use. Decision history 
 
 ## Area rules and skills
 
-Path-scoped rules in `.claude/rules/` load with the files they cover (widgets, widget config, device widgets, history and datasets, plugin and contracts).
+Path-scoped rules in `.claude/rules/` load with the files they cover (widgets, widget config, device widgets, history and datasets, plugin and contracts, Signal K APIs).
 
 Skills in `.claude/skills/`:
 - `kip-host2-widget`: change a widget's runtime or stream wiring.

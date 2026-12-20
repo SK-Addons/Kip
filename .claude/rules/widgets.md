@@ -22,6 +22,7 @@ Implementation patterns: skill `kip-host2-widget`. New widgets: skill `kip-widge
   - Return `false` from an `observe()` callback for a path the widget does not use (a device it does not show) or a value that never changes (a name, a rating), so its staleness does not count.
   - No stale colours or markers of the widget's own; a custom look uses the stale tokens.
   - A lost connection is shown once, on the dashboard.
+- No REST call in a widget: use a `core/` API client (e.g. `AutopilotApiClientService`).
 - One source per path, from the config (`default` or a specific source); an update carries no source and a widget never arbitrates between sources. Why: `docs/architecture.md`, Widgets, Sources.
 - A static, complete `DEFAULT_CONFIG` declares every config key the widget uses. The options dialog only shows controls for keys that exist in the config, so a missing key means a missing option.
 
