@@ -35,6 +35,16 @@ Currently, two plugins support History API v2:
 - **Setup:** Follow the plugin documentation for installation and configuration.
 - **Path Configuration:** You must specify which paths to record; none are recorded by default.
 
+## Which Provider KIP Uses
+
+A Signal K server can run several History API providers. One of them is the server's default: it answers every request that does not name a provider.
+
+KIP picks the provider from Settings → Options → Display → Widget Historical Data:
+- **KIP:** KIP asks its own provider by name, whatever the server's default is.
+- **Other:** KIP asks the server's default provider.
+
+When no default has been chosen, Signal K makes the first provider that starts the default. If you run KIP's Time-Series alongside another provider, choose the one other apps should use with the **Default History Provider** setting on the plugin configuration page of the Signal K Admin UI (Signal K server 2.31 or later). This does not change what KIP shows.
+
 ## How History Data Works in KIP
 
 ### History Seeding
