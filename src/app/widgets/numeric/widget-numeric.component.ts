@@ -180,7 +180,7 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
       const source = this.numericPathConfig()?.source ?? 'default';
       untracked(() => {
         if (!show) {
-          this.datasetLifecycle.removeDatasetIfExists(id, false);
+          this.datasetLifecycle.removeDatasetIfExists(id, true);
         } else if (path) {
           this.datasetLifecycle.syncNumericMiniChartDataset(id, path, source);
         }
@@ -251,8 +251,9 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
     return txtValue;
   }
 
+  // The mini-chart dataset outlives the component: it keeps recording while another dashboard is
+  // shown, and is removed with the widget (dashboard) or when the mini-chart is turned off.
   ngOnDestroy(): void {
     this.isDestroyed = true;
-    this.datasetLifecycle.removeDatasetIfExists(this.id(), false);
   }
 }

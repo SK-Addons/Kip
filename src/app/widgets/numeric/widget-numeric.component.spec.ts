@@ -89,7 +89,16 @@ describe('WidgetNumericComponent', () => {
     datasets.removeDatasetIfExists.mockClear();
     show('knots', { showMiniChart: false });
     expect(minichart()).toBeNull();
-    expect(datasets.removeDatasetIfExists).toHaveBeenCalledWith('numeric', false);
+    expect(datasets.removeDatasetIfExists).toHaveBeenCalledWith('numeric', true);
     expect(text('widget-fit-text')).toBe('12.3');
+  });
+
+  it('keeps the minichart dataset recording when the widget leaves the screen', () => {
+    show('knots', { showMiniChart: true });
+    datasets.removeDatasetIfExists.mockClear();
+
+    fixture.destroy();
+
+    expect(datasets.removeDatasetIfExists).not.toHaveBeenCalled();
   });
 });

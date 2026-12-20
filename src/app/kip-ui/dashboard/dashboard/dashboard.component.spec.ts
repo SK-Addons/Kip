@@ -23,6 +23,7 @@ interface DashboardComponentPrivateApi {
     saveDashboard: () => void;
     loadDashboard: (dashboardId: number) => void;
     deleteWidget: (item: unknown) => void;
+    cancelLayoutChanges: () => void;
     _gridstack: () => {
         grid: {
             save: (saveContent: boolean, saveGridOpt: boolean) => unknown;
@@ -987,5 +988,18 @@ describe('DashboardComponent', () => {
         expect(lifecycle.removeOwnedDatasetsForNodes).toHaveBeenCalledWith([
             { id: 'group-1', subGridOpts: { children: [{ id: 'child-chart' }] } }
         ], otherWidgets, true);
+    });
+
+    it('removes the datasets of the widgets added during a cancelled edit, and keeps the saved ones', () => {
+        const lifecycle = TestBed.inject(WidgetDatasetOrchestratorService) as unknown as { removeOwnedDatasetsForNodes: Mock };
+        const saved = [{ id: 'saved-chart' }];
+        mockDashboardService.dashboards.set([{ id: 'd-0', configuration: saved }]);
+        const edited = [{ id: 'saved-chart' }, { id: 'group-1', subGridOpts: { children: [{ id: 'new-numeric' }] } }];
+        gridMock.grid.save.mockReturnValue(edited);
+
+        privateApi.cancelLayoutChanges();
+
+        expect(lifecycle.removeOwnedDatasetsForNodes).toHaveBeenCalledWith(edited, saved, true);
+        expect(gridMock.grid.load).toHaveBeenCalledWith(saved);
     });
 });

@@ -102,12 +102,12 @@ describe('WidgetDatasetOrchestratorService', () => {
         }, true);
     });
 
-    it('records the Numeric mini-chart every 500 ms', () => {
+    it('records the Numeric mini-chart every 500 ms, in a persisted dataset that runs from startup', () => {
         datasetSpy.getDatasetConfig.mockReturnValue(undefined);
 
         service.syncNumericMiniChartDataset('widget-2', 'navigation.speedOverGround', 'default');
 
-        expect(datasetSpy.create).toHaveBeenCalledWith('navigation.speedOverGround', 'default', 'minute', 0.2, 'simple-chart-widget-2', false, false, 'widget-2', 500);
+        expect(datasetSpy.create).toHaveBeenCalledWith('navigation.speedOverGround', 'default', 'minute', 0.2, 'simple-chart-widget-2', true, false, 'widget-2', 500);
     });
 
     it('does not create Numeric mini-chart dataset when path is empty', () => {

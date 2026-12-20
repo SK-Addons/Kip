@@ -375,10 +375,23 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   protected cancelLayoutChanges(): void {
     const activeDashboard = this.dashboard.activeDashboard();
     if (activeDashboard !== null && activeDashboard !== undefined) {
+      this.removeDatasetsOfUnsavedWidgets();
       this.loadDashboard(activeDashboard);
     }
     this.dashboard.setEditMode(false);
     this.dashboard.notifyLayoutEditCanceled();
+  }
+
+  /**
+   * Cancelling an edit drops the widgets added during it (group children included): their datasets
+   * go too. Widgets deleted during the edit come back and recreate theirs.
+   */
+  private removeDatasetsOfUnsavedWidgets(): void {
+    const grid = this._gridstack().grid;
+    if (!grid) return;
+    const editedWidgets = (grid.save(false, false) as NgGridStackWidget[]) ?? [];
+    const savedWidgets = this.dashboard.dashboards().flatMap(dashboard => dashboard.configuration ?? []);
+    this.datasetLifecycle.removeOwnedDatasetsForNodes(editedWidgets, savedWidgets, true);
   }
 
   protected addNewWidget(point: GesturePoint): void {

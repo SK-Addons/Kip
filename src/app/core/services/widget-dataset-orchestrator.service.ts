@@ -51,7 +51,8 @@ export class WidgetDatasetOrchestratorService {
   }
 
   /**
-   * Ensures Numeric mini-chart backing dataset exists and matches path/source.
+   * Ensures Numeric mini-chart backing dataset exists and matches path/source. The dataset is
+   * persisted: it records from startup, whichever dashboard is shown, and is removed with its widget.
    *
    * @param {string} widgetUuid Widget UUID used as dataset UUID.
    * @param {string} path Signal K path.
@@ -78,7 +79,8 @@ export class WidgetDatasetOrchestratorService {
       timeScale: 'minute',
       period: 0.2,
       label: `simple-chart-${widgetUuid}`,
-      serialize: false,
+      // Persisted and started at boot, so it keeps recording while another dashboard is shown.
+      serialize: true,
       editable: false,
       // Most values change less often than the 100 ms of so short a window: the line would be drawn as steps.
       sampleTime: 500

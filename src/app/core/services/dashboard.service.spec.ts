@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { DashboardService } from './dashboard.service';
+import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 
 describe('DashboardService', () => {
   let service: DashboardService;
@@ -104,6 +105,36 @@ describe('DashboardService', () => {
     });
 
     expect(service.widgetClipboard()).not.toHaveProperty('subGridOpts');
+  });
+});
+
+describe('DashboardService, deleting a dashboard', () => {
+  const datasets = { removeOwnedDatasetsForNodes: vi.fn() };
+  let service: DashboardService;
+
+  beforeEach(() => {
+    datasets.removeOwnedDatasetsForNodes.mockClear();
+    TestBed.configureTestingModule({ providers: [{ provide: WidgetDatasetOrchestratorService, useValue: datasets }] });
+    service = TestBed.inject(DashboardService);
+  });
+
+  it('removes the datasets of its widgets, and keeps those of the widgets on the other dashboards', () => {
+    const removed: NgGridStackWidget[] = [{ id: 'chart' }, { id: 'group', subGridOpts: { children: [{ id: 'child' }] } }];
+    const kept: NgGridStackWidget[] = [{ id: 'other' }];
+    service.dashboards.set([{ id: 'a', configuration: removed }, { id: 'b', configuration: kept }]);
+
+    service.delete(0);
+
+    expect(service.dashboards().map(dashboard => dashboard.id)).toEqual(['b']);
+    expect(datasets.removeOwnedDatasetsForNodes).toHaveBeenCalledExactlyOnceWith(removed, kept, true);
+  });
+
+  it('has no datasets to remove for an empty dashboard', () => {
+    service.dashboards.set([{ id: 'a', configuration: [] }, { id: 'b', configuration: [{ id: 'other' }] }]);
+
+    service.delete(0);
+
+    expect(datasets.removeOwnedDatasetsForNodes).not.toHaveBeenCalled();
   });
 });
 
