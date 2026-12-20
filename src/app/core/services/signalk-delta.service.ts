@@ -1,8 +1,9 @@
 import { DestroyRef, inject, Injectable, OnDestroy } from '@angular/core';
+import type { PathValue, PathValueState } from '@signalk/server-api';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { webSocket, WebSocketSubject } from 'rxjs/webSocket';
 
-import { ISignalKDataValueUpdate, ISignalKDeltaMessage, ISignalKMeta, ISignalKUpdateMessage, ISignalKValueState } from '../interfaces/signalk-interfaces';
+import { ISignalKDeltaMessage, ISignalKMeta, ISignalKUpdateMessage } from '../interfaces/signalk-interfaces';
 import { IMeta, IPathValueData } from "../interfaces/app-interfaces";
 import { SignalKConnectionService, IEndpointStatus } from './signalk-connection.service'
 import { AuthenticationService, IAuthorizationToken } from './authentication.service';
@@ -43,7 +44,7 @@ export class SignalKDeltaService implements OnDestroy {
   // Signal K Requests message stream Observable
   private _skRequests$ = new Subject<ISignalKDeltaMessage>();
   // Signal K Notifications message stream Observable
-  private _skNotificationsMsg$ = new Subject<ISignalKDataValueUpdate>();
+  private _skNotificationsMsg$ = new Subject<PathValue>();
   // Signal K data path message stream Observable
   private _skValue$ = new Subject<IPathValueData>();
   // Signal K Metadata message stream Observer
@@ -424,7 +425,7 @@ export class SignalKDeltaService implements OnDestroy {
    * flattened out of it (e.g. `navigation.position.latitude`) go stale too. The object path then
    * times out as well, so leaves KIP holds that the last reading lacked go stale with them.
    */
-  private emitTimedOut(context: string, path: string, update: ISignalKUpdateMessage, state: ISignalKValueState): void {
+  private emitTimedOut(context: string, path: string, update: ISignalKUpdateMessage, state: PathValueState): void {
     const staleSince = update.timestamp;
     const timestamp = state.lastValue?.timestamp ?? update.timestamp;
     const lastValue = state.lastValue?.value;
@@ -525,7 +526,7 @@ export class SignalKDeltaService implements OnDestroy {
     return this._skRequests$.asObservable();
   }
 
-  public subscribeNotificationsUpdates(): Observable<ISignalKDataValueUpdate> {
+  public subscribeNotificationsUpdates(): Observable<PathValue> {
     return this._skNotificationsMsg$.asObservable();
   }
 

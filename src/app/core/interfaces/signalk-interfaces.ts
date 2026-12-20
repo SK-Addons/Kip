@@ -1,11 +1,15 @@
 /**
  * This file contains Signal K data interfaces.
  *
- * Those interfaces describe the different data types and structures of the
- * Signal K specification. They apply to both REST and WebSocket.
+ * Protocol types come from `@signalk/server-api` (`import type` only: the package is CommonJS).
+ * KIP keeps its own types where they differ on purpose:
+ * - `ISkMetadata`: richer than server-api's `MetaValue` (possible values, alarm methods, properties…);
+ * - states, methods and zones: plain string values, where server-api uses runtime enums
+ *   (`ALARM_STATE`, `ALARM_METHOD`) that the app cannot import.
  *
  * For internal Kip data interfaces, see app-interfaces file.
  */
+import type { PathValue, Source, SourceRef, Timestamp } from '@signalk/server-api';
 
 // Metadata, Notification and Stream Subscription type restrictions.
 export const states = ["normal", "nominal", "alert", "warn", "alarm", "emergency"] as const;
@@ -111,59 +115,13 @@ export enum Policies {
  * @memberof signalk-interfaces
  */
 export interface ISignalKUpdateMessage {
-  $source: string;
-  source?: ISignalKSource;
-  values: ISignalKDataValueUpdate[];
-  timestamp: string;
+  /** Always set by the server on the WebSocket (optional in server-api's `Update`, which also types plugin input). */
+  $source: SourceRef;
+  timestamp: Timestamp;
+  source?: Source;
+  values?: PathValue[];
+  /** KIP's richer metadata, see `ISkMetadata`. */
   meta?: ISignalKMeta[];
-}
-
-/**
- * Source update message object interface.
- * Used in: IDeltaMessage.updates.source interface properties
- *
- * @memberof signalk-interfaces
- */
-export interface ISignalKSource {
-  // common
-  label: string;
-  type: string;
-  // both n2k and I2C sensors
-  src?: string;
-  // n2k
-  deviceInstance?: number;
-  pgn?: number;
-  // NMEA0183
-  talker?: string;
-  sentence?: string;
-}
-
-/**
- * Value update message object interface.
- * Used in: IDeltaMessage.updates.values.[] interface properties
- *
- * @memberof signalk-interfaces
- */
-export interface ISignalKDataValueUpdate {
-  path: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  value: any;
-  /** Set by Signal K server (2.31+) when its Stale Data Detection times the value out. Absent on a normal reading. */
-  state?: ISignalKValueState;
-}
-
-/**
- * Out-of-band state Signal K server adds to a value it timed out (Stale Data Detection).
- * The delta then carries `value: null`; the next normal delta has no `state`.
- */
-export interface ISignalKValueState {
-  /** True on the delta the server emits when the source's timeout elapsed. */
-  timedOut?: boolean;
-  /** The source's last good reading, if it ever sent one. */
-  lastValue?: {
-    timestamp: string;
-    value: unknown;
-  };
 }
 
 /**

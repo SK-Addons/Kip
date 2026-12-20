@@ -1,7 +1,8 @@
 import { TestBed, inject } from '@angular/core/testing';
+import type { PathValue, SourceRef, Timestamp } from '@signalk/server-api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IPathValueData } from '../interfaces/app-interfaces';
-import { ISignalKDataValueUpdate, ISignalKDeltaMessage } from '../interfaces/signalk-interfaces';
+import { ISignalKDeltaMessage } from '../interfaces/signalk-interfaces';
 import { SignalKDeltaService } from './signalk-delta.service';
 import { ConnectionStateMachine } from './connection-state-machine.service';
 
@@ -30,8 +31,15 @@ describe('SignalkDeltaService', () => {
       return emitted;
     };
 
-    const delta = (values: ISignalKDataValueUpdate[], timestamp = DECLARED_AT): ISignalKDeltaMessage =>
-      ({ context: SELF, updates: [{ $source: 'n2k.1', timestamp, values }] });
+    /** A value as it arrives in JSON: plain strings where server-api types brand them (Path, Timestamp). */
+    interface IWireValue {
+      path: string;
+      value: unknown;
+      state?: { timedOut?: boolean; lastValue?: { timestamp: string; value: unknown } };
+    }
+
+    const delta = (values: IWireValue[], timestamp = DECLARED_AT): ISignalKDeltaMessage =>
+      ({ context: SELF, updates: [{ $source: 'n2k.1' as SourceRef, timestamp: timestamp as Timestamp, values: values as unknown as PathValue[] }] });
 
     it('emits a timed-out value as null, stale since the update, with the last good reading timestamp',
       inject([SignalKDeltaService], (service: SignalKDeltaService) => {
