@@ -1,4 +1,4 @@
-import { SlicePipe } from '@angular/common';
+import { DatePipe, SlicePipe } from '@angular/common';
 import { Component, inject, Signal } from '@angular/core';
 import { NotificationsService } from '../../../core/services/notifications.service';
 import { Methods, States } from '../../../core/interfaces/signalk-interfaces';
@@ -11,15 +11,22 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map, combineLatest } from 'rxjs';
 import isEqual from 'lodash-es/isEqual';
 import { INotification } from '../../../core/services/notifications.service';
+import { NotificationsApiClientService, notificationActions } from '../../../core/services/notifications-api-client.service';
+import { ToastService } from '../../../core/services/toast.service';
+import type { ISkHttpResult } from '../../../core/interfaces/signalk-http.interfaces';
 
 @Component({
   selector: 'menu-notifications',
   templateUrl: './menu-notifications.component.html',
   styleUrls: ['./menu-notifications.component.scss'],
-  imports: [MatButtonModule, MatBadgeModule, MatTooltipModule, MatIconModule, SlicePipe],
+  imports: [MatButtonModule, MatBadgeModule, MatTooltipModule, MatIconModule, SlicePipe, DatePipe],
 })
 export class MenuNotificationsComponent {
   private readonly _notificationsService = inject(NotificationsService);
+  private readonly _notificationsApi = inject(NotificationsApiClientService);
+  private readonly _toast = inject(ToastService);
+  /** The actions each notification allows, from the `status` the server sends with it. */
+  protected readonly actions = notificationActions;
   private readonly _notifications$ = this._notificationsService.observeNotifications();
   protected readonly notificationConfig = toSignal<INotificationConfig>(
     this._notificationsService.observeNotificationConfiguration(),
@@ -63,11 +70,25 @@ export class MenuNotificationsComponent {
     this._notificationsService.mutePlayer(state);
   }
 
-  protected silence(path: string): void {
-    this._notificationsService.setSkMethod(path, [Methods.Visual]);
+  protected silence(item: INotification): void {
+    this.run('Silence', item, id => this._notificationsApi.silence(id));
   }
 
-  protected clear(path: string): void {
-    this._notificationsService.setSkState(path, States.Normal);
+  protected acknowledge(item: INotification): void {
+    this.run('Acknowledge', item, id => this._notificationsApi.acknowledge(id));
+  }
+
+  protected clear(item: INotification): void {
+    this.run('Clear', item, id => this._notificationsApi.clear(id));
+  }
+
+  /** Sends one action by the notification's id; the new state comes back on the WebSocket. */
+  private async run(label: string, item: INotification, action: (id: string) => Promise<ISkHttpResult<unknown>>): Promise<void> {
+    const id = item.value?.id;
+    if (!id) return;
+    const result = await action(id);
+    if (!result.ok) {
+      this._toast.show(`${label} failed: ${result.error.message}`, 5000, true, 'problem');
+    }
   }
 }

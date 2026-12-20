@@ -33,6 +33,8 @@ module.exports = tseslint.config(
       ...angular.configs.tsRecommended,
     ],
     processor: angular.processInlineTemplates,
+    // This folder's tsconfig, so an editor with several KIP checkouts open (git worktrees) does not mix them up.
+    languageOptions: { parserOptions: { tsconfigRootDir: __dirname } },
     rules: {
       "@typescript-eslint/no-empty-function": ["off"],
       "@angular-eslint/directive-selector": [

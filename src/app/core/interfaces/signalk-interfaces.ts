@@ -9,7 +9,7 @@
  *
  * For internal Kip data interfaces, see app-interfaces file.
  */
-import type { PathValue, Source, SourceRef, Timestamp } from '@signalk/server-api';
+import type { AlarmStatus, PathValue, Source, SourceRef, Timestamp } from '@signalk/server-api';
 
 // Metadata, Notification and Stream Subscription type restrictions.
 export const states = ["normal", "nominal", "alert", "warn", "alarm", "emergency"] as const;
@@ -201,4 +201,10 @@ export interface ISignalKNotification {
   state: TState,
   message: string
   timestamp: string,
+  /** Set by the server's notification management (2.21.1+, on by default): the id its v2 actions take. */
+  id?: string;
+  /** Actions taken and allowed, set with `id`. */
+  status?: AlarmStatus;
+  /** Where on the vessel the notification comes from, for display beside `message` (e.g. "Engine Room"). Not a position. */
+  location?: string;
 }

@@ -33,21 +33,25 @@ As path values move between zone ranges, Signal K generates a notification sent 
 
 ### Taking Action on Notifications
 
-You can **Silence** or **Resolve** notifications.  
-- Most notifications should resolve automatically when the underlying data returns to a normal range. Exceptions to this rule are the Emergencies such as MOB, Fire, etc. which requires manual resolution.
-- For example, if a temperature alert is raised, take action to lower the temperature and wait for the sensor to report a normal value. You can **Silence** a Notification if needed. Silencing does not revolve the Notification. 
-- Manually resolving a notification tells Signal K to treat the current value as **Normal** until a new value is received. **Normal** zones method have no visual and sound methods defined.
+Each notification card has three buttons. Signal K server decides which ones you can use, so a button is greyed out when the action is not available:
+- **Silence** stops the sound. The notification stays in the list. An **Emergency** cannot be silenced.
+- **Acknowledge** tells Signal K you have seen it: the sound stops and the notification leaves the list. An **Emergency** stays in the list, marked with the time you acknowledged it.
+- **Clear** returns the notification to **Normal**. It is available only for notifications raised through Signal K's Notifications API (by an app or plugin), not for those coming from a sensor or a zone: those clear themselves when the data returns to a normal range.
 
-**Important:**  
-- Signal K and KIP do **not** persist data through power cycles. If a device is off when Signal K starts, no value or notification will be present until then device is powered on and it sends data.
-- If you turn off a device, then resolve its last notification, it will remain resolved until the device is powered back on and sends new data.
-- Different devices send data at different intervals—some multiple times per second, others as infrequently as once per day. Check your device or plugin documentation for details. Once a notification is silenced or resolved, it will stay in this state until a new value is received and evaluated.
+Silence and Acknowledge last until the notification gets worse (for example from Warn to Alarm); then it sounds again. For a notification raised by an app, any change of level resets them.
+
+When a notification shows where it comes from on the boat (for example *Engine Room*), the place appears after its message.
+
+**Important:**
+- The buttons need Signal K server 2.21.1 or later with its notification management on (the default). Otherwise they stay greyed out; the **Mute** button still works.
+- If your Signal K server has security enabled, your user needs write permission on notifications to use the buttons.
+- Signal K and KIP do **not** persist data through power cycles. If a device is off when Signal K starts, no value or notification will be present until the device is powered on and sends data.
 
 
 ## Displaying Zones and Notifications
 
 - **Notifications Menu:**  
-  The Notifications Menu lists all active notifications, including details such as path, severity, and message. You can silence or resolve notifications directly from this menu. At the bottom of the Notifications menu, you will find a Mute button. This button mutes the notification volume. It does not Silence the notifications. It is meant as a quick noise cancelling button to spare your ears until you resolve the issue(s) but has no effect on the notifications.
+  The Notifications Menu lists all active notifications, including details such as path, severity, and message. You can silence, acknowledge or clear notifications directly from this menu. At the bottom of the Notifications menu, you will find a Mute button. This button mutes the notification volume. It does not Silence the notifications. It is meant as a quick noise cancelling button to spare your ears until you resolve the issue(s) but has no effect on the notifications.
   
   By default, the Notifications menu is hidden; when a notification arrives, a prominent button appears in the lower-right corner to alert you of changes in notifications. Tap or click this button to open the menu, or swipe right to access it at any time. When notifications are disabled in Options, the Notifications menu does not open.
 
