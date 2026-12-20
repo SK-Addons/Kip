@@ -21,6 +21,7 @@ CI runs lint, app tests, schematic tests, plugin tests and the production build.
 ## Architecture anchors
 
 - Live data: `SignalKConnectionService` → `SignalKDeltaService` → `DataService` → widgets. `DataService` hands out RxJS Observables: bridge them with `toSignal()`, or subscribe with `takeUntilDestroyed()`. No hand-written unsubscribe bookkeeping.
+- Signal K v2 REST: `SignalKV2ApiService` (URL beside the v1 URL from discovery, normalized results); each API client keeps its own parameters and parsing.
 - History series: `DashboardService` → `DashboardHistorySeriesSyncService` → `KipSeriesApiClientService` → plugin `/plugins/kip/series/reconcile`.
 - Datasets: `WidgetDatasetOrchestratorService` is the only write-owner (create/edit/remove). Cleanup is by owner widget UUID (`uuid` and `uuid-*`, group children included), never by selector or label.
 - History values → chart datapoints: only in `HistoryToChartMapperService` (`DatasetStreamService` delegates to it).

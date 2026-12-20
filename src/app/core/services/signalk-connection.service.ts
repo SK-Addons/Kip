@@ -12,12 +12,6 @@ interface ISignalKEndpointResponse {
             "signalk-ws"?: string;
             "signalk-tcp"?: string;
         };
-        v2?: {
-            version: string;
-            "signalk-http"?: string;
-            "signalk-ws"?: string;
-            "signalk-tcp"?: string;
-        };
     }
     server: {
         id: string;
@@ -40,9 +34,7 @@ export interface IEndpointStatus {
   message: string;
   serverDescription: string | null;
   httpServiceUrl: string | null;     // v1 API endpoint
-  httpServiceUrlV2?: string;  // v2 API endpoint (if available)
   WsServiceUrl: string | null;
-  WsServiceUrlV2?: string;    // v2 WebSocket endpoint (if available)
   subscribeAll?: boolean;
 }
 
@@ -318,8 +310,6 @@ export class SignalKConnectionService {
 
     const httpUrl = endpointBody.endpoints.v1["signalk-http"];
     const wsUrl = endpointBody.endpoints.v1["signalk-ws"];
-    const httpUrlV2 = endpointBody.endpoints.v2?.["signalk-http"];
-    const wsUrlV2 = endpointBody.endpoints.v2?.["signalk-ws"];
 
     const serverServiceEndpoints: IEndpointStatus = {
       operation: 2,
@@ -337,12 +327,6 @@ export class SignalKConnectionService {
       if (wsUrl) {
         serverServiceEndpoints.WsServiceUrl = window.location.protocol.replace('http', 'ws') + '//' + window.location.host + new URL(wsUrl).pathname;
       }
-      if (httpUrlV2) {
-        serverServiceEndpoints.httpServiceUrlV2 = window.location.origin + new URL(httpUrlV2).pathname;
-      }
-      if (wsUrlV2) {
-        serverServiceEndpoints.WsServiceUrlV2 = window.location.protocol.replace('http', 'ws') + '//' + window.location.host + new URL(wsUrlV2).pathname;
-      }
     } else {
       serverServiceEndpoints.httpServiceUrl = httpUrl ?? null;
       // Only override ws:// to wss:// when page is HTTPS, otherwise keep original
@@ -350,22 +334,10 @@ export class SignalKConnectionService {
       serverServiceEndpoints.WsServiceUrl = wsUrl
         ? (isHttpsPage ? wsUrl.replace('ws://', 'wss://') : wsUrl)
         : null;
-      if (httpUrlV2) {
-        serverServiceEndpoints.httpServiceUrlV2 = httpUrlV2;
-      }
-      if (wsUrlV2) {
-        serverServiceEndpoints.WsServiceUrlV2 = isHttpsPage ? wsUrlV2.replace('ws://', 'wss://') : wsUrlV2;
-      }
     }
 
     console.debug("[Connection Service] HTTP URI: " + serverServiceEndpoints.httpServiceUrl);
-    if (serverServiceEndpoints.httpServiceUrlV2) {
-      console.debug("[Connection Service] HTTP V2 URI: " + serverServiceEndpoints.httpServiceUrlV2);
-    }
     console.debug("[Connection Service] WebSocket URI: " + serverServiceEndpoints.WsServiceUrl);
-    if (serverServiceEndpoints.WsServiceUrlV2) {
-      console.debug("[Connection Service] WebSocket V2 URI: " + serverServiceEndpoints.WsServiceUrlV2);
-    }
 
     serverServiceEndpoints.subscribeAll = !!subscribeAll;
     return serverServiceEndpoints;

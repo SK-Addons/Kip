@@ -32,6 +32,13 @@ ESLint checks the imports (`eslint.config.js`). Widget and kit code may not impo
 - `WidgetService` is the registry of the widgets and loads each one on first use.
 - `DialogService`, `ToastService`, `NotificationOverlayService` and `WidgetEditService` open a part of the interface.
 
+## Signal K v2 REST calls
+
+- **One base.** Calls to `/signalk/v2/api/...` go through `SignalKV2ApiService`, never through hardcoded paths. Signal K server discovery (`GET /signalk`) lists only v1 endpoints, so the base URL is the v1 URL from discovery with `/v1/api/` turned into `/v2/api/`; proxy mode and the server's host are kept. Not connected means `no-endpoint`, and no request is sent.
+- **One result shape.** `skHttpRequest` (`signalk-http-request.util.ts`) sends the request, never throws and returns the data or a normalized error (`ISkHttpResult`): 400 `invalid`, 401 `unauthorized`, 403 `forbidden`, 404 `not-found`, 501/503 `unavailable`, 0 `network`. The message is the server's own (`message`, or `error` for History). It is not tied to v2, so other Signal K REST clients can use it.
+- **API present ≠ provider active.** `hasApi()` reads `GET /signalk/v2/features` once per server discovery and says whether the server has an API. Whether that API can serve depends on the API, because the server reports it differently: History answers 501 without a provider, Notifications 501 when the core manager is disabled, Autopilot an empty `{}` list. So each client (History, Autopilot, Notifications) owns that rule, its parameters and its response parsing.
+- **Types, not runtime code, from `@signalk/server-api`.** Import its types with `import type` only: the package is CommonJS and its entry loads server-side dependencies.
+
 ## History series and datasets
 
 - **History series orchestration.** `DashboardService` → `DashboardHistorySeriesSyncService` → `KipSeriesApiClientService` → plugin `/plugins/kip/series/reconcile`. The dashboard knows which widgets exist, so it is the one place that can tell the plugin which series to keep. Widgets and dialogs never talk to the reconcile endpoint, which keeps the plugin's series list consistent with saved dashboards.
