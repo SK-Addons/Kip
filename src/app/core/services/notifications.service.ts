@@ -2,6 +2,7 @@
  * This Service handles app notifications sent by the Signal K server.
  */
 import { Injectable, OnDestroy, inject } from '@angular/core';
+import type { PathValue } from '@signalk/server-api';
 import { BehaviorSubject, map, Observable, Subscription } from 'rxjs';
 import { SettingsService } from "./settings.service";
 import { ISoundLoop, SoundService, TSoundName } from './sound.service';
@@ -11,7 +12,7 @@ import { SignalkRequestsService } from './signalk-requests.service';
 import { DataService } from './data.service';
 import { isEqual } from 'lodash-es';
 import { UUID } from '../utils/uuid.util';
-import { TMethod, ISignalKDataValueUpdate, ISkMetadata, ISignalKNotification, States, Methods } from '../interfaces/signalk-interfaces';
+import { TMethod, ISkMetadata, ISignalKNotification, States, Methods } from '../interfaces/signalk-interfaces';
 import { IMeta } from '../interfaces/app-interfaces';
 
 /** The looping sound of each alarm track. Track 1000 is silence. */
@@ -117,7 +118,7 @@ export class NotificationsService implements OnDestroy {
 
   private startNotificationStream() {
     this._notificationDataStreamSubscription = this.data.getNotificationMsgObservable()
-      .subscribe((msg: ISignalKDataValueUpdate) => this.processNotificationDeltaMsg(msg));
+      .subscribe((msg: PathValue) => this.processNotificationDeltaMsg(msg));
 
     this._notificationMetaStreamSubscription = this.data.getNotificationMetaObservable()
       .subscribe((meta: IMeta) => this.processNotificationDeltaMeta(meta));
@@ -155,21 +156,21 @@ export class NotificationsService implements OnDestroy {
     return this._notifications$.asObservable();
   }
 
-  private addValue(msg: ISignalKDataValueUpdate) {
-    this._notifications.push({ path: msg.path, value: msg.value });
+  private addValue(path: string, value: ISignalKNotification) {
+    this._notifications.push({ path, value });
     this.updateNotificationsState();
     this.emitNotifications();
   }
 
-  private updateValue(msg: ISignalKDataValueUpdate) {
-    const idx = this._notifications.findIndex(item => item.path == msg.path);
+  private updateValue(path: string, value: ISignalKNotification) {
+    const idx = this._notifications.findIndex(item => item.path == path);
     if (idx >= 0) {
       const prev = this._notifications[idx];
-      this._notifications[idx] = { ...prev, value: { ...msg.value } };
+      this._notifications[idx] = { ...prev, value: { ...value } };
       this.updateNotificationsState();
       this.emitNotifications();
     } else {
-      console.log("[Notification Service] Update path not found for: " + msg.path);
+      console.log("[Notification Service] Update path not found for: " + path);
     }
   }
 
@@ -222,23 +223,26 @@ export class NotificationsService implements OnDestroy {
     }
   }
 
-  private processNotificationDeltaMsg(delta: ISignalKDataValueUpdate) {
+  private processNotificationDeltaMsg(delta: PathValue) {
     if (delta.path.startsWith("notifications.security")) return;
 
     if (delta.value === null) {
       this.deleteValue(delta.path);
-    } else {
-      const existing = this._notifications.find(i => i.path == delta.path);
-      if (existing) {
-        if (!existing.value ||
-            existing.value['state'] !== delta.value['state'] ||
-            existing.value['message'] !== delta.value['message'] ||
-            !isEqual(existing.value['method'], delta.value['method'])) {
-          this.updateValue(delta);
-        }
-      } else {
-        this.addValue(delta);
+      return;
+    }
+    if (!isNotificationValue(delta.value)) return;
+
+    const value = delta.value;
+    const existing = this._notifications.find(i => i.path == delta.path);
+    if (existing) {
+      if (!existing.value ||
+          existing.value.state !== value.state ||
+          existing.value.message !== value.message ||
+          !isEqual(existing.value.method, value.method)) {
+        this.updateValue(delta.path, value);
       }
+    } else {
+      this.addValue(delta.path, value);
     }
   }
 
@@ -373,4 +377,9 @@ export class NotificationsService implements OnDestroy {
 
     this.playAlarm(1000);
   }
+}
+
+/** A notification value carries `state` and `method`; anything else on a notification path is ignored. */
+function isNotificationValue(value: PathValue['value']): value is PathValue['value'] & ISignalKNotification {
+  return typeof value === 'object' && value !== null && 'state' in value && 'method' in value;
 }

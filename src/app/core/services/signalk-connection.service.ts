@@ -3,21 +3,8 @@ import { BehaviorSubject, catchError, lastValueFrom, throwError, timeout } from 
 import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { ISignalKUrl } from '../interfaces/app-settings.interfaces';
 import { ConnectionStateMachine } from './connection-state-machine.service';
+import type { DiscoveryData } from '@signalk/server-api/typebox';
 
-interface ISignalKEndpointResponse {
-    endpoints: {
-        v1: {
-            version: string;
-            "signalk-http"?: string;
-            "signalk-ws"?: string;
-            "signalk-tcp"?: string;
-        };
-    }
-    server: {
-        id: string;
-        version: string;
-    }
-}
 
 /**
  * Operation value represent connection statuses.
@@ -108,7 +95,7 @@ export class SignalKConnectionService {
 
     try {
       const validationResponse = await lastValueFrom(
-        this.http.get<ISignalKEndpointResponse>(fullURL, {observe: 'response'}).pipe(
+        this.http.get<DiscoveryData>(fullURL, {observe: 'response'}).pipe(
           timeout(5000), // 5 second timeout for validation
           catchError(err => {
             console.error('[Connection Service] HTTP Error details:', err);
@@ -188,7 +175,7 @@ export class SignalKConnectionService {
     try {
       console.log("[Connection Service] Connecting to: " + this.signalKURL.url);
       const endpointResponse = await lastValueFrom(
-        this.http.get<ISignalKEndpointResponse>(fullURL, {observe: 'response'}).pipe(
+        this.http.get<DiscoveryData>(fullURL, {observe: 'response'}).pipe(
           timeout(this.TIMEOUT_DURATION),
           catchError(err => {
             if (err.name === 'TimeoutError') {
@@ -251,7 +238,7 @@ export class SignalKConnectionService {
     try {
       console.log("[Connection Service] Connecting to: " + this.signalKURL.url);
       const endpointResponse = await lastValueFrom(
-        this.http.get<ISignalKEndpointResponse>(fullURL, {observe: 'response'}).pipe(
+        this.http.get<DiscoveryData>(fullURL, {observe: 'response'}).pipe(
           timeout(this.TIMEOUT_DURATION),
           catchError(err => {
             if (err.name === 'TimeoutError') {
@@ -296,7 +283,7 @@ export class SignalKConnectionService {
    * @returns Configured endpoint status object
    */
   private processEndpointResponse(
-    endpointResponse: HttpResponse<ISignalKEndpointResponse>,
+    endpointResponse: HttpResponse<DiscoveryData>,
     proxyEnabled?: boolean,
     subscribeAll?: boolean
   ): IEndpointStatus {
@@ -308,8 +295,8 @@ export class SignalKConnectionService {
     console.debug("[Connection Service] Signal K HTTP Endpoints retrieved");
     this.serverVersion$.next(endpointBody.server.version);
 
-    const httpUrl = endpointBody.endpoints.v1["signalk-http"];
-    const wsUrl = endpointBody.endpoints.v1["signalk-ws"];
+    const httpUrl = endpointBody.endpoints.v1?.["signalk-http"];
+    const wsUrl = endpointBody.endpoints.v1?.["signalk-ws"];
 
     const serverServiceEndpoints: IEndpointStatus = {
       operation: 2,

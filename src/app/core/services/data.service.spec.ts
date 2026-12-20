@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { IMeta, IPathMetaData, IPathValueData, ISkPathData } from '../interfaces/app-interfaces';
-import { ISignalKDataValueUpdate, States } from '../interfaces/signalk-interfaces';
+import { States } from '../interfaces/signalk-interfaces';
 import { DataService, FRESH_STALENESS, IPathUpdate, IPathUpdateWithPath } from './data.service';
 import { SignalKDeltaService } from './signalk-delta.service';
 
@@ -11,13 +11,14 @@ describe('DataService', () => {
 
   let dataPathUpdates$: Subject<IPathValueData>;
   let metadataUpdates$: Subject<IMeta>;
-  let notificationUpdates$: Subject<ISignalKDataValueUpdate>;
+  // Deltas arrive as JSON: plain strings where server-api types brand them (Path, Timestamp…).
+  let notificationUpdates$: Subject<{ path: string; value: unknown }>;
   let selfUpdates$: Subject<string>;
 
   beforeEach(() => {
     dataPathUpdates$ = new Subject<IPathValueData>();
     metadataUpdates$ = new Subject<IMeta>();
-    notificationUpdates$ = new Subject<ISignalKDataValueUpdate>();
+    notificationUpdates$ = new Subject<{ path: string; value: unknown }>();
     selfUpdates$ = new Subject<string>();
 
     TestBed.configureTestingModule({
