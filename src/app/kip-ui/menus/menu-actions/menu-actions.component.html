@@ -5,19 +5,19 @@
         <button
           mat-flat-button
           class="action-button"
-          tabindex="0"
+          aria-label="Full screen"
           (click)="onActionItem('toggleFullScreen')"
         >
-          <span class="material-symbols-outlined">fullscreen</span>
+          <span class="material-symbols-outlined" aria-hidden="true">fullscreen</span>
         </button>
       } @else {
         <button
           mat-flat-button
           class="action-button"
-          tabindex="0"
+          aria-label="Exit full screen"
           (click)="onActionItem('toggleFullScreen')"
         >
-          <span class="material-symbols-outlined">close_fullscreen</span>
+          <span class="material-symbols-outlined" aria-hidden="true">close_fullscreen</span>
         </button>
       }
     } @if (!isAutoNightMode()) {
@@ -25,24 +25,26 @@
         <button
           mat-flat-button
           class="action-button"
+          aria-label="Night mode"
           (click)="onActionItem('nightMode')"
         >
-          <span class="material-symbols-outlined">mode_night</span>
+          <span class="material-symbols-outlined" aria-hidden="true">mode_night</span>
         </button>
       } @else {
         <button
           mat-flat-button
           class="action-button"
+          aria-label="Day mode"
           (click)="onActionItem('nightMode')"
         >
-          <span class="material-symbols-outlined">light_mode</span>
+          <span class="material-symbols-outlined" aria-hidden="true">light_mode</span>
         </button>
       }
     }
     <button
       mat-flat-button
       class="action-button home-btn"
-      tabindex="0"
+      aria-label="Settings"
       (click)="onActionItem('settings')"
     >
       <mat-icon
@@ -51,7 +53,6 @@
         style="height: 24px; width: 24px"
         class="home-icon"
         svgIcon="kip"
-        aria-hidden="false"
       ></mat-icon>
     </button>
   </div>
@@ -71,10 +72,11 @@
     <button
       mat-flat-button
       class="action-button"
+      aria-label="Edit the dashboard"
       (click)="onActionItem('layout')"
       [disabled]="!dashboard.isDashboardPage()"
     >
-      <span class="material-symbols-outlined">lock_open</span>
+      <span class="material-symbols-outlined" aria-hidden="true">lock_open</span>
     </button>
   </div>
 </div>

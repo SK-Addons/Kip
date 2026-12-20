@@ -53,10 +53,10 @@
     </ng-template>
   </mat-menu>
   <div class="dialog-close-icon">
-    <button mat-icon-button (click)="backPage()">
+    <button mat-icon-button aria-label="Back to Settings" (click)="backPage()">
       <mat-icon>arrow_back_ios</mat-icon>
     </button>
-    <button mat-icon-button (click)="closePage()">
+    <button mat-icon-button aria-label="Close" (click)="closePage()">
       <mat-icon>close</mat-icon>
     </button>
   </div>
@@ -68,7 +68,7 @@
 } @else if (isLoading() && helpFiles().length === 0) {
   <div class="markdown-content">Loading help...</div>
 } @else if (selectedFile()) {
-  <div class="markdown-content" #content>
+  <div class="markdown-content" #content [kipPageContent]="pageTitle">
     <markdown clipboard ngPreserveWhitespaces [src]="`assets/help-docs/${selectedFile()}`" (load)="content.scrollTop = 0"></markdown>
   </div>
 }

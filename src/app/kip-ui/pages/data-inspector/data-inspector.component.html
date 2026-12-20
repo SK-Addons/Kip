@@ -1,5 +1,5 @@
 <page-header [pageTitle]="pageTitle" svgIconId="troubleshoot" />
-<div class="inspector" [class.phone]="isPhone()">
+<div class="inspector" [kipPageContent]="pageTitle" [class.phone]="isPhone()">
   <mat-form-field class="search" appearance="outline" floatLabel="always" subscriptSizing="dynamic">
     <mat-label>Search</mat-label>
     <mat-icon matPrefix>search</mat-icon>
@@ -33,7 +33,7 @@
   </mat-chip-listbox>
 
   <mat-drawer-container class="body" [hasBackdrop]="false">
-    <mat-drawer class="details" position="end" mode="side" [opened]="drawerOpen()">
+    <mat-drawer class="details" position="end" mode="side" autoFocus="first-heading" [opened]="drawerOpen()" (closedStart)="onDrawerClosed()">
       @if (!isPhone() && selected(); as entry) {
         <div class="details-card">
           <path-details [entry]="entry" [unit]="selectedUnit()" [conversions]="selectedConversions()" (unitChange)="setUnit($event)" (closed)="closeDetails()" />

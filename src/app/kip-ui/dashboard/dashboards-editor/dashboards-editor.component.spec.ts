@@ -57,6 +57,31 @@ describe('DashboardsManageComponent', () => {
     expect(open).toHaveBeenCalledTimes(2);
   });
 
+  it('opens the menu of a tile with Space, without scrolling the list', () => {
+    const open = vi.spyOn(fixture.debugElement.injector.get(MatBottomSheet), 'open')
+      .mockReturnValue({ afterDismissed: () => new Subject() } as unknown as ReturnType<MatBottomSheet['open']>);
+    const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+
+    fixture.nativeElement.querySelector('.dashboard-item').dispatchEvent(space);
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(space.defaultPrevented).toBe(true);
+  });
+
+  it('adds a dashboard from one button, which a Tab only goes past', () => {
+    const open = vi.spyOn(TestBed.inject(DialogService), 'openDashboardPageEditorDialog')
+      .mockReturnValue({ afterClosed: () => new Subject() } as unknown as ReturnType<DialogService['openDashboardPageEditorDialog']>);
+    const add: HTMLButtonElement = fixture.nativeElement.querySelector('.dashboard-item-add');
+
+    expect(add.tagName).toBe('BUTTON');
+    expect(add.querySelectorAll('button, [tabindex]').length).toBe(0);
+    add.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(open).not.toHaveBeenCalled();
+
+    add.click();
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
   it('ends the pending move of a pressed tile: it would follow the pointer behind the menu', async () => {
     const open = vi.spyOn(fixture.debugElement.injector.get(MatBottomSheet), 'open')
       .mockReturnValue({ afterDismissed: () => new Subject() } as unknown as ReturnType<MatBottomSheet['open']>);

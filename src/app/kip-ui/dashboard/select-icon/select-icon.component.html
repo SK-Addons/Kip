@@ -1,11 +1,15 @@
-<div class="icon-grid">
-  @for (icon of icons(); track icon.id) {
+<div class="icon-grid" role="radiogroup" aria-label="Dashboard icon">
+  @for (icon of icons(); track icon.id; let index = $index) {
     <div
+      #item
       class="icon-item"
+      role="radio"
       [class.selected]="selected() === icon.id"
+      [attr.aria-checked]="selected() === icon.id"
+      [attr.aria-label]="iconLabel(icon.id)"
+      [tabindex]="index === focusIndex() ? 0 : -1"
       (click)="selectIcon(icon.id)"
-      [attr.aria-label]="'Select ' + icon.id + ' icon'"
-      tabindex="0"
+      (keydown)="onKeydown($event)"
       (keydown.enter)="selectIcon(icon.id)"
       (keydown.space)="selectIcon(icon.id); $event.preventDefault()">
       <div class="icon-container">
@@ -13,7 +17,6 @@
           [svgIcon]="icon.id"
           [style.width.px]="64"
           [style.height.px]="64"
-          aria-hidden="false"
         ></mat-icon>
       </div>
     </div>

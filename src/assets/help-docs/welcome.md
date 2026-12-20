@@ -10,6 +10,8 @@ KIP supports multiple input modes for seamless navigation across devices.
 | Toggle Night mode          | N/A           | N/A                          | <kbd>Shift</kbd> + <kbd>Ctrl</kbd> + <kbd>N</kbd>  |
 | Edit the dashboard         | N/A           | N/A                          | <kbd>Shift</kbd> + <kbd>Ctrl</kbd> + <kbd>E</kbd>  |
 
+Swiping left or right opens the sidenavs on a dashboard, and closes an open sidenav anywhere. Other pages, such as Settings or the Data Inspector, keep your swipes for their own fields and lists: close the page first, or use the keyboard shortcut.
+
 > Note that the words Touch and Tap are synonymous with mouse click.
 
 > The shortcuts that edit or change the dashboard work while a dashboard is shown, with no dialog or menu open over it. The others work on every page. In a text field, the arrow keys move the cursor instead.

@@ -30,6 +30,13 @@ describe('MenuActionsComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('names each icon button for screen readers', () => {
+    const buttons = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'));
+
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons.filter(candidate => !candidate.getAttribute('aria-label'))).toEqual([]);
+  });
+
   it('puts the active dashboard in the middle of the list', () => {
     const dashboard = TestBed.inject(DashboardService);
     dashboard.dashboards.set(Array.from({ length: 10 }, (_, i) => ({ id: `${i}`, name: `Dashboard ${i}`, configuration: [] })));

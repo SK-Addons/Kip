@@ -26,4 +26,15 @@ describe(' TileLargeIconComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('marks the current tile of its list for screen readers', () => {
+    const tile: HTMLElement = fixture.nativeElement.querySelector('[role=button]');
+    expect(tile.hasAttribute('aria-current')).toBe(false);
+
+    fixture.componentRef.setInput('active', true);
+    fixture.detectChanges();
+
+    expect(tile.getAttribute('aria-current')).toBe('true');
+    expect(tile.hasAttribute('aria-pressed')).toBe(false);
+  });
 });

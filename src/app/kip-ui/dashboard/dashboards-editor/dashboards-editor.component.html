@@ -3,6 +3,7 @@
     <div class="dashboard-card dashboard-item"
       kipGestures
       mode="press"
+      scrollable
       [longPressMs]="longPressMs"
       cdkDrag
       [cdkDragStartDelay]="dragStartDelay"
@@ -13,7 +14,7 @@
       tabindex="0"
       [attr.aria-label]="dashboard.name"
       (keydown.enter)="editDashboard(index)"
-      (keydown.space)="openMenu(index)">
+      (keydown.space)="openMenu(index); $event.preventDefault()">
       <div class="item-index">{{index + 1}}</div>
       <div >
         <mat-icon class="dashboard-icon"
@@ -26,10 +27,8 @@
       <p class="dashboard-name">{{dashboard.name}}</p>
     </div>
   }
-  <div class="dashboard-card dashboard-item-add" (click)="addDashboard()" (keydown)="addDashboard()" tabindex="0">
-    <button mat-fab >
-      <mat-icon>add_box</mat-icon>
-    </button>
-    <p style="margin-top: 10px;"><i>Add Dashboard</i></p>
-  </div>
+  <button type="button" class="dashboard-card dashboard-item-add" (click)="addDashboard()">
+    <span class="add-fab"><mat-icon>add_box</mat-icon></span>
+    <span class="add-label">Add Dashboard</span>
+  </button>
 </div>

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
 import { DataInspectorComponent } from './data-inspector.component';
 import { DataService } from '../../../core/services/data.service';
@@ -58,5 +58,49 @@ describe('DataInspectorComponent', () => {
     component().setUnit('mV');
     fixture.detectChanges();
     expect(details.querySelector('.source-value')?.textContent?.trim()).toBe(`${(12700).toLocaleString()} mV`);
+  });
+
+  describe('with the keyboard', () => {
+    const query = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement | null;
+    const settle = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await vi.waitFor(() => expect(query('mat-drawer')?.classList.contains('mat-drawer-animating')).toBe(false));
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      document.body.appendChild(fixture.nativeElement);
+      query('button.fold')?.click(); // the group of the path opens
+      fixture.detectChanges();
+    });
+    afterEach(() => fixture.nativeElement.remove());
+
+    it('moves the focus to the details it opens, and back to the button that opened them', async () => {
+      const open = query('button.open')!;
+      open.focus();
+      open.click();
+      await settle();
+      await vi.waitFor(() => expect(document.activeElement).toBe(query('path-details .title')));
+
+      query('path-details button')!.click();
+      await settle();
+
+      expect(component().selected()).toBeNull();
+      expect(document.activeElement).toBe(query('button.open'));
+    });
+
+    it('closes the details with Escape', async () => {
+      query('button.open')!.click();
+      await settle();
+
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+      Object.defineProperty(escape, 'keyCode', { value: 27 }); // what the drawer reads
+      query('path-details .title')!.dispatchEvent(escape);
+
+      await vi.waitFor(() => expect(component().selected()).toBeNull());
+      await settle();
+      expect(query('button.open')?.getAttribute('aria-expanded')).toBe('false');
+    });
   });
 });

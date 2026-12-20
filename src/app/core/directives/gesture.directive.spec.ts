@@ -8,11 +8,11 @@ import { GestureDirective, GesturePoint } from './gesture.directive';
   selector: 'test-gesture-host',
   imports: [GestureDirective],
   template: `
-    <div id="outer" kipGestures [mode]="outerMode()" ignorePressIn=".ignored"
+    <div id="outer" kipGestures [mode]="outerMode()" [enableSwipes]="outerSwipes()" ignorePressIn=".ignored"
       (swipeleft)="log('outer swipeleft')" (swiperight)="log('outer swiperight')"
       (swipeup)="log('outer swipeup')" (swipedown)="log('outer swipedown')"
       (press)="log('outer press')" (doubletap)="log('outer doubletap')">
-      <div id="inner" kipGestures [mode]="innerMode()" [longPressMs]="400"
+      <div id="inner" kipGestures [mode]="innerMode()" [scrollable]="innerScrollable()" [longPressMs]="400"
         (swipeleft)="log('swipeleft')" (swiperight)="log('swiperight')"
         (swipeup)="log('swipeup')" (swipedown)="log('swipedown')"
         (press)="log('press', $event)" (doubletap)="log('doubletap')">
@@ -24,7 +24,9 @@ import { GestureDirective, GesturePoint } from './gesture.directive';
 })
 class TestHostComponent {
   public readonly outerMode = signal<'all' | 'horizontal'>('horizontal');
-  public readonly innerMode = signal<'dashboard' | 'press'>('dashboard');
+  public readonly outerSwipes = signal(true);
+  public readonly innerScrollable = signal(false);
+  public readonly innerMode = signal<'all' | 'dashboard' | 'press'>('dashboard');
   public readonly calls: string[] = [];
 
   protected log(name: string, point?: GesturePoint): void {
@@ -175,6 +177,35 @@ describe('GestureDirective', () => {
 
     swipe(control, 150, 0);
     swipe(control, 0, 150);
+
+    expect(host.calls).toEqual([]);
+  });
+
+  it('keeps the browser from scrolling from a host, unless the host is in a list that scrolls', () => {
+    expect(inner.style.touchAction).toBe('none');
+
+    host.innerScrollable.set(true);
+    fixture.detectChanges();
+
+    expect(inner.style.touchAction).toBe('pan-y');
+  });
+
+  it('leaves the swipes to the inner host while they are off', () => {
+    host.outerSwipes.set(false);
+    host.innerMode.set('all');
+    fixture.detectChanges();
+
+    swipe(inner, -150, 0);
+
+    expect(host.calls).toEqual(['swipeleft']);
+  });
+
+  it('recognizes no swipe while they are off', () => {
+    host.outerSwipes.set(false);
+    fixture.detectChanges();
+
+    swipe(inner, -150, 0);
+    swipe(inner, 150, 0);
 
     expect(host.calls).toEqual([]);
   });

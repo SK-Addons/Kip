@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { inject, Service, signal, WritableSignal } from '@angular/core';
+import { computed, inject, Service, signal, WritableSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DashboardService } from './dashboard.service';
 import { DragStateService } from './drag-state.service';
@@ -9,7 +9,8 @@ import { map } from 'rxjs';
 /**
  * The two side bars: actions on the right, notifications on the left. At most one is open, and neither opens while the
  * dashboard is edited or something is dragged. The notifications do not open while they are disabled in the settings:
- * every way to open them (swipe, keyboard shortcut, alarm button) comes through here.
+ * every way to open them (swipe, keyboard shortcut, alarm button) comes through here. Swipes only work where
+ * `swipesEnabled` says so.
  *
  * @example
  * inject(SidebarsService).toggleNotifications();
@@ -27,6 +28,13 @@ export class SidebarsService {
 
   public readonly actionsOpen = signal(false);
   public readonly notificationsOpen = signal(false);
+  /**
+   * Swipes open and close the bars on a dashboard, and close or switch a bar that is open on any page. On the other
+   * pages they are off: a drag there is for the page (fields, sliders, scrolling), and the page has its own close button.
+   */
+  public readonly swipesEnabled = computed(() =>
+    this._dashboard.isDashboardPage() || this.actionsOpen() || this.notificationsOpen()
+  );
 
   /** Opens or closes the actions. On a phone held upright, only opens them. */
   public toggleActions(): void {

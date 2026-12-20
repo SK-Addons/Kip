@@ -1,7 +1,6 @@
 import { Component, ElementRef, inject, OnDestroy, viewChild } from '@angular/core';
 import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/directives/gesture.directive';
 import { Dashboard, DashboardService } from '../../../core/services/dashboard.service';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { DialogService } from '../../../core/services/dialog.service';
 import { CdkDropList, CdkDrag, CdkDragDrop, CdkDragMove, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -46,7 +45,7 @@ export function autoScrollStep(pointerY: number, top: number, bottom: number): n
 
 @Component({
   selector: 'dashboards-editor',
-  imports: [MatBottomSheetModule, MatButtonModule, MatIconModule, CdkDropList, CdkDrag, GestureDirective],
+  imports: [MatBottomSheetModule, MatIconModule, CdkDropList, CdkDrag, GestureDirective],
   templateUrl: './dashboards-editor.component.html',
   styleUrl: './dashboards-editor.component.scss'
 })

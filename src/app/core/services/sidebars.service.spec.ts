@@ -10,6 +10,7 @@ import { DragStateService } from './drag-state.service';
 
 describe('SidebarsService', () => {
   const isEditMode = signal(false);
+  const isDashboardPage = signal(true);
   const isDragging = signal(false);
   let phonePortrait: BehaviorSubject<BreakpointState>;
   let notificationConfig: BehaviorSubject<{ disableNotifications: boolean }>;
@@ -18,12 +19,13 @@ describe('SidebarsService', () => {
 
   beforeEach(() => {
     isEditMode.set(false);
+    isDashboardPage.set(true);
     isDragging.set(false);
     phonePortrait = new BehaviorSubject<BreakpointState>({ matches: false, breakpoints: {} });
     notificationConfig = new BehaviorSubject<{ disableNotifications: boolean }>({ disableNotifications: false });
     TestBed.configureTestingModule({
       providers: [
-        { provide: DashboardService, useValue: { isEditMode } },
+        { provide: DashboardService, useValue: { isEditMode, isDashboardPage } },
         { provide: DragStateService, useValue: { isDragging } },
         { provide: BreakpointObserver, useValue: { observe: () => phonePortrait } },
         {
@@ -93,5 +95,20 @@ describe('SidebarsService', () => {
     service.close();
 
     expect(open()).toEqual({ actions: false, notifications: false });
+  });
+
+  it('takes swipes on a dashboard', () => {
+    expect(service.swipesEnabled()).toBe(true);
+  });
+
+  it('takes swipes on another page only while a bar is open', () => {
+    isDashboardPage.set(false);
+    expect(service.swipesEnabled()).toBe(false);
+
+    service.toggleActions();
+    expect(service.swipesEnabled()).toBe(true);
+
+    service.close();
+    expect(service.swipesEnabled()).toBe(false);
   });
 });

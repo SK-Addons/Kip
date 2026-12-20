@@ -58,6 +58,31 @@
 
 .dashboard-item-add {
   @include tile(var(--mat-sys-primary));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  color: var(--mat-sys-on-surface);
+  font: inherit;
+}
+
+// The look of a Material FAB, inside the one button of the tile.
+.add-fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--mat-sys-corner-large);
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  box-shadow: var(--mat-sys-level3);
+}
+
+.add-label {
+  margin-top: 10px;
+  font-style: italic;
 }
 
 .item-index {

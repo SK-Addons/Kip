@@ -18,7 +18,7 @@ import { SignalKConnectionService } from './app/core/services/signalk-connection
 import { DataService } from './app/core/services/data.service';
 import { AuthenticationService } from './app/core/services/authentication.service';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
-import { MAT_DIALOG_DEFAULT_OPTIONS } from '@angular/material/dialog';
+import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialogConfig } from '@angular/material/dialog';
 import { MAT_BOTTOM_SHEET_DEFAULT_OPTIONS } from '@angular/material/bottom-sheet';
 import { BrowserModule, bootstrapApplication } from '@angular/platform-browser';
 import { AppNetworkInitService } from './app/core/services/app-initNetwork.service';
@@ -79,10 +79,13 @@ bootstrapApplication(AppComponent, {
       useClass: AuthenticationInterceptor,
       multi: true,
     },
-    // MatDialog App wide default config
+    // MatDialog App wide default config. These options replace Material's defaults: they start from them, or the
+    // dialogs lose their role, and the focus no longer returns to what opened them.
     {
       provide: MAT_DIALOG_DEFAULT_OPTIONS,
       useValue: {
+        ...new MatDialogConfig(),
+        closeOnNavigation: false, // the close requests close a dialog: see ShortcutsService
         hasBackdrop: true,
         disableClose: false,
         autoFocus: "first-tabbable",

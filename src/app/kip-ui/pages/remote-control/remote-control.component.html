@@ -1,17 +1,16 @@
 <page-header [pageTitle]="pageTitle" svgIconId="remote-control" />
-<mat-sidenav-container class="sidenav-remote-control-container">
+<mat-sidenav-container class="sidenav-remote-control-container" [kipPageContent]="pageTitle">
   <mat-sidenav mode="side" opened>
     <mat-action-list>
       @for (display of displays(); track $index) {
         <button
           mat-list-item
-          tabindex="0"
           [class.selected]="selectedDisplayButtonId() === display.displayId"
           (click)="displayDashboards(display.displayId)">{{ display.displayName }}</button>
       } @empty {
         <button
           mat-list-item
-          tabindex="0" disabled="true" style="text-align: center">
+          disabled="true" style="text-align: center">
           <i>"No Remote"</i>
         </button>
       }
