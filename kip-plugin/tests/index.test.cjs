@@ -1989,6 +1989,63 @@ testRequiresNodeSqlite('history values applies min and max methods when downsamp
   assert.equal(payload.data[1][3], 14);
 });
 
+testRequiresNodeSqlite('history values count a sample once when several series record its path', async () => {
+  const server = createServerMock();
+  const start = require('../../plugin/index.js');
+  const plugin = registerPluginForCleanup(start(server));
+  const router = createRouterMock();
+
+  await startPlugin(plugin, {});
+  plugin.registerWithRouter(router);
+
+  // Path and time are unique to this test: the plugin tests share one database.
+  const provider = server.history.getRegisteredProvider();
+  await waitForHistoryProviderReady(provider);
+  const upsert = router.putHandlers.get('/series/:seriesId');
+
+  // Two widgets on the same path and source: each series stores its own copy of every sample.
+  for (const seriesId of ['dedupe-numeric', 'dedupe-chart']) {
+    const res = createResMock();
+    await upsert({
+      method: 'PUT',
+      path: `/series/${seriesId}`,
+      ip: '127.0.0.1',
+      headers: {},
+      params: { seriesId },
+      body: {
+        datasetUuid: seriesId,
+        ownerWidgetUuid: `widget-${seriesId}`,
+        path: 'environment.depth.belowSurface',
+        context: 'vessels.self'
+      }
+    }, res);
+    assert.equal(res.statusCode, 200);
+  }
+
+  const baseTs = Date.parse('2026-03-02T09:00:00.000Z');
+  [10, 20, 30].forEach((value, index) => {
+    server.emitStream('environment.depth.belowSurface', {
+      path: 'environment.depth.belowSurface',
+      value,
+      context: 'vessels.self',
+      // 20 s apart: above the 15 s sample time of a series without a chart widget.
+      timestamp: new Date(baseTs + index * 20000).toISOString(),
+      $source: 'n2k.42'
+    });
+  });
+
+  const payload = await provider.getValues({
+    context: 'vessels.self',
+    from: new Date(baseTs).toISOString(),
+    to: new Date(baseTs + 60000 - 1).toISOString(),
+    resolution: 1,
+    pathSpecs: [{ path: 'environment.depth.belowSurface', aggregate: 'sma', parameter: ['2'] }]
+  });
+
+  // With the copies counted, sma:2 would give 10, 17.5, 27.5.
+  assert.deepEqual(payload.data.map(row => row[1]), [10, 15, 25]);
+});
+
 testRequiresNodeSqlite('history values keep only the requested sourceRef rows', async () => {
   const server = createServerMock();
   const start = require('../../plugin/index.js');
