@@ -45,6 +45,21 @@ describe('AuthenticationInterceptor', () => {
     expect(authorizationOf(`${server}/signalk/v1/api/`)).toBe('JWT device-token');
   });
 
+  it('D11 leaves the session cookie out with the device token, so a user signed in elsewhere does not replace the device', () => {
+    deviceTokenToSend.set('device-token');
+    http.get(`${server}/signalk/v1/api/`).subscribe();
+    const req = httpMock.expectOne(`${server}/signalk/v1/api/`);
+    req.flush({});
+    expect(req.request.credentials).toBe('omit');
+  });
+
+  it('keeps the session cookie for a signed-in user', () => {
+    http.get(`${server}/signalk/v1/api/`).subscribe();
+    const req = httpMock.expectOne(`${server}/signalk/v1/api/`);
+    req.flush({});
+    expect(req.request.credentials).toBeUndefined();
+  });
+
   it('never sends the device token to another site', () => {
     deviceTokenToSend.set('device-token');
     expect(authorizationOf('https://tiles.example.com/1/2/3.png')).toBeNull();

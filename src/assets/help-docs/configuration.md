@@ -19,7 +19,13 @@ KIP uses the Signal K server's own session, the same as the Signal K Admin UI:
 - KIP shows your access level in the Session block: **Admin**, **Read/Write** or **Read only**. A Read only user loads its configuration but cannot save changes.
 - When the server's security is off, there is nothing to sign in to: everyone has full access, and the configuration stays in the browser.
 
-A display without a user, such as a kiosk, can instead use a **device access token**: in the Session block, choose **Request device access**, then approve it in the Signal K Admin UI under **Security › Access Requests**. The device then keeps its configuration on the server, under its own name.
+A display without a user, such as a kiosk, can instead use a **device access token**: in the Session block, choose **Request device access**, then approve it in the Signal K Admin UI under **Security › Access Requests**. The admin chooses the display's access when approving, and can change it later under **Security › Devices**:
+
+- **Read/Write**: the display keeps its own configuration on the server.
+- **Admin**: the same, and the display can also be used for administration.
+- **Read only**: the display starts from the default configuration template each time; changes are not saved.
+
+A display with a device access token always connects as that device, even when someone signs in to the Signal K Admin UI in the same browser. To use it otherwise, choose **Remove device access**. When the server revokes the access, or it expires, KIP deletes the token, says so, and you can request it again.
 
 ## Creating a Signal K User
 

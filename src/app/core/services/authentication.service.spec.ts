@@ -42,10 +42,14 @@ describe('AuthenticationService', () => {
     await checking;
   };
 
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
   afterEach(() => {
     httpMock.verify();
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   describe('session from loginStatus', () => {
@@ -206,6 +210,45 @@ describe('AuthenticationService', () => {
       localStorage.setItem('authorization_token', JSON.stringify({ token, expiry: null, isDeviceAccessToken: true }));
       create();
       expect(service.deviceToken()).toEqual({ token, expiry: null, deviceId: 'kip-uuid' });
+      expect(service.consumeDeviceAccessEnded()).toBe(false);
+    });
+
+    it.each([
+      ['anonymous read allowed', { status: 'notLoggedIn', readOnlyAccess: true }],
+      ['sign-in required', { status: 'notLoggedIn', readOnlyAccess: false }]
+    ] as const)('E6 deletes a token the server no longer accepts (%s) and tells the user once', async (_case, status) => {
+      const token = jwt({ device: 'kip-uuid' });
+      localStorage.setItem('authorization_token', JSON.stringify({ token, expiry: null, isDeviceAccessToken: true }));
+      create();
+
+      await answerStatus(status);
+
+      expect(service.deviceToken()).toBeNull();
+      expect(localStorage.getItem('authorization_token')).toBeNull();
+      expect(service.consumeDeviceAccessEnded()).toBe(true);
+      expect(service.consumeDeviceAccessEnded()).toBe(false);
+    });
+
+    it('E6 keeps the token when the check gets no answer', async () => {
+      const token = jwt({ device: 'kip-uuid' });
+      localStorage.setItem('authorization_token', JSON.stringify({ token, expiry: null, isDeviceAccessToken: true }));
+      create();
+
+      const checking = service.refreshLoginStatus({ force: true });
+      httpMock.expectOne(STATUS_URL).flush('Bad gateway', { status: 502, statusText: 'Bad Gateway' });
+      await checking;
+
+      expect(service.deviceToken()?.token).toBe(token);
+      expect(service.consumeDeviceAccessEnded()).toBe(false);
+    });
+
+    it('E6 deletes an expired token at startup and tells the user', () => {
+      const token = jwt({ device: 'kip-uuid', exp: Math.floor(Date.now() / 1000) - 60 });
+      localStorage.setItem('authorization_token', JSON.stringify({ token, expiry: null, isDeviceAccessToken: true }));
+      create();
+
+      expect(service.deviceToken()).toBeNull();
+      expect(service.consumeDeviceAccessEnded()).toBe(true);
     });
   });
 });

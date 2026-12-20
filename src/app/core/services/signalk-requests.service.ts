@@ -67,9 +67,10 @@ export class SignalkRequestsService {
     }
 
   /**
-   * Asks the server for a device access token, for a display without a user. The server
-   * administrator approves it in the Signal K Admin UI; the token then arrives on the WebSocket
-   * and `AuthenticationService` keeps it.
+   * Asks the server for a device access token, for a display without a user. The request names no
+   * permission: the administrator chooses the display's access when approving it in the Signal K Admin
+   * UI, and can change it later. The token then arrives on the WebSocket and `AuthenticationService`
+   * keeps it.
    *
    * @returns The request id.
    * @example requests.requestDeviceAccessToken();
@@ -80,8 +81,7 @@ export class SignalkRequestsService {
       requestId: requestId,
       accessRequest: {
         clientId: this.settings.KipUUID,
-        description: "KIP Instrument MDF",
-        permissions: "admin"
+        description: "KIP Instrument MDF"
       }
     }
 

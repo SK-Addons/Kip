@@ -111,6 +111,13 @@ describe('SignalkRequestsService', () => {
       expect(service.deviceAccessPending()).toBe(false);
     });
 
+    it('D3 names no permission: the approver chooses the display\'s access', () => {
+      service.requestDeviceAccessToken();
+      const sent = publishDelta.mock.calls.at(-1)?.[0] as { accessRequest: Record<string, unknown> };
+      expect(sent.accessRequest).not.toHaveProperty('permissions');
+      expect(sent.accessRequest).toHaveProperty('clientId');
+    });
+
     it('stops waiting when the socket that sent the request closes', () => {
       service.requestDeviceAccessToken();
       socketClosed.next(new CloseEvent('close'));

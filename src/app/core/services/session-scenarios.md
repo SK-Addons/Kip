@@ -7,8 +7,7 @@ The sign-in, access and configuration-storage behaviour KIP supports. Code in
 contradicts it, decide first whether the scenario or the code changes; a scenario and its test change
 together. Each combination (`C3`), use case (`U-B3`) and event (`E4`) has an id that its test names.
 
-> DRAFT. Status tags: **[ok]** implemented, **[sso]** comes with SSO support, **[Dn]** decided, not
-> implemented yet (section 7).
+> Status tags: **[ok]** implemented, **[sso]** comes with SSO support.
 
 How the file works: three sets of criteria (P who connects, M how the server is set up, S where a
 configuration can live), then their combinations (what KIP does), then use cases and events that run
@@ -102,7 +101,7 @@ configuration, in order. "Default" is KIP's blank configuration.
 | C3 | P3 | M2, M3 | Same as C2 | S1, else S3 template, else default | S5 | "Signed in as <name>", Read only, says it cannot change the boat data; Sign out, Switch user [ok] |
 | C4 | P4 | M2+, M3+ | When `signInExpected` | S4; first time: copied from S3 template, else default | S4 | "Connected without signing in", Read only; Request device access (if accepted), Sign in [ok] |
 | C5 | nobody | M2−, M3− | Always | nothing until sign-in | — | (sign-in page) [ok] |
-| C6 | P5 readwrite/admin | M2, M3 | Never | S2; none: first-start prompt, Create (S3 template, else default) or Copy (S4) | S2 | "Device access: <id>", granted level; Remove device access only [ok]; buttons [D4] |
+| C6 | P5 readwrite/admin | M2, M3 | Never | S2; none: first-start prompt, Create (S3 template, else default) or Copy (S4) | S2 | "Device access: <id>", granted level; Remove device access only [ok] |
 | C7 | P5 readonly | M2, M3 | Never | S2, else S3 template, else default | S5 | Same as C6, says it cannot change the boat data [ok] |
 | C8 | P5 | M1 | Never | Same as C1 (no token needed, device access not offered) | S4 | Same as C1 [ok] |
 
@@ -126,10 +125,10 @@ Each use case runs in every server mode where it makes sense and refers to the c
   sign-in page (C5) → Request device access. Before sending, KIP explains that the admin chooses the
   display's rights when approving: Read/Write so the display keeps its own configuration, Admin for
   administration from the display, Read only for a display that always starts from the template. The
-  request names no permission [D3]. The skipper approves in the Admin UI → C6 or C7. [ok]
+  request names no permission. The skipper approves in the Admin UI → C6 or C7. [ok]
 - **U-A5 The fixed display stays a device.** A display with a token always connects as the device, also
   after a reload or a restart. To use it otherwise, Remove device access: KIP goes back to the normal
-  choice (sign in, continue without signing in, or request device access again). [D4]
+  choice (sign in, continue without signing in, or request device access again). [ok]
 
 Check on device: A2 (form and Create), A3 (two devices, sign out on one), A4 (request, approve with each
 level, reload, the display keeps its access), A5 (remove, choose again).
@@ -156,7 +155,7 @@ Check on device: B1 (continue, reload, no sign-in page), B3 with and without a t
   restarts with the crew member's config. [ok]
 - **U-C3 Admin UI in the same browser.** The skipper signs in to the Admin UI as another user in another
   tab: KIP sees a new identity and restarts with that user's config. Never writes the old config to the
-  new user. [ok] On a device display, KIP ignores it and stays the device [D11].
+  new user. [ok] On a device display, KIP ignores it and stays the device. [ok]
 - **U-C4 The skipper signs out on their phone.** The fixed display and the crew devices keep running. [ok]
 
 Check on device: C1 with two users, C2, C3.
@@ -203,13 +202,13 @@ says where it is done: in KIP, in the Signal K Admin UI, or outside (fleet tools
   Configuration page supports this better belongs to its redesign (#1267). [ok]
 - **U-ADM3 Approve, adjust and revoke a fixed display.** Request from the display (U-A4), approve with a
   level in the Admin UI, change it later in Devices, delete it to revoke. KIP on the display follows:
-  C6/C7 after approval, the new level at the next session check (E5), E6 after revocation. [ok] [D3] [D5]
+  C6/C7 after approval, the new level at the next session check (E5), E6 after revocation. [ok]
 - **U-ADM4 Choose the boat's mode.** Forcing sign-in (M2−) means guests need an account (C5, then C2/C3);
   allowing anonymous read (M2+) lets guests continue without signing in (C4) and start from the
   template. [ok]
 - **U-ADM5 Help a user or a display.** Sign in on the device with Switch user to see and fix the
   configuration, then switch back. On a display with a token: Remove device access first (D4), which
-  needs a new device access request afterwards. [ok] [D4]
+  needs a new device access request afterwards. [ok]
 
 Check on device: ADM1 (Save to Global, own config unchanged), ADM2 between two servers, ADM3 with each
 level.
@@ -229,7 +228,7 @@ What happens to a running KIP. Applies to every participant unless said.
   Session block shows the new level and the combination changes (for example C2 → C3: changes are kept
   in memory from then on). [ok]
 - **E6 Device token revoked or expired.** The token does not renew itself. KIP deletes it at once, tells
-  the user, and goes back to the normal choice (U-A5), where Request device access starts again. [D5]
+  the user, and goes back to the normal choice (U-A5), where Request device access starts again. [ok]
 - **E7 Device access denied.** Toast; Session block back to Request device access. [ok]
 - **E8 Connection lost while a device access request waits.** The request is dropped with a toast; ask
   again. [ok]
@@ -250,7 +249,7 @@ configuration is saved is not its subject: the Configuration page shows that (#1
 
 - P1/P2/P3: Sign out, Switch user. [ok]
 - P4: Request device access (if the server accepts requests), Sign in. [ok]
-- P5: Remove device access only. [D4]
+- P5: Remove device access only. [ok]
 - Device access requested: Cancel request. [ok]
 - SSO user: "Signed in via <provider> as <name>". [sso]
 
@@ -279,9 +278,8 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   No server-side storage through the KIP plugin.
 - **D11 A device display ignores other sign-ins.** In device mode KIP does not follow a user who signs
   in to the Admin UI in another tab of the same browser: it stays the device, with the device's
-  configuration. Only if it can be done without much complexity. Note: the server reads the
-  cookie before the device token on REST, so KIP's REST requests would have to leave the cookie out;
-  with the XHR backend KIP uses, the browser always sends it. The WebSocket already uses the token.
+  configuration. The server reads the cookie before the device token on REST, so KIP's requests
+  with the device token leave the cookie out (fetch `credentials: 'omit'`); the WebSocket uses the token.
 
 ## 8. Open questions
 

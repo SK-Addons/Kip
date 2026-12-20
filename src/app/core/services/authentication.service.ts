@@ -11,6 +11,8 @@ import type {
 } from '../interfaces/signalk-auth.interfaces';
 
 const DEVICE_TOKEN_KEY = 'authorization_token';
+/** sessionStorage flag: device access ended, to tell the user after the restart that follows. */
+const DEVICE_ACCESS_ENDED_KEY = 'kipDeviceAccessEnded';
 const LOGIN_STATUS_PATH = '/skServer/loginStatus';
 const LOGIN_PATH = '/signalk/v1/auth/login';
 const LOGOUT_PATH = '/signalk/v1/auth/logout';
@@ -128,13 +130,21 @@ export class AuthenticationService {
 
   private async checkLoginStatus(): Promise<ISession> {
     const check = ++this.loginStatusCheck;
+    // The interceptor sends the device token with this check when no user is signed in.
+    const deviceTokenSent = this.deviceTokenToSend() !== null;
     try {
       const status = await lastValueFrom(
         this.http.get<ISkLoginStatus>(this.connection.serverUrl + LOGIN_STATUS_PATH).pipe(timeout(LOGIN_STATUS_TIMEOUT_MS))
       );
       if (check === this.loginStatusCheck) {
         this.lastAnswerAt = Date.now();
-        this.applySession(this.toSession(status));
+        const session = this.toSession(status);
+        // The server answered without the device: the token was revoked or has expired. Kept, it
+        // would make every other request fail (401), even where anonymous read is allowed.
+        if (deviceTokenSent && (session.kind === 'anonymous' || session.kind === 'signed-out')) {
+          this.endDeviceAccess();
+        }
+        this.applySession(session);
       }
     } catch (error) {
       console.warn('[Authentication Service] Session check without answer; keeping the last session', error);
@@ -202,6 +212,27 @@ export class AuthenticationService {
     void this.refreshLoginStatus({ force: true });
   }
 
+  /**
+   * True once after this display's device access ended (token refused by the server, or expired), so
+   * KIP can tell the user, also after the restart that follows. Reading it clears it.
+   *
+   * @returns Whether device access just ended.
+   * @example if (auth.consumeDeviceAccessEnded()) toast.show('Device access ended…');
+   */
+  public consumeDeviceAccessEnded(): boolean {
+    const ended = sessionStorage.getItem(DEVICE_ACCESS_ENDED_KEY) !== null;
+    sessionStorage.removeItem(DEVICE_ACCESS_ENDED_KEY);
+    return ended;
+  }
+
+  /** Deletes a device token the server no longer accepts, and remembers to tell the user. */
+  private endDeviceAccess(): void {
+    console.warn('[Authentication Service] The device access token was refused or has expired; it is deleted');
+    localStorage.removeItem(DEVICE_TOKEN_KEY);
+    this._deviceToken.set(null);
+    sessionStorage.setItem(DEVICE_ACCESS_ENDED_KEY, 'true');
+  }
+
   private applySession(session: ISession): void {
     const previous = this._session();
     this._session.set(session);
@@ -256,9 +287,16 @@ export class AuthenticationService {
     if (!raw) return null;
     try {
       const stored = JSON.parse(raw) as IStoredDeviceToken;
-      // A user session token from an earlier KIP (the session cookie replaces it), or an expired token.
-      const deviceToken = stored?.isDeviceAccessToken && stored.token ? this.toDeviceToken(stored.token) : null;
-      if (!deviceToken) localStorage.removeItem(DEVICE_TOKEN_KEY);
+      // A user session token from an earlier KIP: the session cookie replaces it.
+      if (!stored?.isDeviceAccessToken || !stored.token) {
+        localStorage.removeItem(DEVICE_TOKEN_KEY);
+        return null;
+      }
+      const deviceToken = this.toDeviceToken(stored.token);
+      if (!deviceToken) {
+        localStorage.removeItem(DEVICE_TOKEN_KEY);
+        sessionStorage.setItem(DEVICE_ACCESS_ENDED_KEY, 'true');
+      }
       return deviceToken;
     } catch {
       localStorage.removeItem(DEVICE_TOKEN_KEY);

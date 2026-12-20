@@ -180,7 +180,7 @@ Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
 import './test-shims/steelseries-shim';
 import { sessionOf } from './test-helpers/session.test-helper';
 // Global test configuration (providers, stubs) inlined to avoid module resolution issues.
-import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -279,6 +279,7 @@ class AuthenticationServiceStub {
   logout = async () => undefined;
   setDeviceAccessToken = (): void => undefined;
   removeDeviceAccessToken = (): void => undefined;
+  consumeDeviceAccessEnded = (): boolean => false;
 }
 // ActivatedRoute stub must expose observable params/queryParams for components piping them
 const ActivatedRouteStub = {
@@ -549,7 +550,7 @@ const GLOBAL_PROVIDERS: GlobalProvider[] = [
       }
     }
   },
-  provideHttpClient(withXhr(), withInterceptorsFromDi()),
+  provideHttpClient(withInterceptorsFromDi()),
   provideHttpClientTesting(),
   { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
   UnitsService,

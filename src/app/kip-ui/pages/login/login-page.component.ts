@@ -40,10 +40,12 @@ export class LoginPageComponent {
   protected readonly serverInfo = this.describeServer();
 
   constructor() {
-    // Nothing to sign in to when the server's security is off. A signed-in user or a device may
-    // come here to sign in as someone else: the new sign-in replaces the session cookie.
+    // Nothing to sign in to when the server's security is off. A display with a device access token
+    // stays the device until its token is removed. A signed-in user may come here to sign in as
+    // someone else: the new sign-in replaces the session cookie.
     effect(() => {
-      if (this.auth.session().kind === 'open') {
+      const kind = this.auth.session().kind;
+      if (kind === 'open' || kind === 'device') {
         untracked(() => this.dashboard.navigateToActive());
       }
     });

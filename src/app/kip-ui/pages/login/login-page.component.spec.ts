@@ -79,8 +79,8 @@ describe('LoginPageComponent', () => {
     expect(dashboard.navigateToActive).toHaveBeenCalled();
   });
 
-  it('leaves when there is nothing to sign in to', () => {
-    session.set(sessionOf('open'));
+  it.each(['open', 'device'] as const)('leaves when there is nothing to sign in to (%s)', kind => {
+    session.set(sessionOf(kind));
     fixture.detectChanges();
     expect(dashboard.navigateToActive).toHaveBeenCalled();
   });

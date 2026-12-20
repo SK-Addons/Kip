@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { sessionView } from './session.component';
+import { describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { AuthenticationService } from '../../../../../core/services/authentication.service';
+import { SettingsService } from '../../../../../core/services/settings.service';
+import { SignalkRequestsService } from '../../../../../core/services/signalk-requests.service';
+import { DialogService } from '../../../../../core/services/dialog.service';
+import { SettingsSessionComponent, sessionView } from './session.component';
 import type { ISession, TSessionKind, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
 import { sessionOf } from '../../../../../../test-helpers/session.test-helper';
 
@@ -38,7 +46,7 @@ describe('sessionView', () => {
   });
 
   it('shows a device token session and a pending request', () => {
-    expect(actions('device', 'readwrite')).toEqual(['remove-device-access', 'sign-in']);
+    expect(actions('device', 'readwrite')).toEqual(['remove-device-access']);
     const pending = sessionView(session('anonymous'), true);
     expect(pending.chip).toEqual({ label: 'Waiting for approval', tone: 'tertiary' });
     expect(pending.buttons.map(button => button.action)).toEqual(['cancel-request']);
@@ -47,5 +55,31 @@ describe('sessionView', () => {
   it('does not offer device access when the server refuses access requests', () => {
     expect(sessionView(session('anonymous', null, { deviceAccessRequestsAllowed: false }), false).buttons.map(b => b.action))
       .toEqual(['sign-in']);
+  });
+});
+
+describe('SettingsSessionComponent', () => {
+  it.each([[true, 1], [false, 0]] as const)('U-A4 explains the access levels before requesting device access (confirmed: %s)', async (confirmed, requests) => {
+    const requestDeviceAccessToken = vi.fn();
+    const openConfirmationDialog = vi.fn().mockReturnValue(of(confirmed));
+    TestBed.configureTestingModule({
+      imports: [SettingsSessionComponent],
+      providers: [
+        { provide: AuthenticationService, useValue: { session: signal(sessionOf('anonymous', { deviceAccessRequestsAllowed: true })) } },
+        { provide: SettingsService, useValue: {} },
+        { provide: SignalkRequestsService, useValue: { requestDeviceAccessToken, deviceAccessPending: signal(false) } },
+        { provide: DialogService, useValue: { openConfirmationDialog } },
+        { provide: Router, useValue: { navigate: vi.fn() } }
+      ]
+    });
+    const fixture = TestBed.createComponent(SettingsSessionComponent);
+    fixture.detectChanges();
+    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(b => b.textContent?.includes('Request device access'));
+
+    button?.click();
+    await fixture.whenStable();
+
+    expect(openConfirmationDialog).toHaveBeenCalledWith(expect.objectContaining({ confirmBtnText: 'Send request' }));
+    expect(requestDeviceAccessToken).toHaveBeenCalledTimes(requests);
   });
 });

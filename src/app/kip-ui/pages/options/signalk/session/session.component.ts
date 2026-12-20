@@ -1,11 +1,14 @@
 import { Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { MatButton } from '@angular/material/button';
 import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { AuthenticationService } from '../../../../../core/services/authentication.service';
 import { SettingsService } from '../../../../../core/services/settings.service';
 import { SignalkRequestsService } from '../../../../../core/services/signalk-requests.service';
+import { DialogService } from '../../../../../core/services/dialog.service';
+import type { DialogConfirmationData } from '../../../../../core/interfaces/dialog-data';
 import type { ISession, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
 
 type TSessionAction = 'sign-in' | 'sign-out' | 'switch-user' | 'request-device-access' | 'remove-device-access' | 'cancel-request';
@@ -28,6 +31,12 @@ export interface ISessionView {
 
 const SIGNED_IN_TEXT = 'Signing out also signs out the Signal K Admin UI open in this browser; other devices stay signed in.';
 const READ_ONLY_TEXT = 'Read only: you can view the boat data but not change it.';
+const DEVICE_ACCESS_CONFIRMATION: DialogConfirmationData = {
+  title: 'Request device access',
+  message: 'The Signal K administrator approves this display in the Admin UI (Security › Access Requests) and chooses its access: Read/Write so the display keeps its own configuration on the server, Admin to also administer from this display, or Read only for a display that always starts from the default configuration template. The access can be changed later under Security › Devices.',
+  confirmBtnText: 'Send request',
+  cancelBtnText: 'Cancel'
+};
 const LEVEL_CHIPS: Record<TSkUserLevel, { label: string; tone: TChipTone }> = {
   admin: { label: 'Admin', tone: 'elevated' },
   readwrite: { label: 'Read/Write', tone: 'primary' },
@@ -74,7 +83,7 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
         text: session.level === 'readonly'
           ? `No user is signed in. This device uses an access token approved on the server. ${READ_ONLY_TEXT}`
           : 'No user is signed in. This device uses an access token approved on the server.',
-        buttons: [{ action: 'remove-device-access', label: 'Remove device access', kind: 'text' }, signIn]
+        buttons: [{ action: 'remove-device-access', label: 'Remove device access', kind: 'outlined' }]
       };
     case 'open':
       return {
@@ -115,6 +124,7 @@ export class SettingsSessionComponent {
   private readonly settings = inject(SettingsService);
   private readonly requests = inject(SignalkRequestsService);
   private readonly router = inject(Router);
+  private readonly dialog = inject(DialogService);
 
   protected readonly view = computed(() => sessionView(this.auth.session(), this.requests.deviceAccessPending()));
 
@@ -134,7 +144,9 @@ export class SettingsSessionComponent {
         await this.auth.logout();
         break;
       case 'request-device-access':
-        this.requests.requestDeviceAccessToken();
+        if (await firstValueFrom(this.dialog.openConfirmationDialog(DEVICE_ACCESS_CONFIRMATION))) {
+          this.requests.requestDeviceAccessToken();
+        }
         break;
       case 'remove-device-access':
         this.auth.removeDeviceAccessToken();

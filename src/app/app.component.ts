@@ -132,6 +132,10 @@ export class AppComponent implements OnDestroy {
       .pipe(takeUntilDestroyed(this._destroyRef))
       .subscribe(() => this.settings.reloadApp());
 
+    if (this.authenticationService.consumeDeviceAccessEnded()) {
+      this.toast.show('This display\'s device access was removed or has expired. Request it again in Settings › Connectivity, or sign in.', 0, false, 'issue');
+    }
+
     // One message asks the user to touch the screen, for everything that waits for it.
     effect(() => {
       const message = this.activationPrompt();
