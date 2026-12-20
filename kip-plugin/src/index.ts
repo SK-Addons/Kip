@@ -20,6 +20,7 @@ interface IHistoryApiPathSpecLike {
   path?: unknown;
   aggregate?: unknown;
   parameter?: unknown;
+  sourceRef?: unknown;
 }
 
 interface IHistoryApiValuesRequestLike {
@@ -718,7 +719,10 @@ const start = (server: ServerAPI): Plugin => {
         const params = Array.isArray(spec.parameter)
           ? (spec.parameter as unknown[]).map(item => String(item).trim()).filter(Boolean)
           : [];
-        return [path, method, ...params].join(':');
+        const expression = [path, method, ...params].join(':');
+        // Same `path:method|sourceRef` form the server parses; storage keeps only that source's rows.
+        const sourceRef = typeof spec.sourceRef === 'string' ? spec.sourceRef.trim() : '';
+        return sourceRef ? `${expression}|${sourceRef}` : expression;
       })
       .filter(Boolean);
 
@@ -837,7 +841,8 @@ const start = (server: ServerAPI): Plugin => {
           ...resolved,
           values: resolved.values.map(valueSpec => ({
             path: valueSpec.path,
-            method: valueSpec.method === 'avg' ? 'average' : valueSpec.method
+            method: valueSpec.method === 'avg' ? 'average' : valueSpec.method,
+            ...(valueSpec.$source ? { $source: valueSpec.$source } : {})
           }))
         } as ValuesResponse;
       },

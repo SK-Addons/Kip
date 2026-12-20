@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
+import { compare } from 'compare-versions';
 import type { AggregateMethod, TimeRangeQueryParams } from '@signalk/server-api/history';
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
+import { SignalKConnectionService } from './signalk-connection.service';
 import { SignalKV2ApiService } from './signalk-v2-api.service';
 
 /**
@@ -45,6 +47,25 @@ type IHistoryTimeRangeQueryParams = Partial<TimeRangeQueryParams>;
 /** Provider id the KIP plugin registers with the Signal K History API. */
 export const KIP_HISTORY_PROVIDER_ID = 'kip';
 
+/** First Signal K server version that reads `|sourceRef` in History `paths` (SignalK/signalk-server#2737). */
+const HISTORY_SOURCE_REF_MIN_SERVER = '2.29.0';
+
+/**
+ * Adds a Signal K source to one History API path expression (`path[:method[:param]]|sourceRef`).
+ *
+ * KIP's source keys are Signal K `$source` values, which is what the History API takes as `sourceRef`.
+ * KIP's `default` source (the value the server keeps after its source priorities) maps to no `sourceRef`.
+ *
+ * @param pathExpression A path with its optional aggregate and parameter, e.g. `navigation.speedOverGround:sma:5`.
+ * @param source The widget's source: a `$source` key, `default`, or nothing.
+ * @returns The expression, with `|source` for a specific source.
+ * @example withHistorySource('navigation.speedOverGround:avg', 'can0.115') // 'navigation.speedOverGround:avg|can0.115'
+ */
+export function withHistorySource(pathExpression: string, source: string | null | undefined): string {
+  const sourceRef = source?.trim();
+  return sourceRef && sourceRef !== 'default' ? `${pathExpression}|${sourceRef}` : pathExpression;
+}
+
 /**
  * Client for the Signal K v2 History API (`/signalk/v2/api/history/...`).
  *
@@ -60,6 +81,7 @@ export const KIP_HISTORY_PROVIDER_ID = 'kip';
 })
 export class HistoryApiClientService {
   private readonly v2 = inject(SignalKV2ApiService);
+  private readonly connection = inject(SignalKConnectionService);
   private providersInFlight: Promise<string[] | null> | null = null;
 
   /**
@@ -143,7 +165,8 @@ export class HistoryApiClientService {
    * @memberof HistoryApiClientService
    */
   public async getValues(params: IHistoryValuesQueryParams): Promise<IHistoryValuesResponse | null> {
-    const query: Record<string, string> = { ...(await this.providerParam()), paths: params.paths, ...timeRangeParams(params) };
+    const paths = this.serverReadsSourceRef() ? params.paths : withoutHistorySources(params.paths);
+    const query: Record<string, string> = { ...(await this.providerParam()), paths, ...timeRangeParams(params) };
     if (params.context) {
       query['context'] = params.context;
     }
@@ -173,6 +196,16 @@ export class HistoryApiClientService {
     return result.ok ? Object.keys(result.data) : null;
   }
 
+  /** Older servers read `|sourceRef` as part of the aggregate and fail the request, so they get the path without its source. */
+  private serverReadsSourceRef(): boolean {
+    const version = this.connection.serverVersion$.getValue();
+    try {
+      return !!version && compare(version, HISTORY_SOURCE_REF_MIN_SERVER, '>=');
+    } catch {
+      return false;
+    }
+  }
+
   /** `provider=kip` when the KIP plugin is a registered provider, otherwise nothing (server default). */
   private async providerParam(): Promise<Record<string, string>> {
     if (!this.v2.baseUrl()) {
@@ -181,6 +214,11 @@ export class HistoryApiClientService {
     const providers = await this.getProviders();
     return providers?.includes(KIP_HISTORY_PROVIDER_ID) ? { provider: KIP_HISTORY_PROVIDER_ID } : {};
   }
+}
+
+/** `a:avg|src,b:max|src` → `a:avg,b:max`. */
+function withoutHistorySources(paths: string): string {
+  return paths.split(',').map(spec => spec.split('|')[0]).join(',');
 }
 
 function isProviderMap(body: unknown): body is Record<string, unknown> {

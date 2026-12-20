@@ -178,6 +178,51 @@ describe('DatasetStreamService', () => {
         service.ngOnDestroy();
     }));
 
+    it('sends a specific dataset source with each history aggregation', inject([DatasetStreamService], async (service: DatasetStreamService) => {
+        historyServiceMock.getValues.mockClear();
+        const config = {
+            uuid: 'ds-source-can0-115',
+            path: 'self.navigation.speedThroughWater',
+            pathSource: 'can0.115',
+            baseUnit: 'number',
+            timeScaleFormat: 'Last 5 Minutes' as const,
+            period: 1,
+            label: 'test-source'
+        };
+
+        const internals = service as unknown as { _svcDatasetConfigs: unknown[]; start(uuid: string): Promise<void> };
+        internals._svcDatasetConfigs = [config];
+        await internals.start(config.uuid);
+
+        const request = (vi.mocked(historyServiceMock.getValues).mock.lastCall?.[0] ?? {}) as { paths: string };
+        const specs = request.paths.split(',');
+        expect(specs.map(spec => spec.split('|')[0].split(':')[1])).toEqual(['sma', 'avg', 'min', 'max']);
+        expect(specs.every(spec => spec.endsWith('|can0.115'))).toBe(true);
+        service.ngOnDestroy();
+    }));
+
+    it('sends no source for the default dataset source', inject([DatasetStreamService], async (service: DatasetStreamService) => {
+        historyServiceMock.getValues.mockClear();
+        const config = {
+            uuid: 'ds-source-default',
+            path: 'self.navigation.speedThroughWater',
+            pathSource: 'default',
+            baseUnit: 'number',
+            timeScaleFormat: 'Last 5 Minutes' as const,
+            period: 1,
+            label: 'test-source'
+        };
+
+        const internals = service as unknown as { _svcDatasetConfigs: unknown[]; start(uuid: string): Promise<void> };
+        internals._svcDatasetConfigs = [config];
+        await internals.start(config.uuid);
+
+        const request = (vi.mocked(historyServiceMock.getValues).mock.lastCall?.[0] ?? {}) as { paths: string };
+        expect(request.paths.split(',')).toHaveLength(4);
+        expect(request.paths).not.toContain('|');
+        service.ngOnDestroy();
+    }));
+
     it('hydrates dataSource history from seeded history datapoints', inject([DatasetStreamService], async (service: DatasetStreamService) => {
         historyServiceMock.getValues.mockClear();
         historyServiceMock.getValues.mockResolvedValue({

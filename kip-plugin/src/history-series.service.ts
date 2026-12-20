@@ -45,6 +45,7 @@ export interface IHistoryValuesResponse {
   values: {
     path: string;
     method?: THistoryMethod | 'avg';
+    $source?: string;
   }[];
   data: (string | number | null)[][];
 }

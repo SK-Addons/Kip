@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, afterEach } from 'vitest';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 import { SignalKConnectionService, IEndpointStatus } from './signalk-connection.service';
-import { HistoryApiClientService } from './history-api-client.service';
+import { HistoryApiClientService, withHistorySource } from './history-api-client.service';
 
 class SignalKConnectionServiceStub {
   public serverServiceEndpoint$ = new BehaviorSubject<IEndpointStatus>({
@@ -13,6 +13,7 @@ class SignalKConnectionServiceStub {
     httpServiceUrl: null,
     WsServiceUrl: null
   });
+  public serverVersion$ = new BehaviorSubject<string | null>('2.38.0');
 }
 
 describe('HistoryApiClientService', () => {
@@ -128,6 +129,20 @@ describe('HistoryApiClientService', () => {
       httpMock.expectOne(request => request.url.endsWith('/history/paths')).flush([]);
       httpMock.expectOne(request => request.url.endsWith('/history/contexts')).flush([]);
       await Promise.all([first, second]);
+    });
+
+    it.each([
+      ['2.29.0', 'navigation.speedOverGround:avg|can0.115'],
+      ['2.28.1', 'navigation.speedOverGround:avg'],
+      [null, 'navigation.speedOverGround:avg']
+    ])('on server %s, sends the source only where the server reads it', async (version, expectedPaths) => {
+      connectionStub.serverVersion$.next(version);
+      const values = service.getValues({ paths: 'navigation.speedOverGround:avg|can0.115', duration: 'PT1H' });
+      await answerProviders({});
+      const req = httpMock.expectOne(request => request.url.endsWith('/history/values'));
+      expect(req.request.params.get('paths')).toBe(expectedPaths);
+      req.flush({ context: 'vessels.self', range: { from: 'a', to: 'b' }, values: [], data: [] });
+      await values;
     });
 
     it('lists the registered providers', async () => {
@@ -444,5 +459,19 @@ describe('HistoryApiClientService', () => {
 
     const response = await promise;
     expect(response).toBeTruthy();
+  });
+});
+
+describe('withHistorySource', () => {
+  it('adds a specific source as |sourceRef, after the aggregate and its parameter', () => {
+    expect(withHistorySource('navigation.speedOverGround:sma:5', 'n2k-on-ve.can0.115'))
+      .toBe('navigation.speedOverGround:sma:5|n2k-on-ve.can0.115');
+  });
+
+  it('adds nothing for the default source or no source', () => {
+    expect(withHistorySource('navigation.speedOverGround:avg', 'default')).toBe('navigation.speedOverGround:avg');
+    expect(withHistorySource('navigation.speedOverGround:avg', '')).toBe('navigation.speedOverGround:avg');
+    expect(withHistorySource('navigation.speedOverGround:avg', null)).toBe('navigation.speedOverGround:avg');
+    expect(withHistorySource('navigation.speedOverGround:avg', undefined)).toBe('navigation.speedOverGround:avg');
   });
 });

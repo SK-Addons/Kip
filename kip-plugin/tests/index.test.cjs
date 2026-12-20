@@ -1989,6 +1989,79 @@ testRequiresNodeSqlite('history values applies min and max methods when downsamp
   assert.equal(payload.data[1][3], 14);
 });
 
+testRequiresNodeSqlite('history values keep only the requested sourceRef rows', async () => {
+  const server = createServerMock();
+  const start = require('../../plugin/index.js');
+  const plugin = registerPluginForCleanup(start(server));
+  const router = createRouterMock();
+
+  await startPlugin(plugin, {});
+  plugin.registerWithRouter(router);
+
+  // Path and time are unique to this test: the plugin tests share one database.
+  const provider = server.history.getRegisteredProvider();
+  await waitForHistoryProviderReady(provider);
+  const upsert = router.putHandlers.get('/series/:seriesId');
+
+  const sourceRef = 'n2k-on-ve.can0.115';
+  for (const [seriesId, source] of [['source-specific', sourceRef], ['source-default', 'default']]) {
+    const res = createResMock();
+    await upsert({
+      method: 'PUT',
+      path: `/series/${seriesId}`,
+      ip: '127.0.0.1',
+      headers: {},
+      params: { seriesId },
+      body: {
+        datasetUuid: seriesId,
+        ownerWidgetUuid: `widget-${seriesId}`,
+        path: 'environment.depth.belowKeel',
+        context: 'vessels.self',
+        source
+      }
+    }, res);
+    assert.equal(res.statusCode, 200);
+  }
+
+  const baseTs = Date.parse('2026-03-01T09:00:00.000Z');
+  [
+    { seconds: 0, value: 10, $source: sourceRef },
+    { seconds: 10, value: 100, $source: 'n2k.99' },
+    { seconds: 20, value: 20, $source: sourceRef },
+    { seconds: 30, value: 200, $source: 'n2k.99' }
+  ].forEach(entry => {
+    server.emitStream('environment.depth.belowKeel', {
+      path: 'environment.depth.belowKeel',
+      value: entry.value,
+      context: 'vessels.self',
+      timestamp: new Date(baseTs + (entry.seconds * 1000)).toISOString(),
+      $source: entry.$source
+    });
+  });
+
+  const range = {
+    context: 'vessels.self',
+    from: new Date(baseTs).toISOString(),
+    to: new Date(baseTs + 60 * 1000 - 1).toISOString(),
+    resolution: 60
+  };
+
+  const filtered = await provider.getValues({
+    ...range,
+    pathSpecs: [{ path: 'environment.depth.belowKeel', aggregate: 'average', parameter: [], sourceRef }]
+  });
+  assert.equal(filtered.data.length, 1);
+  assert.equal(filtered.data[0][1], 15);
+  assert.equal(filtered.values[0].$source, sourceRef);
+
+  const unfiltered = await provider.getValues({
+    ...range,
+    pathSpecs: [{ path: 'environment.depth.belowKeel', aggregate: 'average', parameter: [] }]
+  });
+  assert.equal(unfiltered.data[0][1], 82.5);
+  assert.equal(unfiltered.values[0].$source, undefined);
+});
+
 test('table-driven history math validates min avg max sma ema across resolutions', () => {
   const baseTs = Date.parse('2026-02-18T12:00:00.000Z');
   const sourceValues = [10, 20, 30, 40, 50, 60];
