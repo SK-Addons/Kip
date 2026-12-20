@@ -19,6 +19,7 @@ import { DataService } from './app/core/services/data.service';
 import { AuthenticationService } from './app/core/services/authentication.service';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MAT_DIALOG_DEFAULT_OPTIONS } from '@angular/material/dialog';
+import { MAT_BOTTOM_SHEET_DEFAULT_OPTIONS } from '@angular/material/bottom-sheet';
 import { BrowserModule, bootstrapApplication } from '@angular/platform-browser';
 import { AppNetworkInitService } from './app/core/services/app-initNetwork.service';
 import { ConnectionStateMachine } from './app/core/services/connection-state-machine.service';
@@ -88,6 +89,12 @@ bootstrapApplication(AppComponent, {
         delayFocusTrap: true,
         backdropClass: "dialogBackdrop"
       },
+    },
+    // Bottom sheets (widget and dashboard menus, Data Inspector details): the dialogs' darker backdrop,
+    // so the sheet stands out from the page under it.
+    {
+      provide: MAT_BOTTOM_SHEET_DEFAULT_OPTIONS,
+      useValue: { backdropClass: "dialogBackdrop" },
     },
     {
       provide: MAT_FORM_FIELD_DEFAULT_OPTIONS,

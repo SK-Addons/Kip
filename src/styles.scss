@@ -178,6 +178,12 @@ html {
     elevated-container-elevation: none,
   ));
 
+  // Placeholders (the example in an empty field) in a pale grey, so they never read as typed text.
+  @include mat.form-field-overrides((
+    outlined-input-text-placeholder-color: var(--mat-sys-outline),
+    filled-input-text-placeholder-color: var(--mat-sys-outline),
+  ));
+
   // Filled and floating buttons react twice as much as Material's default, hardly visible on their colour.
   // Tiles have the default (_tile.scss): they also have a line.
   @include mat.button-overrides((
