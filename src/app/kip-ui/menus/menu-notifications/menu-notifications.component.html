@@ -7,17 +7,27 @@
         <span class="notif-state">{{ state }}</span>
       </div>
       @if (menuItem.value?.message) {
-        <div class="notif-text">{{ menuItem.value?.message }}</div>
+        <div class="notif-text">{{ menuItem.value?.message }}@if (menuItem.value?.location) { · {{ menuItem.value?.location }}}</div>
       }
       <div class="notif-path">{{ menuItem.path | slice : 14 }}</div>
+      @if (menuItem.value?.status?.acknowledgedAt; as acknowledgedAt) {
+        <div class="notif-path">Acknowledged {{ acknowledgedAt | date : 'shortTime' }}</div>
+      }
+      @let allowed = actions(menuItem.value);
       <div class="notif-keys">
         <button mat-flat-button class="notif-key" title="Silence" aria-label="Silence"
-          [disabled]="!menuItem.value?.method?.includes('sound')"
-          (click)="silence(menuItem.path)">
+          [disabled]="!allowed.silence"
+          (click)="silence(menuItem)">
           <mat-icon>music_off</mat-icon>
         </button>
+        <button mat-flat-button class="notif-key" title="Acknowledge" aria-label="Acknowledge"
+          [disabled]="!allowed.acknowledge"
+          (click)="acknowledge(menuItem)">
+          <mat-icon>done_all</mat-icon>
+        </button>
         <button mat-flat-button class="notif-key" title="Clear" aria-label="Clear"
-          (click)="clear(menuItem.path)">
+          [disabled]="!allowed.clear"
+          (click)="clear(menuItem)">
           <mat-icon>published_with_changes</mat-icon>
         </button>
       </div>

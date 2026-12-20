@@ -28,7 +28,7 @@ Swiping left or right opens the sidenavs on a dashboard, and closes an open side
 7. Notifications menu
 8. Notification message
 9. Silence notification
-10. Resolve notification
+10. Acknowledge and Clear notification
 11. Mute audio toggle button
 
 *Only visible if mode is supported

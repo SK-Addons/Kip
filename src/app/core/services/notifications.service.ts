@@ -8,11 +8,9 @@ import { SettingsService } from "./settings.service";
 import { ISoundLoop, SoundService, TSoundName } from './sound.service';
 import { INotificationConfig } from '../interfaces/app-settings.interfaces';
 import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
-import { SignalkRequestsService } from './signalk-requests.service';
 import { DataService } from './data.service';
 import { isEqual } from 'lodash-es';
-import { UUID } from '../utils/uuid.util';
-import { TMethod, ISkMetadata, ISignalKNotification, States, Methods } from '../interfaces/signalk-interfaces';
+import { ISkMetadata, ISignalKNotification, States, Methods } from '../interfaces/signalk-interfaces';
 import { IMeta } from '../interfaces/app-interfaces';
 
 /** The looping sound of each alarm track. Track 1000 is silence. */
@@ -62,7 +60,6 @@ export class NotificationsService implements OnDestroy {
   private settings = inject(SettingsService);
   private readonly sound = inject(SoundService);
   private data = inject(DataService);
-  private requests = inject(SignalkRequestsService);
 
   private static readonly ALARM_SEVERITIES: IAlarmSeverities = {
     normal: { sound: 0, visual: 0 },
@@ -235,10 +232,7 @@ export class NotificationsService implements OnDestroy {
     const value = delta.value;
     const existing = this._notifications.find(i => i.path == delta.path);
     if (existing) {
-      if (!existing.value ||
-          existing.value.state !== value.state ||
-          existing.value.message !== value.message ||
-          !isEqual(existing.value.method, value.method)) {
+      if (!existing.value || hasChanged(existing.value, value)) {
         this.updateValue(delta.path, value);
       }
     } else {
@@ -283,28 +277,6 @@ export class NotificationsService implements OnDestroy {
     }
 
     return { aSev, vSev };
-  }
-
-  /**
-   * Sends a Signal K PUT to update the notification method(s) for the given notification path.
-   *
-   * The method array typically contains `Methods.Sound` and/or `Methods.Visual`.
-   *
-   * @param path Notification base path (e.g. `notifications.xxx.yyy`).
-   * @param method Method list to apply.
-   */
-  public setSkMethod(path: string, method: TMethod[]) {
-    this.requests.putRequest(`${path}.method`, method, UUID.create());
-  }
-
-  /**
-   * Sends a Signal K PUT to update the notification state for the given notification path.
-   *
-   * @param path Notification base path (e.g. `notifications.xxx.yyy`).
-   * @param state Signal K state string (see `States`).
-   */
-  public setSkState(path: string, state: string) {
-    this.requests.putRequest(`${path}.state`, state, UUID.create());
   }
 
   /**
@@ -382,4 +354,14 @@ export class NotificationsService implements OnDestroy {
 /** A notification value carries `state` and `method`; anything else on a notification path is ignored. */
 function isNotificationValue(value: PathValue['value']): value is PathValue['value'] & ISignalKNotification {
   return typeof value === 'object' && value !== null && 'state' in value && 'method' in value;
+}
+
+/** What the panel shows or acts on changed; the timestamp alone does not count. */
+function hasChanged(previous: ISignalKNotification, next: ISignalKNotification): boolean {
+  return previous.state !== next.state ||
+    previous.message !== next.message ||
+    previous.location !== next.location ||
+    previous.id !== next.id ||
+    !isEqual(previous.method, next.method) ||
+    !isEqual(previous.status, next.status);
 }
