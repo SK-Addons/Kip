@@ -23,6 +23,10 @@ Series reconciliation
 - Reconcile is declarative: each call sends the full desired set of series from all dashboards (group children included), and the plugin deletes what is missing. A partial set deletes series.
 - Keep the plugin endpoint contract (`kip-series-contract.ts`) stable.
 
+History reads
+- Only through `HistoryApiClientService`. It sends `provider=kip` when the KIP plugin is a registered provider, otherwise no `provider` (server default). Never set the server's default provider.
+- A widget's specific source goes as `|sourceRef` through `withHistorySource()`; `default` sends none.
+
 History mapping
 - History values → chart datapoints only in `HistoryToChartMapperService`. No ad hoc mapping in chart consumers.
 
