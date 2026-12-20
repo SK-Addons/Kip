@@ -49,6 +49,40 @@ describe('HistoryApiClientService', () => {
     httpMock.expectNone(() => true);
   });
 
+  it('should call the v2 API beside the v1 URL from discovery, proxy path included', async () => {
+    connectionStub.serverServiceEndpoint$.next({
+      operation: 2,
+      message: 'Connected',
+      serverDescription: 'Signal K',
+      httpServiceUrl: 'https://kip.example/sk/signalk/v1/api/',
+      WsServiceUrl: 'wss://kip.example/sk/signalk/v1/stream'
+    });
+
+    const promise = service.getContexts();
+    const req = httpMock.expectOne('https://kip.example/sk/signalk/v2/api/history/contexts');
+    req.flush(['vessels.self']);
+
+    expect(await promise).toEqual(['vessels.self']);
+  });
+
+  it('should return null when the server has no History provider (501)', async () => {
+    connectionStub.serverServiceEndpoint$.next({
+      operation: 2,
+      message: 'Connected',
+      serverDescription: 'Signal K',
+      httpServiceUrl: 'http://localhost:3000/signalk/v1/api/',
+      WsServiceUrl: 'ws://localhost:3000/signalk/v1/stream'
+    });
+
+    const promise = service.getValues({ paths: 'navigation.speedOverGround', duration: 'PT1H' });
+    const req = httpMock.expectOne((request) =>
+      request.url === 'http://localhost:3000/signalk/v2/api/history/values'
+    );
+    req.flush({ error: 'No history api provider configured' }, { status: 501, statusText: 'Not Implemented' });
+
+    expect(await promise).toBeNull();
+  });
+
   it('should pass duration to history values endpoint', async () => {
     connectionStub.serverServiceEndpoint$.next({
       operation: 2,
