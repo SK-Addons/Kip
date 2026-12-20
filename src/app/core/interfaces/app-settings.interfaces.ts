@@ -67,7 +67,7 @@ export interface INotificationConfig {
   },
   sound: {
     disableSound: boolean;
-    /** Mutes the app sounds: toasts and widget beeps. A missing value counts as false. */
+    /** Mutes the app sounds: toasts, connection chimes and widget beeps. A missing value counts as false. */
     muteApp?: boolean;
     muteNormal: boolean;
     muteNominal: boolean;

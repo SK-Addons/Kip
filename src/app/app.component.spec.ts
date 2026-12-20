@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
 import { activationPromptMessage, AppComponent } from './app.component';
 import { SidebarsService } from './core/services/sidebars.service';
 import { AppNetworkInitService } from './core/services/app-initNetwork.service';
 import { provideRouter, Router } from '@angular/router';
+import { ConnectionStateMachine } from './core/services/connection-state-machine.service';
+import { SoundService } from './core/services/sound.service';
 
 describe('AppComponent', () => {
   const appNetworkInitServiceStub = {
@@ -86,6 +88,55 @@ describe('AppComponent', () => {
 
     press(bar, { key: 'Escape' });
     expect(isOpen()).toBe(false);
+  });
+
+  describe('connection chimes', () => {
+    let machine: ConnectionStateMachine;
+    let chime: ReturnType<typeof vi.spyOn>;
+
+    const connect = () => {
+      machine.startHTTPDiscovery();
+      machine.onHTTPDiscoverySuccess();
+      machine.onWebSocketConnected();
+    };
+
+    beforeEach(() => {
+      vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      machine = TestBed.inject(ConnectionStateMachine);
+      machine.enableWebSocketMode();
+      chime = vi.spyOn(TestBed.inject(SoundService), 'chime').mockImplementation(() => undefined);
+      TestBed.createComponent(AppComponent).detectChanges();
+    });
+
+    afterEach(() => machine.shutdown()); // clears the retry timers
+
+    it('chimes once when the connection drops, whatever the retries, and once when it is back', () => {
+      connect();
+      TestBed.tick();
+      expect(chime).not.toHaveBeenCalled();
+
+      machine.onWebSocketError('connection lost');
+      TestBed.tick();
+      machine.onWebSocketError('still down');
+      TestBed.tick();
+      expect(chime.mock.calls).toEqual([['disconnected']]);
+
+      machine.onWebSocketConnected();
+      TestBed.tick();
+      expect(chime.mock.calls).toEqual([['disconnected'], ['connected']]);
+    });
+
+    it('stays silent when KIP shuts the connection down on purpose, and when it connects again', () => {
+      connect();
+      TestBed.tick();
+
+      machine.shutdown('Configuration changed');
+      TestBed.tick();
+      connect();
+      TestBed.tick();
+
+      expect(chime).not.toHaveBeenCalled();
+    });
   });
 });
 

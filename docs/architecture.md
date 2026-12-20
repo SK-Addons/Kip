@@ -128,7 +128,7 @@ The events of a page in an iframe never reach KIP's window. `EmbeddedPageDirecti
 ## Sounds
 
 - `SoundService` plays every sound of KIP through one Web Audio context, created at the first sound; sound files load at their first use, once. Web Audio starts once for all sounds (one touch), its volumes work on iOS (an audio element's do not), and its loops play without a gap.
-- App sounds: toast sounds (`play()`) and widget beeps (`beep()`). The service silences them when the user disables all sounds or mutes the KIP system sounds (Settings > Notifications); a widget checks only its own option (`playBeeps`).
+- App sounds: toast sounds (`play()`), widget beeps (`beep()`) and chimes (`chime()`): short note sequences, synthesized rather than loaded, so the connection-lost chime plays even when the server that serves the sound files is gone. `AppComponent` plays one chime when the live connection drops (`ConnectionStateMachine.dataStreamLost`) and one when it is back. The service silences them when the user disables all sounds or mutes the KIP system sounds (Settings > Notifications); a widget checks only its own option (`playBeeps`).
 - Alarm sounds: `NotificationsService` decides which one loops (`loop()`), from the notification states and the user's mute settings. Muting the KIP system sounds leaves them on. On iOS, the audio plays as media while an alarm loops, through the silent switch; otherwise it mixes with other apps and follows the switch.
 - A short sound that the browser holds back is dropped; a loop starts at the user's touch.
 
