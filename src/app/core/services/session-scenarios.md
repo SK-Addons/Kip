@@ -99,17 +99,15 @@ configuration, in order. "Default" is KIP's blank configuration.
 |----|---|---|---|---|---|---|
 | C1 | anyone | M1 | Never | S4, else default [ok] | S4 | "Connected, server security is off", Full access, no buttons [ok] |
 | C2 | P1, P2 | M2, M3 | When nobody is signed in and `signInExpected` (always in M2−/M3−) | S1; none: first-start prompt, Create (S3 template, else default) or Copy (S4) | S1 | "Signed in as <name>", Admin or Read/Write; Sign out, Switch user [ok]; template [D2] [D7] |
-| C3 | P3 | M2, M3 | Same as C2 | S1, else S3 template, else default | S5 | "Signed in as <name>", Read only, says changes are not saved; Sign out, Switch user [ok]; template [D2] |
+| C3 | P3 | M2, M3 | Same as C2 | S1, else S3 template, else default | S5 | "Signed in as <name>", Read only, says it cannot change the boat data; Sign out, Switch user [ok]; template [D2] |
 | C4 | P4 | M2+, M3+ | When `signInExpected` | S4; first time: copied from S3 template, else default | S4 | "Connected without signing in", Read only; Request device access (if accepted), Sign in [ok]; template [D2] |
 | C5 | nobody | M2−, M3− | Always | nothing until sign-in | — | (sign-in page) [ok] |
 | C6 | P5 readwrite/admin | M2, M3 | Never | S2; none: first-start prompt, Create (S3 template, else default) or Copy (S4) | S2 | "Device access: <id>", granted level; Remove device access only [ok]; buttons [D4] |
-| C7 | P5 readonly | M2, M3 | Never | S2, else S3 template, else default | S5 | Same as C6, says changes are not saved [ok]; template [D2] |
+| C7 | P5 readonly | M2, M3 | Never | S2, else S3 template, else default | S5 | Same as C6, says it cannot change the boat data [ok]; template [D2] |
 | C8 | P5 | M1 | Never | Same as C1 (no token needed, device access not offered) | S4 | Same as C1 [ok] |
 
-When writing to the server fails:
-- **Server unreachable:** today the failed write is logged and dropped; the next writes still go out in order. [open Q12]
-- **Write refused (rights lowered while KIP runs):** KIP keeps the changes in memory (S5) and tells the
-  user they are not saved, and checks the session again. [ok]
+A write the server refuses (rights lowered while KIP runs): KIP keeps the changes in memory (S5), tells
+the user they are not saved, and checks the session again. [ok]
 
 ## 4. Use cases
 
@@ -223,7 +221,7 @@ What happens to a running KIP. Applies to every participant unless said.
 - **E1 Reload, or the browser is closed and reopened.** Same session (the cookie persists), same
   config. Changes kept in memory (S5) are gone. [ok]
 - **E2 Server restarts, network lost, at sea out of Wi-Fi range.** KIP keeps the last known session and
-  reconnects; no sign-in page because of a failed check. Writes during the outage: [open Q12]. [ok]
+  reconnects; no sign-in page because of a failed check. [ok]
 - **E3 Back on the KIP tab, or the PWA resumes.** KIP checks the session again. [ok]
 - **E4 Cookie expired (device off for days).** P1/P2/P3: sign-in page at the next start or check, then
   their own config. [ok]
@@ -244,7 +242,11 @@ What happens to a running KIP. Applies to every participant unless said.
 - **E10 Remote access through an HTTPS tunnel (Victron VRM) or reverse proxy.** Same behaviour as on
   board: cookie, WebSocket over `wss://`, sign-in. To check in every server mode. [ok]
 
-## 6. Session block buttons
+## 6. Session block
+
+The Session block shows who is signed in, with which rights, and the actions that change it. Where the
+configuration is saved is not its subject: the Configuration page shows that (#1267).
+
 
 - P1/P2/P3: Sign out, Switch user. [ok]
 - P4: Request device access (if the server accepts requests), Sign in. [ok]
@@ -283,6 +285,4 @@ What happens to a running KIP. Applies to every participant unless said.
 
 ## 8. Open questions
 
-- **Q12 Writes while the server is unreachable.** A change saved while the server cannot be reached is
-  lost today (logged, not retried), and the user is not told. Keep it, retry when the server is back, or
-  tell the user?
+None at the moment.
