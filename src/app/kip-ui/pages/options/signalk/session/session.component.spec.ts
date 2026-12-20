@@ -21,6 +21,11 @@ describe('sessionView', () => {
     expect(sessionView(session('user', 'readonly'), false).chip).toEqual({ label: 'Read only', tone: 'neutral' });
   });
 
+  it.each([['C3', 'user'], ['C7', 'device']] as const)('%s says a read-only %s does not save its changes', (_id, kind) => {
+    expect(sessionView(session(kind, 'readonly'), false).text).toContain('changes are not saved and last until KIP reloads');
+    expect(sessionView(session(kind, 'readwrite'), false).text).not.toContain('not saved');
+  });
+
   it('offers sign-in and device access when nobody is signed in', () => {
     expect(sessionView(session('anonymous'), false).title).toBe('Connected without signing in');
     expect(actions('anonymous')).toEqual(['request-device-access', 'sign-in']);

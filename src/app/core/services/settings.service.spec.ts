@@ -1,11 +1,13 @@
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { SettingsService } from './settings.service';
 import { StorageService } from './storage.service';
 import { AuthenticationService } from './authentication.service';
 import { signal } from '@angular/core';
+import type { TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
+import { sessionOf } from '../../../test-helpers/session.test-helper';
 
 describe('SettingsService', () => {
   it('should be created', () => {
@@ -21,6 +23,7 @@ describe('SettingsService', () => {
       isRemoteContextBootstrapped: () => boolean;
       initConfig: unknown;
       setConfig: ReturnType<typeof vi.fn>;
+      writeRefused$: Subject<void>;
     };
     let snackMock: { open: ReturnType<typeof vi.fn> };
     let service: SettingsService;
@@ -31,7 +34,8 @@ describe('SettingsService', () => {
         storageServiceReady$: new BehaviorSubject<boolean>(true),
         isRemoteContextBootstrapped: () => false,
         initConfig: null,
-        setConfig: vi.fn().mockResolvedValue(null)
+        setConfig: vi.fn().mockResolvedValue(null),
+        writeRefused$: new Subject<void>()
       };
       snackMock = { open: vi.fn() };
 
@@ -96,15 +100,24 @@ describe('SettingsService', () => {
     };
     const dashboards = [{ id: 'd-0', name: 'Main', configuration: [] }];
     let patchConfig: ReturnType<typeof vi.fn>;
+    let setConfig: ReturnType<typeof vi.fn>;
+    let snackOpen: ReturnType<typeof vi.fn>;
+    let refreshLoginStatus: ReturnType<typeof vi.fn>;
+    let writeRefused$: Subject<void>;
 
     /** Starts SettingsService with the configuration on the server (signed in) or in the browser. */
-    const start = (configVersion: number, signedIn: boolean, appExtra: Record<string, unknown> = {}): SettingsService => {
+    const start = (configVersion: number, signedIn: boolean, appExtra: Record<string, unknown> = {}, level: TSkUserLevel = 'readwrite'): SettingsService => {
       const app = { configVersion, notificationConfig: {}, unitDefaults: {}, dataSets: [], ...appExtra };
       localStorage.setItem('connectionConfig', JSON.stringify(connection));
       localStorage.setItem('appConfig', JSON.stringify(app));
       localStorage.setItem('dashboardsConfig', JSON.stringify(dashboards));
       localStorage.setItem('themeConfig', JSON.stringify({ themeName: '' }));
       patchConfig = vi.fn();
+      setConfig = vi.fn().mockResolvedValue(null);
+      snackOpen = vi.fn();
+      refreshLoginStatus = vi.fn().mockResolvedValue(undefined);
+      writeRefused$ = new Subject<void>();
+      const session = signedIn ? sessionOf('user', { name: 'captain', level }) : sessionOf('anonymous');
       TestBed.configureTestingModule({
         providers: [
           {
@@ -113,11 +126,13 @@ describe('SettingsService', () => {
               storageServiceReady$: new BehaviorSubject<boolean>(true),
               isRemoteContextBootstrapped: () => true,
               initConfig: { app, dashboards, theme: { themeName: '' } },
-              patchConfig
+              patchConfig,
+              setConfig,
+              writeRefused$
             }
           },
-          { provide: MatSnackBar, useValue: { open: vi.fn() } },
-          { provide: AuthenticationService, useValue: { isSignedIn: signal(signedIn) } }
+          { provide: MatSnackBar, useValue: { open: snackOpen } },
+          { provide: AuthenticationService, useValue: { isSignedIn: signal(signedIn), session: signal(session), refreshLoginStatus } }
         ]
       });
       return TestBed.inject(SettingsService);
@@ -156,6 +171,43 @@ describe('SettingsService', () => {
       service.saveDashboards([]);
 
       expect(patchConfig).toHaveBeenCalledWith('Dashboards', []);
+    });
+
+    it('C3 keeps a read-only account\'s changes in memory', () => {
+      const service = start(13, true, {}, 'readonly');
+      patchConfig.mockClear();
+
+      service.saveDashboards([]);
+      service.setInstanceName('Helm');
+
+      expect(service.configStorage).toBe('server-read-only');
+      expect(patchConfig).not.toHaveBeenCalled();
+      expect(localStorage.getItem('dashboardsConfig')).toBe(JSON.stringify(dashboards));
+    });
+
+    it('C3 refuses to replace a read-only account\'s server configuration', () => {
+      const service = start(13, true, {}, 'readonly');
+      vi.spyOn(service, 'reloadApp').mockImplementation(() => undefined);
+
+      service.loadDemoConfig();
+      service.resetSettings();
+
+      expect(setConfig).not.toHaveBeenCalled();
+      expect(service.reloadApp).not.toHaveBeenCalled();
+      expect(snackOpen).toHaveBeenCalledTimes(2);
+    });
+
+    it('D9 keeps changes in memory once the server refuses a save', () => {
+      const service = start(13, true);
+      patchConfig.mockClear();
+
+      writeRefused$.next();
+      service.saveDashboards([]);
+
+      expect(service.configStorage).toBe('server-read-only');
+      expect(patchConfig).not.toHaveBeenCalled();
+      expect(snackOpen).toHaveBeenCalledTimes(1);
+      expect(refreshLoginStatus).toHaveBeenCalledWith({ force: true });
     });
 
     it.each([{}, { widgetTitleSize: 'huge' }])('has no widget title size until the user chooses one: %o', appExtra => {

@@ -14,7 +14,7 @@ import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
 import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 import { Injector, signal } from '@angular/core';
-import type { TSessionKind } from '../interfaces/signalk-auth.interfaces';
+import type { TSessionKind, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
 import { sessionOf } from '../../../test-helpers/session.test-helper';
 
 describe('AppNetworkInitService', () => {
@@ -34,9 +34,9 @@ describe('AppNetworkInitService', () => {
         refreshLoginStatus: vi.fn()
     };
     /** The session the server reports at startup. */
-    const startWith = (kind: TSessionKind): void => {
+    const startWith = (kind: TSessionKind, level: TSkUserLevel | null = kind === 'user' || kind === 'device' ? 'readwrite' : null): void => {
         isSignedIn.set(kind === 'user' || kind === 'device');
-        mockAuth.refreshLoginStatus.mockResolvedValue(sessionOf(kind));
+        mockAuth.refreshLoginStatus.mockResolvedValue(sessionOf(kind, { level }));
     };
 
     const mockConnectionStateMachine = {
@@ -159,6 +159,20 @@ describe('AppNetworkInitService', () => {
             await service.initNetworkServices();
             expect(mockRouter.navigate).not.toHaveBeenCalled();
             expect(mockStorage.getConfig).not.toHaveBeenCalled();
+        });
+
+        it.each(['user', 'device'] as const)('C3/C7 starts a read-only %s without its own configuration from the blank one', async kind => {
+            storeConnection(true);
+            startWith(kind, 'readonly');
+            mockStorage.getConfig.mockRejectedValueOnce({ status: 404 });
+            await service.initNetworkServices();
+            expect(mockStorage.getConfig).toHaveBeenCalledTimes(1);
+            expect(mockStorage.bootstrapRemoteContext).toHaveBeenCalledWith(expect.objectContaining({
+                initConfig: expect.objectContaining({ dashboards: [] })
+            }));
+            let issue: string | undefined;
+            service.bootstrapIssue$.subscribe(value => issue = value.reason).unsubscribe();
+            expect(issue).toBe('none');
         });
 
         it('starts without sign-in when the server security is off', async () => {

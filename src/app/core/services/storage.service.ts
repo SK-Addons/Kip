@@ -51,6 +51,8 @@ export class StorageService {
 
 
   private patchQueue$ = new Subject<IPatchAction>();  // REST call queue to force sequential calls
+  /** The server refused to save a change (403): the principal's rights no longer allow writing. */
+  public readonly writeRefused$ = new Subject<void>();
   private patch = (arg: IPatchAction) => { // http JSON Patch function
     //console.log(`[Storage Service] Send patch request:\n${JSON.stringify(arg.document)}`);
     return this.http.post(arg.url, arg.document)
@@ -62,8 +64,9 @@ export class StorageService {
           // if the response body is empty.
           complete: () => arg.resolve?.()
         }),
-        catchError((error) => {
+        catchError((error: HttpErrorResponse) => {
           this.logError(error);
+          if (error.status === 403) this.writeRefused$.next();
           arg.reject?.(error);
           // Swallow the error so the sequential patch queue keeps processing
           // subsequent requests instead of terminating on the first failure.

@@ -27,6 +27,7 @@ export interface ISessionView {
 }
 
 const SIGNED_IN_TEXT = 'Your configuration is saved on the server under this user. Signing out also signs out the Signal K Admin UI open in this browser; other devices stay signed in.';
+const READ_ONLY_TEXT = 'Read-only access: the configuration loads from the server, but changes are not saved and last until KIP reloads.';
 const LEVEL_CHIPS: Record<TSkUserLevel, { label: string; tone: TChipTone }> = {
   admin: { label: 'Admin', tone: 'elevated' },
   readwrite: { label: 'Read/Write', tone: 'primary' },
@@ -59,9 +60,7 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
         icon: 'account_circle',
         title: `Signed in as ${session.name ?? 'unknown user'}`,
         chip: levelChip,
-        text: session.level === 'readonly'
-          ? 'Your configuration loads from the server, but read-only access cannot save changes. Ask the server administrator for Read/Write access.'
-          : SIGNED_IN_TEXT,
+        text: session.level === 'readonly' ? `${READ_ONLY_TEXT} Ask the server administrator for Read/Write access to save them.` : SIGNED_IN_TEXT,
         buttons: [
           { action: 'sign-out', label: 'Sign out', kind: 'outlined' },
           { action: 'switch-user', label: 'Switch user', kind: 'text' }
@@ -72,7 +71,9 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
         icon: 'monitor',
         title: `Device access: ${session.name ?? 'this device'}`,
         chip: levelChip,
-        text: 'No user is signed in. This device uses an access token approved on the server; its configuration is saved on the server under this device.',
+        text: session.level === 'readonly'
+          ? `No user is signed in. This device uses an access token approved on the server. ${READ_ONLY_TEXT}`
+          : 'No user is signed in. This device uses an access token approved on the server; its configuration is saved on the server under this device.',
         buttons: [{ action: 'remove-device-access', label: 'Remove device access', kind: 'text' }, signIn]
       };
     case 'open':

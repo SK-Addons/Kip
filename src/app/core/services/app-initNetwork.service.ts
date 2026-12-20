@@ -11,8 +11,8 @@ import { Router } from '@angular/router';
 import { IConfig, IConnectionConfig } from "../interfaces/app-settings.interfaces";
 import { HTTP_DISCOVERY_TIMEOUT_MS, SignalKConnectionService } from "./signalk-connection.service";
 import { AuthenticationService } from './authentication.service';
-import type { ISession } from '../interfaces/signalk-auth.interfaces';
-import { DefaultConnectionConfig } from '../../../default-config/config.blank.const';
+import { configStorageFor, needsSignInPage } from '../utils/config-storage.util';
+import { DefaultConnectionConfig, defaultConfig } from '../../../default-config/config.blank.const';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { DataService } from './data.service';
 import { SignalKDeltaService } from './signalk-delta.service';
@@ -120,7 +120,9 @@ export class AppNetworkInitService {
         if (!storageReady) {
           throw new Error('[AppInit Network Service] StorageService did not become ready in time. Cannot bootstrap remote configuration.');
         } else {
-          const remoteConfig = await this.loadSharedConfig(SHARED_CONFIG_NAME);
+          const remoteConfig = configStorageFor(session) === 'server-read-only'
+            ? await this.loadReadOnlyConfig()
+            : await this.loadSharedConfig(SHARED_CONFIG_NAME);
           const bootstrapContext: IStorageRemoteBootstrapContext = {
             sharedConfigName: SHARED_CONFIG_NAME,
             configFileVersion: CONFIG_FILE_VERSION,
@@ -137,7 +139,7 @@ export class AppNetworkInitService {
       this.showStartupStep('Loading history...');
       await this.getDatasetService().waitUntilReady();
 
-      if (this.needsSignIn(session)) {
+      if (needsSignInPage(session, this.config.signInExpected)) {
         this.router.navigate(['/login']);
       }
 
@@ -293,6 +295,20 @@ export class AppNetworkInitService {
     }
   }
 
+  /**
+   * Gets the configuration of a read-only account or device: its own, when an admin placed one on the
+   * server, else KIP's blank configuration. Read-only principals cannot save, so there is no first-start
+   * prompt and no upgrade of an older file.
+   */
+  private async loadReadOnlyConfig(): Promise<IConfig> {
+    try {
+      return await this.storage.getConfig('user', SHARED_CONFIG_NAME, CONFIG_FILE_VERSION);
+    } catch (error) {
+      if (this.getErrorStatus(error) !== 404) throw error;
+      return structuredClone(defaultConfig);
+    }
+  }
+
   private async probeLegacyUpgradeAvailability(sharedConfigName: string): Promise<boolean> {
     if (!sharedConfigName) {
       return false;
@@ -305,14 +321,6 @@ export class AppNetworkInitService {
     } catch {
       return false;
     }
-  }
-
-  /**
-   * Opens the sign-in page when nobody is signed in and the server requires it, or when this
-   * device signs in (the user did not choose to continue without signing in).
-   */
-  private needsSignIn(session: ISession): boolean {
-    return session.kind === 'signed-out' || (session.kind === 'anonymous' && this.config.signInExpected);
   }
 
   private setLocalStorageConfig(): void {

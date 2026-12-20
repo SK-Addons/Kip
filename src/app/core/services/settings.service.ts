@@ -18,6 +18,8 @@ import { Dashboard } from './dashboard.service';
 import { SignalKConnectionService } from '../services/signalk-connection.service';
 import { AuthenticationService } from './authentication.service';
 import { compare } from 'compare-versions';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { configStorageFor, TConfigStorage } from '../utils/config-storage.util';
 
 
 const defaultTheme = '';
@@ -35,6 +37,8 @@ export const LATEST_CONFIG_VERSION = 13;
 export function isAutoUpgradable(version: number | undefined): version is number {
   return version === 11 || version === 12;
 }
+const READ_ONLY_REFUSED_MESSAGE = 'The server no longer lets you save the configuration. Your changes last until KIP reloads.';
+const READ_ONLY_SAVE_MESSAGE = 'Read-only access cannot save a configuration on the server.';
 /** Name of the configuration KIP uses on the server, in the user's (or device's) applicationData. */
 export const SHARED_CONFIG_NAME = 'default';
 const latestConnectionConfigVersion = 13; // connectionConfig has its own version: it stays in the browser and is not part of a saved configuration.
@@ -66,7 +70,9 @@ export class SettingsService {
   public signalKSubscribeAll = false;
   /** A user signs in on this device. */
   private signInExpected = true;
-  /** The configuration is on the server: a user or a device was signed in when KIP started. */
+  /** Where the configuration is read and saved (`session-scenarios.md`, section 3). */
+  public configStorage: TConfigStorage = 'browser';
+  /** The configuration is read from the server: a user or a device was signed in when KIP started. */
   public configOnServer = false;
   private activeConfig: IConfig = { app: null, theme: null, dashboards: [] };
 
@@ -92,6 +98,25 @@ export class SettingsService {
       this.loadConnectionConfig();
       this.startup();
     }
+
+    this.storage.writeRefused$
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.keepChangesInMemory());
+  }
+
+  /** The server refused a save (rights lowered while KIP runs): later changes stay in memory. */
+  private keepChangesInMemory(): void {
+    if (this.configStorage !== 'server') return;
+    this.configStorage = 'server-read-only';
+    this.snackBar.open(READ_ONLY_REFUSED_MESSAGE, 'Close', { duration: 0, verticalPosition: 'top' });
+    void this.auth.refreshLoginStatus({ force: true });
+  }
+
+  /** Read-only access cannot replace the configuration on the server: says so and returns true. */
+  private refusesServerSave(): boolean {
+    if (this.configStorage !== 'server-read-only') return false;
+    this.snackBar.open(READ_ONLY_SAVE_MESSAGE, 'Close', { duration: 0, verticalPosition: 'top' });
+    return true;
   }
 
   private async startup(): Promise<void> {
@@ -123,7 +148,8 @@ export class SettingsService {
 
     this.signalKSubscribeAll = config.signalKSubscribeAll;
     this.signInExpected = config.signInExpected ?? true;
-    this.configOnServer = this.auth.isSignedIn();
+    this.configStorage = configStorageFor(this.auth.session());
+    this.configOnServer = this.configStorage !== 'browser';
     this.kipUUID = config.kipUUID;
   }
 
@@ -668,7 +694,7 @@ export class SettingsService {
    */
   public async copyBrowserConfigToServer(): Promise<void> {
     const config = this.browserConfig();
-    if (!config || !this.configOnServer) return;
+    if (!config || !this.configOnServer || this.refusesServerSave()) return;
     try {
       await this.storage.setConfig('user', SHARED_CONFIG_NAME, config);
       this.reloadApp();
@@ -679,6 +705,7 @@ export class SettingsService {
   }
 
   public resetSettings() {
+    if (this.refusesServerSave()) return;
 
     const newDefaultConfig: IConfig = { app: null, theme: null, dashboards: [] };
     newDefaultConfig.app = this.getDefaultAppConfig();
@@ -729,6 +756,7 @@ export class SettingsService {
 
   public loadDemoConfig() {
     if (this.configOnServer) {
+      if (this.refusesServerSave()) return;
       const demoConfig: IConfig = {
         app: DemoAppConfig,
         dashboards: DemoDashboardsConfig,
@@ -818,7 +846,8 @@ export class SettingsService {
   }
 
   private patchSharedConfig(objType: string, value: unknown): void {
-    if (this.savesPaused) return;
+    // Read-only access keeps changes in memory until KIP reloads.
+    if (this.savesPaused || this.configStorage !== 'server') return;
     this.storage.patchConfig(objType, value);
   }
 
