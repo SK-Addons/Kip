@@ -12,7 +12,7 @@ paths:
 ## What the plugin is
 
 - A Signal K server plugin in `kip-plugin/src/`, compiled to CommonJS into `plugin/` (`npm run build:plugin`). `plugin/` is generated and git-ignored: never edit it. The npm package ships `plugin/`.
-- It serves, under `/plugins/kip/`: the display remote-control API, the history series API (series definitions and reconcile) and history reads. It can also register as the Signal K History API provider, and it publishes AIS target status into Signal K. `kip-plugin/README.md` and `kip-plugin/src/openApi.json` describe the endpoints; keep them in step with the code.
+- It serves, under `/plugins/kip/`: the display remote-control API and the history series API (series definitions and reconcile). History reads go through the Signal K History API (`/signalk/v2/api/history/...`), where the plugin registers as provider `kip` when enabled. It also publishes AIS target status into Signal K. `kip-plugin/README.md` and `kip-plugin/src/openApi.json` describe the endpoints; keep them in step with the code.
 - History is stored with Node's built-in SQLite in the Signal K server data directory. No native database dependencies. Data written by an earlier version must stay readable.
 
 ## Compatibility

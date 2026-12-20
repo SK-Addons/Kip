@@ -9,7 +9,7 @@ Base path for plugin routes: `/plugins/kip`
 
 ## History architecture (SQLite-only reads)
 
-- History reads (`/history/values`, `/history/paths`, `/history/contexts`) are served from SQLite only.
+- History reads come through the Signal K History API (`/signalk/v2/api/history/values`, `/paths`, `/contexts`), where the plugin registers as provider `kip`. They are served from SQLite only.
 - In-memory state is metadata-only for runtime matching/routing (series definitions and stream subscription logic), not a query engine.
 - Live samples are buffered in memory only as a short write queue before periodic flush to SQLite.
 - If SQLite is unavailable, history and series APIs return an error response instead of falling back to in-memory history.
