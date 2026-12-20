@@ -1,12 +1,6 @@
 
-.rounded-card-color {
-  background-color: var(--kip-contrast-dimmer-color);
-}
-
-.rounded-card {
+.form-card {
   margin-top: 10px;
-  border-radius: 15px;
-  padding: 10px;
 }
 
 .formActionFooter {
@@ -33,10 +27,8 @@
   gap: 10px;
 }
 
-.flex-item-rounded-card {
+.flex-item-card {
   flex: 1 1 29%;
-  padding: 10px 20px 10px 20px;
-  border-radius: 15px;
 }
 
 .flex-checkbox-30 {

@@ -1,5 +1,3 @@
-@use '@angular/material' as mat;
-
 .sidenav-remote-control-container {
   height: calc(100% - 63px - 24px);
   width: calc(100% - 48px);
@@ -9,13 +7,6 @@
 
 mat-sidenav {
   width: 150px;
-   @include mat.sidenav-overrides((
-    container-shape: square
-  ));
-}
-
-.selected {
-  background-color: var(--mat-sys-inverse-on-surface);
 }
 
 .loading-container {

@@ -57,7 +57,7 @@
   line-height: 1.7;
   background: var(--mat-sys-surface-container, #fff);
   color: var(--mat-sys-on-surface, #222);
-  border-radius: 12px;
+  border-radius: var(--mat-sys-corner-medium);
   box-shadow: 0 2px 8px rgba(0,0,0,0.07);
   max-width: 900px;
   margin: 0 auto;

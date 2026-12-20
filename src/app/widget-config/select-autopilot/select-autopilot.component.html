@@ -1,12 +1,14 @@
 <div class="display-content tab-content">
   <div [formGroup]="autopilotFormGroup" class="autopilot-options">
-    <div class="flex-item-rounded-card rounded-card-color" style="margin-block: 10px;">
-      <h3 style="margin-block-start: 0px;">Signal K Service Discovery</h3>
-      <ul>
-        <li><b>API Version:</b> {{ apiVersion() }}</li>
-        <li><b>Plugin:</b> {{ pluginId() }}</li>
-      </ul>
-    </div>
+    <mat-card appearance="filled" class="flex-item-card" style="margin-block: 10px;">
+      <mat-card-content>
+        <h3 style="margin-block-start: 0px;">Signal K Service Discovery</h3>
+        <ul>
+          <li><b>API Version:</b> {{ apiVersion() }}</li>
+          <li><b>Plugin:</b> {{ pluginId() }}</li>
+        </ul>
+      </mat-card-content>
+    </mat-card>
     <mat-form-field>
       <mat-label>Target Autopilot</mat-label>
       <mat-select
@@ -21,9 +23,11 @@
         }
       </mat-select>
     </mat-form-field>
-    <div class="flex-item-rounded-card rounded-card-color" style="margin-block: 10px;margin-left: 10px;margin-right: 10px;">
-      <b>Supported modes:</b> {{ modes() }}
-    </div>
+    <mat-card appearance="filled" class="flex-item-card" style="margin-block: 10px;margin-left: 10px;margin-right: 10px;">
+      <mat-card-content>
+        <b>Supported modes:</b> {{ modes() }}
+      </mat-card-content>
+    </mat-card>
     <mat-checkbox
       name="headingDirectionTrue"
       formControlName="headingDirectionTrue">
