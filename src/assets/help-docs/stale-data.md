@@ -32,6 +32,8 @@ By default, Signal K marks a path stale after **75 seconds** without an update. 
 1. Open the Signal K [Data Browser](/../../admin/#/databrowser) and turn on **Meta Data**.
 2. On the path, set **timeout** in seconds: a short delay for a fast sensor (for example 5 for the wind), a longer one for a slow one (for example 900 for a tank level read every 10 minutes), `0` to never mark it stale, or `auto` to let Signal K learn it from how often the path updates.
 
+To check your delays, open KIP's [Data Inspector](#/help/datainspector.md): a stale source keeps its last value there, greyed, with a red line beside it.
+
 Some data is never marked stale because it only changes now and then: notifications, the anchor and route, the autopilot settings, the navigation state (moored, anchored, sailing), and KIP's own remote control data.
 
 > **Other vessels (AIS):** Signal K checks your own boat's data only. For the boats around you, the KIP plugin keeps watch: a vessel that stops transmitting is shown as **lost** after 6 minutes, then removed after 9 minutes, so old targets don't linger on the radar or in your data. Aids to navigation get more time (lost after 15 minutes, removed after an hour); search and rescue, aircraft and base stations less (30 seconds, then 3 minutes). See the AIS Radar help for how lost targets look.

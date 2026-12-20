@@ -24,6 +24,8 @@ Where a new component goes:
 
 A piece of the kit is easiest to reuse when it takes its values and colours as inputs and knows neither Signal K paths nor the widget's config. `bar-gauge` is the model.
 
+Helpers go with their subject, the same way: a function that only serves stale data display goes in `widget-kit/stale/`, one about devices in `widget-kit/devices/`, so whoever works on a subject finds all of it in one folder. `core/utils/` keeps what has no subject of its own (text measuring, number formatting, geometry). A function is not made a service to be easier to find: a service is for shared state or dependencies.
+
 A widget's folder is its name without `widget-` (`widgets/numeric/`). Its files, class and selector keep the prefix (`widget-numeric.component.ts`). Saved dashboards hold the selector: it never changes.
 
 ESLint checks the imports (`eslint.config.js`). Widget and kit code may not import `DataService`: a widget reads its paths, exact or wildcard, through `WidgetDataDirective`, and each update carries the value, zone state, staleness and metadata. Two kinds of links go from `core/` to the folders above it:

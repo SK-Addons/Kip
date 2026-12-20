@@ -97,6 +97,7 @@ What a stale reading looks like is decided once, in `src/styles-common/_stale-da
 - A stale reading and everything in it take `--kip-stale-reading-color` (Material's disabled colour); a marker in `--kip-stale-mark-color` (the error colour) sits inside the element's box, on its start side, and moves the content over while it shows.
 - When all the widget's data is stale, the host greys the content, puts the same marker along the card's edge and "No data · 14 min ago" in the card's bottom padding.
 - Text greys; bars, needles and other drawings keep their colours for now.
+- A line that says data is stale takes the `kip-stale-message` class (the message colour, kept inside a greyed element) and says how old it is with `formatStaleAge()` (`stale/stale-age.ts`), as the card does.
 - A widget that wants its own look reads the staleness it has and uses the same tokens (`--kip-stale-reading-color`, `--kip-stale-mark-color`, `--kip-stale-mark-width`, `--kip-stale-mark-radius`) and the marker's shape (`styles-common/_stale-mark.scss`), never colours of its own.
 
 ## Drawing in SVG

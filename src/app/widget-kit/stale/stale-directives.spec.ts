@@ -20,7 +20,7 @@ const STALE: IPathStaleness = { stale: true, since: new Date(2026, 0, 1, 10, 2),
         <span class="temp" [kipStale]="temp()">21 °C</span>
       }
     </div>
-    <span class="alone" [kipStale]="alone()">3.8 bar</span>
+    <span class="alone" [kipStale]="alone()" [kipStaleMarker]="aloneMarker()">3.8 bar</span>
   `
 })
 class HostComponent {
@@ -29,6 +29,7 @@ class HostComponent {
   public readonly temp = signal<IPathStaleness | boolean | null>(null);
   public readonly showTemp = signal(true);
   public readonly alone = signal<IPathStaleness | boolean | null>(null);
+  public readonly aloneMarker = signal(true);
 }
 
 describe('kipStale and kipStaleGroup', () => {
@@ -92,6 +93,13 @@ describe('kipStale and kipStaleGroup', () => {
     await render();
     expect(state('.card')).toMatchObject({ stale: false, mark: false });
     expect(state('.row')).toMatchObject({ stale: true, mark: true });
+  });
+
+  it('greys without a marker when an outer element carries it', async () => {
+    host.alone.set(STALE);
+    host.aloneMarker.set(false);
+    await render();
+    expect(state('.alone')).toEqual({ stale: true, mark: false, description: null });
   });
 
   it('forgets a reading that leaves the page', async () => {

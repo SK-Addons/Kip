@@ -35,6 +35,10 @@ The Data Inspector is a good way to validate raw data and available paths withou
    - This feature is especially useful to quickly display data in a format that matches your preferences.
    - Changing the units in the Data Inspector does not change KIP's default units or any widget's format settings. It is only for quick consultation.
 
+5. **Stale Data**:
+   - When Signal K declares a source's data stale, the source keeps its last value, greyed, with a red line beside it, as in widgets. When all the sources of a path are stale (even a single one), the whole row greys, with one red line.
+   - Use it to check the timeouts you set in Signal K. See [Stale Data](#/help/stale-data.md).
+
 ## Practical Use Cases
 
 - **Validate Raw Data**:

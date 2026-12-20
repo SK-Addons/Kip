@@ -27,6 +27,8 @@ export class DataInspectorRowComponent implements OnInit {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly pathValue = input<any>(undefined);
   readonly type = input.required<string>();
+  /** How long the source has been stale ("Stale · 14 min ago"); empty while fresh. */
+  readonly ageText = input('');
 
   units: IConversionPathList | null = null;
   selectedUnit = "unitless"

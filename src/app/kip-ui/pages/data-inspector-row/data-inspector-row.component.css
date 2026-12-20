@@ -35,3 +35,13 @@
   text-align: center;
   color: var(--mat-sys-primary);
 }
+
+.value-lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.stale-age {
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+}
