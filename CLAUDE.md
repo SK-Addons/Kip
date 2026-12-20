@@ -3,7 +3,7 @@
 KIP is a marine instrument panel (MFD) for Signal K: an Angular 22 web app plus a Signal K server plugin. Widgets show Signal K paths on user dashboards.
 
 - App: `src/app/`: `core/` (services, contracts, directives), `widget-kit/` (reusable pieces to build widgets), `widgets/` (one folder per widget), `widget-config/` (widget setup UIs), `kip-ui/` (KIP's own interface: dashboard, widget host, menus, pages). A widget imports only from `core/` and `widget-kit/`. Where a file goes: `docs/architecture.md`, "Folders".
-- Plugin: `kip-plugin/src/` (TypeScript, built to the generated `plugin/` folder). Under `/plugins/kip/` it serves display remote control, history series and history reads; it also publishes AIS target status.
+- Plugin: `kip-plugin/src/` (TypeScript, built to the generated `plugin/` folder). Under `/plugins/kip/` it serves display remote control and history series; it answers history reads as the Signal K History API provider `kip`, and it also publishes AIS target status.
 - Stack: Angular 22 (standalone, signals, zoneless change detection), Angular Material, gridstack, Chart.js, d3, Vitest.
 - Base path is `/@mxtommy/kip/` in dev and build output. Keep it working.
 

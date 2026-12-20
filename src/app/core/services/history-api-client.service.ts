@@ -42,17 +42,25 @@ export type IHistoryValuesQueryParams = Partial<TimeRangeQueryParams> & {
  */
 type IHistoryTimeRangeQueryParams = Partial<TimeRangeQueryParams>;
 
+/** Provider id the KIP plugin registers with the Signal K History API. */
+export const KIP_HISTORY_PROVIDER_ID = 'kip';
+
 /**
  * Client for the Signal K v2 History API (`/signalk/v2/api/history/...`).
  *
  * Calls go through `SignalKV2ApiService`, which logs failures with their reason.
  * A server without a History provider answers 501 (`unavailable`). Every read returns `null` on failure.
+ *
+ * Provider choice follows the user's History setting in KIP:
+ * - KIP: the KIP plugin is registered as a provider, so reads ask for it (`provider=kip`), whatever the server default.
+ * - Other: the KIP plugin is not registered, so reads leave `provider` out and the server's default provider answers.
  */
 @Injectable({
   providedIn: 'root'
 })
 export class HistoryApiClientService {
   private readonly v2 = inject(SignalKV2ApiService);
+  private providersInFlight: Promise<string[] | null> | null = null;
 
   /**
    * Gets paths that have historical data available for the specified time range.
@@ -76,7 +84,8 @@ export class HistoryApiClientService {
    * @memberof HistoryApiClientService
    */
   public async getPaths(params?: IHistoryTimeRangeQueryParams): Promise<string[] | null> {
-    return dataOrNull(await this.v2.get<string[]>('history/paths', { params: timeRangeParams(params) }));
+    const query = { ...(await this.providerParam()), ...timeRangeParams(params) };
+    return dataOrNull(await this.v2.get<string[]>('history/paths', { params: query }));
   }
 
   /**
@@ -98,7 +107,8 @@ export class HistoryApiClientService {
    * @memberof HistoryApiClientService
    */
   public async getContexts(params?: IHistoryTimeRangeQueryParams): Promise<string[] | null> {
-    return dataOrNull(await this.v2.get<string[]>('history/contexts', { params: timeRangeParams(params) }));
+    const query = { ...(await this.providerParam()), ...timeRangeParams(params) };
+    return dataOrNull(await this.v2.get<string[]>('history/contexts', { params: query }));
   }
 
   /**
@@ -133,7 +143,7 @@ export class HistoryApiClientService {
    * @memberof HistoryApiClientService
    */
   public async getValues(params: IHistoryValuesQueryParams): Promise<IHistoryValuesResponse | null> {
-    const query: Record<string, string> = { paths: params.paths, ...timeRangeParams(params) };
+    const query: Record<string, string> = { ...(await this.providerParam()), paths: params.paths, ...timeRangeParams(params) };
     if (params.context) {
       query['context'] = params.context;
     }
@@ -143,15 +153,38 @@ export class HistoryApiClientService {
     return dataOrNull(await this.v2.get<IHistoryValuesResponse>('history/values', { params: query }));
   }
 
-  public async getProviders(): Promise<string[]> {
-    //TODO: implement real provider fetching when backend API support is available
-    const result = await this.v2.get<unknown>('history/_providers');
-    if (!result.ok) {
-      throw new Error(result.error.message);
-    }
-
-    return ['kip'];
+  /**
+   * Lists the History providers registered on the server (`GET history/_providers`).
+   * Concurrent calls share one request.
+   *
+   * @returns The provider ids, or `null` when the list cannot be read.
+   * @example
+   *   const providers = await historyService.getProviders(); // ['kip', 'signalk-to-influxdb2']
+   */
+  public getProviders(): Promise<string[] | null> {
+    this.providersInFlight ??= this.fetchProviders().finally(() => {
+      this.providersInFlight = null;
+    });
+    return this.providersInFlight;
   }
+
+  private async fetchProviders(): Promise<string[] | null> {
+    const result = await this.v2.get<Record<string, unknown>>('history/_providers', { validate: isProviderMap });
+    return result.ok ? Object.keys(result.data) : null;
+  }
+
+  /** `provider=kip` when the KIP plugin is a registered provider, otherwise nothing (server default). */
+  private async providerParam(): Promise<Record<string, string>> {
+    if (!this.v2.baseUrl()) {
+      return {};
+    }
+    const providers = await this.getProviders();
+    return providers?.includes(KIP_HISTORY_PROVIDER_ID) ? { provider: KIP_HISTORY_PROVIDER_ID } : {};
+  }
+}
+
+function isProviderMap(body: unknown): body is Record<string, unknown> {
+  return !!body && typeof body === 'object' && !Array.isArray(body);
 }
 
 function timeRangeParams(params?: IHistoryTimeRangeQueryParams): Record<string, string> {
