@@ -15,8 +15,6 @@ import { MatCheckbox } from '@angular/material/checkbox';
 import { MatButton } from '@angular/material/button';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatSlideToggle, MatSlideToggleChange } from '@angular/material/slide-toggle';
-import { MatInput } from '@angular/material/input';
-import { MatFormField, MatLabel, MatError } from '@angular/material/form-field';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import Chart from 'chart.js/auto';
@@ -26,8 +24,8 @@ import { InternetReachabilityService } from '../../../../core/services/internet-
 
 
 /**
- * Signal K settings component for managing server connection configuration.
- * Handles URL validation, authentication, connection establishment, and
+ * Signal K settings component for the connection to the server that serves KIP.
+ * Handles authentication settings, the stream subscription option, and
  * real-time monitoring of connection status and data stream statistics.
  */
 @Component({
@@ -36,10 +34,6 @@ import { InternetReachabilityService } from '../../../../core/services/internet-
   styleUrls: ['./signalk.component.scss'],
   imports: [
     FormsModule,
-    MatFormField,
-    MatLabel,
-    MatInput,
-    MatError,
     MatCheckbox,
     MatSlideToggle,
     MatTooltip,
@@ -65,7 +59,6 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
   protected readonly activityGraph = viewChild<ElementRef<HTMLCanvasElement>>('activityGraph');
 
   public connectionConfig: IConnectionConfig = this.settings.getConnectionConfig();
-  public isConnecting = false; // Loading state for connect button
 
   public authToken: IAuthorizationToken | null = null;
 
@@ -170,56 +163,30 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
       this.connectionConfig.loginName = data.user;
       this.connectionConfig.loginPassword = data.password;
       this.cdr.markForCheck();
-      this.connectToServer();
+      this.applySettings();
     });
   }
 
   /**
-   * Validates the Signal K server URL and establishes connection.
-   * Handles the complete connection workflow including validation,
-   * configuration saving, connection cleanup, and app reload.
+   * Saves the connection settings and restarts KIP: APP_INITIALIZER reconnects and signs in with them.
    */
-  public async connectToServer() {
+  public applySettings(): void {
     if (this.connectionConfig.useSharedConfig && (!this.connectionConfig.loginName || !this.connectionConfig.loginPassword)) {
       this.openUserCredentialModal("Credentials required");
       return;
     }
 
-    // Start loading state
-    this.isConnecting = true;
+    this.settings.setConnectionConfig(this.connectionConfig);
+    this.connectionStateMachine.shutdown('Configuration changed - restarting app');
 
-    try {
-      console.log('[Settings-SignalK] Validating Signal K server before connecting...');
+    // A user session token has no use once KIP stops signing in to the server.
+    if (this.authToken && !this.connectionConfig.useSharedConfig && !this.authToken.isDeviceAccessToken) {
+      this.auth.deleteToken();
+    }
 
-      // Step 1: Validate the URL before proceeding
-      await this.signalKConnectionService.validateSignalKUrl(this.connectionConfig.signalKUrl);
-
-      console.log('[Settings-SignalK] Validation successful - proceeding with connection');
-
-      // Step 2: Save the new configuration to localStorage
-      this.settings.setConnectionConfig(this.connectionConfig);
-
-      // Step 3: Properly close WebSocket and HTTP connections
-      this.connectionStateMachine.shutdown('Configuration changed - restarting app');
-
-      // Step 4: Clean up authentication token if switching from shared to individual config
-      if (this.authToken && !this.connectionConfig.useSharedConfig && !this.authToken.isDeviceAccessToken) {
-        this.auth.deleteToken();
-      }
-
-      // Step 5: Reload immediately - APP_INITIALIZER will handle connection and authentication with new URL
-      // Skip during unit tests to avoid breaking Karma connection
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      if (!(window as any).__KIP_TEST__) {
-        location.reload();
-      }
-
-    } catch (error: unknown) {
-      // Validation failed - show error and stay on current page
-      this.isConnecting = false;
-      const errorMessage = (error as Error)?.message || 'Unknown validation error';
-      console.error('[Settings-SignalK] Server validation failed:', errorMessage);
-      this.toast.show(`${errorMessage}`, 0, false, 'problem');
+    // Skip during unit tests to avoid breaking the test runner
+    if (!(window as { __KIP_TEST__?: boolean }).__KIP_TEST__) {
+      location.reload();
     }
   }
 

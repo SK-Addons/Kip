@@ -6,7 +6,7 @@ import { IWidget } from '../interfaces/widgets-interface';
 import { IUnitDefaults } from './units.service';
 import { UUID } from '../utils/uuid.util';
 
-import { IConfig, IAppConfig, IConnectionConfig, IThemeConfig, INotificationConfig, ISignalKUrl, WIDGET_TITLE_SIZES, WidgetTitleSize } from "../interfaces/app-settings.interfaces";
+import { IConfig, IAppConfig, IConnectionConfig, IThemeConfig, INotificationConfig, WIDGET_TITLE_SIZES, WidgetTitleSize } from "../interfaces/app-settings.interfaces";
 import { DefaultAppConfig, DefaultConnectionConfig as DefaultConnectionConfig, DefaultThemeConfig } from '../../../default-config/config.blank.const';
 import { DefaultUnitsConfig } from '../../../default-config/config.blank.units.const'
 import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
@@ -34,7 +34,7 @@ export const LATEST_CONFIG_VERSION = 13;
 export function isAutoUpgradable(version: number | undefined): version is number {
   return version === 11 || version === 12;
 }
-const latestConnectionConfigVersion = 12; // connectionConfig (server URL, login) has its own version: it stays in the browser and is not part of a saved configuration.
+const latestConnectionConfigVersion = 12; // connectionConfig has its own version: it stays in the browser and is not part of a saved configuration. KIP 4 resets any other version, so removing a field does not change it.
 @Injectable({
   providedIn: 'root'
 })
@@ -59,7 +59,6 @@ export class SettingsService {
   private wakeLockDisabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
   private widgetTitleSize: BehaviorSubject<WidgetTitleSize | undefined> = new BehaviorSubject<WidgetTitleSize | undefined>(undefined);
 
-  public proxyEnabled = false;
   public signalKSubscribeAll = false;
   private useDeviceToken = false;
   private loginName = '';
@@ -69,7 +68,6 @@ export class SettingsService {
   private activeConfig: IConfig = { app: null, theme: null, dashboards: [] };
 
   private kipUUID = '';
-  public signalkUrl: ISignalKUrl | undefined;
   private widgets: IWidget[] = [];
   private _dashboards: Dashboard[] = [];
   private dataSets: IDatasetServiceDatasetConfig[] = [];
@@ -131,8 +129,6 @@ export class SettingsService {
         break;
     }
 
-    this.signalkUrl = {url: config.signalKUrl, new: false};
-    this.proxyEnabled = config.proxyEnabled;
     this.signalKSubscribeAll = config.signalKSubscribeAll;
     this.useDeviceToken = config.useDeviceToken;
     this.loginName = config.loginName;
@@ -328,11 +324,7 @@ export class SettingsService {
     this.loginName = value.loginName;
     this.loginPassword = value.loginPassword;
     this.useSharedConfig = value.useSharedConfig;
-    this.proxyEnabled = value.proxyEnabled;
     this.signalKSubscribeAll = value.signalKSubscribeAll;
-    if (this.signalkUrl) {
-      this.signalkUrl.url = value.signalKUrl;
-    }
     if (!value.useSharedConfig) {
       this.useDeviceToken = true;
     } else this.useDeviceToken = false;
@@ -773,8 +765,6 @@ export class SettingsService {
     const storageObject: IConnectionConfig = {
       configVersion: latestConnectionConfigVersion,
       kipUUID: this.kipUUID,
-      signalKUrl: this.signalkUrl?.url ?? '',
-      proxyEnabled: this.proxyEnabled,
       signalKSubscribeAll: this.signalKSubscribeAll,
       useDeviceToken: this.useDeviceToken,
       loginName: this.loginName,
@@ -838,7 +828,6 @@ export class SettingsService {
   private getDefaultConnectionConfig(): IConnectionConfig {
     const config: IConnectionConfig = DefaultConnectionConfig;
     config.kipUUID = UUID.create();
-    config.signalKUrl = window.location.origin;
     localStorage.setItem('connectionConfig', JSON.stringify(config));
     return config;
   }

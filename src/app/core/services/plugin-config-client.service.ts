@@ -603,13 +603,7 @@ export class PluginConfigClientService {
   }
 
   private toServerUrl(path: string): string {
-    const configuredUrl = this.connection.signalKURL?.url?.trim();
-    if (!configuredUrl) {
-      return path;
-    }
-
-    const base = configuredUrl.endsWith('/') ? configuredUrl.slice(0, -1) : configuredUrl;
-    return `${base}${path}`;
+    return `${this.connection.serverUrl}${path}`;
   }
 
   private resolveBooleanConfig(configuration: Record<string, unknown>, key: string, fallback: boolean): boolean {

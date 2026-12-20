@@ -1,5 +1,6 @@
 import { AuthenticationService, IAuthorizationToken } from './../../core/services/authentication.service';
 import { SettingsService } from './../../core/services/settings.service';
+import { SignalKConnectionService } from '../../core/services/signalk-connection.service';
 import { Component, ElementRef, effect, inject, input, viewChild, untracked } from '@angular/core';
 import { SafePipe } from "../../core/pipes/safe.pipe";
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
@@ -35,6 +36,7 @@ export class WidgetFreeboardskComponent {
   private readonly appSettings = inject(SettingsService);
   private readonly app = inject(AppService);
   private readonly auth = inject(AuthenticationService);
+  private readonly connection = inject(SignalKConnectionService);
 
   protected iframe = viewChild.required<ElementRef<HTMLIFrameElement>>('freeboardSkIframe');
 
@@ -50,12 +52,8 @@ export class WidgetFreeboardskComponent {
 
       untracked(() => {
         const loginToken = token?.token;
-        const signalkBaseUrl = this.appSettings.signalkUrl?.url;
-        this.widgetUrlSafe = signalkBaseUrl
-          ? (loginToken
-            ? `${signalkBaseUrl}/@signalk/freeboard-sk/?token=${loginToken}`
-            : `${signalkBaseUrl}/@signalk/freeboard-sk/`)
-          : '';
+        const freeboardUrl = `${this.connection.serverUrl}/@signalk/freeboard-sk/`;
+        this.widgetUrlSafe = loginToken ? `${freeboardUrl}?token=${loginToken}` : freeboardUrl;
       });
     });
 

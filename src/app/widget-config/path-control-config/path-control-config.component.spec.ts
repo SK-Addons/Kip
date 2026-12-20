@@ -33,7 +33,7 @@ describe('PathControlConfigComponent', () => {
             skServerVersion: '2.14.0',
             serverServiceEndpoint$: new BehaviorSubject({ operation: 0, httpServiceUrl: '', WsServiceUrl: '', subscribeAll: false }),
             serverVersion$: new BehaviorSubject(null),
-            signalKURL: { url: 'http://localhost' },
+            serverUrl: 'http://localhost',
             getServiceEndpointStatusAsO(): unknown { return this.serverServiceEndpoint$.asObservable(); }
           }
         },

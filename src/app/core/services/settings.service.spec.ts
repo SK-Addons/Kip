@@ -90,7 +90,7 @@ describe('SettingsService', () => {
 
   describe('startup with a configuration to upgrade', () => {
     const connection = {
-      configVersion: 12, kipUUID: 'kip-1', signalKUrl: 'http://boat.local:3000', proxyEnabled: false, signalKSubscribeAll: false,
+      configVersion: 12, kipUUID: 'kip-1', signalKSubscribeAll: false,
       useDeviceToken: false, loginName: 'skipper', loginPassword: 'secret', sharedConfigName: 'default'
     };
     const dashboards = [{ id: 'd-0', name: 'Main', configuration: [] }];
@@ -122,11 +122,11 @@ describe('SettingsService', () => {
 
     afterEach(() => localStorage.clear());
 
-    it.each([12, 13])('keeps the server URL and login with a version %i configuration', version => {
+    it.each([12, 13])('keeps the login with a version %i configuration', version => {
       const service = start(version, true);
 
       expect(service.configUpgrade()).toBe(version === 12);
-      expect(service.getConnectionConfig()).toMatchObject({ configVersion: 12, signalKUrl: 'http://boat.local:3000', loginName: 'skipper' });
+      expect(service.getConnectionConfig()).toMatchObject({ configVersion: 12, kipUUID: 'kip-1', loginName: 'skipper' });
     });
 
     it('does not save the old shared configuration over the upgraded one', () => {

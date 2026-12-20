@@ -1,0 +1,6 @@
+{
+  "servers": [
+    { "name": "Local server", "url": "http://localhost:3000" },
+    { "name": "Signal K demo", "url": "https://demo.signalk.org" }
+  ]
+}

@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppService } from '../../core/services/app-service';
 import { SettingsService } from '../../core/services/settings.service';
+import { SignalKConnectionService } from '../../core/services/signalk-connection.service';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
 import { WidgetFreeboardskComponent } from './widget-freeboardsk.component';
 
@@ -26,7 +27,7 @@ describe('WidgetFreeboardskComponent', () => {
 
   it('shows Freeboard-SK from the Signal K server', () => {
     create();
-    expect(iframe().src).toBe(`${TestBed.inject(SettingsService).signalkUrl?.url}/@signalk/freeboard-sk/`);
+    expect(iframe().src).toBe(`${TestBed.inject(SignalKConnectionService).serverUrl}/@signalk/freeboard-sk/`);
   });
 
   for (const disableWidgetShell of [false, true]) {

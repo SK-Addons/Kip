@@ -8,6 +8,7 @@ import { KipSeriesApiClientService } from './kip-series-api-client.service';
 import { PluginConfigClientService } from './plugin-config-client.service';
 
 class SignalKConnectionServiceStub {
+    public serverUrl = 'http://localhost:3000';
     public serverServiceEndpoint$ = new BehaviorSubject<IEndpointStatus>({
         operation: 0,
         message: 'Not connected',

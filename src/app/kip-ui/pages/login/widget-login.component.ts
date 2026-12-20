@@ -58,13 +58,13 @@ export class WidgetLoginComponent implements OnInit {
     });
   }
 
-  private serverLogin(newUrl?: string) {
+  private serverLogin() {
     const connectionConfig = this.connectionConfig;
     if (!connectionConfig) {
       return;
     }
 
-    this.auth.login({ usr: connectionConfig.loginName, pwd: connectionConfig.loginPassword, newUrl })
+    this.auth.login({ usr: connectionConfig.loginName, pwd: connectionConfig.loginPassword })
     .then(() => {
       this.settings.reloadApp();
     })

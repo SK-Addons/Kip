@@ -82,7 +82,7 @@
     "test:interactive": "ng test",
     "test:headless": "CI=1 ng test --watch=false",
     "lint": "ng lint",
-    "dev": "ng serve --configuration=dev --serve-path=/@mxtommy/kip/",
+    "dev": "node scripts/dev-server.mjs",
     "build:plugin": "tsc -p ./kip-plugin/tsconfig.plugin.json",
     "build:dev": "ng build --configuration=dev",
     "build:prod": "ng build --configuration=production",

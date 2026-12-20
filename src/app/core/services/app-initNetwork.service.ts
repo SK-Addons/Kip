@@ -86,11 +86,9 @@ export class AppNetworkInitService implements OnDestroy {
     this.internetReachability.start();
 
     try {
-      if (this.config?.signalKUrl !== undefined && this.config.signalKUrl !== null) {
-        await this.connectToServer(this.config.signalKUrl);
-      }
+      await this.connectToServer();
 
-      if (!this.isLoggedIn && this.config?.signalKUrl && this.config?.useSharedConfig && this.config?.loginName && this.config?.loginPassword) {
+      if (!this.isLoggedIn && this.config?.useSharedConfig && this.config?.loginName && this.config?.loginPassword) {
         this.showStartupStep('Signing in...');
         await this.login();
       }
@@ -119,7 +117,7 @@ export class AppNetworkInitService implements OnDestroy {
       this.showStartupStep('Loading history...');
       await this.getDatasetService().waitUntilReady();
 
-      if (!this.isLoggedIn && this.config?.signalKUrl && this.config?.useSharedConfig) {
+      if (!this.isLoggedIn && this.config?.useSharedConfig) {
         this.router.navigate(['/login']); // need to set credentials
       }
 
@@ -212,16 +210,12 @@ export class AppNetworkInitService implements OnDestroy {
   }
 
   /**
-   * Connects to the Signal K server. The state machine retries any failed discovery, a request that gets no answer
-   * included: startup waits for its last attempt, and goes on as usual when one of them connects.
+   * Connects to the Signal K server that serves KIP. The state machine retries any failed discovery, a request that
+   * gets no answer included: startup waits for its last attempt, and goes on as usual when one of them connects.
    */
-  private async connectToServer(url: string): Promise<void> {
+  private async connectToServer(): Promise<void> {
     try {
-      await this.connection.initializeConnection(
-        { url, new: false },
-        this.config.proxyEnabled,
-        this.config.signalKSubscribeAll
-      );
+      await this.connection.initializeConnection(this.config.signalKSubscribeAll);
     } catch (error) {
       console.warn('[AppInit Network Service] Connection failed. Waiting for the HTTP retries.', error);
       const finalState = await this.waitForHttpRetryCompletion();
@@ -315,17 +309,11 @@ export class AppNetworkInitService implements OnDestroy {
 
   private loadLocalStorageConfig(): void {
     const raw = localStorage.getItem(CONNECTION_CONFIG_KEY);
-    this.config = raw ? JSON.parse(raw) as IConnectionConfig : ({ ...DefaultConnectionConfig } as IConnectionConfig);
+    this.config = raw ? JSON.parse(raw) as IConnectionConfig : { ...DefaultConnectionConfig };
 
     if (!raw) {
-      this.config = { ...DefaultConnectionConfig };
-      this.config.signalKUrl = window.location.origin;
-      console.log(`[AppInit Network Service] Connection Configuration not found. Creating configuration using Auto-Discovery URL: ${this.config.signalKUrl}`);
+      console.log('[AppInit Network Service] Connection Configuration not found. Creating default configuration');
       this.setLocalStorageConfig();
-    } else if (!this.config.signalKUrl) {
-      this.config.signalKUrl = window.location.origin;
-      this.setLocalStorageConfig();
-      console.log(`[AppInit Network Service] Config found with no server URL. Setting Auto-Discovery URL: ${this.config.signalKUrl}`);
     }
 
     if (this.config.configVersion == 9) {

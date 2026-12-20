@@ -29,6 +29,7 @@
 !.vscode/extensions.json
 
 # misc
+/dev-servers.local.json
 /.sass-cache
 /connect.lock
 /coverage

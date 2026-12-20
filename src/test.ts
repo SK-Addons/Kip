@@ -282,8 +282,8 @@ interface IEndpointStatusStub { operation: number; httpServiceUrl?: string; WsSe
 class SignalKConnectionServiceStub {
   public serverServiceEndpoint$ = new BehaviorSubject<IEndpointStatusStub>({ operation: 0, httpServiceUrl: '', WsServiceUrl: '', subscribeAll: false });
   public serverVersion$ = new BehaviorSubject<string | null>(null);
-  // Provide a default URL object to satisfy services building API URLs
-  public signalKURL = { url: 'http://localhost' } as { url: string };
+  // Server base URL, for services building API URLs
+  public serverUrl = 'http://localhost';
 
   getServiceEndpointStatusAsO() {
     return this.serverServiceEndpoint$.asObservable();
@@ -368,12 +368,9 @@ class SettingsServiceStub {
   private _configUpgradeSubject = new BehaviorSubject<boolean>(false);
   private nightModeBrightnessSubject = new BehaviorSubject<number>(0.2);
   // Connection & identity fields used by various services (RemoteDashboardsService, Freeboard, etc.)
-  public signalkUrl = { url: 'http://localhost', new: false };
   private _kipUUID = 'test-uuid';
   private _connectionConfig: import('./app/core/interfaces/app-settings.interfaces').IConnectionConfig = {
     configVersion: 12,
-    signalKUrl: 'http://localhost',
-    proxyEnabled: false,
     signalKSubscribeAll: false,
     useDeviceToken: false,
     loginName: '',

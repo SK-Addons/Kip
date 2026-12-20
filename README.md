@@ -236,13 +236,22 @@ In short: use KIP to see & act on live sailing information; use the complementar
 5. Build the app locally using Angular CLI: from that same project root folder, run `npm run build:all`. The CLI tool will build KIP.
 
 **Code and Test**
-1. Fire up your local KIP development instance with `npm run dev`.
-2. Hit Run/Start Debugging in Visual Studio Code or manually point your favorite browser to `http://localhost:4200/@mxtommy/kip`. Alternatively, to start the development server and allow remote devices connections, such as with your phone or RPi (blocked for security reasons by default):  
-   `ng serve --configuration=dev --serve-path=/@mxtommy/kip/ --host=<your computer's IP> --port=4200`
+1. Fire up your local KIP development instance with `npm run dev`. It asks which Signal K server to use (Enter picks the last one used), then starts the dev server.
+2. Hit Run/Start Debugging in Visual Studio Code or manually point your favorite browser to `http://localhost:4200/@mxtommy/kip`. To allow connections from other devices, such as your phone or RPi (blocked for security reasons by default): `npm run dev -- --host=<your computer's IP>`.
 3. Voila!
 
-*As you work on source code and save files, the app will automatically reload in the browser with your latest changes.*  
-*You will also need a running Signal K server for KIP to connect to and receive data. You could also use https://demo.signalk.org but without authentication enabled, your actions, features and test coverage will be limited.*
+*As you work on source code and save files, the app will automatically reload in the browser with your latest changes.*
+
+**Choosing the Signal K server**
+
+KIP always talks to the server that serves it. In development, the dev server stands in for it: it relays every path except KIP's own (`/@mxtommy/kip/`), WebSocket included, to the server you pick, so sign-in and the session cookie work as in production.
+
+- `npm run dev` shows the list of servers. "Another address…" adds one to your own list.
+- `npm run dev -- demo` or `npm run dev -- http://boat.local:3000` skips the list.
+- The shared servers are in `dev-servers.json`. Your own, and the last one used, are in `dev-servers.local.json`, which Git ignores.
+- `ng serve --configuration=dev` without the script uses the last server picked, else `http://localhost:3000`.
+- https://demo.signalk.org gives read-only access without an account: sign-in, user configurations and access rights cannot be tested there.
+- SSO sign-in cannot be tested through the dev server: the identity provider returns to the server's own address. Test it with KIP installed on the server.
 
 **Apple PWA Icon Generation**
 

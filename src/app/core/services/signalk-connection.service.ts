@@ -1,7 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { BehaviorSubject, catchError, lastValueFrom, throwError, timeout } from 'rxjs';
 import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { ISignalKUrl } from '../interfaces/app-settings.interfaces';
 import { ConnectionStateMachine } from './connection-state-machine.service';
 import type { DiscoveryData } from '@signalk/server-api/typebox';
 
@@ -38,8 +37,8 @@ export class SignalKConnectionService {
   constructor() {
     // Register HTTP retry callback with the ConnectionStateMachine
     this.connectionStateMachine.setHTTPRetryCallback(() => {
-      console.log('[SignalKConnectionService] Executing HTTP retry via callback');
-      this.retryCurrentConnection();
+      console.log(`[SignalKConnectionService] Retrying connection to ${this.serverUrl}`);
+      this.performHTTPDiscovery();
     });
   }
 
@@ -52,193 +51,60 @@ export class SignalKConnectionService {
   });
 
   // Server information
-  public signalKURL?: ISignalKUrl;
   private serverName = '';
   public serverVersion$ = new BehaviorSubject<string | null>(null);
   private serverRoles: string[] = [];
   private http = inject(HttpClient);
 
   // Store current connection parameters for retries
-  private currentProxyEnabled?: boolean;
   private currentSubscribeAll?: boolean;
 
   /**
-   * Validates if a Signal K server is reachable at the given URL.
-   * This is a lightweight check that only verifies HTTP connectivity
-   * without storing any configuration or affecting the current connection.
+   * Base URL of the Signal K server: the origin KIP was loaded from. KIP is always served by the
+   * server it talks to, so a page opened through a reverse proxy or a tunnel (such as the Victron VRM
+   * portal) reaches the server, and its session cookie, at that same address.
    *
-   * @param {string} url - The Signal K server URL to validate.
-   * @return {Promise<void>} - A promise that resolves if valid, rejects with error if invalid.
-   * @memberof SignalKConnectionService
+   * @returns {string} The page origin, without a trailing slash, e.g. `https://boat.example.com`.
+   *
+   * @example
+   * const pluginsUrl = `${connection.serverUrl}/plugins`;
    */
-  public async validateSignalKUrl(url: string): Promise<void> {
-    if (!url) {
-      throw new Error("Please enter a server URL");
-    }
-
-    // Basic URL format validation
-    try {
-      const urlObject = new URL(url);
-      if (!['http:', 'https:'].includes(urlObject.protocol)) {
-        throw new Error("URL must start with http:// or https://");
-      }
-    } catch {
-      throw new Error("Invalid URL format - please check for typos and ensure it starts with http:// or https://");
-    }
-
-    let fullURL = url;
-    if (!fullURL.endsWith("signalk/")) {
-      fullURL += "/signalk/";
-    }
-
-    console.log(`[Connection Service] Validating Signal K server at: ${url}`);
-
-    try {
-      const validationResponse = await lastValueFrom(
-        this.http.get<DiscoveryData>(fullURL, {observe: 'response'}).pipe(
-          timeout(5000), // 5 second timeout for validation
-          catchError(err => {
-            console.error('[Connection Service] HTTP Error details:', err);
-
-            if (err.name === 'TimeoutError') {
-              console.error('[Connection Service] Validation timed out after 5000ms');
-              throw new Error(`Server is not responding - check if the URL is correct and the server is running`);
-            } else if (err.status === 0 || err.status === undefined) {
-              // Network error, CORS, or invalid URL
-              throw new Error(`Cannot connect to server - check the URL format and ensure the server is accessible`);
-            } else if (err.status === 404) {
-              throw new Error(`Server found but no Signal K service detected - verify this is a Signal K server`);
-            } else if (err.status === 403) {
-              throw new Error(`Server refused connection - check if the server allows connections from this browser`);
-            } else if (err.status >= 500) {
-              throw new Error(`Server error (${err.status}) - the Signal K server may be having issues`);
-            } else {
-              throw new Error(`Connection failed (${err.status}) - ${err.statusText || 'please check the server URL'}`);
-            }
-          })
-        )
-      );
-
-      // Basic validation that this looks like a Signal K server
-      if (!validationResponse.body?.endpoints?.v1) {
-        throw new Error(`Server responded but doesn't appear to be a Signal K server - missing required endpoints`);
-      }
-
-      console.log(`[Connection Service] Validation successful for: ${url}`);
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      console.error(`[Connection Service] Validation failed for ${url}:`, errorMessage);
-      throw error;
-    }
+  public get serverUrl(): string {
+    return window.location.origin;
   }
 
   /**
-   * Initializes the Signal K connection by establishing a new connection to the
-   * Signal K server URL, retrieving the server's endpoint information, and
-   * starting the HTTP discovery process.
+   * Connects to the Signal K server that serves KIP ({@link serverUrl}): retrieves the server's
+   * endpoint information and starts the HTTP discovery process.
    *
-   * @param {ISignalKUrl} skUrl - The Signal K server URL object.
-   * @param {boolean} [proxyEnabled] - Optional flag to enable proxy mode.
    * @param {boolean} [subscribeAll] - Optional flag to subscribe to all Delta messages.
    * @return {Promise<void>} - A promise that resolves when the operation is complete.
-   * @memberof SignalKConnectionService
+   *
+   * @example
+   * await connection.initializeConnection(config.signalKSubscribeAll);
    */
-  public async initializeConnection(skUrl: ISignalKUrl, proxyEnabled?: boolean, subscribeAll?: boolean): Promise<void> {
-    if (!skUrl.url) {
-      console.log("[Connection Service] Connection initialization called with null or empty URL value");
-      return;
-    }
-
-    // Store parameters for potential retries
-    this.currentProxyEnabled = proxyEnabled;
+  public async initializeConnection(subscribeAll?: boolean): Promise<void> {
+    // Kept for the retries
     this.currentSubscribeAll = subscribeAll;
-
-    const serverServiceEndpoints: IEndpointStatus = {
+    this.serverServiceEndpoint$.next({
       operation: 1,
       message: "Connecting...",
       serverDescription: null,
       httpServiceUrl: null,
       WsServiceUrl: null,
-    };
-
-    this.signalKURL = skUrl;
-    this.serverServiceEndpoint$.next(serverServiceEndpoints);
-
-    // Notify ConnectionStateMachine that HTTP discovery is starting
-    this.connectionStateMachine.startHTTPDiscovery(`Connecting to ${skUrl.url}`);
-
-    let fullURL = this.signalKURL.url;
-    if (!fullURL.endsWith("signalk/")) {
-      fullURL += "/signalk/";
-    }
-
-    try {
-      console.log("[Connection Service] Connecting to: " + this.signalKURL.url);
-      const endpointResponse = await lastValueFrom(
-        this.http.get<DiscoveryData>(fullURL, {observe: 'response'}).pipe(
-          timeout(this.TIMEOUT_DURATION),
-          catchError(err => {
-            if (err.name === 'TimeoutError') {
-              console.error('[Connection Service] Connection request timed out after ' + this.TIMEOUT_DURATION + 'ms');
-            }
-            return throwError(() => err);
-          })
-        )
-      );
-
-      // Process the endpoint response to configure URLs
-      Object.assign(serverServiceEndpoints, this.processEndpointResponse(endpointResponse, proxyEnabled, subscribeAll));
-
-      // Notify ConnectionStateMachine of HTTP success
-      this.connectionStateMachine.onHTTPDiscoverySuccess();
-
-    } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      serverServiceEndpoints.operation = 3;
-      serverServiceEndpoints.message = errorMessage;
-
-      // Notify ConnectionStateMachine of HTTP failure
-      this.connectionStateMachine.onHTTPDiscoveryError(errorMessage);
-
-      this.handleError(error);
-    } finally {
-      serverServiceEndpoints.subscribeAll = !!subscribeAll;
-      this.serverServiceEndpoint$.next(serverServiceEndpoints);
-    }
+    });
+    this.connectionStateMachine.startHTTPDiscovery(`Connecting to ${this.serverUrl}`);
+    await this.performHTTPDiscovery();
   }
 
   /**
-   * Retry the current connection using stored parameters
-   */
-  private retryCurrentConnection(): void {
-    if (!this.signalKURL?.url) {
-      console.error('[SignalKConnectionService] Cannot retry - no current URL stored');
-      return;
-    }
-
-    console.log(`[SignalKConnectionService] Retrying connection to ${this.signalKURL.url}`);
-    // Perform only the HTTP request part without affecting retry count
-    this.performHTTPDiscovery();
-  }
-
-  /**
-   * Perform the actual HTTP discovery without affecting ConnectionStateMachine state
+   * Runs the HTTP discovery and publishes its result, without changing the ConnectionStateMachine retry count.
    */
   private async performHTTPDiscovery(): Promise<void> {
-    if (!this.signalKURL?.url) {
-      console.error('[SignalKConnectionService] No URL available for HTTP discovery');
-      return;
-    }
-
-    let fullURL = this.signalKURL.url;
-    if (!fullURL.endsWith("signalk/")) {
-      fullURL += "/signalk/";
-    }
-
     try {
-      console.log("[Connection Service] Connecting to: " + this.signalKURL.url);
+      console.log("[Connection Service] Connecting to: " + this.serverUrl);
       const endpointResponse = await lastValueFrom(
-        this.http.get<DiscoveryData>(fullURL, {observe: 'response'}).pipe(
+        this.http.get<DiscoveryData>(`${this.serverUrl}/signalk/`, {observe: 'response'}).pipe(
           timeout(this.TIMEOUT_DURATION),
           catchError(err => {
             if (err.name === 'TimeoutError') {
@@ -249,44 +115,34 @@ export class SignalKConnectionService {
         )
       );
 
-      // Process the endpoint response to configure URLs
-      const serverServiceEndpoints = this.processEndpointResponse(endpointResponse, this.currentProxyEnabled, this.currentSubscribeAll);
-
-      // Notify ConnectionStateMachine of success
+      const serverServiceEndpoints = this.processEndpointResponse(endpointResponse);
       this.connectionStateMachine.onHTTPDiscoverySuccess();
-
       this.serverServiceEndpoint$.next(serverServiceEndpoints);
 
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : String(error);
-      const serverServiceEndpoints: IEndpointStatus = {
+      this.connectionStateMachine.onHTTPDiscoveryError(errorMessage);
+      this.serverServiceEndpoint$.next({
         operation: 3,
         message: errorMessage,
         serverDescription: null,
         httpServiceUrl: null,
         WsServiceUrl: null,
-      };
-
-      // Notify ConnectionStateMachine of failure
-      this.connectionStateMachine.onHTTPDiscoveryError(errorMessage);
-
-      this.serverServiceEndpoint$.next(serverServiceEndpoints);
+        subscribeAll: !!this.currentSubscribeAll,
+      });
       this.handleError(error);
     }
   }
 
   /**
-   * Process Signal K endpoint response and configure HTTP/WebSocket URLs
+   * Process Signal K endpoint response and configure HTTP/WebSocket URLs.
+   * The server announces its own address, which behind a reverse proxy or a tunnel is an internal
+   * one; only the paths are kept, on the page origin, so requests and the session cookie reach the
+   * server the way the browser does.
    * @param endpointResponse - The HTTP response containing endpoint information
-   * @param proxyEnabled - Whether proxy mode is enabled
-   * @param subscribeAll - Whether to subscribe to all messages
    * @returns Configured endpoint status object
    */
-  private processEndpointResponse(
-    endpointResponse: HttpResponse<DiscoveryData>,
-    proxyEnabled?: boolean,
-    subscribeAll?: boolean
-  ): IEndpointStatus {
+  private processEndpointResponse(endpointResponse: HttpResponse<DiscoveryData>): IEndpointStatus {
     if (!endpointResponse.body) {
       throw new Error('Signal K endpoint response body is empty');
     }
@@ -302,31 +158,13 @@ export class SignalKConnectionService {
       operation: 2,
       message: endpointResponse.status?.toString() || "Connected",
       serverDescription: `${endpointBody.server.id} ${endpointBody.server.version}`,
-      httpServiceUrl: null,
-      WsServiceUrl: null,
+      httpServiceUrl: httpUrl ? this.serverUrl + new URL(httpUrl).pathname : null,
+      WsServiceUrl: wsUrl ? this.serverUrl.replace(/^http/, 'ws') + new URL(wsUrl).pathname : null,
+      subscribeAll: !!this.currentSubscribeAll,
     };
-
-    if (proxyEnabled) {
-      console.debug("[Connection Service] Proxy Mode Enabled");
-      if (httpUrl) {
-        serverServiceEndpoints.httpServiceUrl = window.location.origin + new URL(httpUrl).pathname;
-      }
-      if (wsUrl) {
-        serverServiceEndpoints.WsServiceUrl = window.location.protocol.replace('http', 'ws') + '//' + window.location.host + new URL(wsUrl).pathname;
-      }
-    } else {
-      serverServiceEndpoints.httpServiceUrl = httpUrl ?? null;
-      // Only override ws:// to wss:// when page is HTTPS, otherwise keep original
-      const isHttpsPage = window.location.protocol === 'https:';
-      serverServiceEndpoints.WsServiceUrl = wsUrl
-        ? (isHttpsPage ? wsUrl.replace('ws://', 'wss://') : wsUrl)
-        : null;
-    }
 
     console.debug("[Connection Service] HTTP URI: " + serverServiceEndpoints.httpServiceUrl);
     console.debug("[Connection Service] WebSocket URI: " + serverServiceEndpoints.WsServiceUrl);
-
-    serverServiceEndpoints.subscribeAll = !!subscribeAll;
     return serverServiceEndpoints;
   }
 

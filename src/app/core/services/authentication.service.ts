@@ -10,7 +10,6 @@ export interface IAuthorizationToken {
   isDeviceAccessToken: boolean;
 }
 
-const defaultApiPath = '/signalk/v1/'; // Use as default for new server URL changes. We do a Login before ConnectionService has time to send the new endpoitn url
 const loginEndpoint = 'auth/login';
 const logoutEndpoint = 'auth/logout';
 const validateTokenEndpoint = 'auth/validate';
@@ -182,14 +181,9 @@ export class AuthenticationService implements OnDestroy {
   }
 
   /**
-   * ASync server login API function. Handles logout, token and logged in status. Use
-   * newUrl param to indicate against what server the login should take place, if it's
-   * not the current server (if we are changing the sk URL). This param must be used
-   * as the AuthenticationService has no dependency on AppSettings Service and once
-   * AuthenticationService is instantiated, newUrl is the only way to change its
-   * target endpoint.
+   * ASync server login API function. Handles logout, token and logged in status.
    *
-   * @param {{ usr: string; pwd: string; newUrl?: string; }} { usr, pwd, newUrl }
+   * @param {{ usr: string; pwd: string; }} { usr, pwd }
    * @return {*}  {Promise<void>}
    * @throws {Error} If the login URL is not set or if the HTTP request fails.
    * @memberof AuthenticationService
@@ -198,13 +192,8 @@ export class AuthenticationService implements OnDestroy {
    * This method may throw errors or return a rejected promise if login fails due to network issues,
    * invalid credentials, or server errors. Consumers should handle errors using try/catch or .catch().
    */
-  public async login({ usr, pwd, newUrl }: { usr: string; pwd: string; newUrl?: string; }): Promise<void> {
-    let serverLoginFullUrl: string | null = '';
-    if (newUrl) {
-      serverLoginFullUrl = newUrl.replace(/\/+$/, '') + defaultApiPath + loginEndpoint;
-    } else {
-      serverLoginFullUrl = this.loginUrl;
-    }
+  public async login({ usr, pwd }: { usr: string; pwd: string; }): Promise<void> {
+    const serverLoginFullUrl = this.loginUrl;
 
 
     if (this._IsLoggedIn$.getValue()) {

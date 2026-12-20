@@ -1,7 +1,6 @@
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SignalKConnectionService } from './signalk-connection.service';
 import { PluginConfigClientService } from './plugin-config-client.service';
 import type { IKipSeriesDefinition } from '../contracts/kip-series-contract';
@@ -30,39 +29,10 @@ export class KipSeriesApiClientService {
   private readonly http = inject(HttpClient);
   private readonly connection = inject(SignalKConnectionService);
   private readonly pluginConfig = inject(PluginConfigClientService);
-  private readonly destroyRef = inject(DestroyRef);
 
-  private kipPluginServiceUrl: string | null = null;
-
-  constructor() {
-    this.connection.serverServiceEndpoint$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(endpoint => {
-        const httpServiceUrl = endpoint?.httpServiceUrl || null;
-        this.kipPluginServiceUrl = this.resolveKipPluginServiceUrl(httpServiceUrl);
-      });
-  }
-
-  private resolveKipPluginServiceUrl(httpServiceUrl: string | null): string | null {
-    const configuredUrl = this.connection.signalKURL?.url?.trim();
-    if (configuredUrl) {
-      const base = configuredUrl.endsWith('/') ? configuredUrl.slice(0, -1) : configuredUrl;
-      return `${base}/plugins/kip/`;
-    }
-
-    if (!httpServiceUrl) {
-      return null;
-    }
-
-    const normalized = httpServiceUrl.endsWith('/') ? httpServiceUrl.slice(0, -1) : httpServiceUrl;
-    const root = normalized
-      .replace(/\/signalk\/v2\/api$/, '')
-      .replace(/\/signalk\/v1\/api$/, '')
-      .replace(/\/signalk\/v2$/, '')
-      .replace(/\/signalk\/v1$/, '')
-      .replace(/\/signalk$/, '');
-
-    return `${root}/plugins/kip/`;
+  /** KIP plugin API base, once the server is discovered; null before. */
+  private get kipPluginServiceUrl(): string | null {
+    return this.connection.serverServiceEndpoint$.getValue().httpServiceUrl ? `${this.connection.serverUrl}/plugins/kip/` : null;
   }
 
   /**

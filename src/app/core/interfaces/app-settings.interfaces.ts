@@ -5,8 +5,6 @@ import { Dashboard } from './../services/dashboard.service';
 export interface IConnectionConfig {
   configVersion: number;
   kipUUID: string;
-  signalKUrl: string;
-  proxyEnabled: boolean;
   signalKSubscribeAll: boolean;
   useDeviceToken: boolean;
   loginName: string;
@@ -78,7 +76,3 @@ export interface INotificationConfig {
   },
 }
 
-export interface ISignalKUrl {
-  url: string;
-  new: boolean;
-}

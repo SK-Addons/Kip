@@ -5,7 +5,7 @@ import { SignalKConnectionService } from './signalk-connection.service';
 import { PluginConfigClientService } from './plugin-config-client.service';
 
 class SignalKConnectionServiceStub {
-    public signalKURL = { url: 'http://localhost:3000' };
+    public serverUrl = 'http://localhost:3000';
 }
 
 describe('PluginConfigClientService', () => {

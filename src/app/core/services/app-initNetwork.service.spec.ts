@@ -118,6 +118,18 @@ describe('AppNetworkInitService', () => {
         expect(service).toBeTruthy();
     });
 
+    it('connects to the server that serves KIP, whatever server an older configuration names', async () => {
+        localStorage.setItem('connectionConfig', JSON.stringify({
+            configVersion: 12, kipUUID: 'kip-1', signalKUrl: 'http://other-boat:3000', proxyEnabled: true,
+            signalKSubscribeAll: true, useDeviceToken: false, loginName: '', loginPassword: '', useSharedConfig: false, sharedConfigName: 'default'
+        }));
+
+        await service.initNetworkServices();
+
+        expect(mockConnection.initializeConnection).toHaveBeenCalledWith(true);
+        localStorage.removeItem('connectionConfig');
+    });
+
     it('should use connection retry window when no timeout is provided', async () => {
         mockConnectionStateMachine.currentState = ConnectionState.HTTPConnected;
 
