@@ -20,25 +20,18 @@
  * - Waypoint advancement with confirmation
  * - V2-only: Absolute target heading, dodge mode
  *
- * @requires HttpClient, Angular Signals
+ * @requires AutopilotApiClientService (V2), SignalkRequestsService (V1), Angular Signals
  */
-import { Component, OnInit, OnDestroy, inject, signal, untracked, DestroyRef, computed, linkedSignal, input, effect } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Component, OnInit, OnDestroy, inject, signal, untracked, DestroyRef, computed, input, effect } from '@angular/core';
 import { TitleCasePipe } from '@angular/common';
 import { IWidget, IWidgetSvcConfig, IPathArray } from '../../core/interfaces/widgets-interface';
 import { SvgAutopilotComponent } from './svg-autopilot/svg-autopilot.component';
 import { SignalkRequestsService, skRequest } from '../../core/services/signalk-requests.service';
 import { isEqual } from 'lodash-es';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { lastValueFrom, Observable, finalize } from 'rxjs';
-import {
-  IV2CommandDefinition,
-  IV2CommandResponse,
-  IV1CommandDefinition,
-  V1CommandsMap,
-  IV2ApiEndpoints,
-  TApMode
-} from '../../core/interfaces/signalk-autopilot-interfaces';
+import { IV1CommandDefinition, V1CommandsMap, TApMode } from '../../core/interfaces/signalk-autopilot-interfaces';
+import { AutopilotApiClientService, steeringModes } from '../../core/services/autopilot-api-client.service';
+import type { ISkHttpResult } from '../../core/interfaces/signalk-http.interfaces';
 import { ITheme } from '../../core/services/app-service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
@@ -54,24 +47,8 @@ interface MenuItem {
 
 // Shared constants for API paths and configuration
 const API_PATHS = {
-  V1_MODE_PATH: 'self.steering.autopilot.state',
-  V2_BASE: '/signalk/v2/api',
-  V2_AUTOPILOTS: '/signalk/v2/api/vessels/self/autopilots',
-  V2_COURSE: '/signalk/v2/api/vessels/self/navigation/course'
+  V1_MODE_PATH: 'self.steering.autopilot.state'
 } as const;
-
-const V2_ENDPOINT_TEMPLATES: Record<string, (instance: string) => string> = {
-  BASE: (instance: string) => `${API_PATHS.V2_AUTOPILOTS}/${instance}`,
-  ENGAGE: (instance: string) => `${API_PATHS.V2_AUTOPILOTS}/${instance}/engage`,
-  DISENGAGE: (instance: string) => `${API_PATHS.V2_AUTOPILOTS}/${instance}/disengage`,
-  STATE: (instance: string) => `${API_PATHS.V2_AUTOPILOTS}/${instance}/state`,
-  MODE: (instance: string) => `${API_PATHS.V2_AUTOPILOTS}/${instance}/mode`,
-  TARGET_HEADING: (instance: string) => `${API_PATHS.V2_AUTOPILOTS}/${instance}/target`,
-  TACK: (instance: string) => `${API_PATHS.V2_AUTOPILOTS}/${instance}/tack`,
-  GYBE: (instance: string) => `${API_PATHS.V2_AUTOPILOTS}/${instance}/gybe`,
-  DODGE: (instance: string) => `${API_PATHS.V2_AUTOPILOTS}/${instance}/dodge`,
-  ADJUST_HEADING: (instance: string) => `${API_PATHS.V2_AUTOPILOTS}/${instance}/target/adjust`,
-};
 
 const COMMANDS: V1CommandsMap = {
   "auto":    {"path":"self.steering.autopilot.state","value":"auto"},
@@ -85,12 +62,10 @@ const COMMANDS: V1CommandsMap = {
   "tackToPort":   {"path":"self.steering.autopilot.actions.tack","value":"port"},
   "tackToStarboard":   {"path":"self.steering.autopilot.actions.tack","value":"starboard"},
   "advanceWaypoint":   {"path":"self.steering.autopilot.actions.advanceWaypoint","value":"1"},
-  // V2-only commands
-  "compass":   {"path": "v2 only command", "value": "v2 only command"},
-  "gps":   {"path": "v2 only command", "value": "v2 only command"},
-  "true wind":   {"path": "v2 only command", "value": "v2 only command"},
-  "nav":   {"path": "v2 only command", "value": "v2 only command"},
 } as const;
+
+/** V2 keypad commands; any other V2 command is a steering mode offered by the provider. */
+const V2_KEY_COMMANDS = new Set(['standby', '+1', '+10', '-1', '-10', 'tackToPort', 'tackToStarboard', 'advanceWaypoint']);
 
 const DEFAULTS = {
   COUNTDOWN_SECONDS: 5,
@@ -104,9 +79,32 @@ const V2_MODE_LABELS: Record<string, string> = {
   gps: 'GPS',
   wind: 'Wind',
   'true wind': 'True Wind',
+  windApparent: 'Apparent Wind',
+  windTrue: 'True Wind',
+  heading: 'Heading',
   route: 'Route',
   nav: 'Navigation'
 } as const;
+
+const KNOWN_MODE_KINDS = new Set<TApMode>(['off-line', 'auto', 'compass', 'gps', 'route', 'nav', 'wind', 'true wind', 'standby']);
+
+/**
+ * Maps a provider's mode or state name to the kind of steering KIP draws (keys, target, readout).
+ * Providers name their modes freely (`windApparent`, `heading`, `disabled`…).
+ *
+ * @param name The mode or state the provider reports.
+ * @returns The steering kind; unknown heading-hold names count as `auto`.
+ * @example apModeKind('windTrue') // 'true wind'
+ */
+export function apModeKind(name: string | null): TApMode {
+  if (!name) return 'off-line';
+  const lower = name.toLowerCase();
+  if (KNOWN_MODE_KINDS.has(lower as TApMode)) return lower as TApMode;
+  if (lower.includes('wind')) return lower.includes('true') ? 'true wind' : 'wind';
+  if (lower === 'disabled') return 'standby';
+  if (lower.includes('route') || lower.includes('track')) return 'route';
+  return 'auto';
+}
 
 @Component({
     selector: 'widget-autopilot',
@@ -280,15 +278,37 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   private readonly streams = inject(WidgetDataDirective);
 
   private readonly _requests = inject(SignalkRequestsService);
-  private readonly http = inject(HttpClient);
+  private readonly autopilot = inject(AutopilotApiClientService);
   private readonly _destroyRef = inject(DestroyRef);
 
-  private apiEndpoints!: IV2ApiEndpoints;
+  /** V2 device id from the widget options. */
+  private instanceId = '';
+  /** V2 steering modes read from the provider at start; null until read (the saved list is used meanwhile). */
+  private readonly providerModes = signal<string[] | null>(null);
+  private loadingProviderModes = false;
+  /** Last V2 `mode` and `state` values: the mode shown is `mode`, or `state` when the provider has no modes. */
+  private v2Mode: string | null = null;
+  private v2State: string | null = null;
 
   // Autopilot state Management
   protected apState = signal<string | null>(null);
   protected apEngaged = signal<boolean | null>(null);
-  protected apMode = signal<TApMode | null>(null);
+  /** The mode as the provider names it (shown on the mode key and in the menu). */
+  protected apMode = signal<string | null>(null);
+  /** The kind of steering, for keys, target and the SVG readout. */
+  /** True when the shown mode is the provider's state (no `mode` published). */
+  private readonly modeFromState = signal(false);
+  protected readonly apKind = computed<TApMode>(() => {
+    // A state name says little about engagement (`off`, `idle`…): when the mode comes from it, trust `engaged`.
+    if (this.modeFromState() && this.apEngaged() === false) {
+      return 'standby';
+    }
+    return apModeKind(this.apMode());
+  });
+  protected readonly apModeLabel = computed(() => {
+    const mode = this.apMode();
+    return mode ? V2_MODE_LABELS[mode] ?? mode : '';
+  });
   protected dodgeModeActive = signal<boolean>(false);
   protected autopilotTargetHeading = signal<number | null>(null);
   protected autopilotTargetWindHeading = signal<number | null>(null);
@@ -297,15 +317,13 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   protected windAngleApparent = signal<number | null>(null);
   protected rudder = signal<number | null>(null);
 
-  protected autopilotTarget = linkedSignal<number | null>(() => {
-    const v1Heading = this.autopilotTargetHeading();
-    const v1Wind = this.autopilotTargetWindHeading();
-
-    if (this.apMode() === 'wind') {
-      return v1Wind ?? null;
+  /** V2 publishes one target; V1 has one per steering kind. */
+  private readonly v2Target = signal<number | null>(null);
+  protected readonly autopilotTarget = computed<number | null>(() => {
+    if (this.autopilotConfig().apiVersion === 'v2') {
+      return this.v2Target();
     }
-
-    return v1Heading ?? null;
+    return (this.apKind() === 'wind' ? this.autopilotTargetWindHeading() : this.autopilotTargetHeading()) ?? null;
   });
   protected readonly autopilotConfig = computed<NonNullable<IWidgetSvcConfig['autopilot']>>(
     () => this.runtime.options()?.autopilot ?? (WidgetAutopilotComponent.DEFAULT_CONFIG.autopilot as NonNullable<IWidgetSvcConfig['autopilot']>)
@@ -313,18 +331,15 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   protected readonly autopilotApiVersion = computed(() => this.autopilotConfig().apiVersion);
   protected readonly targetPilotHeadingTrue = computed<boolean>(() => this.autopilotConfig().courseDirectionTrue ?? false);
   protected readonly headingDirectionTrue = computed<boolean>(() => this.autopilotConfig().headingDirectionTrue ?? false);
-  protected readonly displayApMode = computed<TApMode>(() => this.apMode() ?? 'off-line');
-
-  // Request management
-  private currentRequests = new Set<Observable<unknown>>();
+  protected readonly displayApMode = computed<TApMode>(() => this.apKind());
 
   // Keypad buttons & layout
   protected apGrid = computed(() => this.apMode() ? 'grid' : 'none');
   /** Whether the pilot is steering: V2 reports it; V1 has no engaged path, so any mode but standby. */
   protected readonly isEngaged = computed<boolean>(() => {
     if (this.autopilotConfig().apiVersion === 'v2') return this.apEngaged() === true;
-    const mode = this.apMode();
-    return !!mode && mode !== 'standby' && mode !== 'off-line';
+    const kind = this.apKind();
+    return kind !== 'standby' && kind !== 'off-line';
   });
   /** V2 engages and disengages with this key, so its label follows the button style; V1 only disengages. */
   protected readonly standbyButtonLabel = computed(() =>
@@ -351,33 +366,20 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     const apiVersion = this.runtime.options()?.autopilot?.apiVersion;
 
     if (apiVersion === "v1") {
-      return this.apMode() === 'standby' ? true : false;
+      return this.apKind() === 'standby';
     }
     if ( engaged ) {
       return false;
     }
     return true;
   });
-  protected readonly adjustHdgBtnVisibility = computed(() => {
-    const mode = this.apMode();
-    if (mode && ['auto', 'compass', 'gps', 'wind', 'true wind', 'standby'].includes(mode)) {
-      return true;
-    }
-    return false;
-  });
-  protected readonly tackBtnVisibility = computed(() => {
-    const mode = this.apMode();
-    if (mode && ['auto', 'compass', 'gps', 'wind', 'true wind', 'standby'].includes(mode)) {
-      return true;
-    }
-    return false;
-  });
+  protected readonly adjustHdgBtnVisibility = computed(() =>
+    ['auto', 'compass', 'gps', 'wind', 'true wind', 'standby'].includes(this.apKind()));
+  protected readonly tackBtnVisibility = computed(() =>
+    ['auto', 'compass', 'gps', 'wind', 'true wind', 'standby'].includes(this.apKind()));
   protected readonly routeBtnVisibility = computed(() => {
-    const mode = this.apMode();
-    if (mode && (mode === 'route' || mode === 'nav')) {
-      return true;
-    }
-    return false;
+    const kind = this.apKind();
+    return kind === 'route' || kind === 'nav';
   });
 
   // Widget messaging countdown
@@ -398,6 +400,8 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   // Mode Menu
   protected menuItems = computed<MenuItem[]>(() => {
     const mode = this.apMode();
+    // Tracked: the provider's modes arrive after start and replace the saved list.
+    this.providerModes();
     const apiVersion = this.runtime.options()?.autopilot?.apiVersion;
     let menuItems: MenuItem[] = [];
 
@@ -573,9 +577,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
       const cfg = this.runtime.options();
       if (!cfg) return;
       untracked(() => {
-        // Cancel any ongoing HTTP requests
-        this.cancelAllHttpRequests();
-
         // Clear any error or message overlays
         this.isPersistentError = false;
         this.errorOverlayVisibility.set("hidden");
@@ -628,7 +629,9 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
         setPersistentError('No autopilot plugin ID configured for V2 API, skipping initialization');
         return;
       }
-      this.apiEndpoints = this.setV2Endpoint(instanceId);
+      this.instanceId = instanceId;
+      this.providerModes.set(null);
+      void this.loadProviderModes(instanceId);
       this.startV2Subscriptions();
       return;
     }
@@ -642,26 +645,22 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     setPersistentError(`Unknown autopilot API version: ${apiVersion}`);
   }
 
-  private setV2Endpoint(instanceId: string): IV2ApiEndpoints {
-    const endpoints: IV2ApiEndpoints = {
-      engage: V2_ENDPOINT_TEMPLATES.ENGAGE(instanceId),
-      disengage: V2_ENDPOINT_TEMPLATES.DISENGAGE(instanceId),
-      mode: V2_ENDPOINT_TEMPLATES.MODE(instanceId),
-      state: V2_ENDPOINT_TEMPLATES.STATE(instanceId),
-      target: V2_ENDPOINT_TEMPLATES.TARGET_HEADING(instanceId),
-      tack: V2_ENDPOINT_TEMPLATES.TACK(instanceId),
-      gybe: V2_ENDPOINT_TEMPLATES.GYBE(instanceId),
-      dodge: V2_ENDPOINT_TEMPLATES.DODGE(instanceId),
-      adjustHeading: V2_ENDPOINT_TEMPLATES.ADJUST_HEADING(instanceId)
-    };
-    return endpoints;
-  }
-
-  protected isV2CommandSupported(command: string): boolean {
-    return this.autopilotModes().includes(command);
+  /** Reads the provider's steering modes: they can differ from the list saved in the widget options. */
+  private async loadProviderModes(instanceId: string): Promise<void> {
+    if (this.loadingProviderModes) return;
+    this.loadingProviderModes = true;
+    const info = await this.autopilot.getInfo(instanceId);
+    this.loadingProviderModes = false;
+    if (info.ok && instanceId === this.instanceId) {
+      this.providerModes.set(steeringModes(info.data));
+    }
   }
 
   private autopilotModes(): string[] {
+    const fromProvider = this.providerModes();
+    if (fromProvider && fromProvider.length > 0) {
+      return fromProvider;
+    }
     const modes = this.runtime.options()?.autopilot?.modes;
 
     if (Array.isArray(modes)) {
@@ -676,21 +675,18 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   }
 
   private startV2Subscriptions(): void {
+    this.v2Mode = null;
+    this.v2State = null;
     this.streams.observe('autopilotState', newValue => {
-      if (newValue.data?.value) {
-        this.apState.set(newValue.data.value);
-      } else {
-        this.apState.set('off-line');
-        console.warn('[Autopilot Widget] Autopilot state is null or not available');
-      }
+      const state = newValue.data?.value || null;
+      const stateChanged = state !== this.v2State;
+      this.v2State = state;
+      this.apState.set(this.v2State ?? 'off-line');
+      this.updateV2Mode(stateChanged);
     });
     this.streams.observe('autopilotMode', newValue => {
-      if (newValue.data?.value) {
-        this.apMode.set(newValue.data.value);
-      } else {
-        this.apMode.set('off-line');
-        console.warn('[Autopilot Widget] Autopilot mode is null or not available');
-      }
+      this.v2Mode = newValue.data?.value || null;
+      this.updateV2Mode();
     });
     this.streams.observe('autopilotEngaged', newValue => {
       if (newValue.data?.value != null) {
@@ -701,15 +697,25 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
       }
     });
     this.streams.observe('autopilotV2Target', newValue => {
-      if (newValue.data?.value) {
-        this.autopilotTarget.set(newValue.data.value);
+      if (newValue.data?.value != null) {
+        this.v2Target.set(newValue.data.value);
       } else {
-        this.autopilotTarget.set(null);
+        this.v2Target.set(null);
         console.warn('[Autopilot Widget] Autopilot V2 target is null or not available');
       }
     });
 
     this.startDataSubscription();
+  }
+
+  /** `mode` is optional in the V2 API: providers without modes (Raymarine, B&G) steer by state, as V1 does. */
+  private updateV2Mode(stateChanged = false): void {
+    this.modeFromState.set(this.v2Mode === null && this.v2State !== null);
+    this.apMode.set(this.v2Mode ?? this.v2State ?? 'off-line');
+    if (stateChanged && this.providerModes() === null && this.v2State !== null) {
+      // The provider is reporting now: read its modes if the read at start failed.
+      void this.loadProviderModes(this.instanceId);
+    }
   }
 
   private startV1Subscriptions(): void {
@@ -768,31 +774,10 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     });
   }
 
-  /**
-   * Creates a managed HTTP request with automatic cancellation and tracking
-   * @param observable The HTTP Observable to manage
-   * @returns Observable with takeUntilDestroyed and tracking
-   */
-  private makeHttpRequest<T>(observable: Observable<T>): Observable<T> {
-    const request = observable.pipe(takeUntilDestroyed(this._destroyRef));
-    this.currentRequests.add(request);
-
-    return request.pipe(
-      finalize(() => this.currentRequests.delete(request))
-    );
-  }
-
-  /**
-   * Cancels all ongoing HTTP requests
-   */
-  private cancelAllHttpRequests(): void {
-    // Observables with takeUntilDestroyed() auto-cancel, just clear tracking
-    this.currentRequests.clear();
-  }
-
   protected async buildAndSendCommand(cmd: string): Promise<void> {
+    const isV2 = this.runtime.options()?.autopilot?.apiVersion === 'v2';
     const cmdAction = COMMANDS[cmd];
-    if (typeof cmdAction === 'undefined') {
+    if (!isV2 && typeof cmdAction === 'undefined') {
       alert('Unknown Autopilot command: ' + cmd);
       return;
     }
@@ -803,7 +788,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
       this.confirmTack(cmd);
       return;
     }
-    if ( ((cmd === 'route' && this.apMode() === 'route') || (cmd === 'route' && this.apMode() === 'nav')) && (this.actionToBeConfirmed === '')) {
+    if (cmd === 'route' && this.routeBtnVisibility() && (this.actionToBeConfirmed === '')) {
       this.confirmAdvanceWaypoint(cmd);
       return;
     }
@@ -813,30 +798,26 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
         const direction = cmd === 'tackToPort' ? 'port' : 'starboard';
         await this.performTackOrGybe('tack', direction);
       }
-      if ( (cmd === 'route' && this.apMode() === 'route') || (cmd === 'route' && this.apMode() === 'nav') ) {
-        await this.routeCommand(cmd, COMMANDS['advanceWaypoint']);
+      if (cmd === 'route' && this.routeBtnVisibility()) {
+        await this.routeCommand('advanceWaypoint', COMMANDS['advanceWaypoint']);
       }
       return;
     }
     await this.routeCommand(cmd, cmdAction);
   }
 
-  private async routeCommand(cmd: string, cmdAction: IV1CommandDefinition): Promise<void> {
+  private async routeCommand(cmd: string, cmdAction: IV1CommandDefinition | undefined): Promise<void> {
     const apiVersion = this.runtime.options()?.autopilot?.apiVersion;
     if (apiVersion === 'v2') {
-      if (cmd === 'route' && this.apMode() === 'nav') {
-        cmd = 'advanceWaypoint';
-      }
       await this.sendV2Command(cmd);
-    } else if (apiVersion === 'v1' && !cmdAction.path.startsWith('v2:')) {
-      // V1 command
+    } else if (apiVersion === 'v1' && cmdAction) {
       this.sendV1Command(cmdAction);
     } else {
-      console.error('[Autopilot Widget] Unsupported basic command:', cmdAction.path);
+      console.error('[Autopilot Widget] Unsupported basic command:', cmd);
       this.displayApError({
         statusCode: 400,
         statusCodeDescription: 'Unsupported Command',
-        message: `Command path '${cmdAction.path}' is not supported in the current API version`,
+        message: `Command '${cmd}' is not supported in the current API version`,
         widgetUUID: this.id()
       } as skRequest);
     }
@@ -848,206 +829,57 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Executes V2 autopilot commands using REST endpoints
+   * Sends a V2 keypad command or steering mode through `AutopilotApiClientService`.
+   * The ±1/±10 keys move the target, or the dodge offset while dodging.
    *
-   * Special Handling:
-   * - Dodge mode: Toggles between POST (activate) and DELETE (deactivate)
-   * - Tack/Gybe: Appends direction to endpoint path
-   * - State tracking: Updates dodgeModeActive signal on successful dodge operations
-   *
-   * @param cmd V2 command identifier
-   * @param cmdAction Optional V1 command for compatibility (unused in V2)
-   * @param value Optional command value (direction for tack/gybe, heading for target)
+   * @param cmd A keypad command (`standby`, `+1`, `advanceWaypoint`…) or a mode the provider offers.
    */
-  private async sendV2Command(cmd: string, value?: object): Promise<void> {
-    const endpoints = this.apiEndpoints;
-    if (!endpoints) {
-      console.error('V2 endpoints not available');
-      return;
-    }
+  private async sendV2Command(cmd: string): Promise<void> {
+    const id = this.instanceId;
+    const step = ({ '+1': 1, '+10': 10, '-1': -1, '-10': -10 } as Record<string, number>)[cmd];
 
-    const dodge = this.dodgeModeActive();
-    let targetCommand: IV2CommandDefinition;
-
-    switch (cmd) {
-      case '+1':
-        targetCommand = {
-          path: !dodge ? endpoints.adjustHeading : endpoints.dodge,
-          value: { value: +1 , units: "deg" }
-        };
-        this.executeRestRequest('PUT', targetCommand);
-        break;
-      case '+10':
-        targetCommand = {
-          path: !dodge ? endpoints.adjustHeading : endpoints.dodge,
-          value: { value: +10 , units: "deg" }
-        };
-        this.executeRestRequest('PUT', targetCommand);
-        break;
-      case '-1':
-        targetCommand = {
-          path: !dodge ? endpoints.adjustHeading : endpoints.dodge,
-          value: { value: -1 , units: "deg" }
-        };
-        this.executeRestRequest('PUT', targetCommand);
-        break;
-      case '-10':
-        targetCommand = {
-          path: !dodge ? endpoints.adjustHeading : endpoints.dodge,
-          value: { value: -10 , units: "deg" }
-        };
-        this.executeRestRequest('PUT', targetCommand);
-        break;
-      case 'advanceWaypoint':
-        targetCommand = {
-          path: `${API_PATHS.V2_COURSE}/activeRoute/nextPoint`
-        };
-        this.executeRestRequest('PUT', targetCommand);
-        break;
-      case 'tack':
-        targetCommand = {
-          path: `${endpoints.tack}/${(value as { value: string }).value}`
-        };
-        this.executeRestRequest('POST', targetCommand);
-        break;
-      case 'gybe':
-        targetCommand = {
-          path: `${endpoints.gybe}/${value}`
-        };
-        this.executeRestRequest('POST', targetCommand);
-        break;
-      case 'dodge':
-        targetCommand = {
-          path: endpoints.dodge
-        };
-
-        if (this.dodgeModeActive()) {
-          this.executeRestRequest('DELETE', targetCommand).then(response => {
-            if (response.statusCode === 200) {
-              this.dodgeModeActive.set(false);
-            }
-          });
-        } else {
-          this.executeRestRequest('POST', targetCommand).then(response => {
-            if (response.statusCode === 200) {
-              this.dodgeModeActive.set(true);
-            }
-          });
-        }
-        break;
-      case 'target_heading':
-        targetCommand = {
-          path: endpoints.target,
-          value: value
-        };
-        this.executeRestRequest('PUT', targetCommand);
-        break;
-      case 'standby': {
-          const targetCommand: IV2CommandDefinition = {
-            path: `${this.apEngaged() ? endpoints.disengage : endpoints.engage}`
-          };
-          this.executeRestRequest('POST', targetCommand);
-        }
-        break;
-      case 'auto':
-      case 'compass':
-      case 'gps':
-      case 'wind':
-      case 'true wind':
-      case 'route':
-      case 'nav':
-        await this.setModeAndEnable(cmd, endpoints);
-        break;
-      default:
-        console.error('Unknown V2 command:', cmd);
-        this.displayApError({
-          statusCode: 400,
-          statusCodeDescription: 'Unknown Command',
-          message: `V2 command '${cmd}' is not supported`,
-          widgetUUID: this.id()
-        } as skRequest);
-    }
-  }
-
-  private async executeRestRequest(method: 'POST' | 'PUT' | 'DELETE', cmd: IV2CommandDefinition): Promise<IV2CommandResponse> {
-    try {
-      let response: IV2CommandResponse | null = null;
-
-      switch(method) {
-        case 'POST':
-          response = await lastValueFrom(
-            this.makeHttpRequest(
-              this.http.post<IV2CommandResponse>(cmd.path, undefined)
-            )
-          );
-          break;
-        case 'PUT':
-          response = await lastValueFrom(
-            this.makeHttpRequest(
-              this.http.put<IV2CommandResponse>(cmd.path, cmd.value == null ? undefined : cmd.value)
-            )
-          );
-          break;
-        case 'DELETE':
-          response = await lastValueFrom(
-            this.makeHttpRequest(
-              this.http.delete<IV2CommandResponse>(cmd.path)
-            )
-          );
-          break;
-        default:
-          console.error('[Autopilot Widget] Unsupported REST method:', method);
-      }
-
-      if (response && response.statusCode === 200) {
-        // console.log('[Autopilot Widget] V2 Command executed successfully:', cmd.path);
-        return response;
-      } else {
-        console.warn('[Autopilot Widget] V2 Command completed with non-success status:', JSON.stringify(response));
-        return response || { statusCode: 0, message: 'Unavailable', state: 'not provided' };
-      }
-    } catch (error) {
-      console.error('[Autopilot Widget] REST operation failed:', error);
-
-      // Display error to user for V2 command failures
+    if (step !== undefined) {
+      await this.runV2(cmd, this.dodgeModeActive() ? this.autopilot.adjustDodge(id, step) : this.autopilot.adjustTarget(id, step));
+    } else if (cmd === 'standby') {
+      await this.runV2(cmd, this.apEngaged() ? this.autopilot.disengage(id) : this.autopilot.engage(id));
+    } else if (cmd === 'advanceWaypoint') {
+      await this.runV2(cmd, this.autopilot.advanceWaypoint());
+    } else if (!V2_KEY_COMMANDS.has(cmd)) {
+      // The provider decides: selectMode() refuses a mode it does not offer, with a message.
+      await this.runV2(cmd, this.autopilot.selectMode(id, cmd));
+    } else {
       this.displayApError({
-        statusCode: 500,
-        statusCodeDescription: 'V2 Command Failed',
-        message: `Failed to execute ${method} ${cmd.path}`,
+        statusCode: 400,
+        statusCodeDescription: 'Unknown Command',
+        message: `V2 command '${cmd}' is not supported`,
         widgetUUID: this.id()
       } as skRequest);
-
-      return {
-        statusCode: 0,
-        message: error instanceof Error ? error.message : 'REST operation failed',
-        state: null
-      };
     }
   }
 
-  private async setModeAndEnable(mode: string, endpoints: IV2ApiEndpoints): Promise<void> {
-    try {
-      const modeResp = await this.executeRestRequest('PUT', { path: endpoints.mode, value: { value: mode } });
-      if (modeResp.statusCode !== 200) {
-        console.error(`[Autopilot Widget] Failed to set mode '${mode}':`, modeResp);
-        return; // abort engage if setting mode failed
-      }
-      const engageResp = await this.executeRestRequest('PUT', { path: endpoints.state, value: { value: 'enabled' } });
-      if (engageResp.statusCode !== 200) {
-        console.error(`[Autopilot Widget] Failed to engage after mode '${mode}':`, engageResp);
-      }
-    } catch (err) {
-      console.error('[Autopilot Widget] setModeAndEngage unexpected error:', err);
+  /** Waits for a V2 request and shows the provider's message when it fails. */
+  private async runV2(cmd: string, request: Promise<ISkHttpResult<unknown>>): Promise<boolean> {
+    const result = await request;
+    if (!result.ok) {
+      this.displayApError({
+        statusCode: result.error.statusCode ?? 0,
+        statusCodeDescription: `${cmd} failed`,
+        message: result.error.message,
+        widgetUUID: this.id()
+      } as skRequest);
     }
+    return result.ok;
   }
 
   private async performTackOrGybe(operation: 'tack' | 'gybe', direction: 'port' | 'starboard'): Promise<void> {
     if (this.runtime.options()?.autopilot?.apiVersion === 'v2') {
-      await this.sendV2Command(operation, { value: direction });
+      const request = operation === 'tack'
+        ? this.autopilot.tack(this.instanceId, direction)
+        : this.autopilot.gybe(this.instanceId, direction);
+      await this.runV2(operation, request);
     } else {
       // Fall back to V1
       if (operation !== 'tack') return;
-      // console.log(`[Autopilot Widget] Executing V1 tack to ${direction}`);
       const cmdAction = COMMANDS[direction === 'port' ? 'tackToPort' : 'tackToStarboard'];
       this._requests.putRequest(cmdAction.path, cmdAction.value, this.id());
     }
@@ -1056,16 +888,20 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   // V2 Absolute Target Method (class only - no UI yet)
   protected setAbsoluteTarget(heading: number): void {
     if (this.runtime.options()?.autopilot?.apiVersion === 'v2') {
-      this.sendV2Command('target_heading', {"value": heading, "units": "deg"});
+      this.runV2('target', this.autopilot.setTarget(this.instanceId, heading));
     } else {
       console.error('[Autopilot Widget] Absolute target only available in V2 API');
     }
   }
 
   // V2 Dodge Method (class only - no UI yet)
-  protected toggleDodge(): void {
+  protected async toggleDodge(): Promise<void> {
     if (this.runtime.options()?.autopilot?.apiVersion === 'v2') {
-      this.sendV2Command('dodge');
+      const active = this.dodgeModeActive();
+      const request = active ? this.autopilot.stopDodge(this.instanceId) : this.autopilot.startDodge(this.instanceId);
+      if (await this.runV2('dodge', request)) {
+        this.dodgeModeActive.set(!active);
+      }
     } else {
       console.warn('[Autopilot Widget] Dodge mode only available in V2 API');
       this.displayApError({
@@ -1183,6 +1019,9 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   }
 
   protected toggleMenu(): void {
+    if (!this.menuOpen() && this.autopilotConfig().apiVersion === 'v2' && this.providerModes() === null) {
+      void this.loadProviderModes(this.instanceId);
+    }
     this.menuOpen.set(!this.menuOpen());
   }
 
@@ -1233,9 +1072,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    // Cancel all ongoing HTTP requests
-    this.cancelAllHttpRequests();
-
     // Clear any pending timeouts
     if (this.handleCountDownCounterTimeout !== undefined) {
       clearTimeout(this.handleCountDownCounterTimeout);

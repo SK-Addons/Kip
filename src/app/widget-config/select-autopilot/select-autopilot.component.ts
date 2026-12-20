@@ -18,21 +18,16 @@
  * - ngOnInit: Initializes the form group and starts API detection.
  * - detectAutopilotApi: Orchestrates API version detection and instance discovery.
  * - checkV2Api: Checks if the V2 API endpoint is available.
- * - discoverV2Autopilots: Retrieves available V2 autopilot instances.
- * - discoverV2AutopilotOptions: Gets supported modes and states for a selected instance.
+ * - discoverV2AutopilotModes: Gets the steering modes of a selected instance (its modes, or its engaged states).
  * - onAutopilotInstanceIdChange: Handles instance selection and updates modes in the form.
- * - makeHttpRequest: Manages HTTP requests with cancellation and tracking.
  *
  * Usage:
  * - Used in widget configuration to allow users to select and configure autopilot options.
  * - Integrates with Angular Reactive Forms and Material
  */
-import { Component, computed, DestroyRef, effect, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
 import { PluginConfigClientService } from '../../core/services/plugin-config-client.service';
-import { IV2AutopilotOptionsResponse, IV2AutopilotProvider } from '../../core/interfaces/signalk-autopilot-interfaces';
-import { HttpClient } from '@angular/common/http';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { firstValueFrom, Observable, finalize } from 'rxjs';
+import { AutopilotApiClientService, steeringModes, TAutopilotDevices } from '../../core/services/autopilot-api-client.service';
 import { FormGroupDirective, UntypedFormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -43,22 +38,8 @@ import { MatCard, MatCardContent } from '@angular/material/card';
 
 // Shared constants for API paths and configuration
 const API_PATHS = {
-  V1_PLUGIN: 'autopilot',
-  V2_BASE: '/signalk/v2/api',
-  V2_AUTOPILOTS: '/signalk/v2/api/vessels/self/autopilots',
-  V2_DEFAULT_AUTOPILOT_ID: "/signalk/v2/api/vessels/self/autopilots/_providers/_default",
+  V1_PLUGIN: 'autopilot'
 } as const;
-
-const FAILSAFE_OPTIONS_RESPONSE: IV2AutopilotOptionsResponse = {
-  options: {
-    modes: [],
-    states: []
-  },
-  state: null,
-  mode: 'off-line',
-  target: null,
-  engaged: false
-};
 
 @Component({
   selector: 'select-autopilot',
@@ -69,15 +50,14 @@ const FAILSAFE_OPTIONS_RESPONSE: IV2AutopilotOptionsResponse = {
 export class SelectAutopilotComponent implements OnInit {
 readonly formGroupName = input.required<string>();
 private readonly _pluginConfig = inject(PluginConfigClientService);
-private readonly _destroyRef = inject(DestroyRef);
-private readonly http = inject(HttpClient);
+private readonly autopilot = inject(AutopilotApiClientService);
 
 private rootFormGroup = inject(FormGroupDirective);
 protected autopilotFormGroup!: UntypedFormGroup;
 
 // API Version Detection
 protected apiVersion = signal<'v1' | 'v2' | null>(null);
-protected availableAutopilots = signal<IV2AutopilotProvider>({});
+protected availableAutopilots = signal<TAutopilotDevices>({});
 protected autopilotPlugin = signal<string | null>(null);
 protected discoveryInProgress = signal<boolean>(false);
 protected apiDetectionError = signal<string | null>(null);
@@ -88,9 +68,6 @@ protected apInstances = computed(() => {
 protected readonly modes = signal<string | null>(null);
 protected readonly pluginId = signal<string | null>(null);
 
-// Request management
-private currentRequests = new Set<Observable<unknown>>();
-
 constructor() {
   effect(() => {
     this.autopilotFormGroup?.get('apiVersion')?.setValue(this.apiVersion(), { emitEvent: false });
@@ -100,6 +77,8 @@ constructor() {
 ngOnInit(): void {
   this.autopilotFormGroup = this.rootFormGroup.control.get(this.formGroupName()) as UntypedFormGroup;
   this.modes.set(this.autopilotFormGroup.value.modes || null);
+  // Keep the saved version when detection finds nothing (provider restarting, server unreachable).
+  this.apiVersion.set(this.autopilotFormGroup.value.apiVersion ?? null);
   this.detectAutopilotApi();
 }
 
@@ -128,12 +107,11 @@ ngOnInit(): void {
     try {
       // Try V2 API first - check for autopilots endpoint
       const v2Available = await this.checkV2Api();
+      // V2 only with at least one autopilot provider; otherwise look for the V1 plugin
       if (v2Available) {
-        this.apiVersion.set('v2');
-        this.autopilotFormGroup.get('apiVersion')?.setValue('v2', { emitEvent: false });
-
-        // Check if there is at least one autopilot provider
         if (this.availableAutopilots() && Object.keys(this.availableAutopilots()).length > 0) {
+          this.apiVersion.set('v2');
+          this.autopilotFormGroup.get('apiVersion')?.setValue('v2', { emitEvent: false });
           this.pluginId.set(Object.values(this.availableAutopilots())[0]?.provider ?? null);
           this.autopilotFormGroup.get('pluginId')?.setValue(this.pluginId(), { emitEvent: false });
           this.discoveryInProgress.set(false);
@@ -170,67 +148,32 @@ ngOnInit(): void {
     this.discoveryInProgress.set(false);
   }
 
+  /** V2 is there when the server lists autopilot devices; `{}` means no provider plugin is running. */
   private async checkV2Api(): Promise<boolean> {
-    try {
-      const response = await firstValueFrom(
-        this.makeHttpRequest(
-          this.http.get<IV2AutopilotProvider>(API_PATHS.V2_AUTOPILOTS, {observe: 'response', responseType: 'json'})
-        )
-      );
-      // Check if there is at least one autopilot provider
-      if (response && response.body && Object.keys(response.body).length > 0) {
-        this.availableAutopilots.set(response.body);
-        console.log('[Autopilot Options] Discovered V2 API autopilot providers:', JSON.stringify(response.body));
-      } else {
-        this.availableAutopilots.set({});
-        console.warn('[Autopilot Options] No V2 autopilot provider plugin found.');
-      }
-      return response?.status === 200;
-    } catch (error) {
-      // Differentiate between network errors and 404s
-      if (error && typeof error === 'object' && 'status' in error) {
-        const httpError = error as {status: number, statusText?: string};
-        if (httpError.status === 404) {
-          console.log('[Autopilot Options] V2 API endpoint not found (404)');
-        } else if (httpError.status >= 500) {
-          console.warn('[Autopilot Options] V2 API server error:', httpError.status, httpError.statusText);
-        } else {
-          console.log('[Autopilot Options] V2 API call to discover Autopilot Providers failed:', httpError.status, httpError.statusText);
-        }
-      } else {
-        console.log('[Autopilot Options] V2 API network error:', error);
-      }
+    const result = await this.autopilot.listDevices();
+    if (!result.ok) {
+      console.log(`[Autopilot Options] V2 Autopilot API not available: ${result.error.reason} ${result.error.message}`);
       return false;
     }
+    this.availableAutopilots.set(result.data);
+    if (Object.keys(result.data).length > 0) {
+      console.log('[Autopilot Options] Discovered V2 API autopilot providers:', JSON.stringify(result.data));
+    } else {
+      console.warn('[Autopilot Options] No V2 autopilot provider plugin found.');
+    }
+    return true;
   }
 
-  private async discoverV2AutopilotOptions(targetInstance: string): Promise<IV2AutopilotOptionsResponse> {
-    let response: IV2AutopilotOptionsResponse;
-
-    try {
-      // Get AP supported modes and states from the specific instance
-      try {
-        this.discoveryInProgress.set(true);
-        response = await firstValueFrom(
-          this.makeHttpRequest(
-            this.http.get<IV2AutopilotOptionsResponse>(
-              `${API_PATHS.V2_AUTOPILOTS}/${targetInstance}`
-            )
-          )
-        );
-        console.log('[Autopilot Options] V2 Autopilot Options response:', JSON.stringify(response));
-      } catch {
-        response = FAILSAFE_OPTIONS_RESPONSE;
-        console.log(`[Autopilot Options] Default AP discovery endpoint error for instance '${targetInstance}'`);
-      }
-      this.discoveryInProgress.set(false);
-      return response;
-
-    } catch (error) {
-      console.error('[Autopilot Options] Failed to discover V2 endpoints:', error);
-      console.log(`[Autopilot Options] Using fallback V2 endpoints for instance '${targetInstance}'`);
-      return FAILSAFE_OPTIONS_RESPONSE
+  /** The instance's steering modes: its modes, or its engaged states for providers without modes. */
+  private async discoverV2AutopilotModes(targetInstance: string): Promise<string[]> {
+    this.discoveryInProgress.set(true);
+    const info = await this.autopilot.getInfo(targetInstance);
+    this.discoveryInProgress.set(false);
+    if (!info.ok) {
+      console.log(`[Autopilot Options] Could not read the modes of instance '${targetInstance}': ${info.error.message}`);
+      return [];
     }
+    return steeringModes(info.data);
   }
 
   protected onAutopilotInstanceIdChange(e: MatSelectChange): void {
@@ -242,9 +185,8 @@ ngOnInit(): void {
     }
     console.log('[Autopilot Options] Selected Autopilot Instance ID:', selectedInstanceId);
     if (this.apiVersion() === 'v2') {
-      this.discoverV2AutopilotOptions(selectedInstanceId)
-        .then((instanceOptions) => {
-          const apModes = instanceOptions.options.modes || [];
+      this.discoverV2AutopilotModes(selectedInstanceId)
+        .then((apModes) => {
           this.modes.set(apModes.join(', '));
           this.autopilotFormGroup.get('modes')?.setValue(apModes, { emitEvent: false });
           console.log('[Autopilot Options] Autopilot plugin supported modes :', apModes.join(', '));
@@ -258,19 +200,5 @@ ngOnInit(): void {
       this.autopilotFormGroup.get('modes')?.setValue("standby, auto, wind, route", { emitEvent: false });
       console.log("[Autopilot Options] Autopilot mode set to Raymarine v1 API modes: standby, auto, wind, route");
     }
-  }
-
-  /**
-   * Creates a managed HTTP request with automatic cancellation and tracking
-   * @param observable The HTTP Observable to manage
-   * @returns Observable with takeUntilDestroyed and tracking
-   */
-  private makeHttpRequest<T>(observable: Observable<T>): Observable<T> {
-    const request = observable.pipe(takeUntilDestroyed(this._destroyRef));
-    this.currentRequests.add(request);
-
-    return request.pipe(
-      finalize(() => this.currentRequests.delete(request))
-    );
   }
 }
