@@ -1,66 +1,43 @@
 import { ElementRef, Component, OnInit, OnDestroy, AfterViewInit, viewChild, inject, DestroyRef, computed, ChangeDetectorRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppService } from '../../../../core/services/app-service';
-import { ToastService } from '../../../../core/services/toast.service';
 import { SettingsService } from '../../../../core/services/settings.service';
-import { IConnectionConfig } from "../../../../core/interfaces/app-settings.interfaces";
 import { SignalKConnectionService, IEndpointStatus } from '../../../../core/services/signalk-connection.service';
 import { IDeltaUpdate, DataService } from '../../../../core/services/data.service';
 import { SignalKDeltaService, IStreamStatus } from '../../../../core/services/signalk-delta.service';
-import { AuthenticationService, IAuthorizationToken } from '../../../../core/services/authentication.service';
-import { ConnectionStateMachine } from '../../../../core/services/connection-state-machine.service';
-import { ModalUserCredentialComponent } from '../../../shared/modal-user-credential/modal-user-credential.component';
-import { compare } from 'compare-versions';
+import { AuthenticationService } from '../../../../core/services/authentication.service';
 import { MatCheckbox } from '@angular/material/checkbox';
-import { MatButton } from '@angular/material/button';
-import { MatTooltip } from '@angular/material/tooltip';
-import { MatSlideToggle, MatSlideToggleChange } from '@angular/material/slide-toggle';
-import { FormsModule } from '@angular/forms';
-import { MatDialog } from '@angular/material/dialog';
 import Chart from 'chart.js/auto';
 import 'chartjs-adapter-date-fns';
 import { InternetReachabilityService } from '../../../../core/services/internet-reachability.service';
-
-
+import { SettingsSessionComponent, sessionView } from './session/session.component';
 
 /**
- * Signal K settings component for the connection to the server that serves KIP.
- * Handles authentication settings, the stream subscription option, and
- * real-time monitoring of connection status and data stream statistics.
+ * Settings › Connectivity: the session on the server that serves KIP, the stream subscription
+ * option, and real-time monitoring of connection status and data stream statistics.
  */
 @Component({
   selector: 'settings-signalk',
   templateUrl: './signalk.component.html',
   styleUrls: ['./signalk.component.scss'],
-  imports: [
-    FormsModule,
-    MatCheckbox,
-    MatSlideToggle,
-    MatTooltip,
-    MatButton
-  ]
+  imports: [MatCheckbox, SettingsSessionComponent]
 })
 
 export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestroy {
-  private readonly dialog = inject(MatDialog);
   private readonly settings = inject(SettingsService);
   protected readonly app = inject(AppService);
-  protected readonly toast = inject(ToastService);
   private readonly DataService = inject(DataService);
   private readonly signalKConnectionService = inject(SignalKConnectionService);
   private readonly deltaService = inject(SignalKDeltaService);
-  private readonly connectionStateMachine = inject(ConnectionStateMachine);
   private readonly internetReachability = inject(InternetReachabilityService);
-  protected readonly auth = inject(AuthenticationService);
+  private readonly auth = inject(AuthenticationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
 
 
   protected readonly activityGraph = viewChild<ElementRef<HTMLCanvasElement>>('activityGraph');
 
-  public connectionConfig: IConnectionConfig = this.settings.getConnectionConfig();
-
-  public authToken: IAuthorizationToken | null = null;
+  protected readonly subscribeAll = this.settings.getConnectionConfig().signalKSubscribeAll;
 
   public endpointServiceStatus: IEndpointStatus = this.signalKConnectionService.serverServiceEndpoint$.getValue();
   public streamStatus: IStreamStatus = this.deltaService.streamEndpoint$.getValue();
@@ -82,25 +59,16 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
   });
 
 
+  /** Session, for the status line: the Session block's title and access level. */
+  protected readonly sessionLine = computed(() => {
+    const { title, chip } = sessionView(this.auth.session(), false);
+    return chip ? `${title} (${chip.label})` : title;
+  });
+
   private _chart: Chart | null = null;
   private textColor = ''; // Store the computed text color for chart styling
 
   ngOnInit(): void {
-    // get Signal K connection configuration
-    this.connectionConfig = this.settings.getConnectionConfig();
-
-    // get authentication token status
-    this.auth.authToken$.pipe(
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe((token: IAuthorizationToken | null) => {
-      if (token) {
-        this.authToken = token;
-      } else {
-        this.authToken = null;
-      }
-      this.cdr.markForCheck();
-    });
-
     // get Signal K connection status
     this.signalKConnectionService.getServiceEndpointStatusAsO().pipe(
       takeUntilDestroyed(this.destroyRef)
@@ -144,50 +112,11 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
   }
 
   /**
-   * Opens the user credential modal dialog for authentication.
-   * @param errorMsg Optional error message to display in the modal
+   * Saves the subscription option and restarts KIP: the WebSocket subscription is set when it connects.
    */
-  public openUserCredentialModal(errorMsg?: string | null): void {
-    const dialogRef = this.dialog.open(ModalUserCredentialComponent, {
-      data: {
-        user: this.connectionConfig.loginName,
-        password: this.connectionConfig.loginPassword,
-        error: errorMsg
-      }
-    });
-
-    dialogRef.afterClosed().pipe(
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe(data => {
-      if (!data) { return } // User clicked cancel
-      this.connectionConfig.loginName = data.user;
-      this.connectionConfig.loginPassword = data.password;
-      this.cdr.markForCheck();
-      this.applySettings();
-    });
-  }
-
-  /**
-   * Saves the connection settings and restarts KIP: APP_INITIALIZER reconnects and signs in with them.
-   */
-  public applySettings(): void {
-    if (this.connectionConfig.useSharedConfig && (!this.connectionConfig.loginName || !this.connectionConfig.loginPassword)) {
-      this.openUserCredentialModal("Credentials required");
-      return;
-    }
-
-    this.settings.setConnectionConfig(this.connectionConfig);
-    this.connectionStateMachine.shutdown('Configuration changed - restarting app');
-
-    // A user session token has no use once KIP stops signing in to the server.
-    if (this.authToken && !this.connectionConfig.useSharedConfig && !this.authToken.isDeviceAccessToken) {
-      this.auth.deleteToken();
-    }
-
-    // Skip during unit tests to avoid breaking the test runner
-    if (!(window as { __KIP_TEST__?: boolean }).__KIP_TEST__) {
-      location.reload();
-    }
+  protected setSubscribeAll(subscribeAll: boolean): void {
+    this.settings.setSubscribeAll(subscribeAll);
+    this.settings.reloadApp();
   }
 
   /**
@@ -262,22 +191,6 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
       }
     });
   }
-
-  /**
-   * Handles the shared configuration toggle change event.
-   * Validates Signal K server version compatibility and opens credential modal.
-   */
-  public useSharedConfigToggleClick(e: MatSlideToggleChange): void {
-    if (e.checked) {
-      const version = this.signalKConnectionService.serverVersion$.getValue();
-      if (!version || !compare(version, '1.46.2', ">=")) {
-        this.toast.show("Configuration sharing requires Signal K version 1.46.2 or better", 0, false, 'issue');
-        this.connectionConfig.useSharedConfig = false;
-        return;
-      }
-      this.openUserCredentialModal();
-    }
-  };
 
   ngOnDestroy() {
     this._chart?.destroy();

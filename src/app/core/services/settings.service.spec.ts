@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { SettingsService } from './settings.service';
 import { StorageService } from './storage.service';
+import { AuthenticationService } from './authentication.service';
+import { signal } from '@angular/core';
 
 describe('SettingsService', () => {
   it('should be created', () => {
@@ -42,7 +44,7 @@ describe('SettingsService', () => {
       });
 
       service = TestBed.inject(SettingsService);
-      service.useSharedConfig = true;
+      service.configOnServer = true;
       vi.spyOn(service, 'reloadApp').mockImplementation(() => undefined);
     });
 
@@ -90,15 +92,15 @@ describe('SettingsService', () => {
 
   describe('startup with a configuration to upgrade', () => {
     const connection = {
-      configVersion: 12, kipUUID: 'kip-1', signalKSubscribeAll: false,
-      useDeviceToken: false, loginName: 'skipper', loginPassword: 'secret', sharedConfigName: 'default'
+      configVersion: 12, kipUUID: 'kip-1', signalKSubscribeAll: false, useSharedConfig: true, sharedConfigName: 'default'
     };
     const dashboards = [{ id: 'd-0', name: 'Main', configuration: [] }];
     let patchConfig: ReturnType<typeof vi.fn>;
 
-    const start = (configVersion: number, useSharedConfig: boolean, appExtra: Record<string, unknown> = {}): SettingsService => {
+    /** Starts SettingsService with the configuration on the server (signed in) or in the browser. */
+    const start = (configVersion: number, signedIn: boolean, appExtra: Record<string, unknown> = {}): SettingsService => {
       const app = { configVersion, notificationConfig: {}, unitDefaults: {}, dataSets: [], ...appExtra };
-      localStorage.setItem('connectionConfig', JSON.stringify({ ...connection, useSharedConfig }));
+      localStorage.setItem('connectionConfig', JSON.stringify(connection));
       localStorage.setItem('appConfig', JSON.stringify(app));
       localStorage.setItem('dashboardsConfig', JSON.stringify(dashboards));
       localStorage.setItem('themeConfig', JSON.stringify({ themeName: '' }));
@@ -114,7 +116,8 @@ describe('SettingsService', () => {
               patchConfig
             }
           },
-          { provide: MatSnackBar, useValue: { open: vi.fn() } }
+          { provide: MatSnackBar, useValue: { open: vi.fn() } },
+          { provide: AuthenticationService, useValue: { isSignedIn: signal(signedIn) } }
         ]
       });
       return TestBed.inject(SettingsService);
@@ -122,11 +125,11 @@ describe('SettingsService', () => {
 
     afterEach(() => localStorage.clear());
 
-    it.each([12, 13])('keeps the login with a version %i configuration', version => {
+    it.each([12, 13])('keeps the connection settings with a version %i configuration', version => {
       const service = start(version, true);
 
       expect(service.configUpgrade()).toBe(version === 12);
-      expect(service.getConnectionConfig()).toMatchObject({ configVersion: 12, kipUUID: 'kip-1', loginName: 'skipper' });
+      expect(service.getConnectionConfig()).toMatchObject({ configVersion: 12, kipUUID: 'kip-1', useSharedConfig: true });
     });
 
     it('does not save the old shared configuration over the upgraded one', () => {

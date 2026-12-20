@@ -36,6 +36,14 @@ ESLint checks the imports (`eslint.config.js`). Widget and kit code may not impo
 
 KIP is always loaded from the Signal K server it talks to, and `SignalKConnectionService.serverUrl` is the page origin. Discovery (`GET /signalk`) gives the HTTP and WebSocket paths; KIP puts them on the page origin and ignores the host the server announces. Behind a reverse proxy or a tunnel (the Victron VRM portal), the server announces its internal address, which the browser cannot reach and which would not get the session cookie. In development, the dev server proxies the Signal K paths to a server of the developer's choice (`README.md`, "Choosing the Signal K server").
 
+## Session and access
+
+- **The server's session cookie.** KIP signs a user in with `POST /signalk/v1/auth/login` (`rememberMe`); the server sets its httpOnly cookie, shared with the Admin UI and the other web apps of this browser, and renews it itself. KIP stores no password and no user token. Signal K recommends this for web apps: one session per browser, so devices never sign each other out.
+- **One source of truth.** `AuthenticationService.session` comes from `GET /skServer/loginStatus`: who is signed in (`user`, `device`, `anonymous`, `signed-out`, or `open` when the server's security is off), the access level (`isAdmin`, `canWrite`) and the SSO settings. It is checked at startup, after sign-in and sign-out, when the WebSocket opens or drops, and when KIP comes back to the screen. A check that gets no answer keeps the last session; only the latest of overlapping checks applies.
+- **Identity change restarts KIP.** When the identity changes after startup (a sign-in in another tab, an expired session), `identityChanged$` makes `AppComponent` reload: the configuration in use belongs to the previous identity and must not be saved under the new one.
+- **Configuration location follows the session.** Signed in (user or device): the configuration is on the server, in the principal's `applicationData`. Otherwise it stays in the browser. The stored `useSharedConfig` only says whether this device signs in, so KIP opens the sign-in page when there is no session (it keeps the name KIP 4 reads).
+- **Device access token.** A display without a user may hold one (requested over the WebSocket, approved in the Admin UI). It is sent, in the `Authorization` header to the server and in the WebSocket and Freeboard-SK URLs, only while no user is signed in: the server reads the cookie first on REST but the token first on the WebSocket, so sending both would mix two identities.
+
 ## Signal K v2 REST calls
 
 - **One base.** Calls to `/signalk/v2/api/...` go through `SignalKV2ApiService`, never through hardcoded paths. Signal K server discovery (`GET /signalk`) lists only v1 endpoints, so the base URL is the v1 URL from discovery with `/v1/api/` turned into `/v2/api/`. Not connected means `no-endpoint`, and no request is sent.

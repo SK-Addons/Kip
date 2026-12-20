@@ -1,4 +1,4 @@
-import { AuthenticationService, IAuthorizationToken } from './../../core/services/authentication.service';
+import { AuthenticationService } from './../../core/services/authentication.service';
 import { SettingsService } from './../../core/services/settings.service';
 import { SignalKConnectionService } from '../../core/services/signalk-connection.service';
 import { Component, ElementRef, effect, inject, input, viewChild, untracked } from '@angular/core';
@@ -6,7 +6,6 @@ import { SafePipe } from "../../core/pipes/safe.pipe";
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { AppService, ITheme } from '../../core/services/app-service';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
 
 interface FreeboardCommandMessage {
@@ -40,20 +39,18 @@ export class WidgetFreeboardskComponent {
 
   protected iframe = viewChild.required<ElementRef<HTMLIFrameElement>>('freeboardSkIframe');
 
-  private readonly authToken = toSignal<IAuthorizationToken | null>(this.auth.authToken$, { initialValue: null });
-
   private iframeLoaded = false;
   protected widgetUrlSafe = '';
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {};
 
   constructor() {
     effect(() => {
-      const token = this.authToken();
+      // A signed-in user's session cookie reaches Freeboard-SK by itself; a device token goes in the URL.
+      const deviceToken = this.auth.deviceTokenToSend();
 
       untracked(() => {
-        const loginToken = token?.token;
         const freeboardUrl = `${this.connection.serverUrl}/@signalk/freeboard-sk/`;
-        this.widgetUrlSafe = loginToken ? `${freeboardUrl}?token=${loginToken}` : freeboardUrl;
+        this.widgetUrlSafe = deviceToken ? `${freeboardUrl}?token=${deviceToken}` : freeboardUrl;
       });
     });
 

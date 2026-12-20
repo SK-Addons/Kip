@@ -45,8 +45,8 @@ export const routes: Routes = [
   },
   {
     path: 'login',
-    loadComponent: () => import('./kip-ui/pages/login/widget-login.component').then(m => m.WidgetLoginComponent),
-    title: 'Login'
+    loadComponent: () => import('./kip-ui/pages/login/login-page.component').then(m => m.LoginPageComponent),
+    title: 'KIP - Sign in'
   },
   {
     path: '**',

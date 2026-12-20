@@ -6,13 +6,14 @@
 * @usage must return a Promise in all cases or will block app from loading.
 * All execution in this service delays app start. Keep code small and simple.
 **/
-import { inject, Injectable, Injector, OnDestroy } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 import { Router } from '@angular/router';
 import { IConfig, IConnectionConfig } from "../interfaces/app-settings.interfaces";
 import { HTTP_DISCOVERY_TIMEOUT_MS, SignalKConnectionService } from "./signalk-connection.service";
 import { AuthenticationService } from './authentication.service';
+import type { ISession } from '../interfaces/signalk-auth.interfaces';
 import { DefaultConnectionConfig } from '../../../default-config/config.blank.const';
-import { BehaviorSubject, Observable, Subscription } from 'rxjs';
+import { BehaviorSubject, Observable } from 'rxjs';
 import { DataService } from './data.service';
 import { SignalKDeltaService } from './signalk-delta.service';
 import { IStorageRemoteBootstrapContext, StorageService } from './storage.service';
@@ -45,10 +46,8 @@ export interface IBootstrapIssue {
 }
 
 @Injectable()
-export class AppNetworkInitService implements OnDestroy {
+export class AppNetworkInitService {
   private config: IConnectionConfig = { ...DefaultConnectionConfig };
-  private isLoggedIn = false;
-  private loggedInSubscription?: Subscription;
 
   private readonly connection = inject(SignalKConnectionService);
   private readonly auth = inject(AuthenticationService);
@@ -62,12 +61,6 @@ export class AppNetworkInitService implements OnDestroy {
   private datasetService: DatasetStreamService | null = null;
   private readonly _bootstrapStatus$ = new BehaviorSubject<TBootstrapStatus>('starting');
   private readonly _bootstrapIssue$ = new BehaviorSubject<IBootstrapIssue>({ reason: 'none' });
-
-  constructor () {
-    this.loggedInSubscription = this.auth.isLoggedIn$.subscribe((isLoggedIn) => {
-      this.isLoggedIn = isLoggedIn;
-    });
-  }
 
   private getErrorStatus(error: unknown): number | undefined {
     if (!error || typeof error !== 'object') {
@@ -88,12 +81,11 @@ export class AppNetworkInitService implements OnDestroy {
     try {
       await this.connectToServer();
 
-      if (!this.isLoggedIn && this.config?.useSharedConfig && this.config?.loginName && this.config?.loginPassword) {
-        this.showStartupStep('Signing in...');
-        await this.login();
-      }
+      this.showStartupStep('Checking sign-in...');
+      const session = await this.auth.refreshLoginStatus();
 
-      if (this.isLoggedIn && this.config?.useSharedConfig) {
+      // A signed-in user or device keeps its configuration on the server; anonymous, it stays in the browser.
+      if (this.auth.isSignedIn()) {
         // Wait for storage to be fully ready before accessing it
         this.showStartupStep('Loading configuration...');
         const storageReady = await this.storage.waitUntilReady();
@@ -117,14 +109,14 @@ export class AppNetworkInitService implements OnDestroy {
       this.showStartupStep('Loading history...');
       await this.getDatasetService().waitUntilReady();
 
-      if (!this.isLoggedIn && this.config?.useSharedConfig) {
-        this.router.navigate(['/login']); // need to set credentials
+      if (this.needsSignIn(session)) {
+        this.router.navigate(['/login']);
       }
 
     } catch (error) {
       startupDegraded = true;
       const status = this.getErrorStatus(error);
-      if (status === 404 && this.config?.useSharedConfig) {
+      if (status === 404 && this.auth.isSignedIn()) {
         const legacyUpgradeAvailable = await this.probeLegacyUpgradeAvailability(this.config.sharedConfigName);
         this._bootstrapIssue$.next({
           reason: 'missing-shared-config',
@@ -287,20 +279,13 @@ export class AppNetworkInitService implements OnDestroy {
     }
   }
 
-  private async login(): Promise<void> {
-    if (!this.isLoggedIn && this.config.useSharedConfig && this.config.loginName && this.config.loginPassword) {
-      try {
-        await this.auth.login({ usr: this.config.loginName, pwd: this.config.loginPassword });
-      } catch (error) {
-        const status = this.getErrorStatus(error);
-        if (status === 0) {
-          await this.router.navigate(['/settings']);
-        } else if (status === 401) {
-          await this.router.navigate(['/login']);
-        }
-        throw error;  // Re-throw the error to be handled by the caller
-      }
-    }
+  /**
+   * Opens the sign-in page when nobody is signed in and the server requires it, or when this
+   * device signs in (the user did not choose to continue without signing in).
+   */
+  private needsSignIn(session: ISession): boolean {
+    const signInExpected = this.config.useSharedConfig; // stored under the name KIP 4 reads
+    return session.kind === 'signed-out' || (session.kind === 'anonymous' && signInExpected);
   }
 
   private setLocalStorageConfig(): void {
@@ -331,6 +316,22 @@ export class AppNetworkInitService implements OnDestroy {
       this.setLocalStorageConfig();
       console.log(`[AppInit Network Service] Upgrading Connection version from 11 to 12`);
     }
+    this.removeStoredCredentials();
+  }
+
+  /**
+   * Earlier versions kept the user name and password in the browser to sign in again at each start.
+   * The server's session cookie replaces them: they are removed. The version stays 12, so KIP 4
+   * keeps the other connection settings.
+   */
+  private removeStoredCredentials(): void {
+    const stored: IConnectionConfig & { loginName?: string; loginPassword?: string; useDeviceToken?: boolean } = this.config;
+    if (!('loginName' in stored || 'loginPassword' in stored || 'useDeviceToken' in stored)) return;
+    delete stored.loginName;
+    delete stored.loginPassword;
+    delete stored.useDeviceToken;
+    this.setLocalStorageConfig();
+    console.log('[AppInit Network Service] Removed the stored sign-in credentials');
   }
 
   /** Writes the step under way under the startup spinner. */
@@ -346,7 +347,4 @@ export class AppNetworkInitService implements OnDestroy {
         console.log(`[AppInit Network Service] Error loading fonts: ${err}`)));
   }
 
-  ngOnDestroy(): void {
-    this.loggedInSubscription?.unsubscribe();
-  }
 }

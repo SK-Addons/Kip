@@ -13,12 +13,13 @@ import { StorageService } from './storage.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
 import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
-import { Injector } from '@angular/core';
+import { Injector, signal } from '@angular/core';
+import type { TSessionKind } from '../interfaces/signalk-auth.interfaces';
+import { sessionOf } from '../../../test-helpers/session.test-helper';
 
 describe('AppNetworkInitService', () => {
     let service: AppNetworkInitService;
 
-    const isLoggedIn$ = new BehaviorSubject<boolean>(false);
     const state$ = new BehaviorSubject<ConnectionState>(ConnectionState.Disconnected);
     const status = (message: string) => ({ message }) as IConnectionStatus;
     const status$ = new BehaviorSubject<IConnectionStatus>(status('Not connected'));
@@ -27,9 +28,15 @@ describe('AppNetworkInitService', () => {
         initializeConnection: vi.fn().mockResolvedValue(undefined)
     };
 
+    const isSignedIn = signal(false);
     const mockAuth = {
-        isLoggedIn$,
-        login: vi.fn().mockResolvedValue(undefined)
+        isSignedIn,
+        refreshLoginStatus: vi.fn()
+    };
+    /** The session the server reports at startup. */
+    const startWith = (kind: TSessionKind): void => {
+        isSignedIn.set(kind === 'user' || kind === 'device');
+        mockAuth.refreshLoginStatus.mockResolvedValue(sessionOf(kind));
     };
 
     const mockConnectionStateMachine = {
@@ -83,7 +90,8 @@ describe('AppNetworkInitService', () => {
     });
 
     beforeEach(() => {
-        isLoggedIn$.next(false);
+        startWith('open'); // no sign-in involved, unless a test sets one
+        mockStorage.getConfig.mockClear();
         state$.next(ConnectionState.Disconnected);
         mockConnectionStateMachine.currentState = ConnectionState.Disconnected;
         mockConnectionStateMachine.isHTTPConnected.mockReturnValue(false);
@@ -116,6 +124,59 @@ describe('AppNetworkInitService', () => {
 
     it('should be created', () => {
         expect(service).toBeTruthy();
+    });
+
+    describe('sign-in at startup', () => {
+        const storeConnection = (useSharedConfig: boolean, extra: Record<string, unknown> = {}): void =>
+            localStorage.setItem('connectionConfig', JSON.stringify({
+                configVersion: 12, kipUUID: 'kip-1', signalKSubscribeAll: false, useSharedConfig, sharedConfigName: 'default', ...extra
+            }));
+        afterEach(() => localStorage.removeItem('connectionConfig'));
+
+        it('loads the configuration from the server for a signed-in user', async () => {
+            storeConnection(true);
+            startWith('user');
+            await service.initNetworkServices();
+            expect(mockStorage.getConfig).toHaveBeenCalled();
+            expect(mockRouter.navigate).not.toHaveBeenCalledWith(['/login']);
+        });
+
+        it('opens the sign-in page when the server requires one', async () => {
+            storeConnection(false);
+            startWith('signed-out');
+            await service.initNetworkServices();
+            expect(mockRouter.navigate).toHaveBeenCalledWith(['/login']);
+        });
+
+        it('opens the sign-in page on a readable server only when this device signs in', async () => {
+            storeConnection(true);
+            startWith('anonymous');
+            await service.initNetworkServices();
+            expect(mockRouter.navigate).toHaveBeenCalledWith(['/login']);
+
+            mockRouter.navigate.mockClear();
+            storeConnection(false);
+            await service.initNetworkServices();
+            expect(mockRouter.navigate).not.toHaveBeenCalled();
+            expect(mockStorage.getConfig).not.toHaveBeenCalled();
+        });
+
+        it('starts without sign-in when the server security is off', async () => {
+            storeConnection(true);
+            startWith('open');
+            await service.initNetworkServices();
+            expect(mockRouter.navigate).not.toHaveBeenCalled();
+        });
+
+        it('removes the user name and password an earlier version stored', async () => {
+            storeConnection(true, { loginName: 'captain', loginPassword: 'secret', useDeviceToken: false });
+            await service.initNetworkServices();
+            const stored = JSON.parse(localStorage.getItem('connectionConfig') ?? '{}');
+            expect(stored).toMatchObject({ configVersion: 12, kipUUID: 'kip-1', useSharedConfig: true });
+            expect(stored).not.toHaveProperty('loginName');
+            expect(stored).not.toHaveProperty('loginPassword');
+            expect(stored).not.toHaveProperty('useDeviceToken');
+        });
     });
 
     it('connects to the server that serves KIP, whatever server an older configuration names', async () => {

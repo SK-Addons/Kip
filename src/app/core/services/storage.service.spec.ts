@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,7 +24,7 @@ describe('StorageService', () => {
             serverVersion$: new BehaviorSubject('2.0.0')
           }
         },
-        { provide: AuthenticationService, useValue: { isLoggedIn$: new BehaviorSubject(false) } }
+        { provide: AuthenticationService, useValue: { isSignedIn: signal(false) } }
       ]
     });
     service = TestBed.inject(StorageService);

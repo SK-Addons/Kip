@@ -1,0 +1,26 @@
+@let v = view();
+<section class="session" aria-label="Session">
+  <div class="session-head">
+    <span class="session-icon" [class.device]="v.icon === 'monitor'" aria-hidden="true">
+      <mat-icon>{{ v.icon }}</mat-icon>
+    </span>
+    <div class="session-text">
+      <div class="session-title">
+        <h3>{{ v.title }}</h3>
+        @if (v.chip; as chip) {
+          <mat-chip [class]="'chip-' + chip.tone" [disableRipple]="true">{{ chip.label }}</mat-chip>
+        }
+      </div>
+      @if (v.text) {
+        <p>{{ v.text }}</p>
+      }
+    </div>
+  </div>
+  @if (v.buttons.length) {
+    <div class="session-actions">
+      @for (button of v.buttons; track button.action) {
+        <button [matButton]="button.kind" type="button" (click)="run(button.action)">{{ button.label }}</button>
+      }
+    </div>
+  }
+</section>

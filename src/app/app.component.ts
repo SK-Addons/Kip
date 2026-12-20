@@ -126,6 +126,12 @@ export class AppComponent implements OnDestroy {
   constructor() {
     this._destroyRef.onDestroy(blockBrowserSwipes());
 
+    // Someone signed in or out (here, in another tab, or the session ended): the configuration in
+    // use belongs to the previous identity, so KIP restarts with the right one.
+    this.authenticationService.identityChanged$
+      .pipe(takeUntilDestroyed(this._destroyRef))
+      .subscribe(() => this.settings.reloadApp());
+
     // One message asks the user to touch the screen, for everything that waits for it.
     effect(() => {
       const message = this.activationPrompt();
@@ -225,10 +231,15 @@ export class AppComponent implements OnDestroy {
       this.missingConfigPromptShown = true;
       const cfgName = issue.sharedConfigName || 'default';
       const canUpgradeLegacy = issue.legacyUpgradeAvailable === true;
-      const actionLabel = canUpgradeLegacy ? 'Upgrade' : 'Create';
+      // A first sign-in on a browser that already has a configuration (for example a display that
+      // ran without a user, then got a device access token): offer to keep it.
+      const canCopyBrowserConfig = !canUpgradeLegacy && this.settings.browserConfig() !== null;
+      const actionLabel = canUpgradeLegacy ? 'Upgrade' : canCopyBrowserConfig ? 'Copy' : 'Create';
       const message = canUpgradeLegacy
         ? `Server is reachable, but no current version shared configuration '${cfgName}' exists for this user. A legacy configuration was found and can be upgraded. Upgrade now?`
-        : `Server is reachable, but no shared configuration '${cfgName}' exists for this user. Create a default configuration now?`;
+        : canCopyBrowserConfig
+          ? `There is no configuration '${cfgName}' on the server for this user yet. Copy the configuration of this browser to the server?`
+          : `Server is reachable, but no shared configuration '${cfgName}' exists for this user. Create a default configuration now?`;
       const ref = this.toast.show(
         message,
         0,
@@ -242,6 +253,8 @@ export class AppComponent implements OnDestroy {
         .subscribe(() => {
           if (canUpgradeLegacy) {
             this.upgrade.runUpgrade();
+          } else if (canCopyBrowserConfig) {
+            void this.settings.copyBrowserConfigToServer();
           } else {
             this.settings.resetSettings();
           }

@@ -1,7 +1,7 @@
 import { cloneDeep } from 'lodash-es';
 import { IEndpointStatus, SignalKConnectionService } from './signalk-connection.service';
 import { Injectable, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { IConfig } from "../interfaces/app-settings.interfaces";
 import { compare } from 'compare-versions';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -75,7 +75,7 @@ export class StorageService {
   constructor() {
     const server = this.server;
     // Subscriptions auto‑teardown via takeUntilDestroyed
-    this._auth.isLoggedIn$
+    toObservable(this._auth.isSignedIn)
       .pipe(takeUntilDestroyed())
       .subscribe(isLoggedIn => {
         this._isLoggedIn = isLoggedIn;

@@ -759,9 +759,6 @@ export const DemoConnectionConfig: IConnectionConfig = {
   "configVersion": 12,
   "kipUUID": UUID.create(),
   "signalKSubscribeAll": false,
-  "useDeviceToken": false,
-  "loginName": "",
-  "loginPassword": "",
   "useSharedConfig": false,
   "sharedConfigName": "default"
 }

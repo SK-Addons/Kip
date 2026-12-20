@@ -16,7 +16,7 @@ describe('ConfigurationUpgradeService', () => {
     };
 
     const mockAppSettings = {
-        useSharedConfig: true,
+        configOnServer: true,
         reloadApp: vi.fn(),
         getAppConfig: vi.fn().mockReturnValue({}),
         getDashboardConfig: vi.fn().mockReturnValue([]),
@@ -29,7 +29,7 @@ describe('ConfigurationUpgradeService', () => {
         mockStorage.listConfigs.mockClear();
         mockStorage.getConfig.mockClear();
         mockStorage.setConfig.mockReset().mockResolvedValue(undefined);
-        mockAppSettings.useSharedConfig = true;
+        mockAppSettings.configOnServer = true;
         mockAppSettings.reloadApp.mockClear();
 
         TestBed.configureTestingModule({
@@ -263,7 +263,7 @@ describe('ConfigurationUpgradeService', () => {
 
         beforeEach(() => {
             vi.useFakeTimers();
-            mockAppSettings.useSharedConfig = false;
+            mockAppSettings.configOnServer = false;
             const config = v12Config();
             localStorage.setItem('appConfig', JSON.stringify(config.app));
             localStorage.setItem('dashboardsConfig', JSON.stringify(config.dashboards));

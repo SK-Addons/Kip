@@ -1,385 +1,286 @@
-import { SignalKConnectionService, IEndpointStatus } from './signalk-connection.service';
-import { HttpClient, HttpResponse, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, OnDestroy, inject } from '@angular/core';
-import { BehaviorSubject, lastValueFrom, Subscription } from 'rxjs';
-import { distinctUntilChanged } from "rxjs/operators";
+import { HttpClient } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Subject, lastValueFrom, timeout } from 'rxjs';
+import { SignalKConnectionService } from './signalk-connection.service';
+import { AppLifecycleService } from './app-lifecycle.service';
+import { skHttpRequest } from './signalk-http-request.util';
+import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
+import type {
+  IDeviceAccessToken, ISession, ISkLoginStatus, TSessionKind, TSkUserLevel
+} from '../interfaces/signalk-auth.interfaces';
 
-export interface IAuthorizationToken {
-  expiry: number | null;
+const DEVICE_TOKEN_KEY = 'authorization_token';
+const LOGIN_STATUS_PATH = '/skServer/loginStatus';
+const LOGIN_PATH = '/signalk/v1/auth/login';
+const LOGOUT_PATH = '/signalk/v1/auth/logout';
+const LOGIN_STATUS_TIMEOUT_MS = 5000; // a hung server must not block the startup
+const RECENT_CHECK_MS = 2000; // checks asked within this time of an answer reuse it (socket open right after startup)
+const USER_LEVELS: readonly TSkUserLevel[] = ['admin', 'readwrite', 'readonly'];
+
+const UNKNOWN_SESSION: ISession = {
+  kind: 'unknown',
+  name: null,
+  level: null,
+  anonymousReadAllowed: false,
+  deviceAccessRequestsAllowed: false,
+  sso: { enabled: false, autoLogin: false, loginUrl: null, providerName: null }
+};
+
+/** Shape of the device token as stored in the browser (KIP 4 reads it too). */
+interface IStoredDeviceToken {
   token: string;
+  expiry: number | null;
   isDeviceAccessToken: boolean;
 }
 
-const loginEndpoint = 'auth/login';
-const logoutEndpoint = 'auth/logout';
-const validateTokenEndpoint = 'auth/validate';
-const tokenRenewalBuffer = 60; // nb of seconds before token expiration
-const MAX_TIMEOUT_MS = 2147483647; // Maximum safe delay for setTimeout (~24.8 days)
-
+/**
+ * Signal K session. KIP is served by the Signal K server, so a signed-in user is carried by the
+ * server's httpOnly session cookie, shared with the Admin UI and the other web apps of this browser:
+ * KIP never stores a password or a user token. The session state, the user's name and access
+ * level come from `GET /skServer/loginStatus`.
+ *
+ * A display without a user can use a device access token, kept in the browser. It is sent only
+ * when no user is signed in, so the two identities never mix (the server reads the cookie first
+ * on REST, but the token first on the WebSocket).
+ *
+ * @example
+ * const auth = inject(AuthenticationService);
+ * if (auth.canWrite()) { saveSomething(); }
+ */
 @Injectable({
   providedIn: 'root'
 })
-export class AuthenticationService implements OnDestroy {
-  private http = inject(HttpClient);
-  private conn = inject(SignalKConnectionService);
+export class AuthenticationService {
+  private readonly http = inject(HttpClient);
+  private readonly connection = inject(SignalKConnectionService);
 
-  private _IsLoggedIn$ = new BehaviorSubject<boolean>(false);
-  public isLoggedIn$ = this._IsLoggedIn$.asObservable();
-  private _authToken$ = new BehaviorSubject<IAuthorizationToken | null>(null);
-  public authToken$ = this._authToken$.asObservable();
-  private connectionEndpointSubscription: Subscription | null = null;
-  private authTokenSubscription: Subscription | null = null;
-  private renewalTimerId: ReturnType<typeof setTimeout> | null = null; // Node & browser compatible handle
-  private isRenewingToken = false; // Prevent overlapping renewals
+  private readonly _session = signal<ISession>(UNKNOWN_SESSION);
+  /** The current session; `unknown` until the first check. */
+  public readonly session = this._session.asReadonly();
 
-  // Network connection
-  private loginUrl: string | null = null;
-  private logoutUrl: string | null = null;
-  private validateTokenUrl: string | null = null;
+  private readonly _deviceToken = signal<IDeviceAccessToken | null>(this.loadDeviceToken());
+  /** The device access token kept in this browser, if any. */
+  public readonly deviceToken = this._deviceToken.asReadonly();
 
-  constructor()
-  {
-    // load local storage token
-    const tokenRaw = localStorage.getItem('authorization_token');
-    const token: IAuthorizationToken | null = tokenRaw ? JSON.parse(tokenRaw) : null;
-    if (token) {
-      if (token.isDeviceAccessToken) {
-        if (token.expiry === null) {
-          console.log('[Authentication Service] Device Access Token found with expiry: NEVER');
-          this._authToken$.next(token);
-        } else if (this.isTokenExpired(token.expiry)) {
-          console.log("[Authentication Service] Device Access Token expired. Deleting token");
-          localStorage.removeItem('authorization_token');
-        } else {
-          // We don't set logged . This is not a Session token.
-          console.log('[Authentication Service] Device Access Token found in Local Storage');
-          this._authToken$.next(token);
-        }
-      } else {
-        console.log('[Authentication Service] User session token found in Local Storage');
-        console.log('[Authentication Service] Deleting user session token');
-        localStorage.removeItem('authorization_token');
-      }
+  public readonly isUserSession = computed(() => this._session().kind === 'user');
+  public readonly isDeviceSession = computed(() => this._session().kind === 'device');
+  /** A user or a device is signed in: KIP keeps its configuration on the server. */
+  public readonly isSignedIn = computed(() => this.isUserSession() || this.isDeviceSession());
+  /** The server's security is off: no sign-in, everyone has full access. */
+  public readonly isSecurityOff = computed(() => this._session().kind === 'open');
+  public readonly isAdmin = computed(() => this._session().level === 'admin');
+  /** The session may change data and save the configuration. */
+  public readonly canWrite = computed(() => this.isSecurityOff() || this.isAdmin() || this._session().level === 'readwrite');
+
+  /**
+   * Token for the WebSocket and for embedded web app URLs: the device token, unless a user is
+   * signed in (the cookie then carries the session).
+   */
+  public readonly deviceTokenToSend = computed(() => this.isUserSession() ? null : this._deviceToken()?.token ?? null);
+
+  private readonly _identityChanged$ = new Subject<void>();
+  /**
+   * Emits when the identity changes after the first check: someone signed in or out, here or in
+   * another tab of this browser, or the session expired. The configuration in use belongs to the
+   * previous identity, so KIP restarts.
+   */
+  public readonly identityChanged$ = this._identityChanged$.asObservable();
+
+  // Checks can overlap (socket open and close): only the latest one may apply.
+  private loginStatusCheck = 0;
+  // After the first check, even one without an answer, any identity change restarts KIP.
+  private firstCheckDone = false;
+  private checkInFlight: Promise<ISession> | null = null;
+  private lastAnswerAt = 0;
+
+  constructor() {
+    // Back from the background: a sign-in or sign-out in another tab of this browser shows now.
+    inject(AppLifecycleService).resumed$
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => void this.refreshLoginStatus());
+  }
+
+  /**
+   * Asks the server who this browser is and updates the session. A check without a valid answer
+   * (network, timeout, an error from the server or from a proxy or tunnel while the server restarts)
+   * keeps the last known session: a short outage is not a sign-out.
+   *
+   * Several events ask at once (startup, socket open and close, coming back to the screen): a check
+   * already under way, or answered a moment ago, serves them. `force` always asks the server.
+   *
+   * @param options `force`: ask even if a check just answered (after sign-in or sign-out).
+   * @returns The session after the check.
+   * @example await auth.refreshLoginStatus(); if (auth.isSignedIn()) { loadServerConfig(); }
+   */
+  public refreshLoginStatus(options: { force?: boolean } = {}): Promise<ISession> {
+    if (!options.force) {
+      if (this.checkInFlight) return this.checkInFlight;
+      if (Date.now() - this.lastAnswerAt < RECENT_CHECK_MS) return Promise.resolve(this._session());
     }
-
-    // Token Subject subscription (react only when expiry changes) to schedule chunked renewal timer
-    this.authTokenSubscription = this._authToken$
-      .pipe(distinctUntilChanged((prev, curr) => prev?.expiry === curr?.expiry))
-      .subscribe(token => {
-        // Clear any previous scheduled timer
-        if (this.renewalTimerId) {
-          clearTimeout(this.renewalTimerId);
-          this.renewalTimerId = null;
-        }
-        if (!token || token.expiry == null) {
-          return; // Nothing to schedule (e.g., device token w/out expiry or logout)
-        }
-        this.scheduleRenewalChunk(token);
-      });
-
-    // Endpoint connection observer
-    this.connectionEndpointSubscription =  this.conn.serverServiceEndpoint$.subscribe((endpoint: IEndpointStatus) => {
-      if (endpoint.operation === 2 && endpoint.httpServiceUrl) {
-        const httpApiUrl: string = endpoint.httpServiceUrl.substring(0, endpoint.httpServiceUrl.length - 4); // this removes 'api/' from the end
-        this.loginUrl = httpApiUrl + loginEndpoint;
-        this.logoutUrl = httpApiUrl + logoutEndpoint;
-        this.validateTokenUrl = httpApiUrl + validateTokenEndpoint;
-      }
+    const check = this.checkLoginStatus();
+    this.checkInFlight = check;
+    void check.finally(() => {
+      if (this.checkInFlight === check) this.checkInFlight = null;
     });
+    return check;
   }
 
-  private scheduleRenewalChunk(token: IAuthorizationToken) {
-    if (token.expiry == null) {
-      return;
-    }
-
-    const now = Date.now();
-    const bufferedRenewMs = (token.expiry - tokenRenewalBuffer) * 1000; // ms timestamp when we WANT to renew
-    const remaining = bufferedRenewMs - now;
-
-    if (remaining <= 0) {
-      // We have reached or passed the buffered renewal point
-      this.handleTokenRenewal();
-      return;
-    }
-
-    const delay = Math.min(remaining, MAX_TIMEOUT_MS);
-    if (delay !== remaining) {
-      console.log(`[Authentication Service] Large renewal delay (${remaining} ms). Scheduling first chunk of ${delay} ms.`);
-    } else {
-      console.log(`[Authentication Service] Scheduling token renewal in ${delay} ms (buffered target: ${new Date(bufferedRenewMs).toISOString()})`);
-    }
-
-    this.renewalTimerId = setTimeout(() => {
-      this.renewalTimerId = null;
-      // Re-check conditions; token might have changed
-      const current = this._authToken$.getValue();
-      if (!current || current.expiry !== token.expiry) {
-        // Token changed or removed; new subscription handler will reschedule if needed
-        return;
+  private async checkLoginStatus(): Promise<ISession> {
+    const check = ++this.loginStatusCheck;
+    try {
+      const status = await lastValueFrom(
+        this.http.get<ISkLoginStatus>(this.connection.serverUrl + LOGIN_STATUS_PATH).pipe(timeout(LOGIN_STATUS_TIMEOUT_MS))
+      );
+      if (check === this.loginStatusCheck) {
+        this.lastAnswerAt = Date.now();
+        this.applySession(this.toSession(status));
       }
-      this.scheduleRenewalChunk(token); // recurse / advance to next chunk or perform renewal
-    }, delay);
-  }
-
-  private handleTokenRenewal(): void {
-    if (this.isRenewingToken) {
-      console.warn('[Authentication Service] Token renewal already in progress.');
-      return;
+    } catch (error) {
+      console.warn('[Authentication Service] Session check without answer; keeping the last session', error);
+    } finally {
+      if (check === this.loginStatusCheck) this.firstCheckDone = true;
     }
-
-    this.isRenewingToken = true;
-
-    const tokenRaw = localStorage.getItem('authorization_token');
-    const token: IAuthorizationToken | null = tokenRaw ? JSON.parse(tokenRaw) : null;
-    if (!token) {
-      console.warn('[Authentication Service] No token found in local storage. Cannot renew.');
-      this.isRenewingToken = false;
-      return;
-    }
-
-    if (token.isDeviceAccessToken) {
-      console.warn('[Authentication Service] Device Access Token expired. Manual renewal required.');
-      this.isRenewingToken = false;
-    } else {
-      if (token.expiry == null) {
-        console.warn('[Authentication Service] Session token has no expiry. Skipping renewal scheduling.');
-        this.isRenewingToken = false;
-        return;
-      }
-      const nowSec = Math.floor(Date.now() / 1000);
-      const remainingSec = token.expiry - nowSec;
-      if (this.isTokenExpired(token.expiry)) {
-        console.log('[Authentication Service] User session Token expired. Cannot renew.');
-        this.isRenewingToken = false;
-      } else if (remainingSec > tokenRenewalBuffer) {
-        // Premature trigger (e.g., due to large timeout chunk boundary). Reschedule properly.
-        console.log(`[Authentication Service] Renewal trigger fired early; ${remainingSec}s remaining (> buffer ${tokenRenewalBuffer}s). Rescheduling.`);
-        this.isRenewingToken = false;
-        this.scheduleRenewalChunk(token);
-      } else {
-        console.log(`[Authentication Service] User session Token within renewal window (${remainingSec}s remaining). Renewing token...`);
-        const connectionConfigRaw = localStorage.getItem('connectionConfig');
-        const connectionConfig = connectionConfigRaw ? JSON.parse(connectionConfigRaw) : null;
-        if (!connectionConfig?.loginName || !connectionConfig?.loginPassword) {
-          this.isRenewingToken = false;
-          console.warn('[Authentication Service] Missing connection credentials for token renewal.');
-          return;
-        }
-        this.login({ usr: connectionConfig.loginName, pwd: connectionConfig.loginPassword })
-          .then(() => {
-            console.log('[Authentication Service] Token successfully renewed.');
-          })
-          .catch((error: HttpErrorResponse) => {
-            console.error('[Authentication Service] Token renewal failed. Server returned:', error.error);
-          })
-          .finally(() => {
-            this.isRenewingToken = false;
-          });
-      }
-    }
+    return this._session();
   }
 
   /**
-   * ASync server login API function. Handles logout, token and logged in status.
+   * Signs in with a Signal K user. The server sets its session cookie in this browser, for a long
+   * time ("remember me"); KIP keeps nothing.
    *
-   * @param {{ usr: string; pwd: string; }} { usr, pwd }
-   * @return {*}  {Promise<void>}
-   * @throws {Error} If the login URL is not set or if the HTTP request fails.
-   * @memberof AuthenticationService
-   *
-   * @description
-   * This method may throw errors or return a rejected promise if login fails due to network issues,
-   * invalid credentials, or server errors. Consumers should handle errors using try/catch or .catch().
+   * @param username Signal K user name.
+   * @param password Its password.
+   * @returns Null on success, else the server's error (`unauthorized` for a wrong user or password).
+   * @example const error = await auth.login('captain', password); if (error?.reason === 'unauthorized') { … }
    */
-  public async login({ usr, pwd }: { usr: string; pwd: string; }): Promise<void> {
-    const serverLoginFullUrl = this.loginUrl;
-
-
-    if (this._IsLoggedIn$.getValue()) {
-      await this.logout(true);
-    }
-    if (!serverLoginFullUrl) {
-      console.error("[Authentication Service] Login URL is not set. Cannot perform login.");
-      this.deleteToken();
-      throw new Error("Login URL is not set.");
-    }
-    await lastValueFrom(this.http.post<{ token: string }>(serverLoginFullUrl, {"username" : usr, "password" : pwd}, {observe: 'response'}))
-      .then((loginResponse: HttpResponse<{ token: string }>) => {
-          console.log("[Authentication Service] User " + usr + " login successful");
-        if (loginResponse.body?.token) {
-            this.setSession(loginResponse.body.token);
-          } else {
-            throw new Error('Login response did not include a token');
-          }
-      })
-      .catch(error => {
-        this.deleteToken();
-        this.handleError(error);
-      });
-  }
-
-  private handleError(error: HttpErrorResponse) {
-    if (error.status === 0) {
-      // A client-side or network error occurred. Handle it accordingly.
-      this.deleteToken();
-    }
-    throw error;
-  }
-
-  /**
-   * Sets the in-memory session token details (token and extracted expiration date)
-   * post user authentication and save it to LocalStorage.
-   *
-   * @private
-   * @param {*} token token returned by the login API call
-   * @memberof AuthenticationService
-   */
-  private setSession(token: string): void {
-    if (token) {
-      const expiry = (JSON.parse(atob(token.split('.')[1]))).exp;
-      const authorizationToken: IAuthorizationToken = {
-        token: '', expiry: null, isDeviceAccessToken: false
-      };
-
-      if(expiry === undefined) {
-        authorizationToken.token = token;
-        console.log("[Authentication Service] User Session Token received. Token Expiration: NEVER");
-        this._IsLoggedIn$.next(true);
-        this._authToken$.next(authorizationToken);
-        localStorage.setItem('authorization_token', JSON.stringify(authorizationToken));
-      } else if (this.isTokenExpired(expiry)) {
-        console.log("[Authentication Service] Received expired Session Token from server");
-      } else {
-        authorizationToken.token = token;
-        authorizationToken.expiry = expiry;
-        const tokenExpiry = authorizationToken.expiry;
-        console.log("[Authentication Service] Session Authorization Token received. Token Expiration: " + (tokenExpiry != null ? this.getTokenExpirationDate(tokenExpiry) : 'NEVER'));
-        this._IsLoggedIn$.next(true);
-        this._authToken$.next(authorizationToken);
-        localStorage.setItem('authorization_token', JSON.stringify(authorizationToken));
-      }
-    }
-  }
-
-  /**
-   * Validates if a token is expired.
-   *
-   * @private
-   * @param {number} expiry Expiration date in ms extracted from the token
-   * @return {*}  {boolean} True if expired
-   * @memberof AuthenticationService
-   */
-  private isTokenExpired(expiry: number): boolean {
-    return (Math.floor((new Date).getTime() / 1000)) >= expiry;
-  }
-
-  /**
-   * Returns a Date() object based on a expiry value of a token. If you
-   * include optional param buffer, it will return a date, minus this value.
-   * Use buffer as a time window to renew a token.
-   *
-   * @private
-   * @param {number} dateAsSeconds Expiration date value in seconds (starting from 1970...)
-   * @param {number} buffer Optional value in seconds. will deduct the returned Date by the buffer value
-   * @return {*}  {Date} UTC expiration date
-   * @memberof AuthenticationService
-   */
-  private getTokenExpirationDate(dateAsSeconds: number, buffer?: number): Date {
-    let date = new Date(0);
-
-    if(buffer) {
-      const bufferedDate = new Date(0);
-      bufferedDate.setUTCSeconds(dateAsSeconds - buffer);
-      date = bufferedDate;
-    } else {
-      date.setUTCSeconds(dateAsSeconds);
-    }
-    return date;
-  }
-
-  // not yet implemented by Signal K but part of the specs. Using contained token string expiration value instead for now
-  private renewToken() {
-    if (!this.validateTokenUrl) {
-      throw new Error('Validation token URL is not set');
-    }
-    return this.http.post<HttpResponse<Response>>(this.validateTokenUrl, null, {observe: 'response'});
-  }
-
-  /**
-   * Async function to server logout API to kill the session token, deletes the
-   * token from local storage and sets isLoggedIn$ to false
-   *
-   * @return {*}  {Promise<void>}
-   * @memberof AuthenticationService
-   */
-  public async logout(isLoginAction: boolean): Promise<void> {
-    if (!this.logoutUrl) {
-      this._IsLoggedIn$.next(false);
-      if (!isLoginAction) {
-        this._authToken$.next(null);
-      }
-      return;
-    }
-    localStorage.removeItem('authorization_token');
-    await lastValueFrom(this.http.put(this.logoutUrl, null))
-      .then(() => {
-        this._IsLoggedIn$.next(false);
-        if (!isLoginAction) {
-          this._authToken$.next(null);
-        }
-        console.log("[Authentication Service] User logged out");
-    })
-    .catch(error => {
-      console.error(error)
+  public async login(username: string, password: string): Promise<ISkHttpError | null> {
+    const result = await skHttpRequest(this.http, 'POST', this.connection.serverUrl + LOGIN_PATH, {
+      body: { username, password, rememberMe: true }
     });
+    if (!result.ok) return result.error;
+    await this.refreshLoginStatus({ force: true });
+    return null;
   }
 
-  public deleteToken() {
-    if (!this._authToken$) {
-      return;
-    }
-
-    console.log('[Authentication Service] Deleting Authorization token');
-    localStorage.removeItem('authorization_token');
-    this._IsLoggedIn$.next(false);
-    this._authToken$.next(null);
+  /**
+   * Signs the user out of this browser: the Admin UI and the other web apps of this browser too.
+   * Other devices stay signed in.
+   *
+   * @example await auth.logout();
+   */
+  public async logout(): Promise<void> {
+    await skHttpRequest(this.http, 'PUT', this.connection.serverUrl + LOGOUT_PATH);
+    await this.refreshLoginStatus({ force: true });
   }
 
+  /**
+   * Keeps a device access token the server approved, then checks the session again.
+   *
+   * @param token The JWT from the approved access request.
+   * @example auth.setDeviceAccessToken(delta.accessRequest.token);
+   */
   public setDeviceAccessToken(token: string): void {
-    if (token) {
-      const expiry = (JSON.parse(atob(token.split('.')[1]))).exp;
-      const authorizationToken: IAuthorizationToken = {
-        token: '', expiry: null, isDeviceAccessToken: true
-      };
+    const deviceToken = this.toDeviceToken(token);
+    if (!deviceToken) {
+      console.warn('[Authentication Service] Received an expired device access token');
+      return;
+    }
+    const stored: IStoredDeviceToken = { token, expiry: deviceToken.expiry, isDeviceAccessToken: true };
+    localStorage.setItem(DEVICE_TOKEN_KEY, JSON.stringify(stored));
+    this._deviceToken.set(deviceToken);
+    void this.refreshLoginStatus({ force: true });
+  }
 
-      if(expiry === undefined) {
-        authorizationToken.token = token;
-        console.log("[Authentication Service] Device Access Token received. Token Expiration: NEVER");
-        this._IsLoggedIn$.next(false);
-        this._authToken$.next(authorizationToken);
-        localStorage.setItem('authorization_token', JSON.stringify(authorizationToken));
-      } else if (this.isTokenExpired(expiry)) {
-        console.log("[Authentication Service] Received expired Device Access Token from server");
+  /**
+   * Forgets the device access token of this browser, then checks the session again.
+   *
+   * @example auth.removeDeviceAccessToken();
+   */
+  public removeDeviceAccessToken(): void {
+    localStorage.removeItem(DEVICE_TOKEN_KEY);
+    this._deviceToken.set(null);
+    void this.refreshLoginStatus({ force: true });
+  }
 
-      } else {
-        authorizationToken.token = token;
-        authorizationToken.expiry = expiry;
-        const tokenExpiry = authorizationToken.expiry;
-        console.log("[Authentication Service] Device Access Token received. Token Expiration: " + (tokenExpiry != null ? this.getTokenExpirationDate(tokenExpiry) : 'NEVER'));
-        this._IsLoggedIn$.next(false);
-        this._authToken$.next(authorizationToken);
-        localStorage.setItem('authorization_token', JSON.stringify(authorizationToken));
-      }
+  private applySession(session: ISession): void {
+    const previous = this._session();
+    this._session.set(session);
+    if (this.firstCheckDone && this.identityOf(previous) !== this.identityOf(session)) {
+      console.log(`[Authentication Service] Identity changed: ${this.identityOf(previous)} → ${this.identityOf(session)}`);
+      this._identityChanged$.next();
     }
   }
 
-  ngOnDestroy(): void {
-    this.connectionEndpointSubscription?.unsubscribe();
-    this.authTokenSubscription?.unsubscribe();
-    if (this.renewalTimerId) {
-      clearTimeout(this.renewalTimerId);
-      this.renewalTimerId = null;
+  private identityOf(session: ISession): string {
+    switch (session.kind) {
+      case 'user':
+      case 'device':
+        return `${session.kind}:${session.name ?? ''}`;
+      case 'open':
+        return 'open';
+      default:
+        return 'none';
+    }
+  }
+
+  private toSession(status: ISkLoginStatus): ISession {
+    const signedIn = status?.status === 'loggedIn';
+    const name = signedIn ? status?.username ?? null : null;
+    const deviceId = this._deviceToken()?.deviceId;
+    let kind: TSessionKind;
+    if (signedIn) {
+      // With a device token and no session cookie, the server answers for the device.
+      kind = deviceId && name === deviceId ? 'device' : 'user';
+    } else if (status?.authenticationRequired === false) {
+      kind = 'open';
+    } else {
+      kind = status?.readOnlyAccess ? 'anonymous' : 'signed-out';
+    }
+    return {
+      kind,
+      name,
+      level: signedIn ? USER_LEVELS.find(level => level === status?.userLevel) ?? null : null,
+      anonymousReadAllowed: status?.readOnlyAccess === true,
+      deviceAccessRequestsAllowed: status?.allowDeviceAccessRequests === true,
+      sso: {
+        enabled: status?.oidcEnabled === true,
+        autoLogin: status?.oidcAutoLogin === true,
+        loginUrl: status?.oidcLoginUrl ?? null,
+        providerName: status?.oidcProviderName ?? null
+      }
+    };
+  }
+
+  private loadDeviceToken(): IDeviceAccessToken | null {
+    const raw = localStorage.getItem(DEVICE_TOKEN_KEY);
+    if (!raw) return null;
+    try {
+      const stored = JSON.parse(raw) as IStoredDeviceToken;
+      // A user session token from an earlier KIP (the session cookie replaces it), or an expired token.
+      const deviceToken = stored?.isDeviceAccessToken && stored.token ? this.toDeviceToken(stored.token) : null;
+      if (!deviceToken) localStorage.removeItem(DEVICE_TOKEN_KEY);
+      return deviceToken;
+    } catch {
+      localStorage.removeItem(DEVICE_TOKEN_KEY);
+      return null;
+    }
+  }
+
+  /** Reads a device token's expiry and client id; null when it has expired. */
+  private toDeviceToken(token: string): IDeviceAccessToken | null {
+    const payload = this.decodePayload(token);
+    const expiry = typeof payload?.['exp'] === 'number' ? payload['exp'] : null;
+    if (expiry !== null && Math.floor(Date.now() / 1000) >= expiry) return null;
+    const deviceId = typeof payload?.['device'] === 'string' ? payload['device'] : null;
+    return { token, expiry, deviceId };
+  }
+
+  private decodePayload(token: string): Record<string, unknown> | null {
+    try {
+      const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      return JSON.parse(atob(part)) as Record<string, unknown>;
+    } catch {
+      return null;
     }
   }
 }

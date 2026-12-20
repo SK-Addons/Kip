@@ -178,6 +178,7 @@ Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
   },
 });
 import './test-shims/steelseries-shim';
+import { sessionOf } from './test-helpers/session.test-helper';
 // Global test configuration (providers, stubs) inlined to avoid module resolution issues.
 import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -193,7 +194,7 @@ import { AppNetworkInitService } from './app/core/services/app-initNetwork.servi
 import { AuthenticationService } from './app/core/services/authentication.service';
 import { ActivatedRoute } from '@angular/router';
 import { SettingsService } from './app/core/services/settings.service';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { ReactiveFormsModule, FormGroupDirective, FormGroup } from '@angular/forms';
 // Note: Avoid globally providing directive stubs for Host2 directives because it breaks their own specs.
 // If a specific spec needs them, it should declare/provide local stubs in that spec.
@@ -263,12 +264,21 @@ class AppNetworkInitServiceStub {
 }
 class AuthenticationServiceStub {
   // Minimal stub surface for tests that inject AuthenticationService
-  private _isLoggedIn$ = new BehaviorSubject<boolean>(false);
-  public isLoggedIn$ = this._isLoggedIn$.asObservable();
-  private _authToken$ = new BehaviorSubject<{ expiry: number | null; token: string | null; isDeviceAccessToken: boolean } | null>(null);
-  public authToken$ = this._authToken$.asObservable();
-  login = async () => { this._isLoggedIn$.next(true); };
-  logout = async () => { this._isLoggedIn$.next(false); this._authToken$.next(null); };
+  public identityChanged$ = new Subject<void>().asObservable();
+  public session = signal(sessionOf('anonymous'));
+  public deviceToken = signal(null);
+  public isUserSession = signal(false);
+  public isDeviceSession = signal(false);
+  public isSignedIn = signal(false);
+  public isSecurityOff = signal(false);
+  public isAdmin = signal(false);
+  public canWrite = signal(false);
+  public deviceTokenToSend = signal<string | null>(null);
+  refreshLoginStatus = async () => this.session();
+  login = async () => null;
+  logout = async () => undefined;
+  setDeviceAccessToken = (): void => undefined;
+  removeDeviceAccessToken = (): void => undefined;
 }
 // ActivatedRoute stub must expose observable params/queryParams for components piping them
 const ActivatedRouteStub = {
@@ -372,9 +382,6 @@ class SettingsServiceStub {
   private _connectionConfig: import('./app/core/interfaces/app-settings.interfaces').IConnectionConfig = {
     configVersion: 12,
     signalKSubscribeAll: false,
-    useDeviceToken: false,
-    loginName: '',
-    loginPassword: '',
     useSharedConfig: false,
     sharedConfigName: '',
     kipUUID: 'test-uuid'
@@ -472,7 +479,8 @@ class SettingsServiceStub {
 
   // Additional APIs required by various specs/services
   public getConnectionConfig() { return this._connectionConfig; }
-  public setConnectionConfig(v: typeof this._connectionConfig) { this._connectionConfig = { ...v }; }
+  public setSubscribeAll(v: boolean) { this._connectionConfig = { ...this._connectionConfig, signalKSubscribeAll: v }; }
+  public setSignInExpected(v: boolean) { this._connectionConfig = { ...this._connectionConfig, useSharedConfig: v }; }
   public getNightModeBrightness(): number { return this.nightModeBrightnessSubject.value; }
   public getNotificationServiceConfigAsO(): Observable<import('./app/core/interfaces/app-settings.interfaces').INotificationConfig> { return this._notificationConfig.asObservable(); }
   public getNotificationConfig(): import('./app/core/interfaces/app-settings.interfaces').INotificationConfig { return this._notificationConfig.value; }

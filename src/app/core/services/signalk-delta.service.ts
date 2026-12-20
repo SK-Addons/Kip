@@ -6,7 +6,7 @@ import { webSocket, WebSocketSubject } from 'rxjs/webSocket';
 import { ISignalKDeltaMessage, ISignalKMeta, ISignalKUpdateMessage } from '../interfaces/signalk-interfaces';
 import { IMeta, IPathValueData } from "../interfaces/app-interfaces";
 import { SignalKConnectionService, IEndpointStatus } from './signalk-connection.service'
-import { AuthenticationService, IAuthorizationToken } from './authentication.service';
+import { AuthenticationService } from './authentication.service';
 import { ConnectionStateMachine, ConnectionState } from './connection-state-machine.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -24,7 +24,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 export interface IStreamStatus {
   operation: number;
   message: string;
-  hasToken: boolean;
 }
 
 /** What `emitValue` adds for a value Signal K timed out. */
@@ -58,7 +57,6 @@ export class SignalKDeltaService implements OnDestroy {
   public streamEndpoint: IStreamStatus = {
     operation: 0,
     message: "Not connected",
-    hasToken: false,
   }
   public streamEndpoint$: BehaviorSubject<IStreamStatus> = new BehaviorSubject<IStreamStatus>(this.streamEndpoint);
 
@@ -74,9 +72,6 @@ export class SignalKDeltaService implements OnDestroy {
   private _closedOnPurposeGeneration = 0;
   public socketWSCloseEvent$ = new Subject<CloseEvent>();
   public socketWSOpenEvent$ = new Subject<Event>();
-
-  // Token
-  private authToken: IAuthorizationToken | null = null;
 
   private server = inject(SignalKConnectionService);
   private auth = inject(AuthenticationService);
@@ -134,36 +129,20 @@ export class SignalKDeltaService implements OnDestroy {
         }
       });
 
-    // Monitor Token changes
-    this.auth.authToken$
-      .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe((token: IAuthorizationToken | null) => {
-        if (this.authToken != token) {
-          this.authToken = token;
-
-          // If WebSocket is connected, reconnect with new token
-          if (this.socketWS$ && this.connectionStateMachine.isFullyConnected()) {
-            this.closeWS('Token changed');
-            this.connectionStateMachine.startWebSocketConnection();
-          }
-        }
-      });
-
     // WebSocket Open Event Handling
     this.socketWSOpenEvent$
       .pipe(takeUntilDestroyed(this._destroyRef))
       .subscribe(() => {
         this.streamEndpoint.message = "Connected";
         this.streamEndpoint.operation = 2;
-        if (this.authToken) {
-          console.log("[Delta Service] WebSocket connected with Authorization Token")
-        } else {
-          console.log("[Delta Service] WebSocket connected without Authorization Token");
-        }
+        console.log("[Delta Service] WebSocket connected");
         this.streamEndpoint$.next(this.streamEndpoint);
 
         // Notify ConnectionStateMachine of successful WebSocket connection
         this.connectionStateMachine.onWebSocketConnected();
+
+        // A session that changed while the socket was down (expired, or another user signed in in this browser) shows now.
+        void this.auth.refreshLoginStatus();
       });
 
   }
@@ -190,6 +169,9 @@ export class SignalKDeltaService implements OnDestroy {
 
       // Notify ConnectionStateMachine of WebSocket error
       this.connectionStateMachine.onWebSocketError('WebSocket connection lost');
+
+      // The server may have dropped the socket because the session ended.
+      void this.auth.refreshLoginStatus();
     }
     this.streamEndpoint$.next(this.streamEndpoint);
   }
@@ -271,11 +253,10 @@ export class SignalKDeltaService implements OnDestroy {
    */
   private getNewWebSocket(): WebSocketSubject<object> {
     let args = this.WS_CONNECTION_SUBSCRIBE + this.SubscriptionType + this.WS_CONNECTION_META;
-    if (this.authToken != null) {
-      args += "&token=" + this.authToken.token;
-      this.streamEndpoint.hasToken = true;
-    } else {
-      this.streamEndpoint.hasToken = false;
+    // The session cookie goes with the upgrade request; a device token only when no user is signed in.
+    const deviceToken = this.auth.deviceTokenToSend();
+    if (deviceToken) {
+      args += "&token=" + deviceToken;
     }
     const generation = ++this._socketGeneration;
     return webSocket({

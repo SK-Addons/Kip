@@ -6,9 +6,10 @@ export interface IConnectionConfig {
   configVersion: number;
   kipUUID: string;
   signalKSubscribeAll: boolean;
-  useDeviceToken: boolean;
-  loginName: string;
-  loginPassword: string;
+  /**
+   * A user signs in on this device: with no session, KIP opens the sign-in page. False once the user
+   * chose to continue without signing in. (The name is the one KIP 4 reads.)
+   */
   useSharedConfig: boolean;
   sharedConfigName: string;
 }

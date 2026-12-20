@@ -1,5 +1,4 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { UntypedFormBuilder, UntypedFormGroup, Validators, FormsModule, ReactiveFormsModule }    from '@angular/forms';
 
 import { AuthenticationService } from '../../../../core/services/authentication.service';
@@ -39,19 +38,17 @@ export class SettingsConfigComponent {
   private auth = inject(AuthenticationService);
   private fb = inject(UntypedFormBuilder);
 
-  private authToken = toSignal(this.auth.authToken$, { initialValue: null });
   private serverConfigListSignal = signal<IRemoteConfig[]>([]);
-  private hasTokenSignal = computed(() => Boolean(this.authToken()?.token));
-  private isTokenTypeDeviceSignal = computed(() => Boolean(this.authToken()?.isDeviceAccessToken));
 
   protected readonly pageTitle: string = "Configurations";
 
+  /** Server configurations need a signed-in user or device. */
   public get hasToken(): boolean {
-    return this.hasTokenSignal();
+    return this.auth.isSignedIn();
   }
 
   public get isTokenTypeDevice(): boolean {
-    return this.isTokenTypeDeviceSignal();
+    return this.auth.isDeviceSession();
   }
 
   public supportApplicationData = this.storageSvc.isAppDataSupported;
@@ -78,8 +75,8 @@ export class SettingsConfigComponent {
       return;
     }
 
-    if (this.hasTokenSignal()) {
-      this.saveConfigScope = this.isTokenTypeDeviceSignal() ? 'global' : 'user';
+    if (this.auth.isSignedIn()) {
+      this.saveConfigScope = this.auth.isDeviceSession() ? 'global' : 'user';
       this.getServerConfigList();
       return;
     }
@@ -243,7 +240,7 @@ export class SettingsConfigComponent {
 
   public getActiveConfig(): IConfig {
     let conf: IConfig;
-    if (this.settings.useSharedConfig) {
+    if (this.settings.configOnServer) {
       conf = this.getLocalConfigFromMemory();
     } else {
       conf = this.getLocalConfigFromLocalStorage();

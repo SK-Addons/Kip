@@ -9,6 +9,7 @@ import { ToastService } from './toast.service';
 describe('SignalkRequestsService', () => {
   let service: SignalkRequestsService;
   let fromServer: Subject<ISignalKDeltaMessage>;
+  let socketClosed: Subject<CloseEvent>;
   let dismissed: Subject<void>;
   let answers: skRequest[];
   const publishDelta = vi.fn();
@@ -23,13 +24,14 @@ describe('SignalkRequestsService', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     fromServer = new Subject();
+    socketClosed = new Subject();
     show.mockImplementation(() => {
       dismissed = new Subject();
       return { afterDismissed: () => dismissed };
     });
     TestBed.configureTestingModule({
       providers: [
-        { provide: SignalKDeltaService, useValue: { subscribeRequestUpdates: () => fromServer, publishDelta } },
+        { provide: SignalKDeltaService, useValue: { subscribeRequestUpdates: () => fromServer, publishDelta, socketWSCloseEvent$: socketClosed } },
         { provide: ToastService, useValue: { show } }
       ]
     });
@@ -97,5 +99,24 @@ describe('SignalkRequestsService', () => {
 
     expect(show).not.toHaveBeenCalled();
     expect(answers).toEqual([expect.objectContaining({ statusCode: 403 })]);
+  });
+
+  describe('device access request', () => {
+    it('waits for the approval, then hands the token to the session', () => {
+      const requestId = service.requestDeviceAccessToken();
+      expect(service.deviceAccessPending()).toBe(true);
+
+      fromServer.next({ requestId, state: 'COMPLETED', statusCode: 200, accessRequest: { permission: 'APPROVED', token: 'h.e30.s' } } as ISignalKDeltaMessage);
+
+      expect(service.deviceAccessPending()).toBe(false);
+    });
+
+    it('stops waiting when the socket that sent the request closes', () => {
+      service.requestDeviceAccessToken();
+      socketClosed.next(new CloseEvent('close'));
+
+      expect(service.deviceAccessPending()).toBe(false);
+      expect(shown().some(text => text.includes('Request it again'))).toBe(true);
+    });
   });
 });

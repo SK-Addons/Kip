@@ -16,6 +16,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { StorageService } from './storage.service';
 import { Dashboard } from './dashboard.service';
 import { SignalKConnectionService } from '../services/signalk-connection.service';
+import { AuthenticationService } from './authentication.service';
 import { compare } from 'compare-versions';
 
 
@@ -42,6 +43,7 @@ export class SettingsService {
   private readonly storage = inject(StorageService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly server = inject(SignalKConnectionService);
+  private readonly auth = inject(AuthenticationService);
 
   private unitDefaults: BehaviorSubject<IUnitDefaults> = new BehaviorSubject<IUnitDefaults>({});
   private themeName: BehaviorSubject<string> = new BehaviorSubject<string>(defaultTheme);
@@ -60,10 +62,10 @@ export class SettingsService {
   private widgetTitleSize: BehaviorSubject<WidgetTitleSize | undefined> = new BehaviorSubject<WidgetTitleSize | undefined>(undefined);
 
   public signalKSubscribeAll = false;
-  private useDeviceToken = false;
-  private loginName = '';
-  private loginPassword = '';
-  public useSharedConfig = true;
+  /** A user signs in on this device (stored as `useSharedConfig` in the connection settings). */
+  private signInExpected = true;
+  /** The configuration is on the server: a user or a device was signed in when KIP started. */
+  public configOnServer = false;
   private sharedConfigName = 'default';
   private activeConfig: IConfig = { app: null, theme: null, dashboards: [] };
 
@@ -92,7 +94,7 @@ export class SettingsService {
   }
 
   private async startup(): Promise<void> {
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       if (!this.storage.isRemoteContextBootstrapped() || this.storage.initConfig === null) {
         console.warn('[AppSettings Service] Shared configuration enabled but remote bootstrap handoff is missing. Waiting for explicit recovery action.');
         return;
@@ -130,10 +132,8 @@ export class SettingsService {
     }
 
     this.signalKSubscribeAll = config.signalKSubscribeAll;
-    this.useDeviceToken = config.useDeviceToken;
-    this.loginName = config.loginName;
-    this.loginPassword = config.loginPassword;
-    this.useSharedConfig = config.useSharedConfig;
+    this.signInExpected = config.useSharedConfig ?? true;
+    this.configOnServer = this.auth.isSignedIn();
     this.sharedConfigName = config.sharedConfigName;
     this.kipUUID = config.kipUUID;
   }
@@ -298,7 +298,7 @@ export class SettingsService {
   }
   public setDefaultUnits(newDefaults: IUnitDefaults) {
     this.unitDefaults.next(newDefaults);
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('Array<IUnitDefaults>', newDefaults);
 
     } else {
@@ -320,19 +320,26 @@ export class SettingsService {
     return this.buildConnectionStorageObject();
   }
 
-  public setConnectionConfig(value: IConnectionConfig) {
-    this.loginName = value.loginName;
-    this.loginPassword = value.loginPassword;
-    this.useSharedConfig = value.useSharedConfig;
-    this.signalKSubscribeAll = value.signalKSubscribeAll;
-    if (!value.useSharedConfig) {
-      this.useDeviceToken = true;
-    } else this.useDeviceToken = false;
+  /**
+   * Whether the WebSocket subscribes to remote sources (AIS, DSC targets) too. Applies at the next start.
+   *
+   * @param subscribeAll True to subscribe to all contexts.
+   * @example settings.setSubscribeAll(true); settings.reloadApp();
+   */
+  public setSubscribeAll(subscribeAll: boolean): void {
+    this.signalKSubscribeAll = subscribeAll;
     this.saveConnectionConfigToLocalStorage();
   }
 
-  public setUseDeviceToken(useDeviceToken: boolean) {
-    this.useDeviceToken = useDeviceToken;
+  /**
+   * Whether a user signs in on this device. False when the user continues without signing in or
+   * signs out: KIP then starts without the sign-in page.
+   *
+   * @param expected True to open the sign-in page at startup when nobody is signed in.
+   * @example settings.setSignInExpected(false);
+   */
+  public setSignInExpected(expected: boolean): void {
+    this.signInExpected = expected;
     this.saveConnectionConfigToLocalStorage();
   }
 
@@ -355,7 +362,7 @@ export class SettingsService {
 
   public setThemeName(newTheme: string) {
     this.themeName.next(newTheme);
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       const theme: IThemeConfig = {
         themeName: newTheme
       }
@@ -378,7 +385,7 @@ export class SettingsService {
     this.autoNightMode.next(enabled);
     const appConf = this.buildAppStorageObject();
 
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -402,7 +409,7 @@ export class SettingsService {
     this.redNightMode.next(enabled);
     const appConf = this.buildAppStorageObject();
 
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -422,7 +429,7 @@ export class SettingsService {
     this.isRemoteControl.next(enabled);
     const appConf = this.buildAppStorageObject();
 
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -442,7 +449,7 @@ export class SettingsService {
     this.instanceName.next(name);
     const appConf = this.buildAppStorageObject();
 
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -468,7 +475,7 @@ export class SettingsService {
     this.splitShellEnabled.next(enabled);
     const appConf = this.buildAppStorageObject();
 
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -485,7 +492,7 @@ export class SettingsService {
     this.splitShellSide.next(side);
     const appConf = this.buildAppStorageObject();
 
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -504,7 +511,7 @@ export class SettingsService {
     this.widgetTitleSize.next(size);
     const appConf = this.buildAppStorageObject();
 
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -521,7 +528,7 @@ export class SettingsService {
     this.widgetHistoryDisabled.next(disabled);
     const appConf = this.buildAppStorageObject();
 
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -539,7 +546,7 @@ export class SettingsService {
     this.wakeLockDisabled.next(disabled);
     const appConf = this.buildAppStorageObject();
 
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -556,7 +563,7 @@ export class SettingsService {
     this.splitShellSwipeDisabled.next(enabled);
     const appConf = this.buildAppStorageObject();
 
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -575,7 +582,7 @@ export class SettingsService {
     this.splitShellWidth.next(ratio);
     const appConf = this.buildAppStorageObject();
 
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -590,7 +597,7 @@ export class SettingsService {
     this.nightModeBrightness.next(brightness);
     const appConf = this.buildAppStorageObject();
 
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('IAppConfig', appConf);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -603,7 +610,7 @@ export class SettingsService {
   }
 
   public saveDashboards(dashboards: Dashboard[]) {
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       if (this.storage.storageServiceReady$.getValue()) {
         this.patchSharedConfig('Dashboards', dashboards);
       }
@@ -616,7 +623,7 @@ export class SettingsService {
   // DataSets
   public saveDataSets(dataSets: IDatasetServiceDatasetConfig[]) {
     this.dataSets = dataSets;
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('Array<IDatasetDef>', dataSets);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -635,7 +642,7 @@ export class SettingsService {
   }
   public setNotificationConfig(notificationConfig: INotificationConfig) {
     this.kipKNotificationConfig.next(notificationConfig);
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       this.patchSharedConfig('INotificationConfig', notificationConfig);
     } else {
       this.saveAppConfigToLocalStorage();
@@ -643,6 +650,45 @@ export class SettingsService {
   }
 
   //Config manipulation: RAW and SignalK server - used by Settings Config Component
+  /**
+   * The configuration saved in this browser, when it has dashboards: kept from a time KIP ran
+   * without a user or device signed in.
+   *
+   * @returns The browser configuration, or null when there is none worth keeping.
+   * @example if (settings.browserConfig()) { offerToCopyIt(); }
+   */
+  public browserConfig(): IConfig | null {
+    const read = (key: string): unknown => {
+      try {
+        return JSON.parse(localStorage.getItem(key) ?? 'null');
+      } catch {
+        return null;
+      }
+    };
+    const app = read('appConfig') as IAppConfig | null;
+    const dashboards = read('dashboardsConfig');
+    if (!app || !Array.isArray(dashboards) || dashboards.length === 0) return null;
+    return { app, dashboards: dashboards as Dashboard[], theme: read('themeConfig') as IThemeConfig | null };
+  }
+
+  /**
+   * Saves this browser's configuration as the signed-in user's (or device's) server configuration,
+   * then restarts KIP with it. For a first sign-in, when the server has no configuration yet.
+   *
+   * @example settings.copyBrowserConfigToServer();
+   */
+  public async copyBrowserConfigToServer(): Promise<void> {
+    const config = this.browserConfig();
+    if (!config || !this.configOnServer) return;
+    try {
+      await this.storage.setConfig('user', this.sharedConfigName, config);
+      this.reloadApp();
+    } catch (error) {
+      console.error("[AppSettings Service] Error copying the browser configuration to the server", error);
+      this.snackBar.open('Problem saving configuration to the server. Resolve this issue before KIP can be used reliably.', 'Close', { duration: 0, verticalPosition: 'top' });
+    }
+  }
+
   public resetSettings() {
 
     const newDefaultConfig: IConfig = { app: null, theme: null, dashboards: [] };
@@ -650,7 +696,7 @@ export class SettingsService {
     newDefaultConfig.theme = this.getDefaultThemeConfig();
     newDefaultConfig.dashboards = this.getDefaultDashboardsConfig();
 
-      if (this.useSharedConfig) {
+      if (this.configOnServer) {
         if (this.storage.storageServiceReady$.getValue()) {
           this.storage.setConfig('user', this.sharedConfigName, newDefaultConfig)
             .then(() => {
@@ -693,13 +739,13 @@ export class SettingsService {
   }
 
   public loadDemoConfig() {
-    if (this.useSharedConfig) {
+    if (this.configOnServer) {
       const demoConfig: IConfig = {
         app: DemoAppConfig,
         dashboards: DemoDashboardsConfig,
         theme: DemoThemeConfig
       };
-      console.log("[AppSettings Service] Loading Demo configuration settings as remote config: " + this.useSharedConfig + " and reloading app.");
+      console.log("[AppSettings Service] Loading Demo configuration settings as remote config: " + this.configOnServer + " and reloading app.");
       // Wait for the server write to land before reloading; reloading mid-request
       // aborts the POST and leaves the previous configuration in place.
       if (this.storage.storageServiceReady$.getValue()) {
@@ -766,10 +812,7 @@ export class SettingsService {
       configVersion: latestConnectionConfigVersion,
       kipUUID: this.kipUUID,
       signalKSubscribeAll: this.signalKSubscribeAll,
-      useDeviceToken: this.useDeviceToken,
-      loginName: this.loginName,
-      loginPassword: this.loginPassword,
-      useSharedConfig: this.useSharedConfig,
+      useSharedConfig: this.signInExpected,
       sharedConfigName: this.sharedConfigName
     }
     return storageObject;

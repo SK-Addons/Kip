@@ -1,38 +1,31 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpHandler, HttpInterceptor, HttpRequest } from '@angular/common/http';
+import { AuthenticationService } from '../services/authentication.service';
+import { SignalKConnectionService } from '../services/signalk-connection.service';
 
-import { Injectable, OnDestroy, inject } from '@angular/core';
-import { HttpHandler, HttpInterceptor, HttpRequest } from '@angular/common/http'
-import { AuthenticationService, IAuthorizationToken } from '../services/authentication.service';
-import { Subscription } from 'rxjs';
-
+/**
+ * Adds the device access token to requests to the Signal K server when no user is signed in.
+ * A signed-in user needs nothing here: the browser sends the server's session cookie with every
+ * request to the server that serves KIP. Other sites never get the token.
+ */
 @Injectable()
-export class AuthenticationInterceptor implements HttpInterceptor, OnDestroy {
-  private auth = inject(AuthenticationService);
-
-  private authToken: IAuthorizationToken | null = null;
-  private authTokenSubscription: Subscription | null = null;
-
-  constructor() {
-    // Observe the auth token from the Auth service.
-    this.authTokenSubscription = this.auth.authToken$.subscribe((token: IAuthorizationToken | null) => {
-      this.authToken = token;
-    });
-  }
+export class AuthenticationInterceptor implements HttpInterceptor {
+  private readonly auth = inject(AuthenticationService);
+  private readonly connection = inject(SignalKConnectionService);
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler) {
-    let authReq = req.clone();
-
-    if (this.authToken) {
-      // Clone the request and replace the original headers with
-      // with the authorization token.
-      authReq = req.clone({
-        headers: req.headers.set('authorization', "JWT " + this.authToken.token)
-      });
+    const token = this.auth.deviceTokenToSend();
+    if (!token || !this.isToServer(req.url)) {
+      return next.handle(req);
     }
-    // send cloned request with header to the next handler.
-    return next.handle(authReq);
+    return next.handle(req.clone({ headers: req.headers.set('authorization', `JWT ${token}`) }));
   }
 
-  ngOnDestroy(): void {
-    this.authTokenSubscription?.unsubscribe();
+  private isToServer(url: string): boolean {
+    try {
+      return new URL(url, this.connection.serverUrl).origin === this.connection.serverUrl;
+    } catch {
+      return false;
+    }
   }
 }

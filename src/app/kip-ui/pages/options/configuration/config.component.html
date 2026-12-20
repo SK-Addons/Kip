@@ -40,16 +40,10 @@
                   required
                   />
               </mat-form-field>
-              @if (!hasToken) {
-                <div>
-                  Writing to the server requires "Login to Server" authentication or a
-                  Device token
-                </div>
-              }
             </div>
           } @else {
             <div class="no-token-notice">
-              <p>Server authentication or Device Token required</p>
+              <p>Sign in, or use a device access token, to keep configurations on the server</p>
             </div>
           }
           <div class="formActionFooter">

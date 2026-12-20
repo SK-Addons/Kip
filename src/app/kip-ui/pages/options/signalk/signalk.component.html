@@ -1,28 +1,15 @@
-<form name="connectionForm" (ngSubmit)="applySettings()">
-  <br />
-  <table class="connect-table">
-    <tr>
-      <td>
-        <mat-slide-toggle #useSharedConfigToggle
-          name="useSharedConfigToggle"
-          matTooltip="Activating authentication enables Signal K's user storage feature to save KIP configuration on the server. When authentication is not activated, KIP stores it's configuration locally in the Browser."
-          [(ngModel)]="connectionConfig.useSharedConfig"
-          [ngModelOptions]="{standalone: true}"
-          (change)="useSharedConfigToggleClick($event)">
-            Login to server
-        </mat-slide-toggle>
-        <button mat-flat-button type="button" class="credentials-btn" matTooltip="Configure Signal K user authentication credentials. The user must be a valid pre existing Signal K server user. It is strongly recommended not to use the default Signal K Admin user." [disabled]="!connectionConfig.useSharedConfig" (click)="openUserCredentialModal(null)">
-          Set Credential
-        </button>
-        <br />
-        <mat-checkbox [(ngModel)]="connectionConfig.signalKSubscribeAll" name="signalKSubscribeAll">Subscribe to remote sources messages such as AIS and DSC targets. <i>Warning: this maybe generate heavy traffic.</i></mat-checkbox>
-      </td>
-      <td class="connect-cell">
-        <button mat-flat-button class="apply-btn" type="submit">Apply</button>
-      </td>
-    </tr>
-  </table>
-</form>
+<div class="connectivity">
+  <section class="connectivity-section">
+    <h2>Session</h2>
+    <settings-session />
+  </section>
+
+  <section class="connectivity-section">
+    <h2>Data</h2>
+    <mat-checkbox [checked]="subscribeAll" (change)="setSubscribeAll($event.checked)">
+      Subscribe to remote sources messages such as AIS and DSC targets. <i>Warning: this may generate heavy traffic.</i>
+    </mat-checkbox>
+  </section>
 
   <div class="activity-container">
     <div class="activity-graph-container">
@@ -32,7 +19,8 @@
       <pre>KIP: {{ app.appVersion() }}
 {{ app.browserVersion() }}, {{ app.osVersion() }}<br />
 {{ endpointServiceStatus.serverDescription }}
-{{ streamStatus.message }}, {{ streamStatus.hasToken ? 'Logged In' : 'Readonly'}}
+{{ streamStatus.message }}, {{ sessionLine() }}
 Internet: {{ internetAvailabilityLabel() }}</pre>
     </div>
   </div>
+</div>
