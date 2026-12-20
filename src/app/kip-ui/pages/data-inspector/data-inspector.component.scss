@@ -1,155 +1,419 @@
 @use '@angular/material' as mat;
+
+// Angular Material components, tuned through their own tokens; colours from Material roles.
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   width: 100%;
 }
 
-.data-inspector-container {
-  margin-left: 24px;
-  margin-right: 24px;
-  height: calc(100% - 63px);
+.inspector {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 24px 16px;
 }
 
-.table-content-area {
-  height: calc(100% - 56px - 86px);
-  overflow-y: auto;
+.search {
   width: 100%;
-  scroll-behavior: smooth;
+
+  // The example shows in the empty field until it is clicked into.
+  input:focus::placeholder {
+    color: transparent;
+  }
 }
 
-.mat-column-path {
-  flex: 0 0 50%;
-  width: 50%;
+// The table's bottom bar: the live count on the left, the pages on the right.
+.pager-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  background: var(--mat-sys-surface-container);
 }
 
-.mat-mdc-table {
-  overflow: auto;
+.pager {
+  margin-left: auto;
+  background: transparent;
+
+  // "Page 2 of 5" closer to the arrows, to leave room for the count on the left.
+  ::ng-deep .mat-mdc-paginator-range-label {
+    margin: 0 8px 0 16px;
+  }
+
+  // As tall as the table header; grey arrows that turn the primary blue under the mouse, while
+  // pressed and with the keyboard focus, like the copy and details buttons.
+  @include mat.paginator-overrides((
+    container-size: 48px,
+    form-field-container-height: 36px,
+    form-field-container-vertical-padding: 6px,
+    enabled-icon-color: var(--mat-sys-on-surface-variant),
+  ));
+
+  ::ng-deep .mat-mdc-icon-button:is(:hover, :active, :focus-visible):not([disabled]) {
+    @include mat.paginator-overrides((
+      enabled-icon-color: var(--mat-sys-primary),
+    ));
+  }
 }
 
-.paginator{
-  width: 100%;
-  height: 56px;
-  background-color: var(--mat-sys-background);
+.live {
+  padding: 0 16px;
+  white-space: nowrap;
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-outline);
 }
 
-.filter-field {
-  padding: 15px 0px 15px 0px;
-  width: 100%;
-  height: 86px;
+.scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
 
-.pathHeader {
-  flex: 1 1 45%;
+// The Type menu button looks like the chips under it.
+.type-chip {
+  @include mat.button-overrides((
+    outlined-container-shape: var(--mat-sys-corner-small),
+    outlined-container-height: 32px,
+    // The chips' own outline (Material's chip-outline-color).
+    outlined-outline-color: var(--mat-sys-outline),
+    outlined-label-text-color: var(--mat-sys-on-surface-variant),
+  ));
+
+  &.active {
+    @include mat.button-overrides((
+      outlined-label-text-color: var(--mat-sys-on-secondary-container),
+      outlined-outline-color: var(--mat-sys-secondary-container),
+    ));
+    background: var(--mat-sys-secondary-container);
+  }
 }
 
-.putHeader {
-  flex: 1 1 10%;
-}
+.context {
+  margin-left: auto;
 
-.dataHeader {
-  flex: 1 1 45%;
-}
-
-.table-row {
-  border-bottom-color: var(--mat-table-row-item-outline-color, var(--mat-sys-outline, rgba(0, 0, 0, 0.12)));
-  border-bottom-width: var(--mat-table-row-item-outline-width, 1px);
-  border-bottom-style: solid;
-}
-
-.row-cell {
-  border-bottom-color: white;
-  border-bottom-width: 0px;
-  border-bottom-style: solid;
-}
-
-.pathCell {
-  flex: 1 1 45%;
-  word-break: break-word; /* Breaks words at arbitrary points if needed */
-  overflow-wrap: break-word; /* Ensures wrapping for long words */
-}
-
-.copy-btn {
-  padding-left: 10px;
-  @include mat.icon-button-overrides((
-    icon-color: var(--mat-sys-outline)
+  // The scope of the data: chosen in the primary blue.
+  @include mat.button-toggle-overrides((
+    height: 32px,
+    selected-state-background-color: var(--mat-sys-primary),
+    selected-state-text-color: var(--mat-sys-on-primary),
   ));
 }
 
-.putCell {
-  flex: 1 1 10%;
+.chips {
+
+  // The data filters: chosen in the secondary blue, apart from the scope above.
+  @include mat.chips-overrides((
+    elevated-selected-container-color: var(--mat-sys-secondary-container),
+    flat-selected-outline-width: 0,
+    selected-label-text-color: var(--mat-sys-on-secondary-container),
+  ));
+
+  // The colour says a chip is chosen: no checkmark. Material always draws one when several chips can
+  // be chosen, so it is hidden here, with the chip's usual start padding kept.
+  ::ng-deep {
+    .mdc-evolution-chip__graphic {
+      display: none;
+    }
+
+    .mat-mdc-chip-option .mdc-evolution-chip__action--primary {
+      padding-left: 12px;
+    }
+  }
 }
 
-.dataCell {
-  flex: 1 1 45%;
-  flex-flow: column;
-  flex-wrap: nowrap;
-  gap: 2px;
+.chip-count {
+  margin-left: 6px;
+  opacity: 0.8;
 }
 
-.flex-container {
+.body {
+  flex: 1;
+  min-height: 0;
+  background: transparent;
+
+  @include mat.sidenav-overrides((
+    container-background-color: transparent,
+    container-shape: 0,
+    container-width: 456px,
+    container-divider-color: transparent,
+    container-elevation-shadow: none,
+    content-background-color: transparent,
+  ));
+}
+
+// The details: a card of their own, apart from the table, rounded like the bottom sheet.
+.details-card {
+  height: 100%;
+  margin-left: 16px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: var(--mat-sys-corner-large);
+  background: var(--mat-sys-surface-container-highest);
+}
+
+.table-panel {
   display: flex;
   flex-direction: column;
-  flex-wrap: nowrap;
-  gap: 5px;
-  margin: 5px 0px 5px 0px;
-  height: 100%;
-  width: 100%;
+  overflow: hidden;
+  background: var(--mat-sys-surface-container-highest);
+  // The table's line all around the header, the rows and the pager.
+  border: var(--mat-table-row-item-outline-width) solid var(--mat-table-row-item-outline-color);
+
+  // One line token for the frame, the rows and the groups: the outline-variant grey.
+  @include mat.table-overrides((
+    row-item-outline-color: var(--mat-sys-outline-variant),
+    row-item-outline-width: 1px,
+  ));
 }
 
-.source-sub-row {
+.table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.paths {
+  width: 100%;
+  // Fixed columns: they keep their width from page to page.
+  table-layout: fixed;
+
+  @include mat.table-overrides((
+    background-color: var(--mat-sys-surface-container-highest),
+    header-container-height: 48px,
+    row-item-container-height: 40px,
+    header-headline-color: var(--mat-sys-on-surface-variant),
+  ));
+}
+
+// No line over the page's first row nor under its last: the frame is there. (The table builds its
+// tbody itself, so the selector names the rows, not the tbody.)
+.paths tr.mat-mdc-row:first-child td {
+  border-top: 0;
+}
+
+.paths tr.mat-mdc-row:last-child td {
+  border-bottom: 0;
+}
+
+// Three Material surface roles, darker to lighter: the header (and the pager bar), the groups, the
+// paths; every other path on the surface-variant role. Hover: Material's state layer.
+.head {
+  background: var(--mat-sys-surface-container);
+
+  // No line under the header: the first group's line is there.
+  th {
+    border-bottom-width: 0;
+  }
+}
+
+.num {
+  text-align: right;
+}
+
+.center {
+  text-align: center;
+}
+
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.mat-column-expand { width: 48px; }
+
+// The expand-all button over the groups' fold buttons; the first column ends where the line down a
+// group's paths is, and the sort button starts after it, over the groups' names.
+th.mat-column-expand {
+  padding: 0 0 0 6px;
+  text-align: left;
+}
+
+td.mat-column-expand {
+  padding: 0;
+}
+
+th.mat-column-name {
+  padding: 0 16px 0 3px;
+}
+
+// Sorting: Material's sort icon, turned over for A to Z (short line on top, growing down).
+.sort .ascending {
+  transform: scaleY(-1);
+}
+
+.mat-column-value { width: 180px; }
+.mat-column-put { width: 64px; }
+.mat-column-type { width: 110px; }
+.mat-column-sources { width: 90px; }
+.mat-column-copy { width: 56px; }
+
+// Cells that hold a button: no text line around it, so no clipped "…" under the button.
+td.mat-column-copy,
+td.mat-column-open,
+td.mat-column-put {
+  line-height: 0;
+  text-overflow: clip;
+}
+
+.mat-column-open { width: 60px; }
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.age {
+  margin-left: 8px;
+  font: var(--mat-sys-label-small);
+}
+
+// A group: a band on its parent path, the width of the table.
+.group-row td {
+  padding: 0;
+  // A full line over each group; none under it: its first path draws one.
+  border-top: var(--mat-table-row-item-outline-width) solid var(--mat-table-row-item-outline-color);
+  border-bottom: 0;
+}
+
+// A group: its fold button (28px, centred over the expand-all button), then its name under the sort
+// icon's letters. The whole row also folds it.
+.group {
   display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  gap: 5px;
-  width: 100%;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px 0 6px;
+  background: var(--mat-sys-surface-container-high);
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface);
+  cursor: pointer;
 }
 
-.put-icon {
-  color: var(--kip-starboard-color);
+.fold {
+  margin-right: 12px;
 }
 
-@media screen and (max-width: 750px) {
-  .pathHeader {
-    flex: 1 1 50%;
+.group-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-count {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-outline);
+}
+
+// A path: every other row a shade lighter; the open one selected. Its first cell keeps the group's
+// colour, edged on the right by the table's own line, so the group wraps its paths down the left
+// side; the lines of the paths meet it. The first path of a group has a line over it too.
+.path-row {
+  cursor: pointer;
+
+  td.mat-column-expand {
+    cursor: default;
+    background: var(--mat-sys-surface-container-high);
+    border-right: var(--mat-table-row-item-outline-width) solid var(--mat-table-row-item-outline-color);
+    border-bottom-color: transparent;
   }
 
-  .dataHeader {
-    flex: 1 1 50%;
+  // The paths' names a step in from their line: a small tree.
+  td.mat-column-name {
+    padding-left: 16px;
   }
 
-  .dataCell {
-    flex: 1 1 100%;
+  &.first td:not(.mat-column-expand) {
+    border-top: var(--mat-table-row-item-outline-width) solid var(--mat-table-row-item-outline-color);
   }
 
-  .dataCell {
-    flex: 1 1 100%;
-    margin-left: 24px;
+  &.odd {
+    background: var(--mat-sys-surface-variant);
   }
 
-  .mat-mdc-table .mat-mdc-row {
-    flex-direction: row;
-    flex-wrap: wrap;
+  // Only the path's own cells react, not the group's strip on its left.
+  &:has(td:not(.mat-column-expand):hover) {
+    background: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), var(--mat-sys-surface-container-highest));
   }
 
-  .mat-mdc-table .mat-mdc-cell:before {
-    content: attr(data-label);
-    float: left;
-    padding-right: 5px;
+  &.selected {
+    background: var(--mat-sys-secondary-container);
+
+    td {
+      color: var(--mat-sys-on-secondary-container);
+    }
+  }
+}
+
+.put {
+  color: var(--mat-sys-primary);
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+
+// Every icon button of the table (expand all, sort, fold, copy, details): 32px, grey icons that turn
+// the primary blue under the mouse, while pressed and with the keyboard focus, so a tap on a phone
+// shows too.
+.expand-all,
+.sort,
+.fold,
+.copy,
+.open {
+  @include mat.icon-button-overrides((
+    state-layer-size: 32px,
+    // The 48px touch target would spill over the 40px rows; 32px is a large enough target.
+    touch-target-display: none,
+    icon-color: var(--mat-sys-on-surface-variant),
+  ));
+
+  &:hover,
+  &:active,
+  &:focus-visible {
+    @include mat.icon-button-overrides((
+      icon-color: var(--mat-sys-primary),
+    ));
+  }
+}
+
+.empty {
+  padding: 24px;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// On a phone (the same breakpoint as the columns shown and the bottom sheet).
+.inspector.phone {
+  padding: 0 12px 12px;
+
+  .paths {
+    .mat-column-value { width: 104px; }
+    .mat-column-put { width: 44px; }
+    .mat-column-open { width: 48px; }
+
+    th,
+    td {
+      padding: 0 4px;
+    }
   }
 
-  mat-row::after {
-    min-height: auto;
-    padding-bottom: 10px;
-  }
+  // The chips stay on one row that scrolls sideways with the thumb.
+  .chips {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
 
-  .dataRow {
-    flex-direction: column;
-    align-items: flex-start;
+    ::ng-deep .mdc-evolution-chip-set__chips {
+      flex-wrap: nowrap;
+    }
   }
-
-  .actionCell {
-    margin-left: 24px;
-  }
-
 }

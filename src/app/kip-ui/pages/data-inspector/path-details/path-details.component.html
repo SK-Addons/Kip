@@ -1,0 +1,114 @@
+<div class="content">
+<div class="identity">
+  <div class="title-row">
+    <div class="titles">
+      <h2 class="title">{{ title() }}</h2>
+      <div class="path">{{ entry().path }}</div>
+    </div>
+    @if (closable()) {
+      <button mat-icon-button matTooltip="Close" aria-label="Close the details" (click)="closed.emit()"><mat-icon>close</mat-icon></button>
+    }
+  </div>
+  @if (staleText()) {
+    <div class="stale-line kip-stale-message"><mat-icon>update_disabled</mat-icon>{{ staleText() }}</div>
+  }
+</div>
+
+<h3 class="band">Sources<span class="band-note">{{ typeLabel() }}</span></h3>
+<!-- The sources and their values on the left; the units to show them in at the top right. -->
+<div class="section values">
+  <div class="sources">
+    @for (source of sources(); track source.key) {
+      <div class="source" [kipStale]="source.staleness">
+        <span class="source-name">{{ source.key }}</span>
+        <span class="source-age kip-stale-message">{{ source.ageText }}</span>
+        <span class="source-value" [matTooltip]="source.text.length > 40 ? source.text : ''">{{ source.text }}</span>
+      </div>
+    }
+  </div>
+  @if (canConvert()) {
+    <mat-form-field class="unit-field" appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Show as</mat-label>
+      <mat-select [value]="unit()" (selectionChange)="unitChange.emit($event.value)">
+        <!-- The unit's short symbol in the field; the options keep their full names. -->
+        <mat-select-trigger>{{ unitSymbol() }}</mat-select-trigger>
+        @for (group of conversions()?.conversions; track group.group) {
+          @for (u of group.units; track u.measure) {
+            <mat-option [value]="u.measure">{{ u.description }}</mat-option>
+          }
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+</div>
+
+<h3 class="band">Metadata</h3>
+<div class="section metadata">
+  @for (group of groups(); track group.title; let lastGroup = $last) {
+    <!-- Related metadata together, a divider between groups: a grouping for the eye, no title. -->
+    <div class="meta-group">
+      <!-- Only the group of fields outside the Signal K specification says what it is. -->
+      @if (group.title === 'Out of spec') {
+        <span class="meta-title">Out of spec</span>
+      }
+      @for (row of group.rows; track row.label) {
+        <div class="meta-row">
+          <span class="meta-label">{{ row.label }}</span>
+          @switch (row.kind) {
+            @case ('missing') {
+              <span class="missing"><mat-icon>help</mat-icon>Missing</span>
+            }
+            @case ('lines') {
+              <span class="meta-value meta-lines">
+                @for (line of row.lines; track $index) {
+                  <span>{{ line }}</span>
+                }
+              </span>
+            }
+            @case ('yes') {
+              <span class="yes meta-value"><mat-icon>check_circle</mat-icon>true</span>
+            }
+            @case ('no') {
+              <span class="meta-value">false</span>
+            }
+            @case ('zones') {
+              <span class="zones">
+                @if (row.zones?.segments?.length) {
+                  <span class="zone-track" aria-hidden="true">
+                    @for (segment of row.zones?.segments; track $index) {
+                      <i [class]="'zone zone-' + segment.state" [style.left.%]="segment.left" [style.width.%]="segment.width"></i>
+                    }
+                  </span>
+                  <span class="zone-ticks" aria-hidden="true">
+                    @for (tick of row.zones?.ticks; track $index; let first = $first; let last = $last) {
+                      <span [class.first]="first" [class.last]="last" [style.left.%]="tick.position">{{ tick.text }}</span>
+                    }
+                  </span>
+                }
+                @for (line of row.zones?.legend; track $index) {
+                  <span class="zone-legend">{{ line }}</span>
+                }
+              </span>
+            }
+            @default {
+              <span class="meta-text">{{ row.text }}</span>
+            }
+          }
+        </div>
+      }
+    </div>
+    @if (!lastGroup) {
+      <mat-divider />
+    }
+  }
+</div>
+
+</div>
+
+<!-- Always at the bottom of the details, spread evenly. -->
+<div class="actions">
+  <button mat-flat-button (click)="copyPath()"><mat-icon>content_copy</mat-icon>Copy path</button>
+  @if (signalKLink(); as link) {
+    <a mat-stroked-button [href]="link" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>Open in Signal K</a>
+  }
+</div>

@@ -1,0 +1,271 @@
+// The details of one path. Material roles and type scale only; stale look from the KIP stale rules.
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: var(--mat-sys-on-surface);
+}
+
+// The details scroll; the buttons stay at the bottom.
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.identity {
+  // The title lines up with the start of the section bands.
+  padding: 16px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font: var(--mat-sys-headline-small);
+}
+
+.path {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-outline);
+  word-break: break-all;
+}
+
+.stale-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--mat-sys-label-large);
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+// A light band heads each section.
+.band {
+  margin: 8px 12px 0;
+  padding: 6px 12px;
+  background: var(--mat-sys-surface-container-high);
+  font: var(--mat-sys-title-small);
+  display: flex;
+  align-items: baseline;
+}
+
+// KIP's type for the path, at the right of the Sources band.
+.band-note {
+  margin-left: auto;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-outline);
+}
+
+.section {
+  padding: 8px 24px 12px;
+}
+
+.values {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.unit-field {
+  flex: 0 0 150px;
+}
+
+.sources {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+// Source, then its stale age, then the value, under the display unit chosen.
+.source {
+  display: grid;
+  // The name keeps its width (up to half the row); the value takes the rest and wraps.
+  grid-template-columns: fit-content(50%) auto minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: baseline;
+  // Block padding only: a stale source's marker sets the start padding.
+  padding-block: 8px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.source-name {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface);
+  overflow-wrap: anywhere;
+}
+
+.source-age {
+  font: var(--mat-sys-label-small);
+}
+
+.source-value {
+  font: var(--mat-sys-title-small);
+  // Values in a pale grey under their names, here and in the metadata.
+  color: var(--mat-sys-outline);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  // A long text wraps, then stops at three lines with "…"; the whole value is in its tooltip.
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+// One grid for all the metadata: the labels' column is as wide as the longest label; groups and
+// rows only arrange their cells in it, a divider spans the full width between groups.
+.metadata {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 24px;
+  row-gap: 8px;
+  align-items: start;
+  font: var(--mat-sys-body-medium);
+
+  mat-divider {
+    grid-column: 1 / -1;
+    margin: 6px 0;
+  }
+}
+
+.meta-group,
+.meta-row {
+  display: contents;
+}
+
+.meta-title {
+  grid-column: 1 / -1;
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.meta-label {
+  color: var(--mat-sys-on-surface);
+}
+
+.meta-lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.meta-text,
+.meta-value {
+  word-break: break-word;
+  color: var(--mat-sys-outline);
+}
+
+.missing,
+.yes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.missing {
+  color: var(--mat-sys-tertiary);
+}
+
+.yes mat-icon {
+  color: var(--mat-sys-primary);
+}
+
+// Zones on the display scale: each zone at its bounds, the bounds below.
+.zones {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 280px;
+}
+
+.zone-track {
+  position: relative;
+  height: 8px;
+  border-radius: var(--mat-sys-corner-full);
+  background: var(--mat-sys-surface-container);
+  overflow: hidden;
+}
+
+.zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.zone-normal { background: var(--mat-sys-outline); }
+.zone-nominal { background: var(--kip-zone-nominal-color); }
+.zone-alert { background: var(--kip-zone-alert-color); }
+.zone-warn { background: var(--kip-zone-warn-color); }
+.zone-alarm { background: var(--kip-zone-alarm-color); }
+.zone-emergency { background: var(--kip-zone-emergency-color); }
+
+.zone-ticks {
+  position: relative;
+  height: 16px;
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-on-surface-variant);
+
+  span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+
+  .first {
+    transform: none;
+  }
+
+  .last {
+    transform: translateX(-100%);
+  }
+}
+
+.zone-legend {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-outline);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  gap: 8px;
+  padding: 12px 24px 16px;
+}
+
+// On a phone: "Show as" on top, full width, the sources under it across the width.
+@media (max-width: 599px) {
+  .values {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .unit-field {
+    order: -1;
+    flex: 1 1 auto;
+  }
+}

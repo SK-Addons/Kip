@@ -1,191 +1,269 @@
-import { Component, AfterViewInit, OnDestroy, inject, DestroyRef, Signal, effect, viewChild, ChangeDetectorRef } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { MatBottomSheet, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatTableDataSource, MatTableModule } from '@angular/material/table';
-import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
-import { MatSort, MatSortModule } from '@angular/material/sort';
-import { DataInspectorRowComponent } from '../data-inspector-row/data-inspector-row.component';
-import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
-import { Subject, asyncScheduler } from 'rxjs';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { map, debounceTime, throttleTime } from 'rxjs/operators';
-import { BreakpointObserver, Breakpoints, BreakpointState } from '@angular/cdk/layout';
-import { Clipboard } from '@angular/cdk/clipboard';
-
-import { DataService, toStaleness, type IPathStaleness } from '../../../core/services/data.service';
-import { ISkPathData } from "../../../core/interfaces/app-interfaces";
-import { ToastService } from '../../../core/services/toast.service';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatPaginatorIntl, MatPaginatorModule, type PageEvent } from '@angular/material/paginator';
+import { MatTableModule } from '@angular/material/table';
+import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { Subject, asyncScheduler } from 'rxjs';
+import { debounceTime, map, throttleTime } from 'rxjs/operators';
+import { DataService } from '../../../core/services/data.service';
+import { UnitsService, type IConversionPathList } from '../../../core/services/units.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.directive';
-import { formatStaleAge } from '../../../widget-kit/stale/stale-age';
+import {
+  INSPECTOR_FILTERS, KIP_PATH_TYPES, filterCounts, filterPaths, pageOf, toInspectorPath, toListItems,
+  type InspectorContext, type InspectorFilter, type InspectorListItem, type InspectorPath, type KipPathType
+} from './data-inspector.model';
+import { copyPathToClipboard, formatInspectorValue } from './inspector-format';
+import { inspectorPaginatorIntl } from './inspector-paginator-intl';
+import { PathDetailsComponent } from './path-details/path-details.component';
+import { PathDetailsSheetComponent, type PathDetailsSheetData } from './path-details/path-details-sheet.component';
 
-interface DataInspectorSourceRow {
-  key: string;
-  /** The source's value; while stale, its last good value. */
-  value: unknown;
-  staleness: IPathStaleness;
-  /** "Stale · 14 min ago" while stale, else empty. Follows the table's refresh. */
-  ageText: string;
-}
-
-interface DataInspectorViewRow {
-  path: string;
-  type: string;
-  supportsPut: boolean;
-  sourceRows: DataInspectorSourceRow[];
-  /** Every source of the path is stale: the whole row is marked. */
-  allStale: boolean;
-}
-
+/**
+ * The Data Inspector: every Signal K path KIP receives, in a table grouped under each parent path,
+ * with a search, filter chips that add up, pages, and a details panel for the path chosen (a side
+ * drawer, or a bottom sheet on a phone).
+ */
 @Component({
   selector: 'data-inspector',
   templateUrl: './data-inspector.component.html',
-  styleUrls: ['./data-inspector.component.scss'],
-  imports: [ MatFormFieldModule, MatTableModule, MatInputModule, MatPaginatorModule, MatSortModule, DataInspectorRowComponent, PageHeaderComponent, MatButtonModule, MatIconModule, MatTooltipModule, StaleReadingDirective]
+  styleUrl: './data-inspector.component.scss',
+  imports: [
+    PageHeaderComponent, MatButtonModule, MatButtonToggleModule, MatChipsModule, MatFormFieldModule, MatIconModule,
+    MatInputModule, MatMenuModule, MatPaginatorModule, MatSidenavModule, MatTableModule, MatTooltipModule,
+    StaleReadingDirective, PathDetailsComponent
+  ],
+  providers: [{ provide: MatPaginatorIntl, useFactory: inspectorPaginatorIntl }]
 })
-export class DataInspectorComponent implements AfterViewInit, OnDestroy {
+export class DataInspectorComponent {
   private readonly dataService = inject(DataService);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly cdr = inject(ChangeDetectorRef);
-  private readonly _responsive = inject(BreakpointObserver);
+  private readonly units = inject(UnitsService);
+  private readonly bottomSheet = inject(MatBottomSheet);
   private readonly clipboard = inject(Clipboard);
   private readonly toast = inject(ToastService);
-  private isPhonePortrait: Signal<BreakpointState>;
-  private filterSubject = new Subject<string>();
+  private readonly tableScroll = viewChild<ElementRef<HTMLElement>>('tableScroll');
 
-  readonly paginator = viewChild.required(MatPaginator);
-  readonly sort = viewChild.required(MatSort);
   protected readonly pageTitle = 'Data Inspector';
+  protected readonly filterChips = INSPECTOR_FILTERS;
+  protected readonly types = KIP_PATH_TYPES;
+  protected readonly pageSizes = [25, 50, 100, 250];
 
-  public pageSize = 25;
-  protected hidePageSize = false;
-  protected showFirstLastButtons = true;
-  protected showPageSizeOptions = [5, 10, 25, 100];
-  public tableData = new MatTableDataSource<DataInspectorViewRow>([]);
-  public displayedColumns: string[] = ['path', 'supportsPut', 'defaultSource'];
+  private readonly entries = signal<InspectorPath[]>([]);
+  private readonly searchInput = new Subject<string>();
+  protected readonly search = signal('');
+  protected readonly type = signal<KipPathType | null>(null);
+  protected readonly filters = signal<ReadonlySet<InspectorFilter>>(new Set());
+  protected readonly context = signal<InspectorContext>('self');
+  protected readonly descending = signal(false);
+  /** Open groups; all start folded. */
+  private readonly expanded = signal<ReadonlySet<string>>(new Set());
+  protected readonly selectedPath = signal<string | null>(null);
+  /** The page chosen; a new search or filter starts on the first page again. */
+  protected readonly pageIndex = linkedSignal({ source: () => this.query(), computation: () => 0 });
+  /** Groups per page: 25 on a phone, 50 elsewhere, until the user picks another size. */
+  protected readonly pageSize = linkedSignal<number>(() => this.isPhone() ? 25 : 50);
+  /** Display units chosen in the details, by path. */
+  private readonly unitChoices = signal<ReadonlyMap<string, string>>(new Map());
+  /** Unit conversions by path, kept while the path's units do not change. */
+  private readonly conversionCache = new Map<string, { units: string; list: IConversionPathList | null }>();
+  private sheetRef: MatBottomSheetRef<PathDetailsSheetComponent> | null = null;
+
+  protected readonly isPhone = toSignal(inject(BreakpointObserver).observe(Breakpoints.Handset).pipe(map(state => state.matches)), { initialValue: false });
+
+  private readonly query = computed(() => ({ text: this.search(), type: this.type(), filters: this.filters(), context: this.context() }));
+  protected readonly shown = computed(() => filterPaths(this.entries(), this.query()));
+  /** Chip counts: within the search, type and vessels only, so choosing a chip does not recount. */
+  private readonly scope = computed(() => ({ text: this.search(), type: this.type(), context: this.context() }));
+  protected readonly counts = computed(() => filterCounts(this.entries(), this.scope()));
+  protected readonly total = computed(() => this.entries().length);
+  protected readonly items = computed(() => toListItems(this.shown(), this.expanded(), this.descending()));
+  private readonly groupKeys = computed(() => this.items().filter(item => item.kind === 'group').map(item => item.key));
+  /** Pages count groups. */
+  protected readonly groupCount = computed(() => this.groupKeys().length);
+  protected readonly allExpanded = computed(() => {
+    const keys = this.groupKeys();
+    const open = this.expanded();
+    return keys.length > 0 && keys.every(key => open.has(key));
+  });
+  /** The page shown: the one chosen, kept within the pages there are when groups go or the page size changes. */
+  protected readonly currentPage = computed(() =>
+    Math.min(this.pageIndex(), Math.max(0, Math.ceil(this.groupCount() / this.pageSize()) - 1)));
+  protected readonly pageItems = computed(() => pageOf(this.items(), this.currentPage(), this.pageSize()));
+  protected readonly columns = computed(() => this.isPhone()
+    ? ['expand', 'name', 'value', 'put', 'open']
+    : ['expand', 'name', 'value', 'put', 'type', 'sources', 'copy', 'open']);
+  protected readonly isGroup = (_index: number, item: InspectorListItem) => item.kind === 'group';
+  protected readonly selected = computed(() => {
+    const path = this.selectedPath();
+    return path ? this.entries().find(entry => entry.path === path) ?? null : null;
+  });
+  protected readonly selectedUnit = computed(() => {
+    const entry = this.selected();
+    return entry ? this.unitFor(entry) : null;
+  });
+  protected readonly selectedConversions = computed(() => {
+    const entry = this.selected();
+    return entry ? this.conversionsFor(entry) : null;
+  });
+  protected readonly drawerOpen = computed(() => !!this.selected() && !this.isPhone());
 
   constructor() {
-    this.filterSubject.pipe(
-      debounceTime(350)
-    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(filterValue => {
-      this.tableData.filter = filterValue.trim().toLowerCase();
-      if (this.tableData.paginator) {
-        this.tableData.paginator.firstPage();
-      }
-    });
-
-    this.isPhonePortrait = toSignal(this._responsive.observe(Breakpoints.HandsetPortrait), {
-      initialValue: { matches: false, breakpoints: {} }
-    });
-
+    this.searchInput.pipe(debounceTime(250), takeUntilDestroyed()).subscribe(text => this.search.set(text));
+    this.dataService.startSkDataFullTree().pipe(
+      // Diagnostic screen: the whole tree is rebuilt at most twice a second, the last state always shown.
+      throttleTime(500, asyncScheduler, { leading: true, trailing: true }),
+      map(paths => {
+        const now = Date.now();
+        return paths.filter(path => Object.keys(path.sources ?? {}).length > 0).map(path => toInspectorPath(path, now));
+      }),
+      takeUntilDestroyed()
+    ).subscribe(entries => this.entries.set(entries));
+    // The details of the path chosen: in a bottom sheet on a phone, in the drawer elsewhere. The sheet
+    // closes when the screen grows (the drawer takes over) or when the path leaves the tree.
     effect(() => {
-      if (this.isPhonePortrait().matches) {
-        this.hidePageSize = true;
-        this.showFirstLastButtons = false;
-        this.showPageSizeOptions = [];
-      } else {
-        this.hidePageSize = false;
-        this.showFirstLastButtons = true;
-        this.showPageSizeOptions = [5, 10, 25, 100];
-      }
-    });
-  }
-
-  ngAfterViewInit() {
-    this.dataService.startSkDataFullTree()
-      .pipe(
-        // Diagnostic-only screen: the full path tree can emit up to ~5x/sec. Rate-limit the
-        // rebuild of the whole table to ~2x/sec. Leading so the first snapshot renders
-        // immediately; trailing so the final state is never missed when updates stop.
-        throttleTime(500, asyncScheduler, { leading: true, trailing: true }),
-        map((paths: ISkPathData[]) =>
-          paths
-            .filter(path => Object.keys(path.sources || {}).length > 0)
-            .map(path => this.toViewRow(path))
-        ),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe((filteredPaths: DataInspectorViewRow[]) => {
-        this.tableData.data = filteredPaths;
-        this.cdr.markForCheck();
+      const phone = this.isPhone();
+      const entry = this.selected();
+      untracked(() => {
+        if (this.sheetRef && (!phone || !entry)) {
+          const ref = this.sheetRef;
+          this.sheetRef = null;
+          ref.dismiss();
+        } else if (phone && entry) {
+          this.openSheet();
+        }
       });
-
-    // Assign paginator and sort to the tableData
-    this.tableData.paginator = this.paginator();
-    this.tableData.sort = this.sort();
-
-    // Add a custom sorting accessor for the "supportsPut" column
-    this.tableData.sortingDataAccessor = (item, property) => {
-      switch (property) {
-        case 'supportsPut':
-          return item.supportsPut ? 1 : 0;
-        case 'defaultSource':
-          return item.sourceRows[0]?.key ?? '';
-        case 'path':
-          return item.path;
-        default:
-          return '';
-      }
-    };
-  }
-
-  protected applyFilter(event: Event) {
-    const filterValue = (event.target as HTMLInputElement).value;
-    this.filterSubject.next(filterValue);
-  }
-
-  protected trackByPath(index: number, item: DataInspectorViewRow): string {
-    return `${item.path}`;
-  }
-
-  protected copyPath(path: string | null | undefined, ev?: MouseEvent): void {
-    ev?.stopPropagation();
-    if (!path) return;
-
-    const ok = this.clipboard.copy(path);
-    if (ok) {
-      this.toast.show('Path copied to clipboard', 100, true, 'confirmation');
-    } else {
-      this.toast.show('Copy to clipboard failed', 1500, false, 'problem');
-    }
-  }
-
-  private toViewRow(path: ISkPathData): DataInspectorViewRow {
-    const sourceRows = Object.entries(path.sources ?? {}).map(([key, source]) => {
-      // A stale source shows its last good value, marked stale, as widgets do.
-      const staleness = toStaleness(source?.sourceStaleSince, source?.sourceLastValue);
-      return {
-        key,
-        value: this.snapshotSourceValue(staleness.stale ? staleness.lastValue : source?.sourceValue),
-        staleness,
-        ageText: staleness.since ? `Stale · ${formatStaleAge(Date.now() - staleness.since.getTime())}` : ''
-      };
     });
-    return {
-      path: path.path,
-      type: path.type ?? '',
-      supportsPut: path.meta?.supportsPut === true,
-      sourceRows,
-      allStale: sourceRows.length > 0 && sourceRows.every(row => row.staleness.stale)
+    inject(DestroyRef).onDestroy(() => {
+      this.sheetRef?.dismiss();
+      this.dataService.stopSkDataFullTree();
+    });
+  }
+
+  protected onSearch(event: Event): void {
+    this.searchInput.next((event.target as HTMLInputElement).value);
+  }
+
+  protected onPage(event: PageEvent): void {
+    this.pageIndex.set(event.pageIndex);
+    this.pageSize.set(event.pageSize);
+    // A new page starts at its top.
+    this.tableScroll()?.nativeElement.scrollTo({ top: 0 });
+  }
+
+  protected copyPath(path: string, event: Event): void {
+    event.stopPropagation();
+    copyPathToClipboard(path, this.clipboard, this.toast);
+  }
+
+
+  /** The Type column: a number's SI unit, else KIP's type. */
+  protected typeText(entry: InspectorPath): string {
+    return entry.type === 'number' ? entry.meta?.units || 'number' : entry.type || '—';
+  }
+
+  protected setFilters(values: InspectorFilter[] | null): void {
+    this.filters.set(new Set(values ?? []));
+  }
+
+  protected toggleGroup(key: string): void {
+    this.expanded.update(current => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
+
+  /** Opens every group shown, or folds them all when they are all open. */
+  protected toggleAll(): void {
+    const fold = this.allExpanded();
+    // Only the groups shown: those the search or the filters hide keep their state.
+    this.expanded.update(current => {
+      const next = new Set(current);
+      for (const key of this.groupKeys()) {
+        if (fold) next.delete(key); else next.add(key);
+      }
+      return next;
+    });
+  }
+
+  /** Opens a path's details; its details button closes them again. */
+  protected select(entry: InspectorPath, event?: Event): void {
+    event?.stopPropagation();
+    if (event && this.drawerOpen() && this.selectedPath() === entry.path) {
+      this.closeDetails();
+      return;
+    }
+    this.selectedPath.set(entry.path);
+  }
+
+  protected closeDetails(): void {
+    this.selectedPath.set(null);
+  }
+
+  protected setUnit(unit: string): void {
+    const path = this.selectedPath();
+    if (path) this.unitChoices.update(current => new Map(current).set(path, unit));
+  }
+
+  protected valueText(entry: InspectorPath): string {
+    return formatInspectorValue(entry.value, entry.type, this.unitFor(entry), this.units, entry.meta?.units);
+  }
+
+  protected trackItem(_index: number, item: InspectorListItem): string {
+    return `${item.kind}:${item.key}`;
+  }
+
+  /** The display unit of a number path: the one chosen in the details, else KIP's default for its units. */
+  private unitFor(entry: InspectorPath): string | null {
+    const conversions = this.conversionsFor(entry);
+    if (!conversions) return null;
+    return this.unitChoices().get(entry.path) ?? conversions.base;
+  }
+
+  /**
+   * The units a number path can be shown in; null when it has no units, when KIP does not know its
+   * units, or when its units are degrees (a position): KIP's angle conversions start from radians.
+   */
+  private conversionsFor(entry: InspectorPath): IConversionPathList | null {
+    const units = entry.meta?.units;
+    if (entry.type !== 'number' || !units || units === 'deg') return null;
+    const cached = this.conversionCache.get(entry.path);
+    if (cached?.units === units) return cached.list;
+    const found = this.units.getConversionsForPath(entry.path);
+    // Units KIP does not know come back as 'unitless' with every unit group: nothing to convert to.
+    const list = found.base === 'unitless' ? null : found;
+    this.conversionCache.set(entry.path, { units, list });
+    return list;
+  }
+
+  private openSheet(): void {
+    if (this.sheetRef) return;
+    const data: PathDetailsSheetData = {
+      entry: this.selected,
+      unit: this.selectedUnit,
+      conversions: this.selectedConversions,
+      setUnit: unit => this.setUnit(unit),
     };
-  }
-
-  private snapshotSourceValue(value: unknown): unknown {
-    if (typeof value !== 'object' || value === null) {
-      return value;
-    }
-
-    try {
-      return JSON.stringify(value);
-    } catch {
-      return '[unserializable object]';
-    }
-  }
-
-  ngOnDestroy(): void {
-    this.filterSubject.complete(); // Clean up the Subject
-    this.dataService.stopSkDataFullTree();
+    // KIP's bottom sheet, as the widget and dashboard menus open it; focus on the sheet, not its first field.
+    this.sheetRef = this.bottomSheet.open(PathDetailsSheetComponent, { data, ariaLabel: 'Path details', autoFocus: 'dialog' });
+    const ref = this.sheetRef;
+    // Closed by the user: no path chosen any more. Closed by the code (see the constructor): sheetRef is
+    // already cleared, and the choice stays.
+    ref.afterDismissed().subscribe(() => {
+      if (this.sheetRef !== ref) return;
+      this.sheetRef = null;
+      this.selectedPath.set(null);
+    });
   }
 }

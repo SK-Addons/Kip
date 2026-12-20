@@ -5,39 +5,28 @@ The Data Inspector is a powerful tool in KIP that allows you to view all Signal 
 The Data Inspector is a good way to validate raw data and available paths without the constraints that each widget can impose. It provides a clear and unrestricted view of the data, making it an essential tool for understanding the underlying Signal K data structure.
 
 ## How to use the Data Inspector
-1. **Filter Paths**:
-   - Use the filter input box to narrow down the list of paths using any part of the path, source or value. For example:
-     - Type `self.` to view paths related to your vessel.
-     - Type `environment` to view environmental data like wind or temperature.
-     - Type `speed` to view any speed related data like wind speed, max speed, polar speed, etc.
-   - Type `derived` to view all paths from source `derived-data`.
 
-2. **Sort and Navigate**:
-   - Click on column headers to sort the data by Path, PUT Support, or Source.
-   - Use the paginator to navigate through the list if there are many paths.
+1. **Search**: type any part of a path, a source, a value or a display name. For example `self.` for your vessel's paths, `environment` for wind and temperature, `speed` for every speed. At the bottom of the list, KIP shows how many paths it receives and how many match your choices.
+2. **Filter**: the chips under the search narrow the list, and they add up: choose **PUT support** and **Stale** to see the stale paths that accept PUT. Each chip shows how many paths it would keep.
+   - **Type**: Number, Boolean, String, Date or Object, as KIP detects them. A Switch Panel toggle needs a Boolean path with PUT support, for example.
+   - **Missing units**: number paths without units in Signal K. Widgets cannot convert them; add the units in the Signal K Data Browser.
+   - **Null value**: paths that are live but whose value is null, such as a sensor out of range. Widgets show them as `--`.
+   - **PUT support**, **Several sources**, **Has zones**.
+   - **Stale**: paths with at least one source Signal K has declared stale.
+   - **Own boat**, **AIS** or **All**: your vessel's paths, the other vessels', or both.
+3. **Browse**: paths are grouped under their parent path (`electrical.batteries.start`, `navigation`…). Groups start folded: tap one to unfold it, or use the button at the top left to unfold or fold them all. The sort button beside it sorts A to Z or Z to A. Pages hold whole groups: 25 per page on a phone, 50 elsewhere.
+4. **Details**: tap a path, or its details button, to see its details, beside the list on a large screen, from the bottom on a phone. The same button closes them. The copy button copies the path.
 
-## Key Features of the Data Inspector
+## The Details of a Path
 
-1. **Real-Time Data Display**:
-   - The Data Inspector shows all Signal K paths and their current values as they are received from the server.
-   - Data updates in real time, allowing you to monitor changes as they happen.
+- **Name and path**: the Signal K display name, else the path's own name, and the full path. A red line says when the path, or some of its sources, are stale.
+- **Sources**: each source and its value, with KIP's type for the path on the right. For a number with units, **Show as** shows the values in another unit; this does not change KIP's default units or any widget.
+- **Metadata**: only what Signal K defines for the path, in related groups: units; notification methods and zones (the zones on the display scale, in the unit chosen, then one line per zone); PUT support, type, possible values and properties; update contract and timeout; names, description and display scale. Missing units on a number are pointed out. Fields outside the Signal K specification are listed last, under **Out of spec**.
+- **Copy path** copies it for a widget's options; **Open in Signal K** opens the Signal K Data Browser.
 
-2. **PUT Support**:
-   - You can see if a path supports PUT operations, indicated by a green checkmark in the **PUT Support** column.
-   - For more details on PUT support and how to use it, refer to the [Updating Signal K Data](#/help/putcontrols.md) help documentation.
+## Stale Data
 
-3. **Multiple Data Sources**:
-   - The Data Inspector displays how many sources are providing data for each path.
-   - You can view the raw data sent by each source and compare their values.
-
-4. **Unit Conversion**:
-   - If a path supports unit conversion, you can change the data format to your preferred unit (e.g., converting speed from knots to kilometers per hour).
-   - This feature is especially useful to quickly display data in a format that matches your preferences.
-   - Changing the units in the Data Inspector does not change KIP's default units or any widget's format settings. It is only for quick consultation.
-
-5. **Stale Data**:
-   - When Signal K declares a source's data stale, the source keeps its last value, greyed, with a red line beside it, as in widgets. When all the sources of a path are stale (even a single one), the whole row greys, with one red line.
-   - Use it to check the timeouts you set in Signal K. See [Stale Data](#/help/stale-data.md).
+When Signal K declares a source's data stale, the source keeps its last value, greyed, with a red line and how long ago. When all the sources of a path are stale, the whole row greys, with one red line. Use it to check the timeouts you set in Signal K. See [Stale Data](#/help/stale-data.md).
 
 ## Practical Use Cases
 
@@ -54,4 +43,4 @@ The Data Inspector is a good way to validate raw data and available paths withou
 
 ## Summary
 
-The Data Inspector is an essential tool for managing and understanding the data KIP receives from your Signal K server. With its real-time updates, filtering, and unit conversion capabilities, it provides a comprehensive view of your vessel's data whether you're monitoring performance, configuring widgets, or troubleshooting issues. For deeper analysis and understanding of raw data, pair it with the Signal K Data Browser.
+The Data Inspector is an essential tool for managing and understanding the data KIP receives from your Signal K server. With its real-time updates, filters, path details and unit conversion, it provides a comprehensive view of your vessel's data whether you're monitoring performance, configuring widgets, or troubleshooting issues. For deeper analysis and understanding of raw data, pair it with the Signal K Data Browser.

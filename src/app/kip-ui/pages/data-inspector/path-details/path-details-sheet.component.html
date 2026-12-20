@@ -1,0 +1,3 @@
+@if (data.entry(); as entry) {
+  <path-details [entry]="entry" [unit]="data.unit()" [conversions]="data.conversions()" [closable]="false" (unitChange)="data.setUnit($event)" />
+}

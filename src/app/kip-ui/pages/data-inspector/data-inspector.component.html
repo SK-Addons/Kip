@@ -1,56 +1,146 @@
 <page-header [pageTitle]="pageTitle" svgIconId="troubleshoot" />
-<div class="data-inspector-container">
-  <mat-form-field class="filter-field">
-    <mat-label>Filter</mat-label>
-    <input matInput (keyup)="applyFilter($event)" placeholder="Type any part of the path, source or value..." value="" #input>
+<div class="inspector" [class.phone]="isPhone()">
+  <mat-form-field class="search" appearance="outline" floatLabel="always" subscriptSizing="dynamic">
+    <mat-label>Search</mat-label>
+    <mat-icon matPrefix>search</mat-icon>
+    <input matInput (input)="onSearch($event)" placeholder="Path, source, value or display name">
   </mat-form-field>
 
-  <mat-table class="table-content-area mat-elevation-z8" [dataSource]="tableData" [trackBy]="trackByPath" matSort matSortActive="path" matSortDirection="asc">
-    <!-- Path Column -->
-    <ng-container matColumnDef="path">
-      <mat-header-cell class="pathHeader" *matHeaderCellDef mat-sort-header> Path </mat-header-cell>
-      <mat-cell class="pathCell row-cell" *matCellDef="let element">
-        {{element.path}}
-        <button class="copy-btn"
-          matIconButton
-          matTooltip="Copy path"
-          (click)="copyPath(element.path, $event)"
-        >
-          <mat-icon>content_copy</mat-icon>
-        </button>
-      </mat-cell>
-    </ng-container>
-    <!-- Put Column -->
-    <ng-container matColumnDef="supportsPut">
-      <mat-header-cell class="putHeader" *matHeaderCellDef mat-sort-header> PUT Support </mat-header-cell>
-      <mat-cell class="putCell row-cell" *matCellDef="let element">
-        @if (element.supportsPut) {
-          <mat-icon class="put-icon" matTooltip="Supports PUT operation">check_circle</mat-icon>
-        }
-      </mat-cell>
-    </ng-container>
-    <!-- Source/value Column -->
-    <ng-container matColumnDef="defaultSource">
-      <mat-header-cell class="dataHeader" *matHeaderCellDef mat-sort-header> Source </mat-header-cell>
-      <mat-cell class="dataCell row-cell" *matCellDef="let element">
-        <!-- A stale source is marked; when all are, the row carries the marker (the table's cells are
-             templates, which no kipStaleGroup on the row can reach). -->
-        <div class="flex-container">
-          @for (item of element.sourceRows; track item.key) {
-            <data-inspector-row class="source-sub-row" [kipStale]="item.staleness" [kipStaleMarker]="!element.allStale" [path]="element.path" [source]="item.key" [pathValue]="item.value" [ageText]="item.ageText" [type]="element.type"></data-inspector-row>
-          }
+  <div class="scope">
+    <button mat-stroked-button class="type-chip" [class.active]="type()" [matMenuTriggerFor]="typeMenu">
+      Type: {{ type() ?? 'Any' }}
+      <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+    </button>
+    <mat-menu #typeMenu="matMenu">
+      <button mat-menu-item (click)="type.set(null)">Any</button>
+      @for (t of types; track t) {
+        <button mat-menu-item (click)="type.set(t)">{{ t }}</button>
+      }
+    </mat-menu>
+    <mat-button-toggle-group class="context" aria-label="Vessels" [value]="context()" (change)="context.set($event.value)">
+      <mat-button-toggle value="self">Own boat</mat-button-toggle>
+      <mat-button-toggle value="others">AIS</mat-button-toggle>
+      <mat-button-toggle value="all">All</mat-button-toggle>
+    </mat-button-toggle-group>
+  </div>
+  <mat-chip-listbox class="chips" multiple aria-label="Filters" [value]="[...filters()]" (change)="setFilters($event.value)">
+    @for (chip of filterChips; track chip.id) {
+      <mat-chip-option [value]="chip.id">
+        {{ chip.label }}
+        <span class="chip-count" [class.kip-stale-message]="chip.id === 'stale' && counts()[chip.id] > 0 && !filters().has('stale')">{{ counts()[chip.id] }}</span>
+      </mat-chip-option>
+    }
+  </mat-chip-listbox>
+
+  <mat-drawer-container class="body" [hasBackdrop]="false">
+    <mat-drawer class="details" position="end" mode="side" [opened]="drawerOpen()">
+      @if (!isPhone() && selected(); as entry) {
+        <div class="details-card">
+          <path-details [entry]="entry" [unit]="selectedUnit()" [conversions]="selectedConversions()" (unitChange)="setUnit($event)" (closed)="closeDetails()" />
         </div>
-      </mat-cell>
-    </ng-container>
+      }
+    </mat-drawer>
+    <mat-drawer-content class="table-panel">
+      <div class="table-scroll" #tableScroll>
+        <table mat-table class="paths" [dataSource]="pageItems()" [trackBy]="trackItem">
 
-    <!-- Table headers -->
-    <mat-header-row class="headerRow" *matHeaderRowDef="displayedColumns; sticky: true"></mat-header-row>
-    <mat-row class="table-row" *matRowDef="let row; columns: displayedColumns;" [kipStale]="row.allStale"></mat-row>
+          <ng-container matColumnDef="group">
+            <td mat-cell *matCellDef="let item" [attr.colspan]="columns().length" (click)="toggleGroup(item.key)">
+              <div class="group">
+                <button mat-icon-button class="fold" [attr.aria-expanded]="!item.collapsed"
+                  [attr.aria-label]="(item.collapsed ? 'Expand ' : 'Collapse ') + item.label" (click)="toggleGroup(item.key); $event.stopPropagation()">
+                  <mat-icon>{{ item.collapsed ? 'chevron_right' : 'expand_more' }}</mat-icon>
+                </button>
+                <span class="group-name">{{ item.label }}</span>
+                <span class="group-count">· {{ item.count }} {{ item.count === 1 ? 'path' : 'paths' }}</span>
+                @if (item.staleCount) {
+                  <span class="kip-stale-message">· {{ item.staleCount }} stale</span>
+                }
+              </div>
+            </td>
+          </ng-container>
 
-    <!-- Row shown when there is no matching data. -->
-    <tr class="mat-row" *matNoDataRow>
-      <td class="mat-cell" colspan="4">No data matching the filter "{{input.value}}"</td>
-    </tr>
-  </mat-table>
-  <mat-paginator [pageSize]="pageSize" [pageSizeOptions]="showPageSizeOptions" [hidePageSize]="hidePageSize" [showFirstLastButtons]="showFirstLastButtons" class="paginator"></mat-paginator>
+          <ng-container matColumnDef="expand">
+            <th mat-header-cell *matHeaderCellDef class="center">
+              <button mat-icon-button class="expand-all" [matTooltip]="allExpanded() ? 'Collapse all' : 'Expand all'"
+                [attr.aria-label]="allExpanded() ? 'Collapse all groups' : 'Expand all groups'" (click)="toggleAll()">
+                <mat-icon>{{ allExpanded() ? 'unfold_less_double' : 'unfold_more_double' }}</mat-icon>
+              </button>
+            </th>
+            <!-- The group's strip beside its paths: not part of the path's row. -->
+            <td mat-cell *matCellDef="let item" (click)="$event.stopPropagation()"></td>
+          </ng-container>
+
+          <ng-container matColumnDef="name">
+            <th mat-header-cell *matHeaderCellDef [attr.aria-sort]="descending() ? 'descending' : 'ascending'">
+              <button mat-icon-button class="sort" [matTooltip]="descending() ? 'Sorted Z to A' : 'Sorted A to Z'"
+                [attr.aria-label]="descending() ? 'Paths sorted Z to A: sort A to Z' : 'Paths sorted A to Z: sort Z to A'" (click)="descending.set(!descending())">
+                <mat-icon [class.ascending]="!descending()">sort</mat-icon>
+              </button>
+            </th>
+            <!-- The stale marker sits in the first cell: a table row cannot hold one of its own. -->
+            <td mat-cell *matCellDef="let item" class="name" [kipStale]="item.entry.stale">
+              {{ item.entry.name }}@if (item.entry.ageText) {<span class="age kip-stale-message">{{ item.entry.ageText }}</span>}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="value">
+            <th mat-header-cell *matHeaderCellDef class="num">Value</th>
+            <td mat-cell *matCellDef="let item" class="num value">{{ valueText(item.entry) }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="put">
+            <th mat-header-cell *matHeaderCellDef class="center">PUT</th>
+            <td mat-cell *matCellDef="let item" class="center">
+              @if (item.entry.meta?.supportsPut) {<mat-icon class="put" aria-label="PUT support">check_circle</mat-icon>}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="type">
+            <th mat-header-cell *matHeaderCellDef>Type</th>
+            <td mat-cell *matCellDef="let item" class="muted">{{ typeText(item.entry) }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="sources">
+            <th mat-header-cell *matHeaderCellDef class="center">Sources</th>
+            <td mat-cell *matCellDef="let item" class="center muted">{{ item.entry.sources.length }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="copy">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let item" class="center">
+              <button mat-icon-button class="copy" matTooltip="Copy path" [attr.aria-label]="'Copy ' + item.entry.path" (click)="copyPath(item.entry.path, $event)">
+                <mat-icon>content_copy</mat-icon>
+              </button>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="open">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let item" class="center">
+              @let open = drawerOpen() && item.entry.path === selectedPath();
+              <button mat-icon-button class="open" [matTooltip]="open ? 'Close details' : 'Details'"
+                [attr.aria-label]="(open ? 'Close the details of ' : 'Details of ') + item.entry.path" [attr.aria-expanded]="open" (click)="select(item.entry, $event)">
+                <mat-icon>{{ open ? 'right_panel_open' : 'right_panel_close' }}</mat-icon>
+              </button>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row class="head" *matHeaderRowDef="columns(); sticky: true"></tr>
+          <tr mat-row class="group-row" *matRowDef="let item; columns: ['group']; when: isGroup"></tr>
+          <tr mat-row class="path-row" *matRowDef="let item; columns: columns()"
+            [class.odd]="item.odd" [class.first]="item.first" [class.selected]="item.entry.path === selectedPath()"
+            [class.kip-stale]="item.entry.stale" (click)="select(item.entry)"></tr>
+        </table>
+        @if (!items().length) {
+          <div class="empty">No path matches.</div>
+        }
+      </div>
+      <div class="pager-bar">
+        <span class="live">{{ total() }} paths · {{ shown().length }} match</span>
+        <mat-paginator class="pager" [length]="groupCount()" [pageIndex]="currentPage()" [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizes" [showFirstLastButtons]="!isPhone()" [hidePageSize]="isPhone()" (page)="onPage($event)" aria-label="Pages" />
+      </div>
+    </mat-drawer-content>
+  </mat-drawer-container>
 </div>
