@@ -5,6 +5,7 @@ import { Subject, lastValueFrom, timeout } from 'rxjs';
 import { SignalKConnectionService } from './signalk-connection.service';
 import { AppLifecycleService } from './app-lifecycle.service';
 import { skHttpRequest } from './signalk-http-request.util';
+import { levelCanWrite } from '../utils/config-storage.util';
 import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
 import type {
   IDeviceAccessToken, ISession, ISkLoginStatus, TSessionKind, TSkUserLevel
@@ -73,7 +74,7 @@ export class AuthenticationService {
   public readonly isSecurityOff = computed(() => this._session().kind === 'open');
   public readonly isAdmin = computed(() => this._session().level === 'admin');
   /** The session may change data and save the configuration. */
-  public readonly canWrite = computed(() => this.isSecurityOff() || this.isAdmin() || this._session().level === 'readwrite');
+  public readonly canWrite = computed(() => this.isSecurityOff() || levelCanWrite(this._session().level));
 
   /**
    * Token for the WebSocket and for embedded web app URLs: the device token, unless a user is
@@ -207,9 +208,13 @@ export class AuthenticationService {
    * @example auth.removeDeviceAccessToken();
    */
   public removeDeviceAccessToken(): void {
+    this.forgetDeviceToken();
+    void this.refreshLoginStatus({ force: true });
+  }
+
+  private forgetDeviceToken(): void {
     localStorage.removeItem(DEVICE_TOKEN_KEY);
     this._deviceToken.set(null);
-    void this.refreshLoginStatus({ force: true });
   }
 
   /**
@@ -228,8 +233,7 @@ export class AuthenticationService {
   /** Deletes a device token the server no longer accepts, and remembers to tell the user. */
   private endDeviceAccess(): void {
     console.warn('[Authentication Service] The device access token was refused or has expired; it is deleted');
-    localStorage.removeItem(DEVICE_TOKEN_KEY);
-    this._deviceToken.set(null);
+    this.forgetDeviceToken();
     sessionStorage.setItem(DEVICE_ACCESS_ENDED_KEY, 'true');
   }
 

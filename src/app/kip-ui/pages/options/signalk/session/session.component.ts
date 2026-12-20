@@ -80,9 +80,7 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
         icon: 'monitor',
         title: `Device access: ${session.name ?? 'this device'}`,
         chip: levelChip,
-        text: session.level === 'readonly'
-          ? `No user is signed in. This device uses an access token approved on the server. ${READ_ONLY_TEXT}`
-          : 'No user is signed in. This device uses an access token approved on the server.',
+        text: 'No user is signed in. This device uses an access token approved on the server.' + (session.level === 'readonly' ? ` ${READ_ONLY_TEXT}` : ''),
         buttons: [{ action: 'remove-device-access', label: 'Remove device access', kind: 'outlined' }]
       };
     case 'open':

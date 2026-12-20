@@ -76,7 +76,8 @@ export class SettingsConfigComponent {
     }
 
     if (this.auth.isSignedIn()) {
-      this.saveConfigScope = this.auth.isDeviceSession() ? 'global' : 'user';
+      // Only admins can save to Global.
+      this.saveConfigScope = this.auth.isDeviceSession() && this.auth.isAdmin() ? 'global' : 'user';
       this.getServerConfigList();
       return;
     }

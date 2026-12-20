@@ -25,19 +25,12 @@ import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_
 
 const CONNECTION_CONFIG_KEY = 'connectionConfig';
 
-/** Connection settings up to version 12: the server address, the stored sign-in and the server config name. */
+/** What the upgrade reads from version 12 connection settings; the other fields are dropped. */
 interface IConnectionConfigV12 {
-  configVersion: number;
   kipUUID: string;
   signalKSubscribeAll?: boolean;
   /** The configuration is on the server, so a user signs in on this device. */
   useSharedConfig?: boolean;
-  signalKUrl?: string;
-  proxyEnabled?: boolean;
-  loginName?: string;
-  loginPassword?: string;
-  useDeviceToken?: boolean;
-  sharedConfigName?: string;
 }
 
 /**
@@ -122,7 +115,7 @@ export class AppNetworkInitService {
         } else {
           const remoteConfig = configStorageFor(session) === 'server-read-only'
             ? await this.loadReadOnlyConfig()
-            : await this.loadSharedConfig(SHARED_CONFIG_NAME);
+            : await this.loadSharedConfig();
           const bootstrapContext: IStorageRemoteBootstrapContext = {
             sharedConfigName: SHARED_CONFIG_NAME,
             configFileVersion: CONFIG_FILE_VERSION,
@@ -149,7 +142,7 @@ export class AppNetworkInitService {
       startupDegraded = true;
       const status = this.getErrorStatus(error);
       if (status === 404 && this.auth.isSignedIn()) {
-        const legacyUpgradeAvailable = await this.probeLegacyUpgradeAvailability(SHARED_CONFIG_NAME);
+        const legacyUpgradeAvailable = await this.probeLegacyUpgradeAvailability();
         this._bootstrapIssue$.next({
           reason: 'missing-shared-config',
           statusCode: 404,
@@ -286,12 +279,12 @@ export class AppNetworkInitService {
    * Gets the shared configuration from the current file. On the first start after an update from KIP 3 or 4
    * it is only in the previous file: KIP then starts with that one, and upgrades it.
    */
-  private async loadSharedConfig(sharedConfigName: string): Promise<IConfig> {
+  private async loadSharedConfig(): Promise<IConfig> {
     try {
-      return await this.storage.getConfig('user', sharedConfigName, CONFIG_FILE_VERSION);
+      return await this.storage.getConfig('user', SHARED_CONFIG_NAME, CONFIG_FILE_VERSION);
     } catch (error) {
       if (this.getErrorStatus(error) !== 404) throw error;
-      const previous = await this.storage.getConfig('user', sharedConfigName, PREVIOUS_CONFIG_FILE_VERSION);
+      const previous = await this.storage.getConfig('user', SHARED_CONFIG_NAME, PREVIOUS_CONFIG_FILE_VERSION);
       if (!isAutoUpgradable(previous?.app?.configVersion)) throw error;
       return previous;
     }
@@ -325,13 +318,9 @@ export class AppNetworkInitService {
     console.log('[AppInit Network Service] Browser configuration started from the default configuration template');
   }
 
-  private async probeLegacyUpgradeAvailability(sharedConfigName: string): Promise<boolean> {
-    if (!sharedConfigName) {
-      return false;
-    }
-
+  private async probeLegacyUpgradeAvailability(): Promise<boolean> {
     try {
-      const legacyConfig = await this.storage.getConfig('user', sharedConfigName, 9) as IConfig;
+      const legacyConfig = await this.storage.getConfig('user', SHARED_CONFIG_NAME, 9) as IConfig;
       const legacyConfigVersion = legacyConfig?.app?.configVersion;
       return legacyConfigVersion === 10;
     } catch {

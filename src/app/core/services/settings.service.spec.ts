@@ -48,7 +48,7 @@ describe('SettingsService', () => {
       });
 
       service = TestBed.inject(SettingsService);
-      service.configOnServer = true;
+      service.configStorage = 'server';
       vi.spyOn(service, 'reloadApp').mockImplementation(() => undefined);
     });
 

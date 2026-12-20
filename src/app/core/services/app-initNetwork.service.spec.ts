@@ -132,7 +132,7 @@ describe('AppNetworkInitService', () => {
             localStorage.setItem('connectionConfig', JSON.stringify({
                 configVersion: 13, kipUUID: 'kip-1', signalKSubscribeAll: false, signInExpected
             }));
-        afterEach(() => localStorage.removeItem('connectionConfig'));
+        afterEach(() => localStorage.clear());
 
         it('loads the configuration from the server for a signed-in user', async () => {
             storeConnection(true);
@@ -195,9 +195,6 @@ describe('AppNetworkInitService', () => {
             await service.initNetworkServices();
             expect(JSON.parse(localStorage.getItem('appConfig') ?? 'null')).toEqual(template.app);
             expect(JSON.parse(localStorage.getItem('dashboardsConfig') ?? 'null')).toEqual(template.dashboards);
-            localStorage.removeItem('appConfig');
-            localStorage.removeItem('dashboardsConfig');
-            localStorage.removeItem('themeConfig');
         });
 
         it('C4 keeps the configuration a browser already has', async () => {
@@ -207,7 +204,6 @@ describe('AppNetworkInitService', () => {
             await service.initNetworkServices();
             expect(mockStorage.getDefaultConfigTemplate).not.toHaveBeenCalled();
             expect(JSON.parse(localStorage.getItem('appConfig') ?? 'null').instanceName).toBe('Mine');
-            localStorage.removeItem('appConfig');
         });
 
         it('starts without sign-in when the server security is off', async () => {

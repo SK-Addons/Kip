@@ -38,6 +38,24 @@ describe('StorageService', () => {
     expect(service).toBeTruthy();
   });
 
+  describe('D9 refused writes', () => {
+    it('reports a 403 on the active configuration', () => {
+      let count = 0;
+      service.writeRefused$.subscribe(() => count++);
+      httpMock.post.mockReturnValue(throwError(() => ({ status: 403 })));
+      service.patchConfig('Dashboards', []);
+      expect(count).toBe(1);
+    });
+
+    it('does not report a 403 on Global, which only admins can write', async () => {
+      let count = 0;
+      service.writeRefused$.subscribe(() => count++);
+      httpMock.post.mockReturnValue(throwError(() => ({ status: 403 })));
+      await service.removeItem('global', 'race-config').catch(() => undefined);
+      expect(count).toBe(0);
+    });
+  });
+
   describe('D2 default configuration template', () => {
     const template = { app: { configVersion: 13 }, dashboards: [{ id: 'd-1' }], theme: { themeName: '' } };
     const withEndpoint = (): void => endpoint$.next({ operation: 0, httpServiceUrl: 'http://boat/signalk/v1/api/' });
@@ -59,6 +77,22 @@ describe('StorageService', () => {
       withEndpoint();
       httpMock.get.mockReturnValue(throwError(() => ({ status: 404 })));
       expect(await service.getDefaultConfigTemplate(13, 13)).toBeNull();
+    });
+
+    it('ignores an incomplete template', async () => {
+      withEndpoint();
+      httpMock.get.mockReturnValue(of({ app: { configVersion: 13 } }));
+      expect(await service.getDefaultConfigTemplate(13, 13)).toBeNull();
+    });
+
+    it('does not hold startup when the server never answers', async () => {
+      vi.useFakeTimers();
+      withEndpoint();
+      httpMock.get.mockReturnValue(new Subject());
+      const reading = service.getDefaultConfigTemplate(13, 13);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await reading).toBeNull();
+      vi.useRealTimers();
     });
 
     it('answers null before the server is discovered', async () => {

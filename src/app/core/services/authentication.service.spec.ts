@@ -16,6 +16,9 @@ const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve));
 
 /** A JWT with the given payload (signature not checked by KIP). */
 const jwt = (payload: Record<string, unknown>): string => `h.${btoa(JSON.stringify(payload))}.s`;
+/** Stores a device access token as KIP keeps it. */
+const storeDeviceToken = (token: string): void =>
+  localStorage.setItem('authorization_token', JSON.stringify({ token, expiry: null, isDeviceAccessToken: true }));
 
 describe('AuthenticationService', () => {
   let service: AuthenticationService;
@@ -207,7 +210,7 @@ describe('AuthenticationService', () => {
 
       TestBed.resetTestingModule();
       const token = jwt({ device: 'kip-uuid' });
-      localStorage.setItem('authorization_token', JSON.stringify({ token, expiry: null, isDeviceAccessToken: true }));
+      storeDeviceToken(token);
       create();
       expect(service.deviceToken()).toEqual({ token, expiry: null, deviceId: 'kip-uuid' });
       expect(service.consumeDeviceAccessEnded()).toBe(false);
@@ -218,7 +221,7 @@ describe('AuthenticationService', () => {
       ['sign-in required', { status: 'notLoggedIn', readOnlyAccess: false }]
     ] as const)('E6 deletes a token the server no longer accepts (%s) and tells the user once', async (_case, status) => {
       const token = jwt({ device: 'kip-uuid' });
-      localStorage.setItem('authorization_token', JSON.stringify({ token, expiry: null, isDeviceAccessToken: true }));
+      storeDeviceToken(token);
       create();
 
       await answerStatus(status);
@@ -231,7 +234,7 @@ describe('AuthenticationService', () => {
 
     it('E6 keeps the token when the check gets no answer', async () => {
       const token = jwt({ device: 'kip-uuid' });
-      localStorage.setItem('authorization_token', JSON.stringify({ token, expiry: null, isDeviceAccessToken: true }));
+      storeDeviceToken(token);
       create();
 
       const checking = service.refreshLoginStatus({ force: true });
@@ -244,7 +247,7 @@ describe('AuthenticationService', () => {
 
     it('E6 deletes an expired token at startup and tells the user', () => {
       const token = jwt({ device: 'kip-uuid', exp: Math.floor(Date.now() / 1000) - 60 });
-      localStorage.setItem('authorization_token', JSON.stringify({ token, expiry: null, isDeviceAccessToken: true }));
+      storeDeviceToken(token);
       create();
 
       expect(service.deviceToken()).toBeNull();

@@ -1,4 +1,4 @@
-import type { ISession } from '../interfaces/signalk-auth.interfaces';
+import type { ISession, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
 
 /**
  * Where the configuration is read and saved for a session (`session-scenarios.md`, section 3):
@@ -18,7 +18,18 @@ export type TConfigStorage = 'server' | 'server-read-only' | 'browser';
  */
 export function configStorageFor(session: ISession): TConfigStorage {
   if (session.kind !== 'user' && session.kind !== 'device') return 'browser';
-  return session.level === 'admin' || session.level === 'readwrite' ? 'server' : 'server-read-only';
+  return levelCanWrite(session.level) ? 'server' : 'server-read-only';
+}
+
+/**
+ * Whether a Signal K access level may change data and save: Read/Write and Admin.
+ *
+ * @param level The user's or device's level.
+ * @returns True for `readwrite` and `admin`.
+ * @example levelCanWrite(session.level)
+ */
+export function levelCanWrite(level: TSkUserLevel | null): boolean {
+  return level === 'admin' || level === 'readwrite';
 }
 
 /**

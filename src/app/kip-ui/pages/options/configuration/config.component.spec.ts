@@ -9,10 +9,12 @@ import { SettingsService } from '../../../../core/services/settings.service';
 
 const isSignedIn = signal(false);
 const isDeviceSession = signal(false);
+const isAdmin = signal(false);
 /** A device access token session, signed in on the server. */
-const signInAsDevice = (): void => {
+const signInAsDevice = (admin = false): void => {
   isSignedIn.set(true);
   isDeviceSession.set(true);
+  isAdmin.set(admin);
 };
 
 describe('SettingsConfigComponent', () => {
@@ -44,6 +46,7 @@ describe('SettingsConfigComponent', () => {
   beforeEach(async () => {
     isSignedIn.set(false);
     isDeviceSession.set(false);
+    isAdmin.set(false);
     storageMock = {
       isAppDataSupported: true,
       listConfigs: vi.fn().mockResolvedValue([
@@ -76,7 +79,7 @@ describe('SettingsConfigComponent', () => {
       providers: [
         {
           provide: AuthenticationService,
-          useValue: { isSignedIn, isDeviceSession }
+          useValue: { isSignedIn, isDeviceSession, isAdmin }
         },
         { provide: StorageService, useValue: storageMock },
         { provide: ToastService, useValue: toastMock },
@@ -97,7 +100,7 @@ describe('SettingsConfigComponent', () => {
   });
 
   it('derives auth state and config options from signals', async () => {
-    signInAsDevice();
+    signInAsDevice(true);
     fixture.detectChanges();
     await Promise.resolve();
     await fixture.whenStable();
@@ -107,6 +110,14 @@ describe('SettingsConfigComponent', () => {
     expect(component.isTokenTypeDevice).toBe(true);
     expect(component.saveConfigScope).toBe('global');
     expect(storageMock.listConfigs).toHaveBeenCalled();
+  });
+
+  it('saves a non-admin device\'s backups to its own scope: only admins can write Global', async () => {
+    signInAsDevice(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.saveConfigScope).toBe('user');
 
     expect(component.serverConfigOptions()).toEqual([
       { scope: 'global', name: 'multi-test2', key: 'global::multi-test2' },

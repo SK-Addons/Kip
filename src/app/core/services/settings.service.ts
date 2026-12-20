@@ -73,7 +73,7 @@ export class SettingsService {
   /** Where the configuration is read and saved (`session-scenarios.md`, section 3). */
   public configStorage: TConfigStorage = 'browser';
   /** The configuration is read from the server: a user or a device was signed in when KIP started. */
-  public configOnServer = false;
+  public get configOnServer(): boolean { return this.configStorage !== 'browser'; }
   private activeConfig: IConfig = { app: null, theme: null, dashboards: [] };
 
   private kipUUID = '';
@@ -149,7 +149,6 @@ export class SettingsService {
     this.signalKSubscribeAll = config.signalKSubscribeAll;
     this.signInExpected = config.signInExpected ?? true;
     this.configStorage = configStorageFor(this.auth.session());
-    this.configOnServer = this.configStorage !== 'browser';
     this.kipUUID = config.kipUUID;
   }
 
