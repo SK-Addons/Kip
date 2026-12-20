@@ -1008,7 +1008,15 @@ export class SqliteHistoryStorageService {
     `;
 
     const rows = await this.querySql<IPathValueRow>(sql);
+    // Each series that tracks a path stores its own copy of a sample: keep one per time and source,
+    // so counts (sma periods, bucket averages) see samples, not copies.
+    const seen = new Set<string>();
     rows.forEach(row => {
+      const key = `${row.path}|${row.ts_ms}|${row.source ?? ''}`;
+      if (seen.has(key)) {
+        return;
+      }
+      seen.add(key);
       const list = rowsByPath.get(row.path) ?? [];
       list.push({ ts_ms: Number(row.ts_ms), value: Number(row.value), source: row.source ?? null });
       rowsByPath.set(row.path, list);
