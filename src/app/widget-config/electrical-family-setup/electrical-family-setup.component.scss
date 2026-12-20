@@ -33,7 +33,7 @@
 
 .group-card {
   border: 1px solid var(--kip-widget-card-border-color);
-  border-radius: 8px;
+  border-radius: var(--mat-sys-corner-small);
   padding: 10px;
   background: var(--kip-widget-card-background-color);
 }

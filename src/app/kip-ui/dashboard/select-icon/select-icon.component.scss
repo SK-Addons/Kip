@@ -21,7 +21,7 @@
   align-items: center;
   padding: 8px;
   border: 2px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--mat-sys-corner-small);
   cursor: pointer;
   transition: border-color 0.2s ease;
   background-color: var(--mat-sys-surface-container-low);

@@ -51,7 +51,7 @@ mat-sidenav.sidenav-actions {
   width: clamp(300px, 60vw, 640px);
   background: var(--kip-background, #1f1f1f);
   border: 1px solid rgba(255,255,255,0.18);
-  border-radius: 14px;
+  border-radius: var(--mat-sys-corner-extra-large);
   color: var(--kip-contrast-color, #fff);
   box-shadow: 0 6px 22px rgba(0,0,0,0.55);
 }

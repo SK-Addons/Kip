@@ -9,6 +9,7 @@ import { MatInput } from '@angular/material/input';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
+import { MatCard, MatCardContent } from '@angular/material/card';
 
 export interface IDeleteEventObj {
   ctrlIndex: number,
@@ -19,7 +20,7 @@ export interface IDeleteEventObj {
     selector: 'boolean-control-config',
     templateUrl: './boolean-control-config.component.html',
   styleUrls: ['./boolean-control-config.component.scss'],
-    imports: [FormsModule, ReactiveFormsModule, MatFormField, MatLabel, MatInput, MatSelect, MatSelectTrigger, MatOption, ColorOptionComponent, MatIconButton, MatCheckboxModule, MatIconModule]
+    imports: [FormsModule, ReactiveFormsModule, MatCard, MatCardContent, MatFormField, MatLabel, MatInput, MatSelect, MatSelectTrigger, MatOption, ColorOptionComponent, MatIconButton, MatCheckboxModule, MatIconModule]
 })
 export class BooleanControlConfigComponent implements OnInit {
   private app = inject(AppService);

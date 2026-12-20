@@ -39,6 +39,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSelectChange, MatSelectModule } from '@angular/material/select';
 import { TitleCasePipe } from '@angular/common';
 import { MatInputModule } from '@angular/material/input';
+import { MatCard, MatCardContent } from '@angular/material/card';
 
 // Shared constants for API paths and configuration
 const API_PATHS = {
@@ -61,7 +62,7 @@ const FAILSAFE_OPTIONS_RESPONSE: IV2AutopilotOptionsResponse = {
 
 @Component({
   selector: 'select-autopilot',
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatCheckboxModule, MatSelectModule, MatInputModule, TitleCasePipe],
+  imports: [ReactiveFormsModule, MatCard, MatCardContent, MatFormFieldModule, MatCheckboxModule, MatSelectModule, MatInputModule, TitleCasePipe],
   templateUrl: './select-autopilot.component.html',
   styleUrl: './select-autopilot.component.scss'
 })

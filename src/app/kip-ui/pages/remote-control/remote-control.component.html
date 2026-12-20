@@ -1,11 +1,13 @@
 <page-header [pageTitle]="pageTitle" svgIconId="remote-control" />
 <mat-sidenav-container class="sidenav-remote-control-container" [kipPageContent]="pageTitle">
   <mat-sidenav mode="side" opened>
-    <mat-action-list>
+    <mat-nav-list aria-label="Remote displays">
       @for (display of displays(); track $index) {
         <button
           mat-list-item
-          [class.selected]="selectedDisplayButtonId() === display.displayId"
+          type="button"
+          [activated]="selectedDisplayButtonId() === display.displayId"
+          [attr.aria-current]="selectedDisplayButtonId() === display.displayId ? 'true' : null"
           (click)="displayDashboards(display.displayId)">{{ display.displayName }}</button>
       } @empty {
         <button
@@ -14,7 +16,7 @@
           <i>"No Remote"</i>
         </button>
       }
-    </mat-action-list>
+    </mat-nav-list>
   </mat-sidenav>
   <mat-sidenav-content class="sidenav-remote-control-content">
     @if (screensLoading()) {
