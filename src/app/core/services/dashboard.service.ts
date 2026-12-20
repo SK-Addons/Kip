@@ -1,5 +1,5 @@
 import { SettingsService } from './settings.service';
-import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { DestroyRef, effect, inject, Injectable, Injector, signal, untracked } from '@angular/core';
 import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { UUID } from '../utils/uuid.util';
@@ -8,6 +8,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import isEqual from 'lodash-es/isEqual';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { DefaultDashboard } from '../../../default-config/config.blank.dashboard';
+import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 
 export interface Dashboard {
   id: string
@@ -29,6 +30,7 @@ export class DashboardService {
   private readonly _settings = inject(SettingsService);
   private readonly _router = inject(Router);
   private readonly _destroyRef = inject(DestroyRef);
+  private readonly _injector = inject(Injector);
   public dashboards = signal<Dashboard[]>([], { equal: isEqual });
   public readonly activeDashboard = signal<number | null>(null);
   private _widgetAction = new BehaviorSubject<widgetOperation | null>(null);
@@ -194,12 +196,21 @@ export class DashboardService {
   }
 
   /**
-   * Deletes the dashboard at the specified index.
-   * If no dashboards remain, creates a new blank dashboard.
+   * Deletes the dashboard at the specified index, and the datasets of its widgets (group children
+   * included) that no other dashboard uses. If no dashboards remain, creates a new blank dashboard.
+   * Datasets left behind by an interrupted session are removed at startup
+   * (`WidgetDatasetOrchestratorService.pruneOrphanDatasets`).
    * @param itemIndex The index of the dashboard to delete.
    */
   public delete(itemIndex: number): void {
+    const removedWidgets = this.dashboards()[itemIndex]?.configuration ?? [];
     this.dashboards.update(dashboards => dashboards.filter((_, i) => i !== itemIndex));
+
+    if (removedWidgets.length > 0) {
+      const widgetsInUse = this.dashboards().flatMap(dashboard => dashboard.configuration ?? []);
+      // Resolved here, not injected: the dataset service must not start before the app has signed in.
+      this._injector.get(WidgetDatasetOrchestratorService).removeOwnedDatasetsForNodes(removedWidgets, widgetsInUse, true);
+    }
 
     if (this.dashboards().length === 0) {
       this.add('Dashboard ' + (this.dashboards().length + 1), []);

@@ -12,7 +12,7 @@
  *   to check a direction during development; raise it with --repeats for a release.
  * primeLoads: loads before the measured one, in the same browser context.
  */
-import { numericWidget, radialGaugeWidget, aisRadarWidget, buildDashboards } from './lib/kip-config.mjs';
+import { numericWidget, radialGaugeWidget, aisRadarWidget, buildDashboards, miniChartDataSets } from './lib/kip-config.mjs';
 
 const POOL = [
   'navigation.speedOverGround', 'navigation.headingTrue', 'navigation.courseOverGroundTrue',
@@ -35,6 +35,11 @@ const TYPICAL_CONTROL = {
   selfPaths: [...POOL, 'navigation.position'],
   ais: { count: 20, churnPerSec: 0 },
 };
+
+// 48 Numeric widgets with their mini-chart, small enough to fit one screen (8 x 6 of 3 x 4 cells).
+const miniChartGrid = () => buildDashboards(Array.from({ length: 48 }, (_, i) => numericWidget({ path: 'self.' + POOL[i % POOL.length], miniChart: true, w: 3, h: 4 })));
+// The mini-chart dashboard second, behind one plain Numeric: its datasets record, its charts are not drawn.
+const miniChartBehind = () => [...buildDashboards([numericWidget()]), ...miniChartGrid()];
 
 const gaugeGrid = (n) => buildDashboards(Array.from({ length: n }, (_, i) => radialGaugeWidget({ path: 'self.' + POOL[i % POOL.length], sampleTime: 500 })));
 
@@ -70,6 +75,24 @@ export const scenarios = [
     subscribeAll: false, durationMs: 8000, warmupMs: 2000,
     dashboards: () => numericGrid(24),
     generateScreenshot: true,
+    control: { rateHz: 2, selfPaths: POOL, ais: { count: 0, churnPerSec: 0 } },
+  },
+  {
+    label: 'minichart-48',
+    category: 'usage', repeats: 5,
+    note: '48 Numeric widgets with their mini-chart on screen: sampling timers and chart drawing',
+    subscribeAll: false, durationMs: 15000, warmupMs: 3000,
+    dashboards: miniChartGrid,
+    dataSets: miniChartDataSets,
+    control: { rateHz: 2, selfPaths: POOL, ais: { count: 0, churnPerSec: 0 } },
+  },
+  {
+    label: 'minichart-48-background',
+    category: 'usage', repeats: 5,
+    note: 'one Numeric on screen, 48 mini-charts on another dashboard: only their datasets record (sampling timers)',
+    subscribeAll: false, durationMs: 15000, warmupMs: 3000,
+    dashboards: miniChartBehind,
+    dataSets: miniChartDataSets,
     control: { rateHz: 2, selfPaths: POOL, ais: { count: 0, churnPerSec: 0 } },
   },
   {

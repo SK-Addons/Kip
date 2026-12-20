@@ -609,4 +609,32 @@ describe('DatasetStreamService', () => {
         service.ngOnDestroy();
         vi.useRealTimers();
     }));
+
+    it('saves the dataset list once for the datasets created together', inject([DatasetStreamService, SettingsService], async (service: DatasetStreamService, settings: SettingsService) => {
+        vi.useFakeTimers();
+        const save = vi.spyOn(settings, 'saveDataSets');
+
+        service.create('navigation.speedOverGround', 'default', 'minute', 0.2, 'a', true, false, 'a', 500);
+        service.create('navigation.speedThroughWater', 'default', 'minute', 0.2, 'b', true, false, 'b', 500);
+        service.create('navigation.headingTrue', 'default', 'minute', 0.2, 'c', false, false, 'c', 500);
+        expect(save).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(500);
+        expect(save).toHaveBeenCalledOnce();
+        expect(save.mock.calls[0][0].map(config => config.uuid)).toEqual(['a', 'b', 'c']);
+
+        service.ngOnDestroy();
+        vi.useRealTimers();
+    }));
+
+    it('writes a pending save when the service is destroyed', inject([DatasetStreamService, SettingsService], (service: DatasetStreamService, settings: SettingsService) => {
+        vi.useFakeTimers();
+        const save = vi.spyOn(settings, 'saveDataSets');
+
+        service.create('navigation.speedOverGround', 'default', 'minute', 0.2, 'a', true, false, 'a', 500);
+        service.ngOnDestroy();
+
+        expect(save).toHaveBeenCalledOnce();
+        vi.useRealTimers();
+    }));
 });

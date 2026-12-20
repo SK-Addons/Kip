@@ -73,6 +73,9 @@ export class DatasetStreamService implements OnDestroy {
   private _svcDataSource: IDatasetServiceDataSource[] = [];
   private _svcSubjectObserverRegistry: IDatasetServiceObserverRegistration[] = [];
   private _startAllPromise: Promise<void>;
+  /** Pending write of the dataset list: saves asked within this window are written once. */
+  private readonly saveWindowMs = 500;
+  private _saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   // List of Signal K paths that should be interpreted as signed angles (-π, π].
   // Add your specific paths here. All other radian paths will default to direction domain [0, 2π).
@@ -467,7 +470,7 @@ export class DatasetStreamService implements OnDestroy {
     this._svcDatasetConfigs.push(newSvcDataset);
 
     this.start(uuid);
-    if (serialize === true) this.appSettings.saveDataSets(this._svcDatasetConfigs);
+    if (serialize === true) this.scheduleSave();
     return uuid;
   }
 
@@ -498,7 +501,7 @@ export class DatasetStreamService implements OnDestroy {
     this._svcDatasetConfigs.splice(this._svcDatasetConfigs.findIndex(conf => conf.uuid === datasetConfig.uuid), 1, datasetConfig);
 
     this.start(datasetConfig.uuid);
-    if (serialize === true) this.appSettings.saveDataSets(this._svcDatasetConfigs);
+    if (serialize === true) this.scheduleSave();
     return true;
   }
 
@@ -530,7 +533,7 @@ export class DatasetStreamService implements OnDestroy {
       this._svcSubjectObserverRegistry.splice(registrationIndex, 1);
     }
 
-    if (serialize === true) this.appSettings.saveDataSets(this._svcDatasetConfigs);
+    if (serialize === true) this.scheduleSave();
     return true;
   }
 
@@ -803,7 +806,25 @@ export class DatasetStreamService implements OnDestroy {
    * On app/service teardown, stop all active data sources to release subscriptions.
    * We purposefully do not persist changes; this is runtime-only cleanup.
    */
+  /**
+   * Saves the dataset list once for all the changes made within `saveWindowMs`. A dashboard that
+   * opens creates its widgets' datasets one by one: each save writes the whole list, and with a
+   * shared config each one is a request to the server.
+   */
+  private scheduleSave(): void {
+    if (this._saveTimer !== null) return;
+    this._saveTimer = setTimeout(() => this.flushSave(), this.saveWindowMs);
+  }
+
+  private flushSave(): void {
+    if (this._saveTimer === null) return;
+    clearTimeout(this._saveTimer);
+    this._saveTimer = null;
+    this.appSettings.saveDataSets(this._svcDatasetConfigs);
+  }
+
   ngOnDestroy(): void {
+    this.flushSave();
     // Copy array as stop() mutates _svcDataSource
     [...this._svcDataSource].forEach(ds => {
       try { this.stop(ds.uuid); } catch { /* ignore */ }

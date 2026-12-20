@@ -159,7 +159,8 @@ export async function measureRep({ browser, server, scenario: s, probeJs, thrott
     const dashboards = s.dashboards();
     const expectedWidgets = countWidgets(dashboards);
     await ctx.addInitScript({ content: probeJs });
-    const bundle = localStorageBundle({ origin: server.origin, subscribeAll: s.subscribeAll, dashboards, configVersion });
+    const dataSets = s.dataSets ? s.dataSets(dashboards) : [];
+    const bundle = localStorageBundle({ origin: server.origin, subscribeAll: s.subscribeAll, dashboards, configVersion, dataSets });
     const injector = `window.__KIP_TEST__ = true; window.__KIP_EXPECTED_WIDGETS = ${expectedWidgets};` +
       Object.entries(bundle).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('');
     await ctx.addInitScript({ content: injector });

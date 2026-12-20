@@ -47,7 +47,7 @@ Time-Series automatically captures data according to each chart widget configura
 
 #### Numeric Widget's Mini Chart
 - **Supported:** No. Mini charts use very short time windows (12 seconds) and skip history seeding.
-- Mini charts start live-only for performance reasons.
+- Once its dashboard has been shown, a mini chart keeps recording live data, also while another dashboard is shown and from KIP's next start on, so the chart is full when you come back to it.
 
 ## Time-Series Technical Requirements
 - Node.js v20.5.0+: The built-in automatic Time-Series feature (integrated data management) uses `node:sqlite`, released in Node.js v20.5.0.
