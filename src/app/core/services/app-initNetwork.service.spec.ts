@@ -56,6 +56,7 @@ describe('AppNetworkInitService', () => {
     const mockStorage = {
         waitUntilReady: vi.fn().mockResolvedValue(true),
         getConfig: vi.fn().mockResolvedValue({}),
+        getDefaultConfigTemplate: vi.fn().mockResolvedValue(null),
         bootstrapRemoteContext: vi.fn()
     };
 
@@ -173,6 +174,40 @@ describe('AppNetworkInitService', () => {
             let issue: string | undefined;
             service.bootstrapIssue$.subscribe(value => issue = value.reason).unsubscribe();
             expect(issue).toBe('none');
+        });
+
+        const template = { app: { configVersion: 13, instanceName: 'Charter' }, dashboards: [{ id: 'd-1' }], theme: { themeName: '' } };
+
+        it('C3 starts a read-only account without its own configuration from the template', async () => {
+            storeConnection(true);
+            startWith('user', 'readonly');
+            mockStorage.getConfig.mockRejectedValueOnce({ status: 404 });
+            mockStorage.getDefaultConfigTemplate.mockResolvedValueOnce(template);
+            await service.initNetworkServices();
+            expect(mockStorage.bootstrapRemoteContext).toHaveBeenCalledWith(expect.objectContaining({ initConfig: template }));
+        });
+
+        it('C4 starts a new browser without an account from the template', async () => {
+            localStorage.removeItem('appConfig');
+            storeConnection(false);
+            startWith('anonymous');
+            mockStorage.getDefaultConfigTemplate.mockResolvedValueOnce(template);
+            await service.initNetworkServices();
+            expect(JSON.parse(localStorage.getItem('appConfig') ?? 'null')).toEqual(template.app);
+            expect(JSON.parse(localStorage.getItem('dashboardsConfig') ?? 'null')).toEqual(template.dashboards);
+            localStorage.removeItem('appConfig');
+            localStorage.removeItem('dashboardsConfig');
+            localStorage.removeItem('themeConfig');
+        });
+
+        it('C4 keeps the configuration a browser already has', async () => {
+            storeConnection(false);
+            startWith('anonymous');
+            localStorage.setItem('appConfig', JSON.stringify({ configVersion: 13, instanceName: 'Mine' }));
+            await service.initNetworkServices();
+            expect(mockStorage.getDefaultConfigTemplate).not.toHaveBeenCalled();
+            expect(JSON.parse(localStorage.getItem('appConfig') ?? 'null').instanceName).toBe('Mine');
+            localStorage.removeItem('appConfig');
         });
 
         it('starts without sign-in when the server security is off', async () => {

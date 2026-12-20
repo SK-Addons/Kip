@@ -704,6 +704,13 @@ export class SettingsService {
     }
   }
 
+  /**
+   * Replaces the configuration with the default one and restarts KIP: on the server, the admin's default
+   * configuration template when there is one, else KIP's blank configuration; in the browser, the blank one.
+   * Refused for read-only access.
+   *
+   * @example settings.resetSettings();
+   */
   public resetSettings() {
     if (this.refusesServerSave()) return;
 
@@ -714,7 +721,9 @@ export class SettingsService {
 
       if (this.configOnServer) {
         if (this.storage.storageServiceReady$.getValue()) {
-          this.storage.setConfig('user', SHARED_CONFIG_NAME, newDefaultConfig)
+          // The admin's default configuration template, when there is one, replaces KIP's blank configuration.
+          this.storage.getDefaultConfigTemplate(CONFIG_FILE_VERSION, LATEST_CONFIG_VERSION)
+            .then(template => this.storage.setConfig('user', SHARED_CONFIG_NAME, template ?? newDefaultConfig))
             .then(() => {
               console.log("[AppSettings Service] Replaced server config name: " + SHARED_CONFIG_NAME + ", with default configuration values");
               this.reloadApp();

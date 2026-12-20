@@ -10,9 +10,11 @@ import { AuthenticationService } from './authentication.service';
 describe('StorageService', () => {
   let service: StorageService;
   let httpMock: { post: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn> };
+  let endpoint$: BehaviorSubject<Record<string, unknown>>;
 
   beforeEach(() => {
     httpMock = { post: vi.fn(), get: vi.fn() };
+    endpoint$ = new BehaviorSubject<Record<string, unknown>>({ operation: 0 });
     TestBed.configureTestingModule({
       providers: [
         StorageService,
@@ -20,7 +22,7 @@ describe('StorageService', () => {
         {
           provide: SignalKConnectionService,
           useValue: {
-            serverServiceEndpoint$: new BehaviorSubject({ operation: 0 }),
+            serverServiceEndpoint$: endpoint$,
             serverVersion$: new BehaviorSubject('2.0.0')
           }
         },
@@ -34,6 +36,35 @@ describe('StorageService', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  describe('D2 default configuration template', () => {
+    const template = { app: { configVersion: 13 }, dashboards: [{ id: 'd-1' }], theme: { themeName: '' } };
+    const withEndpoint = (): void => endpoint$.next({ operation: 0, httpServiceUrl: 'http://boat/signalk/v1/api/' });
+
+    it('reads it from the Global scope, signed in or not', async () => {
+      withEndpoint();
+      httpMock.get.mockReturnValue(of(template));
+      expect(await service.getDefaultConfigTemplate(13, 13)).toEqual(template);
+      expect(httpMock.get).toHaveBeenCalledWith('http://boat/signalk/v1/applicationData/global/kip/13/defaultConfigTemplate');
+    });
+
+    it('ignores a template of an older configuration version', async () => {
+      withEndpoint();
+      httpMock.get.mockReturnValue(of({ ...template, app: { configVersion: 12 } }));
+      expect(await service.getDefaultConfigTemplate(13, 13)).toBeNull();
+    });
+
+    it('answers null when there is none or it cannot be read', async () => {
+      withEndpoint();
+      httpMock.get.mockReturnValue(throwError(() => ({ status: 404 })));
+      expect(await service.getDefaultConfigTemplate(13, 13)).toBeNull();
+    });
+
+    it('answers null before the server is discovered', async () => {
+      expect(await service.getDefaultConfigTemplate(13, 13)).toBeNull();
+      expect(httpMock.get).not.toHaveBeenCalled();
+    });
   });
 
   it('removeItem resolves only after the queued delete request completes', async () => {

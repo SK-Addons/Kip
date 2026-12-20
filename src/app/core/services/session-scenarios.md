@@ -56,7 +56,7 @@ Where a KIP configuration can live, and who may read or write it.
 | S4 | Browser (localStorage) | yes | yes | yes |
 | S5 | Memory only (lost at reload) | yes | yes | yes |
 
-S3 holds the **default configuration template** [D2]: the Global configuration named
+S3 holds the **default configuration template** (D2): the Global configuration named
 `defaultConfigTemplate`, which the admin saves by hand from Settings › Configuration. KIP only reads it,
 as the starting configuration of whoever has none. Without it, KIP starts from its blank configuration
 (`config.blank.const.ts`). The demo configuration is not a fallback: it stays a choice the user makes to
@@ -98,12 +98,12 @@ configuration, in order. "Default" is KIP's blank configuration.
 | Id | P | M | Sign-in page at start | Read | Changes saved to | Session block |
 |----|---|---|---|---|---|---|
 | C1 | anyone | M1 | Never | S4, else default [ok] | S4 | "Connected, server security is off", Full access, no buttons [ok] |
-| C2 | P1, P2 | M2, M3 | When nobody is signed in and `signInExpected` (always in M2−/M3−) | S1; none: first-start prompt, Create (S3 template, else default) or Copy (S4) | S1 | "Signed in as <name>", Admin or Read/Write; Sign out, Switch user [ok]; template [D2] [D7] |
-| C3 | P3 | M2, M3 | Same as C2 | S1, else S3 template, else default | S5 | "Signed in as <name>", Read only, says it cannot change the boat data; Sign out, Switch user [ok]; template [D2] |
-| C4 | P4 | M2+, M3+ | When `signInExpected` | S4; first time: copied from S3 template, else default | S4 | "Connected without signing in", Read only; Request device access (if accepted), Sign in [ok]; template [D2] |
+| C2 | P1, P2 | M2, M3 | When nobody is signed in and `signInExpected` (always in M2−/M3−) | S1; none: first-start prompt, Create (S3 template, else default) or Copy (S4) | S1 | "Signed in as <name>", Admin or Read/Write; Sign out, Switch user [ok] |
+| C3 | P3 | M2, M3 | Same as C2 | S1, else S3 template, else default | S5 | "Signed in as <name>", Read only, says it cannot change the boat data; Sign out, Switch user [ok] |
+| C4 | P4 | M2+, M3+ | When `signInExpected` | S4; first time: copied from S3 template, else default | S4 | "Connected without signing in", Read only; Request device access (if accepted), Sign in [ok] |
 | C5 | nobody | M2−, M3− | Always | nothing until sign-in | — | (sign-in page) [ok] |
 | C6 | P5 readwrite/admin | M2, M3 | Never | S2; none: first-start prompt, Create (S3 template, else default) or Copy (S4) | S2 | "Device access: <id>", granted level; Remove device access only [ok]; buttons [D4] |
-| C7 | P5 readonly | M2, M3 | Never | S2, else S3 template, else default | S5 | Same as C6, says it cannot change the boat data [ok]; template [D2] |
+| C7 | P5 readonly | M2, M3 | Never | S2, else S3 template, else default | S5 | Same as C6, says it cannot change the boat data [ok] |
 | C8 | P5 | M1 | Never | Same as C1 (no token needed, device access not offered) | S4 | Same as C1 [ok] |
 
 A write the server refuses (rights lowered while KIP runs): KIP keeps the changes in memory (S5), tells
@@ -140,11 +140,11 @@ level, reload, the display keeps its access), A5 (remove, choose again).
   sign-in page, same browser config. Commands that write to Signal K are refused by the server. [ok]
 - **U-B2 Guest without an account, M2− / M3−.** Sign-in page, no way around it (C5). [ok]
 - **U-B3 Guest with a read-only account.** Signs in (C3): their own config if the admin placed one,
-  else the template [D2], else the blank one. Can rearrange dashboards for the visit. [ok]
+  else the template, else the blank one. Can rearrange dashboards for the visit. [ok]
 - **U-B4 Skipper prepares the template.** Arranges dashboards, saves them to the Global scope as
   `defaultConfigTemplate` (admin only). The next C3 without a config, the next new C4 browser, C6 and C7
   displays and new accounts start from it. Changing it later does not change configurations already
-  created. [D2]
+  created. [ok]
 
 Check on device: B1 (continue, reload, no sign-in page), B3 with and without a template, B4.
 
@@ -167,7 +167,7 @@ Each boat has its own Signal K server. Nothing syncs configurations between boat
 same on all boats (SSO), its KIP configuration is per boat.
 
 - **U-D1 Boat standard configuration.** The company saves the template on each boat. Customers who do not
-  sign in, sign in read-only, or sign in for the first time start from it. [D2] [D7]
+  sign in, sign in read-only, or sign in for the first time start from it. [ok]
 - **U-D2 Customer signs in with the company SSO, Internet available.** Like U-A2 in M3. [sso]
 - **U-D3 Customer at sea without Internet.** An open SSO session keeps working until it expires. A first
   SSO sign-in fails; the customer uses a local Signal K account or continues without signing in (M3+).
@@ -196,7 +196,7 @@ says where it is done: in KIP, in the Signal K Admin UI, or outside (fleet tools
 
 - **U-ADM1 Prepare the template on a boat.** The admin arranges dashboards in their own active
   configuration, then saves it to Global as `defaultConfigTemplate`. Their own configuration is unchanged.
-  [ok] (the name is typed by hand; KIP reading it is [D2])
+  [ok] (the name is typed by hand)
 - **U-ADM2 Spread the template across a fleet.** On a reference boat: U-ADM1, then Download. On each
   other boat, signed in as admin: Upload, then Save to Global as `defaultConfigTemplate`. Today Upload
   replaces the admin's active configuration, so the admin restores their own afterwards. How the
@@ -206,7 +206,7 @@ says where it is done: in KIP, in the Signal K Admin UI, or outside (fleet tools
   C6/C7 after approval, the new level at the next session check (E5), E6 after revocation. [ok] [D3] [D5]
 - **U-ADM4 Choose the boat's mode.** Forcing sign-in (M2−) means guests need an account (C5, then C2/C3);
   allowing anonymous read (M2+) lets guests continue without signing in (C4) and start from the
-  template. [ok] [D2]
+  template. [ok]
 - **U-ADM5 Help a user or a display.** Sign in on the device with Switch user to see and fix the
   configuration, then switch back. On a display with a token: Remove device access first (D4), which
   needs a new device access request afterwards. [ok] [D4]

@@ -9,6 +9,9 @@ import { Subject } from 'rxjs/internal/Subject';
 import { tap, concatMap, catchError, lastValueFrom, BehaviorSubject, of } from 'rxjs';
 import { AuthenticationService } from './authentication.service';
 
+/** Name of the Global configuration the admin manages as everyone's starting configuration. */
+export const DEFAULT_CONFIG_TEMPLATE_NAME = 'defaultConfigTemplate';
+
 export interface Config {
   name: string,
   scope: string
@@ -229,6 +232,27 @@ export class StorageService {
    * @return {*}  {IConfig}
    * @memberof StorageService
    */
+  /**
+   * Reads the default configuration template: the Global configuration the admin manages as the starting
+   * configuration of whoever has none (`session-scenarios.md`, D2). Works with or without a signed-in
+   * user, wherever the server lets this principal read Global.
+   *
+   * @param fileVersion Configuration file to read (13 is `13.0.0.json`).
+   * @param configVersion The configuration version KIP runs; an older template is ignored.
+   * @returns The template, or null when there is none, it is older, or it cannot be read.
+   * @example const template = await storage.getDefaultConfigTemplate(CONFIG_FILE_VERSION, LATEST_CONFIG_VERSION);
+   */
+  public async getDefaultConfigTemplate(fileVersion: number, configVersion: number): Promise<IConfig | null> {
+    if (!this.serverEndpoint) return null;
+    const url = `${this.serverEndpoint}global/kip/${fileVersion}/${DEFAULT_CONFIG_TEMPLATE_NAME}`;
+    try {
+      const template = await lastValueFrom(this.http.get<IConfig>(url));
+      return template?.app?.configVersion === configVersion ? cloneDeep(template) : null;
+    } catch {
+      return null;
+    }
+  }
+
   public async getConfig(scope: string, configName: string, forceConfigFileVersion?: number, isInitLoad?: boolean): Promise<IConfig> {
     this.ensureReady();
     const base = this.serverEndpoint + scope + "/kip/";

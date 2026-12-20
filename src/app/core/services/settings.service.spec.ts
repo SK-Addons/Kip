@@ -104,6 +104,7 @@ describe('SettingsService', () => {
     let snackOpen: ReturnType<typeof vi.fn>;
     let refreshLoginStatus: ReturnType<typeof vi.fn>;
     let writeRefused$: Subject<void>;
+    let getDefaultConfigTemplate: ReturnType<typeof vi.fn>;
 
     /** Starts SettingsService with the configuration on the server (signed in) or in the browser. */
     const start = (configVersion: number, signedIn: boolean, appExtra: Record<string, unknown> = {}, level: TSkUserLevel = 'readwrite'): SettingsService => {
@@ -117,6 +118,7 @@ describe('SettingsService', () => {
       snackOpen = vi.fn();
       refreshLoginStatus = vi.fn().mockResolvedValue(undefined);
       writeRefused$ = new Subject<void>();
+      getDefaultConfigTemplate = vi.fn().mockResolvedValue(null);
       const session = signedIn ? sessionOf('user', { name: 'captain', level }) : sessionOf('anonymous');
       TestBed.configureTestingModule({
         providers: [
@@ -128,7 +130,8 @@ describe('SettingsService', () => {
               initConfig: { app, dashboards, theme: { themeName: '' } },
               patchConfig,
               setConfig,
-              writeRefused$
+              writeRefused$,
+              getDefaultConfigTemplate
             }
           },
           { provide: MatSnackBar, useValue: { open: snackOpen } },
@@ -195,6 +198,20 @@ describe('SettingsService', () => {
       expect(setConfig).not.toHaveBeenCalled();
       expect(service.reloadApp).not.toHaveBeenCalled();
       expect(snackOpen).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['the template when there is one', { app: { configVersion: 13 }, dashboards: [{ id: 'd-1' }], theme: { themeName: '' } }],
+      ['the blank configuration otherwise', null]
+    ])('D7 creates a server configuration from %s', async (_case, template) => {
+      const service = start(13, true);
+      vi.spyOn(service, 'reloadApp').mockImplementation(() => undefined);
+      getDefaultConfigTemplate.mockResolvedValueOnce(template);
+
+      service.resetSettings();
+      await vi.waitFor(() => expect(service.reloadApp).toHaveBeenCalled());
+
+      expect(setConfig).toHaveBeenCalledWith('user', 'default', template ?? expect.objectContaining({ dashboards: [] }));
     });
 
     it('D9 keeps changes in memory once the server refuses a save', () => {

@@ -46,7 +46,17 @@ On the **Configurations** page, you can perform the following actions:
 When signed in, you can save and retrieve configuration backups from different storage scopes. Think of storage scopes as separate folders:
 
 - **User Scope**: Each user has their own private storage space. Users cannot access or view each other's storage.
-- **Global Scope**: Accessible only to users with Signal K "Admin" permissions. This shared storage space allows configuration backups to be shared between users. To share configurations, both users must, at least temporarily, have admin permissions.
+- **Global Scope**: Shared by everyone on the server. Only users with Signal K "Admin" permissions can save to it; everyone can read it.
+
+### Default Configuration Template
+
+An admin can choose the configuration people start with. Arrange the dashboards, then save the active configuration to the **Global** scope with the name `defaultConfigTemplate`. KIP then uses it:
+
+- when a user creates their first configuration on the server;
+- for read-only users who have no configuration of their own (they can rearrange it, but changes are not saved);
+- the first time someone opens KIP without signing in, when the server allows it.
+
+Changing the template later does not change configurations already created. Without a template, KIP starts from a blank configuration.
 
 ## Planning Configurations
 

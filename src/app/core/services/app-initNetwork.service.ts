@@ -21,7 +21,7 @@ import { ConnectionState, ConnectionStateMachine } from './connection-state-mach
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
 import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
-import { CONFIG_FILE_VERSION, isAutoUpgradable, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './settings.service';
+import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './settings.service';
 
 const CONNECTION_CONFIG_KEY = 'connectionConfig';
 
@@ -130,6 +130,8 @@ export class AppNetworkInitService {
           };
           this.storage.bootstrapRemoteContext(bootstrapContext);
         }
+      } else if (session.kind === 'anonymous') {
+        await this.seedBrowserConfigFromTemplate();
       }
 
       this._bootstrapIssue$.next({ reason: 'none' });
@@ -297,16 +299,30 @@ export class AppNetworkInitService {
 
   /**
    * Gets the configuration of a read-only account or device: its own, when an admin placed one on the
-   * server, else KIP's blank configuration. Read-only principals cannot save, so there is no first-start
-   * prompt and no upgrade of an older file.
+   * server, else the default configuration template, else KIP's blank configuration. Read-only principals
+   * cannot save, so there is no first-start prompt and no upgrade of an older file.
    */
   private async loadReadOnlyConfig(): Promise<IConfig> {
     try {
       return await this.storage.getConfig('user', SHARED_CONFIG_NAME, CONFIG_FILE_VERSION);
     } catch (error) {
       if (this.getErrorStatus(error) !== 404) throw error;
-      return structuredClone(defaultConfig);
+      return await this.storage.getDefaultConfigTemplate(CONFIG_FILE_VERSION, LATEST_CONFIG_VERSION) ?? structuredClone(defaultConfig);
     }
+  }
+
+  /**
+   * A browser without an account starts from the default configuration template the first time, when
+   * the admin published one: it is copied to the browser, which keeps it from then on.
+   */
+  private async seedBrowserConfigFromTemplate(): Promise<void> {
+    if (localStorage.getItem('appConfig') !== null) return;
+    const template = await this.storage.getDefaultConfigTemplate(CONFIG_FILE_VERSION, LATEST_CONFIG_VERSION);
+    if (!template) return;
+    localStorage.setItem('appConfig', JSON.stringify(template.app));
+    localStorage.setItem('dashboardsConfig', JSON.stringify(template.dashboards));
+    localStorage.setItem('themeConfig', JSON.stringify(template.theme));
+    console.log('[AppInit Network Service] Browser configuration started from the default configuration template');
   }
 
   private async probeLegacyUpgradeAvailability(sharedConfigName: string): Promise<boolean> {
