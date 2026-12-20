@@ -39,6 +39,10 @@ describe('WidgetBmsComponent', () => {
             if (unit === 'D HH:MM:SS' && typeof value === 'number') {
                 return `${Math.floor(value / 3600)}:${Math.floor((value % 3600) / 60).toString().padStart(2, '0')}:${Math.floor(value % 60).toString().padStart(2, '0')}`;
             }
+            // 1 Ah = 3600 C, as UnitsService converts it.
+            if (unit === 'Ah' && typeof value === 'number') {
+                return value / 3600;
+            }
             return value;
         },
         getDefaults: () => ({ Temperature: 'celsius' }),
@@ -120,6 +124,20 @@ describe('WidgetBmsComponent', () => {
     const items = () => (component as unknown as {
         modernItems: () => { id: string; name: string; isBank: boolean; socValue: string; stateText: string; voltsText: string; ampsText: string; details: string; timeText: string; litSegments: number }[];
     }).modernItems();
+
+    it('shows the remaining capacity in Ah, from the coulombs Signal K sends', () => {
+        createWith([
+            makeUpdate('self.electrical.batteries.house.current', 18.4),
+            makeUpdate('self.electrical.batteries.house.voltage', 13.2),
+            makeUpdate('self.electrical.batteries.house.capacity.actual', 720000),
+            makeUpdate('self.electrical.batteries.house.capacity.remaining', 360000),
+            makeUpdate('self.electrical.batteries.start.capacity.actual', 180000),
+            makeUpdate('self.electrical.batteries.start.capacity.remaining', 27000)
+        ]);
+
+        expect(items().find(i => i.id === 'house')?.details).toBe('243 W · 100 Ah');
+        expect(items().find(i => i.id === 'start')?.details).toBe('7.5 Ah');
+    });
 
     it('builds one row per battery with charge state, details and time', () => {
         const host = createWith([
