@@ -18,7 +18,7 @@ const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve));
 const jwt = (payload: Record<string, unknown>): string => `h.${btoa(JSON.stringify(payload))}.s`;
 /** Stores a device access token as KIP keeps it. */
 const storeDeviceToken = (token: string): void =>
-  localStorage.setItem('authorization_token', JSON.stringify({ token, expiry: null, isDeviceAccessToken: true }));
+  localStorage.setItem('authorization_token', JSON.stringify({ token, isDeviceAccessToken: true }));
 
 describe('AuthenticationService', () => {
   let service: AuthenticationService;
@@ -195,13 +195,12 @@ describe('AuthenticationService', () => {
   });
 
   describe('device access token', () => {
-    it('D4 keeps an approved token and sends it only while no user is signed in', async () => {
-      create();
+    it('D4 sends the device token only while no user is signed in', async () => {
       const token = jwt({ device: 'kip-uuid' });
+      storeDeviceToken(token);
+      create();
 
-      service.setDeviceAccessToken(token);
-      httpMock.expectOne(STATUS_URL).flush({ status: 'loggedIn', username: 'kip-uuid', userLevel: 'readwrite' });
-      await settle();
+      await answerStatus({ status: 'loggedIn', username: 'kip-uuid', userLevel: 'readwrite' });
 
       expect(service.session().kind).toBe('device');
       expect(service.deviceTokenToSend()).toBe(token);
@@ -214,14 +213,14 @@ describe('AuthenticationService', () => {
     it('drops a user session token left by an earlier KIP, and keeps a device token', () => {
       localStorage.setItem('authorization_token', JSON.stringify({ token: 'old-user', expiry: null, isDeviceAccessToken: false }));
       create();
-      expect(service.deviceToken()).toBeNull();
+      expect(service.deviceTokenToSend()).toBeNull();
       expect(localStorage.getItem('authorization_token')).toBeNull();
 
       TestBed.resetTestingModule();
       const token = jwt({ device: 'kip-uuid' });
       storeDeviceToken(token);
       create();
-      expect(service.deviceToken()).toEqual({ token, expiry: null, deviceId: 'kip-uuid' });
+      expect(service.deviceTokenToSend()).toBe(token);
       expect(service.consumeDeviceAccessEnded()).toBe(false);
     });
 
@@ -235,7 +234,7 @@ describe('AuthenticationService', () => {
 
       await answerStatus(status);
 
-      expect(service.deviceToken()).toBeNull();
+      expect(service.deviceTokenToSend()).toBeNull();
       expect(localStorage.getItem('authorization_token')).toBeNull();
       expect(service.consumeDeviceAccessEnded()).toBe(true);
       expect(service.consumeDeviceAccessEnded()).toBe(false);
@@ -250,7 +249,7 @@ describe('AuthenticationService', () => {
       httpMock.expectOne(STATUS_URL).flush('Bad gateway', { status: 502, statusText: 'Bad Gateway' });
       await checking;
 
-      expect(service.deviceToken()?.token).toBe(token);
+      expect(service.deviceTokenToSend()).toBe(token);
       expect(service.consumeDeviceAccessEnded()).toBe(false);
     });
 
@@ -285,7 +284,7 @@ describe('AuthenticationService', () => {
         await answer({ state: 'COMPLETED', accessRequest: { permission: 'APPROVED', token } });
         expect(await outcome).toBe('approved');
         expect(service.deviceAccessPending()).toBe(false);
-        expect(service.deviceToken()?.token).toBe(token);
+        expect(service.deviceTokenToSend()).toBe(token);
         httpMock.expectOne(STATUS_URL).flush({ status: 'loggedIn', username: 'kip-uuid', userLevel: 'readwrite' });
       });
 
@@ -293,7 +292,7 @@ describe('AuthenticationService', () => {
         const outcome = send();
         await answer({ state: 'COMPLETED', accessRequest: { permission: 'DENIED' } });
         expect(await outcome).toBe('denied');
-        expect(service.deviceToken()).toBeNull();
+        expect(service.deviceTokenToSend()).toBeNull();
       });
 
       it('E8 fails when the server no longer has the request (a restart forgets it)', async () => {
@@ -341,7 +340,7 @@ describe('AuthenticationService', () => {
       storeDeviceToken(token);
       create();
 
-      expect(service.deviceToken()).toBeNull();
+      expect(service.deviceTokenToSend()).toBeNull();
       expect(service.consumeDeviceAccessEnded()).toBe(true);
     });
   });

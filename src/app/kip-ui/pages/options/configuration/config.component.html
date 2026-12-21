@@ -16,7 +16,7 @@
           <p style="margin-bottom: 16px">
             Create a backup of the current active configuration on the server.
           </p>
-          @if (hasToken) {
+          @if (isSignedIn()) {
             <div>
               <mat-form-field style="width: 25%">
                 <mat-label>Scope</mat-label>
@@ -51,7 +51,7 @@
             <button
               mat-flat-button
               type="submit"
-              [disabled]="!hasToken || !saveConfigForm.valid"
+              [disabled]="!isSignedIn() || !saveConfigForm.valid"
               color="accent"
               >
               Create
@@ -71,7 +71,7 @@
           <p style="margin-bottom: 16px">
             Select a backup configuration to permanently delete from the server.
           </p>
-          @if (hasToken) {
+          @if (isSignedIn()) {
             <div>
               <mat-form-field style="width: 100%">
                 <mat-label>Configuration</mat-label>
@@ -100,7 +100,7 @@
             <button
               mat-flat-button
               type="submit"
-              [disabled]="!hasToken || !deleteConfigForm.valid"
+              [disabled]="!isSignedIn() || !deleteConfigForm.valid"
               color="accent"
               >
               Delete
@@ -116,7 +116,7 @@
           <p style="margin-bottom: 16px">
             Replace the current configuration with a backup from the server.
           </p>
-          @if (hasToken) {
+          @if (isSignedIn()) {
             <div>
               <mat-form-field style="width: 100%">
                 <mat-label>Configuration</mat-label>
