@@ -106,8 +106,7 @@ describe('SettingsConfigComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(component.hasToken).toBe(true);
-    expect(component.isTokenTypeDevice).toBe(true);
+    expect(component.isSignedIn()).toBe(true);
     expect(component.saveConfigScope).toBe('global');
     expect(storageMock.listConfigs).toHaveBeenCalled();
   });
@@ -269,8 +268,8 @@ describe('SettingsConfigComponent', () => {
     expect(settingsMock.reloadApp).not.toHaveBeenCalled();
   });
 
-  it('uploads to local storage and reloads when there is no auth token', async () => {
-    // No token emitted -> hasToken is false -> localStorage path.
+  it('uploads to local storage and reloads when no one is signed in', async () => {
+    // Not signed in: the browser's storage.
     const config = { app: { a: 1 }, dashboards: [{ d: 1 }], theme: { t: 1 } };
     const file = new File([JSON.stringify(config)], 'KipConfig.json', { type: 'application/json' });
     const event = { target: { files: [file] } } as unknown as Event;

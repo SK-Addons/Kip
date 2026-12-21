@@ -43,13 +43,7 @@ export class SettingsConfigComponent {
   protected readonly pageTitle: string = "Configurations";
 
   /** Server configurations need a signed-in user or device. */
-  public get hasToken(): boolean {
-    return this.auth.isSignedIn();
-  }
-
-  public get isTokenTypeDevice(): boolean {
-    return this.auth.isDeviceSession();
-  }
+  public readonly isSignedIn = this.auth.isSignedIn;
 
   public supportApplicationData = this.storageSvc.isAppDataSupported;
   public serverConfigOptions = computed<IRemoteConfigOption[]>(() => this.serverConfigListSignal().map((config) => ({
@@ -299,7 +293,7 @@ export class SettingsConfigComponent {
           return;
         }
 
-        if (this.hasToken) {
+        if (this.isSignedIn()) {
           if (!this.jsonData) {
             this.toast.show("Configuration not saved", 0, false, 'problem');
             return;

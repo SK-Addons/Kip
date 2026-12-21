@@ -79,9 +79,8 @@ export class AuthenticationService {
   /** The current session; `unknown` until the first check. */
   public readonly session = this._session.asReadonly();
 
-  private readonly _deviceToken = signal<IDeviceAccessToken | null>(this.loadDeviceToken());
   /** The device access token kept in this browser, if any. */
-  public readonly deviceToken = this._deviceToken.asReadonly();
+  private readonly _deviceToken = signal<IDeviceAccessToken | null>(this.loadDeviceToken());
 
   private readonly _deviceAccessPending = signal(false);
   /** A device access request of this display waits for the administrator's answer. */
@@ -208,13 +207,8 @@ export class AuthenticationService {
     await this.refreshLoginStatus({ force: true });
   }
 
-  /**
-   * Keeps a device access token the server approved, then checks the session again.
-   *
-   * @param token The JWT from the approved access request.
-   * @example auth.setDeviceAccessToken(delta.accessRequest.token);
-   */
-  public setDeviceAccessToken(token: string): void {
+  /** Keeps a device access token the server approved, then checks the session again. */
+  private setDeviceAccessToken(token: string): void {
     const deviceToken = this.toDeviceToken(token);
     if (!deviceToken) {
       console.warn('[Authentication Service] Received an expired device access token');
@@ -230,7 +224,7 @@ export class AuthenticationService {
    * Asks the server for a device access token over HTTP, which works without an account even where the
    * server refuses anonymous read and without the WebSocket, then waits for the administrator's answer
    * (U-A4, D12 and E8 in `session-scenarios.md`). The wait survives a lost connection and, through the
-   * request kept in this browser, a reload. An approved token is kept, as with `setDeviceAccessToken`.
+   * request kept in this browser, a reload. An approved token is kept in this browser.
    * `deviceAccessPending` is true while it waits.
    *
    * @param clientId This display's id (`kipUUID`).
@@ -330,7 +324,6 @@ export class AuthenticationService {
     return ended;
   }
 
-  /** Deletes a device token the server no longer accepts, and remembers to tell the user. */
   /**
    * The server refused this display's device access (for example a 401 on its configuration at startup): the token
    * is deleted and, after the restart that follows, the user is told (E6).
@@ -341,6 +334,7 @@ export class AuthenticationService {
     this.endDeviceAccess();
   }
 
+  /** Deletes a device token the server no longer accepts, and remembers to tell the user. */
   private endDeviceAccess(): void {
     console.warn('[Authentication Service] The device access token was refused or has expired; it is deleted');
     this.forgetDeviceToken();
