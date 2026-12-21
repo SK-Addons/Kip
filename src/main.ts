@@ -151,11 +151,13 @@ bootstrapApplication(AppComponent, {
      * app.component then starts all other services.
      *
      * @param {AppNetworkInitService} AppNetworkInitService instance
-     * @return {*} Promise once AppNetworkInitService is done
+     * @return {*} Promise once AppNetworkInitService is done; never settles when KIP restarts
      */
-    provideAppInitializer(() => {
+    provideAppInitializer(async () => {
       const appNetInitSvc = inject(AppNetworkInitService);
-      return appNetInitSvc.initNetworkServices();
+      // KIP restarts (reload, SSO provider): hold Angular's start, so no app service is created
+      // and nothing reads or writes a configuration on a page that is going away.
+      if (await appNetInitSvc.initNetworkServices() === 'restart') await new Promise<never>(() => undefined);
     }),
     // Ensure overlays (dialogs/bottom sheets) close on route navigation,
     // including standard routerLink clicks from overlay content.

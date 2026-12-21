@@ -5,7 +5,7 @@ import { UUID } from "../app/core/utils/uuid.util";
 
 export const DefaultAppConfig: IAppConfig = {
   "configVersion": 13,
-  "autoNightMode": true,
+  "autoNightMode": false,
   "redNightMode": false,
   "nightModeBrightness": 0.27,
   "isRemoteControl": false,
