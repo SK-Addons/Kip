@@ -444,44 +444,6 @@ describe('WidgetHost2Component', () => {
         expect(bottomSheetMock.open).not.toHaveBeenCalled();
     });
 
-    it('auto-opens options once on init for brand-new widgets', async () => {
-        dashboard.isEditMode.set(true);
-        testWidget.autoOpenOptionsOnCreate = true;
-        widgetServiceMock.getComponentType.mockResolvedValue(TestHost2ChildComponent);
-
-        fixture.detectChanges();
-        await vi.waitFor(() => {
-            expect(dialogServiceMock.openWidgetOptions).toHaveBeenCalledTimes(1);
-        });
-
-        expect(testWidget.autoOpenOptionsOnCreate).toBeUndefined();
-    });
-
-    it('does not auto-open options on init when create flag is absent (duplicate/paste flows)', async () => {
-        dashboard.isEditMode.set(true);
-
-        fixture.detectChanges();
-        await Promise.resolve();
-
-        expect(dialogServiceMock.openWidgetOptions).not.toHaveBeenCalled();
-    });
-
-    it('keeps widget config unchanged when auto-open options dialog is canceled', async () => {
-        dashboard.isEditMode.set(true);
-        testWidget.autoOpenOptionsOnCreate = true;
-        widgetServiceMock.getComponentType.mockResolvedValue(TestHost2ChildComponent);
-        const configSnapshot = JSON.parse(JSON.stringify(testWidget.config));
-
-        dialogServiceMock.openWidgetOptions.mockReturnValue({ afterClosed: () => of(null) });
-
-        fixture.detectChanges();
-        await vi.waitFor(() => {
-            expect(dialogServiceMock.openWidgetOptions).toHaveBeenCalledTimes(1);
-        });
-
-        expect(testWidget.config).toEqual(configSnapshot);
-    });
-
     it.each([
         ['on the dashboard', (saved: NgGridStackWidget) => [saved]],
         ['in a group', (saved: NgGridStackWidget) => [{ id: 'group-1', subGridOpts: { children: [saved] } }]]

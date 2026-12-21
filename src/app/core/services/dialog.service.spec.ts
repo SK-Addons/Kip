@@ -1,8 +1,12 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DialogService } from './dialog.service';
+import { Subject } from 'rxjs';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { DialogService, IWidgetChoice } from './dialog.service';
+import type { DialogComponentData } from '../interfaces/dialog-data';
+import type { WidgetDescription } from './widget.service';
+import type { IWidgetListPayload } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
 
 describe('DialogService', () => {
   let service: DialogService;
@@ -26,5 +30,42 @@ describe('DialogService', () => {
     service.openWidgetOptions({ displayName: 'Engines' }, title);
 
     expect(titleDialog()).toBe(expected);
+  });
+
+  describe('the widget list', () => {
+    const text = { name: 'Text', selector: 'widget-text' } as WidgetDescription;
+    let afterClosed: Subject<unknown>;
+    let list: { close: Mock };
+    let payload: IWidgetListPayload;
+    let choices: Mock<(choice: IWidgetChoice | undefined) => void>;
+
+    beforeEach(() => {
+      afterClosed = new Subject();
+      list = { close: vi.fn(() => afterClosed.next(undefined)) };
+      vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation((_, config) => {
+        payload = (config?.data as DialogComponentData).payload;
+        return { ...list, afterClosed: () => afterClosed } as unknown as MatDialogRef<unknown>;
+      });
+      choices = vi.fn<(choice: IWidgetChoice | undefined) => void>();
+      service.openSelectWidgetDialog().subscribe(choices);
+    });
+
+    it('gives the chosen widget and stays open until the caller closes it', () => {
+      payload.choose(text);
+
+      expect(choices).toHaveBeenCalledExactlyOnceWith({ widget: text, closeList: expect.any(Function) });
+      expect(list.close).not.toHaveBeenCalled();
+
+      choices.mock.lastCall?.[0]?.closeList();
+
+      expect(list.close).toHaveBeenCalledTimes(1);
+      expect(choices).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives nothing when the user closes it', () => {
+      afterClosed.next(false);
+
+      expect(choices).toHaveBeenCalledExactlyOnceWith(undefined);
+    });
   });
 });
