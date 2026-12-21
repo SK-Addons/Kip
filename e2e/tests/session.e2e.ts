@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { bench } from '../support/bench';
-import { action, openKip, restartsKip, sessionBlock, signIn } from '../support/kip';
+import { action, changeSpeedUnit, openKip, restartsKip, sessionBlock, signIn, speedUnit } from '../support/kip';
 
 // The bench refuses anonymous read and accepts device access requests (M2−).
 
@@ -36,22 +36,7 @@ test('U-A3 same user on two devices: a saved change shows on the other after a r
     await restartsKip(device, () => signIn(device, bench.users.crew));
   }
 
-  // On the first device: Settings › Units › Speed, another unit, then Save. Outside the session UI,
-  // controls have no data-action: the tab is found by role and name.
-  const speedUnit = async (device: Page) => {
-    await openKip(device, 'options');
-    await device.getByRole('tab', { name: 'Units' }).click();
-    // The field's label is the unit group's key, not text meant for users.
-    return device.locator('settings-units mat-form-field', { has: device.locator('mat-label', { hasText: /^Speed$/ }) })
-      .locator('mat-select');
-  };
-  const speed = await speedUnit(page);
-  const before = (await speed.innerText()).trim();
-  await speed.click();
-  const option = page.locator('mat-option').filter({ hasNotText: before }).first();
-  const chosen = (await option.innerText()).trim();
-  await option.click();
-  await page.locator('settings-units button[type="submit"]').click();
+  const { chosen } = await changeSpeedUnit(page);
   await expect(page.locator('.mat-mdc-snack-bar-container')).toContainText('saved');
 
   await phone.reload();

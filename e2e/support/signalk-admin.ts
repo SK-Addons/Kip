@@ -66,6 +66,50 @@ export class SignalKAdmin {
     expect(sent.ok(), `revoke device ${clientId}`).toBe(true);
   }
 
+  /**
+   * Adds a user, as Security › Users › Add does in the Admin UI. For a test that changes the user's rights:
+   * the bench's own accounts stay as they are for the other tests.
+   *
+   * @param username A name no other test uses.
+   * @param permissions The user's access level.
+   */
+  public async addUser(username: string, permissions: TPermission): Promise<void> {
+    const sent = await this.api.post(`/skServer/security/users/${username}`, { data: { password: bench.password, type: permissions } });
+    expect(sent.ok(), `add user ${username}`).toBe(true);
+  }
+
+  /**
+   * Changes a user's access level, as Security › Users does in the Admin UI.
+   *
+   * @param username The user.
+   * @param permissions The new access level.
+   */
+  public async setUserPermissions(username: string, permissions: TPermission): Promise<void> {
+    const sent = await this.api.put(`/skServer/security/users/${username}`, { data: { type: permissions } });
+    expect(sent.ok(), `change rights of user ${username}`).toBe(true);
+  }
+
+  /**
+   * Changes a device's access level, as Security › Devices does in the Admin UI.
+   *
+   * @param clientId The device's id (KIP's `kipUUID`).
+   * @param permissions The new access level.
+   */
+  public async setDevicePermissions(clientId: string, permissions: TPermission): Promise<void> {
+    const sent = await this.api.put(`/skServer/security/devices/${clientId}`, { data: { permissions } });
+    expect(sent.ok(), `change rights of device ${clientId}`).toBe(true);
+  }
+
+  /**
+   * Deletes a user, as Security › Users › Delete does in the Admin UI.
+   *
+   * @param username The user.
+   */
+  public async deleteUser(username: string): Promise<void> {
+    const sent = await this.api.delete(`/skServer/security/users/${username}`);
+    expect(sent.ok(), `delete user ${username}`).toBe(true);
+  }
+
   /** Ends the admin's session. */
   public async dispose(): Promise<void> {
     await this.api.dispose();

@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { bench } from './bench';
 
 /**
@@ -127,4 +127,36 @@ export async function signInAtProvider(page: Page, username: string): Promise<vo
   await page.locator('#username-textfield').fill(username);
   await page.locator('#password-textfield').fill(bench.password);
   await page.locator('#sign-in-button').click();
+}
+
+/**
+ * Settings › Units › Speed. Outside the session UI, controls have no `data-action`: the tab is found by
+ * role and name, the field by its label, which is the unit group's key, not text meant for users.
+ *
+ * @param page The KIP page.
+ * @returns The Speed unit's select.
+ */
+export async function speedUnit(page: Page): Promise<Locator> {
+  await openKip(page, 'options');
+  await page.getByRole('tab', { name: 'Units' }).click();
+  return page.locator('settings-units mat-form-field', { has: page.locator('mat-label', { hasText: /^Speed$/ }) })
+    .locator('mat-select');
+}
+
+/**
+ * Picks another Speed unit in Settings › Units, then saves: a change to the user's configuration.
+ *
+ * @param page The KIP page.
+ * @returns The unit before, and the unit chosen.
+ */
+export async function changeSpeedUnit(page: Page): Promise<{ before: string; chosen: string }> {
+  const speed = await speedUnit(page);
+  const before = (await speed.innerText()).trim();
+  await speed.click();
+  const option = page.locator('mat-option').filter({ hasNotText: before }).first();
+  const chosen = (await option.innerText()).trim();
+  await option.click();
+  await expect(speed).toHaveText(chosen);
+  await page.locator('settings-units button[type="submit"]').click();
+  return { before, chosen };
 }

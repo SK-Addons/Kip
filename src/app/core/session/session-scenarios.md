@@ -253,8 +253,7 @@ What happens to a running KIP. Applies to every participant unless said.
 - **E4 Cookie expired (device off for days).** P1/P2/P3: sign-in dialog at the next start or check, then
   their own config. [ok]
 - **E5 The user's or device's rights change in the Admin UI.** Applied at the next session check: the
-  Session block shows the new level and the combination changes (for example C2 → C3: changes are kept
-  in memory from then on). [ok]
+  Session block shows the new level. What a save does then belongs to the configuration (D9). [ok]
 - **E6 Device token revoked or expired.** The token does not renew itself. KIP deletes it at once, tells
   the user, and goes back to the normal choice (U-A5), where Request device access starts again. When
   the startup sign-in dialog shows, it says why at its top; otherwise a toast says it. [ok]
