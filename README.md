@@ -248,6 +248,7 @@ KIP always talks to the server that serves it. In development, the dev server st
 
 - `npm run dev` shows the list of servers. "Another address…" adds one to your own list.
 - `npm run dev -- demo` or `npm run dev -- http://boat.local:3000` skips the list.
+- To test from a phone or tablet, answer yes to "Open to other devices on this network" (or add `--lan`). The script prints this computer's network address, such as `http://MacBook-Air.local:4200/@mxtommy/kip/`. Anyone on the network can then reach the dev server, and through it the Signal K server: use it only on a network you trust.
 - The shared servers are in `dev-servers.json`. Your own, and the last one used, are in `dev-servers.local.json`, which Git ignores.
 - `ng serve --configuration=dev` without the script uses the last server picked, else `http://localhost:3000`.
 - https://demo.signalk.org gives read-only access without an account: sign-in, user configurations and access rights cannot be tested there.
