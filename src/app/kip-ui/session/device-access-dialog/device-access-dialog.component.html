@@ -14,60 +14,9 @@
     else can sign in on yours to get theirs.
   </p>
 
-  <h6 class="section-title">How it works</h6>
-  <ul class="items">
-    <li>
-      <mat-icon aria-hidden="true">send</mat-icon>
-      <div>
-        <span class="item-title">Send request</span>
-        <span class="item-text">Choose Send request below: this device asks your Signal K server for access.</span>
-      </div>
-    </li>
-    <li>
-      <mat-icon aria-hidden="true">verified_user</mat-icon>
-      <div>
-        <span class="item-title">Approval</span>
-        <span class="item-text">Someone with administrator rights approves it in the Signal K Admin UI, under Security › Access Requests.</span>
-      </div>
-    </li>
-    <li>
-      <mat-icon aria-hidden="true">check_circle</mat-icon>
-      <div>
-        <span class="item-title">Connected</span>
-        <span class="item-text">As soon as it is approved, KIP picks it up and starts using it. There is nothing else to do on this device.</span>
-      </div>
-    </li>
-  </ul>
-
-  <h6 class="section-title">Access levels</h6>
-  <p class="description">
-    When approving the request, the administrator also chooses what this device is allowed to do. Here is
-    what each level means, to help choose the right one.
-  </p>
-  <ul class="items levels">
-    <li>
-      <mat-icon aria-hidden="true">visibility</mat-icon>
-      <div>
-        <span class="item-title">Read only</span>
-        <span class="item-text">The device shows the boat data. Dashboard changes are not saved: it always starts from the boat's default configuration.</span>
-      </div>
-    </li>
-    <li>
-      <mat-icon aria-hidden="true">edit</mat-icon>
-      <div>
-        <span class="item-title">Read/Write</span>
-        <span class="item-text">The device shows the data, can send commands (autopilot, switches) and keeps its own dashboards.</span>
-      </div>
-    </li>
-    <li>
-      <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>
-      <div>
-        <span class="item-title">Admin</span>
-        <span class="item-text">Everything Read/Write does, plus the operations only an administrator can do in KIP, such as saving configurations shared with everyone or changing KIP's settings on the server.</span>
-      </div>
-    </li>
-  </ul>
-  <p class="description">The level can be changed later under Security › Devices.</p>
+  @if (!data.startup) {
+    <button mat-button type="button" class="help-link" data-action="help" (click)="openHelp()">Read the Device Access help</button>
+  }
 </mat-dialog-content>
 <mat-divider />
 <mat-dialog-actions align="end">

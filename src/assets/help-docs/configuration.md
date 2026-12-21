@@ -20,15 +20,7 @@ KIP uses the Signal K server's own session, the same as the Signal K Admin UI:
 - When the server uses single sign-on (SSO), the sign-in dialog shows **Sign in with** and the provider's name: it opens the provider's sign-in page, then brings you back to KIP, signed in. **Use a Signal K account** shows the user and password form instead, for an account made on the Signal K server. When the server signs in through SSO by itself, KIP goes to the provider's page at start without asking. Signing out of KIP does not sign you out of the provider: to sign in as someone else, use a Signal K account or sign out at the provider.
 - When the server's security is off, there is nothing to sign in to: everyone has full access, and the configuration stays in the browser.
 
-A display without a user, such as a kiosk, can instead use a **device access token**: in the Session block, choose **Request device access**, then approve it in the Signal K Admin UI under **Security › Access Requests**. The admin chooses the display's access when approving, and can change it later under **Security › Devices**:
-
-- **Read/Write**: the display keeps its own configuration on the server.
-- **Admin**: the same, plus what only an administrator can do in KIP, such as saving configurations shared with everyone. This does not sign the Signal K Admin UI in: it uses its own sign-in.
-- **Read only**: the display starts from the default configuration template each time; changes are not saved.
-
-On a server that does not let anyone read without an account, KIP asks to sign in at start: choose **Request device access** there, next to **Sign in**, and KIP waits on the start screen until the request is approved.
-
-A display with a device access token always connects as that device, even when someone signs in to the Signal K Admin UI in the same browser. To use it otherwise, choose **Remove device access**. When the server revokes the access, or it expires, KIP deletes the token, says so, and you can request it again.
+A display without a user, such as a kiosk, can instead use **device access**: it connects on its own, with the rights an administrator approves. See [Device Access](#/help/device-access.md).
 
 ## Creating a Signal K User
 
