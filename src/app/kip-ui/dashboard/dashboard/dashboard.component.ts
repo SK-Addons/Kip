@@ -399,7 +399,8 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   protected addNewWidget(point: GesturePoint): void {
     const grid = this._gridstack().grid;
     if (!grid || !this.dashboard.isEditMode()) return;
-    const { x, y } = grid.getCellFromPixel({ left: point.x, top: point.y });
+    // `true`: gridstack measures the grid in the window, as the press point is; the grid can sit beside the chartplotter.
+    const { x, y } = grid.getCellFromPixel({ left: point.x, top: point.y }, true);
     if (this.dashboard.widgetClipboard()) {
       this.openClipboardBottomSheet(grid, x, y);
     } else {

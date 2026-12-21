@@ -882,6 +882,27 @@ describe('DashboardComponent', () => {
         expect(openAddWidgetDialogSpy).toHaveBeenCalledWith(gridMock.grid, 1, 1);
     });
 
+    it('should add the widget at the pressed cell when the dashboard sits beside the chartplotter', () => {
+        mockDashboardService.isEditMode.set(true);
+        // A grid 480 px from the window's left edge, with 20 px cells. The press point is in the window, so
+        // only gridstack's measure of the grid in the window finds the pressed cell; its other measure, from
+        // the grid's parent, ignores the chartplotter.
+        const gridLeft = 480;
+        gridMock.grid.getCellFromPixel.mockImplementation(
+            (position: { left: number; top: number }, measureInWindow = false) => ({
+                x: Math.floor((position.left - (measureInWindow ? gridLeft : 0)) / 20),
+                y: Math.floor(position.top / 20)
+            })
+        );
+        const openAddWidgetDialogSpy = vi.spyOn(component as unknown as {
+            openAddWidgetDialog: (grid: unknown, x: number, y: number) => void;
+        }, 'openAddWidgetDialog').mockImplementation(() => undefined);
+
+        (component as unknown as { addNewWidget: (point: GesturePoint) => void }).addNewWidget({ x: gridLeft + 50, y: 30 });
+
+        expect(openAddWidgetDialogSpy).toHaveBeenCalledWith(gridMock.grid, 2, 1);
+    });
+
     it('should ignore empty-state press when locked', () => {
         mockDashboardService.isEditMode.set(false);
         gridMock.grid.getGridItems.mockReturnValue([]);
