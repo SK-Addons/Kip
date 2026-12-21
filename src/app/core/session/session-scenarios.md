@@ -258,8 +258,9 @@ What happens to a running KIP. Applies to every participant unless said.
 - **E6 Device token revoked or expired.** The token does not renew itself. KIP deletes it at once, tells
   the user, and goes back to the normal choice (U-A5), where Request device access starts again. [ok]
 - **E7 Device access denied.** Toast; Session block back to Request device access. [ok]
-- **E8 Connection lost while a device access request waits.** The request is dropped with a toast; ask
-  again. [ok]
+- **E8 Connection lost while a device access request waits.** KIP keeps waiting on the same request and
+  reads the answer once the server is back; a reload waits on it again. A server restart forgets the
+  request: KIP says so, and Request device access sends a new one. [ok]
 - **E9 Update from KIP 4.**
   - KIP 4 signed in (config on the server): sign-in dialog once (KIP no longer stores the password), then
     the KIP 4 config is upgraded into the KIP 5 file. [ok]
@@ -329,7 +330,8 @@ configuration is saved is not its subject: the Configuration page shows that (#1
 - **D12 Device access from the startup sign-in dialog.** On a server without anonymous read (M2−/M3−),
   the startup sign-in dialog offers Request device access instead of Continue without signing in, so a
   fixed display can connect there (U-A4). The request goes through Signal K's REST access request,
-  which works without an account; KIP waits for the answer on the startup screen.
+  which works without an account and without the WebSocket; KIP waits for the answer on the startup
+  screen. The Session block sends its request the same way.
 
 - **D13 SSO sign-in.** Offered when the server has SSO (`oidcEnabled`), as "Sign in with <provider>" in
   the sign-in dialog. KIP sends the whole page to the server's SSO login with the current page as the

@@ -4,7 +4,7 @@ import { of } from 'rxjs';
 import { signal } from '@angular/core';
 import { AuthenticationService } from '../../../../../core/session/authentication.service';
 import { SettingsService } from '../../../../../core/services/settings.service';
-import { SignalkRequestsService } from '../../../../../core/services/signalk-requests.service';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { DialogService } from '../../../../../core/services/dialog.service';
 import { SsoSignInService } from '../../../../../core/session/sso-sign-in.service';
 import { SettingsSessionComponent, sessionView } from './session.component';
@@ -70,7 +70,8 @@ describe('sessionView', () => {
 });
 
 describe('SettingsSessionComponent', () => {
-  const requestDeviceAccessToken = vi.fn();
+  const requestDeviceAccess = vi.fn().mockResolvedValue('cancelled');
+  const show = vi.fn();
   const removeDeviceAccessToken = vi.fn();
   const setSignInExpected = vi.fn();
   const openSignInDialog = vi.fn().mockReturnValue(of(undefined));
@@ -84,9 +85,9 @@ describe('SettingsSessionComponent', () => {
     TestBed.configureTestingModule({
       imports: [SettingsSessionComponent],
       providers: [
-        { provide: AuthenticationService, useValue: { session: signal(session), removeDeviceAccessToken, logout } },
-        { provide: SettingsService, useValue: { setSignInExpected } },
-        { provide: SignalkRequestsService, useValue: { requestDeviceAccessToken, cancelDeviceAccessRequest, deviceAccessPending: signal(pending) } },
+        { provide: AuthenticationService, useValue: { session: signal(session), removeDeviceAccessToken, logout, requestDeviceAccess, cancelDeviceAccessRequest, deviceAccessPending: signal(pending) } },
+        { provide: SettingsService, useValue: { setSignInExpected, KipUUID: 'kip-1' } },
+        { provide: ToastService, useValue: { show } },
         { provide: DialogService, useValue: { openSignInDialog, openDeviceAccessDialog } },
         { provide: SsoSignInService, useValue: { signIn: ssoSignIn } }
       ]
@@ -110,7 +111,18 @@ describe('SettingsSessionComponent', () => {
     await click(fixture, 'request-device-access');
 
     expect(openDeviceAccessDialog).toHaveBeenCalled();
-    expect(requestDeviceAccessToken).toHaveBeenCalledTimes(requests);
+    expect(requestDeviceAccess).toHaveBeenCalledTimes(requests);
+    if (requests) expect(requestDeviceAccess).toHaveBeenCalledWith('kip-1');
+  });
+
+  it.each(['denied', 'failed'] as const)('E7 E8 tells the user about a %s device access request', async outcome => {
+    const fixture = create(sessionOf('anonymous', { deviceAccessRequestsAllowed: true }));
+    openDeviceAccessDialog.mockReturnValue(of(true));
+    requestDeviceAccess.mockResolvedValueOnce(outcome);
+
+    await click(fixture, 'request-device-access');
+
+    expect(show).toHaveBeenCalledTimes(1);
   });
 
   it.each([['sign-in', 'anonymous'], ['switch-user', 'user']] as const)('%s opens the sign-in dialog over KIP', async (action, kind) => {

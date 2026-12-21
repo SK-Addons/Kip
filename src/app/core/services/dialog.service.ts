@@ -110,7 +110,7 @@ export class DialogService {
    *
    * @param startup KIP is still starting: the dialog leaves out the link to the help, which is not there yet.
    * @returns True when the user chooses Send request.
-   * @example if (await firstValueFrom(dialogs.openDeviceAccessDialog(false))) requests.requestDeviceAccessToken();
+   * @example if (await firstValueFrom(dialogs.openDeviceAccessDialog(false))) await auth.requestDeviceAccess(kipUUID);
    */
   public openDeviceAccessDialog(startup: boolean): Observable<boolean> {
     return this.dialog.open<DeviceAccessDialogComponent, IDeviceAccessDialogData, boolean>(DeviceAccessDialogComponent, {
