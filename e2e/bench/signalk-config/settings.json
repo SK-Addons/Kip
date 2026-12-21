@@ -1,5 +1,24 @@
 {
   "security": {
     "strategy": "./tokensecurity"
-  }
+  },
+  "pipedProviders": [
+    {
+      "id": "sample-nmea0183",
+      "enabled": true,
+      "pipeElements": [
+        {
+          "type": "providers/simple",
+          "options": {
+            "logging": false,
+            "type": "FileStream",
+            "subOptions": {
+              "dataType": "NMEA0183",
+              "filename": "/home/node/signalk/node_modules/signalk-server/samples/plaka.log"
+            }
+          }
+        }
+      ]
+    }
+  ]
 }

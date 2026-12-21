@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { restartSignalK } from '../support/bench';
 import { action, kipUUID, openKip, restartsKip, sessionBlock } from '../support/kip';
 import { SignalKAdmin } from '../support/signalk-admin';
 
@@ -46,4 +47,60 @@ test('U-A5 the device stays a device after a reload', async ({ page }) => {
   await page.reload();
 
   await expect(page.locator('section[aria-label="Session"] h3')).toHaveText(`Device access: ${clientId}`);
+});
+
+test('U-A5 Remove device access: KIP goes back to the sign-in dialog', async ({ page }) => {
+  const clientId = await requestAtStartup(page);
+  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+  await sessionBlock(page);
+
+  await action(page, 'remove-device-access').click();
+
+  await expect(action(page, 'request-device')).toBeVisible({ timeout: 30_000 });
+});
+
+test('E6 a revoked device: at the next start KIP drops its token and shows the sign-in dialog', async ({ page }) => {
+  const clientId = await requestAtStartup(page);
+  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+
+  await admin.revokeDevice(clientId);
+  await page.reload();
+
+  await expect(action(page, 'request-device')).toBeVisible({ timeout: 30_000 });
+  expect(await page.evaluate(() => localStorage.getItem('authorization_token'))).toBeNull();
+});
+
+test('E6 a device revoked while KIP runs: the server cuts it off, and the sign-in dialog says why', async ({ page }) => {
+  // Signal K re-checks a socket's token at most once a minute, when it sends data: the bench's data does it.
+  test.setTimeout(150_000);
+  const clientId = await requestAtStartup(page);
+  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+
+  await admin.revokeDevice(clientId);
+
+  await expect(page.locator('.sign-in-notice')).toBeVisible({ timeout: 120_000 });
+  await expect(action(page, 'request-device')).toBeVisible();
+});
+
+test('E8 the connection drops while the request waits: KIP keeps waiting on the same request', async ({ page, context }) => {
+  const clientId = await requestAtStartup(page);
+  await admin.waitForAccessRequest(clientId);
+
+  await context.setOffline(true);
+  await admin.answerAccessRequest(clientId, 'approved', 'readwrite');
+  await page.waitForEvent('requestfailed', request => request.url().includes('/signalk/v1/requests/'));
+  await expect(page.getByRole('dialog')).toContainText('Waiting for approval');
+
+  await restartsKip(page, () => context.setOffline(false));
+  await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Device access: ${clientId}`);
+});
+
+test('E8 a server restart forgets the request: KIP says the request failed', async ({ page }) => {
+  await admin.waitForAccessRequest(await requestAtStartup(page));
+
+  restartSignalK();
+
+  await expect(page.getByRole('dialog')).toContainText('Device access request failed', { timeout: 30_000 });
+  await action(page, 'primary').click();
+  await expect(action(page, 'request-device')).toBeVisible();
 });

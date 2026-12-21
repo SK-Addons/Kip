@@ -1,4 +1,5 @@
-# End-to-end test bench: a throwaway Signal K that serves this repository's KIP build.
+# End-to-end test bench: a throwaway Signal K that serves this repository's KIP build, with boat data
+# flowing as on a boat (the server's own sample NMEA 0183 log, replayed in a loop).
 # e2e/global-setup.ts starts it fresh for each run; e2e/global-teardown.ts removes it.
 # How to work with it: .claude/rules/e2e-tests.md.
 name: kip-e2e

@@ -25,6 +25,15 @@ export const bench = {
 export const BUILD_FILES = [resolve(REPO_DIR, 'public/index.html'), resolve(REPO_DIR, 'plugin/index.js')];
 
 /**
+ * Restarts the bench's Signal K and waits until it answers again. The server forgets what it keeps in
+ * memory, such as pending device access requests, and starts from the bench configuration again.
+ */
+export function restartSignalK(): void {
+  compose(['restart', 'signalk']);
+  compose(['up', '-d', '--wait']);
+}
+
+/**
  * Runs `docker compose` on the bench's project, with this process's environment (Docker's own
  * variables, such as `DOCKER_CONTEXT`, apply).
  *

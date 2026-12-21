@@ -35,12 +35,31 @@ export class SignalKAdmin {
    * @param permissions The access level given when approving.
    */
   public async answerAccessRequest(clientId: string, answer: TAccessAnswer, permissions: TPermission = 'readwrite'): Promise<void> {
-    await expect.poll(() => this.pendingAccessRequests(), { message: `access request of ${clientId}` })
-      .toContain(clientId);
+    await this.waitForAccessRequest(clientId);
     const sent = await this.api.put(`/skServer/security/access/requests/${clientId}/${answer}`, {
       data: { permissions, expiration: '1d' }
     });
     expect(sent.ok(), `${answer} access request of ${clientId}`).toBe(true);
+  }
+
+  /**
+   * Waits until the server has a device's access request, pending.
+   *
+   * @param clientId The device's id (KIP's `kipUUID`).
+   */
+  public async waitForAccessRequest(clientId: string): Promise<void> {
+    await expect.poll(() => this.pendingAccessRequests(), { message: `access request of ${clientId}` })
+      .toContain(clientId);
+  }
+
+  /**
+   * Revokes a device's access, as Security › Devices › Delete does in the Admin UI.
+   *
+   * @param clientId The device's id (KIP's `kipUUID`).
+   */
+  public async revokeDevice(clientId: string): Promise<void> {
+    const sent = await this.api.delete(`/skServer/security/devices/${clientId}`);
+    expect(sent.ok(), `revoke device ${clientId}`).toBe(true);
   }
 
   /** Ends the admin's session. */
