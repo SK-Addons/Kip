@@ -20,10 +20,7 @@
           Follow the sun: your theme by day, Dark at sunset and dawn, night mode when it's dark.
         </mat-slide-toggle>
         @if (autoNightMode() && !hasDayNightSource()) {
-          <p class="night-source-hint mat-body-small">
-            No sun data from Signal K yet, so KIP won't switch automatically. The Derived Data plugin
-            needs a GPS position on the server to calculate the sun phases.
-          </p>
+          <p class="warning-note night-source-hint"><mat-icon aria-hidden="true">warning</mat-icon><span>KIP isn't receiving sun data from Signal K, so it won't switch automatically yet. The Derived Data plugin must be installed and enabled, with its sun option on and a GPS position on the server.</span></p>
         }
         <mat-slide-toggle
           #redNightModeToggle
@@ -149,7 +146,7 @@
               <mat-option value="right">Right side</mat-option>
             </mat-select>
           </mat-form-field>
-          <mat-slide-toggle #isFskShellSwipeEnabled class="optional-field full-width"
+          <mat-slide-toggle #isFskShellSwipeEnabled class="optional-field"
             name="freeboardShellSwipeEnabled"
             [(ngModel)]="splitShellSwipeDisabled"
             [disabled]="!isFskShellEnabled.checked">
@@ -167,8 +164,12 @@
             </mat-panel-description>
           }
         </mat-expansion-panel-header>
+        @if (!canWrite()) {
+          <p class="warning-note"><mat-icon aria-hidden="true">warning</mat-icon><span>You need Read/Write access to turn on Remote Control.</span></p>
+        }
         <mat-slide-toggle #isRemoteControlCb class="full-width"
           [(ngModel)]="isRemoteControl"
+          [disabled]="!canWrite()"
           name="isRemoteControl">
             Allow remote KIP instances to view and control this dashboard.
         </mat-slide-toggle>
@@ -180,8 +181,8 @@
             name="instanceName"
             placeholder="Ex. Mast"
             [(ngModel)]="instanceName"
-            [disabled]="!isRemoteControlCb.checked"
-            [required]="isRemoteControlCb.checked">
+            [disabled]="!isRemoteControlCb.checked || !canWrite()"
+            [required]="isRemoteControlCb.checked && canWrite()">
           @if (isRemoteControlCb.checked && instanceNameModel.invalid && (instanceNameModel.touched || displayForm.submitted)) {
             <mat-error>This field is required.</mat-error>
           }
@@ -199,28 +200,20 @@
           }
         </mat-expansion-panel-header>
         @if (isHistoryApiSupported()) {
-          @if (!isKipHistoryProviderSelectable()) {
-            <div class="warning">
-              <p>
-                <strong>KIP history capture requires Node.js version 22.5.0 or newer (with node:sqlite support).</strong><br>
-                Before upgrading Node.js, always verify compatibility with your Signal K server version.
-              </p>
-              <p>
-                For details and the latest requirements, see the <a href="https://demo.signalk.org/documentation/Installation.html" target="_blank">Signal K installation documentation</a>.
-              </p>
-             </div>
+          @if (!isKipHistoryProviderAvailable()) {
+            <p class="warning-note"><mat-icon aria-hidden="true">warning</mat-icon><span>KIP history is not available: enable the KIP plugin on your Signal K server to use it.</span></p>
           }
-          <span>Select history provider and data logging mode:</span>
+          <span>Read widget history from:</span>
           <mat-radio-group class="radio-group"
             name="providerMode"
             [(ngModel)]="providerMode"
             [value]="providerMode()"
             required>
-            <mat-radio-button class="radio-button" value="kip" [disabled]="!isKipHistoryProviderSelectable()">
-              KIP: Automatic history series and data logging
+            <mat-radio-button class="radio-button" value="kip" [disabled]="!isKipHistoryProviderAvailable()">
+              KIP: the history KIP records for its widgets
             </mat-radio-button>
-            <mat-radio-button class="radio-button" value="other">
-              Other: Use a different History API provider and configure data logging manually
+            <mat-radio-button class="radio-button" value="default">
+              Server default: the History API provider chosen in Signal K
             </mat-radio-button>
           </mat-radio-group>
           <mat-slide-toggle class="full-width"

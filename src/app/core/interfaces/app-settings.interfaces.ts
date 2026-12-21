@@ -26,6 +26,9 @@ export const WIDGET_TITLE_SIZES = ['small', 'medium', 'large', 'proportional'] a
 export type WidgetTitleSize = typeof WIDGET_TITLE_SIZES[number];
 export const DEFAULT_WIDGET_TITLE_SIZE: WidgetTitleSize = 'medium';
 
+/** Where a display reads widget history (`IAppConfig.historyProvider`). */
+export type THistoryProviderChoice = 'kip' | 'default';
+
 export interface IAppConfig {
   configVersion: number;
   autoNightMode: boolean;
@@ -41,6 +44,11 @@ export interface IAppConfig {
   splitShellSwipeDisabled?: boolean;
   splitShellWidth?: number;
   widgetHistoryDisabled?: boolean;
+  /**
+   * Where this display reads widget history: the KIP plugin's provider (`kip`), or the server's default provider
+   * (`default`). Not set means `kip`.
+   */
+  historyProvider?: THistoryProviderChoice;
   /** Not set means false: KIP keeps the screen on by itself on phones, tablets and as an installed app. */
   wakeLockDisabled?: boolean;
   /** Not set until the user chooses: the titles then have DEFAULT_WIDGET_TITLE_SIZE. */

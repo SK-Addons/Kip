@@ -92,6 +92,7 @@ describe('AuthenticationService', () => {
       await answerStatus({ status: 'notLoggedIn', authenticationRequired: false });
       expect(service.session().kind).toBe('open');
       expect(service.canWrite()).toBe(true);
+      expect(service.isAdmin()).toBe(true);
     });
 
     it('E2 keeps the last session when the server does not answer', async () => {

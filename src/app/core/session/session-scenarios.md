@@ -151,10 +151,10 @@ Each use case runs in every server mode where it makes sense and refers to the c
   same S1 config. A change saved on one appears on the other after a reload. Signing out on one leaves
   the other signed in. [ok]
 - **U-A4 Skipper adds a fixed display (P5).** On the display: Connected without signing in (C4) or
-  sign-in dialog (C5) → Request device access. Before sending, KIP explains that the admin chooses the
-  display's rights when approving: Read/Write so the display keeps its own configuration, Admin for
-  the operations only an administrator can do in KIP (not the Admin UI, which has its own sign-in), Read only for a display that always starts from the template. The
-  request names no permission. The skipper approves in the Admin UI → C6 or C7. [ok]
+  sign-in dialog (C5) → Request device access. Before sending, KIP says what device access is for; once KIP
+  runs, the dialog links to the Device Access help, which explains the approval and what each level
+  allows (Read/Write keeps the display's own configuration, Admin adds what only an administrator can
+  do in KIP, Read only always starts from the template). The request names no permission. The skipper approves in the Admin UI → C6 or C7. [ok]
 - **U-A5 The fixed display stays a device.** A display with a token always connects as the device, also
   after a reload or a restart. To use it otherwise, Remove device access: KIP goes back to the normal
   choice (sign in, continue without signing in, or request device access again). [ok]
@@ -309,7 +309,7 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   fleet customers. It lets the admin force sign-in, or allow anonymous read, and still control what is
   on screen.
 - **D3 Device rights are the server's.** KIP's device access request names no permission; the approver
-  chooses. KIP explains the levels before sending.
+  chooses. The Device Access help explains the levels.
 - **D4 A display with a device token stays a device.** It always connects with its token; its Session
   block offers only Remove device access. Removing the token sends KIP back to the normal choice.
 - **D5 Revoked or expired device token.** KIP deletes it at once and tells the user.
@@ -343,6 +343,11 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   session stays open. Sign out sets `signInExpected` to false, so KIP does not go back to the provider
   by itself (D14): in M3− the dialog shows, in M3+ KIP continues without signing in. Signing in as
   someone else uses the form, or signing out at the provider.
+- **D16 What KIP offers follows the session's rights.** Changing data or KIP's records on the server
+  (remote control, history series) needs Read/Write; reading or changing a plugin's configuration needs
+  Admin; security off allows both. KIP skips what the rights forbid instead of getting a refusal, and
+  greys an offer it cannot carry out, saying why. Reading data and history stays open to every session
+  the server lets read. The KIP plugin applies the same rule on its routes (#1067).
 
 ## 9. Open questions
 

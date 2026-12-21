@@ -36,6 +36,13 @@ describe('ToastSnackbarComponent', () => {
         expect(element.querySelector('.toast-title')?.textContent?.trim()).toBe('Connection Lost');
     });
 
+    it('shows only OK for a message the user acknowledges', () => {
+        createComponent({ message: 'Ask an administrator.', action: 'OK', severity: 'problem', acknowledgeOnly: true });
+        const labels = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].map(button => button.textContent?.trim());
+
+        expect(labels).toEqual(['OK']);
+    });
+
     it('renders action button when action label exists', () => {
         createComponent({ message: 'Plugin disabled', action: 'Enable Plugin', severity: 'issue' });
 

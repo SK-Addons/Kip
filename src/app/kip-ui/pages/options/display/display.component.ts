@@ -5,10 +5,11 @@ import { AppService } from '../../../../core/services/app-service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { SettingsService } from '../../../../core/services/settings.service';
 import { PluginConfigClientService } from '../../../../core/services/plugin-config-client.service';
-import { IPluginApiFailure, IPluginConfigSaveRequest, ISignalkPlugin } from '../../../../core/interfaces/signalk-plugin-config.interfaces';
+import { IPluginApiFailure, ISignalkPlugin } from '../../../../core/interfaces/signalk-plugin-config.interfaces';
 import { FormsModule, NgForm } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatIconModule } from '@angular/material/icon';
 import { MatSliderModule } from '@angular/material/slider';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatInputModule } from '@angular/material/input';
@@ -16,9 +17,11 @@ import { MatSlideToggleModule, MatSlideToggleChange } from '@angular/material/sl
 import { MatSelectModule } from '@angular/material/select';
 import { MatRadioModule } from '@angular/material/radio';
 import { SignalKConnectionService } from '../../../../core/services/signalk-connection.service';
+import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { compare } from 'compare-versions';
 import { WidgetTitleComponent } from '../../../../widget-kit/layout/widget-title/widget-title.component';
-import type { WidgetTitleSize } from '../../../../core/interfaces/app-settings.interfaces';
+import type { THistoryProviderChoice, WidgetTitleSize } from '../../../../core/interfaces/app-settings.interfaces';
+import { HistoryApiClientService, KIP_HISTORY_PROVIDER_ID } from '../../../../core/services/history-api-client.service';
 
 
 @Component({
@@ -28,6 +31,7 @@ import type { WidgetTitleSize } from '../../../../core/interfaces/app-settings.i
     imports: [
         FormsModule,
         MatDividerModule,
+        MatIconModule,
         MatButtonModule,
         MatSliderModule,
         MatExpansionModule,
@@ -40,7 +44,6 @@ import type { WidgetTitleSize } from '../../../../core/interfaces/app-settings.i
 })
 export class SettingsDisplayComponent implements OnInit {
   private readonly DERIVED_DATA_PLUGIN_ID = 'derived-data';
-  private readonly KIP_DATA_PLUGIN_ID = 'kip';
   private readonly LIGHT_THEME_NAME = "light-theme";
   private readonly displayForm = viewChild<NgForm>('displayForm');
   private readonly app = inject(AppService);
@@ -48,7 +51,13 @@ export class SettingsDisplayComponent implements OnInit {
   private readonly settings = inject(SettingsService);
   private readonly responsive = inject(BreakpointObserver);
   private readonly pluginConfig = inject(PluginConfigClientService);
+  private readonly historyApi = inject(HistoryApiClientService);
   private readonly server = inject(SignalKConnectionService);
+  private readonly auth = inject(AuthenticationService);
+  /** Only an administrator may read and change plugins (Automatic Night Mode's plugin). */
+  protected readonly isAdmin = this.auth.isAdmin;
+  /** Remote control publishes this display on the server: it needs Read/Write. */
+  protected readonly canWrite = this.auth.canWrite;
   protected isPhonePortrait: Signal<BreakpointState>;
   protected nightBrightness = signal<number>(0.27);
   protected isHistoryApiSupported = computed<boolean>(() => {
@@ -72,12 +81,12 @@ export class SettingsDisplayComponent implements OnInit {
   protected splitShellEnabled = model<boolean>(false);
   protected splitShellSide = model<'left' | 'right'>('left');
   protected splitShellSwipeDisabled = model<boolean>(false);
-  protected providerMode = model<'kip' | 'other'>('other');
+  /** Where this display reads widget history: the KIP provider, or the server's default. */
+  protected providerMode = model<THistoryProviderChoice>(this.settings.historyProvider());
   protected widgetHistoryDisabled = model<boolean>(false);
   protected wakeLockDisabled = model<boolean>(false);
-  protected isKipHistoryProviderSelectable = signal<boolean>(false);
-  /** The history provider read from the KIP plugin, or null when it could not be read (no sign in, no plugin). */
-  private _serverProviderMode: 'kip' | 'other' | null = null;
+  /** The KIP plugin is one of the server's History providers. Until the server answers, KIP is offered. */
+  protected isKipHistoryProviderAvailable = signal<boolean>(true);
   protected isPathValidationDisabled = model<boolean>(this.settings.getDisablePathValidation());
   // Guards concurrent plugin enable checks to avoid stale promise handlers mutating state
   private _pluginCheckSeq = 0;
@@ -99,7 +108,7 @@ export class SettingsDisplayComponent implements OnInit {
     this.splitShellSwipeDisabled.set(this.settings.getSplitShellSwipeDisabled());
     this.widgetHistoryDisabled.set(this.settings.getWidgetHistoryDisabled());
     this.wakeLockDisabled.set(this.settings.getWakeLockDisabled());
-    void this.getKipPluginConfig();
+    void this.checkKipHistoryProvider();
   }
 
   protected saveAllSettings():void {
@@ -147,12 +156,8 @@ export class SettingsDisplayComponent implements OnInit {
     this.settings.setWidgetHistoryDisabled(this.widgetHistoryDisabled());
     this.settings.setWakeLockDisabled(this.wakeLockDisabled());
     this.settings.setDisablePathValidation(this.isPathValidationDisabled());
-    const ok = await this.saveHistoryProviderIfChanged();
+    this.settings.setHistoryProvider(this.providerMode());
     this.displayForm()?.form.markAsPristine();
-    if (!ok) {
-      this.toast.show('Settings saved, but the history provider could not be saved on the server. Sign in with an administrator account to change it.', 0, false, 'problem');
-      return;
-    }
     this.toast.show("Configuration saved", 1000, true, 'message');
   }
 
@@ -168,45 +173,9 @@ export class SettingsDisplayComponent implements OnInit {
     }
   }
 
-  private async getKipPluginConfig(): Promise<void> {
-    const result = await this.pluginConfig.getPlugin(this.KIP_DATA_PLUGIN_ID);
-    if (!result.ok) {
-      this.toast.show(
-        `Failed to load KIP plugin configuration: ${(result as IPluginApiFailure).error.message}`,
-        0,
-        false,
-        'problem'
-      );
-      return;
-    }
-
-    const pluginConfig = result.data.state.configuration;
-    const seriesEnabled = pluginConfig.historySeriesServiceEnabled === true;
-    this.isKipHistoryProviderSelectable.set((pluginConfig.nodeSqliteAvailable as boolean) ?? false);
-    this.providerMode.set(seriesEnabled && this.isKipHistoryProviderSelectable() ? 'kip' : 'other');
-    this._serverProviderMode = this.providerMode();
-
-  }
-
-  /**
-   * Writes the history provider to the KIP plugin, only when the user changed it: the write needs an administrator
-   * sign in, and the other settings of this page are local. Never writes a choice that was not read from the plugin.
-   *
-   * @returns False when the server refused the write.
-   */
-  private async saveHistoryProviderIfChanged(): Promise<boolean> {
-    if (this._serverProviderMode === null || this.providerMode() === this._serverProviderMode) return true;
-    const providerEnabled = this.isKipHistoryProviderSelectable();
-    const useKipProvider = this.providerMode() === 'kip' && providerEnabled;
-    const config: IPluginConfigSaveRequest = {
-      configuration: {
-        historySeriesServiceEnabled: useKipProvider,
-        registerAsHistoryApiProvider: useKipProvider
-      }
-    };
-    const result = await this.pluginConfig.savePluginConfig(this.KIP_DATA_PLUGIN_ID, config);
-    if (result.ok) this._serverProviderMode = this.providerMode();
-    return result.ok;
+  private async checkKipHistoryProvider(): Promise<void> {
+    const providers = await this.historyApi.getProviders();
+    this.isKipHistoryProviderAvailable.set(providers?.includes(KIP_HISTORY_PROVIDER_ID) ?? false);
   }
 
   protected isAutoNightModeSupported(e: MatSlideToggleChange): void {
@@ -215,6 +184,9 @@ export class SettingsDisplayComponent implements OnInit {
   }
 
   private async validateAndHandleAutoNightRequirement(seq: number): Promise<boolean> {
+    // Sun data already arrives (from Derived Data or another source): nothing to check.
+    if (this.hasDayNightSource()) return true;
+    if (!this.isAdmin()) return this.checkAutoNightWithoutAdmin(seq);
     const pluginResult = await this.pluginConfig.getPlugin(this.DERIVED_DATA_PLUGIN_ID);
     if (seq !== this._pluginCheckSeq) return false;
 
@@ -273,6 +245,19 @@ export class SettingsDisplayComponent implements OnInit {
         }
       });
     });
+  }
+
+  /**
+   * Automatic Night Mode for a session that may not change plugins: the list every session may read says whether
+   * the Derived Data plugin is there and enabled. If not, the user is told to ask an administrator.
+   */
+  private async checkAutoNightWithoutAdmin(seq: number): Promise<boolean> {
+    const states = await this.pluginConfig.getPluginStates();
+    if (seq !== this._pluginCheckSeq) return false;
+    if (states?.get(this.DERIVED_DATA_PLUGIN_ID)) return true;
+    const missing = states?.has(this.DERIVED_DATA_PLUGIN_ID) ? 'enabled' : 'installed';
+    this.toast.acknowledge(`Automatic Night Mode needs the Derived Data plugin, which is not ${missing}. You are not an administrator: ask one to ${missing === 'enabled' ? 'enable' : 'install'} it.`);
+    return false;
   }
 
   private async enableAndConfigureAutoNight(plugin: ISignalkPlugin, sunFlagPath: string[], seq: number, resolve: (value: boolean) => void): Promise<void> {

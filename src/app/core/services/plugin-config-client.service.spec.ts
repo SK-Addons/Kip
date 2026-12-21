@@ -29,6 +29,20 @@ describe('PluginConfigClientService', () => {
         httpMock.verify();
     });
 
+    it('D16 reads which plugins are there and enabled from the features list every session may read', async () => {
+        const promise = service.getPluginStates();
+        httpMock.expectOne('http://localhost:3000/signalk/v2/features').flush({
+            apis: ['autopilot'],
+            plugins: [{ id: 'autopilot', name: 'Autopilot', enabled: true }, { id: 'derived-data', name: 'Derived Data', enabled: false }]
+        });
+        const states = await promise;
+        expect(states).toEqual(new Map([['autopilot', true], ['derived-data', false]]));
+
+        const failing = service.getPluginStates();
+        httpMock.expectOne('http://localhost:3000/signalk/v2/features').flush('down', { status: 502, statusText: 'Bad Gateway' });
+        expect(await failing).toBeNull();
+    });
+
     it('should list plugins and normalize state', async () => {
         const promise = service.listPlugins();
 

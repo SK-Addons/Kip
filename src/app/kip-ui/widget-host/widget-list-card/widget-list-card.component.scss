@@ -94,3 +94,8 @@
   -webkit-user-select: none;
   user-select: none;
 }
+
+// What an administrator must do, on the plugins line so the card stays compact.
+.dependency-hint {
+  color: var(--mat-sys-on-surface-variant);
+}

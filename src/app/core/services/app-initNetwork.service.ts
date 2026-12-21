@@ -355,7 +355,7 @@ export class AppNetworkInitService {
    * @returns True when the request was approved and the token kept.
    */
   private async requestDeviceAccessAtStartup(dialogs: DialogService): Promise<boolean> {
-    if (!await firstValueFrom(dialogs.openDeviceAccessDialog())) return false;
+    if (!await firstValueFrom(dialogs.openDeviceAccessDialog(true))) return false;
     this.showStartupStep('Waiting for approval...');
     const waiting = dialogs.openDeviceAccessWaitDialog();
     let stopped = false;

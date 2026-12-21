@@ -115,7 +115,19 @@ function createRouterMock() {
     postHandlers: new Map(),
     deleteHandlers: new Map(),
     getHandlers: new Map(),
+    accessLevels: new Map(),
     stack: [],
+    access(level) {
+      const scoped = {};
+      for (const method of ['get', 'put', 'post', 'delete']) {
+        scoped[method] = (path, handler) => {
+          this.accessLevels.set(`${method.toUpperCase()} ${path}`, level);
+          this[method](path, handler);
+          return scoped;
+        };
+      }
+      return scoped;
+    },
     param(name, handler) {
       this.paramHandlers.set(name, handler);
     },
@@ -355,6 +367,23 @@ test('registers expected Signal K PUT handlers on start', async () => {
       'vessels.self.kip.remote.requestActiveScreen'
     ]
   );
+});
+
+test('lets anyone signed in read, and needs Read/Write to change displays or history series', async () => {
+  const server = createServerMock();
+  const start = require('../../plugin/index.js');
+  const plugin = registerPluginForCleanup(start(server));
+  const router = createRouterMock();
+
+  await startPlugin(plugin, {});
+  plugin.registerWithRouter(router);
+
+  const levels = [...router.accessLevels.entries()];
+  assert.equal(levels.length, router.stack.length, 'every route opens its access level');
+  for (const [route, level] of levels) {
+    assert.equal(level, route.startsWith('GET ') ? 'readonly' : 'readwrite', route);
+  }
+  assert.equal(router.accessLevels.get('POST /series/reconcile'), 'readwrite');
 });
 
 test('starts the AIS status service on start and stops it on stop', async () => {

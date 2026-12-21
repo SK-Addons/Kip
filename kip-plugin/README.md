@@ -103,7 +103,7 @@ curl -s -X PUT \
 
 Notes:
 - Replace `<displayId>` with the KIP instance UUID under `self.displays`.
-- If your Signal K server requires auth, include cookies or bearer token accordingly.
+- If your Signal K server requires auth, include cookies or bearer token accordingly. Reading (`GET`) needs any signed-in user or device; changing displays or history series (`PUT`, `POST`, `DELETE`, including `/series/reconcile`) needs Read/Write or Admin.
 - When SQLite is unavailable, history and series endpoints can return `503` until storage is available.
 
 Runtime requirements:

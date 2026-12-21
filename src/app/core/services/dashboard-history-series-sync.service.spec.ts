@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { signal, WritableSignal } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { Dashboard, DashboardService } from './dashboard.service';
+import { AuthenticationService } from '../session/authentication.service';
 import { DashboardHistorySeriesSyncService } from './dashboard-history-series-sync.service';
 import { IKipSeriesDefinition, KipSeriesApiClientService } from './kip-series-api-client.service';
 import { IEndpointStatus, SignalKConnectionService } from './signalk-connection.service';
-import { PluginConfigClientService } from './plugin-config-client.service';
 import { IWidget } from '../interfaces/widgets-interface';
 import { SettingsService } from './settings.service';
 import { WidgetService } from './widget.service';
@@ -167,10 +167,6 @@ function seriesIds(series: IKipSeriesDefinition[]): string[] {
 describe('DashboardHistorySeriesSyncService', () => {
     let dashboardStub: DashboardServiceStub;
     let connectionStub: SignalKConnectionServiceStub;
-    let historySeriesServiceEnabled = true;
-    let pluginConfigMock: {
-        getKipRuntimeModeConfigCached: Mock;
-    };
     let widgetServiceMock: {
         getComponentType: Mock;
         getDefaultConfig: Mock;
@@ -178,16 +174,9 @@ describe('DashboardHistorySeriesSyncService', () => {
     let reconcileSpy: Mock;
 
     let configUpgrade: WritableSignal<boolean>;
+    let canWrite: WritableSignal<boolean>;
 
     beforeEach(() => {
-        historySeriesServiceEnabled = true;
-        pluginConfigMock = {
-            getKipRuntimeModeConfigCached: vi.fn().mockImplementation(async () => ({
-                historySeriesServiceEnabled,
-                registerAsHistoryApiProvider: true
-            }))
-        };
-
         reconcileSpy = vi.fn().mockResolvedValue({
             created: 0,
             updated: 0,
@@ -201,14 +190,15 @@ describe('DashboardHistorySeriesSyncService', () => {
         };
 
         configUpgrade = signal(false);
+        canWrite = signal(true);
         TestBed.configureTestingModule({
             providers: [
                 DashboardHistorySeriesSyncService,
                 { provide: DashboardService, useClass: DashboardServiceStub },
                 { provide: SignalKConnectionService, useClass: SignalKConnectionServiceStub },
-                { provide: PluginConfigClientService, useValue: pluginConfigMock },
                 { provide: WidgetService, useValue: widgetServiceMock },
                 { provide: SettingsService, useValue: { configUpgrade } },
+                { provide: AuthenticationService, useValue: { canWrite } },
                 {
                     provide: KipSeriesApiClientService,
                     useValue: {
@@ -294,6 +284,43 @@ describe('DashboardHistorySeriesSyncService', () => {
             sampleTime: 1200,
             enabled: true,
         });
+    });
+
+    it('D16 records no series for a session that may not change data (#1067)', async () => {
+        vi.useFakeTimers();
+        canWrite.set(false);
+        TestBed.inject(DashboardHistorySeriesSyncService);
+        connectionStub.serverServiceEndpoint$.next({
+            operation: 2,
+            message: 'Connected',
+            serverDescription: 'Signal K',
+            httpServiceUrl: 'http://localhost:3000/signalk/v1/api/',
+            WsServiceUrl: 'ws://localhost:3000/signalk/v1/stream'
+        });
+        dashboardStub.dashboards.set([
+            {
+                id: 'dash-1',
+                name: 'Dashboard 1',
+                icon: 'dashboard-dashboard',
+                configuration: [
+                    createAutomaticNode('widget-numeric-1', 'widget-numeric', {
+                        numericPath: 'navigation.speedThroughWater',
+                        source: 'default',
+                        timeScale: 'minute',
+                        period: 10,
+                        sampleTime: 1200
+                    })
+                ]
+            }
+        ]);
+        await vi.advanceTimersByTimeAsync(800);
+        expect(reconcileSpy).not.toHaveBeenCalled();
+
+        // The same dashboards are recorded once the session may change data.
+        canWrite.set(true);
+        TestBed.tick();
+        await vi.advanceTimersByTimeAsync(800);
+        expect(reconcileSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should not reconcile dashboards that still have to be upgraded', async () => {
@@ -437,35 +464,6 @@ describe('DashboardHistorySeriesSyncService', () => {
         ]);
         await vi.advanceTimersByTimeAsync(800);
         expect(reconcileSpy).toHaveBeenCalledTimes(2);
-    });
-
-    it('should skip reconcile when history series service mode is disabled', async () => {
-        vi.useFakeTimers();
-        TestBed.inject(DashboardHistorySeriesSyncService);
-        historySeriesServiceEnabled = false;
-
-        connectionStub.serverServiceEndpoint$.next({
-            operation: 2,
-            message: 'Connected',
-            serverDescription: 'Signal K',
-            httpServiceUrl: 'http://localhost:3000/signalk/v1/api/',
-            WsServiceUrl: 'ws://localhost:3000/signalk/v1/stream'
-        });
-
-        dashboardStub.dashboards.set([
-            {
-                id: 'dash-1',
-                name: 'Dashboard 1',
-                icon: 'dashboard-dashboard',
-                configuration: [
-                    createAutomaticNode('widget-data-1', 'widget-numeric')
-                ]
-            }
-        ]);
-
-        await vi.advanceTimersByTimeAsync(800);
-
-        expect(reconcileSpy).not.toHaveBeenCalled();
     });
 
     it('should reconcile when dashboards signal emits updated widget configuration', async () => {

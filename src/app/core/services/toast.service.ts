@@ -72,6 +72,21 @@ export class ToastService {
    * @example
    * this.toastService.pin('Touch the screen to turn on sounds.', 'issue');
    */
+  /**
+   * Shows a message the user only acknowledges: one OK button, no Cancel. It stays until closed.
+   *
+   * @param message Text to be displayed.
+   * @param severity Severity styling, as for `show()`. Defaults to 'problem'.
+   * @returns MatSnackBarRef, as for `show()`.
+   * @example this.toast.acknowledge('Ask an administrator to enable the plugin.');
+   */
+  public acknowledge(message: string, severity: ToastSeverity = 'problem'): MatSnackBarRef<ToastSnackbarComponent> {
+    const ref = this.open({ message, severity, action: 'OK', acknowledgeOnly: true }, 0);
+    this.lastSnack.set({ message, duration: 0, silent: false, action: 'OK', severity });
+    this.sound.play('notification', TOAST_VOLUME);
+    return ref;
+  }
+
   public pin(message: string, severity: ToastSeverity = 'message'): void {
     if (this.pinnedRef && this.pinned?.message === message && this.pinned.severity === severity) return;
     this.pinned = { message, severity };

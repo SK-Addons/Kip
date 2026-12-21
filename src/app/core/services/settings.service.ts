@@ -6,7 +6,7 @@ import { IWidget } from '../interfaces/widgets-interface';
 import { IUnitDefaults } from './units.service';
 import { UUID } from '../utils/uuid.util';
 
-import { IConfig, IAppConfig, IConnectionConfig, IThemeConfig, INotificationConfig, WIDGET_TITLE_SIZES, WidgetTitleSize } from "../interfaces/app-settings.interfaces";
+import { IConfig, IAppConfig, IConnectionConfig, IThemeConfig, INotificationConfig, WIDGET_TITLE_SIZES, WidgetTitleSize, THistoryProviderChoice } from "../interfaces/app-settings.interfaces";
 import { DefaultAppConfig, DefaultConnectionConfig as DefaultConnectionConfig, DefaultThemeConfig, defaultConfig } from '../../../default-config/config.blank.const';
 import { DefaultUnitsConfig } from '../../../default-config/config.blank.units.const'
 import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
@@ -65,6 +65,9 @@ export class SettingsService {
   private splitShellWidth: BehaviorSubject<number> = new BehaviorSubject<number>(0.5);
   private widgetHistoryDisabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
   private wakeLockDisabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
+  private readonly _historyProvider = signal<THistoryProviderChoice>('kip');
+  /** Where this display reads widget history: the KIP provider, or the server's default. */
+  public readonly historyProvider = this._historyProvider.asReadonly();
   private widgetTitleSize: BehaviorSubject<WidgetTitleSize | undefined> = new BehaviorSubject<WidgetTitleSize | undefined>(undefined);
 
   /** The WebSocket leaves out remote sources (AIS, DSC targets). */
@@ -306,6 +309,7 @@ export class SettingsService {
     }
 
     this.wakeLockDisabled.next(appConfig.wakeLockDisabled ?? false);
+    this._historyProvider.set(appConfig.historyProvider === 'default' ? 'default' : 'kip');
   }
 
   //UnitDefaults
@@ -560,6 +564,22 @@ export class SettingsService {
   public getWakeLockDisabled(): boolean {
     return this.wakeLockDisabled.getValue();
   }
+  /**
+   * Sets where this display reads widget history, and saves it with the display's settings.
+   *
+   * @param choice `kip` for the KIP plugin's provider, `default` for the server's default provider.
+   * @example settings.setHistoryProvider('default');
+   */
+  public setHistoryProvider(choice: THistoryProviderChoice): void {
+    if (choice === this._historyProvider()) return; // nothing to save
+    this._historyProvider.set(choice);
+    if (this.configOnServer) {
+      this.patchSharedConfig('IAppConfig', this.buildAppStorageObject());
+    } else {
+      this.saveAppConfigToLocalStorage();
+    }
+  }
+
   public setWakeLockDisabled(disabled: boolean): void {
     if (disabled === this.getWakeLockDisabled()) return; // nothing to save
     this.wakeLockDisabled.next(disabled);
@@ -843,6 +863,7 @@ export class SettingsService {
       splitShellSwipeDisabled: this.splitShellSwipeDisabled.getValue(),
       widgetHistoryDisabled: this.widgetHistoryDisabled.getValue(),
       wakeLockDisabled: this.wakeLockDisabled.getValue(),
+      historyProvider: this._historyProvider(),
       widgetTitleSize: this.widgetTitleSize.getValue()
     }
     return storageObject;

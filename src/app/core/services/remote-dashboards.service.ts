@@ -4,6 +4,7 @@ import { DashboardService, Dashboard } from './dashboard.service';
 import { DataService } from './data.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { SignalkRequestsService } from './signalk-requests.service';
+import { AuthenticationService } from '../session/authentication.service';
 
 /**
  * Lightweight dashboard descriptor shared to remote displays.
@@ -58,6 +59,7 @@ export class RemoteDashboardsService {
   private readonly dashboard = inject(DashboardService);
   private readonly data = inject(DataService);
   private readonly requests = inject(SignalkRequestsService);
+  private readonly auth = inject(AuthenticationService);
 
   private readonly KIP_UUID = this.settings.KipUUID;
   private readonly ACTIVE_SCREEN_PATH = `self.displays.${this.KIP_UUID}.screenIndex`;
@@ -176,10 +178,7 @@ export class RemoteDashboardsService {
    */
   public setActiveDashboardOnRemote(kipId: string, screenIdx: number | null): void {
     const payload: IRemoteScreenCommand = { displayId: kipId, screenIdx };
-    const requestId = this.requests.putRequest(this.COMMAND_SET_SCREEN_INDEX_PATH, payload, this.KIP_UUID);
-    if (!requestId) {
-      console.error('[Remote Dashboards] Error sharing active dashboard: request was not accepted');
-    }
+    this.publish(this.COMMAND_SET_SCREEN_INDEX_PATH, payload, 'Error sharing active dashboard');
   }
 
   /**
@@ -202,10 +201,7 @@ export class RemoteDashboardsService {
       displayId: kipId,
       display: screensPayload === null ? null : { ...screensPayload }
     };
-    const requestId = this.requests.putRequest(this.COMMAND_SET_DISPLAY_PATH, payload, this.KIP_UUID);
-    if (!requestId) {
-      console.error('[Remote Dashboards] Error sharing screen configuration: request was not accepted');
-    }
+    this.publish(this.COMMAND_SET_DISPLAY_PATH, payload, 'Error sharing screen configuration');
   }
 
   /**
@@ -222,9 +218,17 @@ export class RemoteDashboardsService {
    */
   public clearActiveScreenOnRemote(kipId: string, screenIdx: number | null): void {
     const payload: IRemoteScreenCommand = { displayId: kipId, screenIdx };
-    const requestId = this.requests.putRequest(this.COMMAND_REQUEST_ACTIVE_SCREEN_PATH, payload, this.KIP_UUID);
-    if (!requestId) {
-      console.error('[Remote Dashboards] Error clearing active screen request path: request was not accepted');
+    this.publish(this.COMMAND_REQUEST_ACTIVE_SCREEN_PATH, payload, 'Error clearing active screen request path');
+  }
+
+  /**
+   * Sends a remote control command to the server. A session that may not change data (read only, or
+   * not signed in) sends nothing: the server would refuse it.
+   */
+  private publish(path: string, payload: unknown, failure: string): void {
+    if (!this.auth.canWrite()) return;
+    if (!this.requests.putRequest(path, payload, this.KIP_UUID)) {
+      console.error(`[Remote Dashboards] ${failure}: request was not accepted`);
     }
   }
 }

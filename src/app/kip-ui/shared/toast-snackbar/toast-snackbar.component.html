@@ -10,7 +10,9 @@
     @if (hasAction()) {
       <div class="button-group">
         <button matButton="tonal" matSnackBarAction (click)="onActionClick()">{{ data.action }}</button>
-        <button matButton="tonal" matSnackBarAction (click)="dismiss()">Cancel</button>
+        @if (!data.acknowledgeOnly) {
+          <button matButton="tonal" matSnackBarAction (click)="dismiss()">Cancel</button>
+        }
       </div>
     }
   </div>

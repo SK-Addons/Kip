@@ -13,7 +13,7 @@ import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialo
 import { DialogAisTargetComponent } from '../../widgets/ais-radar/dialog-ais-target/dialog-ais-target.component';
 import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component';
 import { SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/session/sign-in-dialog/sign-in-dialog.component';
-import { DeviceAccessDialogComponent } from '../../kip-ui/session/device-access-dialog/device-access-dialog.component';
+import { DeviceAccessDialogComponent, IDeviceAccessDialogData } from '../../kip-ui/session/device-access-dialog/device-access-dialog.component';
 import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/dialog-choice/dialog-choice.component';
 
 /** A dialog over the startup spinner: not dimmed, its centre at 40% of the screen height (about 320 px tall). */
@@ -108,11 +108,13 @@ export class DialogService {
   /**
    * Opens the explanation shown before a device access request.
    *
+   * @param startup KIP is still starting: the dialog leaves out the link to the help, which is not there yet.
    * @returns True when the user chooses Send request.
-   * @example if (await firstValueFrom(dialogs.openDeviceAccessDialog())) requests.requestDeviceAccessToken();
+   * @example if (await firstValueFrom(dialogs.openDeviceAccessDialog(false))) requests.requestDeviceAccessToken();
    */
-  public openDeviceAccessDialog(): Observable<boolean> {
-    return this.dialog.open<DeviceAccessDialogComponent, void, boolean>(DeviceAccessDialogComponent, {
+  public openDeviceAccessDialog(startup: boolean): Observable<boolean> {
+    return this.dialog.open<DeviceAccessDialogComponent, IDeviceAccessDialogData, boolean>(DeviceAccessDialogComponent, {
+      data: { startup },
       // A reading width on large screens, nearly the whole screen on a phone.
       width: '640px',
       maxWidth: '90vw',

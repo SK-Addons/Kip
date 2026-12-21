@@ -87,7 +87,8 @@ export class AuthenticationService {
   public readonly isSignedIn = computed(() => this.isUserSession() || this.isDeviceSession());
   /** The server's security is off: no sign-in, everyone has full access. */
   public readonly isSecurityOff = computed(() => this._session().kind === 'open');
-  public readonly isAdmin = computed(() => this._session().level === 'admin');
+  /** The session may do what only an administrator can (also when the server's security is off). */
+  public readonly isAdmin = computed(() => this.isSecurityOff() || this._session().level === 'admin');
   /** The session may change data and save the configuration. */
   public readonly canWrite = computed(() => this.isSecurityOff() || levelCanWrite(this._session().level));
 

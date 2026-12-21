@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { Type } from '@angular/core';
 import { PluginConfigClientService } from './plugin-config-client.service';
+import { AuthenticationService } from '../session/authentication.service';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 // Widget view components are NOT imported statically. They are loaded on demand through the lazy
 // loader map below so each widget's code (and its heavy vendor deps: chart.js, d3,
@@ -85,20 +86,22 @@ export interface WidgetDescription {
    */
   componentClassName: string;
 }
+/** A plugin a widget needs, as the widget list shows it. */
+export interface IWidgetPluginStatus {
+  name: string;
+  /** Met for this session: installed for an administrator (who can enable it when adding), enabled for anyone else. */
+  enabled: boolean;
+  required: boolean;
+  /** Installed on the server but not enabled. */
+  disabled: boolean;
+}
+
 export interface WidgetDescriptionWithPluginStatus extends WidgetDescription {
-  /**
-   * Selection-stage dependency validity.
-   *
-   * Uses installed/available dependency checks (not runtime enabled state).
-   */
+  /** The widget can be chosen: its plugins are met for this session (see `IWidgetPluginStatus.enabled`). */
   isDependencyValid: boolean;
-  /**
-   * Selection-stage plugin status list.
-   *
-   * `enabled` currently represents dependency availability (installed/reachable)
-   * for widget selection cards, not plugin active runtime state.
-   */
-  pluginsStatus: { name: string; enabled: boolean, required: boolean }[];
+  pluginsStatus: IWidgetPluginStatus[];
+  /** What to do when the widget cannot be chosen and only an administrator can fix it; null otherwise. */
+  dependencyHint: string | null;
 }
 
 @Injectable({
@@ -106,6 +109,7 @@ export interface WidgetDescriptionWithPluginStatus extends WidgetDescription {
 })
 export class WidgetService {
   private readonly _pluginConfig = inject(PluginConfigClientService);
+  private readonly _auth = inject(AuthenticationService);
   private readonly _widgetCategories = [...WIDGET_CATEGORIES];
   // Cache for selector -> component Type resolutions to avoid repeated definition scans
   // Resolved component-type promises, deduped per selector so repeat/concurrent lookups reuse one import().
@@ -743,12 +747,11 @@ export class WidgetService {
   /**
    * Returns the list of widget definitions, each enriched with plugin dependency status.
    *
-   * For each widget, this method:
-    * - Checks all unique plugin dependencies for installation/availability using the PluginConfigClientService (each dependency is checked only once, even if used by multiple widgets).
-   * - Adds the following properties to each widget:
-    * - `isDependencyValid`: `true` if all required plugins are installed and, if anyOfPlugins is present, at least one any-of plugin is installed. Otherwise `false`.
-    * - `pluginsStatus`: an array of objects, each with `{ name: string, enabled: boolean, required: boolean }` for every dependency (required and optional).
-    *   Note: in this selection-stage payload, `enabled` indicates dependency availability (installed/reachable), not active runtime plugin state.
+   * The plugins' state comes from the list every session may read (`getPluginStates`), read once. A plugin is met
+   * when it is installed, for an administrator (who can enable it when adding the widget), and when it is enabled,
+   * for anyone else (D16 in `session-scenarios.md`). A widget can be chosen when all its required plugins are met and,
+   * with any-of plugins, at least one of them. When a non-administrator cannot choose it, `dependencyHint` says
+   * whether an administrator must enable or install a plugin.
    *
    * @returns Promise resolving to an array of WidgetDescriptionWithPluginStatus objects.
    *
@@ -761,50 +764,28 @@ export class WidgetService {
    * ```
    */
   public async getKipWidgetsWithStatus(): Promise<WidgetDescriptionWithPluginStatus[]> {
-    const pluginCache: Record<string, boolean> = {};
+    const allDeps = new Set(this._widgetDefinition.flatMap(w => [...(w.requiredPlugins || []), ...(w.anyOfPlugins || [])]));
+    // Installed and enabled, from the list every session may read.
+    const states = allDeps.size ? await this._pluginConfig.getPluginStates() : null;
+    // An administrator can enable an installed plugin when adding the widget; anyone else needs it enabled.
+    const admin = this._auth.isAdmin();
+    const statusOf = (name: string, required: boolean): IWidgetPluginStatus => {
+      const installed = states?.has(name) ?? false;
+      const enabled = states?.get(name) === true;
+      return { name, required, enabled: admin ? installed : enabled, disabled: installed && !enabled };
+    };
 
-    // Collect all unique plugin dependencies (required + optional)
-    const allDeps = Array.from(
-      new Set(this._widgetDefinition.flatMap(w => [
-        ...(w.requiredPlugins || []),
-        ...(w.anyOfPlugins || [])
-      ]))
-    );
-
-    // Check each unique dependency once (installed status for selection-stage validation)
-    await Promise.all(
-      allDeps.map(async dep => {
-        const result = await this._pluginConfig.getPlugin(dep);
-        pluginCache[dep] = result.ok;
-      })
-    );
-
-    // Map widgets using the cached results
     return this._widgetDefinition.map(widget => {
-      const required = widget.requiredPlugins || [];
-      const anyOf = widget.anyOfPlugins || [];
-
-      const requiredStatus = required.map(dep => ({
-        name: dep,
-        enabled: pluginCache[dep],
-        required: true
-      }));
-      const anyOfStatus = anyOf.map(dep => ({
-        name: dep,
-        enabled: pluginCache[dep],
-        required: false
-      }));
-      const pluginsStatus = [...requiredStatus, ...anyOfStatus];
-      // Widget is valid if all required plugins are installed AND (if any any-of plugins, at least one is installed)
-      let isDependencyValid = requiredStatus.every(p => p.enabled);
-      if (isDependencyValid && anyOf.length > 0) {
-        isDependencyValid = anyOfStatus.some(p => p.enabled);
+      const requiredStatus = (widget.requiredPlugins || []).map(dep => statusOf(dep, true));
+      const anyOfStatus = (widget.anyOfPlugins || []).map(dep => statusOf(dep, false));
+      const isDependencyValid = requiredStatus.every(p => p.enabled) && (anyOfStatus.length === 0 || anyOfStatus.some(p => p.enabled));
+      let dependencyHint: string | null = null;
+      if (!isDependencyValid && !admin) {
+        const unmet = [...requiredStatus.filter(p => !p.enabled), ...(anyOfStatus.some(p => p.enabled) ? [] : anyOfStatus)];
+        dependencyHint = unmet.every(p => p.disabled) ? 'an admin must enable it' : 'an admin must install it';
       }
-      return {
-        ...widget,
-        isDependencyValid,
-        pluginsStatus
-      };
+      return { ...widget, isDependencyValid, pluginsStatus: [...requiredStatus, ...anyOfStatus], dependencyHint };
     });
   }
+
 }

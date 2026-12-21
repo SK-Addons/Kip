@@ -1,8 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { SignalKConnectionService } from './signalk-connection.service';
-import { PluginConfigClientService } from './plugin-config-client.service';
 import type { IKipSeriesDefinition } from '../contracts/kip-series-contract';
 
 export type {
@@ -28,7 +27,6 @@ export interface IKipSeriesReconcileResult {
 export class KipSeriesApiClientService {
   private readonly http = inject(HttpClient);
   private readonly connection = inject(SignalKConnectionService);
-  private readonly pluginConfig = inject(PluginConfigClientService);
 
   /** KIP plugin API base, once the server is discovered; null before. */
   private get kipPluginServiceUrl(): string | null {
@@ -60,12 +58,6 @@ export class KipSeriesApiClientService {
    */
   public async reconcileSeries(seriesDefinitions: IKipSeriesDefinition[]): Promise<IKipSeriesReconcileResult | null> {
     try {
-      const modeConfig = await this.pluginConfig.getKipRuntimeModeConfigCached('kip');
-      if (!modeConfig.historySeriesServiceEnabled) {
-        console.warn('[KipSeriesApiClientService] Reconcile skipped because history-series service is disabled in KIP plugin settings');
-        return null;
-      }
-
       if (!this.kipPluginServiceUrl) {
         console.warn('[KipSeriesApiClientService] No KIP plugin endpoint available for series reconcile');
         return null;
@@ -83,7 +75,12 @@ export class KipSeriesApiClientService {
       );
       return response;
     } catch (error) {
-      console.error('[KipSeriesApiClientService] Series reconcile request failed:', error);
+      // 503: the administrator turned off series recording in the KIP plugin (or node:sqlite is missing).
+      if (error instanceof HttpErrorResponse && error.status === 503) {
+        console.warn('[KipSeriesApiClientService] The KIP plugin does not record history series:', error.error?.message ?? error.message);
+      } else {
+        console.error('[KipSeriesApiClientService] Series reconcile request failed:', error);
+      }
       return null;
     }
   }
@@ -101,12 +98,6 @@ export class KipSeriesApiClientService {
    */
   public async getSeriesDefinitions(): Promise<IKipSeriesDefinition[] | null> {
     try {
-      const modeConfig = await this.pluginConfig.getKipRuntimeModeConfigCached('kip');
-      if (!modeConfig.historySeriesServiceEnabled) {
-        console.warn('[KipSeriesApiClientService] Series list skipped because history-series service is disabled in KIP plugin settings');
-        return null;
-      }
-
       if (!this.kipPluginServiceUrl) {
         console.warn('[KipSeriesApiClientService] No KIP plugin endpoint available for series list');
         return null;

@@ -10,6 +10,8 @@ export interface ToastSnackbarData {
   action?: string;
   severity?: ToastSeverity;
   title?: string;
+  /** The action only closes the toast (OK): no Cancel beside it. */
+  acknowledgeOnly?: boolean;
 }
 
 @Component({

@@ -157,7 +157,7 @@ export class SettingsSessionComponent {
         await this.auth.logout();
         break;
       case 'request-device-access':
-        if (await firstValueFrom(this.dialogs.openDeviceAccessDialog())) {
+        if (await firstValueFrom(this.dialogs.openDeviceAccessDialog(false))) {
           this.requests.requestDeviceAccessToken();
         }
         break;

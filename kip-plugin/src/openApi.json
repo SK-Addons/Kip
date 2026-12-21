@@ -3,7 +3,7 @@
   "info": {
     "version": "1.1.0",
     "title": "KIP Plugin API",
-    "description": "Endpoints\n- List remote displays and control remote dashboard of a given KIP instance.\n- Configure data series for widget framework historical data series and data chart widgets.",
+    "description": "Endpoints\n- List remote displays and control remote dashboard of a given KIP instance.\n- Configure data series for widget framework historical data series and data chart widgets.\n\nAccess: GET needs any signed-in user or device; PUT, POST and DELETE need Read/Write or Admin.",
     "termsOfService": "http://signalk.org/terms/",
     "license": {
       "name": "Apache 2.0",

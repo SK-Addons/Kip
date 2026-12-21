@@ -215,7 +215,7 @@ export class SignalkRequestsService {
           this.deviceAccessRequestId.set(null);
         }
         if ((delta.accessRequest !== undefined) && (delta.accessRequest.token !== undefined)) {
-          this.toast.show('Device access approved.', 5000, false, 'confirmation');
+          // No toast: the new identity restarts KIP at once (identityChanged$), before a toast could be read.
           console.log('[Request Service] Device access approved');
           this.auth.setDeviceAccessToken(delta.accessRequest.token);
         } else if (delta.accessRequest?.permission === 'DENIED') {

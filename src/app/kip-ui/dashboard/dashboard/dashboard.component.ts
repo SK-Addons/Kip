@@ -24,6 +24,7 @@ import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-b
 import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, GroupGridEngine, syncGroupCellHeight } from '../../../core/utils/gridstack.util';
 import { hideHandlesAround, isTooSmallForHandles, showHandlesAround } from '../../../core/utils/handles-out.util';
 import { PluginConfigClientService } from '../../../core/services/plugin-config-client.service';
+import { AuthenticationService } from '../../../core/session/authentication.service';
 import { DataService } from '../../../core/services/data.service';
 
 /** Marks the group under a moved widget when it has no room for it, see `_grid-edit.scss`. */
@@ -57,6 +58,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   private readonly _drag = inject(DragStateService);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
   private readonly _pluginConfig = inject(PluginConfigClientService);
+  private readonly auth = inject(AuthenticationService);
   protected readonly _router = inject(Router);
   protected readonly gridIsEmpty = signal<boolean>(true);
   private readonly _gridstack = viewChild.required<GridstackComponent>('grid');
@@ -481,20 +483,8 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       return [];
     }
 
-    const uniqueRequiredPlugins = [...new Set(requiredPlugins)];
-    const statusList = await Promise.all(
-      uniqueRequiredPlugins.map(async pluginId => {
-        const result = await this._pluginConfig.getPlugin(pluginId);
-        return {
-          pluginId,
-          enabled: result.ok && result.data.state.enabled
-        };
-      })
-    );
-
-    return statusList
-      .filter(pluginStatus => !pluginStatus.enabled)
-      .map(pluginStatus => pluginStatus.pluginId);
+    const states = await this._pluginConfig.getPluginStates();
+    return [...new Set(requiredPlugins)].filter(pluginId => states?.get(pluginId) !== true);
   }
 
   private async getAnyOfPluginActivationState(anyOfPlugins: string[]): Promise<{ installed: string[]; enabled: string[] }> {
@@ -502,21 +492,11 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       return { installed: [], enabled: [] };
     }
 
+    const states = await this._pluginConfig.getPluginStates();
     const uniqueAnyOfPlugins = [...new Set(anyOfPlugins)];
-    const statusList = await Promise.all(
-      uniqueAnyOfPlugins.map(async pluginId => {
-        const result = await this._pluginConfig.getPlugin(pluginId);
-        return {
-          pluginId,
-          installed: result.ok,
-          enabled: result.ok && result.data.state.enabled
-        };
-      })
-    );
-
     return {
-      installed: statusList.filter(pluginStatus => pluginStatus.installed).map(pluginStatus => pluginStatus.pluginId),
-      enabled: statusList.filter(pluginStatus => pluginStatus.enabled).map(pluginStatus => pluginStatus.pluginId)
+      installed: uniqueAnyOfPlugins.filter(pluginId => states?.has(pluginId)),
+      enabled: uniqueAnyOfPlugins.filter(pluginId => states?.get(pluginId) === true)
     };
   }
 
@@ -532,14 +512,13 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
 
   private promptEnableRequiredPlugins(grid: GridStack, widget: WidgetDescription, x: number, y: number, disabledRequiredPlugins: string[]): void {
     const pluginLabel = disabledRequiredPlugins.join(', ');
-    const actionLabel = 'Enable';
-    const toastRef = this.toast.show(
-      `Cannot add "${widget.name}" widget until required plugin${disabledRequiredPlugins.length > 1 ? 's are' : ' is'} enabled: ${pluginLabel}.`,
-      0,
-      false,
-      'issue',
-      actionLabel
-    );
+    const plural = disabledRequiredPlugins.length > 1;
+    const message = `Cannot add "${widget.name}" widget until required plugin${plural ? 's are' : ' is'} enabled: ${pluginLabel}.`;
+    if (!this.auth.isAdmin()) {
+      this.toast.acknowledge(`${message} You are not an administrator: ask one to enable ${plural ? 'them' : 'it'}.`);
+      return;
+    }
+    const toastRef = this.toast.show(message, 0, false, 'issue', 'Enable');
 
     toastRef.onAction()
       .pipe(takeUntilDestroyed(this._destroyRef))

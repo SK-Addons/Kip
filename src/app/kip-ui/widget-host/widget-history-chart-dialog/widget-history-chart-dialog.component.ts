@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, DestroyRef, ElementRef, OnDestroy, OnInit, computed, effect, inject, model, signal, untracked, viewChild, Signal } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, ElementRef, OnDestroy, OnInit, computed, effect, inject, model, signal, untracked, viewChild, Signal, linkedSignal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -21,6 +21,7 @@ import {
 import { HistoryToChartMapperService } from '../../../core/services/history-to-chart-mapper.service';
 import { AppService, ITheme } from '../../../core/services/app-service';
 import { UnitsService } from '../../../core/services/units.service';
+import { AuthenticationService } from '../../../core/session/authentication.service';
 import { HistoryApiClientService, withHistorySource } from '../../../core/services/history-api-client.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -53,6 +54,8 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
   private readonly app = inject(AppService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly units = inject(UnitsService);
+  /** A session that may not change data records no history of its own dashboards: an empty chart says so. */
+  protected readonly canWrite = inject(AuthenticationService).canWrite;
   public readonly data = inject<IWidgetHistoryChartDialogData>(MAT_DIALOG_DATA);
 
   protected readonly chartCanvas = viewChild<ElementRef<HTMLCanvasElement>>('historyCanvas');
@@ -62,6 +65,14 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
   protected loading = signal<boolean>(true);
   protected error = signal<string | null>(null);
   protected datasetCount = signal<number>(0);
+  /**
+   * The period buttons show once the chart has had data: with no history at all, they change nothing. They then stay,
+   * so a period without data can be left for another.
+   */
+  protected readonly hasShownData = linkedSignal<number, boolean>({
+    source: () => this.datasetCount(),
+    computation: (count, previous) => (previous?.value ?? false) || count > 0
+  });
   protected selectedPeriod = model<string>('PT1H');
   protected readonly hasNoData = computed<boolean>(() => !this.loading() && !this.error() && this.datasetCount() === 0);
   private chart: Chart<'line'> | null = null;
