@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { lastValueFrom } from 'rxjs';
+import { skHttpRequest } from './signalk-http-request.util';
 import { SignalKConnectionService } from './signalk-connection.service';
 import {
   IPluginApiCapabilities,
@@ -155,18 +156,15 @@ export class PluginConfigClientService {
    * @example const states = await pluginConfig.getPluginStates(); if (states?.get('autopilot')) { … }
    */
   public async getPluginStates(): Promise<Map<string, boolean> | null> {
-    try {
-      const features = await lastValueFrom(
-        this.http.get<{ plugins?: { id?: unknown; enabled?: unknown }[] }>(this.toServerUrl('/signalk/v2/features'))
-      );
-      const states = new Map<string, boolean>();
-      for (const plugin of features?.plugins ?? []) {
-        if (typeof plugin?.id === 'string') states.set(plugin.id, plugin.enabled === true);
-      }
-      return states;
-    } catch {
-      return null;
+    const features = await skHttpRequest<{ plugins?: { id?: unknown; enabled?: unknown }[] }>(
+      this.http, 'GET', this.toServerUrl('/signalk/v2/features')
+    );
+    if (!features.ok) return null;
+    const states = new Map<string, boolean>();
+    for (const plugin of features.data?.plugins ?? []) {
+      if (typeof plugin?.id === 'string') states.set(plugin.id, plugin.enabled === true);
     }
+    return states;
   }
 
   /**
@@ -272,8 +270,6 @@ export class PluginConfigClientService {
     }
     return this.success(pluginResult.data.state, pluginResult.capabilities);
   }
-
-
 
   /**
    * Saves plugin configuration and runtime flags.
@@ -559,15 +555,6 @@ export class PluginConfigClientService {
 
   private toServerUrl(path: string): string {
     return `${this.connection.serverUrl}${path}`;
-  }
-
-  private resolveBooleanConfig(configuration: Record<string, unknown>, key: string, fallback: boolean): boolean {
-    const direct = configuration[key];
-    if (typeof direct === 'boolean') {
-      return direct;
-    }
-
-    return fallback;
   }
 
   private getConfigMismatchKeys(requiredConfig: Record<string, unknown> | undefined, currentConfig: Record<string, unknown>): string[] {

@@ -141,11 +141,18 @@ export class SignalKDeltaService implements OnDestroy {
         // Notify ConnectionStateMachine of successful WebSocket connection
         this.connectionStateMachine.onWebSocketConnected();
 
-        // A session that changed while the socket was down (expired, or another user signed in in this browser) shows now.
-        void this.auth.refreshLoginStatus();
+        // A session that changed while the socket was down (expired, or another user signed in in this browser) shows
+        // now. The first open follows the startup's own check.
+        this.socketOpen = true;
+        if (this.checkSessionOnOpen) void this.auth.refreshLoginStatus();
       });
 
   }
+
+  /** The current socket opened, and has not been lost since. */
+  private socketOpen = false;
+  /** A connection was lost since startup: the next open checks the session again. */
+  private checkSessionOnOpen = false;
 
   /**
    * Handles the close of the socket of a given generation. Only a close KIP asked for (closeWS)
@@ -170,8 +177,13 @@ export class SignalKDeltaService implements OnDestroy {
       // Notify ConnectionStateMachine of WebSocket error
       this.connectionStateMachine.onWebSocketError('WebSocket connection lost');
 
-      // The server may have dropped the socket because the session ended.
-      void this.auth.refreshLoginStatus();
+      // The server may have dropped the socket because the session ended. Checked once per lost connection: a socket
+      // that never opened (a retry during an outage) asks nothing.
+      if (this.socketOpen) {
+        this.socketOpen = false;
+        this.checkSessionOnOpen = true;
+        void this.auth.refreshLoginStatus();
+      }
     }
     this.streamEndpoint$.next(this.streamEndpoint);
   }

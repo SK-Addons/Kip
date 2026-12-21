@@ -107,10 +107,12 @@ export class AppNetworkInitService {
     this.internetReachability.start();
 
     try {
+      // The session check needs only the page's address: it runs while the server is discovered.
+      const sessionCheck = this.auth.refreshLoginStatus();
       await this.connectToServer();
 
       this.showStartupStep('Checking sign-in...');
-      let session = await this.auth.refreshLoginStatus();
+      let session = await sessionCheck;
       if (session.kind === 'user') this.sso.resetAutoAttempts();
       if (needsSignInPage(session, this.config.signInExpected)) {
         if (await this.signInAtStartup()) return;
@@ -177,7 +179,7 @@ export class AppNetworkInitService {
         // A device the server refuses: forget its access, then the restart offers the normal choice (E6).
         if (this.auth.isDeviceSession()) {
           console.warn("[AppInit Network Service] Initialization failed. The server refuses this device's access.");
-          this.auth.removeDeviceAccessToken();
+          this.auth.deviceAccessRefused();
           this.restart();
           return;
         }

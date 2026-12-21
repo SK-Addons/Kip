@@ -451,13 +451,15 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   private async tryAddWidgetWithDependencyChecks(grid: GridStack, widget: WidgetDescription, x: number, y: number): Promise<void> {
-    const disabledRequiredPlugins = await this.getDisabledRequiredPlugins(widget.requiredPlugins ?? []);
+    const needsPlugins = (widget.requiredPlugins?.length ?? 0) + (widget.anyOfPlugins?.length ?? 0) > 0;
+    const states = needsPlugins ? await this._pluginConfig.getPluginStates() : null;
+    const disabledRequiredPlugins = this.getDisabledRequiredPlugins(widget.requiredPlugins ?? [], states);
     if (disabledRequiredPlugins.length > 0) {
       this.promptEnableRequiredPlugins(grid, widget, x, y, disabledRequiredPlugins);
       return;
     }
 
-    const anyOfState = await this.getAnyOfPluginActivationState(widget.anyOfPlugins ?? []);
+    const anyOfState = this.getAnyOfPluginActivationState(widget.anyOfPlugins ?? [], states);
     const hasAnyOfPluginsInstalled = anyOfState.installed.length > 0;
     const hasAnyOfPluginsEnabled = anyOfState.enabled.length > 0;
 
@@ -478,21 +480,11 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     return false;
   }
 
-  private async getDisabledRequiredPlugins(requiredPlugins: string[]): Promise<string[]> {
-    if (!requiredPlugins?.length) {
-      return [];
-    }
-
-    const states = await this._pluginConfig.getPluginStates();
+  private getDisabledRequiredPlugins(requiredPlugins: string[], states: Map<string, boolean> | null): string[] {
     return [...new Set(requiredPlugins)].filter(pluginId => states?.get(pluginId) !== true);
   }
 
-  private async getAnyOfPluginActivationState(anyOfPlugins: string[]): Promise<{ installed: string[]; enabled: string[] }> {
-    if (!anyOfPlugins?.length) {
-      return { installed: [], enabled: [] };
-    }
-
-    const states = await this._pluginConfig.getPluginStates();
+  private getAnyOfPluginActivationState(anyOfPlugins: string[], states: Map<string, boolean> | null): { installed: string[]; enabled: string[] } {
     const uniqueAnyOfPlugins = [...new Set(anyOfPlugins)];
     return {
       installed: uniqueAnyOfPlugins.filter(pluginId => states?.has(pluginId)),

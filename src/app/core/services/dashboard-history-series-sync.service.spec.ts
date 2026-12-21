@@ -175,6 +175,7 @@ describe('DashboardHistorySeriesSyncService', () => {
 
     let configUpgrade: WritableSignal<boolean>;
     let canWrite: WritableSignal<boolean>;
+    let recordingOff: WritableSignal<boolean>;
 
     beforeEach(() => {
         reconcileSpy = vi.fn().mockResolvedValue({
@@ -191,6 +192,7 @@ describe('DashboardHistorySeriesSyncService', () => {
 
         configUpgrade = signal(false);
         canWrite = signal(true);
+        recordingOff = signal(false);
         TestBed.configureTestingModule({
             providers: [
                 DashboardHistorySeriesSyncService,
@@ -202,7 +204,8 @@ describe('DashboardHistorySeriesSyncService', () => {
                 {
                     provide: KipSeriesApiClientService,
                     useValue: {
-                        reconcileSeries: reconcileSpy
+                        reconcileSeries: reconcileSpy,
+                        recordingOff
                     }
                 }
             ]
@@ -321,6 +324,30 @@ describe('DashboardHistorySeriesSyncService', () => {
         TestBed.tick();
         await vi.advanceTimersByTimeAsync(800);
         expect(reconcileSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops asking once the KIP plugin answered that it does not record series', async () => {
+        vi.useFakeTimers();
+        recordingOff.set(true);
+        TestBed.inject(DashboardHistorySeriesSyncService);
+        connectionStub.serverServiceEndpoint$.next({
+            operation: 2,
+            message: 'Connected',
+            serverDescription: 'Signal K',
+            httpServiceUrl: 'http://localhost:3000/signalk/v1/api/',
+            WsServiceUrl: 'ws://localhost:3000/signalk/v1/stream'
+        });
+        dashboardStub.dashboards.set([
+            {
+                id: 'dash-1',
+                name: 'Dashboard 1',
+                icon: 'dashboard-dashboard',
+                configuration: [createAutomaticNode('widget-numeric-1', 'widget-numeric', { numericPath: 'navigation.speedThroughWater', source: 'default', timeScale: 'minute', period: 10, sampleTime: 1200 })]
+            }
+        ]);
+        await vi.advanceTimersByTimeAsync(800);
+
+        expect(reconcileSpy).not.toHaveBeenCalled();
     });
 
     it('should not reconcile dashboards that still have to be upgraded', async () => {

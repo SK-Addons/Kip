@@ -1,4 +1,5 @@
 import { Component, ElementRef, Injector, afterNextRender, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
 import { MatButton, MatIconButton } from '@angular/material/button';
@@ -38,7 +39,7 @@ export type TSignInDialogResult = 'signed-in' | 'sso' | 'continue' | 'request-de
   styleUrl: './sign-in-dialog.component.scss',
   imports: [
     ReactiveFormsModule, MatButton, MatIconButton, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle,
-    MatDivider, MatFormField, MatIcon, MatInput, MatLabel
+    MatDivider, MatFormField, MatIcon, MatInput, MatLabel, NgTemplateOutlet
   ]
 })
 export class SignInDialogComponent {
@@ -87,22 +88,10 @@ export class SignInDialogComponent {
     this.dialogRef.close('signed-in');
   }
 
-  protected signInWithSso(): void {
-    this.dialogRef.close('sso');
-  }
-
   protected useSignalKAccount(): void {
     this.showForm.set(true);
     // The button that had the focus is gone: the form starts at the user field.
     afterNextRender(() => this.usernameInput()?.nativeElement.focus(), { injector: this.injector });
-  }
-
-  protected continueWithoutSignIn(): void {
-    this.dialogRef.close('continue');
-  }
-
-  protected requestDeviceAccess(): void {
-    this.dialogRef.close('request-device');
   }
 
   private messageFor(failure: ISkHttpError): string {

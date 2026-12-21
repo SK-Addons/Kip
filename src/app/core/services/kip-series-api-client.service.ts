@@ -1,5 +1,6 @@
-import { inject, Injectable } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { inject, Injectable, signal } from '@angular/core';
+import { toSkHttpError } from './signalk-http-request.util';
+import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { SignalKConnectionService } from './signalk-connection.service';
 import type { IKipSeriesDefinition } from '../contracts/kip-series-contract';
@@ -27,6 +28,9 @@ export interface IKipSeriesReconcileResult {
 export class KipSeriesApiClientService {
   private readonly http = inject(HttpClient);
   private readonly connection = inject(SignalKConnectionService);
+  private readonly _recordingOff = signal(false);
+  /** The KIP plugin answered that it does not record history series (503): asking again changes nothing until reload. */
+  public readonly recordingOff = this._recordingOff.asReadonly();
 
   /** KIP plugin API base, once the server is discovered; null before. */
   private get kipPluginServiceUrl(): string | null {
@@ -75,9 +79,11 @@ export class KipSeriesApiClientService {
       );
       return response;
     } catch (error) {
+      const failure = toSkHttpError(error);
       // 503: the administrator turned off series recording in the KIP plugin (or node:sqlite is missing).
-      if (error instanceof HttpErrorResponse && error.status === 503) {
-        console.warn('[KipSeriesApiClientService] The KIP plugin does not record history series:', error.error?.message ?? error.message);
+      if (failure.reason === 'unavailable') {
+        this._recordingOff.set(true);
+        console.warn('[KipSeriesApiClientService] The KIP plugin does not record history series:', failure.message);
       } else {
         console.error('[KipSeriesApiClientService] Series reconcile request failed:', error);
       }

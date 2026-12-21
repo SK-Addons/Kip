@@ -303,6 +303,16 @@ export class AuthenticationService {
   }
 
   /** Deletes a device token the server no longer accepts, and remembers to tell the user. */
+  /**
+   * The server refused this display's device access (for example a 401 on its configuration at startup): the token
+   * is deleted and, after the restart that follows, the user is told (E6).
+   *
+   * @example auth.deviceAccessRefused(); restart();
+   */
+  public deviceAccessRefused(): void {
+    this.endDeviceAccess();
+  }
+
   private endDeviceAccess(): void {
     console.warn('[Authentication Service] The device access token was refused or has expired; it is deleted');
     this.forgetDeviceToken();

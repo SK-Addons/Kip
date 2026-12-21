@@ -77,7 +77,7 @@ export class DashboardHistorySeriesSyncService {
 
       // The plugin refuses series changes from a session that may not change data (read only, or not
       // signed in); a display with such a session records nothing (#1067).
-      if (!this.auth.canWrite()) {
+      if (!this.auth.canWrite() || this.kipSeries.recordingOff()) {
         return;
       }
 

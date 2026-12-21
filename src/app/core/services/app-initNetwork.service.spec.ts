@@ -39,7 +39,7 @@ describe('AppNetworkInitService', () => {
         requestDeviceAccess: vi.fn(),
         logout: vi.fn().mockResolvedValue(undefined),
         isDeviceSession: signal(false),
-        removeDeviceAccessToken: vi.fn()
+        deviceAccessRefused: vi.fn()
     };
     /** The session the server reports at startup. */
     const startWith = (kind: TSessionKind, level: TSkUserLevel | null = kind === 'user' || kind === 'device' ? 'readwrite' : null): void => {
@@ -366,7 +366,7 @@ describe('AppNetworkInitService', () => {
                 await service.initNetworkServices();
                 mockAuth.isDeviceSession.set(false);
 
-                expect(mockAuth.removeDeviceAccessToken).toHaveBeenCalled();
+                expect(mockAuth.deviceAccessRefused).toHaveBeenCalled();
                 expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
                 expect(reload).toHaveBeenCalledTimes(1);
             });
