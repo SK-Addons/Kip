@@ -36,6 +36,7 @@ paths:
 - A test's name starts with the scenario ids it covers (`D12 E7 …`). When a scenario changes, its end-to-end test changes in the same commit.
 - Click buttons by `data-action` (`action(page, 'sign-in')`), never by label. Find form fields by `formcontrolname`. Outside the session UI, controls have no `data-action`: use roles and names (`getByRole('tab', { name: 'Units' })`), knowing such a test changes with the label.
 - What an administrator does in the Admin UI (approve, deny, revoke, change rights) goes through Signal K's REST API: `e2e/support/signalk-admin.ts`. `restartSignalK()` restarts the server; `context.setOffline()` cuts the browser's connection.
+- A sign-in in another tab of the same browser (the Admin UI): `signInInAnotherTab()`. KIP sees it when its tab comes back: `returnToKip()` plays the browser's visibility events, since headless tabs are always visible.
 - A sign-in or an approved device restarts KIP, and a first start restarts it once more. Wrap the cause in `restartsKip()` before looking at the page.
 - Each test starts in a new browser context: no cookie, no `localStorage`, a new `kipUUID`. Do not rely on another test's state on the server. Use the accounts as they are, and a test's own device id.
 - Embedded apps (Freeboard-SK in the chart plotter) make their own requests: a test about KIP's requests counts only the page's main frame.

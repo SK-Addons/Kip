@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { restartSignalK } from '../support/bench';
-import { action, kipUUID, openKip, restartsKip, sessionBlock } from '../support/kip';
+import { action, requestDeviceAccessAtStartup, restartsKip, sessionBlock } from '../support/kip';
 import { SignalKAdmin } from '../support/signalk-admin';
 
 // The bench refuses anonymous read and accepts device access requests (M2−). Each test has a new
@@ -10,16 +10,8 @@ let admin: SignalKAdmin;
 test.beforeEach(async () => { admin = await SignalKAdmin.signIn(); });
 test.afterEach(async () => { await admin.dispose(); });
 
-/** From the startup sign-in dialog: Request device access, then Send request. */
-async function requestAtStartup(page: import('@playwright/test').Page): Promise<string> {
-  await openKip(page);
-  await action(page, 'request-device').click();
-  await action(page, 'send-request').click();
-  return kipUUID(page);
-}
-
 test('D12 U-A4 C6 device access approved at startup: KIP runs as the device', async ({ page }) => {
-  const clientId = await requestAtStartup(page);
+  const clientId = await requestDeviceAccessAtStartup(page);
 
   await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
 
@@ -30,7 +22,7 @@ test('D12 U-A4 C6 device access approved at startup: KIP runs as the device', as
 });
 
 test('D12 E7 device access denied at startup: KIP says so, then offers the choice again', async ({ page }) => {
-  const clientId = await requestAtStartup(page);
+  const clientId = await requestDeviceAccessAtStartup(page);
 
   await admin.answerAccessRequest(clientId, 'denied');
 
@@ -40,7 +32,7 @@ test('D12 E7 device access denied at startup: KIP says so, then offers the choic
 });
 
 test('U-A5 the device stays a device after a reload', async ({ page }) => {
-  const clientId = await requestAtStartup(page);
+  const clientId = await requestDeviceAccessAtStartup(page);
   await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
   await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Device access: ${clientId}`);
 
@@ -50,7 +42,7 @@ test('U-A5 the device stays a device after a reload', async ({ page }) => {
 });
 
 test('U-A5 Remove device access: KIP goes back to the sign-in dialog', async ({ page }) => {
-  const clientId = await requestAtStartup(page);
+  const clientId = await requestDeviceAccessAtStartup(page);
   await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
   await sessionBlock(page);
 
@@ -60,7 +52,7 @@ test('U-A5 Remove device access: KIP goes back to the sign-in dialog', async ({ 
 });
 
 test('E6 a revoked device: at the next start KIP drops its token and shows the sign-in dialog', async ({ page }) => {
-  const clientId = await requestAtStartup(page);
+  const clientId = await requestDeviceAccessAtStartup(page);
   await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
 
   await admin.revokeDevice(clientId);
@@ -73,7 +65,7 @@ test('E6 a revoked device: at the next start KIP drops its token and shows the s
 test('E6 a device revoked while KIP runs: the server cuts it off, and the sign-in dialog says why', async ({ page }) => {
   // Signal K re-checks a socket's token at most once a minute, when it sends data: the bench's data does it.
   test.setTimeout(150_000);
-  const clientId = await requestAtStartup(page);
+  const clientId = await requestDeviceAccessAtStartup(page);
   await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
 
   await admin.revokeDevice(clientId);
@@ -83,7 +75,7 @@ test('E6 a device revoked while KIP runs: the server cuts it off, and the sign-i
 });
 
 test('E8 the connection drops while the request waits: KIP keeps waiting on the same request', async ({ page, context }) => {
-  const clientId = await requestAtStartup(page);
+  const clientId = await requestDeviceAccessAtStartup(page);
   await admin.waitForAccessRequest(clientId);
 
   await context.setOffline(true);
@@ -96,7 +88,7 @@ test('E8 the connection drops while the request waits: KIP keeps waiting on the 
 });
 
 test('E8 a server restart forgets the request: KIP says the request failed', async ({ page }) => {
-  await admin.waitForAccessRequest(await requestAtStartup(page));
+  await admin.waitForAccessRequest(await requestDeviceAccessAtStartup(page));
 
   restartSignalK();
 

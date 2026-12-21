@@ -49,6 +49,50 @@ export async function restartsKip(page: Page, cause: () => Promise<void>): Promi
 }
 
 /**
+ * From the startup sign-in dialog: Request device access, then Send request.
+ *
+ * @param page A new page: KIP is opened at its start page.
+ * @returns The device's id (`kipUUID`), which the request names.
+ */
+export async function requestDeviceAccessAtStartup(page: Page): Promise<string> {
+  await openKip(page);
+  await action(page, 'request-device').click();
+  await action(page, 'send-request').click();
+  return kipUUID(page);
+}
+
+/**
+ * Signs a user in to Signal K in this browser, outside KIP: what the Admin UI does in another tab. The
+ * server's session cookie is then shared with KIP's tab.
+ *
+ * @param page The KIP page; its browser context gets the cookie.
+ * @param username A bench account.
+ */
+export async function signInInAnotherTab(page: Page, username: string): Promise<void> {
+  const answer = await page.context().request.post('/signalk/v1/auth/login', {
+    data: { username, password: bench.password, rememberMe: true }
+  });
+  if (!answer.ok()) throw new Error(`Sign-in of ${username} outside KIP failed: ${answer.status()}`);
+}
+
+/**
+ * Hides KIP's tab, then shows it again, as when the user comes back to it from another tab. Headless
+ * tabs are always visible, so the browser's visibility events are played on the page.
+ *
+ * @param page The KIP page.
+ */
+export async function returnToKip(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const show = (state: DocumentVisibilityState): void => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    show('hidden');
+    show('visible');
+  });
+}
+
+/**
  * The id this browser's KIP uses as its device (`kipUUID`), which a device access request names.
  *
  * @param page A page where KIP has started.
