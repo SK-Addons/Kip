@@ -11,7 +11,11 @@ import { sessionOf } from '../../../../test-helpers/session.test-helper';
 describe('SignInDialogComponent', () => {
   let fixture: ComponentFixture<SignInDialogComponent>;
   const session = signal<ISession>(sessionOf('signed-out'));
-  const auth = { session, login: vi.fn<(user: string, password: string) => Promise<ISkHttpError | null>>() };
+  const auth = {
+    session,
+    login: vi.fn<(user: string, password: string) => Promise<ISkHttpError | null>>(),
+    consumeDeviceAccessEnded: vi.fn(() => false)
+  };
   const dialogRef = { close: vi.fn() };
 
   const element = (): HTMLElement => fixture.nativeElement;
@@ -41,6 +45,17 @@ describe('SignInDialogComponent', () => {
     fixture = TestBed.createComponent(SignInDialogComponent);
     fixture.detectChanges();
   };
+
+  it.each([
+    [true, true, true],
+    [true, false, false],
+    [false, true, false]
+  ])('E6 at startup %s, device access just ended %s: the dialog says why it shows (%s)', (startup, ended, shown) => {
+    auth.consumeDeviceAccessEnded.mockReturnValueOnce(ended);
+    open(startup);
+
+    expect(element().querySelector('.sign-in-notice') !== null).toBe(shown);
+  });
 
   it('signs in with the user and password, then closes', async () => {
     open(false);

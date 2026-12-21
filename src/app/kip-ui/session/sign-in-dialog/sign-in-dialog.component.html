@@ -6,6 +6,13 @@
     </button>
   }
 
+  @if (notice) {
+    <div class="sign-in-notice" role="status">
+      <mat-icon aria-hidden="true">warning</mat-icon>
+      <span>{{ notice }}</span>
+    </div>
+  }
+
   @if (showForm()) {
     <mat-dialog-content>
       <p class="intro">Use your Signal K server account. Your dashboards and settings follow your user on every device.</p>
