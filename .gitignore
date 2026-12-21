@@ -30,6 +30,9 @@
 
 # misc
 /dev-servers.local.json
+/e2e/.env
+/e2e/test-results
+/e2e/playwright-report
 /.sass-cache
 /connect.lock
 /coverage
