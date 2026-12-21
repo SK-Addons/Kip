@@ -19,7 +19,7 @@ paths:
 - Read it before changing sign-in, session, device access or configuration storage.
 - Code follows the file. When a change would contradict a combination, use case, event or decision, stop and ask: does the scenario change, or the code?
 - Buttons of the sign-in, device access, first-start and Session UI carry `data-action` (what they do). Tests click by `data-action`, never by label, so labels can change freely.
-- A scenario and its test change in the same commit. Tests name the id they cover (`C3`, `U-B3`, `E6`), so a scenario without a test, or a test without a scenario, shows.
+- A scenario and its test change in the same commit, its end-to-end test in `e2e/` too. Tests name the id they cover (`C3`, `U-B3`, `E6`), so a scenario without a test, or a test without a scenario, shows.
 - New behaviour in this area starts as a scenario, agreed with the maintainer, before code.
 - Principle: a configuration lives on the server whenever the server allows it; the browser, or memory only, is the fallback when the server cannot read or write it.
 - KIP reads the session from the server (`loginStatus`); it never stores a password or a user token.

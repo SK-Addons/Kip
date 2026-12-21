@@ -1,0 +1,38 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const E2E_DIR = resolve(__dirname, '..');
+const REPO_DIR = resolve(E2E_DIR, '..');
+
+// e2e/.env holds this machine's changes to the bench, if any.
+const LOCAL_ENV = resolve(E2E_DIR, '.env');
+if (existsSync(LOCAL_ENV)) process.loadEnvFile(LOCAL_ENV);
+
+const port = process.env['KIP_E2E_SIGNALK_PORT'] ?? '3300';
+
+/** The test bench: where its Signal K answers, and its accounts. */
+export const bench = {
+  signalKUrl: `http://localhost:${port}`,
+  kipPath: '/@mxtommy/kip/',
+  keepRunning: process.env['KIP_E2E_KEEP_BENCH'] === '1',
+  /** Every bench account uses this password. */
+  password: 'kip-e2e',
+  users: { admin: 'admin', readWrite: 'skipper', readOnly: 'guest' }
+} as const;
+
+/** What the bench serves: the app build and the plugin build. */
+export const BUILD_FILES = [resolve(REPO_DIR, 'public/index.html'), resolve(REPO_DIR, 'plugin/index.js')];
+
+/**
+ * Runs `docker compose` on the bench's project, with this process's environment (Docker's own
+ * variables, such as `DOCKER_CONTEXT`, apply).
+ *
+ * @param args The compose command, such as `['up', '-d', '--wait']`.
+ */
+export function compose(args: string[]): void {
+  execFileSync('docker', ['compose', '-f', resolve(E2E_DIR, 'bench/docker-compose.yml'), ...args], {
+    stdio: 'inherit',
+    env: process.env
+  });
+}

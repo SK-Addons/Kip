@@ -1,0 +1,15 @@
+{
+  "allow_readonly": false,
+  "expiration": "1d",
+  "secretKey": "kip-e2e-test-bench-secret-not-for-real-use",
+  "allowDeviceAccessRequests": true,
+  "allowNewUserRegistration": false,
+  "immutableConfig": false,
+  "acls": [],
+  "devices": [],
+  "users": [
+    { "username": "admin", "type": "admin", "password": "$2a$10$9AP4.Ds7.kENAeA0Pqk56.4QLbvOhy7QZD/aUGPCE9vd2ijTKKfli" },
+    { "username": "skipper", "type": "readwrite", "password": "$2a$10$9AP4.Ds7.kENAeA0Pqk56.4QLbvOhy7QZD/aUGPCE9vd2ijTKKfli" },
+    { "username": "guest", "type": "readonly", "password": "$2a$10$9AP4.Ds7.kENAeA0Pqk56.4QLbvOhy7QZD/aUGPCE9vd2ijTKKfli" }
+  ]
+}

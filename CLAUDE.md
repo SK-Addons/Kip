@@ -11,6 +11,7 @@ KIP is a marine instrument panel (MFD) for Signal K: an Angular 22 web app plus 
 
 - `npm run dev`: dev server at `/@mxtommy/kip/`; asks which Signal K server to proxy to (`npm run dev -- <name or URL>` skips the question). How it works: `README.md`, "Choosing the Signal K server".
 - `npm test`: app unit tests (Vitest through `ng test`). `npm run test:plugin`: builds and tests the plugin.
+- `npm run test:e2e`: end-to-end tests of sign-in and device access against a real Signal K in Docker. Run by hand, not in CI. How: `.claude/rules/e2e-tests.md`.
 - `npm run lint`: ESLint (`no-explicit-any` is an error).
 - `npm run build:dev`: quick app build check after a change (use it where a guide says `ng build`; `angular.json` has no default configuration).
 - `npm run build:all`: plugin + production app.

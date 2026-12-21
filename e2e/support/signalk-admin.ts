@@ -1,0 +1,56 @@
+import { expect, request, type APIRequestContext } from '@playwright/test';
+import { bench } from './bench';
+
+type TAccessAnswer = 'approved' | 'denied';
+type TPermission = 'readonly' | 'readwrite' | 'admin';
+
+interface IPendingAccessRequest {
+  accessIdentifier: string;
+}
+
+/**
+ * The administrator's part of a test, through Signal K's REST API: what an admin does in the Admin UI.
+ *
+ * @example
+ * const admin = await SignalKAdmin.signIn();
+ * await admin.answerAccessRequest(clientId, 'approved', 'readwrite');
+ * await admin.dispose();
+ */
+export class SignalKAdmin {
+  private constructor(private readonly api: APIRequestContext) {}
+
+  /** Signs in as the bench's admin. */
+  public static async signIn(): Promise<SignalKAdmin> {
+    const api = await request.newContext({ baseURL: bench.signalKUrl });
+    const answer = await api.post('/signalk/v1/auth/login', { data: { username: bench.users.admin, password: bench.password } });
+    expect(answer.ok(), 'admin sign-in on the bench').toBe(true);
+    return new SignalKAdmin(api);
+  }
+
+  /**
+   * Waits for a device's access request, then answers it as the Admin UI does.
+   *
+   * @param clientId The device's id (KIP's `kipUUID`).
+   * @param answer Approve or deny.
+   * @param permissions The access level given when approving.
+   */
+  public async answerAccessRequest(clientId: string, answer: TAccessAnswer, permissions: TPermission = 'readwrite'): Promise<void> {
+    await expect.poll(() => this.pendingAccessRequests(), { message: `access request of ${clientId}` })
+      .toContain(clientId);
+    const sent = await this.api.put(`/skServer/security/access/requests/${clientId}/${answer}`, {
+      data: { permissions, expiration: '1d' }
+    });
+    expect(sent.ok(), `${answer} access request of ${clientId}`).toBe(true);
+  }
+
+  /** Ends the admin's session. */
+  public async dispose(): Promise<void> {
+    await this.api.dispose();
+  }
+
+  private async pendingAccessRequests(): Promise<string[]> {
+    const answer = await this.api.get('/skServer/security/access/requests');
+    if (!answer.ok()) return [];
+    return (await answer.json() as IPendingAccessRequest[]).map(pending => pending.accessIdentifier);
+  }
+}

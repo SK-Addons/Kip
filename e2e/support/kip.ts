@@ -1,0 +1,72 @@
+import type { Locator, Page } from '@playwright/test';
+import { bench } from './bench';
+
+/**
+ * A button by what it does (`data-action`), never by its label: labels can change freely.
+ *
+ * @param page The KIP page.
+ * @param name The `data-action` value, such as `sign-in`.
+ * @returns The visible button with that action.
+ */
+export function action(page: Page, name: string): Locator {
+  return page.locator(`[data-action="${name}"]:visible`);
+}
+
+/**
+ * Opens KIP from the bench's Signal K.
+ *
+ * @param page The page to use.
+ * @param route A KIP route, such as `options`; the start page when left out.
+ */
+export async function openKip(page: Page, route = ''): Promise<void> {
+  await page.goto(route ? `${bench.kipPath}#/${route}` : bench.kipPath);
+}
+
+/**
+ * Fills and sends the sign-in dialog's form.
+ *
+ * @param page The page that shows the sign-in dialog.
+ * @param username A bench account.
+ */
+export async function signIn(page: Page, username: string): Promise<void> {
+  await page.locator('input[formcontrolname="username"]').fill(username);
+  await page.locator('input[formcontrolname="password"]').fill(bench.password);
+  await action(page, 'sign-in').click();
+}
+
+/**
+ * Runs what makes KIP restart (a sign-in, an approved device access), then waits until KIP has started
+ * again and shows a dashboard. A first start restarts KIP once more (it sets up the configuration on
+ * the server), so a single page load is not enough: KIP opens a dashboard only once it is done.
+ *
+ * @param page The KIP page, opened at KIP's start page.
+ * @param cause What restarts KIP.
+ * @example await restartsKip(page, () => signIn(page, 'skipper'));
+ */
+export async function restartsKip(page: Page, cause: () => Promise<void>): Promise<void> {
+  await cause();
+  await page.waitForURL(/#\/(dashboard|chartplotter)\/\d+$/, { timeout: 30_000 });
+}
+
+/**
+ * The id this browser's KIP uses as its device (`kipUUID`), which a device access request names.
+ *
+ * @param page A page where KIP has started.
+ * @returns The id.
+ */
+export async function kipUUID(page: Page): Promise<string> {
+  const id = await page.evaluate(() => (JSON.parse(localStorage.getItem('connectionConfig') ?? '{}') as { kipUUID?: string }).kipUUID);
+  if (!id) throw new Error('KIP has no kipUUID yet');
+  return id;
+}
+
+/**
+ * Opens Settings › Connectivity and returns its Session block.
+ *
+ * @param page The KIP page.
+ * @returns The Session block.
+ */
+export async function sessionBlock(page: Page): Promise<Locator> {
+  await openKip(page, 'options');
+  return page.locator('section[aria-label="Session"]');
+}

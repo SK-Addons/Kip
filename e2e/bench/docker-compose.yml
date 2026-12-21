@@ -1,0 +1,27 @@
+# End-to-end test bench: a throwaway Signal K that serves this repository's KIP build.
+# e2e/global-setup.ts starts it fresh for each run; e2e/global-teardown.ts removes it.
+# How to work with it: .claude/rules/e2e-tests.md.
+name: kip-e2e
+
+services:
+  signalk:
+    image: ${KIP_E2E_SIGNALK_IMAGE:-signalk/signalk-server:v2.38}
+    ports:
+      - "${KIP_E2E_SIGNALK_PORT:-3300}:3000"
+    # Copies the bench configuration into the container, so the server's own writes (devices, user
+    # configurations) stay in the container and are gone with it.
+    entrypoint: ["tini", "-s", "--", "sh", "-c", "cp -R /bench-config/. /home/node/.signalk/ && exec /home/node/signalk/startup.sh"]
+    environment:
+      HTTP_RATE_LIMITS: "api=10000,loginStatus=10000,login=10000"
+      # The KIP plugin requires @signalk/server-api, which the server ships.
+      NODE_PATH: /home/node/signalk/node_modules/signalk-server/node_modules
+    volumes:
+      - ./signalk-config:/bench-config:ro
+      - ../../package.json:/home/node/.signalk/node_modules/@mxtommy/kip/package.json:ro
+      - ../../public:/home/node/.signalk/node_modules/@mxtommy/kip/public:ro
+      - ../../plugin:/home/node/.signalk/node_modules/@mxtommy/kip/plugin:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/signalk').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
