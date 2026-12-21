@@ -67,7 +67,7 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
       chip: { label: 'Waiting for approval', tone: 'tertiary' },
       text: ['Approve it in the Signal K Admin UI, under Security › Access Requests. KIP continues on its own as soon as it is approved.'],
       notes: [],
-      buttons: [{ action: 'cancel-request', label: 'Cancel request', kind: 'text' }]
+      buttons: [{ action: 'cancel-request', label: 'Cancel request', kind: 'outlined' }]
     };
   }
   switch (session.kind) {

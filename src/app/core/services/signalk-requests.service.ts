@@ -215,8 +215,8 @@ export class SignalkRequestsService {
           this.deviceAccessRequestId.set(null);
         }
         if ((delta.accessRequest !== undefined) && (delta.accessRequest.token !== undefined)) {
-          this.toast.show(delta.accessRequest.permission + ": Device Access Token received from server.", 5000, false, 'confirmation');
-          console.log(`[Request Service] ${delta.accessRequest.permission}: Device Access Token received`);
+          this.toast.show('Device access approved.', 5000, false, 'confirmation');
+          console.log('[Request Service] Device access approved');
           this.auth.setDeviceAccessToken(delta.accessRequest.token);
         } else if (delta.accessRequest?.permission === 'DENIED') {
           this.toast.show('The server administrator denied the device access request.', 5000, false, 'issue');
