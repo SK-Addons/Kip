@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpClient } from '@angular/common/http';
 import { StorageService } from './storage.service';
 import { SignalKConnectionService } from './signalk-connection.service';
-import { AuthenticationService } from './authentication.service';
+import { AuthenticationService } from '../session/authentication.service';
 
 describe('StorageService', () => {
   let service: StorageService;

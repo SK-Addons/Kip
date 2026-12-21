@@ -4,8 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthenticationService } from './authentication.service';
-import { SignalKConnectionService } from './signalk-connection.service';
-import { AppLifecycleService } from './app-lifecycle.service';
+import { SignalKConnectionService } from '../services/signalk-connection.service';
+import { AppLifecycleService } from '../services/app-lifecycle.service';
 import type { ISkLoginStatus } from '../interfaces/signalk-auth.interfaces';
 
 const SERVER = 'http://boat.local:3000';
@@ -58,6 +58,14 @@ describe('AuthenticationService', () => {
   describe('session from loginStatus', () => {
     beforeEach(create);
 
+    it('D13 offers SSO only when the server gives its login address', async () => {
+      await answerStatus({ status: 'notLoggedIn', authenticationRequired: true, oidcEnabled: true, oidcAutoLogin: true, oidcProviderName: 'SSO' });
+      expect(service.session().sso.enabled).toBe(false);
+
+      await answerStatus({ status: 'notLoggedIn', authenticationRequired: true, oidcEnabled: true, oidcLoginUrl: '/signalk/v1/auth/oidc/login' });
+      expect(service.session().sso).toMatchObject({ enabled: true, loginUrl: '/signalk/v1/auth/oidc/login' });
+    });
+
     it('reads a signed-in user, its level, and what it may do', async () => {
       await answerStatus({ status: 'loggedIn', username: 'captain', userLevel: 'admin', authenticationRequired: true });
 
@@ -86,7 +94,7 @@ describe('AuthenticationService', () => {
       expect(service.canWrite()).toBe(true);
     });
 
-    it('keeps the last session when the server does not answer', async () => {
+    it('E2 keeps the last session when the server does not answer', async () => {
       await answerStatus({ status: 'loggedIn', username: 'captain', userLevel: 'readwrite' });
 
       const checking = service.refreshLoginStatus({ force: true });
@@ -96,7 +104,7 @@ describe('AuthenticationService', () => {
       expect(service.session()).toMatchObject({ kind: 'user', name: 'captain' });
     });
 
-    it('keeps the last session when a proxy or the restarting server answers with an error', async () => {
+    it('E2 keeps the last session when a proxy or the restarting server answers with an error', async () => {
       await answerStatus({ status: 'loggedIn', username: 'captain', userLevel: 'readwrite' });
 
       const checking = service.refreshLoginStatus({ force: true });
@@ -141,7 +149,7 @@ describe('AuthenticationService', () => {
       expect(service.session().name).toBe('captain');
     });
 
-    it('reports an identity change after the first check, not at the first one', async () => {
+    it('E4 reports an identity change after the first check, not at the first one', async () => {
       let changes = 0;
       service.identityChanged$.subscribe(() => changes++);
 
@@ -154,7 +162,7 @@ describe('AuthenticationService', () => {
       expect(changes).toBe(2);
     });
 
-    it('checks the session again when KIP comes back to the screen', () => {
+    it('E3 checks the session again when KIP comes back to the screen', () => {
       resumed$.next({ hiddenForMs: 1000 });
       httpMock.expectOne(STATUS_URL).flush({ status: 'notLoggedIn', authenticationRequired: true });
     });
@@ -186,7 +194,7 @@ describe('AuthenticationService', () => {
   });
 
   describe('device access token', () => {
-    it('keeps an approved token and sends it only while no user is signed in', async () => {
+    it('D4 keeps an approved token and sends it only while no user is signed in', async () => {
       create();
       const token = jwt({ device: 'kip-uuid' });
 

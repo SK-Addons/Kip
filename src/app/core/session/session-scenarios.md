@@ -1,13 +1,13 @@
 # Session scenarios
 
-The sign-in, access and configuration-storage behaviour KIP supports. Code in
-`authentication.service.ts`, `authentication-interceptor.ts`, `app-initNetwork.service.ts`,
-`settings.service.ts` (where the configuration is read and saved), `storage.service.ts`,
-`signalk-requests.service.ts`, the sign-in dialog and the Session block follows this file. When a change
+The sign-in, access and configuration-storage behaviour KIP supports. Code in `core/session/` (session,
+SSO, interceptor, where the configuration goes), `kip-ui/session/` (sign-in, device access and first-start
+dialogs), `app-initNetwork.service.ts`, `settings.service.ts` (where the configuration is read and saved),
+`storage.service.ts`, `signalk-requests.service.ts` and the Session block follows this file. When a change
 contradicts it, decide first whether the scenario or the code changes; a scenario and its test change
 together. Each combination (`C3`), use case (`U-B3`) and event (`E4`) has an id that its test names.
 
-> Status tags: **[ok]** implemented, **[sso]** comes with SSO support.
+> Status tag: **[ok]** implemented.
 
 How the file works: three sets of criteria (P who connects, M how the server is set up, S where a
 configuration can live), then their combinations (what KIP does), then use cases and events that run
@@ -86,6 +86,16 @@ load sample dashboards (for example on demo.signalk.org).
 - With SSO, the server creates a local Signal K user at the first SSO sign-in (rights from the SSO
   groups) and issues its own cookie: an open session keeps working without Internet until it expires.
   A first SSO sign-in needs the identity provider, so usually Internet.
+- SSO sign-in is a page navigation: KIP sends the browser to `oidcLoginUrl?redirect=<path>`, the
+  provider signs the user in, and the server sets its usual session cookie and sends the browser back to
+  `<path>`. The server accepts only a path on its own origin as `redirect`. KIP never sees a provider
+  token; what comes back is the same cookie session as the form gives.
+- `loginStatus` gives `oidcEnabled`, `oidcAutoLogin`, `oidcLoginUrl` and `oidcProviderName`. It does not
+  say whether the current session came from SSO or from the form.
+- Signing out of Signal K (`PUT /signalk/v1/auth/logout`) does not sign out of the provider: the next SSO
+  sign-in in that browser goes through without a password, as the same person.
+- A refused SSO sign-in (provider error, user creation off) lands on the Admin UI's sign-in page, not
+  back in KIP: the server decides that.
 
 ## 2. What the user chooses in KIP
 
@@ -135,7 +145,8 @@ Each use case runs in every server mode where it makes sense and refers to the c
 
 - **U-A1 First start, M1.** KIP starts at once, default config in the browser (C1). [ok]
 - **U-A2 First start, M2 / M3.** Sign-in dialog, then the first start (C2). In M3 the SSO button
-  comes first; the form is behind "Use a Signal K account". [sso]
+  comes first; the form is behind "Use a Signal K account". With automatic SSO (D14), KIP goes to the
+  provider without showing the dialog. [ok]
 - **U-A3 Same skipper, phone and MFD.** Signs in on both. Each device has its own cookie; both load the
   same S1 config. A change saved on one appears on the other after a reload. Signing out on one leaves
   the other signed in. [ok]
@@ -184,10 +195,10 @@ same on all boats (SSO), its KIP configuration is per boat.
 
 - **U-D1 Boat standard configuration.** The company saves the template on each boat. Customers who do not
   sign in, sign in read-only, or sign in for the first time start from it. [ok]
-- **U-D2 Customer signs in with the company SSO, Internet available.** Like U-A2 in M3. [sso]
-- **U-D3 Customer at sea without Internet.** An open SSO session keeps working until it expires. A first
-  SSO sign-in fails; the customer uses a local Signal K account or continues without signing in (M3+).
-  KIP shows the form and the continue link when the SSO provider cannot be reached. [sso]
+- **U-D2 Customer signs in with the company SSO.** Like U-A2 in M3. [ok]
+- **U-D3 Customer without the SSO provider.** An open session keeps working until its cookie expires. A
+  new sign-in uses a local Signal K account ("Use a Signal K account") or continues without signing in
+  (M3+). [ok]
 - **U-D4 Customer leaves.** Signs out; the next customer starts clean. Fixed displays keep running across
   customers. [ok]
 
@@ -257,6 +268,9 @@ What happens to a running KIP. Applies to every participant unless said.
   - KIP 4 "connected to another server": not supported; KIP talks only to the server that serves it. [ok]
 - **E10 Remote access through an HTTPS tunnel (Victron VRM) or reverse proxy.** Same behaviour as on
   board: cookie, WebSocket over `wss://`, sign-in. To check in every server mode. [ok]
+- **E11 Back from SSO without a session** (the provider's answer did not reach the server, or the
+  cookie was not set on this address). With automatic SSO, KIP tries again; after 3 automatic attempts
+  in this tab it shows the sign-in dialog instead. A session that comes back resets the count. [ok]
 
 ## 6. Sign-in dialog
 
@@ -267,6 +281,10 @@ What happens to a running KIP. Applies to every participant unless said.
   none. Signing in restarts KIP as that user. [ok]
 - **Once KIP runs** (Sign in, Switch user): the dialog opens over KIP with KIP's usual dialog backdrop,
   closes with its close button or Escape, and shows neither the continue link nor the server line. [ok]
+- **Server with SSO (M3):** "Sign in with <provider>" comes first, with a line saying it opens the
+  provider's page and comes back to KIP. "Use a Signal K account" shows the form instead. The low-key
+  action stays the same (continue, or request device access). Signing in with SSO leaves KIP for the
+  provider and comes back to the same page, signed in. [ok]
 
 ## 7. Session block
 
@@ -278,7 +296,8 @@ configuration is saved is not its subject: the Configuration page shows that (#1
 - P4: Request device access (if the server accepts requests), Sign in. [ok]
 - P5: Remove device access only. [ok]
 - Device access requested: Cancel request. [ok]
-- SSO user: "Signed in via <provider> as <name>". [sso]
+- An SSO user shows as any user, "Signed in as <name>": the server does not say how the session was
+  opened. [ok]
 
 ## 8. Decisions
 
@@ -311,6 +330,19 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   the startup sign-in dialog offers Request device access instead of Continue without signing in, so a
   fixed display can connect there (U-A4). The request goes through Signal K's REST access request,
   which works without an account; KIP waits for the answer on the startup screen.
+
+- **D13 SSO sign-in.** Offered when the server has SSO (`oidcEnabled`), as "Sign in with <provider>" in
+  the sign-in dialog. KIP sends the whole page to the server's SSO login with the current page as the
+  way back, and finds the session there as after the form. Choosing it counts as choosing to sign in
+  (`signInExpected`).
+- **D14 Automatic SSO.** When the server asks for it (`oidcAutoLogin`) and KIP would show the startup
+  sign-in dialog with `signInExpected` set, KIP goes to the provider directly. Never inside an iframe
+  (the provider refuses to show there), at most 3 automatic attempts per tab (E11), and none when the
+  tab cannot keep the count. Otherwise the dialog shows, SSO button included.
+- **D15 Sign out with SSO.** Sign out signs out of Signal K only, as for a local account; the provider
+  session stays open. Sign out sets `signInExpected` to false, so KIP does not go back to the provider
+  by itself (D14): in M3− the dialog shows, in M3+ KIP continues without signing in. Signing in as
+  someone else uses the form, or signing out at the provider.
 
 ## 9. Open questions
 

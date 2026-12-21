@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { signal } from '@angular/core';
-import { AuthenticationService } from '../../../../../core/services/authentication.service';
+import { AuthenticationService } from '../../../../../core/session/authentication.service';
 import { SettingsService } from '../../../../../core/services/settings.service';
 import { SignalkRequestsService } from '../../../../../core/services/signalk-requests.service';
 import { DialogService } from '../../../../../core/services/dialog.service';
+import { SsoSignInService } from '../../../../../core/session/sso-sign-in.service';
 import { SettingsSessionComponent, sessionView } from './session.component';
 import type { ISession, TSessionKind, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
 import { sessionOf } from '../../../../../../test-helpers/session.test-helper';
@@ -74,24 +75,31 @@ describe('SettingsSessionComponent', () => {
   const setSignInExpected = vi.fn();
   const openSignInDialog = vi.fn().mockReturnValue(of(undefined));
   const openDeviceAccessDialog = vi.fn();
+  const logout = vi.fn().mockResolvedValue(undefined);
+  const cancelDeviceAccessRequest = vi.fn();
+  const ssoSignIn = vi.fn();
 
-  const create = (session: ISession) => {
+  const create = (session: ISession, pending = false) => {
     vi.clearAllMocks();
     TestBed.configureTestingModule({
       imports: [SettingsSessionComponent],
       providers: [
-        { provide: AuthenticationService, useValue: { session: signal(session), removeDeviceAccessToken } },
+        { provide: AuthenticationService, useValue: { session: signal(session), removeDeviceAccessToken, logout } },
         { provide: SettingsService, useValue: { setSignInExpected } },
-        { provide: SignalkRequestsService, useValue: { requestDeviceAccessToken, deviceAccessPending: signal(false) } },
-        { provide: DialogService, useValue: { openSignInDialog, openDeviceAccessDialog } }
+        { provide: SignalkRequestsService, useValue: { requestDeviceAccessToken, cancelDeviceAccessRequest, deviceAccessPending: signal(pending) } },
+        { provide: DialogService, useValue: { openSignInDialog, openDeviceAccessDialog } },
+        { provide: SsoSignInService, useValue: { signIn: ssoSignIn } }
       ]
     });
     const fixture = TestBed.createComponent(SettingsSessionComponent);
     fixture.detectChanges();
     return fixture;
   };
-  const click = async (fixture: ReturnType<typeof create>, label: string): Promise<void> => {
-    [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(b => b.textContent?.includes(label))?.click();
+  /** Clicks a button by what it does (`data-action`), not by its label. */
+  const click = async (fixture: ReturnType<typeof create>, action: string): Promise<void> => {
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`button[data-action="${action}"]`);
+    if (!button) throw new Error(`no ${action} button`);
+    button.click();
     await fixture.whenStable();
   };
 
@@ -99,24 +107,54 @@ describe('SettingsSessionComponent', () => {
     const fixture = create(sessionOf('anonymous', { deviceAccessRequestsAllowed: true }));
     openDeviceAccessDialog.mockReturnValue(of(confirmed));
 
-    await click(fixture, 'Request device access');
+    await click(fixture, 'request-device-access');
 
     expect(openDeviceAccessDialog).toHaveBeenCalled();
     expect(requestDeviceAccessToken).toHaveBeenCalledTimes(requests);
   });
 
-  it.each([['Sign in', 'anonymous'], ['Switch user', 'user']] as const)('%s opens the sign-in dialog over KIP', async (label, kind) => {
+  it.each([['sign-in', 'anonymous'], ['switch-user', 'user']] as const)('%s opens the sign-in dialog over KIP', async (action, kind) => {
     const fixture = create(sessionOf(kind, { level: kind === 'user' ? 'admin' : null }));
 
-    await click(fixture, label);
+    await click(fixture, action);
 
     expect(openSignInDialog).toHaveBeenCalledWith(false);
+    expect(ssoSignIn).not.toHaveBeenCalled();
+  });
+
+  it.each([['sign-in', 'anonymous'], ['switch-user', 'user']] as const)('D13 %s with SSO sends the page to the provider and remembers signing in', async (action, kind) => {
+    const sso = { enabled: true, autoLogin: false, loginUrl: '/signalk/v1/auth/oidc/login', providerName: 'SSO' };
+    const fixture = create(sessionOf(kind, { level: kind === 'user' ? 'admin' : null, sso }));
+    openSignInDialog.mockReturnValueOnce(of('sso'));
+
+    await click(fixture, action);
+
+    expect(setSignInExpected).toHaveBeenCalledWith(true);
+    expect(ssoSignIn).toHaveBeenCalledWith(sso);
+  });
+
+  it('D15 Sign out signs out of Signal K and remembers not to ask at the next start', async () => {
+    const fixture = create(sessionOf('user', { name: 'captain', level: 'admin' }));
+
+    await click(fixture, 'sign-out');
+
+    expect(setSignInExpected).toHaveBeenCalledWith(false);
+    expect(logout).toHaveBeenCalled();
+    expect(setSignInExpected.mock.invocationCallOrder[0]).toBeLessThan(logout.mock.invocationCallOrder[0]);
+  });
+
+  it('U-A4 cancels a device access request that waits for approval', async () => {
+    const fixture = create(sessionOf('anonymous', { deviceAccessRequestsAllowed: true }), true);
+
+    await click(fixture, 'cancel-request');
+
+    expect(cancelDeviceAccessRequest).toHaveBeenCalled();
   });
 
   it('U-A5 removing device access starts over on the sign-in dialog', async () => {
     const fixture = create(sessionOf('device', { name: 'kip-1', level: 'readwrite' }));
 
-    await click(fixture, 'Remove device access');
+    await click(fixture, 'remove-device-access');
 
     expect(setSignInExpected).toHaveBeenCalledWith(true);
     expect(removeDeviceAccessToken).toHaveBeenCalled();

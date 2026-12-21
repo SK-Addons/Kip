@@ -16,10 +16,10 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { StorageService } from './storage.service';
 import { Dashboard } from './dashboard.service';
 import { SignalKConnectionService } from '../services/signalk-connection.service';
-import { AuthenticationService } from './authentication.service';
+import { AuthenticationService } from '../session/authentication.service';
 import { compare } from 'compare-versions';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { configStorageFor, TConfigStorage } from '../utils/config-storage.util';
+import { configStorageFor, TConfigStorage } from '../session/config-storage.util';
 
 
 const defaultTheme = '';

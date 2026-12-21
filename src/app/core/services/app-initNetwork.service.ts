@@ -10,8 +10,11 @@ import { inject, Injectable, Injector } from '@angular/core';
 import { Router } from '@angular/router';
 import { IConfig, IConnectionConfig } from "../interfaces/app-settings.interfaces";
 import { HTTP_DISCOVERY_TIMEOUT_MS, SignalKConnectionService } from "./signalk-connection.service";
-import { AuthenticationService } from './authentication.service';
-import { configStorageFor, needsSignInPage } from '../utils/config-storage.util';
+import { AuthenticationService } from '../session/authentication.service';
+import { SsoSignInService } from '../session/sso-sign-in.service';
+import { ssoProviderName } from '../session/sso-sign-in.util';
+import type { ISsoInfo } from '../interfaces/signalk-auth.interfaces';
+import { configStorageFor, needsSignInPage } from '../session/config-storage.util';
 import { DefaultConnectionConfig, defaultConfig } from '../../../default-config/config.blank.const';
 import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
 import { DialogService } from './dialog.service';
@@ -75,6 +78,7 @@ export class AppNetworkInitService {
 
   private readonly connection = inject(SignalKConnectionService);
   private readonly auth = inject(AuthenticationService);
+  private readonly sso = inject(SsoSignInService);
   private readonly connectionStateMachine = inject(ConnectionStateMachine);
   private readonly router = inject(Router);
   private readonly delta = inject(SignalKDeltaService); // Init to get data before app starts
@@ -107,6 +111,7 @@ export class AppNetworkInitService {
 
       this.showStartupStep('Checking sign-in...');
       let session = await this.auth.refreshLoginStatus();
+      if (session.kind === 'user') this.sso.resetAutoAttempts();
       if (needsSignInPage(session, this.config.signInExpected)) {
         if (await this.signInAtStartup()) return;
         session = this.auth.session();
@@ -305,12 +310,20 @@ export class AppNetworkInitService {
   }
 
   /**
-   * Asks to sign in, in a dialog over the startup spinner. Signed in: KIP restarts, to connect and load
-   * the configuration as that user. Continuing without an account: remembered, and startup goes on.
+   * Asks to sign in, in a dialog over the startup spinner, or sends the page to the SSO provider when
+   * the server asks for automatic SSO (D14). Signed in: KIP restarts, to connect and load the
+   * configuration as that user. SSO: the page leaves and comes back signed in. Continuing without an
+   * account: remembered, and startup goes on.
    *
    * @returns True when KIP restarts.
    */
   private async signInAtStartup(): Promise<boolean> {
+    const sso = this.auth.session().sso;
+    // Automatic SSO (D14): only for someone who chose to sign in on this display, not after a Sign out.
+    if (sso.enabled && sso.autoLogin && this.config.signInExpected && this.sso.autoSignIn(sso) === 'redirected') {
+      this.leaveForSso(sso);
+      return true;
+    }
     const dialogs = this.injector.get(DialogService);
     for (;;) {
       this.showStartupStep('Waiting for sign-in...');
@@ -323,8 +336,13 @@ export class AppNetworkInitService {
         }
         continue;
       }
-      this.config.signInExpected = result === 'signed-in';
+      this.config.signInExpected = result === 'signed-in' || result === 'sso';
       this.setLocalStorageConfig();
+      if (result === 'sso') {
+        this.sso.signIn(sso);
+        this.leaveForSso(sso);
+        return true;
+      }
       if (result === 'signed-in') this.restart();
       return result === 'signed-in';
     }
@@ -355,6 +373,12 @@ export class AppNetworkInitService {
       }));
     }
     return outcome === 'approved';
+  }
+
+  /** The page is leaving for the SSO provider; the rest of this startup is skipped. */
+  private leaveForSso(sso: ISsoInfo): void {
+    this.restarting = true;
+    this.showStartupStep(`Signing in with ${ssoProviderName(sso)}...`);
   }
 
   /** Reloads KIP; the rest of this startup is skipped. */

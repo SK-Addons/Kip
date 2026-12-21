@@ -28,7 +28,7 @@
   @if (v.buttons.length) {
     <div class="session-actions">
       @for (button of v.buttons; track button.action) {
-        <button [matButton]="button.kind" type="button" (click)="run(button.action)">{{ button.label }}</button>
+        <button [matButton]="button.kind" type="button" [attr.data-action]="button.action" (click)="run(button.action)">{{ button.label }}</button>
       }
     </div>
   }

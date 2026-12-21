@@ -191,7 +191,7 @@ import { MatBottomSheetRef, MAT_BOTTOM_SHEET_DATA } from '@angular/material/bott
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { UnitsService } from './app/core/services/units.service';
 import { AppNetworkInitService } from './app/core/services/app-initNetwork.service';
-import { AuthenticationService } from './app/core/services/authentication.service';
+import { AuthenticationService } from './app/core/session/authentication.service';
 import { ActivatedRoute } from '@angular/router';
 import { SettingsService } from './app/core/services/settings.service';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';

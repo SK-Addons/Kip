@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsConfigComponent } from './config.component';
-import { AuthenticationService } from '../../../../core/services/authentication.service';
+import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { StorageService } from '../../../../core/services/storage.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { SettingsService } from '../../../../core/services/settings.service';

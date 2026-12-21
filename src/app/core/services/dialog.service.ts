@@ -12,8 +12,8 @@ import { UpgradeConfigComponent } from '../config-upgrade/upgrade-config/upgrade
 import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
 import { DialogAisTargetComponent } from '../../widgets/ais-radar/dialog-ais-target/dialog-ais-target.component';
 import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component';
-import { SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/shared/sign-in-dialog/sign-in-dialog.component';
-import { DeviceAccessDialogComponent } from '../../kip-ui/pages/options/signalk/session/device-access-dialog/device-access-dialog.component';
+import { SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/session/sign-in-dialog/sign-in-dialog.component';
+import { DeviceAccessDialogComponent } from '../../kip-ui/session/device-access-dialog/device-access-dialog.component';
 import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/dialog-choice/dialog-choice.component';
 
 /** A dialog over the startup spinner: not dimmed, its centre at 40% of the screen height (about 320 px tall). */

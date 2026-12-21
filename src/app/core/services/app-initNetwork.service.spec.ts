@@ -5,7 +5,8 @@ import { Router } from '@angular/router';
 
 import { AppNetworkInitService } from './app-initNetwork.service';
 import { SignalKConnectionService } from './signalk-connection.service';
-import { AuthenticationService } from './authentication.service';
+import { AuthenticationService } from '../session/authentication.service';
+import { SsoSignInService } from '../session/sso-sign-in.service';
 import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './connection-state-machine.service';
 import { SignalKDeltaService } from './signalk-delta.service';
 import { DataService } from './data.service';
@@ -44,6 +45,7 @@ describe('AppNetworkInitService', () => {
         session.set(sessionOf(kind, { level }));
         mockAuth.refreshLoginStatus.mockResolvedValue(sessionOf(kind, { level }));
     };
+    const mockSso = { autoSignIn: vi.fn(), signIn: vi.fn(), resetAutoAttempts: vi.fn() };
     const mockDialogs = {
         openSignInDialog: vi.fn(),
         openDeviceAccessDialog: vi.fn(),
@@ -108,6 +110,7 @@ describe('AppNetworkInitService', () => {
     beforeEach(() => {
         startWith('open'); // no sign-in involved, unless a test sets one
         mockStorage.getConfig.mockClear();
+        mockAuth.logout.mockClear();
         state$.next(ConnectionState.Disconnected);
         mockConnectionStateMachine.currentState = ConnectionState.Disconnected;
         mockConnectionStateMachine.isHTTPConnected.mockReturnValue(false);
@@ -126,6 +129,7 @@ describe('AppNetworkInitService', () => {
                 AppNetworkInitService,
                 { provide: SignalKConnectionService, useValue: mockConnection },
                 { provide: AuthenticationService, useValue: mockAuth },
+            { provide: SsoSignInService, useValue: mockSso },
                 { provide: ConnectionStateMachine, useValue: mockConnectionStateMachine },
                 { provide: Router, useValue: mockRouter },
                 { provide: SignalKDeltaService, useValue: {} },
@@ -199,6 +203,72 @@ describe('AppNetworkInitService', () => {
             }
         });
 
+      describe('with SSO', () => {
+        const sso = { enabled: true, autoLogin: true, loginUrl: '/signalk/v1/auth/oidc/login', providerName: 'SSO' };
+        const startWithSso = (kind: TSessionKind, autoLogin: boolean): void => {
+          startWith(kind);
+          session.set(sessionOf(kind, { sso: { ...sso, autoLogin } }));
+          mockAuth.refreshLoginStatus.mockResolvedValue(session());
+        };
+        beforeEach(() => {
+          mockSso.autoSignIn.mockReset();
+          mockSso.signIn.mockReset();
+          mockSso.resetAutoAttempts.mockReset();
+        });
+
+        it('D14 goes to the provider by itself when the server asks for it', async () => {
+          storeConnection(true);
+          startWithSso('signed-out', true);
+          mockSso.autoSignIn.mockReturnValue('redirected');
+          await service.initNetworkServices();
+          expect(mockSso.autoSignIn).toHaveBeenCalled();
+          expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
+          // The page is leaving: this startup does not go on.
+          expect(mockStorage.getConfig).not.toHaveBeenCalled();
+          expect(mockConnectionStateMachine.enableWebSocketMode).not.toHaveBeenCalled();
+        });
+
+        it('D15 does not go to the provider by itself after a Sign out', async () => {
+          storeConnection(false);
+          startWithSso('signed-out', true);
+          mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
+          vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
+          await service.initNetworkServices();
+          expect(mockSso.autoSignIn).not.toHaveBeenCalled();
+          expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
+        });
+
+        it.each(['exhausted', 'framed'] as const)('E11 shows the sign-in dialog when automatic SSO is refused (%s)', async outcome => {
+          storeConnection(true);
+          startWithSso('signed-out', true);
+          mockSso.autoSignIn.mockReturnValue(outcome);
+          mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
+          vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
+          await service.initNetworkServices();
+          expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
+        });
+
+        it('D13 sends the page to the provider when the user chooses SSO, and remembers signing in', async () => {
+          storeConnection(false);
+          startWithSso('signed-out', false);
+          mockDialogs.openSignInDialog.mockReturnValue(of('sso'));
+          const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
+          await service.initNetworkServices();
+          expect(mockSso.autoSignIn).not.toHaveBeenCalled();
+          expect(mockSso.signIn).toHaveBeenCalledWith(expect.objectContaining({ providerName: 'SSO' }));
+          expect(reload).not.toHaveBeenCalled();
+          expect(signedInExpected()).toBe(true);
+          expect(mockConnectionStateMachine.enableWebSocketMode).not.toHaveBeenCalled();
+        });
+
+        it('E11 starts the automatic attempts over once a user session comes back', async () => {
+          storeConnection(true);
+          startWithSso('user', true);
+          await service.initNetworkServices();
+          expect(mockSso.resetAutoAttempts).toHaveBeenCalled();
+        });
+      });
+
         it('C4 asks to sign in on a readable server only when this device signs in, and remembers continuing without', async () => {
             storeConnection(true);
             startWith('anonymous');
@@ -215,7 +285,7 @@ describe('AppNetworkInitService', () => {
             expect(mockStorage.getConfig).not.toHaveBeenCalled();
         });
 
-        it.each(['user', 'device'] as const)('C3/C7 starts a read-only %s without its own configuration from the blank one', async kind => {
+        it.each(['user', 'device'] as const)('C3/C7 D1/D8 starts a read-only %s without its own configuration from the blank one', async kind => {
             storeConnection(true);
             startWith(kind, 'readonly');
             mockStorage.getConfig.mockRejectedValueOnce({ status: 404 });
@@ -231,7 +301,7 @@ describe('AppNetworkInitService', () => {
 
         const template = { app: { configVersion: 13, instanceName: 'Charter' }, dashboards: [{ id: 'd-1' }], theme: { themeName: '' } };
 
-        it('C3 starts a read-only account without its own configuration from the template', async () => {
+        it('C3 D1/D2 starts a read-only account without its own configuration from the template', async () => {
             storeConnection(true);
             startWith('user', 'readonly');
             mockStorage.getConfig.mockRejectedValueOnce({ status: 404 });
@@ -240,7 +310,7 @@ describe('AppNetworkInitService', () => {
             expect(mockStorage.bootstrapRemoteContext).toHaveBeenCalledWith(expect.objectContaining({ initConfig: template }));
         });
 
-        it('C4 starts a new browser without an account from the template', async () => {
+        it('C4 D2 starts a new browser without an account from the template', async () => {
             localStorage.removeItem('appConfig');
             storeConnection(false);
             startWith('anonymous');
@@ -259,14 +329,47 @@ describe('AppNetworkInitService', () => {
             expect(JSON.parse(localStorage.getItem('appConfig') ?? 'null').instanceName).toBe('Mine');
         });
 
-        it('starts without sign-in when the server security is off', async () => {
+        it('C1/C8 D10 starts without sign-in when the server security is off, with the configuration in the browser', async () => {
             storeConnection(true);
             startWith('open');
             await service.initNetworkServices();
             expect(mockRouter.navigate).not.toHaveBeenCalled();
+            expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
+            expect(mockStorage.getConfig).not.toHaveBeenCalled();
         });
 
-        it.each([true, false])('upgrades version 12 settings to what KIP still needs (useSharedConfig %s)', async useSharedConfig => {
+        describe('when the server refuses the configuration (401) during startup', () => {
+            it('E4 asks to sign in, then restarts as that user', async () => {
+                storeConnection(true);
+                startWith('user');
+                mockStorage.getConfig.mockRejectedValueOnce({ status: 401 });
+                mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
+                const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
+
+                await service.initNetworkServices();
+
+                expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
+                expect(reload).toHaveBeenCalledTimes(1);
+                expect(mockAuth.logout).not.toHaveBeenCalled();
+                expect(mockConnectionStateMachine.enableWebSocketMode).not.toHaveBeenCalled();
+            });
+
+            it('E4 continuing without signing in leaves the refused session and restarts without an account', async () => {
+                storeConnection(true);
+                startWith('user');
+                mockStorage.getConfig.mockRejectedValueOnce({ status: 401 });
+                mockDialogs.openSignInDialog.mockReturnValue(of('continue'));
+                const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
+
+                await service.initNetworkServices();
+
+                expect(mockAuth.logout).toHaveBeenCalled();
+                expect(reload).toHaveBeenCalledTimes(1);
+                expect(signedInExpected()).toBe(false);
+            });
+        });
+
+        it.each([true, false])('E9 upgrades version 12 settings to what KIP still needs (useSharedConfig %s)', async useSharedConfig => {
             localStorage.setItem('connectionConfig', JSON.stringify({
                 configVersion: 12, kipUUID: 'kip-1', signalKUrl: 'http://boat:3000', proxyEnabled: false, signalKSubscribeAll: true,
                 useDeviceToken: false, loginName: 'captain', loginPassword: 'secret', useSharedConfig, sharedConfigName: 'default'

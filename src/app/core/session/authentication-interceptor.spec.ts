@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, afterEach } from 'vitest';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { AuthenticationInterceptor } from './authentication-interceptor';
-import { AuthenticationService } from '../services/authentication.service';
+import { AuthenticationService } from './authentication.service';
 import { SignalKConnectionService } from '../services/signalk-connection.service';
 
 describe('AuthenticationInterceptor', () => {

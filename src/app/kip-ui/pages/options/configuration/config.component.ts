@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { UntypedFormBuilder, UntypedFormGroup, Validators, FormsModule, ReactiveFormsModule }    from '@angular/forms';
 
-import { AuthenticationService } from '../../../../core/services/authentication.service';
+import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { SettingsService } from '../../../../core/services/settings.service';
 import { IConfig } from '../../../../core/interfaces/app-settings.interfaces';

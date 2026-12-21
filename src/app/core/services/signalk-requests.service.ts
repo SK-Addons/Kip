@@ -5,7 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SettingsService } from './settings.service';
 import { ISignalKDeltaMessage } from '../interfaces/signalk-interfaces';
 import { SignalKDeltaService } from './signalk-delta.service';
-import { AuthenticationService, DEVICE_ACCESS_DESCRIPTION } from './authentication.service';
+import { AuthenticationService, DEVICE_ACCESS_DESCRIPTION } from '../session/authentication.service';
 import { UUID } from '../utils/uuid.util'
 import { ToastService } from './toast.service';
 

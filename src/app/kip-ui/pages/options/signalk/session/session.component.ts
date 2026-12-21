@@ -3,10 +3,11 @@ import { firstValueFrom } from 'rxjs';
 import { MatButton } from '@angular/material/button';
 import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
-import { AuthenticationService } from '../../../../../core/services/authentication.service';
+import { AuthenticationService } from '../../../../../core/session/authentication.service';
 import { SettingsService } from '../../../../../core/services/settings.service';
 import { SignalkRequestsService } from '../../../../../core/services/signalk-requests.service';
 import { DialogService } from '../../../../../core/services/dialog.service';
+import { SsoSignInService } from '../../../../../core/session/sso-sign-in.service';
 import type { ISession, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
 
 type TSessionAction = 'sign-in' | 'sign-out' | 'switch-user' | 'request-device-access' | 'remove-device-access' | 'cancel-request';
@@ -135,6 +136,7 @@ export class SettingsSessionComponent {
   private readonly settings = inject(SettingsService);
   private readonly requests = inject(SignalkRequestsService);
   private readonly dialogs = inject(DialogService);
+  private readonly sso = inject(SsoSignInService);
 
   protected readonly view = computed(() => sessionView(this.auth.session(), this.requests.deviceAccessPending()));
 
@@ -143,7 +145,11 @@ export class SettingsSessionComponent {
       case 'sign-in':
       case 'switch-user':
         // Signing in (as another user) replaces the session cookie; KIP then restarts with that user.
-        await firstValueFrom(this.dialogs.openSignInDialog(false));
+        if (await firstValueFrom(this.dialogs.openSignInDialog(false)) === 'sso') {
+          // The page leaves for the provider and comes back signed in (D13).
+          this.settings.setSignInExpected(true);
+          this.sso.signIn(this.auth.session().sso);
+        }
         break;
       case 'sign-out':
         // KIP restarts without a user and stays so: no sign-in page at the next start.

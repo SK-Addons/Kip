@@ -2,10 +2,10 @@ import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Subject, lastValueFrom, timeout } from 'rxjs';
-import { SignalKConnectionService } from './signalk-connection.service';
-import { AppLifecycleService } from './app-lifecycle.service';
-import { skHttpRequest } from './signalk-http-request.util';
-import { levelCanWrite } from '../utils/config-storage.util';
+import { SignalKConnectionService } from '../services/signalk-connection.service';
+import { AppLifecycleService } from '../services/app-lifecycle.service';
+import { skHttpRequest } from '../services/signalk-http-request.util';
+import { levelCanWrite } from './config-storage.util';
 import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
 import type {
   IDeviceAccessToken, ISession, ISkLoginStatus, TSessionKind, TSkUserLevel
@@ -322,7 +322,8 @@ export class AuthenticationService {
       anonymousReadAllowed: status?.readOnlyAccess === true,
       deviceAccessRequestsAllowed: status?.allowDeviceAccessRequests === true,
       sso: {
-        enabled: status?.oidcEnabled === true,
+        // Without its login address, SSO cannot be offered.
+        enabled: status?.oidcEnabled === true && !!status?.oidcLoginUrl,
         autoLogin: status?.oidcAutoLogin === true,
         loginUrl: status?.oidcLoginUrl ?? null,
         providerName: status?.oidcProviderName ?? null

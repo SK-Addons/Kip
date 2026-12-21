@@ -1,6 +1,6 @@
 <div class="dialogue-header">
   <h5 mat-dialog-title>Request Device Access</h5>
-  <button mat-icon-button type="button" class="dialog-close-icon" [mat-dialog-close]="false" aria-label="Close">
+  <button mat-icon-button type="button" class="dialog-close-icon" [mat-dialog-close]="false" aria-label="Close" data-action="close">
     <mat-icon>close</mat-icon>
   </button>
 </div>
@@ -71,6 +71,6 @@
 </mat-dialog-content>
 <mat-divider />
 <mat-dialog-actions align="end">
-  <button mat-button type="button" [mat-dialog-close]="false">Cancel</button>
-  <button mat-flat-button type="button" [mat-dialog-close]="true">Send request</button>
+  <button mat-button type="button" [mat-dialog-close]="false" data-action="cancel">Cancel</button>
+  <button mat-flat-button type="button" [mat-dialog-close]="true" data-action="send-request">Send request</button>
 </mat-dialog-actions>

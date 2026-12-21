@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpHandler, HttpInterceptor, HttpRequest } from '@angular/common/http';
-import { AuthenticationService } from '../services/authentication.service';
+import { AuthenticationService } from './authentication.service';
 import { SignalKConnectionService } from '../services/signalk-connection.service';
 
 /**

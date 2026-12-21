@@ -7,7 +7,7 @@ import { compare } from 'compare-versions';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Subject } from 'rxjs/internal/Subject';
 import { tap, concatMap, catchError, lastValueFrom, BehaviorSubject, of, timeout } from 'rxjs';
-import { AuthenticationService } from './authentication.service';
+import { AuthenticationService } from '../session/authentication.service';
 
 /** Name of the Global configuration the admin manages as everyone's starting configuration. */
 export const DEFAULT_CONFIG_TEMPLATE_NAME = 'defaultConfigTemplate';

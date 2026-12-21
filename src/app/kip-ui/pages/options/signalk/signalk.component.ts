@@ -5,7 +5,7 @@ import { SettingsService } from '../../../../core/services/settings.service';
 import { SignalKConnectionService, IEndpointStatus } from '../../../../core/services/signalk-connection.service';
 import { IDeltaUpdate, DataService } from '../../../../core/services/data.service';
 import { SignalKDeltaService, IStreamStatus } from '../../../../core/services/signalk-delta.service';
-import { AuthenticationService } from '../../../../core/services/authentication.service';
+import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { MatCheckbox } from '@angular/material/checkbox';
 import Chart from 'chart.js/auto';
 import 'chartjs-adapter-date-fns';

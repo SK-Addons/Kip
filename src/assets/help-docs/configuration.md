@@ -17,6 +17,7 @@ KIP uses the Signal K server's own session, the same as the Signal K Admin UI:
 - In one browser, KIP and the Admin UI share the session: signing in as another user, or signing out, in one of them changes the other.
 - You stay signed in until you sign out. KIP never stores your password.
 - KIP shows your access level in the Session block: **Admin**, **Read/Write** or **Read only**. A Read only user loads its configuration but cannot save changes.
+- When the server uses single sign-on (SSO), the sign-in dialog shows **Sign in with** and the provider's name: it opens the provider's sign-in page, then brings you back to KIP, signed in. **Use a Signal K account** shows the user and password form instead, for an account made on the Signal K server. When the server signs in through SSO by itself, KIP goes to the provider's page at start without asking. Signing out of KIP does not sign you out of the provider: to sign in as someone else, use a Signal K account or sign out at the provider.
 - When the server's security is off, there is nothing to sign in to: everyone has full access, and the configuration stays in the browser.
 
 A display without a user, such as a kiosk, can instead use a **device access token**: in the Session block, choose **Request device access**, then approve it in the Signal K Admin UI under **Security › Access Requests**. The admin chooses the display's access when approving, and can change it later under **Security › Devices**:

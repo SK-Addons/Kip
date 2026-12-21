@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { SignInDialogComponent } from './sign-in-dialog.component';
-import { AuthenticationService } from '../../../core/services/authentication.service';
+import { AuthenticationService } from '../../../core/session/authentication.service';
 import type { ISession } from '../../../core/interfaces/signalk-auth.interfaces';
 import type { ISkHttpError } from '../../../core/interfaces/signalk-http.interfaces';
 import { sessionOf } from '../../../../test-helpers/session.test-helper';
@@ -15,8 +15,8 @@ describe('SignInDialogComponent', () => {
   const dialogRef = { close: vi.fn() };
 
   const element = (): HTMLElement => fixture.nativeElement;
-  const buttonNamed = (label: string): HTMLButtonElement | undefined =>
-    Array.from(element().querySelectorAll('button')).find(button => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === label);
+  /** Buttons are found by what they do (`data-action`), not by their label, so labels can change freely. */
+  const action = (name: string): HTMLButtonElement | null => element().querySelector(`button[data-action="${name}"]`);
   const fill = (user: string, password: string): void => {
     for (const [name, value] of [['username', user], ['password', password]]) {
       const input = element().querySelector<HTMLInputElement>(`input[formcontrolname="${name}"]`);
@@ -26,8 +26,8 @@ describe('SignInDialogComponent', () => {
     }
   };
 
-  const open = (startup: boolean, kind: ISession['kind'] = 'signed-out'): void => {
-    session.set(sessionOf(kind));
+  const open = (startup: boolean, kind: ISession['kind'] = 'signed-out', overrides: Partial<ISession> = {}): void => {
+    session.set(sessionOf(kind, overrides));
     auth.login.mockReset();
     dialogRef.close.mockClear();
     TestBed.configureTestingModule({
@@ -47,7 +47,7 @@ describe('SignInDialogComponent', () => {
     auth.login.mockResolvedValue(null);
     fill('captain', 'secret');
     fixture.detectChanges();
-    buttonNamed('Sign in')?.click();
+    action('sign-in')?.click();
     await fixture.whenStable();
 
     expect(auth.login).toHaveBeenCalledWith('captain', 'secret');
@@ -59,7 +59,7 @@ describe('SignInDialogComponent', () => {
     auth.login.mockResolvedValue({ reason: 'unauthorized', statusCode: 401, message: 'Invalid' });
     fill('captain', 'wrong');
     fixture.detectChanges();
-    buttonNamed('Sign in')?.click();
+    action('sign-in')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -68,9 +68,22 @@ describe('SignInDialogComponent', () => {
     expect(dialogRef.close).not.toHaveBeenCalled();
   });
 
+  it('E2 says the server cannot be reached when the sign-in gets no answer, and stays open', async () => {
+    open(false);
+    auth.login.mockResolvedValue({ reason: 'network', statusCode: 0, message: '' });
+    fill('captain', 'secret');
+    fixture.detectChanges();
+    action('sign-in')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element().querySelector('[role="alert"]')?.textContent).toContain('Cannot reach the Signal K server.');
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
   it('C4 at startup, offers to continue without signing in on a server that lets anyone read', () => {
     open(true, 'anonymous');
-    buttonNamed('Continue without signing in')?.click();
+    action('continue')?.click();
     expect(dialogRef.close).toHaveBeenCalledWith('continue');
   });
 
@@ -78,30 +91,68 @@ describe('SignInDialogComponent', () => {
     open(true, 'signed-out');
     session.set(sessionOf('signed-out', { deviceAccessRequestsAllowed: true }));
     fixture.detectChanges();
-    buttonNamed('Request device access')?.click();
+    action('request-device')?.click();
     expect(dialogRef.close).toHaveBeenCalledWith('request-device');
   });
 
   it('C5 at startup, cannot be left without signing in', () => {
     open(true, 'signed-out');
-    expect(buttonNamed('Continue without signing in')).toBeUndefined();
-    expect(buttonNamed('Close')).toBeUndefined();
+    expect(action('continue')).toBeNull();
+    expect(action('close')).toBeNull();
   });
 
   it('once KIP runs, closes with the close button and offers no continue', () => {
     open(false, 'anonymous');
-    expect(buttonNamed('Close')).toBeDefined();
-    expect(buttonNamed('Continue without signing in')).toBeUndefined();
+    expect(action('close')).not.toBeNull();
+    expect(action('continue')).toBeNull();
   });
 
   it('enables Sign in only once the user and the password are filled', () => {
     open(false);
-    expect(buttonNamed('Sign in')?.disabled).toBe(true);
+    expect(action('sign-in')?.disabled).toBe(true);
     fill('captain', '');
     fixture.detectChanges();
-    expect(buttonNamed('Sign in')?.disabled).toBe(true);
+    expect(action('sign-in')?.disabled).toBe(true);
     fill('captain', 'secret');
     fixture.detectChanges();
-    expect(buttonNamed('Sign in')?.disabled).toBe(false);
+    expect(action('sign-in')?.disabled).toBe(false);
+  });
+
+  describe('on a server with SSO (M3)', () => {
+    const sso = { enabled: true, autoLogin: false, loginUrl: '/signalk/v1/auth/oidc/login', providerName: 'SSO' };
+    const userField = (): HTMLInputElement | null => element().querySelector('input[formcontrolname="username"]');
+
+    it('D13 offers the provider first, and closes for SSO when chosen', () => {
+      open(true, 'anonymous', { sso });
+      expect(userField()).toBeNull();
+      expect(action('continue')).not.toBeNull();
+      action('sso')?.click();
+      expect(dialogRef.close).toHaveBeenCalledWith('sso');
+    });
+
+    it('D12 on a server with SSO and without anonymous read, offers device access instead of continuing', () => {
+      open(true, 'signed-out', { sso, deviceAccessRequestsAllowed: true });
+      expect(action('continue')).toBeNull();
+      action('request-device')?.click();
+      expect(dialogRef.close).toHaveBeenCalledWith('request-device');
+    });
+
+    it('gives every button a name a screen reader can read, in both views', () => {
+      const unnamed = (): HTMLButtonElement[] => [...element().querySelectorAll('button')]
+        .filter(button => !(button.getAttribute('aria-label') ?? button.textContent ?? '').trim());
+      open(false, 'anonymous', { sso });
+      expect(unnamed()).toEqual([]);
+      action('use-account')?.click();
+      fixture.detectChanges();
+      expect(unnamed()).toEqual([]);
+    });
+
+    it('U-D3 shows the form for a Signal K account', () => {
+      open(false, 'anonymous', { sso });
+      action('use-account')?.click();
+      fixture.detectChanges();
+      expect(userField()).not.toBeNull();
+      expect(action('sign-in')).not.toBeNull();
+    });
   });
 });

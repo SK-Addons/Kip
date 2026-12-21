@@ -1,11 +1,13 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
-import { AuthenticationService } from '../../../core/services/authentication.service';
+import { AuthenticationService } from '../../../core/session/authentication.service';
+import { ssoProviderName } from '../../../core/session/sso-sign-in.util';
 import type { ISkHttpError } from '../../../core/interfaces/signalk-http.interfaces';
 
 /** How the sign-in dialog is opened. */
@@ -18,15 +20,17 @@ export interface ISignInDialogData {
 }
 
 /**
- * How the sign-in dialog closed: signed in, continuing without an account, or asking for device access
- * (both at startup only). Undefined: closed.
+ * How the sign-in dialog closed: signed in, signing in with SSO (the caller sends the page to the
+ * provider), continuing without an account, or asking for device access (both at startup only).
+ * Undefined: closed.
  */
-export type TSignInDialogResult = 'signed-in' | 'continue' | 'request-device' | undefined;
+export type TSignInDialogResult = 'signed-in' | 'sso' | 'continue' | 'request-device' | undefined;
 
 /**
- * Signs in with a Signal K user and password. The server keeps the session in its cookie; the caller
- * restarts KIP to load the user's configuration. Opened at startup (over the startup spinner, cannot
- * be closed) or from the Session block (Sign in, Switch user).
+ * Signs in with a Signal K user and password, or offers SSO first when the server has it (D13). The
+ * server keeps the session in its cookie; the caller restarts KIP to load the user's configuration.
+ * Opened at startup (over the startup spinner, cannot be closed) or from the Session block (Sign in,
+ * Switch user).
  */
 @Component({
   selector: 'sign-in-dialog',
@@ -34,19 +38,28 @@ export type TSignInDialogResult = 'signed-in' | 'continue' | 'request-device' | 
   styleUrl: './sign-in-dialog.component.scss',
   imports: [
     ReactiveFormsModule, MatButton, MatIconButton, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle,
-    MatFormField, MatIcon, MatInput, MatLabel
+    MatDivider, MatFormField, MatIcon, MatInput, MatLabel
   ]
 })
 export class SignInDialogComponent {
   private readonly auth = inject(AuthenticationService);
   private readonly dialogRef = inject<MatDialogRef<SignInDialogComponent, TSignInDialogResult>>(MatDialogRef);
   protected readonly data = inject<ISignInDialogData>(MAT_DIALOG_DATA);
+  private readonly injector = inject(Injector);
+  private readonly usernameInput = viewChild<ElementRef<HTMLInputElement>>('username');
 
   protected readonly form = new FormGroup({
     username: new FormControl('', { nonNullable: true, validators: Validators.required }),
     password: new FormControl('', { nonNullable: true, validators: Validators.required })
   });
   protected readonly signingIn = signal(false);
+  /** The server's SSO provider, when it offers SSO sign-in. */
+  protected readonly ssoProvider = computed(() => {
+    const sso = this.auth.session().sso;
+    return sso.enabled ? ssoProviderName(sso) : null;
+  });
+  /** With SSO, the form shows once the user chooses a Signal K account. */
+  protected readonly showForm = linkedSignal(() => this.ssoProvider() === null);
   protected readonly error = signal<string | null>(null);
 
   /** At startup, continuing without an account is offered only when the server lets anyone read. */
@@ -72,6 +85,16 @@ export class SignInDialogComponent {
       return;
     }
     this.dialogRef.close('signed-in');
+  }
+
+  protected signInWithSso(): void {
+    this.dialogRef.close('sso');
+  }
+
+  protected useSignalKAccount(): void {
+    this.showForm.set(true);
+    // The button that had the focus is gone: the form starts at the user field.
+    afterNextRender(() => this.usernameInput()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected continueWithoutSignIn(): void {

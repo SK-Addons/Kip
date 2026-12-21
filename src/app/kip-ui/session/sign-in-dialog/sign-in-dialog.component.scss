@@ -38,7 +38,7 @@ form {
 }
 
 .mat-mdc-dialog-actions {
-  justify-content: flex-end;
+  justify-content: start;
 }
 
 // Secondary action on the left: the text button's own primary colour, in regular weight.
@@ -47,4 +47,27 @@ form {
   @include mat.button-overrides((
     text-label-text-weight: var(--mat-sys-body-large-weight)
   ));
+}
+
+.sso-button {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.sso-hint {
+  margin: 16px 0 16px 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-outline);
+}
+
+// Without SSO's form, the low-key actions stack on the left, as in the mock-up.
+.mat-mdc-dialog-actions.sso-actions {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+
+  // Material spaces buttons that follow each other in a row; stacked, they line up instead.
+  .mat-mdc-button-base + .mat-mdc-button-base {
+    margin-left: 0;
+  }
 }

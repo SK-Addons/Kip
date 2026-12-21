@@ -1,5 +1,5 @@
 import { Component, OnDestroy, inject, effect, Signal, DestroyRef, viewChild, ElementRef, untracked, computed } from '@angular/core';
-import { AuthenticationService } from './core/services/authentication.service';
+import { AuthenticationService } from './core/session/authentication.service';
 import { isAutoUpgradable, SettingsService } from './core/services/settings.service';
 import { SignalKDeltaService } from './core/services/signalk-delta.service';
 import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './core/services/connection-state-machine.service';
@@ -31,7 +31,7 @@ import { AppNetworkInitService, IBootstrapIssue } from './core/services/app-init
 import { blockBrowserSwipes } from './core/utils/browser-swipes.util';
 import { DashboardHistorySeriesSyncService } from './core/services/dashboard-history-series-sync.service';
 import { firstValueFrom, map } from 'rxjs';
-import { firstStartPrompt } from './kip-ui/shared/dialog-choice/first-start-prompt';
+import { firstStartPrompt } from './kip-ui/session/first-start-prompt';
 
 /**
  * The message that asks the user to touch the screen, or null when nothing waits for it.

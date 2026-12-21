@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { SettingsService } from './settings.service';
 import { StorageService } from './storage.service';
-import { AuthenticationService } from './authentication.service';
+import { AuthenticationService } from '../session/authentication.service';
 import { signal } from '@angular/core';
 import type { TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
 import { sessionOf } from '../../../test-helpers/session.test-helper';
@@ -216,7 +216,7 @@ describe('SettingsService', () => {
       expect(localStorage.getItem('dashboardsConfig')).toBe(JSON.stringify(dashboards));
     });
 
-    it('D9 keeps changes in memory once the server refuses a save because the rights were lowered', async () => {
+    it('E5 D6/D9 keeps changes in memory once the server refuses a save because the rights were lowered', async () => {
       const service = start(13, true);
       refreshLoginStatus.mockResolvedValue(sessionOf('user', { name: 'captain', level: 'readonly' }));
       patchConfig.mockClear();

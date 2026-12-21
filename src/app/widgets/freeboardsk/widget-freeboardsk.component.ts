@@ -1,4 +1,4 @@
-import { AuthenticationService } from './../../core/services/authentication.service';
+import { AuthenticationService } from '../../core/session/authentication.service';
 import { SettingsService } from './../../core/services/settings.service';
 import { SignalKConnectionService } from '../../core/services/signalk-connection.service';
 import { Component, ElementRef, effect, inject, input, viewChild, untracked } from '@angular/core';

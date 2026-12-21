@@ -1,4 +1,4 @@
-import type { IDialogChoiceData } from './dialog-choice.component';
+import type { IDialogChoiceData } from '../shared/dialog-choice/dialog-choice.component';
 
 /** What KIP finds when a signed-in user or device has no configuration on the server yet. */
 export interface IFirstStartSituation {
@@ -22,9 +22,9 @@ export interface IFirstStartSituation {
 export function firstStartPrompt(situation: IFirstStartSituation): IDialogChoiceData | null {
   if (situation.olderConfig) {
     return {
-      title: 'Older KIP configuration found',
+      title: 'Old Configuration Found',
       message: [
-        'A configuration from an older version of KIP (before KIP 4) was found on the server. KIP can upgrade it for this version. A copy of the original stays on the server, so an administrator can restore it if something goes wrong.',
+        'Your dashboard configuration from a previous version of KIP was found on the server. Do you wish to create an upgraded version of it? A copy of the original stays on the server as a backup.',
         'If you don\'t upgrade, KIP starts fresh.'
       ],
       primaryLabel: 'Upgrade',
@@ -33,10 +33,10 @@ export function firstStartPrompt(situation: IFirstStartSituation): IDialogChoice
   }
   if (situation.browserConfig) {
     return {
-      title: 'Dashboards in this browser',
+      title: 'Local Browser Configuration Found',
       message: [situation.device
-        ? 'This device has no KIP dashboards on the server yet, but this browser has some. Save them on the server for this device, so it keeps them?'
-        : 'Your account has no KIP dashboards on the server yet, but this browser has some. Save them to your account, so they follow you on every device where you sign in?'],
+        ? 'This device has no KIP dashboards on the server yet, but this browser has some. Copy them to the server and use them for this device.'
+        : 'Your account has no KIP dashboards on the server yet, but this browser has some. Copy them to your account, so they follow you on every device where you sign in?'],
       primaryLabel: 'Keep these dashboards',
       secondaryLabel: 'Start fresh'
     };
