@@ -33,7 +33,7 @@ describe('ToastSnackbarComponent', () => {
         const element = fixture.nativeElement as HTMLElement;
 
         expect(element.querySelector('.icon')?.textContent?.trim()).toBe('signal_disconnected');
-        expect(element.querySelector('.toast-title')?.textContent?.trim()).toBe('Connection lost');
+        expect(element.querySelector('.toast-title')?.textContent?.trim()).toBe('Connection Lost');
     });
 
     it('renders action button when action label exists', () => {

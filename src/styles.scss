@@ -362,7 +362,7 @@ body {
   height: 175px;
   width: 175px;
   position: absolute;
-  bottom: calc(6dvh + 40px);
+  bottom: calc(15dvh + 40px);
   left: 50%;
   transform: translateX(-50%) scale(0.5);
   transform-origin: bottom center;
@@ -370,7 +370,7 @@ body {
 
 #loader-status {
   position: absolute;
-  bottom: 6dvh;
+  bottom: 15dvh;
   left: 50%;
   transform: translateX(-50%);
   width: min(90%, 480px);
