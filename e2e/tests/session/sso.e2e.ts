@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { bench } from '../support/bench';
-import { action, openKip, restartsKip, sessionBlock, signIn, signInAtProvider } from '../support/kip';
+import { bench } from '../../support/bench';
+import { action, openKip, restartsKip, sessionBlock, signIn, signInAtProvider } from '../../support/kip';
 
 // A server with SSO and no anonymous read (M3−). The provider uses a self-signed certificate.
 test.use({ ignoreHTTPSErrors: true });
@@ -65,5 +65,33 @@ test.describe('automatic SSO sign-in', () => {
     await page.reload();
     await expect(action(page, 'sso')).toBeVisible();
     expect(new URL(page.url()).origin).toBe(bench.servers.ssoAuto);
+  });
+
+  test('E11 back from SSO without a session: KIP tries 3 times, then shows the dialog; a session resets the count', async ({ page }) => {
+    test.setTimeout(60_000);
+    // Each automatic attempt comes back to KIP without a session, as when the provider's answer never
+    // reaches the server. Playwright cannot stop the provider's redirect to the server, so the attempt is
+    // turned back where it starts: at the server's SSO sign-in address.
+    const SSO_LOGIN = '**/signalk/v1/auth/oidc/login**';
+    let attempts = 0;
+    await page.route(SSO_LOGIN, route => {
+      attempts++;
+      return route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(bench.kipPath)})</script>` });
+    });
+
+    await openKip(page);
+    await expect(action(page, 'sso')).toBeVisible({ timeout: 30_000 });
+    expect(attempts).toBe(3);
+
+    // A session comes back (a local account here): the count starts over.
+    await page.unroute(SSO_LOGIN);
+    await action(page, 'use-account').click();
+    await restartsKip(page, () => signIn(page, bench.users.readWrite));
+
+    // The session ends (its cookie is gone): KIP goes to the provider by itself again.
+    await page.context().clearCookies({ domain: 'localhost' });
+    await openKip(page);
+    await restartsKip(page, () => signInAtProvider(page, bench.ssoUsers.crew));
+    await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Signed in as: ${bench.ssoUsers.crew}`);
   });
 });

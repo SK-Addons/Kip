@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { bench } from '../support/bench';
-import { action, kipUUID, openKip, restartsKip, sessionBlock, signIn } from '../support/kip';
-import { SignalKAdmin } from '../support/signalk-admin';
+import { bench } from '../../support/bench';
+import { action, kipUUID, openKip, restartsKip, sessionBlock, signIn } from '../../support/kip';
+import { SignalKAdmin } from '../../support/signalk-admin';
 
 // The server with anonymous read (M2+): at the first start the sign-in dialog offers Continue without
 // signing in; KIP then runs read-only, and device access is requested from the Session block.

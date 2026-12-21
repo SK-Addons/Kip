@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { bench } from '../support/bench';
-import { openKip, restartsKip, signIn } from '../support/kip';
+import { bench } from '../../support/bench';
+import { openKip, restartsKip, signIn } from '../../support/kip';
 
 // What KIP sends follows the session's rights (D16): it skips what the rights forbid instead of getting
 // a refusal from the server.

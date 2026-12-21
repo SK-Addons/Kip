@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { restartSignalK } from '../support/bench';
-import { action, requestDeviceAccessAtStartup, restartsKip, sessionBlock } from '../support/kip';
-import { SignalKAdmin } from '../support/signalk-admin';
+import { restartSignalK } from '../../support/bench';
+import { action, requestDeviceAccessAtStartup, restartsKip, sessionBlock } from '../../support/kip';
+import { SignalKAdmin } from '../../support/signalk-admin';
 
 // The bench refuses anonymous read and accepts device access requests (M2−). Each test has a new
 // browser context, so a new kipUUID and its own request.

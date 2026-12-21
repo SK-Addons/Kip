@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { bench } from './bench';
+import type { SignalKAdmin } from './signalk-admin';
 
 /**
  * A button by what it does (`data-action`), never by its label: labels can change freely.
@@ -167,4 +168,18 @@ export async function changeSpeedUnit(page: Page): Promise<{ before: string; cho
   await expect(speed).toHaveText(chosen);
   await page.locator('settings-units button[type="submit"]').click();
   return { before, chosen };
+}
+
+/**
+ * Adds a Read/Write user of the test's own, then signs in with it at startup. For a test that changes the
+ * user's rights: the bench's accounts keep theirs for the other tests.
+ *
+ * @param page A new page.
+ * @param admin The bench's admin.
+ * @param username A name no other test uses.
+ */
+export async function signInAsNewUser(page: Page, admin: SignalKAdmin, username: string): Promise<void> {
+  await admin.addUser(username, 'readwrite');
+  await openKip(page);
+  await restartsKip(page, () => signIn(page, username));
 }

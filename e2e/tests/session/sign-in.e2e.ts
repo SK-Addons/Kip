@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { bench } from '../support/bench';
-import { action, openKip, restartsKip, sessionBlock, signIn } from '../support/kip';
+import { bench } from '../../support/bench';
+import { action, openKip, restartsKip, sessionBlock, signIn } from '../../support/kip';
 
 // The bench refuses anonymous read and accepts device access requests (M2−).
 

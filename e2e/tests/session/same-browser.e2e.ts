@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { bench } from '../support/bench';
+import { bench } from '../../support/bench';
 import {
   openKip, requestDeviceAccessAtStartup, restartsKip, returnToKip, sessionBlock, signIn, signInInAnotherTab
-} from '../support/kip';
-import { SignalKAdmin } from '../support/signalk-admin';
+} from '../../support/kip';
+import { SignalKAdmin } from '../../support/signalk-admin';
 
 // Someone signs in to Signal K in another tab of the same browser (the Admin UI): the server's session
 // cookie is shared with KIP's tab. KIP sees it when its tab comes back. The bench refuses anonymous
