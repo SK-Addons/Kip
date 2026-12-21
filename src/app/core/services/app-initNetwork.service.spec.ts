@@ -163,7 +163,7 @@ describe('AppNetworkInitService', () => {
         it('C2 loads the configuration from the server for a signed-in user, without asking to sign in', async () => {
             storeConnection(true);
             startWith('user');
-            await service.initNetworkServices();
+            expect(await service.initNetworkServices()).toBe('start');
             expect(mockStorage.getConfig).toHaveBeenCalled();
             expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
         });
@@ -173,7 +173,8 @@ describe('AppNetworkInitService', () => {
             startWith('signed-out');
             mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
             const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
-            await service.initNetworkServices();
+            // The page reloads: the app does not start on it.
+            expect(await service.initNetworkServices()).toBe('restart');
             expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
             expect(reload).toHaveBeenCalled();
             expect(mockStorage.getConfig).not.toHaveBeenCalled();
@@ -223,7 +224,8 @@ describe('AppNetworkInitService', () => {
           storeConnection(true);
           startWithSso('signed-out', true);
           mockSso.autoSignIn.mockReturnValue('redirected');
-          await service.initNetworkServices();
+          // The page leaves for the provider: the app does not start on it.
+          expect(await service.initNetworkServices()).toBe('restart');
           expect(mockSso.autoSignIn).toHaveBeenCalled();
           expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
           // The page is leaving: this startup does not go on.
@@ -256,7 +258,7 @@ describe('AppNetworkInitService', () => {
           startWithSso('signed-out', false);
           mockDialogs.openSignInDialog.mockReturnValue(of('sso'));
           const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
-          await service.initNetworkServices();
+          expect(await service.initNetworkServices()).toBe('restart');
           expect(mockSso.autoSignIn).not.toHaveBeenCalled();
           expect(mockSso.signIn).toHaveBeenCalledWith(expect.objectContaining({ providerName: 'SSO' }));
           expect(reload).not.toHaveBeenCalled();
@@ -277,7 +279,7 @@ describe('AppNetworkInitService', () => {
             startWith('anonymous');
             mockDialogs.openSignInDialog.mockReturnValue(of('continue'));
             const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
-            await service.initNetworkServices();
+            expect(await service.initNetworkServices()).toBe('start');
             expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
             expect(reload).not.toHaveBeenCalled();
             expect(signedInExpected()).toBe(false);
@@ -364,7 +366,7 @@ describe('AppNetworkInitService', () => {
                 mockStorage.getConfig.mockRejectedValueOnce({ status: 401 });
                 const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
 
-                await service.initNetworkServices();
+                expect(await service.initNetworkServices()).toBe('restart');
                 mockAuth.isDeviceSession.set(false);
 
                 expect(mockAuth.deviceAccessRefused).toHaveBeenCalled();

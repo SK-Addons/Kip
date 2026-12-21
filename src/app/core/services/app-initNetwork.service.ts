@@ -70,6 +70,12 @@ export interface IBootstrapIssue {
   legacyUpgradeAvailable?: boolean;
 }
 
+/**
+ * How the startup ended. 'start': the app starts on this page. 'restart': KIP starts again on the next page
+ * load (a reload, or the way back from the SSO provider), so nothing starts on this one.
+ */
+export type TStartupOutcome = 'start' | 'restart';
+
 @Injectable()
 export class AppNetworkInitService {
   private config: IConnectionConfig = { ...DefaultConnectionConfig };
@@ -98,7 +104,22 @@ export class AppNetworkInitService {
     return typeof withStatus.status === 'number' ? withStatus.status : undefined;
   }
 
-  public async initNetworkServices() {
+  /**
+   * Runs KIP's startup before Angular creates the app: connects, checks the session, asks to sign in when
+   * needed, and loads the configuration.
+   *
+   * @returns 'restart' when KIP restarts (a reload, or the SSO provider): the caller must then hold the
+   *   app's start, so nothing reads or writes a configuration on a page that is going away. Else 'start'.
+   *
+   * @example
+   * if (await appNetworkInit.initNetworkServices() === 'restart') await new Promise(() => undefined);
+   */
+  public async initNetworkServices(): Promise<TStartupOutcome> {
+    await this.runStartup();
+    return this.restarting ? 'restart' : 'start';
+  }
+
+  private async runStartup(): Promise<void> {
     let startupDegraded = false;
     // The spinner shows the connection steps until Angular replaces it with the app.
     const connectionSteps = this.connectionStateMachine.status$.subscribe(status => this.showStartupStep(status.message));
