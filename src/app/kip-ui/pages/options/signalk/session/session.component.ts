@@ -3,9 +3,9 @@ import { firstValueFrom } from 'rxjs';
 import { MatButton } from '@angular/material/button';
 import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
-import { AuthenticationService } from '../../../../../core/session/authentication.service';
+import { AuthenticationService, type TDeviceAccessOutcome } from '../../../../../core/session/authentication.service';
 import { SettingsService } from '../../../../../core/services/settings.service';
-import { SignalkRequestsService } from '../../../../../core/services/signalk-requests.service';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { DialogService } from '../../../../../core/services/dialog.service';
 import { SsoSignInService } from '../../../../../core/session/sso-sign-in.service';
 import type { ISession, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
@@ -55,7 +55,7 @@ const LEVEL_CHIPS: Record<TSkUserLevel, { label: string; tone: TChipTone }> = {
  * @param session The current session.
  * @param pending A device access request waits for approval.
  * @returns What to show.
- * @example sessionView(auth.session(), requests.deviceAccessPending())
+ * @example sessionView(auth.session(), auth.deviceAccessPending())
  */
 export function sessionView(session: ISession, pending: boolean): ISessionView {
   const levelChip = session.level ? LEVEL_CHIPS[session.level] : null;
@@ -134,11 +134,11 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
 export class SettingsSessionComponent {
   private readonly auth = inject(AuthenticationService);
   private readonly settings = inject(SettingsService);
-  private readonly requests = inject(SignalkRequestsService);
+  private readonly toast = inject(ToastService);
   private readonly dialogs = inject(DialogService);
   private readonly sso = inject(SsoSignInService);
 
-  protected readonly view = computed(() => sessionView(this.auth.session(), this.requests.deviceAccessPending()));
+  protected readonly view = computed(() => sessionView(this.auth.session(), this.auth.deviceAccessPending()));
 
   protected async run(action: TSessionAction): Promise<void> {
     switch (action) {
@@ -158,7 +158,8 @@ export class SettingsSessionComponent {
         break;
       case 'request-device-access':
         if (await firstValueFrom(this.dialogs.openDeviceAccessDialog(false))) {
-          this.requests.requestDeviceAccessToken();
+          // An approved token restarts KIP as the device (identityChanged$): nothing to say here.
+          this.tellDeviceAccessOutcome(await this.auth.requestDeviceAccess(this.settings.KipUUID));
         }
         break;
       case 'remove-device-access':
@@ -167,8 +168,16 @@ export class SettingsSessionComponent {
         this.auth.removeDeviceAccessToken();
         break;
       case 'cancel-request':
-        this.requests.cancelDeviceAccessRequest();
+        this.auth.cancelDeviceAccessRequest();
         break;
+    }
+  }
+
+  private tellDeviceAccessOutcome(outcome: TDeviceAccessOutcome): void {
+    if (outcome === 'denied') {
+      this.toast.show('The server administrator denied the device access request.', 5000, false, 'issue');
+    } else if (outcome === 'failed') {
+      this.toast.show('The Signal K server did not accept the device access request, or no longer has it. Request it again.', 0, false, 'problem');
     }
   }
 }

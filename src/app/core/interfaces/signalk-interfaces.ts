@@ -86,12 +86,6 @@ export enum Policies {
   statusCode?: number;
   message?: string;
 
-  //    Request/Response to Device Token request response structure
-  accessRequest?: {
-    permission?: string;
-    token: string;
-    timeToLive?: number; //not yet implemented on server. Use token data to extract TTL
-  };
   // used as only when something goes wrong server side or when socket status changes (ei. socket closed by server)
   errorMessage?: string;
 }

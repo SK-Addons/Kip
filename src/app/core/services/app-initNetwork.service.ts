@@ -368,8 +368,11 @@ export class AppNetworkInitService {
     this.showStartupStep('Waiting for approval...');
     const waiting = dialogs.openDeviceAccessWaitDialog();
     let stopped = false;
-    const closed = firstValueFrom(waiting.afterClosed()).then(() => { stopped = true; });
-    const outcome = await this.auth.requestDeviceAccess(this.config.kipUUID, () => stopped);
+    const closed = firstValueFrom(waiting.afterClosed()).then(() => {
+      stopped = true;
+      this.auth.cancelDeviceAccessRequest();
+    });
+    const outcome = await this.auth.requestDeviceAccess(this.config.kipUUID);
     if (!stopped) waiting.close();
     await closed;
     if (outcome === 'denied' || outcome === 'failed') {

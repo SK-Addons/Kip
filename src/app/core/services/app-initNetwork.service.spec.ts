@@ -37,6 +37,7 @@ describe('AppNetworkInitService', () => {
         session,
         refreshLoginStatus: vi.fn(),
         requestDeviceAccess: vi.fn(),
+        cancelDeviceAccessRequest: vi.fn(),
         logout: vi.fn().mockResolvedValue(undefined),
         isDeviceSession: signal(false),
         deviceAccessRefused: vi.fn()
@@ -193,7 +194,7 @@ describe('AppNetworkInitService', () => {
 
             await service.initNetworkServices();
 
-            expect(mockAuth.requestDeviceAccess).toHaveBeenCalledWith('kip-1', expect.any(Function));
+            expect(mockAuth.requestDeviceAccess).toHaveBeenCalledWith('kip-1');
             if (outcome === 'approved') {
                 expect(reload).toHaveBeenCalledTimes(1);
                 expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(1);

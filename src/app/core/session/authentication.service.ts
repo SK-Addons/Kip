@@ -23,7 +23,7 @@ const ACCESS_REQUEST_PATH = '/signalk/v1/access/requests';
 /** How often KIP asks whether a device access request was answered. */
 const ACCESS_REQUEST_POLL_MS = 2000;
 /** How the device access request names KIP in the Admin UI. */
-export const DEVICE_ACCESS_DESCRIPTION = 'KIP Instrument MDF';
+const DEVICE_ACCESS_DESCRIPTION = 'KIP Instrument MDF';
 
 /** Signal K's answer about a device access request. */
 interface IAccessRequestAnswer {
@@ -82,6 +82,12 @@ export class AuthenticationService {
   private readonly _deviceToken = signal<IDeviceAccessToken | null>(this.loadDeviceToken());
   /** The device access token kept in this browser, if any. */
   public readonly deviceToken = this._deviceToken.asReadonly();
+
+  private readonly _deviceAccessPending = signal(false);
+  /** A device access request of this display waits for the administrator's answer. */
+  public readonly deviceAccessPending = this._deviceAccessPending.asReadonly();
+  /** Counts device access waits: a wait whose number is no longer current stops (cancelled or replaced). */
+  private accessRequestRun = 0;
 
   public readonly isUserSession = computed(() => this._session().kind === 'user');
   public readonly isDeviceSession = computed(() => this._session().kind === 'device');
@@ -222,15 +228,37 @@ export class AuthenticationService {
 
   /**
    * Asks the server for a device access token over HTTP, which works without an account even where the
-   * server refuses anonymous read, then waits for the administrator's answer (D12 in
-   * `session-scenarios.md`). An approved token is kept, as with `setDeviceAccessToken`.
+   * server refuses anonymous read and without the WebSocket, then waits for the administrator's answer
+   * (U-A4, D12 and E8 in `session-scenarios.md`). The wait survives a lost connection and, through the
+   * request kept in this browser, a reload. An approved token is kept, as with `setDeviceAccessToken`.
+   * `deviceAccessPending` is true while it waits.
    *
    * @param clientId This display's id (`kipUUID`).
-   * @param cancelled Checked while waiting: true stops waiting (the server keeps the request).
-   * @returns How the request ended.
-   * @example const outcome = await auth.requestDeviceAccess(kipUUID, () => userCancelled);
+   * @returns How the request ended; `cancelled` after `cancelDeviceAccessRequest`.
+   * @example const outcome = await auth.requestDeviceAccess(kipUUID);
    */
-  public async requestDeviceAccess(clientId: string, cancelled: () => boolean): Promise<TDeviceAccessOutcome> {
+  public async requestDeviceAccess(clientId: string): Promise<TDeviceAccessOutcome> {
+    const run = ++this.accessRequestRun;
+    this._deviceAccessPending.set(true);
+    try {
+      return await this.waitForDeviceAccess(clientId, () => run !== this.accessRequestRun);
+    } finally {
+      if (run === this.accessRequestRun) this._deviceAccessPending.set(false);
+    }
+  }
+
+  /**
+   * Stops waiting for the device access request. The server keeps it until the administrator answers,
+   * and the next request of this display waits on it again.
+   *
+   * @example auth.cancelDeviceAccessRequest();
+   */
+  public cancelDeviceAccessRequest(): void {
+    this.accessRequestRun++;
+    this._deviceAccessPending.set(false);
+  }
+
+  private async waitForDeviceAccess(clientId: string, cancelled: () => boolean): Promise<TDeviceAccessOutcome> {
     // A request sent earlier and still waiting is waited on again: the server refuses a second one for the same
     // display while the first waits.
     const earlier = localStorage.getItem(PENDING_ACCESS_REQUEST_KEY);

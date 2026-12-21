@@ -5,19 +5,14 @@ import { ISignalKDeltaMessage } from '../interfaces/signalk-interfaces';
 import { SignalKDeltaService } from './signalk-delta.service';
 import { SignalkRequestsService, skRequest } from './signalk-requests.service';
 import { ToastService } from './toast.service';
-import { AuthenticationService } from '../session/authentication.service';
-import { signal } from '@angular/core';
-import { sessionOf } from '../../../test-helpers/session.test-helper';
 
 describe('SignalkRequestsService', () => {
   let service: SignalkRequestsService;
   let fromServer: Subject<ISignalKDeltaMessage>;
-  let socketClosed: Subject<CloseEvent>;
   let dismissed: Subject<void>;
   let answers: skRequest[];
   const publishDelta = vi.fn();
   const show = vi.fn();
-  const setDeviceAccessToken = vi.fn();
   const answer = (requestId: string | null, statusCode: number, message?: string) =>
     fromServer.next({ requestId, state: statusCode === 202 ? 'PENDING' : 'COMPLETED', statusCode, message } as ISignalKDeltaMessage);
   const shown = () => show.mock.calls.map(([text]) => text);
@@ -28,16 +23,14 @@ describe('SignalkRequestsService', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     fromServer = new Subject();
-    socketClosed = new Subject();
     show.mockImplementation(() => {
       dismissed = new Subject();
       return { afterDismissed: () => dismissed };
     });
     TestBed.configureTestingModule({
       providers: [
-        { provide: SignalKDeltaService, useValue: { subscribeRequestUpdates: () => fromServer, publishDelta, socketWSCloseEvent$: socketClosed } },
-        { provide: ToastService, useValue: { show } },
-        { provide: AuthenticationService, useValue: { setDeviceAccessToken, session: signal(sessionOf('anonymous')) } }
+        { provide: SignalKDeltaService, useValue: { subscribeRequestUpdates: () => fromServer, publishDelta } },
+        { provide: ToastService, useValue: { show } }
       ]
     });
     service = TestBed.inject(SignalkRequestsService);
@@ -106,40 +99,4 @@ describe('SignalkRequestsService', () => {
     expect(answers).toEqual([expect.objectContaining({ statusCode: 403 })]);
   });
 
-  describe('device access request', () => {
-    it('waits for the approval, then hands the token to the session', () => {
-      const requestId = service.requestDeviceAccessToken();
-      expect(service.deviceAccessPending()).toBe(true);
-
-      fromServer.next({ requestId, state: 'COMPLETED', statusCode: 200, accessRequest: { permission: 'APPROVED', token: 'h.e30.s' } } as ISignalKDeltaMessage);
-
-      expect(service.deviceAccessPending()).toBe(false);
-      expect(setDeviceAccessToken).toHaveBeenCalledWith('h.e30.s');
-    });
-
-    it('E7 says so when the administrator denies the request, and keeps no token', () => {
-      const requestId = service.requestDeviceAccessToken();
-
-      fromServer.next({ requestId, state: 'COMPLETED', statusCode: 200, accessRequest: { permission: 'DENIED' } } as ISignalKDeltaMessage);
-
-      expect(service.deviceAccessPending()).toBe(false);
-      expect(setDeviceAccessToken).not.toHaveBeenCalled();
-      expect(show).toHaveBeenCalledWith(expect.any(String), expect.any(Number), false, 'issue');
-    });
-
-    it('D3 names no permission: the approver chooses the display\'s access', () => {
-      service.requestDeviceAccessToken();
-      const sent = publishDelta.mock.calls.at(-1)?.[0] as { accessRequest: Record<string, unknown> };
-      expect(sent.accessRequest).not.toHaveProperty('permissions');
-      expect(sent.accessRequest).toHaveProperty('clientId');
-    });
-
-    it('E8 stops waiting when the socket that sent the request closes', () => {
-      service.requestDeviceAccessToken();
-      socketClosed.next(new CloseEvent('close'));
-
-      expect(service.deviceAccessPending()).toBe(false);
-      expect(shown().some(text => text.includes('Request it again'))).toBe(true);
-    });
-  });
 });
