@@ -18,7 +18,7 @@ const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve));
 const jwt = (payload: Record<string, unknown>): string => `h.${btoa(JSON.stringify(payload))}.s`;
 /** Stores a device access token as KIP keeps it. */
 const storeDeviceToken = (token: string): void =>
-  localStorage.setItem('authorization_token', JSON.stringify({ token, expiry: null, isDeviceAccessToken: true }));
+  localStorage.setItem('authorization_token', JSON.stringify({ token, isDeviceAccessToken: true }));
 
 describe('AuthenticationService', () => {
   let service: AuthenticationService;

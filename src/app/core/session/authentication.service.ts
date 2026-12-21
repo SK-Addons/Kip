@@ -50,7 +50,6 @@ const UNKNOWN_SESSION: ISession = {
 /** Shape of the device token as stored in the browser. */
 interface IStoredDeviceToken {
   token: string;
-  expiry: number | null;
   isDeviceAccessToken: boolean;
 }
 
@@ -214,7 +213,7 @@ export class AuthenticationService {
       console.warn('[Authentication Service] Received an expired device access token');
       return;
     }
-    const stored: IStoredDeviceToken = { token, expiry: deviceToken.expiry, isDeviceAccessToken: true };
+    const stored: IStoredDeviceToken = { token, isDeviceAccessToken: true };
     localStorage.setItem(DEVICE_TOKEN_KEY, JSON.stringify(stored));
     this._deviceToken.set(deviceToken);
     void this.refreshLoginStatus({ force: true });
@@ -413,13 +412,13 @@ export class AuthenticationService {
     }
   }
 
-  /** Reads a device token's expiry and client id; null when it has expired. */
+  /** Reads a device token's client id; null when it has expired. */
   private toDeviceToken(token: string): IDeviceAccessToken | null {
     const payload = this.decodePayload(token);
     const expiry = typeof payload?.['exp'] === 'number' ? payload['exp'] : null;
     if (expiry !== null && Math.floor(Date.now() / 1000) >= expiry) return null;
     const deviceId = typeof payload?.['device'] === 'string' ? payload['device'] : null;
-    return { token, expiry, deviceId };
+    return { token, deviceId };
   }
 
   private decodePayload(token: string): Record<string, unknown> | null {

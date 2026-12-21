@@ -61,8 +61,6 @@ export interface ISession {
 /** A device access token kept in the browser. */
 export interface IDeviceAccessToken {
   token: string;
-  /** Expiry in seconds since 1970, or null when it never expires. */
-  expiry: number | null;
   /** Client id the token was issued to (`device` in its payload). */
   deviceId: string | null;
 }
