@@ -14,6 +14,9 @@ import { PluginConfigClientService } from '../../../core/services/plugin-config-
 import { WidgetDatasetOrchestratorService } from '../../../core/services/widget-dataset-orchestrator.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { DragStateService } from '../../../core/services/drag-state.service';
+import { WidgetService } from '../../../core/services/widget.service';
+import { WidgetEditService } from '../../../core/services/widget-edit.service';
+import type { IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import type { GesturePoint } from '../../../core/directives/gesture.directive';
 import { KipResizeObserverDirective } from '../../../core/directives/kip-resize-observer.directive';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
@@ -86,9 +89,16 @@ describe('DashboardComponent', () => {
             removeOwnedDatasetsForNodes: vi.fn().mockName("WidgetDatasetOrchestratorService.removeOwnedDatasetsForNodes")
         };
         const mockDialogService = {
-            openFrameDialog: vi.fn().mockName("DialogService.openFrameDialog")
+            openSelectWidgetDialog: vi.fn().mockName("DialogService.openSelectWidgetDialog").mockReturnValue(of(undefined))
         };
-        mockDialogService.openFrameDialog.mockReturnValue(of(null));
+        const mockWidgetService = {
+            getComponentType: vi.fn().mockResolvedValue(class {}),
+            getDefaultConfig: vi.fn().mockReturnValue({ displayName: 'Default' })
+        };
+        // The user presses OK without changing anything.
+        const mockWidgetEdit = {
+            openOptions: vi.fn((config: IWidgetSvcConfig, save: (saved: IWidgetSvcConfig) => void) => save(config))
+        };
         const mockDragState = {
             isDragging: signal(false)
         };
@@ -102,7 +112,9 @@ describe('DashboardComponent', () => {
                 { provide: PluginConfigClientService, useValue: mockPluginConfigService },
                 { provide: WidgetDatasetOrchestratorService, useValue: mockDatasetLifecycleService },
                 { provide: DialogService, useValue: mockDialogService },
-                { provide: DragStateService, useValue: mockDragState }
+                { provide: DragStateService, useValue: mockDragState },
+                { provide: WidgetService, useValue: mockWidgetService },
+                { provide: WidgetEditService, useValue: mockWidgetEdit }
             ]
         }).compileComponents();
 
@@ -182,51 +194,91 @@ describe('DashboardComponent', () => {
         error.mockRestore();
     });
 
-    it('should mark newly added host widget to auto-open options on create', () => {
-        const widget = {
-            name: 'Numeric',
-            selector: 'widget-numeric',
-            minWidth: 1,
-            minHeight: 2,
-            defaultWidth: 4,
-            defaultHeight: 6
+    describe('the widget list', () => {
+        const choose = (widget: object) => {
+            const closeList = vi.fn();
+            vi.mocked(TestBed.inject(DialogService).openSelectWidgetDialog).mockReturnValue(
+                of({ widget, closeList }) as unknown as ReturnType<DialogService['openSelectWidgetDialog']>);
+            (component as unknown as { openAddWidgetDialog: (grid: unknown, x: number, y: number) => void })
+                .openAddWidgetDialog(gridMock.grid, 1, 1);
+            return closeList;
         };
 
-        (component as unknown as {
-            addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => void;
-        }).addWidgetToGrid(gridMock.grid, widget, 1, 1);
+        beforeEach(() => mockDashboardService.isEditMode.set(true));
 
-        const addedWidget = vi.mocked(gridMock.grid.addWidget).mock.lastCall?.[0];
-        expect(addedWidget).toBeDefined();
-        expect(addedWidget!.props.widgetProperties.autoOpenOptionsOnCreate).toBe(true);
+        it('should close once the options of the chosen widget are open over it', async () => {
+            const openOptions = vi.mocked(TestBed.inject(WidgetEditService).openOptions).mockImplementation(() => undefined);
+
+            const closeList = choose({ name: 'Numeric', selector: 'widget-numeric', minWidth: 1, minHeight: 2 });
+
+            await vi.waitFor(() => expect(closeList).toHaveBeenCalledTimes(1));
+            expect(openOptions.mock.invocationCallOrder[0]).toBeLessThan(closeList.mock.invocationCallOrder[0]);
+        });
+
+        it('should close when there is no room for the chosen widget', async () => {
+            gridMock.grid.isAreaEmpty.mockReturnValue(false);
+
+            const closeList = choose({ name: 'Numeric', selector: 'widget-numeric', minWidth: 1, minHeight: 2 });
+
+            await vi.waitFor(() => expect(closeList).toHaveBeenCalledTimes(1));
+            expect(TestBed.inject(WidgetEditService).openOptions).not.toHaveBeenCalled();
+        });
     });
 
-    it('should mark newly added group widget to auto-open options on create', () => {
-        const widget = {
-            name: 'Group Widget',
-            selector: 'group-widget',
-            minWidth: 1,
-            minHeight: 2,
-            defaultWidth: 3,
-            defaultHeight: 4
-        };
-
-        (component as unknown as {
-            addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => void;
+    describe('adding a new widget', () => {
+        const numeric = { name: 'Numeric', selector: 'widget-numeric', minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 6 };
+        const group = { name: 'Group Widget', selector: 'group-widget', minWidth: 1, minHeight: 2, defaultWidth: 3, defaultHeight: 4 };
+        const add = (widget: typeof numeric) => (component as unknown as {
+            addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => Promise<void>;
         }).addWidgetToGrid(gridMock.grid, widget, 1, 1);
 
-        const addedWidget = vi.mocked(gridMock.grid.addWidget).mock.lastCall?.[0];
-        expect(addedWidget).toBeDefined();
-        expect(addedWidget!.props.widgetProperties.autoOpenOptionsOnCreate).toBe(true);
+        beforeEach(() => mockDashboardService.isEditMode.set(true));
+
+        it('should open its options on its defaults, then add it with the options saved', async () => {
+            vi.mocked(TestBed.inject(WidgetEditService).openOptions).mockImplementation((config, save) => save({ ...config!, displayName: 'Speed' }));
+
+            await add(numeric);
+
+            expect(TestBed.inject(WidgetEditService).openOptions).toHaveBeenCalledWith({ displayName: 'Default' }, expect.any(Function), undefined);
+            const added = gridMock.grid.addWidget.mock.lastCall?.[0];
+            expect(added).toMatchObject({ component: 'widget-host2', props: { widgetProperties: { type: 'widget-numeric', config: { displayName: 'Speed' } } } });
+            expect(added.props.widgetProperties.uuid).toBe(added.id);
+        });
+
+        it('should add nothing when its options are canceled', async () => {
+            vi.mocked(TestBed.inject(WidgetEditService).openOptions).mockImplementation(() => undefined);
+
+            await add(numeric);
+
+            expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
+        });
+
+        it('should say there is no room before opening its options', async () => {
+            gridMock.grid.isAreaEmpty.mockReturnValue(false);
+
+            await add(numeric);
+
+            expect(TestBed.inject(WidgetEditService).openOptions).not.toHaveBeenCalled();
+            expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
+        });
+
+        it('should open the options of a new group as a container, then add it empty', async () => {
+            await add(group);
+
+            expect(TestBed.inject(WidgetEditService).openOptions).toHaveBeenCalledWith(
+                expect.objectContaining({ displayName: 'Group', color: 'contrast' }), expect.any(Function), 'Container Options');
+            expect(gridMock.grid.addWidget.mock.lastCall?.[0]).toMatchObject({ component: 'group-widget', subGridOpts: { children: [] } });
+        });
     });
 
-    it('should put a new widget higher when the press is just above another widget', () => {
+    it('should put a new widget higher when the press is just above another widget', async () => {
+        mockDashboardService.isEditMode.set(true);
         // A widget takes the rows from 10: the press is on row 9, the last free one.
         gridMock.grid.isAreaEmpty.mockImplementation((_x: number, y: number, _w: number, h: number) => y + h <= 10);
         const label = { name: 'Label', selector: 'widget-label', minWidth: 2, minHeight: 2, defaultWidth: 6, defaultHeight: 4 };
 
-        (component as unknown as {
-            addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => void;
+        await (component as unknown as {
+            addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => Promise<void>;
         }).addWidgetToGrid(gridMock.grid, label, 3, 9);
 
         expect(gridMock.grid.addWidget.mock.lastCall?.[0]).toMatchObject({ x: 3, y: 6, w: 6, h: 4 });
@@ -235,35 +287,37 @@ describe('DashboardComponent', () => {
     describe('adding a widget near the right edge', () => {
         const label = { name: 'Label', selector: 'widget-label', minWidth: 2, minHeight: 2, defaultWidth: 6, defaultHeight: 4 };
         const add = (widget: typeof label, x: number) => (component as unknown as {
-            addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => void;
+            addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => Promise<void>;
         }).addWidgetToGrid(gridMock.grid, widget, x, 0);
 
-        it('should start further left when there is room, at its default size', () => {
-            add(label, 21);
+        beforeEach(() => mockDashboardService.isEditMode.set(true));
+
+        it('should start further left when there is room, at its default size', async () => {
+            await add(label, 21);
 
             expect(gridMock.grid.addWidget.mock.lastCall?.[0]).toMatchObject({ x: 18, y: 0, w: 6, h: 4 });
         });
 
-        it('should keep to the columns that are left when the others are taken', () => {
+        it('should keep to the columns that are left when the others are taken', async () => {
             gridMock.grid.isAreaEmpty.mockImplementation((x: number) => x >= 21);
 
-            add(label, 21);
+            await add(label, 21);
 
             expect(gridMock.grid.addWidget.mock.lastCall?.[0]).toMatchObject({ x: 21, y: 0, w: 3, h: 4 });
         });
 
-        it('should use the whole width of a container that is narrower than the default size', () => {
+        it('should use the whole width of a container that is narrower than the default size', async () => {
             gridMock.grid.getColumn.mockReturnValue(8);
 
-            add({ ...label, minWidth: 8, defaultWidth: 10 }, 3);
+            await add({ ...label, minWidth: 8, defaultWidth: 10 }, 3);
 
             expect(gridMock.grid.addWidget.mock.lastCall?.[0]).toMatchObject({ x: 0, y: 0, w: 8, h: 4 });
         });
 
-        it('should refuse a widget that needs more columns', () => {
+        it('should refuse a widget that needs more columns', async () => {
             gridMock.grid.isAreaEmpty.mockImplementation((x: number) => x >= 21);
 
-            add({ ...label, minWidth: 4 }, 21);
+            await add({ ...label, minWidth: 4 }, 21);
 
             expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
             expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
@@ -284,7 +338,7 @@ describe('DashboardComponent', () => {
         expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
     });
 
-    it('should not mark duplicated widget for auto-open options', () => {
+    it('should duplicate a widget with its config', () => {
         const sourceConfig = { displayName: 'Source' };
         const item = {
             gridstackNode: {
@@ -308,10 +362,9 @@ describe('DashboardComponent', () => {
         expect(duplicatedWidget).toBeDefined();
         expect(duplicatedWidget!.component).toBe('widget-host2');
         expect(duplicatedWidget!.props.widgetProperties.config).toEqual(sourceConfig);
-        expect(duplicatedWidget!.props.widgetProperties.autoOpenOptionsOnCreate).toBeUndefined();
     });
 
-    it('should not mark pasted widget for auto-open options', () => {
+    it('should paste the copied widget with its config', () => {
         mockDashboardService.isEditMode.set(true);
         mockDashboardService.widgetClipboard.set({
             w: 2,
@@ -331,7 +384,7 @@ describe('DashboardComponent', () => {
 
         const pastedWidget = vi.mocked(gridMock.grid.addWidget).mock.lastCall?.[0];
         expect(pastedWidget).toBeDefined();
-        expect(pastedWidget!.props.widgetProperties.autoOpenOptionsOnCreate).toBeUndefined();
+        expect(pastedWidget!.props.widgetProperties.config).toEqual({ displayName: 'Clipboard' });
     });
 
     it('should not add a widget when add-widget dialog is canceled', () => {
@@ -456,9 +509,10 @@ describe('DashboardComponent', () => {
             });
 
             it('should add a new widget there', async () => {
-                vi.mocked(TestBed.inject(DialogService).openFrameDialog).mockReturnValue(of({
-                    name: 'Label', selector: 'widget-label', minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 4
-                }) as unknown as ReturnType<DialogService['openFrameDialog']>);
+                vi.mocked(TestBed.inject(DialogService).openSelectWidgetDialog).mockReturnValue(of({
+                    widget: { name: 'Label', selector: 'widget-label', minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 4 },
+                    closeList: vi.fn()
+                }) as unknown as ReturnType<DialogService['openSelectWidgetDialog']>);
 
                 choose('add');
 
@@ -797,7 +851,7 @@ describe('DashboardComponent', () => {
             expect(TestBed.inject(ToastService).show).not.toHaveBeenCalled();
 
             press();
-            expect(TestBed.inject(DialogService).openFrameDialog).toHaveBeenCalledTimes(1);
+            expect(TestBed.inject(DialogService).openSelectWidgetDialog).toHaveBeenCalledTimes(1);
             expect(TestBed.inject(ToastService).show).not.toHaveBeenCalled();
         });
 
@@ -880,6 +934,27 @@ describe('DashboardComponent', () => {
         overlay.triggerEventHandler('press', { x: 120, y: 240 });
 
         expect(openAddWidgetDialogSpy).toHaveBeenCalledWith(gridMock.grid, 1, 1);
+    });
+
+    it('should add the widget at the pressed cell when the dashboard sits beside the chartplotter', () => {
+        mockDashboardService.isEditMode.set(true);
+        // A grid 480 px from the window's left edge, with 20 px cells. The press point is in the window, so
+        // only gridstack's measure of the grid in the window finds the pressed cell; its other measure, from
+        // the grid's parent, ignores the chartplotter.
+        const gridLeft = 480;
+        gridMock.grid.getCellFromPixel.mockImplementation(
+            (position: { left: number; top: number }, measureInWindow = false) => ({
+                x: Math.floor((position.left - (measureInWindow ? gridLeft : 0)) / 20),
+                y: Math.floor(position.top / 20)
+            })
+        );
+        const openAddWidgetDialogSpy = vi.spyOn(component as unknown as {
+            openAddWidgetDialog: (grid: unknown, x: number, y: number) => void;
+        }, 'openAddWidgetDialog').mockImplementation(() => undefined);
+
+        (component as unknown as { addNewWidget: (point: GesturePoint) => void }).addNewWidget({ x: gridLeft + 50, y: 30 });
+
+        expect(openAddWidgetDialogSpy).toHaveBeenCalledWith(gridMock.grid, 2, 1);
     });
 
     it('should ignore empty-state press when locked', () => {

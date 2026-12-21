@@ -1,13 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { Observable, map } from 'rxjs';
+import { Observable, Subject, map, merge, take } from 'rxjs';
 import { DialogComponentData, DialogConfirmationData, DialogNameData, DialogDashboardPageEditorData } from '../interfaces/dialog-data';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { DialogFrameComponent } from '../../kip-ui/shared/dialog-frame/dialog-frame.component';
 import { DialogConfirmationComponent } from '../../kip-ui/shared/dialog-confirmation/dialog-confirmation.component';
 import { DialogNameComponent } from '../../kip-ui/shared/dialog-name/dialog-name.component';
 import { RootModalWidgetConfigComponent } from '../../widget-config/root-modal-widget-config/root-modal-widget-config.component';
-import { WidgetsListComponent } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
+import { IWidgetListPayload, WidgetsListComponent } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
 import { UpgradeConfigComponent } from '../config-upgrade/upgrade-config/upgrade-config.component';
 import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
 import { DialogAisTargetComponent } from '../../widgets/ais-radar/dialog-ais-target/dialog-ais-target.component';
@@ -15,6 +15,13 @@ import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent }
 import { SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/session/sign-in-dialog/sign-in-dialog.component';
 import { DeviceAccessDialogComponent, IDeviceAccessDialogData } from '../../kip-ui/session/device-access-dialog/device-access-dialog.component';
 import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/dialog-choice/dialog-choice.component';
+import type { WidgetDescription } from './widget.service';
+
+/** A widget chosen in the widget list. The list stays open until `closeList()`. */
+export interface IWidgetChoice {
+  widget: WidgetDescription;
+  closeList: () => void;
+}
 
 /** A dialog over the startup spinner: not dimmed, its centre at 40% of the screen height (about 320 px tall). */
 const STARTUP_DIALOG_PLACE = { backdropClass: 'cdk-overlay-transparent-backdrop', position: { top: 'max(4dvh, calc(40dvh - 160px))' } };
@@ -27,6 +34,32 @@ export class DialogService {
 
 
   public openFrameDialog(data: DialogComponentData, fullscreen: boolean): Observable<boolean> {
+    return this.openFrame(data, fullscreen).afterClosed();
+  }
+
+  /**
+   * Opens the list of widgets, to add one to a dashboard. A choice leaves the list open: the caller opens the next
+   * dialog over it, then closes it, so the dashboard does not show in between.
+   *
+   * @returns The chosen widget with the function that closes the list, or `undefined` when the user closes the list.
+   * @example
+   * this.dialog.openSelectWidgetDialog().subscribe(choice => {
+   *   if (!choice) return;
+   *   this.openOptionsOf(choice.widget);
+   *   choice.closeList();
+   * });
+   */
+  public openSelectWidgetDialog(): Observable<IWidgetChoice | undefined> {
+    const chosen = new Subject<WidgetDescription>();
+    const payload: IWidgetListPayload = { choose: widget => chosen.next(widget) };
+    const list = this.openFrame({ title: 'Add Widget', component: 'select-widget', payload }, true);
+    return merge(
+      chosen.pipe(map(widget => ({ widget, closeList: () => list.close() }))),
+      list.afterClosed().pipe(map(() => undefined))
+    ).pipe(take(1));
+  }
+
+  private openFrame(data: DialogComponentData, fullscreen: boolean): MatDialogRef<DialogFrameComponent> {
     switch (data.component) {
       case 'select-widget':
         data.componentType = WidgetsListComponent;
@@ -47,7 +80,7 @@ export class DialogService {
         maxWidth: fullscreen ? "100%" : "",
         maxHeight: fullscreen ? "100%" : "",
       }
-    ).afterClosed();
+    );
   }
 
   public openAisDetailDialog(data: DialogComponentData): Observable<boolean> {

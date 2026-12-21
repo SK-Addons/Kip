@@ -105,13 +105,9 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   ngOnInit(): void {
     const type = this.widgetProperties().type;
     if (!type) return;
-    const shouldAutoOpenOptions = this.widgetProperties().autoOpenOptionsOnCreate === true;
-    if (shouldAutoOpenOptions) {
-      delete this.widgetProperties().autoOpenOptionsOnCreate;
-    }
     // Widget components are lazy-loaded, so resolution is async. Kick it off; the child is created
     // once its chunk resolves (instant for an already-loaded type, a fetch on first use).
-    void this.loadAndCreateChild(type, shouldAutoOpenOptions);
+    void this.loadAndCreateChild(type);
   }
 
   /**
@@ -119,7 +115,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
    * saved config, and create the child view. Awaiting the import means this runs after the initial
    * render, so it guards against the host being destroyed mid-load and explicitly renders the child.
    */
-  private async loadAndCreateChild(type: string, shouldAutoOpenOptions: boolean): Promise<void> {
+  private async loadAndCreateChild(type: string): Promise<void> {
     const resolvedCompType = await this.widgetService.getComponentType(type) as Type<WidgetViewComponentBase> | undefined;
     if (this._destroyed || !resolvedCompType) return; // host was torn down while the chunk loaded
     this.compType = resolvedCompType;
@@ -146,10 +142,6 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       this.childRef.changeDetectorRef.detectChanges();
     }
     this._hasInitialized = true;
-
-    if (shouldAutoOpenOptions) {
-      queueMicrotask(() => this.openOptions());
-    }
   }
 
   ngOnDestroy(): void {

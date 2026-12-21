@@ -32,7 +32,7 @@ Choose icons that reflect each dashboard’s purpose (e.g. compass for navigatio
 In edit mode, widgets are tinted and outlined, and their controls (buttons, switches, sliders, embedded pages) do not respond. The Chartplotter panel stays usable.
 
 ### What You Can Do in Edit Mode
-- Add a widget (long press empty space → Add Widget)
+- Add a widget (long press empty space → Add Widget): its options open first. **Save** adds it, configured; **Cancel** adds nothing
 - Group related widgets in a **Container**: drag widgets in and out of it. A container has the same cells as the dashboard, so widgets keep their size. Its title uses the first row; turn off **Show Label** in its options to use that row for widgets. A widget that does not fit goes back to its place: make the container larger first
 - Move a widget: drag it. On a touch screen, hold it until its outline lights up, then drag. A dashed frame shows where it will go
 - Show the controls of a widget or a container: point at it with the mouse. On a touch screen, tap it: only the one tapped last shows its controls

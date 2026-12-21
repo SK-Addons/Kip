@@ -2,7 +2,14 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { MatButtonToggleChange, MatButtonToggleModule } from '@angular/material/button-toggle';
 import { WidgetDescriptionWithPluginStatus, WidgetService, WidgetDescription } from '../../../core/services/widget.service';
 import { WidgetListCardComponent } from '../widget-list-card/widget-list-card.component';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA } from '@angular/material/dialog';
+import type { DialogComponentData } from '../../../core/interfaces/dialog-data';
+
+/** What the widget list gets in its dialog's `payload`: where it hands over the chosen widget. */
+export interface IWidgetListPayload {
+  /** Gets the chosen widget. The list stays open: whoever opened it closes it. */
+  choose: (widget: WidgetDescription) => void;
+}
 
 @Component({
   selector: 'widgets-list',
@@ -11,7 +18,8 @@ import { MatDialogRef } from '@angular/material/dialog';
   styleUrl: './widgets-list.component.scss'
 })
 export class WidgetsListComponent implements OnInit {
-  private _dialogRef = inject<MatDialogRef<WidgetsListComponent>>(MatDialogRef);
+  private readonly _payload: IWidgetListPayload = inject<DialogComponentData>(MAT_DIALOG_DATA).payload;
+  private _chosen = false;
   protected _widgets = inject(WidgetService);
   private _widgetsList: WidgetDescriptionWithPluginStatus[] = [];
   protected filteredWidgetsList = signal<WidgetDescriptionWithPluginStatus[]>([]);
@@ -33,7 +41,9 @@ export class WidgetsListComponent implements OnInit {
   }
 
   protected onSelectWidget(selectedWidget: WidgetDescriptionWithPluginStatus): void {
-  if (!selectedWidget.isDependencyValid) return; // guard against keyboard activation on disabled card
+    // A disabled card can be activated with the keyboard; a second choice can come before the list closes.
+    if (!selectedWidget.isDependencyValid || this._chosen) return;
+    this._chosen = true;
     const {
       name,
       description,
@@ -64,6 +74,6 @@ export class WidgetsListComponent implements OnInit {
       selector,
       componentClassName
     };
-    this._dialogRef.close(widget);
+    this._payload.choose(widget);
   }
 }

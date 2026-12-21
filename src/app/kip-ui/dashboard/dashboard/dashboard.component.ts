@@ -14,7 +14,9 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
 import { DragStateService } from '../../../core/services/drag-state.service';
-import { WidgetDescription } from '../../../core/services/widget.service';
+import { WidgetDescription, WidgetService } from '../../../core/services/widget.service';
+import { WidgetEditService } from '../../../core/services/widget-edit.service';
+import type { IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { Router } from '@angular/router';
 import { WidgetDatasetOrchestratorService } from '../../../core/services/widget-dataset-orchestrator.service';
@@ -58,6 +60,8 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   private readonly _drag = inject(DragStateService);
   private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
   private readonly _pluginConfig = inject(PluginConfigClientService);
+  private readonly _widgets = inject(WidgetService);
+  private readonly _widgetEdit = inject(WidgetEditService);
   private readonly auth = inject(AuthenticationService);
   protected readonly _router = inject(Router);
   protected readonly gridIsEmpty = signal<boolean>(true);
@@ -399,7 +403,8 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   protected addNewWidget(point: GesturePoint): void {
     const grid = this._gridstack().grid;
     if (!grid || !this.dashboard.isEditMode()) return;
-    const { x, y } = grid.getCellFromPixel({ left: point.x, top: point.y });
+    // `true`: gridstack measures the grid in the window, as the press point is; the grid can sit beside the chartplotter.
+    const { x, y } = grid.getCellFromPixel({ left: point.x, top: point.y }, true);
     if (this.dashboard.widgetClipboard()) {
       this.openClipboardBottomSheet(grid, x, y);
     } else {
@@ -439,14 +444,14 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   private openAddWidgetDialog(grid: GridStack, x: number, y: number): void {
-    this._dialog.openFrameDialog({
-      title: 'Add Widget',
-      component: 'select-widget',
-    }, true)
-    .subscribe(async data => {
-      if (!data || typeof data !== 'object') return; // clicked cancel or invalid data
-      const widget = data as WidgetDescription;
-      await this.tryAddWidgetWithDependencyChecks(grid, widget, x, y);
+    this._dialog.openSelectWidgetDialog().subscribe(async choice => {
+      if (!choice) return;
+      try {
+        await this.tryAddWidgetWithDependencyChecks(grid, choice.widget, x, y);
+      } finally {
+        // Once the options are open over the list, or a message says why they are not.
+        choice.closeList();
+      }
     });
   }
 
@@ -470,7 +475,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
 
     // The checks can wait for the user: meanwhile, the edit can end and the group can be deleted.
     if (!this.isStillEditable(grid)) return;
-    this.addWidgetToGrid(grid, widget, x, y);
+    await this.addWidgetToGrid(grid, widget, x, y);
   }
 
   /** Tells the user when a place they chose is gone. A grid that gridstack has destroyed has no engine. */
@@ -552,34 +557,64 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     await this.tryAddWidgetWithDependencyChecks(grid, widget, x, y);
   }
 
-  private addWidgetToGrid(grid: GridStack, widget: WidgetDescription, x: number, y: number): void {
-    const minW = Number(widget.minWidth ?? 1);
-    const minH = Number(widget.minHeight ?? 2);
-    const place = this.findBestWidgetPlace(grid, x, y, minW, minH, Number(widget.defaultWidth ?? minW), Number(widget.defaultHeight ?? minH));
-    if (!place) {
-      this.toast.show(`Not enough free space to add "${widget.name}" widget at the selected location. Please reorganize the dashboard to free up space or try a larger empty area.`, 0, false, 'problem');
+  /**
+   * Opens the options of the chosen widget before it exists: Save adds it, configured, around the pressed cell;
+   * Cancel adds nothing. A dashboard without room for it says so before the options open.
+   */
+  private async addWidgetToGrid(grid: GridStack, widget: WidgetDescription, x: number, y: number): Promise<void> {
+    if (!this.findWidgetPlace(grid, widget, x, y)) {
+      this.showNoPlaceFor(widget);
       return;
     }
 
-    const ID = UUID.create();
     const isGroup = widget.selector === 'group-widget';
-    const newWidget: NgGridStackWidget = {
+    const config = await this.getNewWidgetConfig(widget, isGroup);
+    if (!config) {
+      this.toast.show(`The "${widget.name}" widget could not be loaded. Please try again.`, 0, false, 'problem');
+      return;
+    }
+    // Loading the widget's code can take a moment: meanwhile, the edit can end and the group can be deleted.
+    if (!this.isStillEditable(grid)) return;
+
+    this._widgetEdit.openOptions(config, saved => {
+      if (!this.isStillEditable(grid)) return;
+      const place = this.findWidgetPlace(grid, widget, x, y);
+      if (place) {
+        grid.addWidget(this.createNewWidget(widget, isGroup, place, saved));
+      } else {
+        this.showNoPlaceFor(widget);
+      }
+    }, isGroup ? 'Container Options' : undefined);
+  }
+
+  /** The config the options of a new widget start from: its type's defaults. */
+  private async getNewWidgetConfig(widget: WidgetDescription, isGroup: boolean): Promise<IWidgetSvcConfig | undefined> {
+    if (isGroup) return { ...GroupWidgetComponent.DEFAULT_CONFIG, displayName: 'Group', color: 'contrast' };
+    await this._widgets.getComponentType(widget.selector); // loads the widget's code, and with it its defaults
+    return this._widgets.getDefaultConfig(widget.selector);
+  }
+
+  private createNewWidget(widget: WidgetDescription, isGroup: boolean, place: { x: number; y: number; w: number; h: number }, config: IWidgetSvcConfig): NgGridStackWidget {
+    const id = UUID.create();
+    return {
       ...place,
       minW: widget.minWidth,
       minH: widget.minHeight,
-      id: ID,
+      id,
       component: isGroup ? 'group-widget' : 'widget-host2',
-      props: {
-        widgetProperties: {
-          type: widget.selector,
-          uuid: ID,
-          autoOpenOptionsOnCreate: true,
-          ...(isGroup && { config: { displayName: 'Group', color: 'contrast' } })
-        }
-      },
+      props: { widgetProperties: { type: widget.selector, uuid: id, config } },
       ...(isGroup && { subGridOpts: { children: [] } })
     };
-    grid.addWidget(newWidget);
+  }
+
+  private findWidgetPlace(grid: GridStack, widget: WidgetDescription, x: number, y: number): { x: number; y: number; w: number; h: number } | null {
+    const minW = Number(widget.minWidth ?? 1);
+    const minH = Number(widget.minHeight ?? 2);
+    return this.findBestWidgetPlace(grid, x, y, minW, minH, Number(widget.defaultWidth ?? minW), Number(widget.defaultHeight ?? minH));
+  }
+
+  private showNoPlaceFor(widget: WidgetDescription): void {
+    this.toast.show(`Not enough free space to add "${widget.name}" widget at the selected location. Please reorganize the dashboard to free up space or try a larger empty area.`, 0, false, 'problem');
   }
 
   /**
