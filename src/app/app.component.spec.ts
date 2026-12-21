@@ -1,12 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject, of } from 'rxjs';
+import { signal } from '@angular/core';
 import { activationPromptMessage, AppComponent } from './app.component';
 import { SidebarsService } from './core/services/sidebars.service';
 import { AppNetworkInitService } from './core/services/app-initNetwork.service';
 import { provideRouter, Router } from '@angular/router';
 import { ConnectionStateMachine } from './core/services/connection-state-machine.service';
 import { SoundService } from './core/services/sound.service';
+import { AuthenticationService } from './core/session/authentication.service';
+import { SettingsService } from './core/services/settings.service';
+import { ToastService } from './core/services/toast.service';
+import { DialogService } from './core/services/dialog.service';
+import { ConfigurationUpgradeService } from './core/config-upgrade/configuration-upgrade.service';
+import type { IConfig } from './core/interfaces/app-settings.interfaces';
 
 describe('AppComponent', () => {
   const appNetworkInitServiceStub = {
@@ -136,6 +143,108 @@ describe('AppComponent', () => {
       TestBed.tick();
 
       expect(chime).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('session', () => {
+    let identityChanged: Subject<void>;
+    let settings: SettingsService;
+    let show: ReturnType<typeof vi.fn>;
+    let openChoiceDialog: ReturnType<typeof vi.fn>;
+
+    /** Starts KIP with the session the server reports, and records what KIP does about it. */
+    const startApp = (session: { user?: boolean; device?: boolean; accessEnded?: boolean } = {}): void => {
+      const auth = TestBed.inject(AuthenticationService);
+      identityChanged = new Subject<void>();
+      Object.defineProperty(auth, 'identityChanged$', { value: identityChanged });
+      Object.defineProperty(auth, 'isUserSession', { value: signal(session.user === true) });
+      Object.defineProperty(auth, 'isDeviceSession', { value: signal(session.device === true) });
+      vi.spyOn(auth, 'consumeDeviceAccessEnded').mockReturnValue(session.accessEnded === true);
+      settings = TestBed.inject(SettingsService);
+      vi.spyOn(settings, 'setSignInExpected').mockImplementation(() => undefined);
+      vi.spyOn(settings, 'reloadApp').mockImplementation(() => undefined);
+      vi.spyOn(settings, 'resetSettings').mockImplementation(() => undefined);
+      vi.spyOn(settings, 'copyBrowserConfigToServer').mockResolvedValue(undefined);
+      show = vi.spyOn(TestBed.inject(ToastService), 'show').mockImplementation(() => undefined as never) as unknown as ReturnType<typeof vi.fn>;
+      openChoiceDialog = vi.spyOn(TestBed.inject(DialogService), 'openChoiceDialog') as unknown as ReturnType<typeof vi.fn>;
+      vi.spyOn(TestBed.inject(ConfigurationUpgradeService), 'runUpgrade').mockResolvedValue(undefined);
+      TestBed.createComponent(AppComponent).detectChanges();
+    };
+    /** The startup found no configuration on the server for this user or device. */
+    const firstStart = async (olderConfig: boolean, browserDashboards: boolean, answer?: boolean): Promise<void> => {
+      vi.spyOn(settings, 'browserConfig').mockReturnValue(browserDashboards ? ({} as IConfig) : null);
+      if (answer !== undefined) openChoiceDialog.mockReturnValue(of(answer));
+      appNetworkInitServiceStub.bootstrapIssue$.next({ reason: 'missing-shared-config', legacyUpgradeAvailable: olderConfig } as never);
+      TestBed.tick();
+      await Promise.resolve();
+    };
+
+    beforeEach(() => vi.spyOn(console, 'log').mockImplementation(() => undefined));
+    afterEach(() => {
+      appNetworkInitServiceStub.bootstrapIssue$.next({ reason: 'none' });
+      vi.restoreAllMocks();
+    });
+
+    it('E4 restarts on the same page when a user signs in, and remembers that this device signs in', () => {
+      startApp({ user: true });
+      identityChanged.next();
+      expect(settings.setSignInExpected).toHaveBeenCalledWith(true);
+      expect(settings.reloadApp).toHaveBeenCalledWith(true);
+    });
+
+    it('E4 restarts on the same page when the user signs out or the session ends', () => {
+      startApp();
+      identityChanged.next();
+      expect(settings.setSignInExpected).not.toHaveBeenCalled();
+      expect(settings.reloadApp).toHaveBeenCalledWith(true);
+    });
+
+    it('E6/D5 tells the user, after the restart, that the device access ended', () => {
+      startApp({ accessEnded: true });
+      expect(show).toHaveBeenCalledWith(expect.any(String), 0, false, 'issue');
+    });
+
+    it('E6 says nothing when the device access did not end', () => {
+      startApp();
+      expect(show).not.toHaveBeenCalledWith(expect.any(String), 0, false, 'issue');
+    });
+
+    describe('first start on the server (C2, C6)', () => {
+      it('upgrades an older KIP configuration when the user accepts', async () => {
+        startApp({ user: true });
+        await firstStart(true, false, true);
+        expect(TestBed.inject(ConfigurationUpgradeService).runUpgrade).toHaveBeenCalled();
+        expect(settings.resetSettings).not.toHaveBeenCalled();
+      });
+
+      it('starts fresh when the user does not upgrade', async () => {
+        startApp({ user: true });
+        await firstStart(true, false, false);
+        expect(TestBed.inject(ConfigurationUpgradeService).runUpgrade).not.toHaveBeenCalled();
+        expect(settings.resetSettings).toHaveBeenCalled();
+      });
+
+      it.each(['user', 'device'] as const)('C2/C6 keeps the dashboards of this browser for a %s when asked', async kind => {
+        startApp({ user: kind === 'user', device: kind === 'device' });
+        await firstStart(false, true, true);
+        expect(openChoiceDialog).toHaveBeenCalledWith(expect.objectContaining({ secondaryLabel: expect.any(String) }));
+        expect(settings.copyBrowserConfigToServer).toHaveBeenCalled();
+        expect(settings.resetSettings).not.toHaveBeenCalled();
+      });
+
+      it('D7 starts fresh, from the template else blank, when the user does not keep them', async () => {
+        startApp({ user: true });
+        await firstStart(false, true, false);
+        expect(settings.copyBrowserConfigToServer).not.toHaveBeenCalled();
+        expect(settings.resetSettings).toHaveBeenCalled();
+      });
+
+      it('D7 asks nothing and starts fresh when there is nothing to keep', async () => {
+        startApp({ user: true });
+        await firstStart(false, false);
+        expect(openChoiceDialog).not.toHaveBeenCalled();
+        expect(settings.resetSettings).toHaveBeenCalled();
+      });
     });
   });
 });

@@ -1,6 +1,7 @@
 [
   { "title": "The basics", "file": "welcome.md" },
   { "title": "Login & Configurations", "file": "configuration.md" },
+  { "title": "Device Access", "file": "device-access.md" },
   { "title": "Dashboards and Layout", "file": "dashboards.md" },
   {
     "title": "Widgets",

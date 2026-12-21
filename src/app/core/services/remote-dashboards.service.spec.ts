@@ -1,16 +1,35 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { signal } from '@angular/core';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RemoteDashboardsService } from './remote-dashboards.service';
+import { SignalkRequestsService } from './signalk-requests.service';
+import { AuthenticationService } from '../session/authentication.service';
+import { sessionOf } from '../../../test-helpers/session.test-helper';
 
 describe('RemoteDashboardsService', () => {
-  let service: RemoteDashboardsService;
+  const putRequest = vi.fn().mockReturnValue('request-1');
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({});
-    service = TestBed.inject(RemoteDashboardsService);
+  /** Starts the service for a session that may, or may not, change data. */
+  const start = (canWrite: boolean): RemoteDashboardsService => {
+    putRequest.mockClear();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SignalkRequestsService, useValue: { putRequest } },
+        { provide: AuthenticationService, useValue: { canWrite: signal(canWrite), session: signal(sessionOf(canWrite ? 'user' : 'anonymous', { level: canWrite ? 'readwrite' : null })) } }
+      ]
+    });
+    return TestBed.inject(RemoteDashboardsService);
+  };
+
+  beforeEach(() => vi.spyOn(console, 'log').mockImplementation(() => undefined));
+
+  it('clears this display\'s remote control paths on the server when it starts', () => {
+    expect(start(true)).toBeTruthy();
+    expect(putRequest).toHaveBeenCalledTimes(3);
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
+  it('D16 sends no remote control command for a session that may not change data', () => {
+    start(false);
+    expect(putRequest).not.toHaveBeenCalled();
   });
 });

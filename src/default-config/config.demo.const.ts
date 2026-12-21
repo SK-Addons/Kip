@@ -756,14 +756,8 @@ export const DemoConfig: IConfig = {
 }
 
 export const DemoConnectionConfig: IConnectionConfig = {
-  "configVersion": 12,
+  "configVersion": 13,
   "kipUUID": UUID.create(),
-  "signalKUrl": "https://demo.signalk.org",
-  "proxyEnabled": false,
-  "signalKSubscribeAll": false,
-  "useDeviceToken": false,
-  "loginName": "",
-  "loginPassword": "",
-  "useSharedConfig": false,
-  "sharedConfigName": "default"
+  "unsubscribeRemoteSources": false,
+  "signInExpected": false
 }

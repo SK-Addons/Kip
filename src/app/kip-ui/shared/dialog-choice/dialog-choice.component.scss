@@ -1,0 +1,9 @@
+// Explanations in the paler outline colour, as in KIP's other dialogs.
+p {
+  margin: 0 0 12px;
+  color: var(--mat-sys-outline);
+}
+
+.mat-mdc-dialog-actions {
+  justify-content: flex-end;
+}

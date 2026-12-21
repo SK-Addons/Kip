@@ -1,7 +1,17 @@
 # v5.0.0
+## Breaking changes
+* KIP now connects only to the Signal K server it is served from. The server address, the "server behind a proxy" option and the stored sign-in are gone. Remote access through an HTTPS tunnel or a reverse proxy, such as the Victron VRM portal, works by itself.
+* KIP no longer stores your password. After the update, sign in once more on each display that used an account.
 ## Improvements
+* Sign-in uses the Signal K server's own session, shared with the Signal K Admin UI of the same browser. You stay signed in until you sign out, and each phone, tablet or computer keeps its own session. Settings, Connectivity shows who is signed in, with which rights, and lets you sign out or switch user.
+* Single sign-on: when your Signal K server uses an SSO provider, the sign-in offers "Sign in with" and the provider's name, and goes there by itself when the server asks for it.
+* Device access for displays that stay on board, such as a screen at the helm: request it from Settings, Connectivity, or at start on a server that requires an account, and an administrator approves it in the Signal K Admin UI with the rights the display should have. See Help, Device Access.
+* KIP follows your rights. With Read only access, or without an account, dashboard changes last until you reload instead of being saved, and KIP greys what needs more rights, such as Remote Control or enabling a plugin.
+* An administrator can save a configuration named defaultConfigTemplate to the Global scope: new users, read-only accounts, displays and visitors without an account start from it.
+* Each display chooses where it reads widget history in Options, Display: from KIP, or from the History API provider chosen in Signal K. This setting no longer changes the KIP plugin on the server; its own settings stay in the Signal K Admin UI.
+* Widgets that need a plugin show whether it is enabled. Without the rights to enable it, the widget is greyed and says an administrator must enable or install it.
 * The KIP plugin now publishes the AIS target status used by the AIS Radar widget. The sk-ais-status-plugin is no longer needed: if you installed it yourself, you can uninstall it from the App Store.
-* Dashboards now use the GridStack 14 format. KIP converts your configurations the first time you open this version. Shared configurations move to a new file on the server: KIP 4 keeps its own, so you can go back to it. Changes made in one version do not appear in the other. After the update, reload KIP on every display. If you use local storage, see Help, Configuration before you go back to KIP 4.
+* Dashboards now use the GridStack 14 format. KIP converts your configurations the first time you open this version. Shared configurations move to a new file on the server: KIP 4 keeps its own, so you can go back to it. Changes made in one version do not appear in the other. After the update, reload KIP on every display.
 * Widget titles now have the same size on the whole dashboard. Choose Small, Medium or Large in Options, Display, or Proportional to size each title from its widget, as before. Until you choose, titles are Medium. A title that is too long ends with an ellipsis (…). Titles inside round gauges keep their own size.
 * New Container widget: a titled frame that keeps related widgets together and moves them as one. It has the same cells as the dashboard, so widgets keep their size when you drag them in and out.
 * Dashboard editing on touch screens: hold a widget, or one of its resize controls, for a moment before you drag it. Quick touches no longer move widgets by accident.

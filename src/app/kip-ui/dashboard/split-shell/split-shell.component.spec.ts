@@ -20,7 +20,6 @@ class MockSettingsService {
         sound: { disableSound: true, muteNormal: true, muteNominal: true, muteWarn: true, muteAlert: true, muteAlarm: true, muteEmergency: true }
     };
     // Minimal properties consumed by other services
-    public signalkUrl = { url: 'http://localhost:3000' };
     public KipUUID = 'test-kip-uuid';
     getSplitShellSide() { return this.side; }
     getSplitShellWidth() { return this.ratio; }

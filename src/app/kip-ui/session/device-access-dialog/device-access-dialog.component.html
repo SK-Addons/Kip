@@ -1,0 +1,25 @@
+<div class="dialogue-header">
+  <h5 mat-dialog-title>Request Device Access</h5>
+  <button mat-icon-button type="button" class="dialog-close-icon" [mat-dialog-close]="false" aria-label="Close" data-action="close">
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
+
+<mat-dialog-content>
+  <p class="description">
+    Device access is made for a dedicated device that stays on board, such as a display at the helm or
+    under the mast. It connects to Signal K on its own, for everyone who uses it, without anyone signing in,
+    and always shows its own dashboards and settings. On your phone, tablet or computer, sign in with your
+    own Signal K account instead: your dashboards follow you to any device you sign in on, and someone
+    else can sign in on yours to get theirs.
+  </p>
+
+  @if (!data.startup) {
+    <button mat-button type="button" class="help-link" data-action="help" (click)="openHelp()">Read the Device Access help</button>
+  }
+</mat-dialog-content>
+<mat-divider />
+<mat-dialog-actions align="end">
+  <button mat-button type="button" [mat-dialog-close]="false" data-action="cancel">Cancel</button>
+  <button mat-flat-button type="button" [mat-dialog-close]="true" data-action="send-request">Send request</button>
+</mat-dialog-actions>

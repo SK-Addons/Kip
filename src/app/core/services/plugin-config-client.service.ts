@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { lastValueFrom } from 'rxjs';
+import { skHttpRequest } from './signalk-http-request.util';
 import { SignalKConnectionService } from './signalk-connection.service';
 import {
   IPluginApiCapabilities,
@@ -25,11 +26,6 @@ const DEFAULT_CAPABILITIES: IPluginApiCapabilities = {
   saveConfigSupported: true,
   detailFallbackToList: false,
 };
-
-export interface IKipRuntimeModeConfig {
-  historySeriesServiceEnabled: boolean;
-  registerAsHistoryApiProvider: boolean;
-}
 
 const UNSUPPORTED_JSON_SCHEMA_KEYWORDS = new Set([
   'oneOf',
@@ -64,8 +60,6 @@ const UNSUPPORTED_JSON_SCHEMA_KEYWORDS = new Set([
 export class PluginConfigClientService {
   private readonly http = inject(HttpClient);
   private readonly connection = inject(SignalKConnectionService);
-  private kipRuntimeModeCache: IKipRuntimeModeConfig | null = null;
-  private kipRuntimeModePromise: Promise<IKipRuntimeModeConfig> | null = null;
 
   /**
    * Reactive capabilities state for the plugin REST surface.
@@ -151,6 +145,26 @@ export class PluginConfigClientService {
     } catch (error) {
       return this.handleHttpError(error, this.capabilities(), { listSupported: false });
     }
+  }
+
+  /**
+   * Which plugins the server has, and whether each is enabled, from `GET /signalk/v2/features`. Unlike a
+   * plugin's configuration, which only an administrator may read, every session the server lets read may
+   * ask: use it to know whether a plugin is there.
+   *
+   * @returns Plugin id → enabled, or null when the server cannot be asked.
+   * @example const states = await pluginConfig.getPluginStates(); if (states?.get('autopilot')) { … }
+   */
+  public async getPluginStates(): Promise<Map<string, boolean> | null> {
+    const features = await skHttpRequest<{ plugins?: { id?: unknown; enabled?: unknown }[] }>(
+      this.http, 'GET', this.toServerUrl('/signalk/v2/features')
+    );
+    if (!features.ok) return null;
+    const states = new Map<string, boolean>();
+    for (const plugin of features.data?.plugins ?? []) {
+      if (typeof plugin?.id === 'string') states.set(plugin.id, plugin.enabled === true);
+    }
+    return states;
   }
 
   /**
@@ -255,69 +269,6 @@ export class PluginConfigClientService {
       return this.failure(pluginResult);
     }
     return this.success(pluginResult.data.state, pluginResult.capabilities);
-  }
-
-  private async resolveKipRuntimeModeConfig(pluginId = 'kip'): Promise<IKipRuntimeModeConfig> {
-    const defaults: IKipRuntimeModeConfig = {
-      historySeriesServiceEnabled: true,
-      registerAsHistoryApiProvider: true,
-    };
-
-    const pluginConfig = await this.getPluginConfig(pluginId);
-    if (this.isFailure(pluginConfig)) {
-      return defaults;
-    }
-
-    const configuration = pluginConfig.data.configuration ?? {};
-    return {
-      historySeriesServiceEnabled: this.resolveBooleanConfig(configuration, 'historySeriesServiceEnabled', defaults.historySeriesServiceEnabled),
-      registerAsHistoryApiProvider: this.resolveBooleanConfig(configuration, 'registerAsHistoryApiProvider', defaults.registerAsHistoryApiProvider),
-    };
-  }
-
-  /**
-   * Gets KIP runtime mode flags with service-level caching.
-   *
-   * Purpose:
-   * - Prevents duplicate plugin config requests across consumers.
-   * - Reuses one in-flight request when multiple callers ask concurrently.
-   *
-   * Parameters:
-   * - `pluginId`: Target plugin identifier. Defaults to `kip`.
-   * - `refresh`: When true, bypasses cache and reloads from server.
-   *
-   * Returns:
-   * - Promise resolving to normalized KIP runtime mode configuration.
-   *
-   * Example:
-   * ```ts
-   * const mode = await pluginConfigService.getKipRuntimeModeConfigCached();
-   * ```
-   */
-  public async getKipRuntimeModeConfigCached(pluginId = 'kip', refresh = false): Promise<IKipRuntimeModeConfig> {
-    if (refresh) {
-      this.kipRuntimeModeCache = null;
-      this.kipRuntimeModePromise = null;
-    }
-
-    if (this.kipRuntimeModeCache) {
-      return this.kipRuntimeModeCache;
-    }
-
-    if (this.kipRuntimeModePromise) {
-      return this.kipRuntimeModePromise;
-    }
-
-    this.kipRuntimeModePromise = this.resolveKipRuntimeModeConfig(pluginId)
-      .then(mode => {
-        this.kipRuntimeModeCache = mode;
-        return mode;
-      })
-      .finally(() => {
-        this.kipRuntimeModePromise = null;
-      });
-
-    return this.kipRuntimeModePromise;
   }
 
   /**
@@ -603,22 +554,7 @@ export class PluginConfigClientService {
   }
 
   private toServerUrl(path: string): string {
-    const configuredUrl = this.connection.signalKURL?.url?.trim();
-    if (!configuredUrl) {
-      return path;
-    }
-
-    const base = configuredUrl.endsWith('/') ? configuredUrl.slice(0, -1) : configuredUrl;
-    return `${base}${path}`;
-  }
-
-  private resolveBooleanConfig(configuration: Record<string, unknown>, key: string, fallback: boolean): boolean {
-    const direct = configuration[key];
-    if (typeof direct === 'boolean') {
-      return direct;
-    }
-
-    return fallback;
+    return `${this.connection.serverUrl}${path}`;
   }
 
   private getConfigMismatchKeys(requiredConfig: Record<string, unknown> | undefined, currentConfig: Record<string, unknown>): string[] {

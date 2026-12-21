@@ -1,13 +1,16 @@
 import { cloneDeep } from 'lodash-es';
 import { IEndpointStatus, SignalKConnectionService } from './signalk-connection.service';
 import { Injectable, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { IConfig } from "../interfaces/app-settings.interfaces";
 import { compare } from 'compare-versions';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Subject } from 'rxjs/internal/Subject';
-import { tap, concatMap, catchError, lastValueFrom, BehaviorSubject, of } from 'rxjs';
-import { AuthenticationService } from './authentication.service';
+import { tap, concatMap, catchError, lastValueFrom, BehaviorSubject, of, timeout } from 'rxjs';
+import { AuthenticationService } from '../session/authentication.service';
+
+/** Name of the Global configuration the admin manages as everyone's starting configuration. */
+export const DEFAULT_CONFIG_TEMPLATE_NAME = 'defaultConfigTemplate';
 
 export interface Config {
   name: string,
@@ -26,8 +29,13 @@ interface IPatchAction {
   document: any,
   // Optional deferred handlers so callers can await a queued patch's completion.
   resolve?: () => void,
-  reject?: (error: unknown) => void
+  reject?: (error: unknown) => void,
+  /** A change to the principal's own active configuration (not Global, not a backup). */
+  activeConfig?: boolean
 }
+
+/** Longest wait for the default configuration template: startup must not hang on it. */
+const TEMPLATE_TIMEOUT_MS = 5000;
 
 @Injectable({
   providedIn: 'root'
@@ -51,6 +59,8 @@ export class StorageService {
 
 
   private patchQueue$ = new Subject<IPatchAction>();  // REST call queue to force sequential calls
+  /** The server refused a change to the active configuration (401 or 403): signed out, or rights lowered. */
+  public readonly writeRefused$ = new Subject<void>();
   private patch = (arg: IPatchAction) => { // http JSON Patch function
     //console.log(`[Storage Service] Send patch request:\n${JSON.stringify(arg.document)}`);
     return this.http.post(arg.url, arg.document)
@@ -62,8 +72,11 @@ export class StorageService {
           // if the response body is empty.
           complete: () => arg.resolve?.()
         }),
-        catchError((error) => {
+        catchError((error: HttpErrorResponse) => {
           this.logError(error);
+          // Signal K answers a denied write with 401. Only the active configuration tells about this
+          // session: Global needs admin, so a refusal there says nothing about it.
+          if ((error.status === 401 || error.status === 403) && arg.activeConfig) this.writeRefused$.next();
           arg.reject?.(error);
           // Swallow the error so the sequential patch queue keeps processing
           // subsequent requests instead of terminating on the first failure.
@@ -75,7 +88,7 @@ export class StorageService {
   constructor() {
     const server = this.server;
     // Subscriptions auto‑teardown via takeUntilDestroyed
-    this._auth.isLoggedIn$
+    toObservable(this._auth.isSignedIn)
       .pipe(takeUntilDestroyed())
       .subscribe(isLoggedIn => {
         this._isLoggedIn = isLoggedIn;
@@ -212,6 +225,29 @@ export class StorageService {
   }
 
   /**
+   * Reads the default configuration template: the Global configuration the admin manages as the starting
+   * configuration of whoever has none (`session-scenarios.md`, D2). Works with or without a signed-in
+   * user, wherever the server lets this principal read Global.
+   *
+   * @param fileVersion Configuration file to read (13 is `13.0.0.json`).
+   * @param configVersion The configuration version KIP runs; an older template is ignored.
+   * @returns The template, or null when there is none, it is older or incomplete, or it cannot be read in time.
+   * @example const template = await storage.getDefaultConfigTemplate(CONFIG_FILE_VERSION, LATEST_CONFIG_VERSION);
+   */
+  public async getDefaultConfigTemplate(fileVersion: number, configVersion: number): Promise<IConfig | null> {
+    if (!this.serverEndpoint) return null;
+    const url = `${this.serverEndpoint}global/kip/${fileVersion}/${DEFAULT_CONFIG_TEMPLATE_NAME}`;
+    try {
+      const template = await lastValueFrom(this.http.get<IConfig>(url).pipe(timeout(TEMPLATE_TIMEOUT_MS)));
+      const usable = template?.app?.configVersion === configVersion
+        && Array.isArray(template.dashboards)
+        && (template.theme === null || typeof template.theme === 'object');
+      return usable ? template : null;
+    } catch {
+      return null;
+    }
+  }
+  /**
    * Retrieves version and name specific server Application Data config
    * from a given scope.
    *
@@ -226,6 +262,8 @@ export class StorageService {
    * @return {*}  {IConfig}
    * @memberof StorageService
    */
+
+
   public async getConfig(scope: string, configName: string, forceConfigFileVersion?: number, isInitLoad?: boolean): Promise<IConfig> {
     this.ensureReady();
     const base = this.serverEndpoint + scope + "/kip/";
@@ -394,7 +432,7 @@ export class StorageService {
         break;
     }
 
-    const patch: IPatchAction = { url, document };
+    const patch: IPatchAction = { url, document, activeConfig: true };
     if (this._logIO) {
       const appVer = ObjType === 'IAppConfig' ? (value?.configVersion) : undefined;
       const touchesConfigVersion = ObjType === 'IAppConfig' && (typeof appVer !== 'undefined');

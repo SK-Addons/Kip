@@ -1,0 +1,22 @@
+// Same header as KIP's other dialogs: title on the left, close button on the right.
+.dialogue-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.dialog-close-icon {
+  margin-right: 15px;
+}
+
+// Descriptions in the paler outline colour, as in the sign-in dialog and the Session block.
+.description {
+  margin: 0 0 8px;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-outline);
+}
+
+// A text button under the paragraph, in the primary colour, lined up with the text.
+.help-link {
+  margin-left: -12px;
+}

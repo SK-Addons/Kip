@@ -1,11 +1,11 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable , Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { SettingsService } from './settings.service';
 import { ISignalKDeltaMessage } from '../interfaces/signalk-interfaces';
 import { SignalKDeltaService } from './signalk-delta.service';
-import { AuthenticationService } from './authentication.service';
+import { AuthenticationService, DEVICE_ACCESS_DESCRIPTION } from '../session/authentication.service';
 import { UUID } from '../utils/uuid.util'
 import { ToastService } from './toast.service';
 
@@ -14,7 +14,7 @@ const deltaStatusCodes: Record<number, string> = {
   202: "Request accepted and pending completion.",
   400: "Something is wrong with the client's request.",
   401: "Login failed. Your User ID or Password is incorrect.",
-  403: "DENIED: Authorization with R/W or Admin permission level is required to send commands. Configure Sign In credential.",
+  403: "DENIED: Authorization with R/W or Admin permission level is required to send commands. Sign in with such a user in Settings › Connectivity.",
   405: "The server does not support the request.",
   500: "The request failed.",
   502: "Something went wrong carrying out the request on the server.",
@@ -45,22 +45,35 @@ export class SignalkRequestsService {
   private requests: skRequest[] = []; // Private array of all requests.
   /** The refusal on the screen. A button that is held repeats its command, and would show it again each time. */
   private shownRefusal: string | null = null;
+  private readonly deviceAccessRequestId = signal<string | null>(null);
+  /** A device access request waits for the server administrator's approval. */
+  public readonly deviceAccessPending = computed(() => this.deviceAccessRequestId() !== null);
 
   constructor() {
       // Observer to get all signalk-delta messages of type request type.
       this.signalKDeltaService.subscribeRequestUpdates()
         .pipe(takeUntilDestroyed())
         .subscribe(requestMessage => { this.updateRequest(requestMessage); });
+
+      // The server answers an access request only on the socket that sent it: once that socket
+      // closes, the answer is lost, so the request has to be made again.
+      this.signalKDeltaService.socketWSCloseEvent$
+        .pipe(takeUntilDestroyed())
+        .subscribe(() => {
+          if (!this.deviceAccessRequestId()) return;
+          this.cancelDeviceAccessRequest();
+          this.toast.show('The connection to the server was lost before the device access request was answered. Request it again.', 0, false, 'issue');
+        });
     }
 
   /**
-   * Submit a Signal K server Read/Write Device authorization token request - only required
-   * if you need to submit data to Signal K (PUT or storage requests).
+   * Asks the server for a device access token, for a display without a user. The request names no
+   * permission: the administrator chooses the display's access when approving it in the Signal K Admin
+   * UI, and can change it later. The token then arrives on the WebSocket and `AuthenticationService`
+   * keeps it.
    *
-   * Once approved, a Devices authorization Token will be saved in the Kip
-   * Config and sent with every requests.
-   *
-   * The Device authorization is a manual process done on the server.
+   * @returns The request id.
+   * @example requests.requestDeviceAccessToken();
    */
   public requestDeviceAccessToken(): string {
     const requestId = UUID.create();
@@ -68,8 +81,7 @@ export class SignalkRequestsService {
       requestId: requestId,
       accessRequest: {
         clientId: this.settings.KipUUID,
-        description: "KIP Instrument MDF",
-        permissions: "admin"
+        description: DEVICE_ACCESS_DESCRIPTION
       }
     }
 
@@ -83,45 +95,19 @@ export class SignalkRequestsService {
     }
 
     this.requests.push(request);
+    this.deviceAccessRequestId.set(requestId);
     return requestId;
   }
 
   /**
-  * Submit a Signal K WebSocket User login request - user needs to exist in Signal K Server.
-  * Required to use the Signal K User Storage feature (ie. to store Config by users)
-  * and if you need to submit data to Signal K.
-  *
-  * An alternative to user authentication is to use requestDeviceAccessToken method
-  * removing the need for usr/pwd but this will limit Kip's automatic Config sharing feature.
-  *
-  * Once approved, the user authorization Token will be saved in the Config and sent with every
-  * requests.
-  *
-  * @param {string} userId The Signal K server User ID
-  * @param {string} userPassword The Signal K server user Password
-  * @return {*} {string} requestId Identifier for this specific request. Enables Request result monitoring.
-  * @memberof SignalkRequestsService
-  */
-  public requestUserLogin(userId: string, userPassword: string): string {
-    const requestId = UUID.create();
-    const loginRequest = {
-      requestId: requestId,
-      login: {
-        username: userId,
-        password: userPassword
-      }
-    }
-
-    console.log("[Request Service] Requesting User Login");
-    this.signalKDeltaService.publishDelta(loginRequest);
-
-    const request: skRequest = {
-      requestId: requestId,
-      state: null,
-      statusCode: null
-    }
-    this.requests.push(request);
-    return requestId;
+   * Stops waiting for the device access request. The server keeps it until the administrator
+   * answers; KIP ignores the answer.
+   *
+   * @example requests.cancelDeviceAccessRequest();
+   */
+  public cancelDeviceAccessRequest(): void {
+    this.requests = this.requests.filter(request => request.requestId !== this.deviceAccessRequestId());
+    this.deviceAccessRequestId.set(null);
   }
 
   /**
@@ -225,18 +211,15 @@ export class SignalkRequestsService {
           console.error("[Request Service] Status Code: " + this.requests[index].statusCode + " - " + this.requests[index].message);
         }
 
+        if (delta.requestId === this.deviceAccessRequestId()) {
+          this.deviceAccessRequestId.set(null);
+        }
         if ((delta.accessRequest !== undefined) && (delta.accessRequest.token !== undefined)) {
-          this.toast.show(delta.accessRequest.permission + ": Device Access Token received from server.", 5000, false, 'confirmation');
-          console.log(`[Request Service] ${delta.accessRequest.permission}: Device Access Token received`);
+          // No toast: the new identity restarts KIP at once (identityChanged$), before a toast could be read.
+          console.log('[Request Service] Device access approved');
           this.auth.setDeviceAccessToken(delta.accessRequest.token);
-
-        } else if (delta.login !== undefined) {
-          // Delta (WebSocket) login not implemented. Use REST login from
-          // Authentication service to obtain Session token
-          if (delta.login.token !== undefined) {
-            // Do logic
-          }
-
+        } else if (delta.accessRequest?.permission === 'DENIED') {
+          this.toast.show('The server administrator denied the device access request.', 5000, false, 'issue');
         }
 
       } else {

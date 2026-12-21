@@ -56,22 +56,17 @@ Time-Series automatically captures data according to each chart widget configura
 ## Configuration Options
 >The Time-Series feature is designed to work automatically without configuration. However, you can customize its behavior or disable it if you prefer not to use this feature or to use a different History API provider.
 
-There are two sources of configuration:
-1. KIP Plugin: found in Signal K's Admin, Server -> Plugin Config page under KIP. Use these options to manually toggle the server-side data capture and/or history provider features. Note that using the KIP Application options will also automatically turn off the server-side plugin features, so you don't need to configure both unless you are encountering issues.
-2.  KIP Application: Configuration options are found in **Settings → Options → Display** under the Widget Historical Data section.
+There are two places to configure it:
+1. **On the server** (an administrator): the KIP plugin, in the Signal K Admin UI under Server → Plugin Config → KIP. Turn off the series recording there if you record history with another provider and do not want KIP to record it too.
+2. **On each display**: **Settings → Options → Display**, Widget Historical Data section:
+   - **Read widget history from**: **KIP** reads the history KIP records; **Server default** reads from the History API provider chosen in Signal K (see [History-API Provider](#/help/history-api.md)). KIP is greyed when the KIP plugin is not a provider on the server.
+   - **Disable widget historical charts**: turns off the history chart dialog (two-finger tap, mouse right-click, or two-finger click on trackpads).
 
-You can:
-- Disable KIP's automatic Time-Series in favor of a History API provider of your choice (see [History-API Provider](#/help/history-api.md) in the Integrations Help menu for details).
-- Disable access to widget historical chart dialogs (disables two-finger tap, mouse right-click, or two-finger click on trackpads).
-
-If you want to completely disable the history feature, under the **Settings → Options → Display** tab in the Widget Historical Data group:
-- Select the "Other: Use a different History API provider and configure data logging manually" option. This stops the plugin's data capture and historical query services.
-- Toggle the "Disable widget historical charts" switch. This disables pointer events that open the chart dialog window.
+Changing these settings on a display does not change the server.
 
 ### Using Other History Provider For Greater Flexibility(advanced)
 
-KIP's built-in Time-Series feature can be disabled, allowing you to register and use other History API provider-compatible plugin instead.  
-You then manually manage data capture and retention in that provider.
+Choose **Server default** on a display to read history from another History API provider, such as signalk-to-influxdb2. You then manage data capture and retention in that provider, and it must record the paths your widgets show.
 
 See [History-API Provider](#/help/history-api.md) for details.
 

@@ -1,13 +1,12 @@
-import type { Mock } from "vitest";
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
+import { beforeEach, describe, expect, it, afterEach } from 'vitest';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 import { IEndpointStatus, SignalKConnectionService } from './signalk-connection.service';
 import { KipSeriesApiClientService } from './kip-series-api-client.service';
-import { PluginConfigClientService } from './plugin-config-client.service';
 
 class SignalKConnectionServiceStub {
+    public serverUrl = 'http://localhost:3000';
     public serverServiceEndpoint$ = new BehaviorSubject<IEndpointStatus>({
         operation: 0,
         message: 'Not connected',
@@ -21,26 +20,13 @@ describe('KipSeriesApiClientService', () => {
     let service: KipSeriesApiClientService;
     let httpMock: HttpTestingController;
     let connectionStub: SignalKConnectionServiceStub;
-    let historySeriesServiceEnabled = true;
-    let pluginConfigMock: {
-        getKipRuntimeModeConfigCached: Mock;
-    };
 
     beforeEach(() => {
-        historySeriesServiceEnabled = true;
-        pluginConfigMock = {
-            getKipRuntimeModeConfigCached: vi.fn().mockImplementation(async () => ({
-                historySeriesServiceEnabled,
-                registerAsHistoryApiProvider: true
-            }))
-        };
-
         TestBed.configureTestingModule({
             imports: [HttpClientTestingModule],
             providers: [
                 KipSeriesApiClientService,
-                { provide: SignalKConnectionService, useClass: SignalKConnectionServiceStub },
-                { provide: PluginConfigClientService, useValue: pluginConfigMock }
+                { provide: SignalKConnectionService, useClass: SignalKConnectionServiceStub }
             ]
         });
 
@@ -114,8 +100,7 @@ describe('KipSeriesApiClientService', () => {
         expect(response).toEqual({ created: 1, updated: 0, deleted: 0, total: 1 });
     });
 
-    it('should skip reconcile when history-series service is disabled in plugin config', async () => {
-        historySeriesServiceEnabled = false;
+    it('answers null when the KIP plugin does not record history series (503)', async () => {
         connectionStub.serverServiceEndpoint$.next({
             operation: 2,
             message: 'Connected',
@@ -124,7 +109,7 @@ describe('KipSeriesApiClientService', () => {
             WsServiceUrl: 'ws://localhost:3000/signalk/v1/stream'
         });
 
-        const response = await service.reconcileSeries([
+        const response = service.reconcileSeries([
             {
                 seriesId: 'widget-1:datachart',
                 datasetUuid: 'widget-1',
@@ -134,9 +119,10 @@ describe('KipSeriesApiClientService', () => {
                 enabled: true
             }
         ]);
+        httpMock.expectOne(request => request.url.endsWith('series/reconcile'))
+            .flush({ message: 'History series service is disabled' }, { status: 503, statusText: 'Service Unavailable' });
 
-        expect(response).toBeNull();
-        httpMock.expectNone(() => true);
+        expect(await response).toBeNull();
     });
 
     it('should fetch effective series definitions from kip plugin', async () => {

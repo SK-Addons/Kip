@@ -1,6 +1,7 @@
 import { Component, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
+import type { IWidgetPluginStatus } from '../../../core/services/widget.service';
 
 @Component({
   selector: 'widget-list-card',
@@ -14,8 +15,10 @@ export class WidgetListCardComponent {
   protected iconSize = input.required<number>();
   protected name = input.required<string>();
   protected description = input.required<string>();
-  protected pluginsStatus = input.required<{ name: string; enabled: boolean; required: boolean }[]>();
+  protected pluginsStatus = input.required<IWidgetPluginStatus[]>();
   protected pluginDependencyValid = input.required<boolean>();
+  /** What an administrator must do before this widget can be chosen, shown after the plugins. */
+  protected dependencyHint = input<string | null>(null);
 
   protected onKeydown(ev: KeyboardEvent) {
     if (ev.key === 'Enter' || ev.key === ' ') {

@@ -356,19 +356,21 @@ body {
   position: relative;
 }
 
-// The spinner's centre sits at 35% of the height, leaving room for the status line under it.
+// A small spinner near the bottom, its status line under it. It stays there for the whole startup, so
+// the sign-in dialog, when KIP asks for it, fits above it on a phone too.
 #loader {
   height: 175px;
   width: 175px;
   position: absolute;
-  top: 35%;
+  bottom: calc(15dvh + 40px);
   left: 50%;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%) scale(0.5);
+  transform-origin: bottom center;
 }
 
 #loader-status {
   position: absolute;
-  top: calc(35% + 87.5px + 48px);
+  bottom: 15dvh;
   left: 50%;
   transform: translateX(-50%);
   width: min(90%, 480px);

@@ -178,8 +178,9 @@ Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
   },
 });
 import './test-shims/steelseries-shim';
+import { sessionOf } from './test-helpers/session.test-helper';
 // Global test configuration (providers, stubs) inlined to avoid module resolution issues.
-import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -190,10 +191,10 @@ import { MatBottomSheetRef, MAT_BOTTOM_SHEET_DATA } from '@angular/material/bott
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { UnitsService } from './app/core/services/units.service';
 import { AppNetworkInitService } from './app/core/services/app-initNetwork.service';
-import { AuthenticationService } from './app/core/services/authentication.service';
+import { AuthenticationService } from './app/core/session/authentication.service';
 import { ActivatedRoute } from '@angular/router';
 import { SettingsService } from './app/core/services/settings.service';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { ReactiveFormsModule, FormGroupDirective, FormGroup } from '@angular/forms';
 // Note: Avoid globally providing directive stubs for Host2 directives because it breaks their own specs.
 // If a specific spec needs them, it should declare/provide local stubs in that spec.
@@ -263,12 +264,22 @@ class AppNetworkInitServiceStub {
 }
 class AuthenticationServiceStub {
   // Minimal stub surface for tests that inject AuthenticationService
-  private _isLoggedIn$ = new BehaviorSubject<boolean>(false);
-  public isLoggedIn$ = this._isLoggedIn$.asObservable();
-  private _authToken$ = new BehaviorSubject<{ expiry: number | null; token: string | null; isDeviceAccessToken: boolean } | null>(null);
-  public authToken$ = this._authToken$.asObservable();
-  login = async () => { this._isLoggedIn$.next(true); };
-  logout = async () => { this._isLoggedIn$.next(false); this._authToken$.next(null); };
+  public identityChanged$ = new Subject<void>().asObservable();
+  public session = signal(sessionOf('anonymous'));
+  public deviceToken = signal(null);
+  public isUserSession = signal(false);
+  public isDeviceSession = signal(false);
+  public isSignedIn = signal(false);
+  public isSecurityOff = signal(false);
+  public isAdmin = signal(false);
+  public canWrite = signal(false);
+  public deviceTokenToSend = signal<string | null>(null);
+  refreshLoginStatus = async () => this.session();
+  login = async () => null;
+  logout = async () => undefined;
+  setDeviceAccessToken = (): void => undefined;
+  removeDeviceAccessToken = (): void => undefined;
+  consumeDeviceAccessEnded = (): boolean => false;
 }
 // ActivatedRoute stub must expose observable params/queryParams for components piping them
 const ActivatedRouteStub = {
@@ -282,8 +293,8 @@ interface IEndpointStatusStub { operation: number; httpServiceUrl?: string; WsSe
 class SignalKConnectionServiceStub {
   public serverServiceEndpoint$ = new BehaviorSubject<IEndpointStatusStub>({ operation: 0, httpServiceUrl: '', WsServiceUrl: '', subscribeAll: false });
   public serverVersion$ = new BehaviorSubject<string | null>(null);
-  // Provide a default URL object to satisfy services building API URLs
-  public signalKURL = { url: 'http://localhost' } as { url: string };
+  // Server base URL, for services building API URLs
+  public serverUrl = 'http://localhost';
 
   getServiceEndpointStatusAsO() {
     return this.serverServiceEndpoint$.asObservable();
@@ -368,18 +379,11 @@ class SettingsServiceStub {
   private _configUpgradeSubject = new BehaviorSubject<boolean>(false);
   private nightModeBrightnessSubject = new BehaviorSubject<number>(0.2);
   // Connection & identity fields used by various services (RemoteDashboardsService, Freeboard, etc.)
-  public signalkUrl = { url: 'http://localhost', new: false };
   private _kipUUID = 'test-uuid';
   private _connectionConfig: import('./app/core/interfaces/app-settings.interfaces').IConnectionConfig = {
-    configVersion: 12,
-    signalKUrl: 'http://localhost',
-    proxyEnabled: false,
-    signalKSubscribeAll: false,
-    useDeviceToken: false,
-    loginName: '',
-    loginPassword: '',
-    useSharedConfig: false,
-    sharedConfigName: '',
+    configVersion: 13,
+    unsubscribeRemoteSources: false,
+    signInExpected: false,
     kipUUID: 'test-uuid'
   };
   private _notificationConfig = new BehaviorSubject<import('./app/core/interfaces/app-settings.interfaces').INotificationConfig>({
@@ -475,7 +479,8 @@ class SettingsServiceStub {
 
   // Additional APIs required by various specs/services
   public getConnectionConfig() { return this._connectionConfig; }
-  public setConnectionConfig(v: typeof this._connectionConfig) { this._connectionConfig = { ...v }; }
+  public setUnsubscribeRemoteSources(v: boolean) { this._connectionConfig = { ...this._connectionConfig, unsubscribeRemoteSources: v }; }
+  public setSignInExpected(v: boolean) { this._connectionConfig = { ...this._connectionConfig, signInExpected: v }; }
   public getNightModeBrightness(): number { return this.nightModeBrightnessSubject.value; }
   public getNotificationServiceConfigAsO(): Observable<import('./app/core/interfaces/app-settings.interfaces').INotificationConfig> { return this._notificationConfig.asObservable(); }
   public getNotificationConfig(): import('./app/core/interfaces/app-settings.interfaces').INotificationConfig { return this._notificationConfig.value; }
@@ -545,7 +550,7 @@ const GLOBAL_PROVIDERS: GlobalProvider[] = [
       }
     }
   },
-  provideHttpClient(withXhr(), withInterceptorsFromDi()),
+  provideHttpClient(withInterceptorsFromDi()),
   provideHttpClientTesting(),
   { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
   UnitsService,

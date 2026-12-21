@@ -13,7 +13,7 @@ import { joinUrl, skHttpRequest } from './signalk-http-request.util';
  * Each API client (History, Autopilot, Notifications) keeps its own parameters, response parsing and
  * its own rule for "provider active", because the server reports a missing provider differently per API.
  * This service gives them:
- * - the v2 base URL, beside the v1 URL from discovery (proxy mode included);
+ * - the v2 base URL, beside the v1 URL from discovery;
  * - one request path with normalized results and logging (`skHttpRequest`);
  * - the list of v2 APIs the server has (`GET /signalk/v2/features`), once per discovery.
  *

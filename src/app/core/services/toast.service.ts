@@ -53,13 +53,27 @@ export class ToastService {
    * this.toastService.show('Plugin disabled', 0, true, 'issue', 'Enable Plugin');
    */
   public show(message: string, duration = 1500, silent = true, severity: ToastSeverity = 'message', action?: string): MatSnackBarRef<ToastSnackbarComponent> {
-    const snack: SnackItem = { message, duration, silent, action, severity };
-    const data: ToastSnackbarData = { message, action, severity };
-    const ref = this.open(data, duration);
+    return this.display({ message, action, severity }, duration, silent);
+  }
 
-    this.lastSnack.set(snack);
+  /** Opens a toast, keeps it as the last one, and plays the notification sound unless silent. */
+  private display(data: ToastSnackbarData, duration: number, silent: boolean): MatSnackBarRef<ToastSnackbarComponent> {
+    const ref = this.open(data, duration);
+    this.lastSnack.set({ message: data.message, duration, silent, action: data.action, severity: data.severity });
     if (!silent) this.sound.play('notification', TOAST_VOLUME);
     return ref;
+  }
+
+  /**
+   * Shows a message the user only acknowledges: one OK button, no Cancel. It stays until closed.
+   *
+   * @param message Text to be displayed.
+   * @param severity Severity styling, as for `show()`. Defaults to 'problem'.
+   * @returns MatSnackBarRef, as for `show()`.
+   * @example this.toast.acknowledge('Ask an administrator to enable the plugin.');
+   */
+  public acknowledge(message: string, severity: ToastSeverity = 'problem'): MatSnackBarRef<ToastSnackbarComponent> {
+    return this.display({ message, severity, action: 'OK', acknowledgeOnly: true }, 0, false);
   }
 
   /**

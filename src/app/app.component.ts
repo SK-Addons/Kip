@@ -1,5 +1,5 @@
 import { Component, OnDestroy, inject, effect, Signal, DestroyRef, viewChild, ElementRef, untracked, computed } from '@angular/core';
-import { AuthenticationService } from './core/services/authentication.service';
+import { AuthenticationService } from './core/session/authentication.service';
 import { isAutoUpgradable, SettingsService } from './core/services/settings.service';
 import { SignalKDeltaService } from './core/services/signalk-delta.service';
 import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './core/services/connection-state-machine.service';
@@ -30,7 +30,8 @@ import { ScreenService } from './core/services/screen.service';
 import { AppNetworkInitService, IBootstrapIssue } from './core/services/app-initNetwork.service';
 import { blockBrowserSwipes } from './core/utils/browser-swipes.util';
 import { DashboardHistorySeriesSyncService } from './core/services/dashboard-history-series-sync.service';
-import { map } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
+import { firstStartPrompt } from './kip-ui/session/first-start-prompt';
 
 /**
  * The message that asks the user to touch the screen, or null when nothing waits for it.
@@ -125,6 +126,21 @@ export class AppComponent implements OnDestroy {
 
   constructor() {
     this._destroyRef.onDestroy(blockBrowserSwipes());
+
+    // Someone signed in or out (here, in another tab, or the session ended): the configuration in
+    // use belongs to the previous identity, so KIP restarts with the right one.
+    this.authenticationService.identityChanged$
+      .pipe(takeUntilDestroyed(this._destroyRef))
+      .subscribe(() => {
+        // A user signed in: from now on this device signs in, also after the session expires.
+        if (this.authenticationService.isUserSession()) this.settings.setSignInExpected(true);
+        // Stay on the page shown now (for example Settings, after Sign out or Switch user).
+        this.settings.reloadApp(true);
+      });
+
+    if (this.authenticationService.consumeDeviceAccessEnded()) {
+      this.toast.show('This display\'s device access was removed or has expired. Request it again in Settings › Connectivity, or sign in.', 0, false, 'issue');
+    }
 
     // One message asks the user to touch the screen, for everything that waits for it.
     effect(() => {
@@ -223,30 +239,29 @@ export class AppComponent implements OnDestroy {
       }
 
       this.missingConfigPromptShown = true;
-      const cfgName = issue.sharedConfigName || 'default';
-      const canUpgradeLegacy = issue.legacyUpgradeAvailable === true;
-      const actionLabel = canUpgradeLegacy ? 'Upgrade' : 'Create';
-      const message = canUpgradeLegacy
-        ? `Server is reachable, but no current version shared configuration '${cfgName}' exists for this user. A legacy configuration was found and can be upgraded. Upgrade now?`
-        : `Server is reachable, but no shared configuration '${cfgName}' exists for this user. Create a default configuration now?`;
-      const ref = this.toast.show(
-        message,
-        0,
-        true,
-        'issue',
-        actionLabel
-      );
-
-      ref.onAction()
-        .pipe(takeUntilDestroyed(this._destroyRef))
-        .subscribe(() => {
-          if (canUpgradeLegacy) {
-            this.upgrade.runUpgrade();
-          } else {
-            this.settings.resetSettings();
-          }
-        });
+      void this.startOnServer(issue.legacyUpgradeAvailable === true);
     });
+  }
+
+  /**
+   * First start of a signed-in user or device that has no configuration on the server yet. With a choice
+   * to make (an older KIP configuration, or dashboards in this browser), KIP asks; otherwise it starts
+   * from the admin's default configuration template, else from its blank configuration.
+   */
+  private async startOnServer(olderConfig: boolean): Promise<void> {
+    const question = firstStartPrompt({
+      olderConfig,
+      browserConfig: this.settings.browserConfig() !== null,
+      device: this.authenticationService.isDeviceSession()
+    });
+    const keep = question !== null && await firstValueFrom(this._dialog.openChoiceDialog(question));
+    if (keep && olderConfig) {
+      void this.upgrade.runUpgrade();
+    } else if (keep) {
+      void this.settings.copyBrowserConfigToServer();
+    } else {
+      this.settings.resetSettings();
+    }
   }
 
   private displayConnectionsStatusNotification(connectionStatus: IConnectionStatus) {

@@ -27,4 +27,15 @@ describe('WidgetListCardComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('D16 marks a disabled plugin and says on the plugins line what an admin must do', () => {
+    fixture.componentRef.setInput('pluginsStatus', [{ name: 'anchoralarm', enabled: false, required: true, disabled: true }]);
+    fixture.componentRef.setInput('pluginDependencyValid', false);
+    fixture.componentRef.setInput('dependencyHint', 'an admin must enable it');
+    fixture.detectChanges();
+    const line = (fixture.nativeElement as HTMLElement).querySelector('.dependency')?.textContent?.replace(/\s+/g, ' ');
+
+    expect(line).toContain('✖ anchoralarm (disabled)');
+    expect(line).toContain('· an admin must enable it');
+  });
 });

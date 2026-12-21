@@ -7,9 +7,9 @@ import { IWidget, IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-in
 import { IKipSeriesDefinition, KipSeriesApiClientService } from './kip-series-api-client.service';
 import { IElectricalTrackedDeviceRef, IKipConcreteSeriesDefinition, IKipTemplateSeriesDefinition } from '../contracts/kip-series-contract';
 import { SignalKConnectionService } from './signalk-connection.service';
-import { PluginConfigClientService } from './plugin-config-client.service';
 import { SettingsService } from './settings.service';
 import { WidgetService } from './widget.service';
+import { AuthenticationService } from '../session/authentication.service';
 import {
   ElectricalFamilyKey,
   getElectricalWidgetFamilyDescriptor,
@@ -46,9 +46,9 @@ export class DashboardHistorySeriesSyncService {
   private readonly kipSeries = inject(KipSeriesApiClientService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly connection = inject(SignalKConnectionService);
-  private readonly pluginConfig = inject(PluginConfigClientService);
   private readonly widgetService = inject(WidgetService);
   private readonly settings = inject(SettingsService);
+  private readonly auth = inject(AuthenticationService);
 
   private readonly serverEndpoint = toSignal(this.connection.serverServiceEndpoint$, {
     initialValue: null
@@ -72,6 +72,12 @@ export class DashboardHistorySeriesSyncService {
       }
 
       if (!endpoint?.httpServiceUrl) {
+        return;
+      }
+
+      // The plugin refuses series changes from a session that may not change data (read only, or not
+      // signed in); a display with such a session records nothing (#1067).
+      if (!this.auth.canWrite() || this.kipSeries.recordingOff()) {
         return;
       }
 
@@ -118,13 +124,6 @@ export class DashboardHistorySeriesSyncService {
     const nextSeries = this.pendingSeries;
     this.pendingSignature = null;
     this.reconcileTimer = null;
-
-    const modeConfig = await this.pluginConfig.getKipRuntimeModeConfigCached('kip');
-    if (!modeConfig.historySeriesServiceEnabled) {
-      console.warn('[DashboardHistorySeriesSyncService] Reconcile skipped because history series service mode is disabled');
-      this.lastSubmittedSignature = nextSignature;
-      return;
-    }
 
     try {
       // reconcileSeries resolves to null on failure (it swallows errors and does

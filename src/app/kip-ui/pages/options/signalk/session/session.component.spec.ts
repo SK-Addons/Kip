@@ -1,0 +1,162 @@
+import { describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { signal } from '@angular/core';
+import { AuthenticationService } from '../../../../../core/session/authentication.service';
+import { SettingsService } from '../../../../../core/services/settings.service';
+import { SignalkRequestsService } from '../../../../../core/services/signalk-requests.service';
+import { DialogService } from '../../../../../core/services/dialog.service';
+import { SsoSignInService } from '../../../../../core/session/sso-sign-in.service';
+import { SettingsSessionComponent, sessionView } from './session.component';
+import type { ISession, TSessionKind, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
+import { sessionOf } from '../../../../../../test-helpers/session.test-helper';
+
+const session = (kind: TSessionKind, level: TSkUserLevel | null = null, extra: Partial<ISession> = {}): ISession =>
+  sessionOf(kind, { name: kind === 'user' ? 'captain' : kind === 'device' ? 'helm-display' : null, level, deviceAccessRequestsAllowed: true, ...extra });
+const actions = (kind: TSessionKind, level: TSkUserLevel | null = null, pending = false): string[] =>
+  sessionView(session(kind, level), pending).buttons.map(button => button.action);
+
+describe('sessionView', () => {
+  it('shows a signed-in user with its level and the sign-out actions', () => {
+    const view = sessionView(session('user', 'admin'), false);
+    expect(view.title).toBe('Signed in as: captain');
+    expect(view.chip).toEqual({ label: 'Admin', tone: 'elevated' });
+    expect(actions('user', 'admin')).toEqual(['sign-out', 'switch-user']);
+  });
+
+  it('marks Read/Write and Read only access apart from Admin', () => {
+    expect(sessionView(session('user', 'readwrite'), false).chip?.tone).toBe('primary');
+    expect(sessionView(session('user', 'readonly'), false).chip).toEqual({ label: 'Read only', tone: 'neutral' });
+  });
+
+  it('explains Sign out and Switch user to a signed-in user', () => {
+    expect(sessionView(session('user', 'admin'), false).notes.map(note => note.action)).toEqual(['Sign out', 'Switch user']);
+  });
+
+  it('C3 says a read-only user cannot change the boat data', () => {
+    expect(sessionView(session('user', 'readonly'), false).text[0]).toBe('Read only: you can view the boat data but not change it.');
+    expect(sessionView(session('user', 'readwrite'), false).text.join(' ')).not.toContain('Read only');
+  });
+
+  it('C6/C7 shows a device session with the approved level, without explaining tokens', () => {
+    const view = sessionView(session('device', 'readonly'), false);
+    expect(view.text[0]).toMatch(/^This device connects to Signal K on its own/);
+    expect(view.notes.map(note => note.action)).toEqual(['Remove device access', 'Change the access level']);
+    expect(view.chip).toEqual({ label: 'Read only', tone: 'neutral' });
+  });
+
+  it('offers sign-in and device access when nobody is signed in', () => {
+    expect(sessionView(session('anonymous'), false).title).toBe('Connected without signing in');
+    expect(actions('anonymous')).toEqual(['request-device-access', 'sign-in']);
+  });
+
+  it('offers no action when the server security is off', () => {
+    const view = sessionView(session('open'), false);
+    expect(view.chip).toEqual({ label: 'Full access', tone: 'elevated' });
+    expect(view.buttons).toEqual([]);
+  });
+
+  it('shows a device token session and a pending request', () => {
+    expect(actions('device', 'readwrite')).toEqual(['remove-device-access']);
+    const pending = sessionView(session('anonymous'), true);
+    expect(pending.chip).toEqual({ label: 'Waiting for approval', tone: 'tertiary' });
+    expect(pending.buttons.map(button => button.action)).toEqual(['cancel-request']);
+  });
+
+  it('does not offer device access when the server refuses access requests', () => {
+    expect(sessionView(session('anonymous', null, { deviceAccessRequestsAllowed: false }), false).buttons.map(b => b.action))
+      .toEqual(['sign-in']);
+  });
+});
+
+describe('SettingsSessionComponent', () => {
+  const requestDeviceAccessToken = vi.fn();
+  const removeDeviceAccessToken = vi.fn();
+  const setSignInExpected = vi.fn();
+  const openSignInDialog = vi.fn().mockReturnValue(of(undefined));
+  const openDeviceAccessDialog = vi.fn();
+  const logout = vi.fn().mockResolvedValue(undefined);
+  const cancelDeviceAccessRequest = vi.fn();
+  const ssoSignIn = vi.fn();
+
+  const create = (session: ISession, pending = false) => {
+    vi.clearAllMocks();
+    TestBed.configureTestingModule({
+      imports: [SettingsSessionComponent],
+      providers: [
+        { provide: AuthenticationService, useValue: { session: signal(session), removeDeviceAccessToken, logout } },
+        { provide: SettingsService, useValue: { setSignInExpected } },
+        { provide: SignalkRequestsService, useValue: { requestDeviceAccessToken, cancelDeviceAccessRequest, deviceAccessPending: signal(pending) } },
+        { provide: DialogService, useValue: { openSignInDialog, openDeviceAccessDialog } },
+        { provide: SsoSignInService, useValue: { signIn: ssoSignIn } }
+      ]
+    });
+    const fixture = TestBed.createComponent(SettingsSessionComponent);
+    fixture.detectChanges();
+    return fixture;
+  };
+  /** Clicks a button by what it does (`data-action`), not by its label. */
+  const click = async (fixture: ReturnType<typeof create>, action: string): Promise<void> => {
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`button[data-action="${action}"]`);
+    if (!button) throw new Error(`no ${action} button`);
+    button.click();
+    await fixture.whenStable();
+  };
+
+  it.each([[true, 1], [false, 0]] as const)('U-A4 explains device access before requesting it (sent: %s)', async (confirmed, requests) => {
+    const fixture = create(sessionOf('anonymous', { deviceAccessRequestsAllowed: true }));
+    openDeviceAccessDialog.mockReturnValue(of(confirmed));
+
+    await click(fixture, 'request-device-access');
+
+    expect(openDeviceAccessDialog).toHaveBeenCalled();
+    expect(requestDeviceAccessToken).toHaveBeenCalledTimes(requests);
+  });
+
+  it.each([['sign-in', 'anonymous'], ['switch-user', 'user']] as const)('%s opens the sign-in dialog over KIP', async (action, kind) => {
+    const fixture = create(sessionOf(kind, { level: kind === 'user' ? 'admin' : null }));
+
+    await click(fixture, action);
+
+    expect(openSignInDialog).toHaveBeenCalledWith(false);
+    expect(ssoSignIn).not.toHaveBeenCalled();
+  });
+
+  it.each([['sign-in', 'anonymous'], ['switch-user', 'user']] as const)('D13 %s with SSO sends the page to the provider and remembers signing in', async (action, kind) => {
+    const sso = { enabled: true, autoLogin: false, loginUrl: '/signalk/v1/auth/oidc/login', providerName: 'SSO' };
+    const fixture = create(sessionOf(kind, { level: kind === 'user' ? 'admin' : null, sso }));
+    openSignInDialog.mockReturnValueOnce(of('sso'));
+
+    await click(fixture, action);
+
+    expect(setSignInExpected).toHaveBeenCalledWith(true);
+    expect(ssoSignIn).toHaveBeenCalledWith(sso);
+  });
+
+  it('D15 Sign out signs out of Signal K and remembers not to ask at the next start', async () => {
+    const fixture = create(sessionOf('user', { name: 'captain', level: 'admin' }));
+
+    await click(fixture, 'sign-out');
+
+    expect(setSignInExpected).toHaveBeenCalledWith(false);
+    expect(logout).toHaveBeenCalled();
+    expect(setSignInExpected.mock.invocationCallOrder[0]).toBeLessThan(logout.mock.invocationCallOrder[0]);
+  });
+
+  it('U-A4 cancels a device access request that waits for approval', async () => {
+    const fixture = create(sessionOf('anonymous', { deviceAccessRequestsAllowed: true }), true);
+
+    await click(fixture, 'cancel-request');
+
+    expect(cancelDeviceAccessRequest).toHaveBeenCalled();
+  });
+
+  it('U-A5 removing device access starts over on the sign-in dialog', async () => {
+    const fixture = create(sessionOf('device', { name: 'kip-1', level: 'readwrite' }));
+
+    await click(fixture, 'remove-device-access');
+
+    expect(setSignInExpected).toHaveBeenCalledWith(true);
+    expect(removeDeviceAccessToken).toHaveBeenCalled();
+  });
+});

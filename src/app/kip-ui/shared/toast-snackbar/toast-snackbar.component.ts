@@ -10,6 +10,8 @@ export interface ToastSnackbarData {
   action?: string;
   severity?: ToastSeverity;
   title?: string;
+  /** The action only closes the toast (OK): no Cancel beside it. */
+  acknowledgeOnly?: boolean;
 }
 
 @Component({
@@ -42,15 +44,15 @@ export class ToastSnackbarComponent {
   private titleForSeverity(severity: ToastSeverity): string {
     switch (severity) {
       case 'confirmation':
-        return 'Confirmation';
+        return 'Completed';
       case 'issue':
-        return 'Issue';
+        return 'Warning';
       case 'problem':
-        return 'Failed';
+        return 'Error';
       case 'feedback':
-        return 'Feedback';
+        return 'Information';
       case 'disconnected':
-        return 'Connection lost';
+        return 'Connection Lost';
       default:
         return 'Message';
     }

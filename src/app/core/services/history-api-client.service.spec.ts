@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, afterEach } from 'vitest';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 import { SignalKConnectionService, IEndpointStatus } from './signalk-connection.service';
+import { signal } from '@angular/core';
+import { SettingsService } from './settings.service';
+import type { THistoryProviderChoice } from '../interfaces/app-settings.interfaces';
 import { HistoryApiClientService, withHistorySource } from './history-api-client.service';
 
 class SignalKConnectionServiceStub {
@@ -20,13 +23,15 @@ describe('HistoryApiClientService', () => {
   let service: HistoryApiClientService;
   let httpMock: HttpTestingController;
   let connectionStub: SignalKConnectionServiceStub;
+  const historyProvider = signal<THistoryProviderChoice>('kip');
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HttpClientTestingModule],
       providers: [
         HistoryApiClientService,
-        { provide: SignalKConnectionService, useClass: SignalKConnectionServiceStub }
+        { provide: SignalKConnectionService, useClass: SignalKConnectionServiceStub },
+        { provide: SettingsService, useValue: { historyProvider } }
       ]
     });
 
@@ -99,6 +104,21 @@ describe('HistoryApiClientService', () => {
       expect(pathsReq.request.params.get('provider')).toBe('kip');
       pathsReq.flush([]);
       await paths;
+    });
+
+    it('reads from the server default, without asking for the providers, when this display chose it', async () => {
+      historyProvider.set('default');
+      try {
+        const contexts = service.getContexts({ duration: 'PT1H' });
+        await new Promise(resolve => setTimeout(resolve));
+        httpMock.expectNone(request => request.url.endsWith('/history/_providers'));
+        const req = httpMock.expectOne(request => request.url.endsWith('/history/contexts'));
+        expect(req.request.params.has('provider')).toBe(false);
+        req.flush(['vessels.self']);
+        await contexts;
+      } finally {
+        historyProvider.set('kip');
+      }
     });
 
     it('leaves the provider out when the KIP plugin is not registered (server default)', async () => {

@@ -89,7 +89,7 @@ You can also switch manually with the small Moon/Sun button in the upper right c
 Keep a live Freeboard‑SK chart visible while switching dashboards for an MFD‑style workflow. The chart persists (no reload or flicker), you can choose its side, collapse it per‑dashboard for full data pages, and drag resize the split. Layout auto‑stacks in portrait / narrow screens. See the dedicated Chartplotter Mode help page for setup, performance tips, and troubleshooting.
 
 ## Multiple User Profiles and Configuration Sharing
-KIP supports multiple user profiles, allowing different roles on board—such as captain, skipper, tactician, navigator, or engineer—to tailor the interface to their needs. Profiles can also be used to tie specific configuration arrangements to use cases or device form factors. See the Login & Configurations help sections for mode details.
+KIP supports multiple user profiles, allowing different roles on board—such as captain, skipper, tactician, navigator, or engineer—to tailor the interface to their needs. Profiles can also be used to tie specific configuration arrangements to use cases or device form factors. See the Configurations help section for details.
 
 ## Remote Control Other KIP Displays
 Control which dashboard is shown on another KIP instance (for example: a mast display, a TV or pilot‑house screen that is hard to reach, or a device with no local input hardware).
@@ -101,7 +101,7 @@ Control which dashboard is shown on another KIP instance (for example: a mast di
 
 ### Requirements
 - Both devices must be connected to the same Signal K server.
-- You must be logged in (authenticated) on both devices (Connectivity tab → Login to Server enabled).
+- You must be signed in on both devices (Settings › Connectivity, Session block).
 - The target device must explicitly allow remote control (Display tab → Remote Control option group).
 
 ### Good Naming Practice

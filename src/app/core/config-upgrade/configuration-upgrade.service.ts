@@ -122,7 +122,7 @@ export class ConfigurationUpgradeService {
         this.pushError('Error fetching configuration data: ' + (error as Error).message);
       }
 
-    } else if (isAutoUpgradable(version) && this._settings.useSharedConfig) {
+    } else if (isAutoUpgradable(version) && this._settings.configOnServer) {
       await this.upgradeSharedConfigs();
 
     } else if (version === 12) {

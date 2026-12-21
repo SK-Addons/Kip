@@ -44,11 +44,6 @@ export const routes: Routes = [
     title: 'KIP - Data Inspector'
   },
   {
-    path: 'login',
-    loadComponent: () => import('./kip-ui/pages/login/widget-login.component').then(m => m.WidgetLoginComponent),
-    title: 'Login'
-  },
-  {
     path: '**',
     component: DashboardComponent,
     canMatch: [splitShellGuard]

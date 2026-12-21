@@ -64,7 +64,7 @@ export enum Policies {
  * Use in: Root Delta interface - Signal K (WebSocket stream) lowest level raw message interface.
  *
  * Description: lowest level object interface of all data updates send by the server. This includes
- * server Hello, request/response (PUTs, login, device token and validation) and data updates.
+ * server Hello, request/response (PUTs and device access requests) and data updates.
  *
  * @memberof signalk-interfaces
  */
@@ -92,16 +92,6 @@ export enum Policies {
     token: string;
     timeToLive?: number; //not yet implemented on server. Use token data to extract TTL
   };
-  //    Request/Response to User login session Token response structure
-  login?: {
-    token: string;
-    timeToLive?: number; //not yet implemented on server. Use token data to extract TTL
-  };
-  //    Request/Response to Token validation/renewal response structure  ** Not fully implemented in SK. Don,t use for now
-  validate?: {
-    token?: string;
-    timeToLive?: number; //not yet implemented on server. Use token data to extract TTL
-  }
   // used as only when something goes wrong server side or when socket status changes (ei. socket closed by server)
   errorMessage?: string;
 }

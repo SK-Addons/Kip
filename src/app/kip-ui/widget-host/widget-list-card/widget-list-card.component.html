@@ -25,10 +25,13 @@
           "
             [attr.title]="plugin.required ? 'Required' : 'Optional'"
           >
-            {{ plugin.enabled ? '✔' : '✖' }} {{ plugin.name }}
+            {{ plugin.enabled ? '✔' : '✖' }} {{ plugin.name }}{{ plugin.disabled ? ' (disabled)' : '' }}
             <span class="plugin-type-label">{{ plugin.required ? '' : '(optional)' }}</span>
           </span>
           @if (!last) {<span>, </span>}
+        }
+        @if (dependencyHint(); as hint) {
+          <span class="dependency-hint"> · {{ hint }}</span>
         }
       </div>
     }

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import type { Mock } from "vitest";
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -7,6 +8,7 @@ import { WidgetHistoryChartDialogComponent } from './widget-history-chart-dialog
 import { AppService } from '../../../core/services/app-service';
 import { HistoryApiClientService } from '../../../core/services/history-api-client.service';
 import { HistoryToChartMapperService } from '../../../core/services/history-to-chart-mapper.service';
+import { AuthenticationService } from '../../../core/session/authentication.service';
 import { UnitsService } from '../../../core/services/units.service';
 import { IWidget } from '../../../core/interfaces/widgets-interface';
 import { IKipSeriesDefinition } from '../../../core/services/kip-series-api-client.service';
@@ -22,6 +24,7 @@ describe('WidgetHistoryChartDialogComponent', () => {
     mapValuesToChartDatapoints: Mock;
   };
   let convertToUnitMock: Mock;
+  const canWrite = signal(true);
 
   const theme = {
     green: '#11aa44',
@@ -107,6 +110,7 @@ describe('WidgetHistoryChartDialogComponent', () => {
           }
         },
         { provide: HistoryApiClientService, useValue: historyApiClientMock },
+        { provide: AuthenticationService, useValue: { canWrite } },
         { provide: HistoryToChartMapperService, useValue: historyMapperMock },
         {
           provide: UnitsService,
@@ -119,6 +123,22 @@ describe('WidgetHistoryChartDialogComponent', () => {
 
     fixture = TestBed.createComponent(WidgetHistoryChartDialogComponent);
     component = fixture.componentInstance;
+  });
+
+  it.each([true, false])('D16 explains an empty chart by the rights when the session may not change data (can write: %s)', async writes => {
+    canWrite.set(writes);
+    historyMapperMock.mapValuesToChartDatapoints.mockReturnValue([]);
+    fixture = TestBed.createComponent(WidgetHistoryChartDialogComponent);
+    const message = (): string => {
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('.history-message')?.textContent ?? '';
+    };
+    try {
+      await vi.waitFor(() => expect(message()).toContain('No hist'));
+      expect(message().includes('Read/Write access')).toBe(!writes);
+    } finally {
+      canWrite.set(true);
+    }
   });
 
   it('uses axis-metric colors for BMS series and keeps first-entity lines solid', async () => {

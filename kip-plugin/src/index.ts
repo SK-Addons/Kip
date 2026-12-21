@@ -73,7 +73,7 @@ const start = (server: ServerAPI): Plugin => {
   const CONFIG_SCHEMA = {
     type: 'object',
     title: 'Remote Control and Data Series',
-    description: 'NOTE: All plugin settings are also managed from within KIP\'s Display Options panel. Changes made here will be overridden when KIP applies settings from the Display Options. See the KIP Time-Series help documentation for details.',
+    description: 'Server settings for KIP\'s history: whether KIP records history series for its widgets, and whether it offers them as History API provider `kip`. Each KIP display chooses in Settings › Display whether it reads widget history from KIP or from the server\'s default History API provider. See the KIP Time-Series help documentation for details.',
     properties: {
       nodeSqliteAvailable: {
         type: 'boolean',
@@ -90,7 +90,7 @@ const start = (server: ServerAPI): Plugin => {
       registerAsHistoryApiProvider: {
         type: 'boolean',
         title: 'Enable Query Provider',
-        description: 'The built-in History-API query provider is a feature that enables the plugin to respond to History-API requests. If you want to use another History-API provider, disable this option and configure your chosen History-API compatible provider accordingly and KIP will query that provider.',
+        description: 'Registers this plugin as History API provider `kip`, so KIP displays (and other apps) can read the series it records. It does not change the server\'s default History API provider, which you choose in Signal K.',
         default: true
       }
     }
@@ -1164,6 +1164,10 @@ const start = (server: ServerAPI): Plugin => {
     },
 
     registerWithRouter(router) {
+      // Signal K keeps plugin routes for administrators unless the plugin opens them: anyone signed in may
+      // read, and changing displays or history series needs Read/Write.
+      const reader = router.access('readonly');
+      const writer = router.access('readwrite');
       server.debug(`[KIP][ROUTES] register displays=${API_PATHS.DISPLAYS} instance=${API_PATHS.INSTANCE} screenIndex=${API_PATHS.SCREEN_INDEX} activeScreen=${API_PATHS.ACTIVATE_SCREEN}`);
 
       // Validate/normalize :displayId where present
@@ -1204,7 +1208,7 @@ const start = (server: ServerAPI): Plugin => {
         }
       })
 
-      router.put(`${API_PATHS.INSTANCE}`, async (req: Request & { displayId?: string }, res: Response) => {
+      writer.put(`${API_PATHS.INSTANCE}`, async (req: Request & { displayId?: string }, res: Response) => {
         logAuthTrace(req, 'route:PUT:INSTANCE:entry');
         server.debug(`[KIP][ROUTE] method=PUT path=${API_PATHS.INSTANCE} params=${JSON.stringify(req.params)} body=${JSON.stringify(req.body)}`);
         try {
@@ -1224,7 +1228,7 @@ const start = (server: ServerAPI): Plugin => {
         }
       });
 
-      router.put(`${API_PATHS.SCREEN_INDEX}`, async (req: Request & { displayId?: string }, res: Response) => {
+      writer.put(`${API_PATHS.SCREEN_INDEX}`, async (req: Request & { displayId?: string }, res: Response) => {
         logAuthTrace(req, 'route:PUT:SCREEN_INDEX:entry');
         server.debug(`[KIP][ROUTE] method=PUT path=${API_PATHS.SCREEN_INDEX} params=${JSON.stringify(req.params)} body=${JSON.stringify(req.body)}`);
         try {
@@ -1247,7 +1251,7 @@ const start = (server: ServerAPI): Plugin => {
         }
       });
 
-      router.put(`${API_PATHS.ACTIVATE_SCREEN}`, async (req: Request & { displayId?: string }, res: Response) => {
+      writer.put(`${API_PATHS.ACTIVATE_SCREEN}`, async (req: Request & { displayId?: string }, res: Response) => {
         logAuthTrace(req, 'route:PUT:ACTIVATE_SCREEN:entry');
         server.debug(`[KIP][ROUTE] method=PUT path=${API_PATHS.ACTIVATE_SCREEN} params=${JSON.stringify(req.params)} body=${JSON.stringify(req.body)}`);
         try {
@@ -1270,7 +1274,7 @@ const start = (server: ServerAPI): Plugin => {
         }
       });
 
-      router.get(API_PATHS.DISPLAYS, (req: Request, res: Response) => {
+      reader.get(API_PATHS.DISPLAYS, (req: Request, res: Response) => {
         server.debug(`[KIP][ROUTE] method=GET path=${API_PATHS.DISPLAYS} params=${JSON.stringify(req.params)}`);
         try {
           const displays = getAvailableDisplays();
@@ -1292,7 +1296,7 @@ const start = (server: ServerAPI): Plugin => {
         }
       });
 
-      router.get(`${API_PATHS.INSTANCE}`, (req: Request, res: Response) => {
+      reader.get(`${API_PATHS.INSTANCE}`, (req: Request, res: Response) => {
         server.debug(`[KIP][ROUTE] method=GET path=${API_PATHS.INSTANCE} params=${JSON.stringify(req.params)}`);
         try {
           const displayId = (req as Request & { displayId?: string }).displayId
@@ -1314,7 +1318,7 @@ const start = (server: ServerAPI): Plugin => {
         }
       });
 
-      router.get(`${API_PATHS.SCREEN_INDEX}`, (req: Request, res: Response) => {
+      reader.get(`${API_PATHS.SCREEN_INDEX}`, (req: Request, res: Response) => {
         server.debug(`[KIP][ROUTE] method=GET path=${API_PATHS.SCREEN_INDEX} params=${JSON.stringify(req.params)}`);
         try {
           const displayId = (req as Request & { displayId?: string }).displayId
@@ -1336,7 +1340,7 @@ const start = (server: ServerAPI): Plugin => {
         }
       });
 
-      router.get(`${API_PATHS.ACTIVATE_SCREEN}`, (req: Request, res: Response) => {
+      reader.get(`${API_PATHS.ACTIVATE_SCREEN}`, (req: Request, res: Response) => {
         server.debug(`[KIP][ROUTE] method=GET path=${API_PATHS.ACTIVATE_SCREEN} params=${JSON.stringify(req.params)}`);
         try {
           const displayId = (req as Request & { displayId?: string }).displayId
@@ -1358,7 +1362,7 @@ const start = (server: ServerAPI): Plugin => {
         }
       });
 
-      router.get(API_PATHS.SERIES, async (req: Request, res: Response) => {
+      reader.get(API_PATHS.SERIES, async (req: Request, res: Response) => {
         server.debug(`[KIP][ROUTE] method=GET path=${API_PATHS.SERIES} params=${JSON.stringify(req.params)}`);
         try {
           if (!ensureHistorySeriesServiceEnabledForRequest(res)) {
@@ -1375,7 +1379,7 @@ const start = (server: ServerAPI): Plugin => {
         }
       });
 
-      router.put(API_PATHS.SERIES_INSTANCE, async (req: Request, res: Response) => {
+      writer.put(API_PATHS.SERIES_INSTANCE, async (req: Request, res: Response) => {
         server.debug(`[KIP][ROUTE] method=PUT path=${API_PATHS.SERIES_INSTANCE} params=${JSON.stringify(req.params)} body=${JSON.stringify(req.body)}`);
         try {
           if (!ensureHistorySeriesServiceEnabledForRequest(res)) {
@@ -1418,7 +1422,7 @@ const start = (server: ServerAPI): Plugin => {
         }
       });
 
-      router.delete(API_PATHS.SERIES_INSTANCE, async (req: Request, res: Response) => {
+      writer.delete(API_PATHS.SERIES_INSTANCE, async (req: Request, res: Response) => {
         server.debug(`[KIP][ROUTE] method=DELETE path=${API_PATHS.SERIES_INSTANCE} params=${JSON.stringify(req.params)}`);
         try {
           if (!ensureHistorySeriesServiceEnabledForRequest(res)) {
@@ -1450,7 +1454,7 @@ const start = (server: ServerAPI): Plugin => {
         }
       });
 
-      router.post(API_PATHS.SERIES_RECONCILE, async (req: Request, res: Response) => {
+      writer.post(API_PATHS.SERIES_RECONCILE, async (req: Request, res: Response) => {
         server.debug(`[KIP][ROUTE] method=POST path=${API_PATHS.SERIES_RECONCILE} body=${JSON.stringify(req.body)}`);
         try {
           if (!ensureHistorySeriesServiceEnabledForRequest(res)) {

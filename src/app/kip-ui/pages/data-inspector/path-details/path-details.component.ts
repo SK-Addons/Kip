@@ -69,10 +69,7 @@ export class PathDetailsComponent {
     const unit = this.unit();
     return unit ? this.units.getSymbol(unit) || unit : '';
   });
-  protected readonly signalKLink = computed(() => {
-    const url = this.connection.signalKURL?.url;
-    return url ? `${url.replace(/\/$/, '')}/admin/#/databrowser` : null;
-  });
+  protected readonly signalKLink = `${this.connection.serverUrl}/admin/#/databrowser`;
 
   protected copyPath(): void {
     copyPathToClipboard(this.entry().path, this.clipboard, this.toast);

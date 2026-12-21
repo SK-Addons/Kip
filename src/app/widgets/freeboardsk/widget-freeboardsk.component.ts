@@ -1,11 +1,11 @@
-import { AuthenticationService, IAuthorizationToken } from './../../core/services/authentication.service';
+import { AuthenticationService } from '../../core/session/authentication.service';
 import { SettingsService } from './../../core/services/settings.service';
+import { SignalKConnectionService } from '../../core/services/signalk-connection.service';
 import { Component, ElementRef, effect, inject, input, viewChild, untracked } from '@angular/core';
 import { SafePipe } from "../../core/pipes/safe.pipe";
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { AppService, ITheme } from '../../core/services/app-service';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
 
 interface FreeboardCommandMessage {
@@ -35,10 +35,9 @@ export class WidgetFreeboardskComponent {
   private readonly appSettings = inject(SettingsService);
   private readonly app = inject(AppService);
   private readonly auth = inject(AuthenticationService);
+  private readonly connection = inject(SignalKConnectionService);
 
   protected iframe = viewChild.required<ElementRef<HTMLIFrameElement>>('freeboardSkIframe');
-
-  private readonly authToken = toSignal<IAuthorizationToken | null>(this.auth.authToken$, { initialValue: null });
 
   private iframeLoaded = false;
   protected widgetUrlSafe = '';
@@ -46,16 +45,12 @@ export class WidgetFreeboardskComponent {
 
   constructor() {
     effect(() => {
-      const token = this.authToken();
+      // A signed-in user's session cookie reaches Freeboard-SK by itself; a device token goes in the URL.
+      const deviceToken = this.auth.deviceTokenToSend();
 
       untracked(() => {
-        const loginToken = token?.token;
-        const signalkBaseUrl = this.appSettings.signalkUrl?.url;
-        this.widgetUrlSafe = signalkBaseUrl
-          ? (loginToken
-            ? `${signalkBaseUrl}/@signalk/freeboard-sk/?token=${loginToken}`
-            : `${signalkBaseUrl}/@signalk/freeboard-sk/`)
-          : '';
+        const freeboardUrl = `${this.connection.serverUrl}/@signalk/freeboard-sk/`;
+        this.widgetUrlSafe = deviceToken ? `${freeboardUrl}?token=${deviceToken}` : freeboardUrl;
       });
     });
 

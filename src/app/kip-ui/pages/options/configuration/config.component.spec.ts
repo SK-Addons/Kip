@@ -1,23 +1,25 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
+import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsConfigComponent } from './config.component';
-import { AuthenticationService, IAuthorizationToken } from '../../../../core/services/authentication.service';
+import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { StorageService } from '../../../../core/services/storage.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { SettingsService } from '../../../../core/services/settings.service';
 
-const createToken = (overrides: Partial<IAuthorizationToken> = {}): IAuthorizationToken => ({
-  token: 'token',
-  expiry: Date.now() / 1000 + 3600,
-  isDeviceAccessToken: true,
-  ...overrides
-});
+const isSignedIn = signal(false);
+const isDeviceSession = signal(false);
+const isAdmin = signal(false);
+/** A device access token session, signed in on the server. */
+const signInAsDevice = (admin = false): void => {
+  isSignedIn.set(true);
+  isDeviceSession.set(true);
+  isAdmin.set(admin);
+};
 
 describe('SettingsConfigComponent', () => {
   let component: SettingsConfigComponent;
   let fixture: ComponentFixture<SettingsConfigComponent>;
-  let authTokenSubject: BehaviorSubject<IAuthorizationToken | null>;
   let storageMock: {
     isAppDataSupported: boolean;
     listConfigs: ReturnType<typeof vi.fn>;
@@ -29,7 +31,7 @@ describe('SettingsConfigComponent', () => {
     show: ReturnType<typeof vi.fn>;
   };
   let settingsMock: {
-    useSharedConfig: boolean;
+    configOnServer: boolean;
     getAppConfig: ReturnType<typeof vi.fn>;
     getDashboardConfig: ReturnType<typeof vi.fn>;
     getThemeConfig: ReturnType<typeof vi.fn>;
@@ -42,7 +44,9 @@ describe('SettingsConfigComponent', () => {
   };
 
   beforeEach(async () => {
-    authTokenSubject = new BehaviorSubject<IAuthorizationToken | null>(null);
+    isSignedIn.set(false);
+    isDeviceSession.set(false);
+    isAdmin.set(false);
     storageMock = {
       isAppDataSupported: true,
       listConfigs: vi.fn().mockResolvedValue([
@@ -58,7 +62,7 @@ describe('SettingsConfigComponent', () => {
       show: vi.fn()
     };
     settingsMock = {
-      useSharedConfig: false,
+      configOnServer: false,
       getAppConfig: vi.fn(),
       getDashboardConfig: vi.fn(),
       getThemeConfig: vi.fn(),
@@ -75,9 +79,7 @@ describe('SettingsConfigComponent', () => {
       providers: [
         {
           provide: AuthenticationService,
-          useValue: {
-            authToken$: authTokenSubject.asObservable()
-          }
+          useValue: { isSignedIn, isDeviceSession, isAdmin }
         },
         { provide: StorageService, useValue: storageMock },
         { provide: ToastService, useValue: toastMock },
@@ -98,7 +100,7 @@ describe('SettingsConfigComponent', () => {
   });
 
   it('derives auth state and config options from signals', async () => {
-    authTokenSubject.next(createToken({ isDeviceAccessToken: true }));
+    signInAsDevice(true);
     fixture.detectChanges();
     await Promise.resolve();
     await fixture.whenStable();
@@ -108,6 +110,14 @@ describe('SettingsConfigComponent', () => {
     expect(component.isTokenTypeDevice).toBe(true);
     expect(component.saveConfigScope).toBe('global');
     expect(storageMock.listConfigs).toHaveBeenCalled();
+  });
+
+  it('saves a non-admin device\'s backups to its own scope: only admins can write Global', async () => {
+    signInAsDevice(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.saveConfigScope).toBe('user');
 
     expect(component.serverConfigOptions()).toEqual([
       { scope: 'global', name: 'multi-test2', key: 'global::multi-test2' },
@@ -160,7 +170,7 @@ describe('SettingsConfigComponent', () => {
   });
 
   it('uploading a configuration reloads only after the save resolves', async () => {
-    authTokenSubject.next(createToken({ isDeviceAccessToken: true }));
+    signInAsDevice();
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -186,7 +196,7 @@ describe('SettingsConfigComponent', () => {
   });
 
   it('does not reload when an uploaded configuration fails to save', async () => {
-    authTokenSubject.next(createToken({ isDeviceAccessToken: true }));
+    signInAsDevice();
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -234,7 +244,7 @@ describe('SettingsConfigComponent', () => {
   });
 
   it('rejects an uploaded file that is not valid JSON', async () => {
-    authTokenSubject.next(createToken({ isDeviceAccessToken: true }));
+    signInAsDevice();
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -336,7 +346,7 @@ describe('SettingsConfigComponent', () => {
   });
 
   it('reads the active config from memory when shared config is enabled', () => {
-    settingsMock.useSharedConfig = true;
+    settingsMock.configOnServer = true;
     settingsMock.getAppConfig.mockReturnValue({ a: 1 });
     settingsMock.getDashboardConfig.mockReturnValue([{ d: 1 }]);
     settingsMock.getThemeConfig.mockReturnValue({ t: 1 });
@@ -346,7 +356,7 @@ describe('SettingsConfigComponent', () => {
   });
 
   it('reads the active config from local storage when shared config is disabled', () => {
-    settingsMock.useSharedConfig = false;
+    settingsMock.configOnServer = false;
     settingsMock.loadConfigFromLocalStorage.mockImplementation((key: string) => ({ from: key }));
 
     expect(component.getActiveConfig()).toEqual({

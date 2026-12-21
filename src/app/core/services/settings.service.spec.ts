@@ -1,9 +1,13 @@
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { SettingsService } from './settings.service';
 import { StorageService } from './storage.service';
+import { AuthenticationService } from '../session/authentication.service';
+import { signal } from '@angular/core';
+import type { TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
+import { sessionOf } from '../../../test-helpers/session.test-helper';
 
 describe('SettingsService', () => {
   it('should be created', () => {
@@ -19,6 +23,7 @@ describe('SettingsService', () => {
       isRemoteContextBootstrapped: () => boolean;
       initConfig: unknown;
       setConfig: ReturnType<typeof vi.fn>;
+      writeRefused$: Subject<void>;
     };
     let snackMock: { open: ReturnType<typeof vi.fn> };
     let service: SettingsService;
@@ -29,7 +34,8 @@ describe('SettingsService', () => {
         storageServiceReady$: new BehaviorSubject<boolean>(true),
         isRemoteContextBootstrapped: () => false,
         initConfig: null,
-        setConfig: vi.fn().mockResolvedValue(null)
+        setConfig: vi.fn().mockResolvedValue(null),
+        writeRefused$: new Subject<void>()
       };
       snackMock = { open: vi.fn() };
 
@@ -42,7 +48,7 @@ describe('SettingsService', () => {
       });
 
       service = TestBed.inject(SettingsService);
-      service.useSharedConfig = true;
+      service.configStorage = 'server';
       vi.spyOn(service, 'reloadApp').mockImplementation(() => undefined);
     });
 
@@ -90,19 +96,30 @@ describe('SettingsService', () => {
 
   describe('startup with a configuration to upgrade', () => {
     const connection = {
-      configVersion: 12, kipUUID: 'kip-1', signalKUrl: 'http://boat.local:3000', proxyEnabled: false, signalKSubscribeAll: false,
-      useDeviceToken: false, loginName: 'skipper', loginPassword: 'secret', sharedConfigName: 'default'
+      configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: true
     };
     const dashboards = [{ id: 'd-0', name: 'Main', configuration: [] }];
     let patchConfig: ReturnType<typeof vi.fn>;
+    let setConfig: ReturnType<typeof vi.fn>;
+    let snackOpen: ReturnType<typeof vi.fn>;
+    let refreshLoginStatus: ReturnType<typeof vi.fn>;
+    let writeRefused$: Subject<void>;
+    let getDefaultConfigTemplate: ReturnType<typeof vi.fn>;
 
-    const start = (configVersion: number, useSharedConfig: boolean, appExtra: Record<string, unknown> = {}): SettingsService => {
+    /** Starts SettingsService with the configuration on the server (signed in) or in the browser. */
+    const start = (configVersion: number, signedIn: boolean, appExtra: Record<string, unknown> = {}, level: TSkUserLevel = 'readwrite'): SettingsService => {
       const app = { configVersion, notificationConfig: {}, unitDefaults: {}, dataSets: [], ...appExtra };
-      localStorage.setItem('connectionConfig', JSON.stringify({ ...connection, useSharedConfig }));
+      localStorage.setItem('connectionConfig', JSON.stringify(connection));
       localStorage.setItem('appConfig', JSON.stringify(app));
       localStorage.setItem('dashboardsConfig', JSON.stringify(dashboards));
       localStorage.setItem('themeConfig', JSON.stringify({ themeName: '' }));
       patchConfig = vi.fn();
+      setConfig = vi.fn().mockResolvedValue(null);
+      snackOpen = vi.fn();
+      refreshLoginStatus = vi.fn().mockResolvedValue(undefined);
+      writeRefused$ = new Subject<void>();
+      getDefaultConfigTemplate = vi.fn().mockResolvedValue(null);
+      const session = signedIn ? sessionOf('user', { name: 'captain', level }) : sessionOf('anonymous');
       TestBed.configureTestingModule({
         providers: [
           {
@@ -111,10 +128,14 @@ describe('SettingsService', () => {
               storageServiceReady$: new BehaviorSubject<boolean>(true),
               isRemoteContextBootstrapped: () => true,
               initConfig: { app, dashboards, theme: { themeName: '' } },
-              patchConfig
+              patchConfig,
+              setConfig,
+              writeRefused$,
+              getDefaultConfigTemplate
             }
           },
-          { provide: MatSnackBar, useValue: { open: vi.fn() } }
+          { provide: MatSnackBar, useValue: { open: snackOpen } },
+          { provide: AuthenticationService, useValue: { isSignedIn: signal(signedIn), session: signal(session), refreshLoginStatus } }
         ]
       });
       return TestBed.inject(SettingsService);
@@ -122,11 +143,11 @@ describe('SettingsService', () => {
 
     afterEach(() => localStorage.clear());
 
-    it.each([12, 13])('keeps the server URL and login with a version %i configuration', version => {
+    it.each([12, 13])('keeps the connection settings with a version %i configuration', version => {
       const service = start(version, true);
 
       expect(service.configUpgrade()).toBe(version === 12);
-      expect(service.getConnectionConfig()).toMatchObject({ configVersion: 12, signalKUrl: 'http://boat.local:3000', loginName: 'skipper' });
+      expect(service.getConnectionConfig()).toMatchObject({ configVersion: 13, kipUUID: 'kip-1', signInExpected: true });
     });
 
     it('does not save the old shared configuration over the upgraded one', () => {
@@ -153,6 +174,72 @@ describe('SettingsService', () => {
       service.saveDashboards([]);
 
       expect(patchConfig).toHaveBeenCalledWith('Dashboards', []);
+    });
+
+    it('C3 keeps a read-only account\'s changes in memory', () => {
+      const service = start(13, true, {}, 'readonly');
+      patchConfig.mockClear();
+
+      service.saveDashboards([]);
+      service.setInstanceName('Helm');
+
+      expect(service.configStorage).toBe('server-read-only');
+      expect(patchConfig).not.toHaveBeenCalled();
+      expect(localStorage.getItem('dashboardsConfig')).toBe(JSON.stringify(dashboards));
+    });
+
+    it('C3 refuses to replace a read-only account\'s server configuration', () => {
+      const service = start(13, true, {}, 'readonly');
+      vi.spyOn(service, 'reloadApp').mockImplementation(() => undefined);
+
+      service.loadDemoConfig();
+      service.resetSettings();
+
+      expect(setConfig).not.toHaveBeenCalled();
+      expect(service.reloadApp).not.toHaveBeenCalled();
+      expect(snackOpen).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['the template when there is one', { app: { configVersion: 13 }, dashboards: [{ id: 'd-1' }], theme: { themeName: '' } }],
+      ['the blank configuration otherwise', null]
+    ])('D7 creates a server configuration from %s', async (_case, template) => {
+      const service = start(13, true);
+      vi.spyOn(service, 'reloadApp').mockImplementation(() => undefined);
+      getDefaultConfigTemplate.mockResolvedValueOnce(template);
+
+      service.resetSettings();
+      await vi.waitFor(() => expect(service.reloadApp).toHaveBeenCalled());
+
+      expect(setConfig).toHaveBeenCalledWith('user', 'default', template ?? expect.objectContaining({ dashboards: [] }));
+      // Starting fresh on the server keeps the dashboards this browser has.
+      expect(localStorage.getItem('dashboardsConfig')).toBe(JSON.stringify(dashboards));
+    });
+
+    it('E5 D6/D9 keeps changes in memory once the server refuses a save because the rights were lowered', async () => {
+      const service = start(13, true);
+      refreshLoginStatus.mockResolvedValue(sessionOf('user', { name: 'captain', level: 'readonly' }));
+      patchConfig.mockClear();
+
+      writeRefused$.next();
+      await vi.waitFor(() => expect(service.configStorage).toBe('server-read-only'));
+      service.saveDashboards([]);
+
+      expect(refreshLoginStatus).toHaveBeenCalledWith({ force: true });
+      expect(patchConfig).not.toHaveBeenCalled();
+      expect(snackOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it('D9 leaves a refused save to the restart when the user is no longer signed in', async () => {
+      const service = start(13, true);
+      refreshLoginStatus.mockResolvedValue(sessionOf('signed-out'));
+
+      writeRefused$.next();
+      await vi.waitFor(() => expect(refreshLoginStatus).toHaveBeenCalled());
+      await Promise.resolve();
+
+      expect(service.configStorage).toBe('server');
+      expect(snackOpen).not.toHaveBeenCalled();
     });
 
     it.each([{}, { widgetTitleSize: 'huge' }])('has no widget title size until the user chooses one: %o', appExtra => {

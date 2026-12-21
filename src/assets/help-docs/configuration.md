@@ -1,11 +1,26 @@
 ## Configuration Management
 
-KIP provides a "Login to Server" option that determines where your configuration is stored. It is **strongly recommended** to enable server login in the **Settings** under the **Connectivity** tab. This ensures your configurations are stored remotely on the Signal K server and allows automatic loading of configuration from any device. See the "Creating a Signal K user" section below for information on how to create a user.
+Where KIP stores your configuration depends on whether you are signed in to the Signal K server:
 
-- **Login to Server Enabled** (recommended setting): Configuration is stored remotely on the Signal K server. This mode allow automatic loading of your configuration from any device (also known as configuration sharing).
-- **Login to Server Disabled** (default value): Configuration is saved on your computer/device, in the browser's private storage. In this mode, the configuration is per browser.
+- **Signed in** (recommended): the configuration is stored on the Signal K server, under your user. It loads on any device where you sign in with the same user (configuration sharing).
+- **Not signed in**: the configuration is saved in this browser only.
 
-You can manage your configurations using the **Configurations** page, accessible from the right menu. Depending on your login mode, different management options are available.
+At first start, KIP asks you to sign in when the server's security is on. Enter a Signal K user and password, or choose **Continue without signing in** when the server lets anyone read its data. KIP remembers the choice. To sign in, out, or as another user later, use the **Session** block at the top of **Settings › Connectivity**. See "Creating a Signal K user" below to create a user.
+
+You can manage your configurations using the **Configurations** page, accessible from the right menu. Depending on whether you are signed in, different management options are available.
+
+## Signing In
+
+KIP uses the Signal K server's own session, the same as the Signal K Admin UI:
+
+- Each browser keeps its own session. Signing in or out on your phone does not change the session of another device, and two devices can be signed in as different users.
+- In one browser, KIP and the Admin UI share the session: signing in as another user, or signing out, in one of them changes the other.
+- You stay signed in until you sign out. KIP never stores your password.
+- KIP shows your access level in the Session block: **Admin**, **Read/Write** or **Read only**. A Read only user loads its configuration but cannot save changes.
+- When the server uses single sign-on (SSO), the sign-in dialog shows **Sign in with** and the provider's name: it opens the provider's sign-in page, then brings you back to KIP, signed in. **Use a Signal K account** shows the user and password form instead, for an account made on the Signal K server. When the server signs in through SSO by itself, KIP goes to the provider's page at start without asking. Signing out of KIP does not sign you out of the provider: to sign in as someone else, use a Signal K account or sign out at the provider.
+- When the server's security is off, there is nothing to sign in to: everyone has full access, and the configuration stays in the browser.
+
+A display without a user, such as a kiosk, can instead use **device access**: it connects on its own, with the rights an administrator approves. See [Device Access](#/help/device-access.md).
 
 ## Creating a Signal K User
 
@@ -17,7 +32,7 @@ To log in to Signal K, you must first create a user. Follow these steps to creat
 4. Assign **Read/Write** permissions at a minimum. To allow access to the Global storage scope, assign **Admin** permissions as well.
 5. Click **Apply** to save the new user.
 
-## Login to Server Mode
+## Signed In
 
 >In this mode, your configuration is shared across all devices **as long as you authenticate to Signal K using the same User ID**. It's that simple!
 
@@ -29,29 +44,30 @@ On the **Configurations** page, you can perform the following actions:
 
 ### Storage Scopes
 
-When using "Login to Server" mode, you can save and retrieve configuration backups from different storage scopes. Think of storage scopes as separate folders:
+When signed in, you can save and retrieve configuration backups from different storage scopes. Think of storage scopes as separate folders:
 
 - **User Scope**: Each user has their own private storage space. Users cannot access or view each other's storage.
-- **Global Scope**: Accessible only to users with Signal K "Admin" permissions. This shared storage space allows configuration backups to be shared between users. To share configurations, both users must, at least temporarily, have admin permissions.
+- **Global Scope**: Shared by everyone on the server. Only users with Signal K "Admin" permissions can save to it; everyone can read it.
 
-### Going Back to KIP 4
+### Default Configuration Template
 
-KIP 5 converts your KIP 4 configurations the first time you open it. KIP 4 cannot read a converted configuration.
+An admin can choose the configuration people start with. Arrange the dashboards, then save the active configuration to the **Global** scope with the name `defaultConfigTemplate`. KIP then uses it:
 
-- **Login to Server mode**: KIP 5 saves its configurations in a new file, `13.0.0.json`, and never changes the KIP 4 file, `11.0.0.json`. If you reinstall KIP 4, it finds its configurations as you left them. Changes made in one version do not appear in the other. Both files are on the Signal K server, in `~/.signalk/applicationData/users/(username)/kip/` and `~/.signalk/applicationData/global/kip/`.
-- **Local storage**: the converted configuration replaces the old one in your browser. Before you open KIP 5, use **Download** to keep a copy that KIP 4 can load. KIP also keeps one in the local storage entry `configBackupV12`.
+- when a user creates their first configuration on the server;
+- for read-only users who have no configuration of their own (they can rearrange it, but changes are not saved);
+- the first time someone opens KIP without signing in, when the server allows it.
 
-Global configurations need Signal K "Admin" permissions: they are converted when a user who already has them opens KIP 5 for the first time.
+Changing the template later does not change configurations already created. Without a template, KIP starts from a blank configuration.
 
 ## Planning Configurations
 
-If you log in with the same user credentials, your configuration will be consistent across all devices and browsers. 
+If you sign in with the same user, your configuration will be consistent across all devices and browsers. 
 
 To manage configurations for different devices, stations, or roles, you can create separate Signal K users, each with their own configurations. This approach allows you to tailor configurations to specific use cases. Plan carefully to take full advantage of KIP's flexible configuration management.
 
 ## Local Storage
 
-If you do not log in to the server, KIP saves and retrieves configuration changes using your browser's local storage. In this mode:
+If you do not sign in to the server, KIP saves and retrieves configuration changes using your browser's local storage. In this mode:
 
 - Each browser instance has its own independent configuration.
 - Configurations **cannot be shared** between different devices or browsers.
