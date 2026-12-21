@@ -30,6 +30,8 @@
   <mat-dialog-actions>
     @if (canContinueWithoutSignIn()) {
       <button mat-button type="button" class="secondary-action" (click)="continueWithoutSignIn()">Continue without signing in</button>
+    } @else if (canRequestDeviceAccess()) {
+      <button mat-button type="button" class="secondary-action" (click)="requestDeviceAccess()">Request device access</button>
     }
     <button mat-flat-button type="submit" [disabled]="form.invalid || signingIn()">Sign in</button>
   </mat-dialog-actions>

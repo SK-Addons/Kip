@@ -25,6 +25,8 @@ A display without a user, such as a kiosk, can instead use a **device access tok
 - **Admin**: the same, plus what only an administrator can do in KIP, such as saving configurations shared with everyone. This does not sign the Signal K Admin UI in: it uses its own sign-in.
 - **Read only**: the display starts from the default configuration template each time; changes are not saved.
 
+On a server that does not let anyone read without an account, KIP asks to sign in at start: choose **Request device access** there, next to **Sign in**, and KIP waits on the start screen until the request is approved.
+
 A display with a device access token always connects as that device, even when someone signs in to the Signal K Admin UI in the same browser. To use it otherwise, choose **Remove device access**. When the server revokes the access, or it expires, KIP deletes the token, says so, and you can request it again.
 
 ## Creating a Signal K User

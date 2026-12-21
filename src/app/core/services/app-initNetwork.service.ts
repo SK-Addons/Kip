@@ -311,12 +311,50 @@ export class AppNetworkInitService {
    * @returns True when KIP restarts.
    */
   private async signInAtStartup(): Promise<boolean> {
-    this.showStartupStep('Waiting for sign-in...');
-    const result = await firstValueFrom(this.injector.get(DialogService).openSignInDialog(true));
-    this.config.signInExpected = result === 'signed-in';
-    this.setLocalStorageConfig();
-    if (result === 'signed-in') this.restart();
-    return result === 'signed-in';
+    const dialogs = this.injector.get(DialogService);
+    for (;;) {
+      this.showStartupStep('Waiting for sign-in...');
+      const result = await firstValueFrom(dialogs.openSignInDialog(true));
+      if (result === 'request-device') {
+        // Approved: KIP restarts as the device. Else, back to the sign-in dialog.
+        if (await this.requestDeviceAccessAtStartup(dialogs)) {
+          this.restart();
+          return true;
+        }
+        continue;
+      }
+      this.config.signInExpected = result === 'signed-in';
+      this.setLocalStorageConfig();
+      if (result === 'signed-in') this.restart();
+      return result === 'signed-in';
+    }
+  }
+
+  /**
+   * Requests device access from the startup screen (D12): explains it, sends the request over HTTP, and
+   * waits for the administrator's answer, which the user can stop waiting for.
+   *
+   * @returns True when the request was approved and the token kept.
+   */
+  private async requestDeviceAccessAtStartup(dialogs: DialogService): Promise<boolean> {
+    if (!await firstValueFrom(dialogs.openDeviceAccessDialog())) return false;
+    this.showStartupStep('Waiting for approval...');
+    const waiting = dialogs.openDeviceAccessWaitDialog();
+    let stopped = false;
+    const closed = firstValueFrom(waiting.afterClosed()).then(() => { stopped = true; });
+    const outcome = await this.auth.requestDeviceAccess(this.config.kipUUID, () => stopped);
+    if (!stopped) waiting.close();
+    await closed;
+    if (outcome === 'denied' || outcome === 'failed') {
+      await firstValueFrom(dialogs.openChoiceDialog({
+        title: outcome === 'denied' ? 'Device access denied' : 'Device access request failed',
+        message: [outcome === 'denied'
+          ? 'The administrator denied device access for this device.'
+          : 'The Signal K server did not accept the request. Check that it accepts device access requests, then try again.'],
+        primaryLabel: 'OK'
+      }));
+    }
+    return outcome === 'approved';
   }
 
   /** Reloads KIP; the rest of this startup is skipped. */

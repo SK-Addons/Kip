@@ -5,7 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SettingsService } from './settings.service';
 import { ISignalKDeltaMessage } from '../interfaces/signalk-interfaces';
 import { SignalKDeltaService } from './signalk-delta.service';
-import { AuthenticationService } from './authentication.service';
+import { AuthenticationService, DEVICE_ACCESS_DESCRIPTION } from './authentication.service';
 import { UUID } from '../utils/uuid.util'
 import { ToastService } from './toast.service';
 
@@ -81,7 +81,7 @@ export class SignalkRequestsService {
       requestId: requestId,
       accessRequest: {
         clientId: this.settings.KipUUID,
-        description: "KIP Instrument MDF"
+        description: DEVICE_ACCESS_DESCRIPTION
       }
     }
 

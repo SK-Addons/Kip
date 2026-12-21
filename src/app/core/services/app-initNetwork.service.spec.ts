@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, Subject, of } from 'rxjs';
 import { Router } from '@angular/router';
 
 import { AppNetworkInitService } from './app-initNetwork.service';
@@ -34,7 +34,9 @@ describe('AppNetworkInitService', () => {
     const mockAuth = {
         isSignedIn,
         session,
-        refreshLoginStatus: vi.fn()
+        refreshLoginStatus: vi.fn(),
+        requestDeviceAccess: vi.fn(),
+        logout: vi.fn().mockResolvedValue(undefined)
     };
     /** The session the server reports at startup. */
     const startWith = (kind: TSessionKind, level: TSkUserLevel | null = kind === 'user' || kind === 'device' ? 'readwrite' : null): void => {
@@ -42,7 +44,12 @@ describe('AppNetworkInitService', () => {
         session.set(sessionOf(kind, { level }));
         mockAuth.refreshLoginStatus.mockResolvedValue(sessionOf(kind, { level }));
     };
-    const mockDialogs = { openSignInDialog: vi.fn() };
+    const mockDialogs = {
+        openSignInDialog: vi.fn(),
+        openDeviceAccessDialog: vi.fn(),
+        openDeviceAccessWaitDialog: vi.fn(),
+        openChoiceDialog: vi.fn().mockReturnValue(of(true))
+    };
 
     const mockConnectionStateMachine = {
         state$,
@@ -166,6 +173,30 @@ describe('AppNetworkInitService', () => {
             expect(signedInExpected()).toBe(true);
             // The page reloads: this startup does not open the WebSocket.
             expect(mockConnectionStateMachine.enableWebSocketMode).not.toHaveBeenCalled();
+        });
+
+        it.each(['approved', 'denied'] as const)('D12 requests device access from the startup dialog (%s)', async outcome => {
+            storeConnection(true);
+            startWith('signed-out');
+            mockDialogs.openSignInDialog.mockReturnValueOnce(of('request-device')).mockReturnValue(of('signed-in'));
+            mockDialogs.openDeviceAccessDialog.mockReturnValue(of(true));
+            const waitClosed = new Subject<boolean>();
+            mockDialogs.openDeviceAccessWaitDialog.mockReturnValue({ afterClosed: () => waitClosed, close: () => { waitClosed.next(true); waitClosed.complete(); } });
+            mockAuth.requestDeviceAccess.mockResolvedValue(outcome);
+            const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
+
+            await service.initNetworkServices();
+
+            expect(mockAuth.requestDeviceAccess).toHaveBeenCalledWith('kip-1', expect.any(Function));
+            if (outcome === 'approved') {
+                expect(reload).toHaveBeenCalledTimes(1);
+                expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(1);
+            } else {
+                // Denied: told, then back to the sign-in dialog (signed in on the second try here).
+                expect(mockDialogs.openChoiceDialog).toHaveBeenCalledWith(expect.objectContaining({ title: 'Device access denied' }));
+                expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(2);
+                expect(reload).toHaveBeenCalledTimes(1);
+            }
         });
 
         it('C4 asks to sign in on a readable server only when this device signs in, and remembers continuing without', async () => {

@@ -2,15 +2,15 @@ import { Component, inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle } from '@angular/material/dialog';
 import { MatButton } from '@angular/material/button';
 
-/** A question with two answers, both of which lead somewhere usable: no close button, no Escape. */
+/** A question with one or two answers, each of which leads somewhere usable: no close button, no Escape. */
 export interface IDialogChoiceData {
   title: string;
   /** Paragraphs of the question. */
   message: string[];
   /** The recommended answer (filled button); the dialog closes with true. */
   primaryLabel: string;
-  /** The other answer (text button); the dialog closes with false. */
-  secondaryLabel: string;
+  /** The other answer (text button); the dialog closes with false. Without it, only the primary answer. */
+  secondaryLabel?: string;
 }
 
 /**

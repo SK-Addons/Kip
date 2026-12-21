@@ -17,8 +17,11 @@ export interface ISignInDialogData {
   startup: boolean;
 }
 
-/** How the sign-in dialog closed: signed in, or continuing without an account. Undefined: closed. */
-export type TSignInDialogResult = 'signed-in' | 'continue' | undefined;
+/**
+ * How the sign-in dialog closed: signed in, continuing without an account, or asking for device access
+ * (both at startup only). Undefined: closed.
+ */
+export type TSignInDialogResult = 'signed-in' | 'continue' | 'request-device' | undefined;
 
 /**
  * Signs in with a Signal K user and password. The server keeps the session in its cookie; the caller
@@ -48,6 +51,14 @@ export class SignInDialogComponent {
 
   /** At startup, continuing without an account is offered only when the server lets anyone read. */
   protected readonly canContinueWithoutSignIn = computed(() => this.data.startup && this.auth.session().anonymousReadAllowed);
+  /**
+   * At startup, on a server without anonymous read, device access is the only way in for a fixed display:
+   * offered when the server accepts requests (D12).
+   */
+  protected readonly canRequestDeviceAccess = computed(() => {
+    const session = this.auth.session();
+    return this.data.startup && !session.anonymousReadAllowed && session.deviceAccessRequestsAllowed;
+  });
 
   protected async signIn(): Promise<void> {
     if (this.form.invalid || this.signingIn()) return;
@@ -65,6 +76,10 @@ export class SignInDialogComponent {
 
   protected continueWithoutSignIn(): void {
     this.dialogRef.close('continue');
+  }
+
+  protected requestDeviceAccess(): void {
+    this.dialogRef.close('request-device');
   }
 
   private messageFor(failure: ISkHttpError): string {

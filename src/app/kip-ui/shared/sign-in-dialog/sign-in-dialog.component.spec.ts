@@ -74,6 +74,14 @@ describe('SignInDialogComponent', () => {
     expect(dialogRef.close).toHaveBeenCalledWith('continue');
   });
 
+  it('D12 at startup, offers device access on a server without anonymous read that accepts requests', () => {
+    open(true, 'signed-out');
+    session.set(sessionOf('signed-out', { deviceAccessRequestsAllowed: true }));
+    fixture.detectChanges();
+    buttonNamed('Request device access')?.click();
+    expect(dialogRef.close).toHaveBeenCalledWith('request-device');
+  });
+
   it('C5 at startup, cannot be left without signing in', () => {
     open(true, 'signed-out');
     expect(buttonNamed('Continue without signing in')).toBeUndefined();

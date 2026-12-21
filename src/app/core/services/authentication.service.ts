@@ -17,6 +17,21 @@ const DEVICE_ACCESS_ENDED_KEY = 'kipDeviceAccessEnded';
 const LOGIN_STATUS_PATH = '/skServer/loginStatus';
 const LOGIN_PATH = '/signalk/v1/auth/login';
 const LOGOUT_PATH = '/signalk/v1/auth/logout';
+const ACCESS_REQUEST_PATH = '/signalk/v1/access/requests';
+/** How often KIP asks whether a device access request was answered. */
+const ACCESS_REQUEST_POLL_MS = 2000;
+/** How the device access request names KIP in the Admin UI. */
+export const DEVICE_ACCESS_DESCRIPTION = 'KIP Instrument MDF';
+
+/** Signal K's answer about a device access request. */
+interface IAccessRequestAnswer {
+  href?: string;
+  state?: string;
+  accessRequest?: { permission?: string; token?: string };
+}
+
+/** How a device access request ended. */
+export type TDeviceAccessOutcome = 'approved' | 'denied' | 'cancelled' | 'failed';
 const LOGIN_STATUS_TIMEOUT_MS = 5000; // a hung server must not block the startup
 const RECENT_CHECK_MS = 2000; // checks asked within this time of an answer reuse it (socket open right after startup)
 const USER_LEVELS: readonly TSkUserLevel[] = ['admin', 'readwrite', 'readonly'];
@@ -200,6 +215,35 @@ export class AuthenticationService {
     localStorage.setItem(DEVICE_TOKEN_KEY, JSON.stringify(stored));
     this._deviceToken.set(deviceToken);
     void this.refreshLoginStatus({ force: true });
+  }
+
+  /**
+   * Asks the server for a device access token over HTTP, which works without an account even where the
+   * server refuses anonymous read, then waits for the administrator's answer (D12 in
+   * `session-scenarios.md`). An approved token is kept, as with `setDeviceAccessToken`.
+   *
+   * @param clientId This display's id (`kipUUID`).
+   * @param cancelled Checked while waiting: true stops waiting (the server keeps the request).
+   * @returns How the request ended.
+   * @example const outcome = await auth.requestDeviceAccess(kipUUID, () => userCancelled);
+   */
+  public async requestDeviceAccess(clientId: string, cancelled: () => boolean): Promise<TDeviceAccessOutcome> {
+    const sent = await skHttpRequest<IAccessRequestAnswer>(this.http, 'POST', this.connection.serverUrl + ACCESS_REQUEST_PATH, {
+      body: { clientId, description: DEVICE_ACCESS_DESCRIPTION }
+    });
+    const href = sent.ok ? sent.data?.href : undefined;
+    if (!href) return 'failed';
+    while (!cancelled()) {
+      await new Promise(resolve => setTimeout(resolve, ACCESS_REQUEST_POLL_MS));
+      if (cancelled()) break;
+      const answer = await skHttpRequest<IAccessRequestAnswer>(this.http, 'GET', this.connection.serverUrl + href);
+      if (!answer.ok || answer.data?.state !== 'COMPLETED') continue;
+      const token = answer.data.accessRequest?.token;
+      if (answer.data.accessRequest?.permission !== 'APPROVED' || !token) return 'denied';
+      this.setDeviceAccessToken(token);
+      return 'approved';
+    }
+    return 'cancelled';
   }
 
   /**

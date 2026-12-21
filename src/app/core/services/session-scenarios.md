@@ -108,7 +108,7 @@ configuration, in order. "Default" is KIP's blank configuration.
 | C2 | P1, P2 | M2, M3 | When nobody is signed in and `signInExpected` (always in M2−/M3−) | S1; none: first start (below) | S1 | "Signed in as <name>", Admin or Read/Write; Sign out, Switch user [ok] |
 | C3 | P3 | M2, M3 | Same as C2 | S1, else S3 template, else default | S5 | "Signed in as <name>", Read only, says it cannot change the boat data; Sign out, Switch user [ok] |
 | C4 | P4 | M2+, M3+ | When `signInExpected` | S4; first time: copied from S3 template, else default | S4 | "Connected without signing in", Read only; Request device access (if accepted), Sign in [ok] |
-| C5 | nobody | M2−, M3− | Always | nothing until sign-in | — | (sign-in dialog) [ok] |
+| C5 | nobody | M2−, M3− | Always | nothing until sign-in | — | (sign-in dialog, with Request device access when the server accepts requests) [ok] |
 | C6 | P5 readwrite/admin | M2, M3 | Never | S2; none: first start (below) | S2 | "Device access: <id>", granted level; Remove device access only [ok] |
 | C7 | P5 readonly | M2, M3 | Never | S2, else S3 template, else default | S5 | Same as C6, says it cannot change the boat data [ok] |
 | C8 | P5 | M1 | Never | Same as C1 (no token needed, device access not offered) | S4 | Same as C1 [ok] |
@@ -261,9 +261,10 @@ What happens to a running KIP. Applies to every participant unless said.
 ## 6. Sign-in dialog
 
 - **At startup** (KIP still loading): the dialog shows over the startup spinner, without dimming it. It
-  cannot be closed (no close button, no Escape). It offers "Continue without signing in" when the server
-  allows anonymous read, and shows the server version and address. Signing in restarts KIP as that user.
-  [ok]
+  cannot be closed (no close button, no Escape). Its low-key action, left of Sign in, depends on the
+  server: "Continue without signing in" when it allows anonymous read; else "Request device access"
+  when it accepts device access requests (the only way for a fixed display to connect there); else
+  none. Signing in restarts KIP as that user. [ok]
 - **Once KIP runs** (Sign in, Switch user): the dialog opens over KIP with KIP's usual dialog backdrop,
   closes with its close button or Escape, and shows neither the continue link nor the server line. [ok]
 
@@ -306,6 +307,10 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   in to the Admin UI in another tab of the same browser: it stays the device, with the device's
   configuration. The server reads the cookie before the device token on REST, so KIP's requests
   with the device token leave the cookie out (fetch `credentials: 'omit'`); the WebSocket uses the token.
+- **D12 Device access from the startup sign-in dialog.** On a server without anonymous read (M2−/M3−),
+  the startup sign-in dialog offers Request device access instead of Continue without signing in, so a
+  fixed display can connect there (U-A4). The request goes through Signal K's REST access request,
+  which works without an account; KIP waits for the answer on the startup screen.
 
 ## 9. Open questions
 

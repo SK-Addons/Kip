@@ -5,6 +5,8 @@
   }
 </mat-dialog-content>
 <mat-dialog-actions>
-  <button mat-button type="button" [mat-dialog-close]="false">{{ data.secondaryLabel }}</button>
+  @if (data.secondaryLabel) {
+    <button mat-button type="button" [mat-dialog-close]="false">{{ data.secondaryLabel }}</button>
+  }
   <button mat-flat-button type="button" [mat-dialog-close]="true" cdkFocusInitial>{{ data.primaryLabel }}</button>
 </mat-dialog-actions>

@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Subject } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthenticationService } from './authentication.service';
 import { SignalKConnectionService } from './signalk-connection.service';
 import { AppLifecycleService } from './app-lifecycle.service';
@@ -243,6 +243,52 @@ describe('AuthenticationService', () => {
 
       expect(service.deviceToken()?.token).toBe(token);
       expect(service.consumeDeviceAccessEnded()).toBe(false);
+    });
+
+    describe('D12 request over HTTP', () => {
+      const REQUESTS_URL = `${SERVER}/signalk/v1/access/requests`;
+      const POLL_URL = `${SERVER}/signalk/v1/requests/r-1`;
+
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      const send = (cancelled = () => false) => {
+        create();
+        const outcome = service.requestDeviceAccess('kip-uuid', cancelled);
+        const post = httpMock.expectOne(REQUESTS_URL);
+        expect(post.request.body).toEqual({ clientId: 'kip-uuid', description: 'KIP Instrument MDF' });
+        post.flush({ state: 'PENDING', href: '/signalk/v1/requests/r-1' }, { status: 202, statusText: 'Accepted' });
+        return outcome;
+      };
+      const answer = async (body: object): Promise<void> => {
+        await vi.advanceTimersByTimeAsync(2000);
+        httpMock.expectOne(POLL_URL).flush(body);
+      };
+
+      it('keeps the token once the administrator approves', async () => {
+        const token = jwt({ device: 'kip-uuid' });
+        const outcome = send();
+        await answer({ state: 'PENDING' });
+        await answer({ state: 'COMPLETED', accessRequest: { permission: 'APPROVED', token } });
+        expect(await outcome).toBe('approved');
+        expect(service.deviceToken()?.token).toBe(token);
+        httpMock.expectOne(STATUS_URL).flush({ status: 'loggedIn', username: 'kip-uuid', userLevel: 'readwrite' });
+      });
+
+      it('reports a denied request', async () => {
+        const outcome = send();
+        await answer({ state: 'COMPLETED', accessRequest: { permission: 'DENIED' } });
+        expect(await outcome).toBe('denied');
+        expect(service.deviceToken()).toBeNull();
+      });
+
+      it('stops waiting when cancelled', async () => {
+        let cancelled = false;
+        const outcome = send(() => cancelled);
+        cancelled = true;
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(await outcome).toBe('cancelled');
+      });
     });
 
     it('E6 deletes an expired token at startup and tells the user', () => {

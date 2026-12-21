@@ -16,6 +16,9 @@ import { SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/shared/
 import { DeviceAccessDialogComponent } from '../../kip-ui/pages/options/signalk/session/device-access-dialog/device-access-dialog.component';
 import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/dialog-choice/dialog-choice.component';
 
+/** A dialog over the startup spinner: not dimmed, its centre at 40% of the screen height (about 320 px tall). */
+const STARTUP_DIALOG_PLACE = { backdropClass: 'cdk-overlay-transparent-backdrop', position: { top: 'max(4dvh, calc(40dvh - 160px))' } };
+
 @Injectable({
   providedIn: 'root'
 })
@@ -77,8 +80,29 @@ export class DialogService {
       autoFocus: 'first-tabbable',
       // At startup the dialog's centre sits at 40% of the screen height (it is about 320 px tall), and
       // the startup spinner stays visible in the lower third; once KIP runs, KIP's usual dialog backdrop.
-      ...(startup ? { backdropClass: 'cdk-overlay-transparent-backdrop', position: { top: 'max(4dvh, calc(40dvh - 160px))' } } : {})
+      ...(startup ? STARTUP_DIALOG_PLACE : {})
     }).afterClosed();
+  }
+
+  /**
+   * At startup, while a device access request waits for the administrator: says where to approve it,
+   * and offers to cancel. Close it with `close(true)` when the answer arrives.
+   *
+   * @returns The dialog; it closes with true when the user cancels.
+   * @example const waiting = dialogs.openDeviceAccessWaitDialog(); … waiting.close();
+   */
+  public openDeviceAccessWaitDialog(): MatDialogRef<DialogChoiceComponent, boolean> {
+    return this.dialog.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
+      data: {
+        title: 'Waiting for approval',
+        message: ['Approve this device in the Signal K Admin UI, under Security › Access Requests. KIP continues on its own as soon as it is approved.'],
+        primaryLabel: 'Cancel request'
+      },
+      width: '420px',
+      maxWidth: '90vw',
+      disableClose: true,
+      ...STARTUP_DIALOG_PLACE
+    });
   }
 
   /**
