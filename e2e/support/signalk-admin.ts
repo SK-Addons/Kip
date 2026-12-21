@@ -19,9 +19,13 @@ interface IPendingAccessRequest {
 export class SignalKAdmin {
   private constructor(private readonly api: APIRequestContext) {}
 
-  /** Signs in as the bench's admin. */
-  public static async signIn(): Promise<SignalKAdmin> {
-    const api = await request.newContext({ baseURL: bench.signalKUrl });
+  /**
+   * Signs in as the bench's admin.
+   *
+   * @param server The bench server, from `bench.servers`; the one without anonymous read by default.
+   */
+  public static async signIn(server: string = bench.servers.noAnonymousRead): Promise<SignalKAdmin> {
+    const api = await request.newContext({ baseURL: server });
     const answer = await api.post('/signalk/v1/auth/login', { data: { username: bench.users.admin, password: bench.password } });
     expect(answer.ok(), 'admin sign-in on the bench').toBe(true);
     return new SignalKAdmin(api);

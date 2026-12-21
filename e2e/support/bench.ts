@@ -9,11 +9,16 @@ const REPO_DIR = resolve(E2E_DIR, '..');
 const LOCAL_ENV = resolve(E2E_DIR, '.env');
 if (existsSync(LOCAL_ENV)) process.loadEnvFile(LOCAL_ENV);
 
-const port = process.env['KIP_E2E_SIGNALK_PORT'] ?? '3300';
+const port = (name: string, fallback: string): string => process.env[name] ?? fallback;
 
-/** The test bench: where its Signal K answers, and its accounts. */
+/** The test bench: where its Signal K servers answer, and their accounts (the same on each). */
 export const bench = {
-  signalKUrl: `http://localhost:${port}`,
+  servers: {
+    /** M2−: security on, no anonymous read, device access requests accepted. The default for tests. */
+    noAnonymousRead: `http://localhost:${port('KIP_E2E_SIGNALK_PORT', '3300')}`,
+    /** M2+: the same, with anonymous read. */
+    anonymousRead: `http://localhost:${port('KIP_E2E_SIGNALK_ANONYMOUS_READ_PORT', '3301')}`
+  },
   kipPath: '/@mxtommy/kip/',
   keepRunning: process.env['KIP_E2E_KEEP_BENCH'] === '1',
   /** Every bench account uses this password. */
@@ -25,11 +30,13 @@ export const bench = {
 export const BUILD_FILES = [resolve(REPO_DIR, 'public/index.html'), resolve(REPO_DIR, 'plugin/index.js')];
 
 /**
- * Restarts the bench's Signal K and waits until it answers again. The server forgets what it keeps in
- * memory, such as pending device access requests, and starts from the bench configuration again.
+ * Restarts one of the bench's Signal K servers and waits until it answers again. The server forgets what
+ * it keeps in memory, such as pending device access requests, and starts from the bench configuration again.
+ *
+ * @param service The Compose service: `signalk` (no anonymous read, the default) or `signalk-anonymous-read`.
  */
-export function restartSignalK(): void {
-  compose(['restart', 'signalk']);
+export function restartSignalK(service: 'signalk' | 'signalk-anonymous-read' = 'signalk'): void {
+  compose(['restart', service]);
   compose(['up', '-d', '--wait']);
 }
 

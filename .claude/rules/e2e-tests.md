@@ -17,15 +17,16 @@ paths:
 
 ## The bench
 
-- `e2e/bench/docker-compose.yml` is a Compose project of its own (`kip-e2e`). It holds a Signal K (pinned image) that serves this repository's build (`public/`, `plugin/`, `package.json`, read-only).
-- `e2e/bench/signalk-config/` is the server's configuration, copied into the container at each start:
-  - security on, no anonymous read, device access requests accepted (M2−);
+- `e2e/bench/docker-compose.yml` is a Compose project of its own (`kip-e2e`). It holds one Signal K (pinned image) per server mode, each serving this repository's build (`public/`, `plugin/`, `package.json`, read-only):
+  - `signalk` (port 3300): security on, no anonymous read, device access requests accepted (M2−). The default for tests.
+  - `signalk-anonymous-read` (port 3301): the same, with anonymous read (M2+). A test file picks it with `test.use({ baseURL: bench.servers.anonymousRead })`, and `SignalKAdmin.signIn(bench.servers.anonymousRead)`.
+- At each start, a server copies `e2e/bench/signalk-config/` (common to every mode), then its mode's folder in `e2e/bench/modes/` (its `security.json`):
   - accounts `admin`, `skipper` (Read/Write) and `guest` (Read only), all with the password `kip-e2e`;
   - boat data flowing, as on a boat: the server's own sample NMEA 0183 log (`samples/plaka.log`), replayed in a loop. Values change all the time: never test an exact value.
 - `e2e/global-setup.ts` recreates the bench for each run; `e2e/global-teardown.ts` removes it with its volumes. Tests share one server, so they run one at a time.
 - The bench reads nothing from the machine and changes nothing outside its own project: no path to a home folder, no host name, no other container, no developer's own Signal K.
 - Machine-specific changes go only in `e2e/.env`, which is git-ignored. `e2e/.env.example` lists the variables (port, Signal K image, keep the bench running after the tests). Docker's own variables apply as usual, for example `DOCKER_CONTEXT`.
-- Another server mode (security off, anonymous read, SSO) gets its own configuration folder and service in the same Compose file. Do not change the existing one: its tests rely on it.
+- Another server mode (security off, SSO) gets its own folder in `modes/`, its own service in the Compose file (from the `x-signalk` base) and its own entry in `bench.servers`. Do not change an existing mode: its tests rely on it.
 
 ## Writing tests
 
@@ -35,4 +36,5 @@ paths:
 - What an administrator does in the Admin UI (approve, deny, revoke, change rights) goes through Signal K's REST API: `e2e/support/signalk-admin.ts`. `restartSignalK()` restarts the server; `context.setOffline()` cuts the browser's connection.
 - A sign-in or an approved device restarts KIP, and a first start restarts it once more. Wrap the cause in `restartsKip()` before looking at the page.
 - Each test starts in a new browser context: no cookie, no `localStorage`, a new `kipUUID`. Do not rely on another test's state on the server. Use the accounts as they are, and a test's own device id.
+- Embedded apps (Freeboard-SK in the chart plotter) make their own requests: a test about KIP's requests counts only the page's main frame.
 - Wait for what the user would see (`expect(...).toHaveText`, `waitForURL`), never for a fixed time.

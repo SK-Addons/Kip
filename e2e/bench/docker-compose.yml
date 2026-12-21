@@ -1,28 +1,45 @@
-# End-to-end test bench: a throwaway Signal K that serves this repository's KIP build, with boat data
-# flowing as on a boat (the server's own sample NMEA 0183 log, replayed in a loop).
-# e2e/global-setup.ts starts it fresh for each run; e2e/global-teardown.ts removes it.
+# End-to-end test bench: throwaway Signal K servers that serve this repository's KIP build, with boat data
+# flowing as on a boat (the server's own sample NMEA 0183 log, replayed in a loop). One server per
+# server mode; each copies the common configuration, then its mode's files, at each start.
+# e2e/global-setup.ts starts the bench fresh for each run; e2e/global-teardown.ts removes it.
 # How to work with it: .claude/rules/e2e-tests.md.
 name: kip-e2e
 
+x-signalk: &signalk
+  image: ${KIP_E2E_SIGNALK_IMAGE:-signalk/signalk-server:v2.38}
+  # The server's own writes (devices, user configurations) stay in the container and are gone with it.
+  entrypoint: ["tini", "-s", "--", "sh", "-c", "cp -R /bench-config/. /bench-mode/. /home/node/.signalk/ && exec /home/node/signalk/startup.sh"]
+  environment:
+    HTTP_RATE_LIMITS: "api=10000,loginStatus=10000,login=10000"
+    # The KIP plugin requires @signalk/server-api, which the server ships.
+    NODE_PATH: /home/node/signalk/node_modules/signalk-server/node_modules
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/signalk').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+    interval: 2s
+    timeout: 5s
+    retries: 60
+
 services:
+  # M2−: security on, no anonymous read, device access requests accepted.
   signalk:
-    image: ${KIP_E2E_SIGNALK_IMAGE:-signalk/signalk-server:v2.38}
+    <<: *signalk
     ports:
       - "${KIP_E2E_SIGNALK_PORT:-3300}:3000"
-    # Copies the bench configuration into the container, so the server's own writes (devices, user
-    # configurations) stay in the container and are gone with it.
-    entrypoint: ["tini", "-s", "--", "sh", "-c", "cp -R /bench-config/. /home/node/.signalk/ && exec /home/node/signalk/startup.sh"]
-    environment:
-      HTTP_RATE_LIMITS: "api=10000,loginStatus=10000,login=10000"
-      # The KIP plugin requires @signalk/server-api, which the server ships.
-      NODE_PATH: /home/node/signalk/node_modules/signalk-server/node_modules
     volumes:
       - ./signalk-config:/bench-config:ro
+      - ./modes/no-anonymous-read:/bench-mode:ro
       - ../../package.json:/home/node/.signalk/node_modules/@mxtommy/kip/package.json:ro
       - ../../public:/home/node/.signalk/node_modules/@mxtommy/kip/public:ro
       - ../../plugin:/home/node/.signalk/node_modules/@mxtommy/kip/plugin:ro
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/signalk').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
-      interval: 2s
-      timeout: 5s
-      retries: 60
+
+  # M2+: the same, with anonymous read.
+  signalk-anonymous-read:
+    <<: *signalk
+    ports:
+      - "${KIP_E2E_SIGNALK_ANONYMOUS_READ_PORT:-3301}:3000"
+    volumes:
+      - ./signalk-config:/bench-config:ro
+      - ./modes/anonymous-read:/bench-mode:ro
+      - ../../package.json:/home/node/.signalk/node_modules/@mxtommy/kip/package.json:ro
+      - ../../public:/home/node/.signalk/node_modules/@mxtommy/kip/public:ro
+      - ../../plugin:/home/node/.signalk/node_modules/@mxtommy/kip/plugin:ro

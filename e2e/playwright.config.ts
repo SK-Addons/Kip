@@ -15,7 +15,7 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   use: {
     ...devices['Desktop Chrome'],
-    baseURL: bench.signalKUrl,
+    baseURL: bench.servers.noAnonymousRead,
     trace: 'retain-on-failure'
   }
 });
