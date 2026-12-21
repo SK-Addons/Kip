@@ -758,6 +758,6 @@ export const DemoConfig: IConfig = {
 export const DemoConnectionConfig: IConnectionConfig = {
   "configVersion": 13,
   "kipUUID": UUID.create(),
-  "signalKSubscribeAll": false,
+  "unsubscribeRemoteSources": false,
   "signInExpected": false
 }

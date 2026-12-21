@@ -5,7 +5,7 @@ Where KIP stores your configuration depends on whether you are signed in to the 
 - **Signed in** (recommended): the configuration is stored on the Signal K server, under your user. It loads on any device where you sign in with the same user (configuration sharing).
 - **Not signed in**: the configuration is saved in this browser only.
 
-At first start, KIP opens its **Sign in** page when the server's security is on. Enter a Signal K user and password, or choose **Continue without signing in** when the server lets anyone read its data. KIP remembers the choice. To sign in, out, or as another user later, use the **Session** block at the top of **Settings › Connectivity**. See "Creating a Signal K user" below to create a user.
+At first start, KIP asks you to sign in when the server's security is on. Enter a Signal K user and password, or choose **Continue without signing in** when the server lets anyone read its data. KIP remembers the choice. To sign in, out, or as another user later, use the **Session** block at the top of **Settings › Connectivity**. See "Creating a Signal K user" below to create a user.
 
 You can manage your configurations using the **Configurations** page, accessible from the right menu. Depending on whether you are signed in, different management options are available.
 
@@ -22,7 +22,7 @@ KIP uses the Signal K server's own session, the same as the Signal K Admin UI:
 A display without a user, such as a kiosk, can instead use a **device access token**: in the Session block, choose **Request device access**, then approve it in the Signal K Admin UI under **Security › Access Requests**. The admin chooses the display's access when approving, and can change it later under **Security › Devices**:
 
 - **Read/Write**: the display keeps its own configuration on the server.
-- **Admin**: the same, and the display can also be used for administration.
+- **Admin**: the same, plus what only an administrator can do in KIP, such as saving configurations shared with everyone. This does not sign the Signal K Admin UI in: it uses its own sign-in.
 - **Read only**: the display starts from the default configuration template each time; changes are not saved.
 
 A display with a device access token always connects as that device, even when someone signs in to the Signal K Admin UI in the same browser. To use it otherwise, choose **Remove device access**. When the server revokes the access, or it expires, KIP deletes the token, says so, and you can request it again.

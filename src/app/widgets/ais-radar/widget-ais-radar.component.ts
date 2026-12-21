@@ -268,9 +268,9 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   }
 
   private warnIfRemoteDataDisabled(): void {
-    if (this.settings.signalKSubscribeAll) return;
+    if (!this.settings.unsubscribeRemoteSources) return;
     this.toast.show(
-      'AIS data is disabled in your connection. To see radar targets, go to Settings -> Options -> Connectivity, enable "Subscribe to remote sources messages", then reconnect.', 0, false, 'issue'
+      'AIS data is disabled in your connection. To see radar targets, go to Settings -> Options -> Connectivity, turn off "Unsubscribe from remote sources messages", then reconnect.', 0, false, 'issue'
     );
   }
 

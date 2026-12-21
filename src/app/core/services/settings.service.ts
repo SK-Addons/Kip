@@ -7,7 +7,7 @@ import { IUnitDefaults } from './units.service';
 import { UUID } from '../utils/uuid.util';
 
 import { IConfig, IAppConfig, IConnectionConfig, IThemeConfig, INotificationConfig, WIDGET_TITLE_SIZES, WidgetTitleSize } from "../interfaces/app-settings.interfaces";
-import { DefaultAppConfig, DefaultConnectionConfig as DefaultConnectionConfig, DefaultThemeConfig } from '../../../default-config/config.blank.const';
+import { DefaultAppConfig, DefaultConnectionConfig as DefaultConnectionConfig, DefaultThemeConfig, defaultConfig } from '../../../default-config/config.blank.const';
 import { DefaultUnitsConfig } from '../../../default-config/config.blank.units.const'
 import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
 import { DemoAppConfig, DemoThemeConfig, DemoDashboardsConfig } from '../../../default-config/config.demo.const';
@@ -67,7 +67,8 @@ export class SettingsService {
   private wakeLockDisabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
   private widgetTitleSize: BehaviorSubject<WidgetTitleSize | undefined> = new BehaviorSubject<WidgetTitleSize | undefined>(undefined);
 
-  public signalKSubscribeAll = false;
+  /** The WebSocket leaves out remote sources (AIS, DSC targets). */
+  public unsubscribeRemoteSources = false;
   /** A user signs in on this device. */
   private signInExpected = true;
   /** Where the configuration is read and saved (`session-scenarios.md`, section 3). */
@@ -150,7 +151,7 @@ export class SettingsService {
   private loadConnectionConfig(): void {
     const config: IConnectionConfig = this.loadConfigFromLocalStorage("connectionConfig");
 
-    this.signalKSubscribeAll = config.signalKSubscribeAll;
+    this.unsubscribeRemoteSources = config.unsubscribeRemoteSources ?? false;
     this.signInExpected = config.signInExpected ?? true;
     this.configStorage = configStorageFor(this.auth.session());
     this.kipUUID = config.kipUUID;
@@ -339,13 +340,13 @@ export class SettingsService {
   }
 
   /**
-   * Whether the WebSocket subscribes to remote sources (AIS, DSC targets) too. Applies at the next start.
+   * Whether the WebSocket leaves out remote sources (AIS, DSC targets). Applies at the next start.
    *
-   * @param subscribeAll True to subscribe to all contexts.
-   * @example settings.setSubscribeAll(true); settings.reloadApp();
+   * @param unsubscribe True to receive only this vessel's data.
+   * @example settings.setUnsubscribeRemoteSources(true); settings.reloadApp();
    */
-  public setSubscribeAll(subscribeAll: boolean): void {
-    this.signalKSubscribeAll = subscribeAll;
+  public setUnsubscribeRemoteSources(unsubscribe: boolean): void {
+    this.unsubscribeRemoteSources = unsubscribe;
     this.saveConnectionConfigToLocalStorage();
   }
 
@@ -717,12 +718,9 @@ export class SettingsService {
   public resetSettings() {
     if (this.refusesServerSave()) return;
 
-    const newDefaultConfig: IConfig = { app: null, theme: null, dashboards: [] };
-    newDefaultConfig.app = this.getDefaultAppConfig();
-    newDefaultConfig.theme = this.getDefaultThemeConfig();
-    newDefaultConfig.dashboards = this.getDefaultDashboardsConfig();
-
       if (this.configOnServer) {
+        // KIP's blank configuration, without touching the configuration this browser keeps.
+        const newDefaultConfig: IConfig = structuredClone(defaultConfig);
         if (this.storage.storageServiceReady$.getValue()) {
           // The admin's default configuration template, when there is one, replaces KIP's blank configuration.
           this.storage.getDefaultConfigTemplate(CONFIG_FILE_VERSION, LATEST_CONFIG_VERSION)
@@ -744,7 +742,10 @@ export class SettingsService {
             });
         }
       } else {
-
+        // The blank configuration replaces the one this browser keeps.
+        this.getDefaultAppConfig();
+        this.getDefaultThemeConfig();
+        this.getDefaultDashboardsConfig();
         this.reloadApp();
       }
   }
@@ -802,14 +803,25 @@ export class SettingsService {
     }
   }
 
-  public reloadApp() {
+  /**
+   * Restarts KIP so a new configuration applies.
+   *
+   * @param stayOnPage Reload the page KIP shows now (after a sign-in or sign-out) instead of opening
+   * the start page.
+   * @example settings.reloadApp(true);
+   */
+  public reloadApp(stayOnPage = false) {
     console.log("[AppSettings Service] Reload app");
     // Prevent hard navigation in unit tests (breaks Karma)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     if ((window as any).__KIP_TEST__) {
       return; // no-op
     }
-    location.replace("./");
+    if (stayOnPage) {
+      location.reload();
+    } else {
+      location.replace("./");
+    }
   }
 
   // builds config data oject from running data
@@ -840,7 +852,7 @@ export class SettingsService {
     const storageObject: IConnectionConfig = {
       configVersion: latestConnectionConfigVersion,
       kipUUID: this.kipUUID,
-      signalKSubscribeAll: this.signalKSubscribeAll,
+      unsubscribeRemoteSources: this.unsubscribeRemoteSources,
       signInExpected: this.signInExpected
     }
     return storageObject;

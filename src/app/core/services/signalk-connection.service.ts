@@ -81,7 +81,7 @@ export class SignalKConnectionService {
    * @return {Promise<void>} - A promise that resolves when the operation is complete.
    *
    * @example
-   * await connection.initializeConnection(config.signalKSubscribeAll);
+   * await connection.initializeConnection(!config.unsubscribeRemoteSources);
    */
   public async initializeConnection(subscribeAll?: boolean): Promise<void> {
     // Kept for the retries

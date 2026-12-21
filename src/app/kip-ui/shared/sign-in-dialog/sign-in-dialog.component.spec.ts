@@ -1,26 +1,22 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { BehaviorSubject } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LoginPageComponent } from './login-page.component';
+import { describe, expect, it, vi } from 'vitest';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { SignInDialogComponent } from './sign-in-dialog.component';
 import { AuthenticationService } from '../../../core/services/authentication.service';
-import { DashboardService } from '../../../core/services/dashboard.service';
-import { SettingsService } from '../../../core/services/settings.service';
-import { SignalKConnectionService } from '../../../core/services/signalk-connection.service';
 import type { ISession } from '../../../core/interfaces/signalk-auth.interfaces';
 import type { ISkHttpError } from '../../../core/interfaces/signalk-http.interfaces';
 import { sessionOf } from '../../../../test-helpers/session.test-helper';
 
-describe('LoginPageComponent', () => {
-  let fixture: ComponentFixture<LoginPageComponent>;
+describe('SignInDialogComponent', () => {
+  let fixture: ComponentFixture<SignInDialogComponent>;
   const session = signal<ISession>(sessionOf('signed-out'));
   const auth = { session, login: vi.fn<(user: string, password: string) => Promise<ISkHttpError | null>>() };
-  const dashboard = { navigateToActive: vi.fn() };
-  const settings = { setSignInExpected: vi.fn() };
+  const dialogRef = { close: vi.fn() };
 
   const element = (): HTMLElement => fixture.nativeElement;
   const buttonNamed = (label: string): HTMLButtonElement | undefined =>
-    Array.from(element().querySelectorAll('button')).find(button => button.textContent?.trim() === label);
+    Array.from(element().querySelectorAll('button')).find(button => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === label);
   const fill = (user: string, password: string): void => {
     for (const [name, value] of [['username', user], ['password', password]]) {
       const input = element().querySelector<HTMLInputElement>(`input[formcontrolname="${name}"]`);
@@ -30,62 +26,74 @@ describe('LoginPageComponent', () => {
     }
   };
 
-  beforeEach(() => {
-    session.set(sessionOf('signed-out'));
+  const open = (startup: boolean, kind: ISession['kind'] = 'signed-out'): void => {
+    session.set(sessionOf(kind));
     auth.login.mockReset();
-    dashboard.navigateToActive.mockClear();
-    settings.setSignInExpected.mockClear();
+    dialogRef.close.mockClear();
     TestBed.configureTestingModule({
-      imports: [LoginPageComponent],
+      imports: [SignInDialogComponent],
       providers: [
         { provide: AuthenticationService, useValue: auth },
-        { provide: DashboardService, useValue: dashboard },
-        { provide: SettingsService, useValue: settings },
-        { provide: SignalKConnectionService, useValue: { serverUrl: 'http://boat.local:3000', serverVersion$: new BehaviorSubject('2.38.2') } }
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: MAT_DIALOG_DATA, useValue: { startup } }
       ]
     });
-    fixture = TestBed.createComponent(LoginPageComponent);
+    fixture = TestBed.createComponent(SignInDialogComponent);
     fixture.detectChanges();
-  });
+  };
 
-  it('signs in with the user and password, and remembers that this device signs in', async () => {
+  it('signs in with the user and password, then closes', async () => {
+    open(false);
     auth.login.mockResolvedValue(null);
     fill('captain', 'secret');
+    fixture.detectChanges();
     buttonNamed('Sign in')?.click();
     await fixture.whenStable();
 
     expect(auth.login).toHaveBeenCalledWith('captain', 'secret');
-    expect(settings.setSignInExpected).toHaveBeenCalledWith(true);
+    expect(dialogRef.close).toHaveBeenCalledWith('signed-in');
   });
 
-  it('says so when the user or password is wrong', async () => {
+  it('says so when the user or password is wrong, and stays open', async () => {
+    open(false);
     auth.login.mockResolvedValue({ reason: 'unauthorized', statusCode: 401, message: 'Invalid' });
     fill('captain', 'wrong');
+    fixture.detectChanges();
     buttonNamed('Sign in')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(element().textContent).toContain('Wrong user or password.');
+    expect(element().querySelector('[role="alert"]')?.textContent).toContain('Wrong user or password. Try again.');
+    expect(element().querySelector('mat-error')).toBeNull();
+    expect(dialogRef.close).not.toHaveBeenCalled();
   });
 
-  it('offers to continue without signing in only on a server that lets anyone read', () => {
-    expect(buttonNamed('Continue without signing in')).toBeUndefined();
-
-    session.set(sessionOf('anonymous'));
-    fixture.detectChanges();
+  it('C4 at startup, offers to continue without signing in on a server that lets anyone read', () => {
+    open(true, 'anonymous');
     buttonNamed('Continue without signing in')?.click();
-
-    expect(settings.setSignInExpected).toHaveBeenCalledWith(false);
-    expect(dashboard.navigateToActive).toHaveBeenCalled();
+    expect(dialogRef.close).toHaveBeenCalledWith('continue');
   });
 
-  it.each(['open', 'device'] as const)('leaves when there is nothing to sign in to (%s)', kind => {
-    session.set(sessionOf(kind));
+  it('C5 at startup, cannot be left without signing in', () => {
+    open(true, 'signed-out');
+    expect(buttonNamed('Continue without signing in')).toBeUndefined();
+    expect(buttonNamed('Close')).toBeUndefined();
+  });
+
+  it('once KIP runs, closes with the close button and offers no continue', () => {
+    open(false, 'anonymous');
+    expect(buttonNamed('Close')).toBeDefined();
+    expect(buttonNamed('Continue without signing in')).toBeUndefined();
+  });
+
+  it('enables Sign in only once the user and the password are filled', () => {
+    open(false);
+    expect(buttonNamed('Sign in')?.disabled).toBe(true);
+    fill('captain', '');
     fixture.detectChanges();
-    expect(dashboard.navigateToActive).toHaveBeenCalled();
-  });
-
-  it('shows the server version and address', () => {
-    expect(element().textContent).toContain('Signal K server 2.38.2 · boat.local:3000');
+    expect(buttonNamed('Sign in')?.disabled).toBe(true);
+    fill('captain', 'secret');
+    fixture.detectChanges();
+    expect(buttonNamed('Sign in')?.disabled).toBe(false);
   });
 });

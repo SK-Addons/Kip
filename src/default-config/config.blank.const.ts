@@ -34,6 +34,6 @@ export const defaultConfig: IConfig = {
 export const DefaultConnectionConfig: IConnectionConfig = {
   "configVersion": 13,
   "kipUUID": UUID.create(),
-  "signalKSubscribeAll": false,
+  "unsubscribeRemoteSources": false,
   "signInExpected": true
 }

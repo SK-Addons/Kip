@@ -96,7 +96,7 @@ describe('SettingsService', () => {
 
   describe('startup with a configuration to upgrade', () => {
     const connection = {
-      configVersion: 13, kipUUID: 'kip-1', signalKSubscribeAll: false, signInExpected: true
+      configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: true
     };
     const dashboards = [{ id: 'd-0', name: 'Main', configuration: [] }];
     let patchConfig: ReturnType<typeof vi.fn>;
@@ -212,6 +212,8 @@ describe('SettingsService', () => {
       await vi.waitFor(() => expect(service.reloadApp).toHaveBeenCalled());
 
       expect(setConfig).toHaveBeenCalledWith('user', 'default', template ?? expect.objectContaining({ dashboards: [] }));
+      // Starting fresh on the server keeps the dashboards this browser has.
+      expect(localStorage.getItem('dashboardsConfig')).toBe(JSON.stringify(dashboards));
     });
 
     it('D9 keeps changes in memory once the server refuses a save because the rights were lowered', async () => {

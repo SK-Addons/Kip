@@ -382,7 +382,7 @@ class SettingsServiceStub {
   private _kipUUID = 'test-uuid';
   private _connectionConfig: import('./app/core/interfaces/app-settings.interfaces').IConnectionConfig = {
     configVersion: 13,
-    signalKSubscribeAll: false,
+    unsubscribeRemoteSources: false,
     signInExpected: false,
     kipUUID: 'test-uuid'
   };
@@ -479,7 +479,7 @@ class SettingsServiceStub {
 
   // Additional APIs required by various specs/services
   public getConnectionConfig() { return this._connectionConfig; }
-  public setSubscribeAll(v: boolean) { this._connectionConfig = { ...this._connectionConfig, signalKSubscribeAll: v }; }
+  public setUnsubscribeRemoteSources(v: boolean) { this._connectionConfig = { ...this._connectionConfig, unsubscribeRemoteSources: v }; }
   public setSignInExpected(v: boolean) { this._connectionConfig = { ...this._connectionConfig, signInExpected: v }; }
   public getNightModeBrightness(): number { return this.nightModeBrightnessSubject.value; }
   public getNotificationServiceConfigAsO(): Observable<import('./app/core/interfaces/app-settings.interfaces').INotificationConfig> { return this._notificationConfig.asObservable(); }

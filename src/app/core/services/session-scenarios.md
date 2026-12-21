@@ -3,7 +3,7 @@
 The sign-in, access and configuration-storage behaviour KIP supports. Code in
 `authentication.service.ts`, `authentication-interceptor.ts`, `app-initNetwork.service.ts`,
 `settings.service.ts` (where the configuration is read and saved), `storage.service.ts`,
-`signalk-requests.service.ts`, the sign-in page and the Session block follows this file. When a change
+`signalk-requests.service.ts`, the sign-in dialog and the Session block follows this file. When a change
 contradicts it, decide first whether the scenario or the code changes; a scenario and its test change
 together. Each combination (`C3`), use case (`U-B3`) and event (`E4`) has an id that its test names.
 
@@ -89,29 +89,38 @@ load sample dashboards (for example on demo.signalk.org).
 
 ## 2. What the user chooses in KIP
 
-- **Sign in, or continue without signing in** (sign-in page; "Continue without signing in" only when the
+- **Sign in, or continue without signing in** (sign-in dialog; "Continue without signing in" only when the
   server allows anonymous read). KIP remembers the choice in `connectionConfig.signInExpected`.
-- **Sign out** (KIP restarts without a user and does not ask again) or **Switch user** (KIP restarts on
-  the sign-in page).
+- **Sign out** (KIP restarts without a user and does not ask again) or **Switch user** (the sign-in
+  dialog opens over KIP; signing in restarts KIP as that user, closing it changes nothing).
 - **Request device access** (only when nobody is signed in and the server accepts requests),
   **Cancel request**, **Remove device access**.
-- **Data from all sources** (`signalKSubscribeAll`): per display, applies at the next start.
+- **Unsubscribe from remote sources** (`unsubscribeRemoteSources`, off by default): per display, applies at the next start.
 
 ## 3. Combinations: what KIP does
 
 P and M are the inputs; the storage follows from them. "Read" lists where KIP looks for the
 configuration, in order. "Default" is KIP's blank configuration.
 
-| Id | P | M | Sign-in page at start | Read | Changes saved to | Session block |
+| Id | P | M | Sign-in at start | Read | Changes saved to | Session block |
 |----|---|---|---|---|---|---|
 | C1 | anyone | M1 | Never | S4, else default [ok] | S4 | "Connected, server security is off", Full access, no buttons [ok] |
-| C2 | P1, P2 | M2, M3 | When nobody is signed in and `signInExpected` (always in M2−/M3−) | S1; none: first-start prompt, Create (S3 template, else default) or Copy (S4) | S1 | "Signed in as <name>", Admin or Read/Write; Sign out, Switch user [ok] |
+| C2 | P1, P2 | M2, M3 | When nobody is signed in and `signInExpected` (always in M2−/M3−) | S1; none: first start (below) | S1 | "Signed in as <name>", Admin or Read/Write; Sign out, Switch user [ok] |
 | C3 | P3 | M2, M3 | Same as C2 | S1, else S3 template, else default | S5 | "Signed in as <name>", Read only, says it cannot change the boat data; Sign out, Switch user [ok] |
 | C4 | P4 | M2+, M3+ | When `signInExpected` | S4; first time: copied from S3 template, else default | S4 | "Connected without signing in", Read only; Request device access (if accepted), Sign in [ok] |
-| C5 | nobody | M2−, M3− | Always | nothing until sign-in | — | (sign-in page) [ok] |
-| C6 | P5 readwrite/admin | M2, M3 | Never | S2; none: first-start prompt, Create (S3 template, else default) or Copy (S4) | S2 | "Device access: <id>", granted level; Remove device access only [ok] |
+| C5 | nobody | M2−, M3− | Always | nothing until sign-in | — | (sign-in dialog) [ok] |
+| C6 | P5 readwrite/admin | M2, M3 | Never | S2; none: first start (below) | S2 | "Device access: <id>", granted level; Remove device access only [ok] |
 | C7 | P5 readonly | M2, M3 | Never | S2, else S3 template, else default | S5 | Same as C6, says it cannot change the boat data [ok] |
 | C8 | P5 | M1 | Never | Same as C1 (no token needed, device access not offered) | S4 | Same as C1 [ok] |
+
+First start of a user or device with no configuration on the server yet (C2, C6) [ok]:
+- An older KIP configuration (before KIP 4) is on the server: KIP asks, **Upgrade** or **Don't upgrade**
+  (start fresh). The original stays on the server.
+- Else, this browser already has dashboards: KIP asks, **Keep these dashboards** (saved on the server for
+  this user or device) or **Start fresh**.
+- Else, no question.
+- Starting fresh is the S3 template, else KIP's blank configuration, saved on the server. The question
+  has no close button: both answers lead to a usable configuration.
 
 A write of the active configuration the server refuses: KIP checks the session first. Signed out or
 another identity: KIP restarts (E4). Rights lowered: KIP keeps the changes in memory (S5) and tells the
@@ -125,15 +134,15 @@ Each use case runs in every server mode where it makes sense and refers to the c
 ### A. Skipper alone (P1, with or without P5)
 
 - **U-A1 First start, M1.** KIP starts at once, default config in the browser (C1). [ok]
-- **U-A2 First start, M2 / M3.** Sign-in page, then the first-start prompt (C2). In M3 the SSO button
+- **U-A2 First start, M2 / M3.** Sign-in dialog, then the first start (C2). In M3 the SSO button
   comes first; the form is behind "Use a Signal K account". [sso]
 - **U-A3 Same skipper, phone and MFD.** Signs in on both. Each device has its own cookie; both load the
   same S1 config. A change saved on one appears on the other after a reload. Signing out on one leaves
   the other signed in. [ok]
 - **U-A4 Skipper adds a fixed display (P5).** On the display: Connected without signing in (C4) or
-  sign-in page (C5) → Request device access. Before sending, KIP explains that the admin chooses the
+  sign-in dialog (C5) → Request device access. Before sending, KIP explains that the admin chooses the
   display's rights when approving: Read/Write so the display keeps its own configuration, Admin for
-  administration from the display, Read only for a display that always starts from the template. The
+  the operations only an administrator can do in KIP (not the Admin UI, which has its own sign-in), Read only for a display that always starts from the template. The
   request names no permission. The skipper approves in the Admin UI → C6 or C7. [ok]
 - **U-A5 The fixed display stays a device.** A display with a token always connects as the device, also
   after a reload or a restart. To use it otherwise, Remove device access: KIP goes back to the normal
@@ -144,9 +153,8 @@ level, reload, the display keeps its access), A5 (remove, choose again).
 
 ### B. Skipper and guests in read-only (P1, P3, P4, with or without P5)
 
-- **U-B1 Guest without an account, M2+ / M3+.** Continues without signing in (C4). Next start: no
-  sign-in page, same browser config. Commands that write to Signal K are refused by the server. [ok]
-- **U-B2 Guest without an account, M2− / M3−.** Sign-in page, no way around it (C5). [ok]
+- **U-B1 Guest without an account, M2+ / M3+.** Continues without signing in (C4). Next start: no sign-in dialog, same browser config. Commands that write to Signal K are refused by the server. [ok]
+- **U-B2 Guest without an account, M2− / M3−.** Sign-in dialog, no way around it (C5). [ok]
 - **U-B3 Guest with a read-only account.** Signs in (C3): their own config if the admin placed one,
   else the template, else the blank one. Can rearrange dashboards for the visit. [ok]
 - **U-B4 Skipper prepares the template.** Arranges dashboards, saves them to the Global scope as
@@ -154,7 +162,7 @@ level, reload, the display keeps its access), A5 (remove, choose again).
   displays and new accounts start from it. Changing it later does not change configurations already
   created. [ok]
 
-Check on device: B1 (continue, reload, no sign-in page), B3 with and without a template, B4.
+Check on device: B1 (continue, reload, no sign-in dialog), B3 with and without a template, B4.
 
 ### C. Full crew (P1, P2, P3, P4, P5 at the same time)
 
@@ -229,9 +237,9 @@ What happens to a running KIP. Applies to every participant unless said.
 - **E1 Reload, or the browser is closed and reopened.** Same session (the cookie persists), same
   config. Changes kept in memory (S5) are gone. [ok]
 - **E2 Server restarts, network lost, at sea out of Wi-Fi range.** KIP keeps the last known session and
-  reconnects; no sign-in page because of a failed check. [ok]
+  reconnects; no sign-in dialog because of a failed check. [ok]
 - **E3 Back on the KIP tab, or the PWA resumes.** KIP checks the session again. [ok]
-- **E4 Cookie expired (device off for days).** P1/P2/P3: sign-in page at the next start or check, then
+- **E4 Cookie expired (device off for days).** P1/P2/P3: sign-in dialog at the next start or check, then
   their own config. [ok]
 - **E5 The user's or device's rights change in the Admin UI.** Applied at the next session check: the
   Session block shows the new level and the combination changes (for example C2 → C3: changes are kept
@@ -242,15 +250,24 @@ What happens to a running KIP. Applies to every participant unless said.
 - **E8 Connection lost while a device access request waits.** The request is dropped with a toast; ask
   again. [ok]
 - **E9 Update from KIP 4.**
-  - KIP 4 signed in (config on the server): sign-in page once (KIP no longer stores the password), then
+  - KIP 4 signed in (config on the server): sign-in dialog once (KIP no longer stores the password), then
     the KIP 4 config is upgraded into the KIP 5 file. [ok]
-  - KIP 4 local (config in the browser): the browser config is upgraded in place; no sign-in page in
-    M1 / M2+; sign-in page in M2− / M3−. [ok]
+  - KIP 4 local (config in the browser): the browser config is upgraded in place; no sign-in dialog in
+    M1 / M2+; sign-in dialog in M2− / M3−. [ok]
   - KIP 4 "connected to another server": not supported; KIP talks only to the server that serves it. [ok]
 - **E10 Remote access through an HTTPS tunnel (Victron VRM) or reverse proxy.** Same behaviour as on
   board: cookie, WebSocket over `wss://`, sign-in. To check in every server mode. [ok]
 
-## 6. Session block
+## 6. Sign-in dialog
+
+- **At startup** (KIP still loading): the dialog shows over the startup spinner, without dimming it. It
+  cannot be closed (no close button, no Escape). It offers "Continue without signing in" when the server
+  allows anonymous read, and shows the server version and address. Signing in restarts KIP as that user.
+  [ok]
+- **Once KIP runs** (Sign in, Switch user): the dialog opens over KIP with KIP's usual dialog backdrop,
+  closes with its close button or Escape, and shows neither the continue link nor the server line. [ok]
+
+## 7. Session block
 
 The Session block shows who is signed in, with which rights, and the actions that change it. Where the
 configuration is saved is not its subject: the Configuration page shows that (#1267).
@@ -262,7 +279,7 @@ configuration is saved is not its subject: the Configuration page shows that (#1
 - Device access requested: Cancel request. [ok]
 - SSO user: "Signed in via <provider> as <name>". [sso]
 
-## 7. Decisions
+## 8. Decisions
 
 - **D1 Read-only account.** Once signed in, KIP loads the account's own configuration from the server;
   if there is none, the template, else the default configuration. KIP never saves it on the server.
@@ -277,7 +294,7 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   block offers only Remove device access. Removing the token sends KIP back to the normal choice.
 - **D5 Revoked or expired device token.** KIP deletes it at once and tells the user.
 - **D6 Read-only account editing dashboards.** Allowed for the visit; kept in memory; lost at reload.
-- **D7 Template for new full accounts.** Create, in the first-start prompt, starts from the template when
+- **D7 Template for new full accounts.** Starting fresh, on a first start, uses the template when
   there is one.
 - **D8 Read-only device.** Same storage as a read-only account (C7): reads its folder, else the template;
   changes kept in memory.
@@ -290,6 +307,6 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   configuration. The server reads the cookie before the device token on REST, so KIP's requests
   with the device token leave the cookie out (fetch `credentials: 'omit'`); the WebSocket uses the token.
 
-## 8. Open questions
+## 9. Open questions
 
 None at the moment.

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { Router } from '@angular/router';
 
 import { AppNetworkInitService } from './app-initNetwork.service';
@@ -13,6 +13,7 @@ import { StorageService } from './storage.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
 import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
+import { DialogService } from './dialog.service';
 import { Injector, signal } from '@angular/core';
 import type { TSessionKind, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
 import { sessionOf } from '../../../test-helpers/session.test-helper';
@@ -29,15 +30,19 @@ describe('AppNetworkInitService', () => {
     };
 
     const isSignedIn = signal(false);
+    const session = signal(sessionOf('unknown'));
     const mockAuth = {
         isSignedIn,
+        session,
         refreshLoginStatus: vi.fn()
     };
     /** The session the server reports at startup. */
     const startWith = (kind: TSessionKind, level: TSkUserLevel | null = kind === 'user' || kind === 'device' ? 'readwrite' : null): void => {
         isSignedIn.set(kind === 'user' || kind === 'device');
+        session.set(sessionOf(kind, { level }));
         mockAuth.refreshLoginStatus.mockResolvedValue(sessionOf(kind, { level }));
     };
+    const mockDialogs = { openSignInDialog: vi.fn() };
 
     const mockConnectionStateMachine = {
         state$,
@@ -79,6 +84,9 @@ describe('AppNetworkInitService', () => {
             }
             if (token === WidgetDatasetOrchestratorService) {
                 return mockDatasetOrchestrator;
+            }
+            if (token === DialogService) {
+                return mockDialogs;
             }
             return null;
         })
@@ -130,35 +138,49 @@ describe('AppNetworkInitService', () => {
     describe('sign-in at startup', () => {
         const storeConnection = (signInExpected: boolean): void =>
             localStorage.setItem('connectionConfig', JSON.stringify({
-                configVersion: 13, kipUUID: 'kip-1', signalKSubscribeAll: false, signInExpected
+                configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected
             }));
         afterEach(() => localStorage.clear());
 
-        it('loads the configuration from the server for a signed-in user', async () => {
+        const signedInExpected = (): boolean => JSON.parse(localStorage.getItem('connectionConfig') ?? '{}').signInExpected;
+
+        beforeEach(() => mockDialogs.openSignInDialog.mockReset());
+
+        it('C2 loads the configuration from the server for a signed-in user, without asking to sign in', async () => {
             storeConnection(true);
             startWith('user');
             await service.initNetworkServices();
             expect(mockStorage.getConfig).toHaveBeenCalled();
-            expect(mockRouter.navigate).not.toHaveBeenCalledWith(['/login']);
+            expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
         });
 
-        it('opens the sign-in page when the server requires one', async () => {
+        it('C5 asks to sign in over the startup spinner, then restarts as the user', async () => {
             storeConnection(false);
             startWith('signed-out');
+            mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
+            const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
             await service.initNetworkServices();
-            expect(mockRouter.navigate).toHaveBeenCalledWith(['/login']);
+            expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
+            expect(reload).toHaveBeenCalled();
+            expect(mockStorage.getConfig).not.toHaveBeenCalled();
+            expect(signedInExpected()).toBe(true);
+            // The page reloads: this startup does not open the WebSocket.
+            expect(mockConnectionStateMachine.enableWebSocketMode).not.toHaveBeenCalled();
         });
 
-        it('opens the sign-in page on a readable server only when this device signs in', async () => {
+        it('C4 asks to sign in on a readable server only when this device signs in, and remembers continuing without', async () => {
             storeConnection(true);
             startWith('anonymous');
+            mockDialogs.openSignInDialog.mockReturnValue(of('continue'));
+            const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
             await service.initNetworkServices();
-            expect(mockRouter.navigate).toHaveBeenCalledWith(['/login']);
+            expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
+            expect(reload).not.toHaveBeenCalled();
+            expect(signedInExpected()).toBe(false);
 
-            mockRouter.navigate.mockClear();
-            storeConnection(false);
+            mockDialogs.openSignInDialog.mockClear();
             await service.initNetworkServices();
-            expect(mockRouter.navigate).not.toHaveBeenCalled();
+            expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
             expect(mockStorage.getConfig).not.toHaveBeenCalled();
         });
 
@@ -220,9 +242,17 @@ describe('AppNetworkInitService', () => {
             }));
             await service.initNetworkServices();
             expect(JSON.parse(localStorage.getItem('connectionConfig') ?? '{}')).toEqual({
-                configVersion: 13, kipUUID: 'kip-1', signalKSubscribeAll: true, signInExpected: useSharedConfig
+                configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: useSharedConfig
             });
         });
+    });
+
+    it('keeps an older choice to leave out remote sources', async () => {
+        localStorage.setItem('connectionConfig', JSON.stringify({ configVersion: 12, kipUUID: 'kip-1', signalKSubscribeAll: false, useSharedConfig: false }));
+        await service.initNetworkServices();
+        expect(JSON.parse(localStorage.getItem('connectionConfig') ?? '{}').unsubscribeRemoteSources).toBe(true);
+        expect(mockConnection.initializeConnection).toHaveBeenCalledWith(false);
+        localStorage.removeItem('connectionConfig');
     });
 
     it('connects to the server that serves KIP, whatever server an older configuration names', async () => {

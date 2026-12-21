@@ -13,7 +13,8 @@ import { HTTP_DISCOVERY_TIMEOUT_MS, SignalKConnectionService } from "./signalk-c
 import { AuthenticationService } from './authentication.service';
 import { configStorageFor, needsSignInPage } from '../utils/config-storage.util';
 import { DefaultConnectionConfig, defaultConfig } from '../../../default-config/config.blank.const';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
+import { DialogService } from './dialog.service';
 import { DataService } from './data.service';
 import { SignalKDeltaService } from './signalk-delta.service';
 import { IStorageRemoteBootstrapContext, StorageService } from './storage.service';
@@ -41,7 +42,7 @@ function upgradeConnectionV12(config: IConnectionConfigV12): IConnectionConfig {
   return {
     configVersion: 13,
     kipUUID: config.kipUUID,
-    signalKSubscribeAll: config.signalKSubscribeAll ?? false,
+    unsubscribeRemoteSources: config.signalKSubscribeAll === false,
     signInExpected: config.useSharedConfig ?? true
   };
 }
@@ -69,6 +70,8 @@ export interface IBootstrapIssue {
 @Injectable()
 export class AppNetworkInitService {
   private config: IConnectionConfig = { ...DefaultConnectionConfig };
+  /** A sign-in at startup reloads KIP: the rest of the startup must not run. */
+  private restarting = false;
 
   private readonly connection = inject(SignalKConnectionService);
   private readonly auth = inject(AuthenticationService);
@@ -103,7 +106,11 @@ export class AppNetworkInitService {
       await this.connectToServer();
 
       this.showStartupStep('Checking sign-in...');
-      const session = await this.auth.refreshLoginStatus();
+      let session = await this.auth.refreshLoginStatus();
+      if (needsSignInPage(session, this.config.signInExpected)) {
+        if (await this.signInAtStartup()) return;
+        session = this.auth.session();
+      }
 
       // A signed-in user or device keeps its configuration on the server; anonymous, it stays in the browser.
       if (this.auth.isSignedIn()) {
@@ -134,9 +141,6 @@ export class AppNetworkInitService {
       this.showStartupStep('Loading history...');
       await this.getDatasetService().waitUntilReady();
 
-      if (needsSignInPage(session, this.config.signInExpected)) {
-        this.router.navigate(['/login']);
-      }
 
     } catch (error) {
       startupDegraded = true;
@@ -165,8 +169,12 @@ export class AppNetworkInitService {
           await this.router.navigate(['/options']);
         }
       } else if (status === 401) {
-        console.warn("[AppInit Network Service] Initialization failed. Unauthorized access. Redirecting to login page.");
-        await this.router.navigate(['/login']);
+        console.warn("[AppInit Network Service] Initialization failed. Unauthorized access. Asking to sign in.");
+        if (await this.signInAtStartup()) return;
+        // Continuing without signing in: leave the refused session and start again without an account.
+        await this.auth.logout();
+        this.restart();
+        return;
       } else {
         console.warn("[AppInit Network Service] Initialization failed. Error: ", JSON.stringify(error));
         await this.router.navigate(['/options']);
@@ -176,18 +184,24 @@ export class AppNetworkInitService {
       return;
     } finally {
       connectionSteps.unsubscribe();
-      if (!startupDegraded) {
-        this._bootstrapStatus$.next('ready');
-      }
-      console.log("[AppInit Network Service] Initialization completed");
-      // Enable WebSocket functionality now that initialization is complete
-      this.connectionStateMachine.enableWebSocketMode();
+      // KIP reloads after a sign-in at startup: nothing more to start on this page.
+      if (!this.restarting) this.finishStartup(startupDegraded);
+    }
+  }
 
-      // Start WebSocket connection if HTTP discovery was successful
-      if (this.connectionStateMachine.isHTTPConnected()) {
-        console.log("[AppInit Network Service] Starting WebSocket connection after initialization");
-        this.connectionStateMachine.startWebSocketConnection();
-      }
+  /** Marks startup done (or degraded), then opens the WebSocket. */
+  private finishStartup(startupDegraded: boolean): void {
+    if (!startupDegraded) {
+      this._bootstrapStatus$.next('ready');
+    }
+    console.log("[AppInit Network Service] Initialization completed");
+    // Enable WebSocket functionality now that initialization is complete
+    this.connectionStateMachine.enableWebSocketMode();
+
+    // Start WebSocket connection if HTTP discovery was successful
+    if (this.connectionStateMachine.isHTTPConnected()) {
+      console.log("[AppInit Network Service] Starting WebSocket connection after initialization");
+      this.connectionStateMachine.startWebSocketConnection();
     }
   }
 
@@ -232,7 +246,7 @@ export class AppNetworkInitService {
    */
   private async connectToServer(): Promise<void> {
     try {
-      await this.connection.initializeConnection(this.config.signalKSubscribeAll);
+      await this.connection.initializeConnection(!this.config.unsubscribeRemoteSources);
     } catch (error) {
       console.warn('[AppInit Network Service] Connection failed. Waiting for the HTTP retries.', error);
       const finalState = await this.waitForHttpRetryCompletion();
@@ -288,6 +302,31 @@ export class AppNetworkInitService {
       if (!isAutoUpgradable(previous?.app?.configVersion)) throw error;
       return previous;
     }
+  }
+
+  /**
+   * Asks to sign in, in a dialog over the startup spinner. Signed in: KIP restarts, to connect and load
+   * the configuration as that user. Continuing without an account: remembered, and startup goes on.
+   *
+   * @returns True when KIP restarts.
+   */
+  private async signInAtStartup(): Promise<boolean> {
+    this.showStartupStep('Waiting for sign-in...');
+    const result = await firstValueFrom(this.injector.get(DialogService).openSignInDialog(true));
+    this.config.signInExpected = result === 'signed-in';
+    this.setLocalStorageConfig();
+    if (result === 'signed-in') this.restart();
+    return result === 'signed-in';
+  }
+
+  /** Reloads KIP; the rest of this startup is skipped. */
+  private restart(): void {
+    this.restarting = true;
+    this.reloadPage();
+  }
+
+  private reloadPage(): void {
+    window.location.reload();
   }
 
   /**

@@ -6,8 +6,8 @@
 
   <section class="connectivity-section">
     <h2>Data</h2>
-    <mat-checkbox [checked]="subscribeAll" (change)="setSubscribeAll($event.checked)">
-      Subscribe to remote sources messages such as AIS and DSC targets. <i>Warning: this may generate heavy traffic.</i>
+    <mat-checkbox [checked]="unsubscribeRemoteSources" (change)="setUnsubscribeRemoteSources($event.checked)">
+      Unsubscribe from remote sources messages such as AIS and DSC targets. <i>On hardware with very limited resources, this can lighten the load.</i>
     </mat-checkbox>
   </section>
 

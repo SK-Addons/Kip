@@ -1,0 +1,66 @@
+// Same header as KIP's other dialogs: title on the left, close button on the right.
+.dialogue-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.dialog-close-icon {
+  margin-right: 15px;
+}
+
+// Descriptions in the paler outline colour, as in the sign-in dialog and the Session block.
+.description {
+  margin: 0 0 8px;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-outline);
+}
+
+.section-title {
+  margin: 16px 0 8px;
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-primary);
+}
+
+// Compact rows: a primary icon, then a short title and its explanation.
+.items {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  mat-icon {
+    flex: none;
+    color: var(--mat-sys-primary);
+  }
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+.item-title {
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface);
+}
+
+.item-text {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-outline);
+}
+
+.levels {
+  padding: 12px 16px;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container);
+}

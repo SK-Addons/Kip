@@ -1,31 +1,43 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButton } from '@angular/material/button';
-import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
+import { MAT_DIALOG_DATA, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { AuthenticationService } from '../../../core/services/authentication.service';
-import { DashboardService } from '../../../core/services/dashboard.service';
-import { SettingsService } from '../../../core/services/settings.service';
-import { SignalKConnectionService } from '../../../core/services/signalk-connection.service';
 import type { ISkHttpError } from '../../../core/interfaces/signalk-http.interfaces';
 
+/** How the sign-in dialog is opened. */
+export interface ISignInDialogData {
+  /**
+   * KIP is still starting: the dialog shows over the startup spinner, cannot be closed, and offers
+   * "Continue without signing in" when the server allows it.
+   */
+  startup: boolean;
+}
+
+/** How the sign-in dialog closed: signed in, or continuing without an account. Undefined: closed. */
+export type TSignInDialogResult = 'signed-in' | 'continue' | undefined;
+
 /**
- * Sign-in page: a Signal K user and password. The server keeps the session in its cookie; KIP
- * restarts once the user is signed in (`AuthenticationService.identityChanged$`), to load the
- * user's configuration.
+ * Signs in with a Signal K user and password. The server keeps the session in its cookie; the caller
+ * restarts KIP to load the user's configuration. Opened at startup (over the startup spinner, cannot
+ * be closed) or from the Session block (Sign in, Switch user).
  */
 @Component({
-  selector: 'login-page',
-  templateUrl: './login-page.component.html',
-  styleUrl: './login-page.component.scss',
-  imports: [ReactiveFormsModule, MatButton, MatError, MatFormField, MatIcon, MatInput, MatLabel]
+  selector: 'sign-in-dialog',
+  templateUrl: './sign-in-dialog.component.html',
+  styleUrl: './sign-in-dialog.component.scss',
+  imports: [
+    ReactiveFormsModule, MatButton, MatIconButton, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle,
+    MatFormField, MatIcon, MatInput, MatLabel
+  ]
 })
-export class LoginPageComponent {
+export class SignInDialogComponent {
   private readonly auth = inject(AuthenticationService);
-  private readonly settings = inject(SettingsService);
-  private readonly dashboard = inject(DashboardService);
-  private readonly connection = inject(SignalKConnectionService);
+  private readonly dialogRef = inject<MatDialogRef<SignInDialogComponent, TSignInDialogResult>>(MatDialogRef);
+  protected readonly data = inject<ISignInDialogData>(MAT_DIALOG_DATA);
 
   protected readonly form = new FormGroup({
     username: new FormControl('', { nonNullable: true, validators: Validators.required }),
@@ -34,52 +46,30 @@ export class LoginPageComponent {
   protected readonly signingIn = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  /** Continuing without an account is offered only when the server lets anyone read. */
-  protected readonly canContinueWithoutSignIn = computed(() => this.auth.session().anonymousReadAllowed);
-  /** Diagnostic line under the card: server version and address. */
-  protected readonly serverInfo = this.describeServer();
-
-  constructor() {
-    // Nothing to sign in to when the server's security is off. A display with a device access token
-    // stays the device until its token is removed. A signed-in user may come here to sign in as
-    // someone else: the new sign-in replaces the session cookie.
-    effect(() => {
-      const kind = this.auth.session().kind;
-      if (kind === 'open' || kind === 'device') {
-        untracked(() => this.dashboard.navigateToActive());
-      }
-    });
-  }
+  /** At startup, continuing without an account is offered only when the server lets anyone read. */
+  protected readonly canContinueWithoutSignIn = computed(() => this.data.startup && this.auth.session().anonymousReadAllowed);
 
   protected async signIn(): Promise<void> {
     if (this.form.invalid || this.signingIn()) return;
     this.signingIn.set(true);
     this.error.set(null);
-    this.settings.setSignInExpected(true);
     const { username, password } = this.form.getRawValue();
     const failure = await this.auth.login(username, password);
     this.signingIn.set(false);
     if (failure) {
       this.error.set(this.messageFor(failure));
-      this.form.controls.password.setErrors({ signIn: true });
+      return;
     }
-    // On success the session changes and KIP restarts with the user's configuration.
+    this.dialogRef.close('signed-in');
   }
 
   protected continueWithoutSignIn(): void {
-    this.settings.setSignInExpected(false);
-    this.dashboard.navigateToActive();
-  }
-
-  private describeServer(): string {
-    const version = this.connection.serverVersion$.getValue();
-    const host = new URL(this.connection.serverUrl).host;
-    return version ? `Signal K server ${version} · ${host}` : host;
+    this.dialogRef.close('continue');
   }
 
   private messageFor(failure: ISkHttpError): string {
     switch (failure.reason) {
-      case 'unauthorized': return 'Wrong user or password.';
+      case 'unauthorized': return 'Wrong user or password. Try again.';
       case 'network': return 'Cannot reach the Signal K server.';
       default: return failure.message || 'Sign-in failed.';
     }

@@ -37,7 +37,7 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
 
   protected readonly activityGraph = viewChild<ElementRef<HTMLCanvasElement>>('activityGraph');
 
-  protected readonly subscribeAll = this.settings.getConnectionConfig().signalKSubscribeAll;
+  protected readonly unsubscribeRemoteSources = this.settings.getConnectionConfig().unsubscribeRemoteSources;
 
   public endpointServiceStatus: IEndpointStatus = this.signalKConnectionService.serverServiceEndpoint$.getValue();
   public streamStatus: IStreamStatus = this.deltaService.streamEndpoint$.getValue();
@@ -114,8 +114,8 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
   /**
    * Saves the subscription option and restarts KIP: the WebSocket subscription is set when it connects.
    */
-  protected setSubscribeAll(subscribeAll: boolean): void {
-    this.settings.setSubscribeAll(subscribeAll);
+  protected setUnsubscribeRemoteSources(unsubscribe: boolean): void {
+    this.settings.setUnsubscribeRemoteSources(unsubscribe);
     this.settings.reloadApp();
   }
 

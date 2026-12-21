@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { DialogComponentData, DialogConfirmationData, DialogNameData, DialogDashboardPageEditorData } from '../interfaces/dialog-data';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { DialogFrameComponent } from '../../kip-ui/shared/dialog-frame/dialog-frame.component';
@@ -12,6 +12,9 @@ import { UpgradeConfigComponent } from '../config-upgrade/upgrade-config/upgrade
 import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
 import { DialogAisTargetComponent } from '../../widgets/ais-radar/dialog-ais-target/dialog-ais-target.component';
 import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component';
+import { SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/shared/sign-in-dialog/sign-in-dialog.component';
+import { DeviceAccessDialogComponent } from '../../kip-ui/pages/options/signalk/session/device-access-dialog/device-access-dialog.component';
+import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/dialog-choice/dialog-choice.component';
 
 @Injectable({
   providedIn: 'root'
@@ -55,6 +58,58 @@ export class DialogService {
         maxHeight: "",
       }
     ).afterClosed();
+  }
+
+  /**
+   * Opens the Signal K sign-in dialog.
+   *
+   * @param startup KIP is still starting: the dialog shows over the startup spinner without dimming it,
+   * and cannot be closed (no close button, no Escape). Otherwise it opens over KIP like its other dialogs.
+   * @returns How it closed: `signed-in`, `continue` (without an account, at startup), or undefined.
+   * @example const result = await firstValueFrom(dialogs.openSignInDialog(false));
+   */
+  public openSignInDialog(startup: boolean): Observable<TSignInDialogResult> {
+    return this.dialog.open<SignInDialogComponent, { startup: boolean }, TSignInDialogResult>(SignInDialogComponent, {
+      data: { startup },
+      width: '420px',
+      maxWidth: '90vw',
+      disableClose: startup,
+      autoFocus: 'first-tabbable',
+      // At startup the dialog's centre sits at 40% of the screen height (it is about 320 px tall), and
+      // the startup spinner stays visible in the lower third; once KIP runs, KIP's usual dialog backdrop.
+      ...(startup ? { backdropClass: 'cdk-overlay-transparent-backdrop', position: { top: 'max(4dvh, calc(40dvh - 160px))' } } : {})
+    }).afterClosed();
+  }
+
+  /**
+   * Opens the explanation shown before a device access request.
+   *
+   * @returns True when the user chooses Send request.
+   * @example if (await firstValueFrom(dialogs.openDeviceAccessDialog())) requests.requestDeviceAccessToken();
+   */
+  public openDeviceAccessDialog(): Observable<boolean> {
+    return this.dialog.open<DeviceAccessDialogComponent, void, boolean>(DeviceAccessDialogComponent, {
+      // A reading width on large screens, nearly the whole screen on a phone.
+      width: '640px',
+      maxWidth: '90vw',
+      maxHeight: '95dvh'
+    }).afterClosed().pipe(map(sent => sent === true));
+  }
+
+  /**
+   * Asks a question with two answers that both lead somewhere usable: no close button, no Escape.
+   *
+   * @param data Title, paragraphs and the two answers.
+   * @returns True for the primary answer, false for the other.
+   * @example if (await firstValueFrom(dialogs.openChoiceDialog(question))) { … }
+   */
+  public openChoiceDialog(data: IDialogChoiceData): Observable<boolean> {
+    return this.dialog.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
+      data,
+      width: '520px',
+      maxWidth: '90vw',
+      disableClose: true
+    }).afterClosed().pipe(map(answer => answer === true));
   }
 
   public openConfirmationDialog(data: DialogConfirmationData): Observable<boolean> {

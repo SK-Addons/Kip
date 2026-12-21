@@ -7,8 +7,8 @@ export interface IConnectionConfig {
   configVersion: number;
   /** This display's id: remote control, and the client id of its device access token. */
   kipUUID: string;
-  /** The WebSocket subscribes to remote sources (AIS, DSC targets) too. */
-  signalKSubscribeAll: boolean;
+  /** The WebSocket leaves out remote sources (AIS, DSC targets): only this vessel's data. */
+  unsubscribeRemoteSources: boolean;
   /**
    * A user signs in on this device: with no session, KIP opens the sign-in page. False once the user
    * chose to continue without signing in, or signed out.
