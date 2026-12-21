@@ -24,16 +24,19 @@ const choice = choiceIndex >= 0 ? args[choiceIndex] : undefined;
 const lanFlag = args.includes(LAN_FLAG);
 const ngArgs = args.filter((arg, index) => index !== choiceIndex && arg !== LAN_FLAG);
 
-/** This computer's name on the local network, so a phone can open it without an IP address. */
+/**
+ * This computer's name on the local network, so a phone can open it without an IP address. Lower case:
+ * browsers send the host name in lower case, and the dev server compares it as written.
+ */
 function networkName() {
   if (platform() === 'darwin') {
     try {
-      return `${execFileSync('scutil', ['--get', 'LocalHostName'], { encoding: 'utf8' }).trim()}.local`;
+      return `${execFileSync('scutil', ['--get', 'LocalHostName'], { encoding: 'utf8' }).trim()}.local`.toLowerCase();
     } catch {
       // Fall back to the host name below.
     }
   }
-  const name = hostname();
+  const name = hostname().toLowerCase();
   return name.includes('.') ? name : `${name}.local`;
 }
 
