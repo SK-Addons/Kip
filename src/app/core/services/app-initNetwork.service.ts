@@ -174,6 +174,13 @@ export class AppNetworkInitService {
           await this.router.navigate(['/options']);
         }
       } else if (status === 401) {
+        // A device the server refuses: forget its access, then the restart offers the normal choice (E6).
+        if (this.auth.isDeviceSession()) {
+          console.warn("[AppInit Network Service] Initialization failed. The server refuses this device's access.");
+          this.auth.removeDeviceAccessToken();
+          this.restart();
+          return;
+        }
         console.warn("[AppInit Network Service] Initialization failed. Unauthorized access. Asking to sign in.");
         if (await this.signInAtStartup()) return;
         // Continuing without signing in: leave the refused session and start again without an account.

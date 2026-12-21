@@ -12,6 +12,8 @@ import type {
 } from '../interfaces/signalk-auth.interfaces';
 
 const DEVICE_TOKEN_KEY = 'authorization_token';
+/** localStorage: the address of this display's device access request while it waits, to wait on it again. */
+const PENDING_ACCESS_REQUEST_KEY = 'kipDeviceAccessRequest';
 /** sessionStorage flag: device access ended, to tell the user after the restart that follows. */
 const DEVICE_ACCESS_ENDED_KEY = 'kipDeviceAccessEnded';
 const LOGIN_STATUS_PATH = '/skServer/loginStatus';
@@ -229,22 +231,47 @@ export class AuthenticationService {
    * @example const outcome = await auth.requestDeviceAccess(kipUUID, () => userCancelled);
    */
   public async requestDeviceAccess(clientId: string, cancelled: () => boolean): Promise<TDeviceAccessOutcome> {
-    const sent = await skHttpRequest<IAccessRequestAnswer>(this.http, 'POST', this.connection.serverUrl + ACCESS_REQUEST_PATH, {
-      body: { clientId, description: DEVICE_ACCESS_DESCRIPTION }
-    });
-    const href = sent.ok ? sent.data?.href : undefined;
+    // A request sent earlier and still waiting is waited on again: the server refuses a second one for the same
+    // display while the first waits.
+    const earlier = localStorage.getItem(PENDING_ACCESS_REQUEST_KEY);
+    const href = (earlier ? await this.pendingAccessRequest(earlier) : null) ?? await this.sendAccessRequest(clientId);
     if (!href) return 'failed';
     while (!cancelled()) {
       await new Promise(resolve => setTimeout(resolve, ACCESS_REQUEST_POLL_MS));
       if (cancelled()) break;
       const answer = await skHttpRequest<IAccessRequestAnswer>(this.http, 'GET', this.connection.serverUrl + href);
-      if (!answer.ok || answer.data?.state !== 'COMPLETED') continue;
+      if (!answer.ok) {
+        // No answer: keep waiting. An answer without the request (a server restart forgets it): it failed.
+        if (answer.error.reason === 'network') continue;
+        localStorage.removeItem(PENDING_ACCESS_REQUEST_KEY);
+        return 'failed';
+      }
+      if (answer.data?.state !== 'COMPLETED') continue;
+      localStorage.removeItem(PENDING_ACCESS_REQUEST_KEY);
       const token = answer.data.accessRequest?.token;
       if (answer.data.accessRequest?.permission !== 'APPROVED' || !token) return 'denied';
       this.setDeviceAccessToken(token);
       return 'approved';
     }
     return 'cancelled';
+  }
+
+  /** Sends a device access request; its address, or null when the server did not take it. */
+  private async sendAccessRequest(clientId: string): Promise<string | null> {
+    const sent = await skHttpRequest<IAccessRequestAnswer>(this.http, 'POST', this.connection.serverUrl + ACCESS_REQUEST_PATH, {
+      body: { clientId, description: DEVICE_ACCESS_DESCRIPTION }
+    });
+    const href = sent.ok ? sent.data?.href ?? null : null;
+    if (href) localStorage.setItem(PENDING_ACCESS_REQUEST_KEY, href);
+    return href;
+  }
+
+  /** The address of this display's earlier request when the server still has it waiting; null otherwise. */
+  private async pendingAccessRequest(href: string): Promise<string | null> {
+    const answer = await skHttpRequest<IAccessRequestAnswer>(this.http, 'GET', this.connection.serverUrl + href);
+    if (answer.ok && answer.data?.state !== 'COMPLETED') return href;
+    localStorage.removeItem(PENDING_ACCESS_REQUEST_KEY);
+    return null;
   }
 
   /**

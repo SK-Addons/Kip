@@ -259,7 +259,10 @@ describe('AuthenticationService', () => {
       const POLL_URL = `${SERVER}/signalk/v1/requests/r-1`;
 
       beforeEach(() => vi.useFakeTimers());
-      afterEach(() => vi.useRealTimers());
+      afterEach(() => {
+        vi.useRealTimers();
+        localStorage.removeItem('kipDeviceAccessRequest');
+      });
 
       const send = (cancelled = () => false) => {
         create();
@@ -289,6 +292,28 @@ describe('AuthenticationService', () => {
         await answer({ state: 'COMPLETED', accessRequest: { permission: 'DENIED' } });
         expect(await outcome).toBe('denied');
         expect(service.deviceToken()).toBeNull();
+      });
+
+      it('E8 fails when the server no longer has the request (a restart forgets it)', async () => {
+        const outcome = send();
+        await vi.advanceTimersByTimeAsync(2000);
+        httpMock.expectOne(POLL_URL).flush({ message: 'Not found' }, { status: 404, statusText: 'Not Found' });
+        expect(await outcome).toBe('failed');
+      });
+
+      it('waits again on an earlier request that still waits, instead of sending a second one', async () => {
+        let cancelled = false;
+        const first = send(() => cancelled);
+        cancelled = true;
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(await first).toBe('cancelled');
+
+        const again = service.requestDeviceAccess('kip-uuid', () => false);
+        httpMock.expectOne(POLL_URL).flush({ state: 'PENDING' });
+        await vi.advanceTimersByTimeAsync(0);
+        httpMock.expectNone(REQUESTS_URL);
+        await answer({ state: 'COMPLETED', accessRequest: { permission: 'DENIED' } });
+        expect(await again).toBe('denied');
       });
 
       it('stops waiting when cancelled', async () => {

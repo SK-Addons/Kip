@@ -37,7 +37,9 @@ describe('AppNetworkInitService', () => {
         session,
         refreshLoginStatus: vi.fn(),
         requestDeviceAccess: vi.fn(),
-        logout: vi.fn().mockResolvedValue(undefined)
+        logout: vi.fn().mockResolvedValue(undefined),
+        isDeviceSession: signal(false),
+        removeDeviceAccessToken: vi.fn()
     };
     /** The session the server reports at startup. */
     const startWith = (kind: TSessionKind, level: TSkUserLevel | null = kind === 'user' || kind === 'device' ? 'readwrite' : null): void => {
@@ -352,6 +354,21 @@ describe('AppNetworkInitService', () => {
                 expect(reload).toHaveBeenCalledTimes(1);
                 expect(mockAuth.logout).not.toHaveBeenCalled();
                 expect(mockConnectionStateMachine.enableWebSocketMode).not.toHaveBeenCalled();
+            });
+
+            it('E6 forgets a device the server refuses, then restarts on the normal choice', async () => {
+                storeConnection(false);
+                startWith('device');
+                mockAuth.isDeviceSession.set(true);
+                mockStorage.getConfig.mockRejectedValueOnce({ status: 401 });
+                const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
+
+                await service.initNetworkServices();
+                mockAuth.isDeviceSession.set(false);
+
+                expect(mockAuth.removeDeviceAccessToken).toHaveBeenCalled();
+                expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
+                expect(reload).toHaveBeenCalledTimes(1);
             });
 
             it('E4 continuing without signing in leaves the refused session and restarts without an account', async () => {
