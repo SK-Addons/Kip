@@ -256,7 +256,8 @@ What happens to a running KIP. Applies to every participant unless said.
   Session block shows the new level and the combination changes (for example C2 → C3: changes are kept
   in memory from then on). [ok]
 - **E6 Device token revoked or expired.** The token does not renew itself. KIP deletes it at once, tells
-  the user, and goes back to the normal choice (U-A5), where Request device access starts again. [ok]
+  the user, and goes back to the normal choice (U-A5), where Request device access starts again. When
+  the startup sign-in dialog shows, it says why at its top; otherwise a toast says it. [ok]
 - **E7 Device access denied.** Toast; Session block back to Request device access. [ok]
 - **E8 Connection lost while a device access request waits.** KIP keeps waiting on the same request and
   reads the answer once the server is back; a reload waits on it again. A server restart forgets the

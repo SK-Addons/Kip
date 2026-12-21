@@ -37,6 +37,25 @@ form {
   ));
 }
 
+// A warning, not an error: Material has no warning role, so KIP's warning colour on the icon, as in
+// Settings › Display. The text stays in the dialog's supporting colour.
+.sign-in-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 24px 8px;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+  @include mat.icon-overrides((
+    color: var(--kip-zone-warn-color)
+  ));
+
+  // The text wraps beside the icon; the icon keeps its size.
+  mat-icon {
+    flex: none;
+  }
+}
+
 .mat-mdc-dialog-actions {
   justify-content: start;
 }
