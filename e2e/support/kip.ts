@@ -29,8 +29,16 @@ export async function openKip(page: Page, route = ''): Promise<void> {
  * @param username A bench account.
  */
 export async function signIn(page: Page, username: string): Promise<void> {
-  await page.locator('input[formcontrolname="username"]').fill(username);
-  await page.locator('input[formcontrolname="password"]').fill(bench.password);
+  const user = page.locator('input[formcontrolname="username"]');
+  const password = page.locator('input[formcontrolname="password"]');
+  // The dialog moves the focus to the user field once it has opened: text typed before then can land in
+  // the wrong field. Fill again until both fields hold what was typed.
+  await expect(async () => {
+    await user.fill(username);
+    await password.fill(bench.password);
+    await expect(user).toHaveValue(username, { timeout: 1_000 });
+    await expect(password).toHaveValue(bench.password, { timeout: 1_000 });
+  }).toPass();
   await action(page, 'sign-in').click();
 }
 

@@ -20,6 +20,7 @@ paths:
 - `e2e/bench/docker-compose.yml` is a Compose project of its own (`kip-e2e`). It holds one Signal K (pinned image) per server mode, each serving this repository's build (`public/`, `plugin/`, `package.json`, read-only):
   - `signalk` (port 3300): security on, no anonymous read, device access requests accepted (M2−). The default for tests.
   - `signalk-anonymous-read` (port 3301): the same, with anonymous read (M2+). A test file picks it with `test.use({ baseURL: bench.servers.anonymousRead })`, and `SignalKAdmin.signIn(bench.servers.anonymousRead)`.
+  - `signalk-security-off` (port 3304): the server's security is off (M1), `bench.servers.securityOff`. It starts without the image's startup script, which turns security on.
   - `signalk-sso` (port 3302) and `signalk-sso-auto` (port 3303): no anonymous read, sign-in through an OIDC provider, without and with automatic SSO sign-in (`bench.servers.sso`, `bench.servers.ssoAuto`).
   - `authelia` (port 9192, `e2e/bench/authelia/`): the OIDC provider, over HTTPS with a self-signed certificate (SSO tests use `ignoreHTTPSErrors`). Accounts `sso-crew` (group `sk-rw`, so Read/Write on Signal K) and `sso-guest` (Read only), password `kip-e2e`. `signInAtProvider()` fills its sign-in form. Each SSO server reaches it at the same `https://127.0.0.1:9192` address as the browser, through a small relay container. Its keys, certificate and secrets are for this bench only.
 - At each start, a server copies `e2e/bench/signalk-config/` (common to every mode), then its mode's folder in `e2e/bench/modes/` (its `security.json`):
@@ -28,7 +29,7 @@ paths:
 - `e2e/global-setup.ts` recreates the bench for each run; `e2e/global-teardown.ts` removes it with its volumes. Tests share one server, so they run one at a time.
 - The bench reads nothing from the machine and changes nothing outside its own project: no path to a home folder, no host name, no other container, no developer's own Signal K.
 - Machine-specific changes go only in `e2e/.env`, which is git-ignored. `e2e/.env.example` lists the variables (port, Signal K image, keep the bench running after the tests). Docker's own variables apply as usual, for example `DOCKER_CONTEXT`.
-- Another server mode (for example security off) gets its own folder in `modes/`, its own service in the Compose file (from the `x-signalk` base) and its own entry in `bench.servers`. Do not change an existing mode: its tests rely on it.
+- Another server mode gets its own folder in `modes/` when it needs its own files, its own service in the Compose file (from the `x-signalk` base) and its own entry in `bench.servers`. Do not change an existing mode: its tests rely on it.
 
 ## Writing tests
 

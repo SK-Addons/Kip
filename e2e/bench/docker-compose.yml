@@ -61,6 +61,19 @@ services:
       - ../../public:/home/node/.signalk/node_modules/@mxtommy/kip/public:ro
       - ../../plugin:/home/node/.signalk/node_modules/@mxtommy/kip/plugin:ro
 
+  # M1: the server's security is off: no sign-in, everyone has full access. The image's startup script turns
+  # security on (--securityenabled), so this server starts without it, from the common configuration only.
+  signalk-security-off:
+    <<: *signalk
+    entrypoint: ["tini", "-s", "--", "sh", "-c", "cp -R /bench-config/. /home/node/.signalk/ && exec /home/node/signalk/node_modules/signalk-server/bin/signalk-server"]
+    ports:
+      - "${KIP_E2E_SIGNALK_SECURITY_OFF_PORT:-3304}:3000"
+    volumes:
+      - ./signalk-config:/bench-config:ro
+      - ../../package.json:/home/node/.signalk/node_modules/@mxtommy/kip/package.json:ro
+      - ../../public:/home/node/.signalk/node_modules/@mxtommy/kip/public:ro
+      - ../../plugin:/home/node/.signalk/node_modules/@mxtommy/kip/plugin:ro
+
   # M3−: SSO through the bench's Authelia, no anonymous read; KIP shows the SSO button.
   signalk-sso:
     <<: *signalk

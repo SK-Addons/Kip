@@ -1,7 +1,4 @@
 {
-  "security": {
-    "strategy": "./tokensecurity"
-  },
   "pipedProviders": [
     {
       "id": "sample-nmea0183",

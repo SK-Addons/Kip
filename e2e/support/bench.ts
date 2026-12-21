@@ -21,7 +21,9 @@ export const bench = {
     /** M3−: SSO through the bench's Authelia, no anonymous read. */
     sso: `http://localhost:${port('KIP_E2E_SIGNALK_SSO_PORT', '3302')}`,
     /** M3−, with automatic SSO sign-in (D14). */
-    ssoAuto: `http://localhost:${port('KIP_E2E_SIGNALK_SSO_AUTO_PORT', '3303')}`
+    ssoAuto: `http://localhost:${port('KIP_E2E_SIGNALK_SSO_AUTO_PORT', '3303')}`,
+    /** M1: the server's security is off. */
+    securityOff: `http://localhost:${port('KIP_E2E_SIGNALK_SECURITY_OFF_PORT', '3304')}`
   },
   /** The bench's SSO provider (Authelia, self-signed certificate). */
   ssoProvider: `https://127.0.0.1:${port('KIP_E2E_SSO_PROVIDER_PORT', '9192')}`,
