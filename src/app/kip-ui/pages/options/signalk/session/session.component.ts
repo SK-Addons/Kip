@@ -64,7 +64,7 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
       icon: 'monitor',
       title: 'Device access requested',
       chip: { label: 'Waiting for approval', tone: 'tertiary' },
-      text: ['Approve it in the Signal K Admin UI under Security › Access Requests. KIP picks up the token as soon as it is approved.'],
+      text: ['Approve it in the Signal K Admin UI, under Security › Access Requests. KIP continues on its own as soon as it is approved.'],
       notes: [],
       buttons: [{ action: 'cancel-request', label: 'Cancel request', kind: 'text' }]
     };
