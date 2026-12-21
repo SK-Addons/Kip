@@ -1,0 +1,58 @@
+# Test SSO provider of the end-to-end bench. Every secret, key and password here is for this bench only,
+# generated for it, and grants nothing elsewhere. The browser and the bench's Signal K servers both reach it
+# at https://127.0.0.1:9192, or the port e2e/.env gives (see docker-compose.yml).
+theme: auto
+server:
+  address: 'tcp://0.0.0.0:9091/'
+  tls:
+    key: /config/tls.key
+    certificate: /config/tls.crt
+log:
+  level: warn
+authentication_backend:
+  file:
+    path: /config/users_database.yml
+    watch: false
+session:
+  secret: 'eb62ed40d615e47b2e62070b6493e9a686bc16be251317eb14c9dc4571112908'
+  cookies:
+    - domain: '127.0.0.1'
+      authelia_url: 'https://127.0.0.1:{{ env "KIP_E2E_SSO_PROVIDER_PORT" }}'
+storage:
+  encryption_key: '66d8d1ae86031a5525101750e831c20b69471125d88d8b876e79cd638ce33b7e'
+  local:
+    path: /tmp/db.sqlite3
+identity_validation:
+  reset_password:
+    jwt_secret: '60da35af0a88406bdfa8912293f4d78a1cf917b23e948bbaa91e727092427a88'
+notifier:
+  filesystem:
+    filename: /tmp/notification.txt
+access_control:
+  default_policy: one_factor
+identity_providers:
+  oidc:
+    hmac_secret: '7ec9fc2f0af721fd767c06778ed06d05ece7f2e4b21b4a3dd1fa1e38d1290e06'
+    # Signal K reads the user's groups (its access level) from the ID token.
+    claims_policies:
+      signalk:
+        id_token: ['groups', 'email', 'preferred_username', 'name']
+    jwks:
+      - key_id: 'kip-e2e'
+        algorithm: 'RS256'
+        use: 'sig'
+        key: {{ secret "/config/jwks.pem" | mindent 10 "|" | msquote }}
+    clients:
+      - client_id: 'signalk'
+        client_name: 'Signal K'
+        # Hash of the secret 'kip-e2e-client-secret' (docker-compose.yml gives it to Signal K).
+        client_secret: '$pbkdf2-sha512$310000$rHKgRu4LRYDaGnnPnMTFDA$3ym9H3ie61sGLcVUIOGYLajCmcKeosY.e1jSBomd..QVdV12QicJF8iLuYiPGyQZnSCmT3ti6kTuyWz0vC2Q4g'
+        public: false
+        authorization_policy: 'one_factor'
+        consent_mode: 'implicit'
+        redirect_uris:
+          - 'http://localhost:{{ env "KIP_E2E_SIGNALK_SSO_PORT" }}/signalk/v1/auth/oidc/callback'
+          - 'http://localhost:{{ env "KIP_E2E_SIGNALK_SSO_AUTO_PORT" }}/signalk/v1/auth/oidc/callback'
+        scopes: ['openid', 'email', 'profile', 'groups']
+        token_endpoint_auth_method: 'client_secret_post'
+        claims_policy: 'signalk'

@@ -17,13 +17,27 @@ export const bench = {
     /** M2−: security on, no anonymous read, device access requests accepted. The default for tests. */
     noAnonymousRead: `http://localhost:${port('KIP_E2E_SIGNALK_PORT', '3300')}`,
     /** M2+: the same, with anonymous read. */
-    anonymousRead: `http://localhost:${port('KIP_E2E_SIGNALK_ANONYMOUS_READ_PORT', '3301')}`
+    anonymousRead: `http://localhost:${port('KIP_E2E_SIGNALK_ANONYMOUS_READ_PORT', '3301')}`,
+    /** M3−: SSO through the bench's Authelia, no anonymous read. */
+    sso: `http://localhost:${port('KIP_E2E_SIGNALK_SSO_PORT', '3302')}`,
+    /** M3−, with automatic SSO sign-in (D14). */
+    ssoAuto: `http://localhost:${port('KIP_E2E_SIGNALK_SSO_AUTO_PORT', '3303')}`
   },
+  /** The bench's SSO provider (Authelia, self-signed certificate). */
+  ssoProvider: `https://127.0.0.1:${port('KIP_E2E_SSO_PROVIDER_PORT', '9192')}`,
+  /** SSO accounts, created in Signal K at their first sign-in: Read/Write, and Read only. */
+  ssoUsers: { crew: 'sso-crew', guest: 'sso-guest' },
   kipPath: '/@mxtommy/kip/',
   keepRunning: process.env['KIP_E2E_KEEP_BENCH'] === '1',
   /** Every bench account uses this password. */
   password: 'kip-e2e',
-  users: { admin: 'admin', readWrite: 'skipper', readOnly: 'guest' }
+  users: {
+    admin: 'admin',
+    readWrite: 'skipper',
+    readOnly: 'guest',
+    /** Read/Write, kept for tests that change the user's configuration, so other tests never see it. */
+    crew: 'crew'
+  }
 } as const;
 
 /** What the bench serves: the app build and the plugin build. */

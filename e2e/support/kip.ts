@@ -70,3 +70,17 @@ export async function sessionBlock(page: Page): Promise<Locator> {
   await openKip(page, 'options');
   return page.locator('section[aria-label="Session"]');
 }
+
+/**
+ * Signs in on the bench's SSO provider page, where KIP sent the browser. The provider then sends it back
+ * to KIP through Signal K.
+ *
+ * @param page The page now on the provider's sign-in form.
+ * @param username A bench SSO account.
+ */
+export async function signInAtProvider(page: Page, username: string): Promise<void> {
+  await page.waitForURL(url => url.origin === bench.ssoProvider);
+  await page.locator('#username-textfield').fill(username);
+  await page.locator('#password-textfield').fill(bench.password);
+  await page.locator('#sign-in-button').click();
+}

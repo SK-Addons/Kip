@@ -5,14 +5,31 @@
 # How to work with it: .claude/rules/e2e-tests.md.
 name: kip-e2e
 
+x-signalk-environment: &signalk-environment
+  HTTP_RATE_LIMITS: "api=10000,loginStatus=10000,login=10000"
+  # The KIP plugin requires @signalk/server-api, which the server ships.
+  NODE_PATH: /home/node/signalk/node_modules/signalk-server/node_modules
+
+# SSO modes: Signal K signs in through the bench's Authelia, which it reaches over a self-signed certificate.
+x-signalk-sso-environment: &signalk-sso-environment
+  <<: *signalk-environment
+  NODE_TLS_REJECT_UNAUTHORIZED: "0"
+  SIGNALK_OIDC_ENABLED: "true"
+  SIGNALK_OIDC_ISSUER: "https://127.0.0.1:${KIP_E2E_SSO_PROVIDER_PORT:-9192}"
+  SIGNALK_OIDC_CLIENT_ID: signalk
+  SIGNALK_OIDC_CLIENT_SECRET: kip-e2e-client-secret
+  # The groups scope: the user's groups give its access level.
+  SIGNALK_OIDC_SCOPE: "openid email profile groups"
+  SIGNALK_OIDC_PROVIDER_NAME: Authelia
+  SIGNALK_OIDC_AUTO_CREATE_USERS: "true"
+  SIGNALK_OIDC_DEFAULT_PERMISSION: readonly
+  SIGNALK_OIDC_READWRITE_GROUPS: sk-rw
+
 x-signalk: &signalk
   image: ${KIP_E2E_SIGNALK_IMAGE:-signalk/signalk-server:v2.38}
   # The server's own writes (devices, user configurations) stay in the container and are gone with it.
   entrypoint: ["tini", "-s", "--", "sh", "-c", "cp -R /bench-config/. /bench-mode/. /home/node/.signalk/ && exec /home/node/signalk/startup.sh"]
-  environment:
-    HTTP_RATE_LIMITS: "api=10000,loginStatus=10000,login=10000"
-    # The KIP plugin requires @signalk/server-api, which the server ships.
-    NODE_PATH: /home/node/signalk/node_modules/signalk-server/node_modules
+  environment: *signalk-environment
   healthcheck:
     test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/signalk').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
     interval: 2s
@@ -43,3 +60,61 @@ services:
       - ../../package.json:/home/node/.signalk/node_modules/@mxtommy/kip/package.json:ro
       - ../../public:/home/node/.signalk/node_modules/@mxtommy/kip/public:ro
       - ../../plugin:/home/node/.signalk/node_modules/@mxtommy/kip/plugin:ro
+
+  # M3−: SSO through the bench's Authelia, no anonymous read; KIP shows the SSO button.
+  signalk-sso:
+    <<: *signalk
+    environment:
+      <<: *signalk-sso-environment
+      SIGNALK_OIDC_REDIRECT_URI: "http://localhost:${KIP_E2E_SIGNALK_SSO_PORT:-3302}/signalk/v1/auth/oidc/callback"
+      SIGNALK_OIDC_AUTO_LOGIN: "false"
+    ports:
+      - "${KIP_E2E_SIGNALK_SSO_PORT:-3302}:3000"
+    volumes:
+      - ./signalk-config:/bench-config:ro
+      - ./modes/sso:/bench-mode:ro
+      - ../../package.json:/home/node/.signalk/node_modules/@mxtommy/kip/package.json:ro
+      - ../../public:/home/node/.signalk/node_modules/@mxtommy/kip/public:ro
+      - ../../plugin:/home/node/.signalk/node_modules/@mxtommy/kip/plugin:ro
+
+  # The same, with automatic SSO sign-in (D14).
+  signalk-sso-auto:
+    <<: *signalk
+    environment:
+      <<: *signalk-sso-environment
+      SIGNALK_OIDC_REDIRECT_URI: "http://localhost:${KIP_E2E_SIGNALK_SSO_AUTO_PORT:-3303}/signalk/v1/auth/oidc/callback"
+      SIGNALK_OIDC_AUTO_LOGIN: "true"
+    ports:
+      - "${KIP_E2E_SIGNALK_SSO_AUTO_PORT:-3303}:3000"
+    volumes:
+      - ./signalk-config:/bench-config:ro
+      - ./modes/sso:/bench-mode:ro
+      - ../../package.json:/home/node/.signalk/node_modules/@mxtommy/kip/package.json:ro
+      - ../../public:/home/node/.signalk/node_modules/@mxtommy/kip/public:ro
+      - ../../plugin:/home/node/.signalk/node_modules/@mxtommy/kip/plugin:ro
+
+  # Test SSO provider. The browser reaches it on this machine's port; each SSO Signal K reaches it at the same
+  # address through its link below, so both see the same issuer URL.
+  authelia:
+    image: authelia/authelia:4.39.28
+    ports:
+      - "${KIP_E2E_SSO_PROVIDER_PORT:-9192}:9091"
+    environment:
+      X_AUTHELIA_CONFIG_FILTERS: template
+      KIP_E2E_SSO_PROVIDER_PORT: "${KIP_E2E_SSO_PROVIDER_PORT:-9192}"
+      KIP_E2E_SIGNALK_SSO_PORT: "${KIP_E2E_SIGNALK_SSO_PORT:-3302}"
+      KIP_E2E_SIGNALK_SSO_AUTO_PORT: "${KIP_E2E_SIGNALK_SSO_AUTO_PORT:-3303}"
+    volumes:
+      - ./authelia:/config:ro
+
+  signalk-sso-link:
+    image: alpine/socat:1.8.0.3
+    network_mode: "service:signalk-sso"
+    command: "TCP-LISTEN:${KIP_E2E_SSO_PROVIDER_PORT:-9192},fork,reuseaddr,bind=127.0.0.1 TCP:authelia:9091"
+    depends_on: [signalk-sso, authelia]
+
+  signalk-sso-auto-link:
+    image: alpine/socat:1.8.0.3
+    network_mode: "service:signalk-sso-auto"
+    command: "TCP-LISTEN:${KIP_E2E_SSO_PROVIDER_PORT:-9192},fork,reuseaddr,bind=127.0.0.1 TCP:authelia:9091"
+    depends_on: [signalk-sso-auto, authelia]

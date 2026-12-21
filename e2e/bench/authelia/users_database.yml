@@ -1,0 +1,13 @@
+# SSO accounts of the end-to-end bench, all with the password 'kip-e2e'. Signal K creates its user at the
+# first SSO sign-in, with the level its groups give (sk-rw: Read/Write; none: Read only).
+users:
+  sso-crew:
+    displayname: 'SSO Crew'
+    email: 'sso-crew@example.com'
+    password: '$argon2id$v=19$m=65536,t=3,p=4$95H7g94f0PCi2OkgbLxXNQ$UJuKA116kZpTTtCerqRODenhgUFof4B+pJA+wgYb5Ow'
+    groups: ['sk-rw']
+  sso-guest:
+    displayname: 'SSO Guest'
+    email: 'sso-guest@example.com'
+    password: '$argon2id$v=19$m=65536,t=3,p=4$95H7g94f0PCi2OkgbLxXNQ$UJuKA116kZpTTtCerqRODenhgUFof4B+pJA+wgYb5Ow'
+    groups: []

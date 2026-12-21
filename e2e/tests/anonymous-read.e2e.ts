@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { bench } from '../support/bench';
-import { action, kipUUID, openKip, sessionBlock } from '../support/kip';
+import { action, kipUUID, openKip, restartsKip, sessionBlock, signIn } from '../support/kip';
 import { SignalKAdmin } from '../support/signalk-admin';
 
 // The server with anonymous read (M2+): at the first start the sign-in dialog offers Continue without
@@ -93,4 +93,17 @@ test('E8 the connection drops while the Session block request waits: KIP keeps w
   await context.setOffline(false);
 
   await expect(page.locator('section[aria-label="Session"] h3')).toHaveText(`Device access: ${clientId}`, { timeout: 30_000 });
+});
+
+test('E4 the session cookie is gone (expired): at the next start KIP asks to sign in again, not to continue anonymously', async ({ page, context }) => {
+  await openKip(page);
+  await restartsKip(page, () => signIn(page, bench.users.readWrite));
+
+  await context.clearCookies();
+  await page.reload();
+
+  // Anonymous read is allowed, but this display chose to sign in: the dialog shows.
+  await expect(action(page, 'sign-in')).toBeVisible({ timeout: 30_000 });
+  await restartsKip(page, () => signIn(page, bench.users.readWrite));
+  await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Signed in as: ${bench.users.readWrite}`);
 });
