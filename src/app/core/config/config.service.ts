@@ -61,7 +61,8 @@ export const ConfigService = signalStore(
    * older configuration waits for its upgrade, and nothing is saved meanwhile.
    */
   const load = (document: IConfig): void => {
-    const status: TConfigStatus = document.app?.configVersion === LATEST_CONFIG_VERSION ? 'ready' : 'upgrade-required';
+    // A configuration without settings starts with the defaults; an older one waits for its upgrade.
+    const status: TConfigStatus = !document.app || document.app.configVersion === LATEST_CONFIG_VERSION ? 'ready' : 'upgrade-required';
     // Read before the first session check answered (this browser's configuration): it belongs to no identity yet.
     const loadedFor = store._auth.session().kind === 'unknown' ? null : store._auth.identity();
     patchState(store, { settings: settingsOf(document.app, document.theme), status, loadedFor, document });

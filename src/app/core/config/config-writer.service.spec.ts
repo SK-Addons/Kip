@@ -178,6 +178,18 @@ describe('ConfigWriterService', () => {
     expect(sent).toEqual([0.3, 0.5]);
   });
 
+  it('writes each change in this browser at once, without grouping', async () => {
+    session.set(sessionOf('anonymous'));
+    identity.set('none');
+    writer.queue([op('themeName', 'day', 'none')]);
+    await vi.advanceTimersByTimeAsync(1);
+    writer.queue([op('themeName', 'night', 'none')]);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(JSON.parse(localStorage.getItem('themeConfig')!)).toEqual({ themeName: 'night' });
+    localStorage.clear();
+  });
+
   it('saves in this browser without an account', async () => {
     session.set(sessionOf('anonymous'));
     identity.set('none');

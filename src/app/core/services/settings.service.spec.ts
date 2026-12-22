@@ -27,7 +27,7 @@ describe('SettingsService', () => {
   let access: ReturnType<typeof signal<ReturnType<typeof configAccessFor>>>;
 
   /** Starts SettingsService on a configuration ConfigService loaded, on the server (signed in) or in the browser. */
-  const start = (configVersion: number, signedIn: boolean, appExtra: Record<string, unknown> = {}, level: TSkUserLevel = 'readwrite'): SettingsService => {
+  const start = (configVersion: number, signedIn: boolean, appExtra: Record<string, unknown> = {}, level: TSkUserLevel = 'readwrite', loaded = true): SettingsService => {
     const app = { configVersion, notificationConfig: {}, unitDefaults: {}, dataSets: [], ...appExtra };
     localStorage.setItem('appConfig', JSON.stringify(app));
     localStorage.setItem('dashboardsConfig', JSON.stringify(dashboards));
@@ -50,7 +50,7 @@ describe('SettingsService', () => {
         { provide: ConfigWriterService, useValue: { ...writer, access, pendingWrites: signal(0), lastError: signal(null), discard: vi.fn() } }
       ]
     });
-    TestBed.inject(ConfigService).load({ app, dashboards, theme: { themeName: '' } } as unknown as IConfig);
+    if (loaded) TestBed.inject(ConfigService).load({ app, dashboards, theme: { themeName: '' } } as unknown as IConfig);
     const service = TestBed.inject(SettingsService);
     vi.spyOn(service, 'reloadApp').mockImplementation(() => undefined);
     return service;
@@ -81,6 +81,16 @@ describe('SettingsService', () => {
     service.saveDashboards([]);
 
     expect(JSON.parse(localStorage.getItem('dashboardsConfig')!)).toEqual(dashboards);
+  });
+
+  it('does not replace this browser\'s dashboards before its configuration is loaded (server not reached)', () => {
+    const service = start(13, false, {}, 'readwrite', false);
+
+    service.saveDashboards([]);
+    service.saveDataSets([]);
+
+    expect(JSON.parse(localStorage.getItem('dashboardsConfig')!)).toEqual(dashboards);
+    expect(JSON.parse(localStorage.getItem('appConfig')!).dataSets).toEqual([]);
   });
 
   it('saves as usual with a current configuration', () => {

@@ -73,6 +73,13 @@ describe('config loader', () => {
       files({ 'user/13/default': failed(500) });
       expect(await loadFromServer(api())).toEqual({ kind: 'error', status: 500 });
 
+      files({ 'user/13/default': { ok: false, error: { reason: 'network', message: 'timeout' } } });
+      expect(await loadFromServer(api())).toEqual({ kind: 'error', status: 0 });
+
+      // An older configuration that cannot be read now is not a first start: it must not be lost.
+      files({ 'user/11/default': failed(503) });
+      expect(await loadFromServer(api())).toEqual({ kind: 'error', status: 503 });
+
       client.waitUntilReady.mockResolvedValue(false);
       expect(await loadFromServer(api())).toEqual({ kind: 'error', status: undefined });
     });

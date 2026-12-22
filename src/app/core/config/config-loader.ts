@@ -1,4 +1,5 @@
 import type { IConfig } from '../interfaces/app-settings.interfaces';
+import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
 import type { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
 import { defaultConfig } from '../../../default-config/config.blank.const';
 import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './config-file';
@@ -23,6 +24,11 @@ export type TConfigLoad =
   | { kind: 'error'; status: number | undefined };
 
 type TClient = Pick<ApplicationDataApiClientService, 'read' | 'waitUntilReady'>;
+
+/** A read that failed: its HTTP status, 0 when the server did not answer. */
+function failed(error: ISkHttpError): TConfigLoad {
+  return { kind: 'error', status: error.statusCode ?? 0 };
+}
 
 /**
  * Reads the default configuration template (`session-scenarios.md`, D2), wherever the session may read Global.
@@ -63,10 +69,12 @@ export async function loadFromServer(client: TClient): Promise<TConfigLoad> {
   if (!await client.waitUntilReady()) return { kind: 'error', status: undefined };
   const current = await client.read<IConfig>('user', CONFIG_FILE_VERSION, SHARED_CONFIG_NAME);
   if (current.ok) return { kind: 'loaded', document: current.data };
-  if (current.error.statusCode !== 404) return { kind: 'error', status: current.error.statusCode };
+  if (current.error.statusCode !== 404) return failed(current.error);
 
   const previous = await client.read<IConfig>('user', PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME);
   if (previous.ok && isAutoUpgradable(previous.data?.app?.configVersion)) return { kind: 'loaded', document: previous.data };
+  // Only a missing file means a first start: an older configuration that cannot be read now must not be lost.
+  if (!previous.ok && previous.error.statusCode !== 404) return failed(previous.error);
   const legacy = await client.read<IConfig>('user', LEGACY_FILE_VERSION, SHARED_CONFIG_NAME);
   return { kind: 'missing', legacyUpgradeAvailable: legacy.ok && legacy.data?.app?.configVersion === 10 };
 }
@@ -82,7 +90,7 @@ export async function loadReadOnly(client: TClient): Promise<TConfigLoad> {
   if (!await client.waitUntilReady()) return { kind: 'error', status: undefined };
   const own = await client.read<IConfig>('user', CONFIG_FILE_VERSION, SHARED_CONFIG_NAME);
   if (own.ok) return { kind: 'loaded', document: own.data };
-  if (own.error.statusCode !== 404) return { kind: 'error', status: own.error.statusCode };
+  if (own.error.statusCode !== 404) return failed(own.error);
   return { kind: 'loaded', document: await startingConfig(client) };
 }
 

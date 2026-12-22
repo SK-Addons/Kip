@@ -303,8 +303,8 @@ export class ConfigurationUpgradeService {
     this.error.set(null);
     this.upgrading.set(true);
 
-    // No configuration loaded: a first start on the server, whose older configurations are retired.
-    if (this._config.document() === null) {
+    // This browser, or a first start on the server: the older configurations are retired, then KIP starts fresh.
+    if (this._config.access().storage === 'browser' || this._config.document() === null) {
       this._storage.listConfigs(this.legacyFileVersion)
         .then(async (rootConfigs: Config[]) => {
           for (const rootConfig of rootConfigs) {

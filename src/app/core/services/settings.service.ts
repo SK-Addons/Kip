@@ -14,7 +14,7 @@ import { DemoAppConfig, DemoThemeConfig, DemoDashboardsConfig } from '../../../d
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { StorageService, TConfigPart } from './storage.service';
-import { isAutoUpgradable, LATEST_CONFIG_VERSION } from '../config/config-file';
+import { LATEST_CONFIG_VERSION } from '../config/config-file';
 import { readStoredJson } from '../config/config-targets';
 import { omit } from 'lodash-es';
 import { Dashboard } from './dashboard.service';
@@ -61,8 +61,11 @@ export class SettingsService {
   private widgets: IWidget[] = [];
   private _dashboards: Dashboard[] = [];
   private dataSets: IDatasetServiceDatasetConfig[] = [];
-  /** True from startup to the reload that ends an automatic upgrade: the running app holds the old configuration and must not save it over the new one. */
-  private get savesPaused(): boolean { return isAutoUpgradable(this.configVersion); }
+  /**
+   * Saving waits for a current configuration: none was loaded yet (the server could not be reached, and an empty
+   * dashboard list must not replace the saved one), or an older one waits for its upgrade.
+   */
+  private get savesPaused(): boolean { return this.config.status() !== 'ready'; }
   private configVersion: number | undefined; // store actual config version from config version property in config
 
   constructor() {

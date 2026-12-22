@@ -176,7 +176,7 @@ describe('SettingsConfigComponent', () => {
   });
 
   it('uploads a configuration as the active one, on the server or in this browser', async () => {
-    const config = { app: { a: 1 }, dashboards: [{ d: 1 }], theme: { t: 1 } };
+    const config = { app: { configVersion: 13 }, dashboards: [{ d: 1 }], theme: { t: 1 } };
     const file = new File([JSON.stringify(config)], 'KipConfig.json', { type: 'application/json' });
     const event = { target: { files: [file] } } as unknown as Event;
 
@@ -184,6 +184,15 @@ describe('SettingsConfigComponent', () => {
 
     await vi.waitFor(() => expect(settingsMock.replaceAndReload).toHaveBeenCalledWith(config));
     expect(storageMock.setConfig).not.toHaveBeenCalled();
+  });
+
+  it('refuses a file that is not a whole KIP configuration', async () => {
+    const file = new File([JSON.stringify({ dashboards: [] })], 'KipConfig.json', { type: 'application/json' });
+
+    component.uploadJsonConfig({ target: { files: [file] } } as unknown as Event);
+
+    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith(expect.stringContaining('not a KIP configuration'), 0, false, 'problem'));
+    expect(settingsMock.replaceAndReload).not.toHaveBeenCalled();
   });
 
   it('refreshes the configuration list only after a delete completes', async () => {

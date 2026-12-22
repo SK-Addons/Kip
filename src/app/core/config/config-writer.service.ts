@@ -28,8 +28,8 @@ function mayPassLater({ reason, statusCode }: ISkHttpError): boolean {
 
 /**
  * Saves the configuration's changes where the session's access says: the server, this browser, or nowhere
- * for read-only access. A change leaves at once; changes that follow it quickly (a slider) go together in one
- * request, with the last value of each setting. What waits leaves as soon as KIP is hidden (another app or
+ * for read-only access. A change leaves at once; on the server, changes that follow it quickly (a slider) go
+ * together in one request, with the last value of each setting. What waits leaves as soon as KIP is hidden (another app or
  * tab, a locked screen, a closing page): a phone may then freeze or end KIP without warning. A request the
  * browser cuts while the page closes is lost, so only a change made in the last half second is at risk.
  * When KIP is shown again, what waits leaves at once.
@@ -118,7 +118,8 @@ export class ConfigWriterService {
     for (const operation of operations) pending.set(operation.key, operation);
     this.pending.set(pending);
     const now = Date.now();
-    const quiet = now - this.lastChangeAt >= GROUP_DELAY_MS;
+    // Grouping saves requests to the server; this browser's storage is written at once.
+    const quiet = now - this.lastChangeAt >= GROUP_DELAY_MS || this.access().storage !== 'server';
     this.lastChangeAt = now;
     this.schedule(quiet ? 0 : GROUP_DELAY_MS);
   }

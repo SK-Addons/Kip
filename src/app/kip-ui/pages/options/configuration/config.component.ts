@@ -26,6 +26,12 @@ interface IRemoteConfigOption extends IRemoteConfig {
   key: string
 }
 
+/** A whole KIP configuration: its settings with their version, and its dashboards. */
+function isKipConfiguration(value: unknown): value is IConfig {
+  const config = value as Partial<IConfig> | null;
+  return !!config && typeof config === 'object' && typeof config.app?.configVersion === 'number' && Array.isArray(config.dashboards);
+}
+
 @Component({
     selector: 'settings-config',
     templateUrl: './config.component.html',
@@ -281,8 +287,8 @@ export class SettingsConfigComponent {
           return;
         }
 
-        if (!this.jsonData) {
-          this.toast.show("Configuration not saved", 0, false, 'problem');
+        if (!isKipConfiguration(this.jsonData)) {
+          this.toast.show("This file is not a KIP configuration: it needs its settings (app, with configVersion) and dashboards.", 0, false, 'problem');
           return;
         }
         // On the server or in this browser, as the session's access says; KIP reloads once it is saved.

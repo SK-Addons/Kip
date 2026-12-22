@@ -52,6 +52,13 @@ describe('ConfigService', () => {
     expect(writer.queue).not.toHaveBeenCalled();
   });
 
+  it('starts a configuration without settings with the defaults', () => {
+    config.load({ app: null, theme: null, dashboards: [] });
+
+    expect(config.status()).toBe('ready');
+    expect(config.settings()).toEqual(DEFAULT_SETTINGS);
+  });
+
   it('holds an older configuration until its upgrade, without saving', () => {
     config.load({ app: app({ configVersion: 12 }), theme: null, dashboards: [] });
 
