@@ -15,7 +15,6 @@ import { SignalKDeltaService } from './signalk-delta.service';
 import { DataService } from './data.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
-import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 import { DialogService } from './dialog.service';
 import { Injector, signal } from '@angular/core';
 import type { TSessionKind, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
@@ -89,17 +88,10 @@ describe('AppNetworkInitService', () => {
         waitUntilReady: vi.fn().mockResolvedValue(undefined)
     };
 
-    const mockDatasetOrchestrator = {
-        pruneOrphanDatasets: vi.fn()
-    };
-
     const mockInjector = {
         get: vi.fn().mockImplementation((token: unknown) => {
             if (token === DatasetStreamService) {
                 return mockDatasetService;
-            }
-            if (token === WidgetDatasetOrchestratorService) {
-                return mockDatasetOrchestrator;
             }
             if (token === DialogService) {
                 return mockDialogs;
@@ -445,15 +437,5 @@ describe('AppNetworkInitService', () => {
             expect(mockRouter.navigate).not.toHaveBeenCalled();
             expect(bootstrapStatus()).toBe('ready');
         });
-    });
-
-    it('prunes orphan datasets once, when the dataset service is first created', () => {
-        mockDatasetOrchestrator.pruneOrphanDatasets.mockClear();
-        const privateApi = service as unknown as { getDatasetService: () => unknown };
-
-        expect(privateApi.getDatasetService()).toBe(mockDatasetService);
-        privateApi.getDatasetService();
-
-        expect(mockDatasetOrchestrator.pruneOrphanDatasets).toHaveBeenCalledTimes(1);
     });
 });

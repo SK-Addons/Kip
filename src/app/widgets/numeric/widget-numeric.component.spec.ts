@@ -7,7 +7,7 @@ import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widget
 import type { ITheme } from '../../core/services/app-service';
 import { IPathUpdate } from '../../core/services/data.service';
 import { UnitsService } from '../../core/services/units.service';
-import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
+import { DatasetStreamService, IDatasetServiceDatasetConfig } from '../../core/services/dataset-stream.service';
 import { MinichartComponent } from '../../widget-kit/charts/minichart/minichart.component';
 import { WidgetNumericComponent } from './widget-numeric.component';
 
@@ -22,7 +22,8 @@ class MinichartStubComponent {
 describe('WidgetNumericComponent', () => {
   let fixture: ComponentFixture<WidgetNumericComponent>;
   const options = signal<IWidgetSvcConfig>({});
-  const datasets = { removeDatasetIfExists: vi.fn(), syncNumericMiniChartDataset: vi.fn() };
+  const running = signal<ReadonlyMap<string, IDatasetServiceDatasetConfig>>(new Map());
+  const records = () => running.set(new Map([['numeric', { uuid: 'numeric' } as IDatasetServiceDatasetConfig]]));
   const symbols: Record<string, string> = { deg: '°', celsius: '°C', knots: 'kn' };
   const text = (selector: string): string | undefined => fixture.nativeElement.querySelector(selector)?.textContent.trim();
 
@@ -38,6 +39,7 @@ describe('WidgetNumericComponent', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    running.set(new Map());
     await TestBed.configureTestingModule({
       imports: [WidgetNumericComponent],
       providers: [
@@ -47,7 +49,7 @@ describe('WidgetNumericComponent', () => {
           useValue: { observe: (_path: string, next: (update: IPathUpdate) => void) => next({ data: { value: 12.34, timestamp: null }, state: 'normal' } as IPathUpdate) }
         },
         { provide: UnitsService, useValue: { getSymbol: (unit: string) => symbols[unit] ?? unit } },
-        { provide: WidgetDatasetOrchestratorService, useValue: datasets }
+        { provide: DatasetStreamService, useValue: { datasets: running } }
       ]
     }).overrideComponent(WidgetNumericComponent, {
       remove: { imports: [MinichartComponent] },
@@ -80,25 +82,23 @@ describe('WidgetNumericComponent', () => {
     show('knots', { showMiniChart: false });
     expect(minichart()).toBeNull();
 
+    records();
     show('knots', { showMiniChart: true });
     expect(minichart()).not.toBeNull();
-    expect(datasets.syncNumericMiniChartDataset).toHaveBeenCalledExactlyOnceWith('numeric', 'self.test', 'default');
     expect(startChart).toHaveBeenCalled();
-    expect(datasets.syncNumericMiniChartDataset.mock.invocationCallOrder[0]).toBeLessThan(startChart.mock.invocationCallOrder[0]);
 
-    datasets.removeDatasetIfExists.mockClear();
     show('knots', { showMiniChart: false });
     expect(minichart()).toBeNull();
-    expect(datasets.removeDatasetIfExists).toHaveBeenCalledWith('numeric', true);
     expect(text('widget-fit-text')).toBe('12.3');
   });
 
-  it('keeps the minichart dataset recording when the widget leaves the screen', () => {
+  it('starts the minichart once its dataset records', () => {
     show('knots', { showMiniChart: true });
-    datasets.removeDatasetIfExists.mockClear();
+    expect(startChart).not.toHaveBeenCalled();
 
-    fixture.destroy();
+    records();
+    fixture.detectChanges();
 
-    expect(datasets.removeDatasetIfExists).not.toHaveBeenCalled();
+    expect(startChart).toHaveBeenCalled();
   });
 });

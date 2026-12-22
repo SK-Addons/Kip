@@ -36,7 +36,8 @@ export interface IAppConfig {
   nightModeBrightness: number;
   isRemoteControl: boolean;
   instanceName: string;
-  dataSets: IDatasetServiceDatasetConfig[];
+  /** Read only from configurations of version 11 and before, to upgrade them: datasets now follow the widgets. */
+  dataSets?: IDatasetServiceDatasetConfig[];
   unitDefaults: IUnitDefaults;
   notificationConfig: INotificationConfig;
   splitShellEnabled?: boolean;

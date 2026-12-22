@@ -22,7 +22,6 @@ import { SignalKDeltaService } from './signalk-delta.service';
 import { ConnectionState, ConnectionStateMachine } from './connection-state-machine.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
-import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 import { SHARED_CONFIG_NAME } from '../config/config-file';
 
 /** Id of the status line under the startup spinner, in index.html. */
@@ -241,8 +240,6 @@ export class AppNetworkInitService {
   private getDatasetService(): DatasetStreamService {
     if (!this.datasetService) {
       this.datasetService = this.injector.get(DatasetStreamService);
-      // Prune right after creation: orphans other than the first one never start, and one that did is stopped.
-      this.injector.get(WidgetDatasetOrchestratorService).pruneOrphanDatasets();
     }
     return this.datasetService;
   }

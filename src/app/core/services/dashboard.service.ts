@@ -1,4 +1,4 @@
-import { DestroyRef, effect, inject, Injectable, Injector, signal, untracked } from '@angular/core';
+import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { BehaviorSubject, distinctUntilChanged, filter, map, shareReplay, skip, take } from 'rxjs';
@@ -6,7 +6,6 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { ConfigService } from '../config/config.service';
 import { DEFAULT_DASHBOARD_ICON, emptyDashboard, withNewWidgetIds } from '../config/config-dashboards';
-import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 
 export interface Dashboard {
   id: string
@@ -28,7 +27,6 @@ export class DashboardService {
   private readonly _config = inject(ConfigService);
   private readonly _router = inject(Router);
   private readonly _destroyRef = inject(DestroyRef);
-  private readonly _injector = inject(Injector);
   /** The saved dashboards (`ConfigService`). They change only through this service's methods. */
   public readonly dashboards = this._config.dashboards;
   public readonly activeDashboard = signal<number | null>(null);
@@ -36,6 +34,13 @@ export class DashboardService {
   public widgetAction$ = this._widgetAction.asObservable();
   /** The active dashboard is being edited. Its widgets take no input: see `WidgetHost2Component`. */
   public isEditMode = signal<boolean>(false);
+  /**
+   * While a dashboard is edited: its widgets as the grid has them, not saved yet. Their datasets record from now
+   * (`WidgetDatasetOrchestratorService`). Null outside an edit.
+   */
+  public readonly draft = signal<{ id: string; widgets: NgGridStackWidget[] } | null>(null);
+  /** Counts the changes of the edited widgets that the grid does not tell (options saved): the draft follows. */
+  public readonly draftChanged = signal(0);
   public widgetClipboard = signal<NgGridStackWidget | null>(null);
   /** The page shows a dashboard, alone or next to the Chartplotter. False until the first page is open. */
   public readonly isDashboardPage = toSignal(
@@ -160,23 +165,11 @@ export class DashboardService {
   }
 
   /**
-   * Deletes the dashboard at the specified index, and the datasets of its widgets (group children
-   * included) that no other dashboard uses. The last dashboard is replaced by an empty one.
-   * Datasets left behind by an interrupted session are removed at startup
-   * (`WidgetDatasetOrchestratorService.pruneOrphanDatasets`).
+   * Deletes a dashboard; the datasets of its widgets stop with it. The last dashboard is replaced by an empty one.
    * @param id The dashboard.
    */
   public delete(id: string): void {
-    const removed = this.dashboards().find(dashboard => dashboard.id === id);
-    if (!removed) return;
-    this._config.removeDashboard(removed.id);
-
-    const removedWidgets = removed.configuration ?? [];
-    if (removedWidgets.length > 0) {
-      const widgetsInUse = this.dashboards().flatMap(dashboard => dashboard.configuration ?? []);
-      // Resolved here, not injected: the dataset service must not start before the app has signed in.
-      this._injector.get(WidgetDatasetOrchestratorService).removeOwnedDatasetsForNodes(removedWidgets, widgetsInUse, true);
-    }
+    this._config.removeDashboard(id);
   }
 
   /**
@@ -376,6 +369,8 @@ export class DashboardService {
    */
   public setEditMode(isEditMode: boolean): void {
     this.isEditMode.set(isEditMode);
+    // Saved or cancelled, the edit is over: the saved dashboards count again.
+    if (!isEditMode) this.draft.set(null);
   }
 
   public notifyLayoutEditSaved(): void {

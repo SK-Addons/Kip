@@ -15,8 +15,8 @@ paths:
 Implementation detail: skills `kip-dataset-orchestration` and `kip-history-series-reconcile`.
 
 Datasets
-- Only `WidgetDatasetOrchestratorService` creates, edits or removes datasets. Widgets and dashboard flows call its helpers.
-- Cleanup is by owner widget UUID (`uuid` and `uuid-*`), and ownership includes widgets nested in groups. No selector- or label-specific cleanup branches, including at startup.
+- Datasets are derived, not saved: `WidgetDatasetOrchestratorService.wanted` computes them from the widgets of all dashboards (group children included; the edited dashboard counts with its draft, `DashboardService.draft`), and `DatasetStreamService` starts, stops or restarts them to match. Nothing else starts or stops a dataset.
+- A widget's datasets carry its UUID (`uuid`, or `uuid-*` for several). A widget that keeps a chart or trend gets its datasets from one case of `datasetsForWidget()`, keyed by widget type; it only reads them (`DatasetStreamService.datasets`, `observeDataset()`) and builds its chart when its dataset appears or starts again.
 
 Series reconciliation
 - Pipeline: `DashboardService` → `DashboardHistorySeriesSyncService` → `KipSeriesApiClientService` → `/plugins/kip/series/reconcile`. Reconcile payloads are built only in the sync and API client services.

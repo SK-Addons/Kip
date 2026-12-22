@@ -4,7 +4,7 @@ import { MinichartComponent } from '../../widget-kit/charts/minichart/minichart.
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { IPathUpdate } from '../../core/services/data.service';
-import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
+import { DatasetStreamService } from '../../core/services/dataset-stream.service';
 import { ITheme } from '../../core/services/app-service';
 import { paletteColorVar, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
@@ -63,7 +63,9 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   };
   private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly stream = inject(WidgetDataDirective);
-  private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
+  private readonly datasetStream = inject(DatasetStreamService);
+  /** The mini-chart's dataset, as `WidgetDatasetOrchestratorService` derives it while the mini-chart is shown. */
+  private readonly miniChartDataset = computed(() => this.datasetStream.datasets().get(this.id()));
   private readonly unitsService = inject(UnitsService);
   protected miniChart = viewChild(MinichartComponent);
 
@@ -172,22 +174,9 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
       });
     });
 
-    // Before the chart effect: the chart starts only when its dataset exists.
+    // The chart starts once its dataset records, and again when it starts again.
     effect(() => {
-      const id = this.id();
-      const show = this.showMiniChart();
-      const path = this.numericPathConfig()?.path;
-      const source = this.numericPathConfig()?.source ?? 'default';
-      untracked(() => {
-        if (!show) {
-          this.datasetLifecycle.removeDatasetIfExists(id, true);
-        } else if (path) {
-          this.datasetLifecycle.syncNumericMiniChartDataset(id, path, source);
-        }
-      });
-    });
-
-    effect(() => {
+      const dataset = this.miniChartDataset();
       const show = this.showMiniChart();
       const chart = this.miniChart();
       const cfg = this.normalizedConfig();
@@ -205,7 +194,7 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
         cfg?.color ?? ''
       ].join('|');
       if (!miniChartSignature) return;
-      if (!show) return;
+      if (!show || !dataset) return;
       if (!chart) return; // will re-run when present
       this.setMiniChart();
       chart.startChart();

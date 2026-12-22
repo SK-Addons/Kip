@@ -2,32 +2,20 @@ import { cloneDeep } from 'lodash-es';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { IConfig } from "../interfaces/app-settings.interfaces";
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
-import { ApplicationDataApiClientService, IJsonPatchOperation, TApplicationDataScope } from './application-data-api-client.service';
-import { CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from '../config/config-file';
+import { ApplicationDataApiClientService, TApplicationDataScope } from './application-data-api-client.service';
+import { CONFIG_FILE_VERSION } from '../config/config-file';
 
 export interface Config {
   name: string,
   scope: string
 }
 
-/** A part of the active configuration that `patchConfig` replaces. */
-export type TConfigPart = 'IAppConfig' | 'IThemeConfig' | 'Array<IUnitDefaults>' | 'Array<IDatasetDef>' | 'INotificationConfig';
-
-/** Where each part of the active configuration sits, under its name. The theme saves only its name. */
-const PART_PATHS: Record<Exclude<TConfigPart, 'IThemeConfig'>, string> = {
-  IAppConfig: 'app',
-  'Array<IUnitDefaults>': 'app/unitDefaults',
-  'Array<IDatasetDef>': 'app/dataSets',
-  INotificationConfig: 'app/notificationConfig'
-};
-
 /**
  * KIP's configuration files on the server (applicationData), through `ApplicationDataApiClientService`:
- * the active configuration's startup context and part updates, and the named configurations of the
- * Configuration page. Every write goes through the client's single queue.
+ * the named configurations of the Configuration page and the upgrade. Every write goes through the client's single queue.
  */
 @Injectable({
   providedIn: 'root'
@@ -38,8 +26,6 @@ export class StorageService {
   /** Signal K serves applicationData on every server KIP supports. */
   public readonly isAppDataSupported = true;
   public storageServiceReady$ = new BehaviorSubject<boolean>(this.client.ready());
-  /** The server refused a change to the active configuration (401 or 403): signed out, or rights lowered. */
-  public readonly writeRefused$ = new Subject<void>();
 
   constructor() {
     toObservable(this.client.ready)
@@ -113,22 +99,6 @@ export class StorageService {
   }
 
   /**
-   * Replaces a part of the active configuration on the server. A refusal (signed out, or rights lowered)
-   * is reported on `writeRefused$`.
-   *
-   * @param {TConfigPart} part The part to replace.
-   * @param {unknown} value Its new content.
-   * @param {number} [forceConfigFileVersion] Writes another configuration file than the current one.
-   * @example storage.patchConfig('Array<IDatasetDef>', dataSets);
-   */
-  public patchConfig(part: TConfigPart, value: unknown, forceConfigFileVersion?: number): void {
-    this.ensureReady();
-    void this.client.patch('user', this.versionOr(forceConfigFileVersion), [this.partOperation(part, value)]).then(result => {
-      if (!result.ok && (result.error.reason === 'unauthorized' || result.error.reason === 'forbidden')) this.writeRefused$.next();
-    });
-  }
-
-  /**
    * Deletes a configuration saved on the server.
    *
    * @param {string} scope destination storage scope of either global or user value
@@ -144,13 +114,6 @@ export class StorageService {
 
   private versionOr(forced?: number | string): number | string {
     return forced ?? CONFIG_FILE_VERSION;
-  }
-
-  private partOperation(part: TConfigPart, value: unknown): IJsonPatchOperation {
-    if (part === 'IThemeConfig') {
-      return { op: 'replace', path: `/${SHARED_CONFIG_NAME}/theme/themeName`, value: (value as { themeName?: unknown }).themeName };
-    }
-    return { op: 'replace', path: `/${SHARED_CONFIG_NAME}/${PART_PATHS[part]}`, value };
   }
 }
 

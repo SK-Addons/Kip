@@ -32,7 +32,7 @@ describe('WidgetEditService', () => {
     openSheet.mockReturnValue({ afterDismissed: () => dismissed });
     TestBed.configureTestingModule({
       providers: [
-        { provide: DashboardService, useValue: { ...actions, isEditMode, widgetClipboard } },
+        { provide: DashboardService, useValue: { ...actions, isEditMode, widgetClipboard, draftChanged: signal(0) } },
         { provide: DragStateService, useValue: { isDragging } },
         { provide: DialogService, useValue: { openWidgetOptions: openDialog } },
         { provide: MatBottomSheet, useValue: { open: openSheet } }
@@ -138,6 +138,8 @@ describe('WidgetEditService', () => {
       closed.next({ displayName: 'Keel' });
 
       expect(save).toHaveBeenCalledExactlyOnceWith({ displayName: 'Keel' });
+      // The edit's draft follows: a chart's dataset records with its new options before Save.
+      expect(TestBed.inject(DashboardService).draftChanged()).toBe(1);
     });
 
     it('leaves the widget as it was when the dialog is canceled, whatever was changed in it', () => {

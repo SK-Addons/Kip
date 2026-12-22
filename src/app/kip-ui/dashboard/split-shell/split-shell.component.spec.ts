@@ -2,18 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { signal } from '@angular/core';
 import { SplitShellComponent } from './split-shell.component';
-import { SettingsService } from '../../../core/services/settings.service';
 import { DashboardService, widgetOperation } from '../../../core/services/dashboard.service';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { BehaviorSubject, of } from 'rxjs';
 import { RemoteDashboardsService } from '../../../core/services/remote-dashboards.service';
 import { ConfigService } from '../../../core/config/config.service';
 import { fakeConfigService } from '../../../../test-helpers/config.test-helper';
-
-class MockSettingsService {
-    // Consumed by DatasetStreamService (indirectly via nested components)
-    getDataSets() { return []; }
-}
 
 class MockDashboardService {
     private _dashboards = signal([{ id: '1', collapseSplitShell: false }]);
@@ -63,7 +57,6 @@ describe('SplitShellComponent', () => {
         await TestBed.configureTestingModule({
             imports: [SplitShellComponent],
             providers: [
-                { provide: SettingsService, useClass: MockSettingsService },
                 { provide: ConfigService, useValue: fakeConfigService({ splitShellSide: 'right', splitShellWidth: 0.3 }) },
                 { provide: DashboardService, useClass: MockDashboardService },
                 { provide: BreakpointObserver, useClass: MockBreakpointObserver },

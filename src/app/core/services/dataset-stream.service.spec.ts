@@ -2,8 +2,7 @@ import { TestBed, inject } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
 import { DatasetStreamService, IDatasetServiceDatasetConfig, TimeScaleFormat } from './dataset-stream.service';
-import { SettingsService } from './settings.service';
-import { IAppConfig } from '../interfaces/app-settings.interfaces';
+import { TDatasetSpec, WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 import { DataService, FRESH_STALENESS, IPathUpdate } from './data.service';
 import { HistoryApiClientService } from './history-api-client.service';
 import { IDataStreamLoss } from './connection-state-machine.service';
@@ -14,19 +13,13 @@ describe('DatasetStreamService', () => {
     let historyServiceMock: { getValues: ReturnType<typeof vi.fn> };
     let dataServiceMock: Partial<DataService> & { subscribePath: ReturnType<typeof vi.fn>; unsubscribePath: ReturnType<typeof vi.fn> };
     const dataStreamLost = signal<IDataStreamLoss>({ lost: false, since: null });
+    const wanted = signal<TDatasetSpec[]>([]);
 
     beforeEach(() => {
         historyServiceMock = {
             getValues: vi.fn().mockName("HistoryApiClientService.getValues")
         };
         historyServiceMock.getValues.mockResolvedValue(null);
-
-        const appSettingsMock: Partial<SettingsService> = {
-            getDataSets: () => [],
-            getAppConfig: () => ({ configVersion: 999 } as IAppConfig),
-            getDashboardConfig: () => [],
-            saveDataSets: () => undefined
-        };
 
         dataServiceMock = {
             getPathUnitType: () => 'number',
@@ -38,12 +31,13 @@ describe('DatasetStreamService', () => {
         TestBed.configureTestingModule({
             providers: [
                 DatasetStreamService,
-                { provide: SettingsService, useValue: appSettingsMock },
+                { provide: WidgetDatasetOrchestratorService, useValue: { wanted } },
                 { provide: DataService, useValue: dataServiceMock },
                 { provide: HistoryApiClientService, useValue: historyServiceMock }
             ]
         });
         dataStreamLost.set({ lost: false, since: null });
+        wanted.set([]);
     });
 
     it('should be created', inject([DatasetStreamService], (service: DatasetStreamService) => {
@@ -131,11 +125,8 @@ describe('DatasetStreamService', () => {
             period: 1,
             label: 'test-sec'
         };
-
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (service as any)._svcDatasetConfigs = [config];
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (service as any).start(config.uuid);
+        await (service as any).start(config);
 
         expect(historyServiceMock.getValues).not.toHaveBeenCalled();
         service.ngOnDestroy();
@@ -162,11 +153,8 @@ describe('DatasetStreamService', () => {
             period: 1,
             label: 'test-last-5'
         };
-
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (service as any)._svcDatasetConfigs = [config];
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (service as any).start(config.uuid);
+        await (service as any).start(config);
 
         expect(historyServiceMock.getValues).toHaveBeenCalled();
         const request = (vi.mocked(historyServiceMock.getValues).mock.lastCall?.[0] ?? {}) as {
@@ -189,9 +177,8 @@ describe('DatasetStreamService', () => {
             label: 'test-source'
         };
 
-        const internals = service as unknown as { _svcDatasetConfigs: unknown[]; start(uuid: string): Promise<void> };
-        internals._svcDatasetConfigs = [config];
-        await internals.start(config.uuid);
+        const internals = service as unknown as { start(config: IDatasetServiceDatasetConfig): Promise<void> };
+        await internals.start(config);
 
         const request = (vi.mocked(historyServiceMock.getValues).mock.lastCall?.[0] ?? {}) as { paths: string };
         const specs = request.paths.split(',');
@@ -212,9 +199,8 @@ describe('DatasetStreamService', () => {
             label: 'test-source'
         };
 
-        const internals = service as unknown as { _svcDatasetConfigs: unknown[]; start(uuid: string): Promise<void> };
-        internals._svcDatasetConfigs = [config];
-        await internals.start(config.uuid);
+        const internals = service as unknown as { start(config: IDatasetServiceDatasetConfig): Promise<void> };
+        await internals.start(config);
 
         const request = (vi.mocked(historyServiceMock.getValues).mock.lastCall?.[0] ?? {}) as { paths: string };
         expect(request.paths.split(',')).toHaveLength(4);
@@ -249,11 +235,8 @@ describe('DatasetStreamService', () => {
             period: 1,
             label: 'test-hydrate-history'
         };
-
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (service as any)._svcDatasetConfigs = [config];
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (service as any).start(config.uuid);
+        await (service as any).start(config);
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const dataSource = (service as any)._svcDataSource.find((entry: {
@@ -299,11 +282,8 @@ describe('DatasetStreamService', () => {
             period: 1,
             label: 'test-seeded-sma'
         };
-
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (service as any)._svcDatasetConfigs = [config];
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (service as any).start(config.uuid);
+        await (service as any).start(config);
 
         const batchOrLive = await firstValueFrom(service.getDatasetBatchThenLiveObservable(config.uuid)!);
         expect(Array.isArray(batchOrLive)).toBe(true);
@@ -341,12 +321,9 @@ describe('DatasetStreamService', () => {
             label: 'test-live-fallback'
         };
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (service as any)._svcDatasetConfigs = [config];
-
         await expect(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (service as any).start(config.uuid)).resolves.not.toThrow();
+        (service as any).start(config)).resolves.not.toThrow();
 
         // Data source should still be active for live updates
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -369,11 +346,8 @@ describe('DatasetStreamService', () => {
             period: 1,
             label: 'test-stop-release'
         };
-
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (service as any)._svcDatasetConfigs = [config];
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (service as any).start(config.uuid);
+        await (service as any).start(config);
 
         expect(dataServiceMock.unsubscribePath).not.toHaveBeenCalled();
 
@@ -396,11 +370,8 @@ describe('DatasetStreamService', () => {
             period: 1,
             label: 'test-race'
         };
-
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (service as any)._svcDatasetConfigs = [config];
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const startPromise = (service as any).start(config.uuid);
+        const startPromise = (service as any).start(config);
 
         // stop() runs while start() is still awaiting the history response: the
         // dataSource entry exists (path/pathSource are already set) but
@@ -521,51 +492,49 @@ describe('DatasetStreamService', () => {
         expect(resolve('self.environment.wind.directionTrue.trend.slow', 'rad')).toBe('direction');
     }));
 
-    it('still starts the remaining datasets when an already started one is removed during startup', inject([DatasetStreamService], async (service: DatasetStreamService) => {
-        const makeConfig = (uuid: string): IDatasetServiceDatasetConfig => ({
-            uuid,
-            path: `navigation.${uuid}`,
-            pathSource: 'default',
-            baseUnit: 'number',
-            timeScaleFormat: 'minute',
-            period: 10,
-            label: uuid
+    describe('following the datasets the widgets want', () => {
+        const spec = (uuid: string, extra: Partial<TDatasetSpec> = {}): TDatasetSpec => ({
+            uuid, path: `navigation.${uuid}`, pathSource: 'default', timeScaleFormat: 'minute', period: 10, label: uuid, ...extra
         });
-        const privateApi = service as unknown as { _svcDatasetConfigs: IDatasetServiceDatasetConfig[]; startAll: () => Promise<void> };
-        privateApi._svcDatasetConfigs = [makeConfig('orphan'), makeConfig('second'), makeConfig('third')];
 
-        const started = privateApi.startAll();
-        service.remove('orphan', false);
-        await started;
+        it('starts those wanted, stops those no longer wanted, starts again a changed one and keeps the others', inject([DatasetStreamService], async (service: DatasetStreamService) => {
+            wanted.set([spec('kept'), spec('changed'), spec('gone')]);
+            await service.waitUntilReady();
+            const kept = service.getDatasetConfig('kept');
+            const keptStream = service.getDatasetObservable('kept');
 
-        expect(service.getDataSourceInfo('orphan')).toBeUndefined();
-        expect(service.getDataSourceInfo('second')).toBeDefined();
-        expect(service.getDataSourceInfo('third')).toBeDefined();
-    }));
+            wanted.set([spec('kept'), spec('changed', { period: 30 }), spec('new')]);
+            TestBed.tick();
+            await service.waitUntilReady();
 
-    it('keeps a started dataset streaming when a not-yet-started dataset is removed', inject([DatasetStreamService], async (service: DatasetStreamService) => {
-        const makeConfig = (uuid: string): IDatasetServiceDatasetConfig => ({
-            uuid,
-            path: `navigation.${uuid}`,
-            pathSource: 'default',
-            baseUnit: 'number',
-            timeScaleFormat: 'minute',
-            period: 10,
-            label: uuid
-        });
-        const privateApi = service as unknown as { _svcDatasetConfigs: IDatasetServiceDatasetConfig[]; startAll: () => Promise<void> };
-        privateApi._svcDatasetConfigs = [makeConfig('owned'), makeConfig('orphan')];
+            expect([...service.datasets().keys()]).toEqual(['kept', 'changed', 'new']);
+            expect(service.getDatasetConfig('kept')).toBe(kept);
+            expect(service.getDatasetObservable('kept')).toEqual(keptStream);
+            expect(service.getDatasetConfig('changed')?.period).toBe(30);
+            expect(service.getDataSourceInfo('gone')).toBeUndefined();
+            expect(service.getDatasetObservable('gone')).toBeNull();
+            service.ngOnDestroy();
+        }));
 
-        const started = privateApi.startAll(); // 'owned' is seeding, 'orphan' has not started
-        service.remove('orphan', false);
-        await started;
+        it('waits for the path\'s unit, which comes with its first value, before seeding its history as angles', inject([DatasetStreamService], async (service: DatasetStreamService) => {
+            const path$ = new BehaviorSubject<IPathUpdate>({ data: { value: null, timestamp: null }, state: 'normal', staleness: FRESH_STALENESS, meta: null } as unknown as IPathUpdate);
+            dataServiceMock.subscribePath.mockReturnValue(path$.asObservable());
+            const units = vi.fn().mockReturnValueOnce(undefined).mockReturnValue('rad');
+            (dataServiceMock as { getPathUnitType: unknown }).getPathUnitType = units;
+            wanted.set([spec('heading', { path: 'navigation.headingTrue', timeScaleFormat: 'hour', period: 1 })]);
+            await service.waitUntilReady();
 
-        const owned$ = service.getDatasetObservable('owned');
-        expect(owned$).not.toBeNull();
-        const datapoint = await firstValueFrom(owned$!);
-        expect(datapoint.data.value).toBe(1);
-        expect(service.getDataSourceInfo('orphan')).toBeUndefined();
-    }));
+            // Startup does not wait: the dataset is there, its history is not asked for yet.
+            expect(service.getDatasetConfig('heading')?.baseUnit).toBe('');
+            expect(historyServiceMock.getValues).not.toHaveBeenCalled();
+
+            path$.next({ data: { value: 1, timestamp: null }, state: 'normal', staleness: FRESH_STALENESS, meta: null });
+            await vi.waitFor(() => expect(historyServiceMock.getValues).toHaveBeenCalled());
+            expect(units).toHaveBeenCalledTimes(2);
+            expect(dataServiceMock.unsubscribePath).toHaveBeenCalledWith('navigation.headingTrue', 'default');
+            service.ngOnDestroy();
+        }));
+    });
 
     it('leaves a gap while the value is stale or has no reading, and resumes on the next reading', inject([DatasetStreamService], async (service: DatasetStreamService) => {
         vi.useFakeTimers();
@@ -582,12 +551,10 @@ describe('DatasetStreamService', () => {
             label: 'ds-stale'
         };
         const privateApi = service as unknown as {
-            _svcDatasetConfigs: IDatasetServiceDatasetConfig[];
-            start: (uuid: string) => Promise<void>;
+            start: (config: IDatasetServiceDatasetConfig) => Promise<void>;
             _svcDataSource: { uuid: string; historicalData: number[]; sampleTime: number }[];
         };
-        privateApi._svcDatasetConfigs = [config];
-        await privateApi.start(config.uuid);
+        await privateApi.start(config);
         const dataSource = privateApi._svcDataSource.find(entry => entry.uuid === config.uuid)!;
         const tick = () => vi.advanceTimersByTimeAsync(dataSource.sampleTime);
 
@@ -630,12 +597,10 @@ describe('DatasetStreamService', () => {
             label: 'ds-loss'
         };
         const privateApi = service as unknown as {
-            _svcDatasetConfigs: IDatasetServiceDatasetConfig[];
-            start: (uuid: string) => Promise<void>;
+            start: (config: IDatasetServiceDatasetConfig) => Promise<void>;
             _svcDataSource: { uuid: string; historicalData: number[]; sampleTime: number }[];
         };
-        privateApi._svcDatasetConfigs = [config];
-        await privateApi.start(config.uuid);
+        await privateApi.start(config);
         const dataSource = privateApi._svcDataSource.find(entry => entry.uuid === config.uuid)!;
         const tick = () => vi.advanceTimersByTimeAsync(dataSource.sampleTime);
         await tick();
@@ -651,34 +616,6 @@ describe('DatasetStreamService', () => {
         expect(dataSource.historicalData.length).toBe(beforeLoss + 1);
 
         service.ngOnDestroy();
-        vi.useRealTimers();
-    }));
-
-    it('saves the dataset list once for the datasets created together', inject([DatasetStreamService, SettingsService], async (service: DatasetStreamService, settings: SettingsService) => {
-        vi.useFakeTimers();
-        const save = vi.spyOn(settings, 'saveDataSets');
-
-        service.create('navigation.speedOverGround', 'default', 'minute', 0.2, 'a', true, false, 'a', 500);
-        service.create('navigation.speedThroughWater', 'default', 'minute', 0.2, 'b', true, false, 'b', 500);
-        service.create('navigation.headingTrue', 'default', 'minute', 0.2, 'c', false, false, 'c', 500);
-        expect(save).not.toHaveBeenCalled();
-
-        await vi.advanceTimersByTimeAsync(500);
-        expect(save).toHaveBeenCalledOnce();
-        expect(save.mock.calls[0][0].map(config => config.uuid)).toEqual(['a', 'b', 'c']);
-
-        service.ngOnDestroy();
-        vi.useRealTimers();
-    }));
-
-    it('writes a pending save when the service is destroyed', inject([DatasetStreamService, SettingsService], (service: DatasetStreamService, settings: SettingsService) => {
-        vi.useFakeTimers();
-        const save = vi.spyOn(settings, 'saveDataSets');
-
-        service.create('navigation.speedOverGround', 'default', 'minute', 0.2, 'a', true, false, 'a', 500);
-        service.ngOnDestroy();
-
-        expect(save).toHaveBeenCalledOnce();
         vi.useRealTimers();
     }));
 });

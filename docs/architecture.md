@@ -63,11 +63,11 @@ The supported scenarios (who connects, server modes, where configurations are st
 ## History series and datasets
 
 - **History series orchestration.** `DashboardService` → `DashboardHistorySeriesSyncService` → `KipSeriesApiClientService` → plugin `/plugins/kip/series/reconcile`. The dashboard knows which widgets exist, so it is the one place that can tell the plugin which series to keep. Widgets and dialogs never talk to the reconcile endpoint, which keeps the plugin's series list consistent with saved dashboards.
-- **One dataset write-owner.** `WidgetDatasetOrchestratorService` creates, edits and removes datasets, so every write and every cleanup goes through one place.
-- **Cleanup by owner UUID.** A widget's datasets carry its UUID (`uuid`, or `uuid-*` for widgets with several datasets). Deleting a widget removes everything it owns with one rule that works for every widget type. Widget UUIDs must therefore stay stable.
+- **Datasets follow the widgets.** A dataset's whole configuration comes from its widget's options, so datasets are derived, not saved: `WidgetDatasetOrchestratorService.wanted` computes them from the widgets of all dashboards, and `DatasetStreamService` starts, stops or restarts them to match. The dashboard being edited counts with its draft (`DashboardService.draft`), so a chart added in an edit records at once and a cancelled edit leaves nothing. There is no cleanup to do and no orphan to prune.
+- **Owner UUID.** A widget's datasets carry its UUID (`uuid`, or `uuid-*` for widgets with several datasets); history series use the same rule. Widget UUIDs must therefore stay stable.
 - **History provider.** KIP follows the Signal K model: providers register, the server has one default, and a request may name its provider. Each display chooses where it reads (`IAppConfig.historyProvider`, Settings › Display): with "KIP", and the KIP plugin a registered provider, `HistoryApiClientService` reads with `provider=kip`; with "Server default" it leaves `provider` out and the server's default answers. The choice changes nothing on the server: the KIP plugin's own settings (recording series, being a provider) belong to the administrator in the Signal K Admin UI. KIP never sets the server default: the first provider to register becomes it unless the user picks one in the Signal K Admin UI.
 - **Shared history mapping.** `HistoryToChartMapperService` turns history API values into chart datapoints. `DatasetStreamService` and the history dialog both use it, so charts and dialogs show the same data the same way.
-- **Lifecycle sync helpers.** Chart and trend widgets keep their datasets in step with their config through the orchestrator's sync helpers.
+- **Widgets read their datasets.** A chart or trend widget declares its datasets in `datasetsForWidget()` and reads them (`DatasetStreamService.datasets`, `observeDataset()`); it builds its chart when its dataset appears or starts again.
 
 ## Widgets
 

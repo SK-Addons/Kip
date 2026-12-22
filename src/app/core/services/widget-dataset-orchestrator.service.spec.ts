@@ -1,236 +1,118 @@
-import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
-import { DatasetStreamService, IDatasetServiceDatasetConfig } from './dataset-stream.service';
-import { IWidgetSvcConfig } from '../interfaces/widgets-interface';
-import { SettingsService } from './settings.service';
-import { IAppConfig } from '../interfaces/app-settings.interfaces';
-import { Dashboard } from './dashboard.service';
 import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { NgGridStackWidget } from 'gridstack/dist/angular';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { datasetsForWidget, WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
+import { Dashboard, DashboardService } from './dashboard.service';
+import { WidgetService } from './widget.service';
 import { ConfigService, TConfigStatus } from '../config/config.service';
+import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+
+const widget = (uuid: string, type: string, config: Partial<IWidgetSvcConfig> = {}, children?: NgGridStackWidget[]): NgGridStackWidget => ({
+  id: uuid,
+  props: { widgetProperties: { uuid, type, config: config as IWidgetSvcConfig } },
+  ...(children ? { subGridOpts: { children } } : {})
+});
+const chart = (uuid: string, path = 'self.navigation.speedOverGround') => widget(uuid, 'widget-data-chart', { datachartPath: path });
+
+describe('datasetsForWidget', () => {
+  it('gives a Data Chart its dataset, with the default source and a label that restarts it on a unit change', () => {
+    expect(datasetsForWidget('c', 'widget-data-chart', {
+      datachartPath: ' self.navigation.speedOverGround ', datachartSource: '', timeScale: 'minute', period: 10, convertUnitTo: 'knots'
+    } as IWidgetSvcConfig)).toEqual([{
+      uuid: 'c', path: 'self.navigation.speedOverGround', pathSource: 'default', timeScaleFormat: 'minute', period: 10,
+      label: 'self.navigation.speedOverGround|knots||minute|10'
+    }]);
+    expect(datasetsForWidget('c', 'widget-data-chart', {} as IWidgetSvcConfig)).toEqual([]);
+  });
+
+  it('gives a Numeric its mini-chart dataset only while the mini-chart is shown', () => {
+    const cfg = { paths: { numericPath: { path: 'self.environment.depth.belowKeel', source: 'nmea.1' } } } as unknown as IWidgetSvcConfig;
+
+    expect(datasetsForWidget('n', 'widget-numeric', cfg)).toEqual([]);
+    expect(datasetsForWidget('n', 'widget-numeric', { ...cfg, showMiniChart: true })).toEqual([expect.objectContaining({
+      uuid: 'n', path: 'self.environment.depth.belowKeel', pathSource: 'nmea.1', period: 0.2, sampleTime: 500
+    })]);
+  });
+
+  it('gives Wind Trends its direction and speed datasets over its time scale', () => {
+    const datasets = datasetsForWidget('w', 'widget-windtrends-chart', { timeScale: 'Last 5 Minutes' } as IWidgetSvcConfig);
+
+    expect(datasets.map(({ uuid, path, timeScaleFormat }) => ({ uuid, path, timeScaleFormat }))).toEqual([
+      { uuid: 'w-twd', path: 'self.environment.wind.directionTrue', timeScaleFormat: 'Last 5 Minutes' },
+      { uuid: 'w-tws', path: 'self.environment.wind.speedTrue', timeScaleFormat: 'Last 5 Minutes' }
+    ]);
+  });
+
+  it('gives other widgets none', () => {
+    expect(datasetsForWidget('g', 'widget-gauge-ng-radial', {} as IWidgetSvcConfig)).toEqual([]);
+  });
+});
 
 describe('WidgetDatasetOrchestratorService', () => {
-    let service: WidgetDatasetOrchestratorService;
-    let datasetSpy: {
-        getDatasetConfig: ReturnType<typeof vi.fn>;
-        create: ReturnType<typeof vi.fn>;
-        edit: ReturnType<typeof vi.fn>;
-        removeIfExists: ReturnType<typeof vi.fn>;
-        list: ReturnType<typeof vi.fn>;
-    };
-    let settingsMock: {
-        getAppConfig: () => IAppConfig;
-        getDashboardConfig: () => Dashboard[];
-    };
-    let configVersion: number;
-    let configStatus: ReturnType<typeof signal<TConfigStatus>>;
-    let dashboards: Dashboard[];
+  let service: WidgetDatasetOrchestratorService;
+  const status = signal<TConfigStatus>('ready');
+  const dashboards = signal<Dashboard[]>([]);
+  const draft = signal<{ id: string; widgets: NgGridStackWidget[] } | null>(null);
 
-    beforeEach(() => {
-        datasetSpy = {
-            getDatasetConfig: vi.fn().mockName("DatasetStreamService.getDatasetConfig"),
-            create: vi.fn().mockName("DatasetStreamService.create"),
-            edit: vi.fn().mockName("DatasetStreamService.edit"),
-            removeIfExists: vi.fn().mockName("DatasetStreamService.removeIfExists"),
-            list: vi.fn().mockName("DatasetStreamService.list")
-        };
-
-        configVersion = 12;
-        configStatus = signal<TConfigStatus>('ready');
-        dashboards = [];
-        settingsMock = {
-            getAppConfig: () => ({ configVersion } as IAppConfig),
-            getDashboardConfig: () => dashboards
-        };
-
-        TestBed.configureTestingModule({
-            providers: [
-                WidgetDatasetOrchestratorService,
-                { provide: DatasetStreamService, useValue: datasetSpy },
-                { provide: SettingsService, useValue: settingsMock },
-                { provide: ConfigService, useValue: { status: configStatus } }
-            ]
-        });
-
-        service = TestBed.inject(WidgetDatasetOrchestratorService);
+  beforeEach(() => {
+    status.set('ready');
+    dashboards.set([]);
+    draft.set(null);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ConfigService, useValue: { status } },
+        { provide: DashboardService, useValue: { dashboards, draft } },
+        { provide: WidgetService, useValue: { getDefaultConfig: () => undefined } }
+      ]
     });
+    service = TestBed.inject(WidgetDatasetOrchestratorService);
+  });
 
-    it('creates Data Chart dataset when missing', () => {
-        datasetSpy.getDatasetConfig.mockReturnValue(undefined);
+  const uuids = () => service.wanted().map(({ uuid }) => uuid);
 
-        const cfg = {
-            datachartPath: ' navigation.speedThroughWater ',
-            datachartSource: '',
-            timeScale: 'minute',
-            period: 10
-        } as unknown as IWidgetSvcConfig;
+  it('wants the datasets of the widgets of all dashboards, group children included', () => {
+    dashboards.set([
+      { id: 'a', configuration: [chart('top'), widget('group', 'group-widget', {}, [chart('child'), widget('wind', 'widget-windtrends-chart')])] },
+      { id: 'b', configuration: [chart('other')] }
+    ]);
 
-        service.syncDataChartDataset('widget-1', cfg, 'sig-1');
+    // Wind Trends saved before it had a time scale still gets the widget's default one.
+    expect(uuids()).toEqual(['top', 'child', 'wind-twd', 'wind-tws', 'other']);
+  });
 
-        expect(datasetSpy.create).toHaveBeenCalledWith('navigation.speedThroughWater', 'default', 'minute', 10, 'sig-1', true, false, 'widget-1', undefined);
-    });
+  it('counts the edited dashboard with its draft: a chart added records at once, a cancelled edit leaves nothing', () => {
+    dashboards.set([{ id: 'a', configuration: [chart('saved')] }, { id: 'b', configuration: [chart('other')] }]);
 
-    it('edits existing Data Chart dataset when config changes', () => {
-        const existing: IDatasetServiceDatasetConfig = {
-            uuid: 'widget-1',
-            path: 'navigation.speedOverGround',
-            pathSource: 'default',
-            baseUnit: 'number',
-            timeScaleFormat: 'minute',
-            period: 5,
-            label: 'old-label',
-            editable: false
-        };
+    draft.set({ id: 'a', widgets: [chart('saved'), chart('added')] });
+    expect(uuids()).toEqual(['saved', 'added', 'other']);
 
-        datasetSpy.getDatasetConfig.mockReturnValue(existing);
+    draft.set(null);
+    expect(uuids()).toEqual(['saved', 'other']);
+  });
 
-        const cfg = {
-            datachartPath: 'navigation.speedThroughWater',
-            datachartSource: 'src-1',
-            timeScale: 'minute',
-            period: 10
-        } as unknown as IWidgetSvcConfig;
+  it('stops wanting the datasets of a deleted dashboard', () => {
+    dashboards.set([{ id: 'a', configuration: [chart('gone')] }, { id: 'b', configuration: [chart('kept')] }]);
+    dashboards.set([{ id: 'b', configuration: [chart('kept')] }]);
 
-        service.syncDataChartDataset('widget-1', cfg, 'sig-1');
+    expect(uuids()).toEqual(['kept']);
+  });
 
-        expect(datasetSpy.edit).toHaveBeenCalledWith({
-            ...existing,
-            path: 'navigation.speedThroughWater',
-            pathSource: 'src-1',
-            timeScaleFormat: 'minute',
-            period: 10,
-            label: 'sig-1',
-            editable: false
-        }, true);
-    });
+  it('keeps the datasets it wants while the configuration is read again: recording goes on', () => {
+    dashboards.set([{ id: 'a', configuration: [chart('c')] }]);
+    expect(uuids()).toEqual(['c']);
 
-    it('records the Numeric mini-chart every 500 ms, in a persisted dataset that runs from startup', () => {
-        datasetSpy.getDatasetConfig.mockReturnValue(undefined);
+    status.set('loading');
+    dashboards.set([]);
+    expect(uuids()).toEqual(['c']);
+  });
 
-        service.syncNumericMiniChartDataset('widget-2', 'navigation.speedOverGround', 'default');
+  it('wants none until the configuration is ready', () => {
+    dashboards.set([{ id: 'a', configuration: [chart('c')] }]);
 
-        expect(datasetSpy.create).toHaveBeenCalledWith('navigation.speedOverGround', 'default', 'minute', 0.2, 'simple-chart-widget-2', true, false, 'widget-2', 500);
-    });
-
-    it('does not create Numeric mini-chart dataset when path is empty', () => {
-        service.syncNumericMiniChartDataset('widget-2', '   ', 'default');
-
-        expect(datasetSpy.create).not.toHaveBeenCalled();
-        expect(datasetSpy.edit).not.toHaveBeenCalled();
-    });
-
-    it('creates both Windtrends datasets when missing', () => {
-        datasetSpy.getDatasetConfig.mockReturnValue(undefined);
-
-        service.syncWindTrendsDatasets('widget-wind-1', 'Last 30 Minutes');
-
-        expect(datasetSpy.create).toHaveBeenCalledWith('self.environment.wind.directionTrue', 'default', 'Last 30 Minutes', 30, 'windtrends-widget-wind-1', true, false, 'widget-wind-1-twd', undefined);
-
-        expect(datasetSpy.create).toHaveBeenCalledWith('self.environment.wind.speedTrue', 'default', 'Last 30 Minutes', 30, 'speedtrends-widget-wind-1', true, false, 'widget-wind-1-tws', undefined);
-    });
-
-    it('removes owned datasets by exact uuid and prefix', () => {
-        datasetSpy.list.mockReturnValue([
-            { uuid: 'widget-abc' } as IDatasetServiceDatasetConfig,
-            { uuid: 'widget-abc-twd' } as IDatasetServiceDatasetConfig,
-            { uuid: 'widget-other' } as IDatasetServiceDatasetConfig
-        ]);
-
-        service.removeOwnedDatasets('widget-abc', true);
-
-        expect(datasetSpy.removeIfExists.mock.calls).toEqual([
-            ['widget-abc', false],
-            ['widget-abc-twd', true]
-        ]);
-    });
-
-    it('forwards removeDatasetIfExists to DatasetStreamService', () => {
-        service.removeDatasetIfExists('widget-9', false);
-
-        expect(datasetSpy.removeIfExists).toHaveBeenCalledWith('widget-9', false);
-    });
-
-    it('removes datasets owned by a group and its nested children', () => {
-        datasetSpy.list.mockReturnValue([
-            { uuid: 'group-1' } as IDatasetServiceDatasetConfig,
-            { uuid: 'child-chart' } as IDatasetServiceDatasetConfig,
-            { uuid: 'child-wind-twd' } as IDatasetServiceDatasetConfig,
-            { uuid: 'child-wind-tws' } as IDatasetServiceDatasetConfig,
-            { uuid: 'other-widget' } as IDatasetServiceDatasetConfig
-        ]);
-
-        service.removeOwnedDatasetsForNodes([
-            { id: 'group-1', subGridOpts: { children: [{ id: 'child-chart' }, { id: 'child-wind' }] } }
-        ]);
-
-        expect(datasetSpy.removeIfExists.mock.calls).toEqual([
-            ['group-1', false],
-            ['child-chart', false],
-            ['child-wind-twd', false],
-            ['child-wind-tws', true]
-        ]);
-    });
-
-    it('keeps datasets whose owner is still in use elsewhere', () => {
-        datasetSpy.list.mockReturnValue([
-            { uuid: 'child-chart' } as IDatasetServiceDatasetConfig,
-            { uuid: 'child-wind-twd' } as IDatasetServiceDatasetConfig
-        ]);
-
-        service.removeOwnedDatasetsForNodes(
-            [{ id: 'group-1', subGridOpts: { children: [{ id: 'child-chart' }, { id: 'child-wind' }] } }],
-            [{ id: 'group-copy', subGridOpts: { children: [{ id: 'child-chart' }] } }]
-        );
-
-        expect(datasetSpy.removeIfExists.mock.calls).toEqual([['child-wind-twd', true]]);
-    });
-
-    describe('pruneOrphanDatasets', () => {
-        beforeEach(() => {
-            dashboards = [
-                {
-                    id: 'd-1',
-                    name: 'Main',
-                    configuration: [
-                        { id: 'top-chart' },
-                        { id: 'group-1', subGridOpts: { children: [{ id: 'child-chart' }, { id: 'child-wind' }] } }
-                    ]
-                } as Dashboard
-            ];
-            datasetSpy.list.mockReturnValue([
-                { uuid: 'top-chart', label: 'navigation.speedOverGround|m/s|default|minute|10' } as IDatasetServiceDatasetConfig,
-                { uuid: 'child-chart', label: 'simple-chart-child-chart' } as IDatasetServiceDatasetConfig,
-                { uuid: 'child-wind-twd', label: 'windtrends-child-wind' } as IDatasetServiceDatasetConfig,
-                { uuid: 'child-wind-tws', label: 'speedtrends-child-wind' } as IDatasetServiceDatasetConfig,
-                { uuid: 'deleted-widget', label: 'navigation.headingTrue|rad|default|minute|10' } as IDatasetServiceDatasetConfig,
-                { uuid: 'deleted-wind-twd', label: 'windtrends-deleted-wind' } as IDatasetServiceDatasetConfig
-            ]);
-            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        });
-
-        it('keeps datasets of top-level and group-nested widgets and removes orphans, persisting once', () => {
-            service.pruneOrphanDatasets();
-
-            expect(datasetSpy.removeIfExists.mock.calls).toEqual([
-                ['deleted-widget', false],
-                ['deleted-wind-twd', true]
-            ]);
-        });
-
-        it('does nothing while a configuration upgrade is pending', () => {
-            configStatus.set('upgrade-required');
-
-            service.pruneOrphanDatasets();
-
-            expect(datasetSpy.removeIfExists).not.toHaveBeenCalled();
-        });
-
-        it('does nothing for configurations older than version 12', () => {
-            configVersion = 11;
-
-            service.pruneOrphanDatasets();
-
-            expect(datasetSpy.removeIfExists).not.toHaveBeenCalled();
-        });
-    });
+    status.set('upgrade-required');
+    expect(uuids()).toEqual([]);
+    status.set('ready');
+    expect(uuids()).toEqual(['c']);
+  });
 });

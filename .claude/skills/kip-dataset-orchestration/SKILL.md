@@ -1,6 +1,6 @@
 ---
 name: kip-dataset-orchestration
-description: Apply KIP dataset ownership and lifecycle rules for widget and dashboard flows, including centralized write paths and owner UUID cleanup behavior.
+description: How KIP derives the datasets it records from the widgets (orchestrator wanted list, DatasetStreamService reconciling, widgets as readers), and how to add a dataset to a widget.
 paths:
   - "src/app/core/services/widget-dataset-orchestrator.service*.ts"
   - "src/app/core/services/dataset-stream.service*.ts"
@@ -10,29 +10,29 @@ paths:
 
 # KIP Dataset Orchestration
 
-Use this skill when changing dataset creation, update, or cleanup behavior.
+Use this skill when changing which datasets KIP records, or how a widget gets its chart data.
 Rules live in `CLAUDE.md` and `.claude/rules/`; this skill adds implementation patterns.
 
-## Use This Skill When
+## How it works
 
-- Editing dataset lifecycle behavior in dashboard/widget flows.
-- Touching dataset ownership cleanup logic.
-- Refactoring direct dataset writes toward orchestrated paths.
+- `datasetsForWidget(uuid, type, cfg)` (`widget-dataset-orchestrator.service.ts`) is a pure function: a widget's config, with its type's defaults, gives the datasets it wants. One `case` per widget type that keeps a chart or trend.
+- `WidgetDatasetOrchestratorService.wanted` applies it to every widget of every dashboard, group children included, with the edited dashboard replaced by its draft (`DashboardService.draft`). It is empty until the configuration is ready.
+- `DatasetStreamService` follows `wanted`: new datasets start, missing ones stop, changed ones (path, source, time scale, period, label, sample time) start again; unchanged ones keep running. `datasets` exposes the running ones as a signal.
+- Datasets are never saved: an older file's `app.dataSets` is ignored.
 
-## Core Expectations
+## Adding a dataset to a widget
 
-- Treat `WidgetDatasetOrchestratorService` as the write-owner for widget/dash dataset lifecycle operations.
-- Preserve stable widget UUID ownership semantics used for cleanup and reconciliation.
-- Keep cleanup behavior owner-UUID based, including widgets nested in groups; do not use selector- or label-specific cleanup branches.
-- Keep dataset lifecycle changes aligned with project service boundaries.
+1. Add the widget type's `case` in `datasetsForWidget()`, with its UUID rule (`uuid`, or `uuid-<suffix>`), and a test.
+2. If a config key the dataset needs may be missing from saved configs, add its default to `DATASET_DEFAULTS`, matching the widget's `DEFAULT_CONFIG`.
+3. In the widget, read the dataset with a `computed` on `DatasetStreamService.datasets().get(uuid)`, and build the chart in an effect on it (it is a new object when the dataset starts again). Read the points with `WidgetDataDirective.observeDataset()`.
 
 ## Avoid
 
-- Direct widget/dashboard dataset create/edit/remove flows that bypass orchestration helpers.
-- Partial ownership models that break cleanup determinism.
-- Duplicating lifecycle logic in multiple services/components.
+- Starting, stopping or saving datasets from a widget, a dialog or a dashboard flow.
+- Cleanup code: a widget or dashboard that goes takes its datasets with it, through `wanted`.
+- Dataset ids that do not start with the owner widget's UUID.
 
 ## References
 
 - `.claude/rules/history-and-datasets.md`
-- `docs/architecture.md` (dataset lifecycle)
+- `docs/architecture.md` (History series and datasets)

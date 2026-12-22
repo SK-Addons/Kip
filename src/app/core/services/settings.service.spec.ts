@@ -16,10 +16,8 @@ import { configAccessFor } from '../config/config-access';
 
 describe('SettingsService', () => {
   const dashboards = [{ id: 'd-0', name: 'Main', configuration: [] }];
-  let patchConfig: ReturnType<typeof vi.fn>;
   let toastShow: ReturnType<typeof vi.fn>;
   let refreshLoginStatus: ReturnType<typeof vi.fn>;
-  let writeRefused$: Subject<void>;
   let read: ReturnType<typeof vi.fn>;
   let writer: { setActive: ReturnType<typeof vi.fn>; queue: ReturnType<typeof vi.fn>; queueDashboards: ReturnType<typeof vi.fn>; replace: ReturnType<typeof vi.fn> };
   let access: ReturnType<typeof signal<ReturnType<typeof configAccessFor>>>;
@@ -29,21 +27,19 @@ describe('SettingsService', () => {
     const app = { configVersion, notificationConfig: {}, unitDefaults: {}, dataSets: [], ...appExtra };
     localStorage.setItem('appConfig', JSON.stringify(app));
     localStorage.setItem('dashboardsConfig', JSON.stringify(dashboards));
-    patchConfig = vi.fn();
     toastShow = vi.fn();
     refreshLoginStatus = vi.fn().mockResolvedValue(undefined);
-    writeRefused$ = new Subject<void>();
     read = vi.fn().mockResolvedValue({ ok: false, error: { reason: 'not-found', statusCode: 404, message: '' } });
     const session = signedIn ? sessionOf('user', { name: 'captain', level }) : sessionOf('anonymous');
     access = signal(configAccessFor(session));
     writer = { setActive: vi.fn(), queue: vi.fn(), queueDashboards: vi.fn(), replace: vi.fn().mockResolvedValue({ ok: true, statusCode: 200, data: null }) };
     TestBed.configureTestingModule({
       providers: [
-        { provide: StorageService, useValue: { patchConfig, writeRefused$, storageServiceReady$: new BehaviorSubject(true) } },
+        { provide: StorageService, useValue: { storageServiceReady$: new BehaviorSubject(true) } },
         { provide: ToastService, useValue: { show: toastShow } },
         { provide: ApplicationDataApiClientService, useValue: { read, waitUntilReady: vi.fn().mockResolvedValue(true) } },
         { provide: AuthenticationService, useValue: { isSignedIn: signal(signedIn), session: signal(session), refreshLoginStatus, identity: signal(signedIn ? 'user:captain' : 'none'), identityChanged$: new Subject<void>() } },
-        { provide: ConfigWriterService, useValue: { ...writer, access, pendingWrites: signal(0), lastError: signal(null), discard: vi.fn() } }
+        { provide: ConfigWriterService, useValue: { ...writer, access, conflicts: signal(0), pendingWrites: signal(0), lastError: signal(null), discard: vi.fn() } }
       ]
     });
     if (loaded) TestBed.inject(ConfigService).load({ app, dashboards, theme: { themeName: '' } } as unknown as IConfig);
@@ -53,59 +49,6 @@ describe('SettingsService', () => {
   };
 
   afterEach(() => localStorage.clear());
-
-  it('keeps the dashboards and datasets of the configuration ConfigService loaded', () => {
-    const service = start(13, true, { dataSets: [{ uuid: 'd' }] });
-
-    expect(service.getDashboardConfig()).toEqual(dashboards);
-    expect(service.getDataSets()).toEqual([{ uuid: 'd' }]);
-  });
-
-  it('does not save the old shared configuration over the upgraded one', () => {
-    const service = start(12, true);
-
-    service.saveDataSets([]);
-    TestBed.inject(ConfigService).setSettings({ instanceName: 'Helm' });
-
-    expect(patchConfig).not.toHaveBeenCalled();
-    expect(writer.setActive).toHaveBeenLastCalledWith(false);
-  });
-
-  it('does not save the old local configuration over the upgraded one', () => {
-    const service = start(12, false, { dataSets: [{ uuid: 'd' }] });
-
-    service.saveDataSets([]);
-
-    expect(JSON.parse(localStorage.getItem('appConfig')!).dataSets).toEqual([{ uuid: 'd' }]);
-  });
-
-  it('does not replace this browser\'s dashboards before its configuration is loaded (server not reached)', () => {
-    const service = start(13, false, {}, 'readwrite', false);
-
-    service.saveDataSets([]);
-
-    expect(JSON.parse(localStorage.getItem('dashboardsConfig')!)).toEqual(dashboards);
-    expect(JSON.parse(localStorage.getItem('appConfig')!).dataSets).toEqual([]);
-  });
-
-  it('saves as usual with a current configuration', () => {
-    const service = start(13, true);
-
-    service.saveDataSets([]);
-
-    expect(patchConfig).toHaveBeenCalledWith('Array<IDatasetDef>', []);
-  });
-
-  it('C3 keeps a read-only account\'s changes in memory', () => {
-    const service = start(13, true, {}, 'readonly');
-
-    service.saveDataSets([]);
-    TestBed.inject(ConfigService).setSettings({ instanceName: 'Helm' });
-
-    expect(service.configStorage).toBe('server-read-only');
-    expect(patchConfig).not.toHaveBeenCalled();
-    expect(localStorage.getItem('dashboardsConfig')).toBe(JSON.stringify(dashboards));
-  });
 
   it('C3 refuses to replace a read-only account\'s server configuration', async () => {
     const service = start(13, true, {}, 'readonly');
@@ -150,21 +93,5 @@ describe('SettingsService', () => {
     expect(service.reloadApp).toHaveBeenCalled();
     // Starting fresh on the server keeps the dashboards this browser has.
     expect(localStorage.getItem('dashboardsConfig')).toBe(JSON.stringify(dashboards));
-  });
-
-  it('E5 D6/D9 keeps changes in memory once the server refuses a save because the rights were lowered', async () => {
-    const service = start(13, true);
-    refreshLoginStatus.mockImplementation(async () => {
-      const readOnly = sessionOf('user', { name: 'captain', level: 'readonly' });
-      access.set(configAccessFor(readOnly));
-      return readOnly;
-    });
-
-    writeRefused$.next();
-    await vi.waitFor(() => expect(service.configStorage).toBe('server-read-only'));
-    service.saveDataSets([]);
-
-    expect(refreshLoginStatus).toHaveBeenCalledWith({ force: true });
-    expect(patchConfig).not.toHaveBeenCalled();
   });
 });

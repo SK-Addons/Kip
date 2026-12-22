@@ -213,7 +213,6 @@ import type {
   ISignalkPlugin,
 } from './app/core/interfaces/signalk-plugin-config.interfaces';
 import type { IUnitDefaults } from './app/core/services/units.service';
-import type { IDatasetServiceDatasetConfig } from './app/core/services/dataset-stream.service';
 // Global provider setup (HttpClient, RouterTestingModule, animation & material stubs, etc.)
 import { TestBed } from '@angular/core/testing';
 import type { Provider } from '@angular/core';
@@ -375,7 +374,6 @@ class SettingsServiceStub {
   private dashboards: unknown[] = [];
   private unitDefaultsSubject = new BehaviorSubject<Record<string, string>>({});
   private instanceNameSubject = new BehaviorSubject<string>('');
-  private dataSets: unknown[] = [];
   private _isRemoteControlSubject = new BehaviorSubject<boolean>(false);
   private _configUpgradeSubject = new BehaviorSubject<boolean>(false);
   private nightModeBrightnessSubject = new BehaviorSubject<number>(0.2);
@@ -428,10 +426,6 @@ class SettingsServiceStub {
   getInstanceName(): string { return this.instanceNameSubject.value; }
   setInstanceName(v: string): void { this.instanceNameSubject.next(v); }
 
-  // DataSets used by DatasetStreamService
-  getDataSets(): unknown[] { return this.dataSets; }
-  saveDataSets(d: unknown[]): void { this.dataSets = d; }
-
   // Remote control mode flag used by RemoteDashboardsService and others
   getIsRemoteControlAsO(): Observable<boolean> { return this._isRemoteControlSubject.asObservable(); }
   getIsRemoteControl(): boolean { return this._isRemoteControlSubject.value; }
@@ -457,7 +451,6 @@ class SettingsServiceStub {
       nightModeBrightness: this.nightModeBrightnessSubject.value,
       isRemoteControl: this._isRemoteControlSubject.value,
       instanceName: this.instanceNameSubject.value,
-      dataSets: this.dataSets as IDatasetServiceDatasetConfig[],
       unitDefaults: this.unitDefaultsSubject.value as IUnitDefaults,
       notificationConfig: this._notificationConfig.value,
       splitShellEnabled: false,
