@@ -5,7 +5,6 @@ import { Subject, lastValueFrom, timeout } from 'rxjs';
 import { SignalKConnectionService } from '../services/signalk-connection.service';
 import { AppLifecycleService } from '../services/app-lifecycle.service';
 import { skHttpRequest } from '../services/signalk-http-request.util';
-import { levelCanWrite } from './config-storage.util';
 import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
 import type {
   IDeviceAccessToken, ISession, ISkLoginStatus, TSessionKind, TSkUserLevel
@@ -24,6 +23,42 @@ const ACCESS_REQUEST_PATH = '/signalk/v1/access/requests';
 const ACCESS_REQUEST_POLL_MS = 2000;
 /** How the device access request names KIP in the Admin UI. */
 const DEVICE_ACCESS_DESCRIPTION = 'KIP Instrument MDF';
+
+/**
+ * Whether a Signal K access level may change data and save: Read/Write and Admin.
+ *
+ * @param level The user's or device's level.
+ * @returns True for `readwrite` and `admin`.
+ * @example levelCanWrite(session.level)
+ */
+export function levelCanWrite(level: TSkUserLevel | null): boolean {
+  return level === 'admin' || level === 'readwrite';
+}
+
+/**
+ * Whether KIP opens the sign-in page at startup: nobody is signed in and the server requires it, or the
+ * server allows anonymous read but a user signs in on this device.
+ *
+ * @param session The session found at startup.
+ * @param signInExpected A user signs in on this device (`LocalConfigService.signInExpected`).
+ * @returns True to open the sign-in page.
+ * @example needsSignInPage(auth.session(), localConfig.signInExpected())
+ */
+export function needsSignInPage(session: ISession, signInExpected: boolean): boolean {
+  return session.kind === 'signed-out' || (session.kind === 'anonymous' && signInExpected);
+}
+
+function identityOf(session: ISession): string {
+  switch (session.kind) {
+    case 'user':
+    case 'device':
+      return `${session.kind}:${session.name ?? ''}`;
+    case 'open':
+      return 'open';
+    default:
+      return 'none';
+  }
+}
 
 /** Signal K's answer about a device access request. */
 interface IAccessRequestAnswer {
@@ -97,6 +132,11 @@ export class AuthenticationService {
   public readonly isAdmin = computed(() => this.isSecurityOff() || this._session().level === 'admin');
   /** The session may change data and save the configuration. */
   public readonly canWrite = computed(() => this.isSecurityOff() || levelCanWrite(this._session().level));
+  /**
+   * Who the configuration belongs to: `user:<name>`, `device:<client id>`, `open` (the server's security off)
+   * or `none` (no account). A change of it is a change of identity (`identityChanged$`).
+   */
+  public readonly identity = computed(() => identityOf(this._session()));
 
   /**
    * Token for the WebSocket and for embedded web app URLs: the device token, unless a user is
@@ -343,21 +383,9 @@ export class AuthenticationService {
   private applySession(session: ISession): void {
     const previous = this._session();
     this._session.set(session);
-    if (this.firstCheckDone && this.identityOf(previous) !== this.identityOf(session)) {
-      console.log(`[Authentication Service] Identity changed: ${this.identityOf(previous)} → ${this.identityOf(session)}`);
+    if (this.firstCheckDone && identityOf(previous) !== identityOf(session)) {
+      console.log(`[Authentication Service] Identity changed: ${identityOf(previous)} → ${identityOf(session)}`);
       this._identityChanged$.next();
-    }
-  }
-
-  private identityOf(session: ISession): string {
-    switch (session.kind) {
-      case 'user':
-      case 'device':
-        return `${session.kind}:${session.name ?? ''}`;
-      case 'open':
-        return 'open';
-      default:
-        return 'none';
     }
   }
 

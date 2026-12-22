@@ -3,10 +3,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthenticationService } from './authentication.service';
+import { AuthenticationService, needsSignInPage } from './authentication.service';
+import { sessionOf } from '../../../test-helpers/session.test-helper';
 import { SignalKConnectionService } from '../services/signalk-connection.service';
 import { AppLifecycleService } from '../services/app-lifecycle.service';
-import type { ISkLoginStatus } from '../interfaces/signalk-auth.interfaces';
+import type { ISkLoginStatus, TSessionKind, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
 
 const SERVER = 'http://boat.local:3000';
 const STATUS_URL = `${SERVER}/skServer/loginStatus`;
@@ -73,6 +74,17 @@ describe('AuthenticationService', () => {
       expect(service.isSignedIn()).toBe(true);
       expect(service.isAdmin()).toBe(true);
       expect(service.canWrite()).toBe(true);
+    });
+
+    it('names the identity the configuration belongs to', async () => {
+      await answerStatus({ status: 'loggedIn', username: 'captain', userLevel: 'admin', authenticationRequired: true });
+      expect(service.identity()).toBe('user:captain');
+
+      await answerStatus({ status: 'notLoggedIn', authenticationRequired: true, readOnlyAccess: true });
+      expect(service.identity()).toBe('none');
+
+      await answerStatus({ status: 'notLoggedIn', authenticationRequired: false });
+      expect(service.identity()).toBe('open');
     });
 
     it('tells a read-only user it cannot write', async () => {
@@ -343,5 +355,23 @@ describe('AuthenticationService', () => {
       expect(service.deviceTokenToSend()).toBeNull();
       expect(service.consumeDeviceAccessEnded()).toBe(true);
     });
+  });
+});
+
+describe('needsSignInPage: sign-in page at start (session-scenarios.md, section 3)', () => {
+  const COMBINATIONS: { id: string; who: string; kind: TSessionKind; level: TSkUserLevel | null; expected: boolean; notExpected: boolean }[] = [
+    { id: 'C1', who: 'anyone, security off', kind: 'open', level: null, expected: false, notExpected: false },
+    { id: 'C2', who: 'P1 admin', kind: 'user', level: 'admin', expected: false, notExpected: false },
+    { id: 'C3', who: 'P3 read-only account', kind: 'user', level: 'readonly', expected: false, notExpected: false },
+    { id: 'C4', who: 'P4 without an account, anonymous read allowed', kind: 'anonymous', level: null, expected: true, notExpected: false },
+    { id: 'C5', who: 'nobody, sign-in required', kind: 'signed-out', level: null, expected: true, notExpected: true },
+    { id: 'C6', who: 'P5 read/write device', kind: 'device', level: 'readwrite', expected: false, notExpected: false },
+    { id: 'C7', who: 'P5 read-only device', kind: 'device', level: 'readonly', expected: false, notExpected: false }
+  ];
+
+  it.each(COMBINATIONS)('$id $who', ({ kind, level, expected, notExpected }) => {
+    const session = sessionOf(kind, { level });
+    expect(needsSignInPage(session, true)).toBe(expected);
+    expect(needsSignInPage(session, false)).toBe(notExpected);
   });
 });

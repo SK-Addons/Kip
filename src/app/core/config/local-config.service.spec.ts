@@ -2,17 +2,17 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AuthenticationService } from '../session/authentication.service';
-import { DeviceConfigService, readDeviceConfig } from './device-config.service';
+import { LocalConfigService, readLocalConfig } from './local-config.service';
 
 const KEY = 'connectionConfig';
 const stored = (): unknown => JSON.parse(localStorage.getItem(KEY) ?? 'null');
 
-describe('DeviceConfigService', () => {
-  const start = (device = false): DeviceConfigService => {
+describe('LocalConfigService', () => {
+  const start = (device = false): LocalConfigService => {
     TestBed.configureTestingModule({
       providers: [{ provide: AuthenticationService, useValue: { isDeviceSession: signal(device) } }]
     });
-    return TestBed.inject(DeviceConfigService);
+    return TestBed.inject(LocalConfigService);
   };
 
   afterEach(() => localStorage.clear());
@@ -66,14 +66,14 @@ describe('DeviceConfigService', () => {
   });
 });
 
-describe('readDeviceConfig', () => {
+describe('readLocalConfig', () => {
   it.each([true, false])('E9 upgrades version 12 settings to what KIP still needs (useSharedConfig %s)', useSharedConfig => {
     const raw = JSON.stringify({
       configVersion: 12, kipUUID: 'kip-1', signalKUrl: 'http://other-boat:3000', proxyEnabled: false, signalKSubscribeAll: true,
       useDeviceToken: false, loginName: 'captain', loginPassword: 'secret', useSharedConfig, sharedConfigName: 'default'
     });
 
-    expect(readDeviceConfig(raw)).toEqual({
+    expect(readLocalConfig(raw)).toEqual({
       config: { configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: useSharedConfig },
       changed: true
     });
@@ -82,11 +82,11 @@ describe('readDeviceConfig', () => {
   it('keeps an older choice to leave out remote sources', () => {
     const raw = JSON.stringify({ configVersion: 9, kipUUID: 'kip-1', signalKSubscribeAll: false, useSharedConfig: false });
 
-    expect(readDeviceConfig(raw).config).toMatchObject({ kipUUID: 'kip-1', unsubscribeRemoteSources: true });
+    expect(readLocalConfig(raw).config).toMatchObject({ kipUUID: 'kip-1', unsubscribeRemoteSources: true });
   });
 
   it.each([null, 'not json', '42', JSON.stringify({ configVersion: 99, kipUUID: 'kip-1' })])('starts a new configuration from %s', raw => {
-    const { config, changed } = readDeviceConfig(raw);
+    const { config, changed } = readLocalConfig(raw);
 
     expect(changed).toBe(true);
     expect(config).toMatchObject({ configVersion: 13, unsubscribeRemoteSources: false, signInExpected: true });
@@ -96,6 +96,6 @@ describe('readDeviceConfig', () => {
   it('leaves a current configuration as it is', () => {
     const config = { configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: true };
 
-    expect(readDeviceConfig(JSON.stringify(config))).toEqual({ config, changed: false });
+    expect(readLocalConfig(JSON.stringify(config))).toEqual({ config, changed: false });
   });
 });

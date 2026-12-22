@@ -3,8 +3,8 @@ import type { IConnectionConfig } from '../interfaces/app-settings.interfaces';
 import { AuthenticationService } from '../session/authentication.service';
 import { UUID } from '../utils/uuid.util';
 
-const DEVICE_CONFIG_KEY = 'connectionConfig';
-const DEVICE_CONFIG_VERSION = 13;
+const LOCAL_CONFIG_KEY = 'connectionConfig';
+const LOCAL_CONFIG_VERSION = 13;
 
 /** What the upgrade reads from settings of versions 9 to 12; the other fields are dropped. */
 interface IConnectionConfigV12 {
@@ -15,37 +15,37 @@ interface IConnectionConfigV12 {
   useSharedConfig?: boolean;
 }
 
-function newDeviceConfig(): IConnectionConfig {
-  return { configVersion: DEVICE_CONFIG_VERSION, kipUUID: UUID.create(), unsubscribeRemoteSources: false, signInExpected: true };
+function newLocalConfig(): IConnectionConfig {
+  return { configVersion: LOCAL_CONFIG_VERSION, kipUUID: UUID.create(), unsubscribeRemoteSources: false, signInExpected: true };
 }
 
 /**
- * Reads the stored device configuration. A configuration saved by an older KIP (versions 9 to 12) is
+ * Reads the local configuration stored in this browser. A configuration saved by an older KIP (versions 9 to 12) is
  * converted to the current version; anything else unreadable gives a new configuration.
  *
  * @param raw The stored text, or null when there is none.
  * @returns The configuration in the current version, and whether it differs from what is stored.
- * @example const { config, changed } = readDeviceConfig(localStorage.getItem('connectionConfig'));
+ * @example const { config, changed } = readLocalConfig(localStorage.getItem('connectionConfig'));
  */
-export function readDeviceConfig(raw: string | null): { config: IConnectionConfig; changed: boolean } {
+export function readLocalConfig(raw: string | null): { config: IConnectionConfig; changed: boolean } {
   let stored: unknown = null;
   try {
     stored = raw ? JSON.parse(raw) : null;
   } catch {
     stored = null;
   }
-  if (!stored || typeof stored !== 'object') return { config: newDeviceConfig(), changed: true };
+  if (!stored || typeof stored !== 'object') return { config: newLocalConfig(), changed: true };
 
   const version = (stored as IConnectionConfigV12).configVersion;
-  if (version === DEVICE_CONFIG_VERSION) {
+  if (version === LOCAL_CONFIG_VERSION) {
     const config = stored as IConnectionConfig;
     return config.kipUUID ? { config, changed: false } : { config: { ...config, kipUUID: UUID.create() }, changed: true };
   }
-  if (typeof version === 'number' && version >= 9 && version < DEVICE_CONFIG_VERSION) {
+  if (typeof version === 'number' && version >= 9 && version < LOCAL_CONFIG_VERSION) {
     const old = stored as IConnectionConfigV12;
     return {
       config: {
-        configVersion: DEVICE_CONFIG_VERSION,
+        configVersion: LOCAL_CONFIG_VERSION,
         kipUUID: old.kipUUID || UUID.create(),
         unsubscribeRemoteSources: old.signalKSubscribeAll === false,
         signInExpected: old.useSharedConfig ?? true
@@ -53,16 +53,17 @@ export function readDeviceConfig(raw: string | null): { config: IConnectionConfi
       changed: true
     };
   }
-  return { config: newDeviceConfig(), changed: true };
+  return { config: newLocalConfig(), changed: true };
 }
 
 /**
- * This display's own settings, kept in its browser and never on the server: its id (remote control, and the
- * client id of its device access token), whether a user signs in on it, and whether its WebSocket leaves out
- * remote sources. The only owner of the stored `connectionConfig`.
+ * The local configuration: what stays in this browser, never on the server, and is read before any session,
+ * unlike `ConfigService`'s, which follows the user or device. It holds this display's id (its remote control
+ * paths, and the client id of a device access token), whether a user signs in on it, and whether its WebSocket
+ * leaves out remote sources. The only owner of the stored `connectionConfig`.
  */
 @Service()
-export class DeviceConfigService {
+export class LocalConfigService {
   private readonly auth = inject(AuthenticationService);
   private readonly config = signal<IConnectionConfig>(this.load());
 
@@ -79,7 +80,7 @@ export class DeviceConfigService {
    * Whether a user signs in on this device. False when the user continues without signing in or signs out.
    *
    * @param expected True to open the sign-in page at startup when nobody is signed in.
-   * @example deviceConfig.setSignInExpected(false);
+   * @example localConfig.setSignInExpected(false);
    */
   public setSignInExpected(expected: boolean): void {
     this.save({ ...this.config(), signInExpected: expected });
@@ -89,7 +90,7 @@ export class DeviceConfigService {
    * Whether the WebSocket leaves out remote sources. Applies at the next start.
    *
    * @param unsubscribe True to receive only this vessel's data.
-   * @example deviceConfig.setUnsubscribeRemoteSources(true);
+   * @example localConfig.setUnsubscribeRemoteSources(true);
    */
   public setUnsubscribeRemoteSources(unsubscribe: boolean): void {
     this.save({ ...this.config(), unsubscribeRemoteSources: unsubscribe });
@@ -99,22 +100,22 @@ export class DeviceConfigService {
    * Starts this display's settings over, with a new id. Refused for a display with a device token (D17).
    *
    * @returns True when the settings were reset.
-   * @example if (deviceConfig.reset()) settings.reloadApp();
+   * @example if (localConfig.reset()) settings.reloadApp();
    */
   public reset(): boolean {
     if (!this.canReset()) return false;
-    this.save(newDeviceConfig());
+    this.save(newLocalConfig());
     return true;
   }
 
   private load(): IConnectionConfig {
-    const { config, changed } = readDeviceConfig(localStorage.getItem(DEVICE_CONFIG_KEY));
-    if (changed) localStorage.setItem(DEVICE_CONFIG_KEY, JSON.stringify(config));
+    const { config, changed } = readLocalConfig(localStorage.getItem(LOCAL_CONFIG_KEY));
+    if (changed) localStorage.setItem(LOCAL_CONFIG_KEY, JSON.stringify(config));
     return config;
   }
 
   private save(config: IConnectionConfig): void {
     this.config.set(config);
-    localStorage.setItem(DEVICE_CONFIG_KEY, JSON.stringify(config));
+    localStorage.setItem(LOCAL_CONFIG_KEY, JSON.stringify(config));
   }
 }

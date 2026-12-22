@@ -1,11 +1,12 @@
-import { Injectable, inject, signal } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { Injectable, computed, inject, Signal } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { Observable, concat, defer, distinctUntilChanged, of } from 'rxjs';
 
 import { IDatasetServiceDatasetConfig } from './dataset-stream.service';
 import { IWidget } from '../interfaces/widgets-interface';
 import { IUnitDefaults } from './units.service';
 
-import { IConfig, IAppConfig, IThemeConfig, INotificationConfig, WIDGET_TITLE_SIZES, WidgetTitleSize, THistoryProviderChoice } from "../interfaces/app-settings.interfaces";
+import { IConfig, IAppConfig, IThemeConfig, INotificationConfig, WidgetTitleSize, THistoryProviderChoice } from "../interfaces/app-settings.interfaces";
 import { DefaultAppConfig, DefaultThemeConfig, defaultConfig } from '../../../default-config/config.blank.const';
 import { DefaultUnitsConfig } from '../../../default-config/config.blank.units.const'
 import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
@@ -13,63 +14,46 @@ import { DemoAppConfig, DemoThemeConfig, DemoDashboardsConfig } from '../../../d
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { StorageService, TConfigPart } from './storage.service';
+import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, READ_ONLY_SAVE_MESSAGE, SHARED_CONFIG_NAME } from '../config/config-file';
+import { readStoredJson } from '../config/config-targets';
+import { omit } from 'lodash-es';
 import { Dashboard } from './dashboard.service';
-import { SignalKConnectionService } from '../services/signalk-connection.service';
 import { AuthenticationService } from '../session/authentication.service';
-import { compare } from 'compare-versions';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { configStorageFor, TConfigStorage } from '../session/config-storage.util';
+import type { TConfigStorage } from '../config/config-access';
+import { ConfigService } from '../config/config.service';
+import type { IKipSettings } from '../config/config-settings';
 
 
-const defaultTheme = '';
-/**
- * Version of the file that holds the shared configurations on the Signal K server (13 is `13.0.0.json`).
- * A format that older KIP versions cannot read needs a new file: they keep using theirs.
- * Local storage has no file concept.
- */
-export const CONFIG_FILE_VERSION = 13;
-/** The file KIP 3 and 4 use. Read only: its configurations are upgraded into the current file. */
-export const PREVIOUS_CONFIG_FILE_VERSION = 11;
-/** Current `configVersion` of a saved configuration (app, dashboards, theme). Older ones go through ConfigurationUpgradeService. */
-export const LATEST_CONFIG_VERSION = 13;
-/** True for the saved configuration versions that KIP upgrades by itself at startup. */
-export function isAutoUpgradable(version: number | undefined): version is number {
-  return version === 11 || version === 12;
-}
-const READ_ONLY_REFUSED_MESSAGE = 'The server no longer lets you save the configuration. Your changes last until KIP reloads.';
-const READ_ONLY_SAVE_MESSAGE = 'Read-only access cannot save a configuration on the server.';
-/** Name of the configuration KIP uses on the server, in the user's (or device's) applicationData. */
-export const SHARED_CONFIG_NAME = 'default';
 @Injectable({
   providedIn: 'root'
 })
 export class SettingsService {
   private readonly storage = inject(StorageService);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly server = inject(SignalKConnectionService);
   private readonly auth = inject(AuthenticationService);
 
-  private unitDefaults: BehaviorSubject<IUnitDefaults> = new BehaviorSubject<IUnitDefaults>({});
-  private themeName: BehaviorSubject<string> = new BehaviorSubject<string>(defaultTheme);
-  private kipKNotificationConfig: BehaviorSubject<INotificationConfig> = new BehaviorSubject<INotificationConfig>(DefaultNotificationConfig);
-  private autoNightMode: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
-  private redNightMode: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
-  private nightModeBrightness: BehaviorSubject<number> = new BehaviorSubject<number>(1);
-  private isRemoteControl: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
-  private instanceName: BehaviorSubject<string> = new BehaviorSubject<string>('');
-  private splitShellEnabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
-  private splitShellSide: BehaviorSubject<'left' | 'right'> = new BehaviorSubject<'left' | 'right'>('left');
-  private splitShellSwipeDisabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
-  private splitShellWidth: BehaviorSubject<number> = new BehaviorSubject<number>(0.5);
-  private widgetHistoryDisabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
-  private wakeLockDisabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
-  private readonly _historyProvider = signal<THistoryProviderChoice>('kip');
+  /** The settings live in `ConfigService`; this service still gives them to the parts not moved to it yet. */
+  private readonly config = inject(ConfigService);
+  private readonly unitDefaults$ = this.observe('unitDefaults');
+  private readonly themeName$ = this.observe('themeName');
+  private readonly notificationConfig$ = this.observe('notificationConfig');
+  private readonly autoNightMode$ = this.observe('autoNightMode');
+  private readonly redNightMode$ = this.observe('redNightMode');
+  private readonly isRemoteControl$ = this.observe('isRemoteControl');
+  private readonly instanceName$ = this.observe('instanceName');
+  private readonly splitShellEnabled$ = this.observe('splitShellEnabled');
+  private readonly splitShellSide$ = this.observe('splitShellSide');
+  private readonly splitShellSwipeDisabled$ = this.observe('splitShellSwipeDisabled');
+  private readonly splitShellWidth$ = this.observe('splitShellWidth');
+  private readonly widgetHistoryDisabled$ = this.observe('widgetHistoryDisabled');
+  private readonly wakeLockDisabled$ = this.observe('wakeLockDisabled');
+  private readonly widgetTitleSize$ = this.observe('widgetTitleSize');
   /** Where this display reads widget history: the KIP provider, or the server's default. */
-  public readonly historyProvider = this._historyProvider.asReadonly();
-  private widgetTitleSize: BehaviorSubject<WidgetTitleSize | undefined> = new BehaviorSubject<WidgetTitleSize | undefined>(undefined);
+  public readonly historyProvider = this.config.settings.historyProvider;
 
   /** Where the configuration is read and saved (`session-scenarios.md`, section 3). */
-  public configStorage: TConfigStorage = 'browser';
+  public get configStorage(): TConfigStorage { return this.config.access().storage; }
   /** The configuration is read from the server: a user or a device was signed in when KIP started. */
   public get configOnServer(): boolean { return this.configStorage !== 'browser'; }
   private activeConfig: IConfig = { app: null, theme: null, dashboards: [] };
@@ -77,11 +61,11 @@ export class SettingsService {
   private widgets: IWidget[] = [];
   private _dashboards: Dashboard[] = [];
   private dataSets: IDatasetServiceDatasetConfig[] = [];
-  public configUpgrade = signal<boolean>(false);
+  /** The configuration is older than this KIP: it waits for its upgrade, and nothing is saved meanwhile. */
+  public readonly configUpgrade = computed(() => this.config.status() === 'upgrade-required');
   /** True from startup to the reload that ends an automatic upgrade: the running app holds the old configuration and must not save it over the new one. */
   private get savesPaused(): boolean { return isAutoUpgradable(this.configVersion); }
   private configVersion: number | undefined; // store actual config version from config version property in config
-  private disablePathValidation = false; // used to disable path validation in path control component in widget options.
 
   constructor() {
     console.log("[AppSettings Service] Service startup...");
@@ -92,7 +76,6 @@ export class SettingsService {
       console.error("[AppSettings Service] LocalStorage NOT SUPPORTED by browser\nThis is a requirement to run Kip. See browser documentation to enable this feature.");
 
     } else {
-      this.configStorage = configStorageFor(this.auth.session());
       this.startup();
     }
 
@@ -104,18 +87,16 @@ export class SettingsService {
   private writeRefusalCheck = false;
 
   /**
-   * The server refused a save. Signed out or another identity: KIP restarts (`identityChanged$`).
-   * Rights lowered to read-only: later changes stay in memory, and the user is told.
+   * The server refused a save. The session is checked again, and the configuration's access follows it:
+   * signed out or another identity restarts KIP (`identityChanged$`); rights lowered to read-only keep later
+   * changes in memory, and `ConfigWriterService` tells the user.
    */
   private async onWriteRefused(): Promise<void> {
     // Queued saves are refused one after the other: one check answers for all of them.
     if (this.configStorage !== 'server' || this.writeRefusalCheck) return;
     this.writeRefusalCheck = true;
     try {
-      const session = await this.auth.refreshLoginStatus({ force: true });
-      if (configStorageFor(session) !== 'server-read-only') return;
-      this.configStorage = 'server-read-only';
-      this.snackBar.open(READ_ONLY_REFUSED_MESSAGE, 'Close', { duration: 0, verticalPosition: 'top' });
+      await this.auth.refreshLoginStatus({ force: true });
     } finally {
       this.writeRefusalCheck = false;
     }
@@ -136,7 +117,6 @@ export class SettingsService {
       }
 
       this.configVersion = this.storage.initConfig?.app?.configVersion;
-      this.checkConfigUpgradeRequired(false, this.storage.initConfig?.app?.configVersion);
       this.activeConfig = this.storage.initConfig;
       this.pushSettings();
     } else {
@@ -144,17 +124,10 @@ export class SettingsService {
       const localStorageConfig: IConfig = { app: null, theme: null, dashboards: [] };
       localStorageConfig.app = this.loadConfigFromLocalStorage("appConfig");
       this.configVersion = localStorageConfig.app?.configVersion;
-      this.checkConfigUpgradeRequired(true, localStorageConfig.app?.configVersion);
       localStorageConfig.dashboards = this.loadConfigFromLocalStorage("dashboardsConfig");
       localStorageConfig.theme = this.loadConfigFromLocalStorage("themeConfig");
       this.activeConfig = localStorageConfig;
       this.pushSettings();
-    }
-  }
-
-  private checkConfigUpgradeRequired(isLocalStorageConfig: boolean, storageVersion?: number): void {
-    if (storageVersion !== LATEST_CONFIG_VERSION) {
-      this.configUpgrade.set(true);
     }
   }
 
@@ -195,109 +168,30 @@ export class SettingsService {
     return config;
   }
 
+  /** Gives the settings to `ConfigService`, and keeps the dashboards and datasets, which it does not hold yet. */
   private pushSettings(): void {
-    const appConfig = this.activeConfig.app ?? this.getDefaultAppConfig();
-    this.activeConfig.app = appConfig;
+    this.activeConfig.app ??= this.getDefaultAppConfig();
+    this.config.load(this.activeConfig.app, this.activeConfig.theme);
+    this.dataSets = this.activeConfig.app.dataSets ?? [];
+    this._dashboards = this.activeConfig.dashboards ?? [];
+  }
 
-    if (this.activeConfig.theme) {
-      this.themeName.next(this.activeConfig.theme.themeName);
-    }
-    this.dataSets = appConfig.dataSets;
-    this.unitDefaults.next(appConfig.unitDefaults);
-    this.kipKNotificationConfig.next(appConfig.notificationConfig);
-    // Read before the settings below: a missing one is saved at once, with all the others as they are then.
-    // Not saved itself when missing: the user has not chosen yet. An unknown value counts as no choice.
-    this.widgetTitleSize.next(WIDGET_TITLE_SIZES.find(size => size === appConfig.widgetTitleSize));
-
-    if (appConfig.autoNightMode === undefined) {
-      this.setAutoNightMode(false);
-    } else {
-      this.autoNightMode.next(appConfig.autoNightMode);
-    }
-
-    if (appConfig.redNightMode === undefined) {
-      this.setRedNightMode(false);
-    } else {
-      this.redNightMode.next(appConfig.redNightMode);
-    }
-
-    if (appConfig.nightModeBrightness === undefined) {
-      this.setNightModeBrightness(0.2);
-    } else {
-      this.nightModeBrightness.next(appConfig.nightModeBrightness);
-    }
-
-    if (this.activeConfig.dashboards === undefined) {
-      this._dashboards = [];
-    } else {
-      this._dashboards = this.activeConfig.dashboards;
-    }
-
-    if (appConfig.isRemoteControl === undefined) {
-      this.setIsRemoteControl(false);
-    } else {
-      this.isRemoteControl.next(appConfig.isRemoteControl);
-    }
-
-    if (appConfig.instanceName === undefined) {
-      this.setInstanceName('');
-    } else {
-      this.instanceName.next(appConfig.instanceName);
-    }
-
-    if (appConfig.splitShellEnabled === undefined) {
-      this.setSplitShellEnabled(false);
-    } else {
-      this.splitShellEnabled.next(appConfig.splitShellEnabled);
-    }
-
-    if (appConfig.splitShellSide === undefined) {
-      this.setSplitShellSide('left');
-    } else {
-      this.splitShellSide.next(appConfig.splitShellSide);
-    }
-
-    if (appConfig.splitShellSwipeDisabled === undefined) {
-      this.setSplitShellSwipeDisabled(false);
-    } else {
-      this.splitShellSwipeDisabled.next(appConfig.splitShellSwipeDisabled);
-    }
-
-    if (appConfig.splitShellWidth === undefined) {
-      this.setSplitShellWidth(0.5); // default ratio
-    } else {
-      this.splitShellWidth.next(appConfig.splitShellWidth);
-    }
-
-    const serverVersion = this.server.serverVersion$.getValue();
-    const historyApiSupported = typeof serverVersion === 'string' && serverVersion.trim().length > 0
-      ? compare(serverVersion, '2.22.1', ">=")
-      : false;
-    if (appConfig.widgetHistoryDisabled === undefined) {
-      this.setWidgetHistoryDisabled(historyApiSupported ? false : true);
-    } else {
-      this.widgetHistoryDisabled.next(historyApiSupported ? appConfig.widgetHistoryDisabled : true);
-    }
-
-    this.wakeLockDisabled.next(appConfig.wakeLockDisabled ?? false);
-    this._historyProvider.set(appConfig.historyProvider === 'default' ? 'default' : 'kip');
+  /** A setting as an Observable that gives its value at once, as the BehaviorSubjects it replaces did. */
+  private observe<K extends keyof IKipSettings>(key: K): Observable<IKipSettings[K]> {
+    const value = this.config.settings[key] as Signal<IKipSettings[K]>;
+    const changes = toObservable(value);
+    return defer(() => concat(of(value()), changes)).pipe(distinctUntilChanged());
   }
 
   //UnitDefaults
   public getDefaultUnitsAsO() {
-    return this.unitDefaults.asObservable();
+    return this.unitDefaults$;
   }
   public getDefaultUnits() {
-    return this.unitDefaults.getValue();
+    return this.config.settings.unitDefaults();
   }
   public setDefaultUnits(newDefaults: IUnitDefaults) {
-    this.unitDefaults.next(newDefaults);
-    if (this.configOnServer) {
-      this.patchSharedConfig('Array<IUnitDefaults>', newDefaults);
-
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ unitDefaults: newDefaults });
   }
 
   // Configuration version
@@ -320,189 +214,124 @@ export class SettingsService {
 
   // Themes
   public getThemeNameAsO() {
-    return this.themeName.asObservable();
+    return this.themeName$;
   }
 
   public setThemeName(newTheme: string) {
-    this.themeName.next(newTheme);
-    if (this.configOnServer) {
-      const theme: IThemeConfig = {
-        themeName: newTheme
-      }
-      this.patchSharedConfig('IThemeConfig', theme)
-    } else {
-      this.saveThemeConfigToLocalStorage();
-    }
+    this.config.setSettings({ themeName: newTheme });
   }
 
   public getThemeName(): string {
-    return this.themeName.getValue();;
+    return this.config.settings.themeName();
   }
 
   // Auto night mode
   public getAutoNightModeAsO() {
-    return this.autoNightMode.asObservable();
+    return this.autoNightMode$;
   }
 
   public setAutoNightMode(enabled: boolean) {
-    this.autoNightMode.next(enabled);
-    const appConf = this.buildAppStorageObject();
-
-    if (this.configOnServer) {
-      this.patchSharedConfig('IAppConfig', appConf);
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ autoNightMode: enabled });
   }
 
   public getAutoNightMode(): boolean {
-    return this.autoNightMode.getValue();
+    return this.config.settings.autoNightMode();
   }
 
   // Red night mode
   public getRedNightModeAsO() {
-    return this.redNightMode.asObservable();
+    return this.redNightMode$;
   }
 
   public getRedNightMode(): boolean {
-    return this.redNightMode.getValue();
+    return this.config.settings.redNightMode();
   }
 
   public setRedNightMode(enabled: boolean) {
-    this.redNightMode.next(enabled);
-    const appConf = this.buildAppStorageObject();
-
-    if (this.configOnServer) {
-      this.patchSharedConfig('IAppConfig', appConf);
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ redNightMode: enabled });
   }
 
   // isRemoteControl mode
   public getIsRemoteControlAsO() {
-    return this.isRemoteControl.asObservable();
+    return this.isRemoteControl$;
   }
 
   public getIsRemoteControl(): boolean {
-    return this.isRemoteControl.getValue();
+    return this.config.settings.isRemoteControl();
   }
 
   public setIsRemoteControl(enabled: boolean) {
-    this.isRemoteControl.next(enabled);
-    const appConf = this.buildAppStorageObject();
-
-    if (this.configOnServer) {
-      this.patchSharedConfig('IAppConfig', appConf);
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ isRemoteControl: enabled });
   }
 
   // Remote Control Instance Name
   public getInstanceNameAsO() {
-    return this.instanceName.asObservable();
+    return this.instanceName$;
   }
 
   public getInstanceName(): string {
-    return this.instanceName.getValue();
+    return this.config.settings.instanceName();
   }
 
   public setInstanceName(name: string) {
-    this.instanceName.next(name);
-    const appConf = this.buildAppStorageObject();
-
-    if (this.configOnServer) {
-      this.patchSharedConfig('IAppConfig', appConf);
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ instanceName: name });
   }
 
   public getDisablePathValidation(): boolean {
-    return this.disablePathValidation;
+    return this.config.disablePathValidation();
   }
 
   public setDisablePathValidation(disable: boolean) {
-    this.disablePathValidation = disable;
+    this.config.setDisablePathValidation(disable);
   }
 
   // --- split Shell Settings API ---
   public getSplitShellEnabledAsO() {
-    return this.splitShellEnabled.asObservable();
+    return this.splitShellEnabled$;
   }
   public getSplitShellEnabled(): boolean {
-    return this.splitShellEnabled.getValue();
+    return this.config.settings.splitShellEnabled();
   }
   public setSplitShellEnabled(enabled: boolean): void {
-    this.splitShellEnabled.next(enabled);
-    const appConf = this.buildAppStorageObject();
-
-    if (this.configOnServer) {
-      this.patchSharedConfig('IAppConfig', appConf);
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ splitShellEnabled: enabled });
   }
 
   public getSplitShellSideAsO() {
-    return this.splitShellSide.asObservable();
+    return this.splitShellSide$;
   }
   public getSplitShellSide(): 'left' | 'right' {
-    return this.splitShellSide.getValue();
+    return this.config.settings.splitShellSide();
   }
   public setSplitShellSide(side: 'left' | 'right'): void {
-    this.splitShellSide.next(side);
-    const appConf = this.buildAppStorageObject();
-
-    if (this.configOnServer) {
-      this.patchSharedConfig('IAppConfig', appConf);
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ splitShellSide: side });
   }
 
   public getWidgetTitleSizeAsO() {
-    return this.widgetTitleSize.asObservable();
+    return this.widgetTitleSize$;
   }
   /** The size the user chose for the widget titles; `undefined` when they have not chosen. */
   public getWidgetTitleSize(): WidgetTitleSize | undefined {
-    return this.widgetTitleSize.getValue();
+    return this.config.settings.widgetTitleSize();
   }
   public setWidgetTitleSize(size: WidgetTitleSize | undefined): void {
-    if (size === this.getWidgetTitleSize()) return; // nothing to save
-    this.widgetTitleSize.next(size);
-    const appConf = this.buildAppStorageObject();
-
-    if (this.configOnServer) {
-      this.patchSharedConfig('IAppConfig', appConf);
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ widgetTitleSize: size });
   }
 
-    public getWidgetHistoryDisabledAsO() {
-    return this.widgetHistoryDisabled.asObservable();
+  public getWidgetHistoryDisabledAsO() {
+    return this.widgetHistoryDisabled$;
   }
   public getWidgetHistoryDisabled(): boolean {
-    return this.widgetHistoryDisabled.getValue();
+    return this.config.settings.widgetHistoryDisabled();
   }
   public setWidgetHistoryDisabled(disabled: boolean): void {
-    this.widgetHistoryDisabled.next(disabled);
-    const appConf = this.buildAppStorageObject();
-
-    if (this.configOnServer) {
-      this.patchSharedConfig('IAppConfig', appConf);
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ widgetHistoryDisabled: disabled });
   }
 
   public getWakeLockDisabledAsO() {
-    return this.wakeLockDisabled.asObservable();
+    return this.wakeLockDisabled$;
   }
   public getWakeLockDisabled(): boolean {
-    return this.wakeLockDisabled.getValue();
+    return this.config.settings.wakeLockDisabled();
   }
   /**
    * Sets where this display reads widget history, and saves it with the display's settings.
@@ -511,76 +340,40 @@ export class SettingsService {
    * @example settings.setHistoryProvider('default');
    */
   public setHistoryProvider(choice: THistoryProviderChoice): void {
-    if (choice === this._historyProvider()) return; // nothing to save
-    this._historyProvider.set(choice);
-    if (this.configOnServer) {
-      this.patchSharedConfig('IAppConfig', this.buildAppStorageObject());
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ historyProvider: choice });
   }
 
   public setWakeLockDisabled(disabled: boolean): void {
-    if (disabled === this.getWakeLockDisabled()) return; // nothing to save
-    this.wakeLockDisabled.next(disabled);
-    const appConf = this.buildAppStorageObject();
-
-    if (this.configOnServer) {
-      this.patchSharedConfig('IAppConfig', appConf);
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ wakeLockDisabled: disabled });
   }
 
   public getSplitShellSwipeDisabledAsO() {
-    return this.splitShellSwipeDisabled.asObservable();
+    return this.splitShellSwipeDisabled$;
   }
   public getSplitShellSwipeDisabled(): boolean {
-    return this.splitShellSwipeDisabled.getValue();
+    return this.config.settings.splitShellSwipeDisabled();
   }
   public setSplitShellSwipeDisabled(enabled: boolean): void {
-    this.splitShellSwipeDisabled.next(enabled);
-    const appConf = this.buildAppStorageObject();
-
-    if (this.configOnServer) {
-      this.patchSharedConfig('IAppConfig', appConf);
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ splitShellSwipeDisabled: enabled });
   }
 
   public getSplitShellWidthAsO() {
-    return this.splitShellWidth.asObservable();
+    return this.splitShellWidth$;
   }
   public getSplitShellWidth(): number {
-    return this.splitShellWidth.getValue();
+    return this.config.settings.splitShellWidth();
   }
+  /** @param width The dashboard's share of the screen, kept between 0.1 and 0.9. */
   public setSplitShellWidth(width: number): void {
-    // interpret input as ratio (0-1), clamp to sensible bounds
-    const ratio = Math.min(0.9, Math.max(0.1, width));
-    this.splitShellWidth.next(ratio);
-    const appConf = this.buildAppStorageObject();
-
-    if (this.configOnServer) {
-      this.patchSharedConfig('IAppConfig', appConf);
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ splitShellWidth: width });
   }
 
   public getNightModeBrightness(): number {
-    return this.nightModeBrightness.getValue();
+    return this.config.settings.nightModeBrightness();
   }
 
   public setNightModeBrightness(brightness: number): void {
-    this.nightModeBrightness.next(brightness);
-    const appConf = this.buildAppStorageObject();
-
-    if (this.configOnServer) {
-      this.patchSharedConfig('IAppConfig', appConf);
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ nightModeBrightness: brightness });
   }
 
   // Widgets
@@ -614,18 +407,13 @@ export class SettingsService {
 
   // Notification Service Setting
   public getNotificationServiceConfigAsO(): Observable<INotificationConfig> {
-    return this.kipKNotificationConfig.asObservable();
+    return this.notificationConfig$;
   }
   public getNotificationConfig(): INotificationConfig {
-    return this.kipKNotificationConfig.getValue();
+    return this.config.settings.notificationConfig();
   }
   public setNotificationConfig(notificationConfig: INotificationConfig) {
-    this.kipKNotificationConfig.next(notificationConfig);
-    if (this.configOnServer) {
-      this.patchSharedConfig('INotificationConfig', notificationConfig);
-    } else {
-      this.saveAppConfigToLocalStorage();
-    }
+    this.config.setSettings({ notificationConfig });
   }
 
   //Config manipulation: RAW and SignalK server - used by Settings Config Component
@@ -637,17 +425,10 @@ export class SettingsService {
    * @example if (settings.browserConfig()) { offerToCopyIt(); }
    */
   public browserConfig(): IConfig | null {
-    const read = (key: string): unknown => {
-      try {
-        return JSON.parse(localStorage.getItem(key) ?? 'null');
-      } catch {
-        return null;
-      }
-    };
-    const app = read('appConfig') as IAppConfig | null;
-    const dashboards = read('dashboardsConfig');
+    const app = readStoredJson('appConfig') as IAppConfig | null;
+    const dashboards = readStoredJson('dashboardsConfig');
     if (!app || !Array.isArray(dashboards) || dashboards.length === 0) return null;
-    return { app, dashboards: dashboards as Dashboard[], theme: read('themeConfig') as IThemeConfig | null };
+    return { app, dashboards: dashboards as Dashboard[], theme: readStoredJson('themeConfig') as IThemeConfig | null };
   }
 
   /**
@@ -703,6 +484,7 @@ export class SettingsService {
         }
       } else {
         // The blank configuration replaces the one this browser keeps.
+        this.config.discardPendingWrites();
         this.getDefaultAppConfig();
         this.getDefaultThemeConfig();
         this.getDefaultDashboardsConfig();
@@ -720,6 +502,7 @@ export class SettingsService {
    * @param reloadApp Optional Boolean. If True, the app will reload, else does nothing. Defaults to False.
    */
   public replaceConfig(configType: string, newConfig: IAppConfig | IThemeConfig | Dashboard[], reloadApp?: boolean) {
+    this.config.discardPendingWrites(); // they belong to the configuration this one replaces
     const jsonConfig = JSON.stringify(newConfig);
     localStorage.setItem(configType, jsonConfig);
     if (reloadApp) {
@@ -785,39 +568,17 @@ export class SettingsService {
   }
 
   // builds config data oject from running data
-  private buildAppStorageObject() {
-
-    const storageObject: IAppConfig = {
-      configVersion: this.configVersion ?? LATEST_CONFIG_VERSION,
-      autoNightMode: this.autoNightMode.getValue(),
-      redNightMode: this.redNightMode.getValue(),
-      nightModeBrightness: this.nightModeBrightness.getValue(),
-      isRemoteControl: this.isRemoteControl.getValue(),
-      instanceName: this.instanceName.getValue(),
-      dataSets: this.dataSets,
-      unitDefaults: this.unitDefaults.getValue(),
-      notificationConfig: this.kipKNotificationConfig.getValue(),
-      splitShellEnabled: this.splitShellEnabled.getValue(),
-      splitShellSide: this.splitShellSide.getValue() ?? 'right',
-      splitShellWidth: this.splitShellWidth.getValue() ?? 0.5,
-      splitShellSwipeDisabled: this.splitShellSwipeDisabled.getValue(),
-      widgetHistoryDisabled: this.widgetHistoryDisabled.getValue(),
-      wakeLockDisabled: this.wakeLockDisabled.getValue(),
-      historyProvider: this._historyProvider(),
-      widgetTitleSize: this.widgetTitleSize.getValue()
-    }
-    return storageObject;
+  private buildAppStorageObject(): IAppConfig {
+    // The theme has its own part.
+    return { ...omit(this.config.settings(), 'themeName'), configVersion: this.configVersion ?? LATEST_CONFIG_VERSION, dataSets: this.dataSets };
   }
 
   private buildDashboardStorageObject() {
     return this._dashboards;
   }
 
-  private buildThemeStorageObject() {
-    const storageObject: IThemeConfig = {
-      themeName: this.themeName.getValue()
-      }
-    return storageObject;
+  private buildThemeStorageObject(): IThemeConfig {
+    return { themeName: this.config.settings.themeName() };
   }
 
   private patchSharedConfig(objType: TConfigPart, value: unknown): void {
@@ -837,12 +598,6 @@ export class SettingsService {
     if (this.savesPaused) return;
     console.log("[AppSettings Service] Saving Dashboard config to LocalStorage");
     localStorage.setItem('dashboardsConfig', JSON.stringify(dashboards));
-  }
-
-  private  saveThemeConfigToLocalStorage() {
-    if (this.savesPaused) return;
-    console.log("[AppSettings Service] Saving Theme config to LocalStorage");
-    localStorage.setItem('themeConfig', JSON.stringify(this.buildThemeStorageObject()));
   }
 
   // Creates config from defaults and saves to LocalStorage

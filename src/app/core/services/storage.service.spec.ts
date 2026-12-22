@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { StorageService } from './storage.service';
 import { ApplicationDataApiClientService } from './application-data-api-client.service';
+import { ConfigWriterService } from '../config/config-writer.service';
 
 const ok = <T>(data: T): ISkHttpResult<T> => ({ ok: true, statusCode: 200, data });
 const failed = (statusCode: number, reason: 'unauthorized' | 'not-found' | 'server' | 'network' = 'server'): ISkHttpResult<never> =>
@@ -12,6 +13,7 @@ const failed = (statusCode: number, reason: 'unauthorized' | 'not-found' | 'serv
 
 describe('StorageService', () => {
   let service: StorageService;
+  let writer: { discard: ReturnType<typeof vi.fn> };
   let client: {
     ready: ReturnType<typeof signal<boolean>>;
     waitUntilReady: ReturnType<typeof vi.fn>;
@@ -22,6 +24,7 @@ describe('StorageService', () => {
   };
 
   beforeEach(() => {
+    writer = { discard: vi.fn() };
     client = {
       ready: signal(true),
       waitUntilReady: vi.fn().mockResolvedValue(true),
@@ -31,7 +34,7 @@ describe('StorageService', () => {
       patch: vi.fn().mockResolvedValue(ok(null))
     };
     TestBed.configureTestingModule({
-      providers: [StorageService, { provide: ApplicationDataApiClientService, useValue: client }]
+      providers: [StorageService, { provide: ApplicationDataApiClientService, useValue: client }, { provide: ConfigWriterService, useValue: writer }]
     });
     service = TestBed.inject(StorageService);
     service.bootstrapRemoteContext({ sharedConfigName: 'default', configFileVersion: 13, initConfig: { app: null, theme: null, dashboards: [] } });
@@ -49,6 +52,16 @@ describe('StorageService', () => {
     await service.setConfig('user', 'default', config);
 
     expect(client.write).toHaveBeenCalledWith('user', 13, 'default', config);
+  });
+
+  it('drops the settings changes not sent yet when it replaces the active configuration, not a named one', async () => {
+    const config = { app: null, theme: null, dashboards: [] };
+
+    await service.setConfig('user', 'race-config', config);
+    expect(writer.discard).not.toHaveBeenCalled();
+
+    await service.setConfig('user', 'default', config);
+    expect(writer.discard).toHaveBeenCalledTimes(1);
   });
 
   it('lists the configurations of both scopes', async () => {

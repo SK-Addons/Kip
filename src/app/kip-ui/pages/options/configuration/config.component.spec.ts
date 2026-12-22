@@ -5,7 +5,7 @@ import { SettingsConfigComponent } from './config.component';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { StorageService } from '../../../../core/services/storage.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { DeviceConfigService } from '../../../../core/config/device-config.service';
+import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { SettingsService } from '../../../../core/services/settings.service';
 
 const isSignedIn = signal(false);
@@ -105,24 +105,24 @@ describe('SettingsConfigComponent', () => {
     afterEach(() => localStorage.clear());
 
     it('gives this display a new id, then restarts KIP', () => {
-      const deviceConfig = TestBed.inject(DeviceConfigService);
-      const id = deviceConfig.kipUUID();
+      const localConfig = TestBed.inject(LocalConfigService);
+      const id = localConfig.kipUUID();
 
       resetButton().click();
 
-      expect(deviceConfig.kipUUID()).not.toBe(id);
+      expect(localConfig.kipUUID()).not.toBe(id);
       expect(settingsMock.reloadApp).toHaveBeenCalled();
     });
 
     it('D17 is greyed for a display with device access, which keeps its id', () => {
-      const deviceConfig = TestBed.inject(DeviceConfigService);
-      const id = deviceConfig.kipUUID();
+      const localConfig = TestBed.inject(LocalConfigService);
+      const id = localConfig.kipUUID();
       signInAsDevice();
       fixture.detectChanges();
 
       expect(resetButton().disabled).toBe(true);
-      expect(deviceConfig.reset()).toBe(false);
-      expect(deviceConfig.kipUUID()).toBe(id);
+      expect(localConfig.reset()).toBe(false);
+      expect(localConfig.kipUUID()).toBe(id);
     });
   });
 

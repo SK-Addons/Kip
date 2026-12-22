@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject, Subject, of } from 'rxjs';
 import { Router } from '@angular/router';
 
-import { DeviceConfigService } from '../config/device-config.service';
+import { LocalConfigService } from '../config/local-config.service';
+import { ConfigService } from '../config/config.service';
+import { configAccessFor } from '../config/config-access';
 import { AppNetworkInitService } from './app-initNetwork.service';
 import { SignalKConnectionService } from './signalk-connection.service';
 import { AuthenticationService } from '../session/authentication.service';
@@ -28,7 +30,8 @@ describe('AppNetworkInitService', () => {
     const status$ = new BehaviorSubject<IConnectionStatus>(status('Not connected'));
 
     const mockConnection = {
-        initializeConnection: vi.fn().mockResolvedValue(undefined)
+        initializeConnection: vi.fn().mockResolvedValue(undefined),
+        serverServiceEndpoint$: new BehaviorSubject({ operation: 0, httpServiceUrl: null })
     };
 
     const isSignedIn = signal(false);
@@ -41,7 +44,9 @@ describe('AppNetworkInitService', () => {
         cancelDeviceAccessRequest: vi.fn(),
         logout: vi.fn().mockResolvedValue(undefined),
         isDeviceSession: signal(false),
-        deviceAccessRefused: vi.fn()
+        deviceAccessRefused: vi.fn(),
+        identity: signal('none'),
+        identityChanged$: new Subject<void>()
     };
     /** The session the server reports at startup. */
     const startWith = (kind: TSessionKind, level: TSkUserLevel | null = kind === 'user' || kind === 'device' ? 'readwrite' : null): void => {
@@ -140,7 +145,8 @@ describe('AppNetworkInitService', () => {
                 { provide: DataService, useValue: {} },
                 { provide: StorageService, useValue: mockStorage },
                 { provide: InternetReachabilityService, useValue: mockInternetReachability },
-                { provide: Injector, useValue: mockInjector }
+                { provide: Injector, useValue: mockInjector },
+                { provide: ConfigService, useValue: { access: () => configAccessFor(session()) } }
             ]
         });
         service = TestBed.inject(AppNetworkInitService);
@@ -152,7 +158,7 @@ describe('AppNetworkInitService', () => {
 
     describe('sign-in at startup', () => {
         const storeConnection = (signInExpected: boolean): void =>
-            TestBed.inject(DeviceConfigService).setSignInExpected(signInExpected);
+            TestBed.inject(LocalConfigService).setSignInExpected(signInExpected);
         afterEach(() => localStorage.clear());
 
         const signedInExpected = (): boolean => JSON.parse(localStorage.getItem('connectionConfig') ?? '{}').signInExpected;
@@ -194,7 +200,7 @@ describe('AppNetworkInitService', () => {
 
             await service.initNetworkServices();
 
-            expect(mockAuth.requestDeviceAccess).toHaveBeenCalledWith(TestBed.inject(DeviceConfigService).kipUUID());
+            expect(mockAuth.requestDeviceAccess).toHaveBeenCalledWith(TestBed.inject(LocalConfigService).kipUUID());
             if (outcome === 'approved') {
                 expect(reload).toHaveBeenCalledTimes(1);
                 expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(1);
@@ -391,7 +397,7 @@ describe('AppNetworkInitService', () => {
     });
 
     it('leaves out remote sources when this display chose so', async () => {
-        TestBed.inject(DeviceConfigService).setUnsubscribeRemoteSources(true);
+        TestBed.inject(LocalConfigService).setUnsubscribeRemoteSources(true);
         await service.initNetworkServices();
         expect(mockConnection.initializeConnection).toHaveBeenCalledWith(false);
         localStorage.clear();

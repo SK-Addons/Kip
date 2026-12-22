@@ -10,13 +10,13 @@ import { inject, Injectable, Injector } from '@angular/core';
 import { Router } from '@angular/router';
 import { IConfig } from "../interfaces/app-settings.interfaces";
 import { HTTP_DISCOVERY_TIMEOUT_MS, SignalKConnectionService } from "./signalk-connection.service";
-import { AuthenticationService } from '../session/authentication.service';
+import { AuthenticationService, needsSignInPage } from '../session/authentication.service';
+import { ConfigService } from '../config/config.service';
 import { SsoSignInService } from '../session/sso-sign-in.service';
 import { ssoProviderName } from '../session/sso-sign-in.util';
 import type { ISsoInfo } from '../interfaces/signalk-auth.interfaces';
-import { configStorageFor, needsSignInPage } from '../session/config-storage.util';
 import { defaultConfig } from '../../../default-config/config.blank.const';
-import { DeviceConfigService } from '../config/device-config.service';
+import { LocalConfigService } from '../config/local-config.service';
 import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
 import { DialogService } from './dialog.service';
 import { DataService } from './data.service';
@@ -26,7 +26,7 @@ import { ConnectionState, ConnectionStateMachine } from './connection-state-mach
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
 import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
-import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './settings.service';
+import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from '../config/config-file';
 
 /** Id of the status line under the startup spinner, in index.html. */
 const LOADER_STATUS_ID = 'loader-status';
@@ -62,7 +62,8 @@ export class AppNetworkInitService {
 
   private readonly connection = inject(SignalKConnectionService);
   private readonly auth = inject(AuthenticationService);
-  private readonly deviceConfig = inject(DeviceConfigService);
+  private readonly localConfig = inject(LocalConfigService);
+  private readonly config = inject(ConfigService);
   private readonly sso = inject(SsoSignInService);
   private readonly connectionStateMachine = inject(ConnectionStateMachine);
   private readonly router = inject(Router);
@@ -113,7 +114,7 @@ export class AppNetworkInitService {
       this.showStartupStep('Checking sign-in...');
       let session = await sessionCheck;
       if (session.kind === 'user') this.sso.resetAutoAttempts();
-      if (needsSignInPage(session, this.deviceConfig.signInExpected())) {
+      if (needsSignInPage(session, this.localConfig.signInExpected())) {
         if (await this.signInAtStartup()) return;
         session = this.auth.session();
       }
@@ -126,7 +127,7 @@ export class AppNetworkInitService {
         if (!storageReady) {
           throw new Error('[AppInit Network Service] StorageService did not become ready in time. Cannot bootstrap remote configuration.');
         } else {
-          const remoteConfig = configStorageFor(session) === 'server-read-only'
+          const remoteConfig = this.config.access().storage === 'server-read-only'
             ? await this.loadReadOnlyConfig()
             : await this.loadSharedConfig();
           const bootstrapContext: IStorageRemoteBootstrapContext = {
@@ -259,7 +260,7 @@ export class AppNetworkInitService {
    */
   private async connectToServer(): Promise<void> {
     try {
-      await this.connection.initializeConnection(!this.deviceConfig.unsubscribeRemoteSources());
+      await this.connection.initializeConnection(!this.localConfig.unsubscribeRemoteSources());
     } catch (error) {
       console.warn('[AppInit Network Service] Connection failed. Waiting for the HTTP retries.', error);
       const finalState = await this.waitForHttpRetryCompletion();
@@ -328,7 +329,7 @@ export class AppNetworkInitService {
   private async signInAtStartup(): Promise<boolean> {
     const sso = this.auth.session().sso;
     // Automatic SSO (D14): only for someone who chose to sign in on this display, not after a Sign out.
-    if (sso.enabled && sso.autoLogin && this.deviceConfig.signInExpected() && this.sso.autoSignIn(sso) === 'redirected') {
+    if (sso.enabled && sso.autoLogin && this.localConfig.signInExpected() && this.sso.autoSignIn(sso) === 'redirected') {
       this.leaveForSso(sso);
       return true;
     }
@@ -344,7 +345,7 @@ export class AppNetworkInitService {
         }
         continue;
       }
-      this.deviceConfig.setSignInExpected(result === 'signed-in' || result === 'sso');
+      this.localConfig.setSignInExpected(result === 'signed-in' || result === 'sso');
       if (result === 'sso') {
         this.sso.signIn(sso);
         this.leaveForSso(sso);
@@ -370,7 +371,7 @@ export class AppNetworkInitService {
       stopped = true;
       this.auth.cancelDeviceAccessRequest();
     });
-    const outcome = await this.auth.requestDeviceAccess(this.deviceConfig.kipUUID());
+    const outcome = await this.auth.requestDeviceAccess(this.localConfig.kipUUID());
     if (!stopped) waiting.close();
     await closed;
     if (outcome === 'denied' || outcome === 'failed') {
