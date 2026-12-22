@@ -1,7 +1,6 @@
 import { ElementRef, Component, OnInit, OnDestroy, AfterViewInit, viewChild, inject, DestroyRef, computed, ChangeDetectorRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppService } from '../../../../core/services/app-service';
-import { AppLifecycleService } from '../../../../core/services/app-lifecycle.service';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { SignalKConnectionService, IEndpointStatus } from '../../../../core/services/signalk-connection.service';
 import { IDeltaUpdate, DataService } from '../../../../core/services/data.service';
@@ -25,7 +24,6 @@ import { SettingsSessionComponent } from './session/session.component';
 })
 
 export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestroy {
-  private readonly lifecycle = inject(AppLifecycleService);
   protected readonly app = inject(AppService);
   private readonly DataService = inject(DataService);
   private readonly signalKConnectionService = inject(SignalKConnectionService);
@@ -38,8 +36,8 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
   protected readonly activityGraph = viewChild<ElementRef<HTMLCanvasElement>>('activityGraph');
 
   private readonly localConfig = inject(LocalConfigService);
-  protected readonly unsubscribeRemoteSources = this.localConfig.unsubscribeRemoteSources();
-  /** The data setting restarts KIP, which the server serves: it waits until the server is back. */
+  protected readonly unsubscribeRemoteSources = this.localConfig.unsubscribeRemoteSources;
+  /** The session actions need the server: they wait until it is back. */
   protected readonly serverLost = computed(() => this.DataService.dataStreamLost().lost);
 
   public endpointServiceStatus: IEndpointStatus = this.signalKConnectionService.serverServiceEndpoint$.getValue();
@@ -108,11 +106,10 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
   }
 
   /**
-   * Saves the subscription option and restarts KIP: the WebSocket subscription is set when it connects.
+   * Saves the subscription option; `SignalKSubscriptionService` applies it at once.
    */
   protected setUnsubscribeRemoteSources(unsubscribe: boolean): void {
     this.localConfig.setUnsubscribeRemoteSources(unsubscribe);
-    this.lifecycle.reloadApp();
   }
 
   /**

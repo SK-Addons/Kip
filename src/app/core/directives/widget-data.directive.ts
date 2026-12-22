@@ -2,10 +2,10 @@ import { computed, Directive, DestroyRef, inject, Injector, OnDestroy, Signal, s
 import { DatasetStreamService, IDatasetServiceDatapoint } from '../services/dataset-stream.service';
 import { IWidgetStaleness, WidgetStalenessTracker } from '../utils/widget-staleness-tracker.util';
 import { isWildcardPath } from '../utils/wildcard-path.util';
-import { DataService, FRESH_STALENESS, IPathUpdate } from '../services/data.service';
+import { DataService, emptyPathUpdate, IPathUpdate } from '../services/data.service';
 import { UnitsService } from '../services/units.service';
 import { IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
-import { ISkMetadata, States } from '../interfaces/signalk-interfaces';
+import { ISkMetadata } from '../interfaces/signalk-interfaces';
 import { Observable, Observer, filter, map, sampleTime, take, merge, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -449,7 +449,7 @@ export class WidgetDataDirective implements OnDestroy {
         if (existing) {
           existing.sub.unsubscribe();
           // The path was cleared: tell the widget there is no data, so it doesn't keep the last value.
-          this.registrations.find(r => r.pathName === p)?.next({ data: { value: null, timestamp: null }, state: States.Normal, staleness: FRESH_STALENESS, meta: null }, '');
+          this.registrations.find(r => r.pathName === p)?.next(emptyPathUpdate(), '');
         }
         this.subscriptions.delete(p);
         this.streams?.delete(p);

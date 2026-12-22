@@ -23,6 +23,7 @@ import { DataService, IPathUpdateWithPath } from './data.service';
 describe('AisProcessingService applyAisUpdate dispatch', () => {
   // Shared stream the constructor's merged AIS-tree subscriptions read from.
   let stream$: Subject<IPathUpdateWithPath>;
+  let pathsRemoved$: Subject<readonly string[]>;
   let service: AisProcessingService;
 
   const VESSEL_CONTEXT = 'vessels.urn:mrn:imo:mmsi:123456789';
@@ -67,13 +68,15 @@ describe('AisProcessingService applyAisUpdate dispatch', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     stream$ = new Subject<IPathUpdateWithPath>();
+    pathsRemoved$ = new Subject<readonly string[]>();
 
     const dataServiceMock: Partial<DataService> = {
       // Every prefix subscription shares the same stream; the merged pipeline
       // forwards anything we push. The self-nav stream also reads this but our
       // test paths only match AIS contexts, so they're routed correctly.
       subscribePathTree: () => stream$.asObservable(),
-      removePathsForContext: vi.fn()
+      removePathsForContext: vi.fn(),
+      pathsRemoved$: pathsRemoved$.asObservable()
     };
 
     TestBed.configureTestingModule({
@@ -88,6 +91,17 @@ describe('AisProcessingService applyAisUpdate dispatch', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('drops a target once DataService removed its data', () => {
+    push(`${VESSEL_CONTEXT}.name`, 'Test Vessel');
+    expect(trackByContext(VESSEL_CONTEXT)).toBeDefined();
+
+    pathsRemoved$.next([`${VESSEL_CONTEXT}.name`]);
+    vi.advanceTimersByTime(5000);
+
+    expect(trackByContext(VESSEL_CONTEXT)).toBeUndefined();
+    expect(service.targets()).toEqual([]);
   });
 
   it('sets a vessel string field (name)', () => {
@@ -221,7 +235,7 @@ describe('AisProcessingService target eviction (bounds unbounded growth)', () =>
     TestBed.configureTestingModule({
       providers: [AisProcessingService, {
         provide: DataService,
-        useValue: { subscribePathTree: () => stream$.asObservable(), removePathsForContext } as Partial<DataService>
+        useValue: { subscribePathTree: () => stream$.asObservable(), removePathsForContext, pathsRemoved$: new Subject<readonly string[]>() } as Partial<DataService>
       }]
     });
     service = TestBed.inject(AisProcessingService);
@@ -291,7 +305,7 @@ describe('AisProcessingService own-ship throttling', () => {
     TestBed.configureTestingModule({
       providers: [AisProcessingService, {
         provide: DataService,
-        useValue: { subscribePathTree: () => stream$.asObservable(), removePathsForContext: vi.fn() } as Partial<DataService>
+        useValue: { subscribePathTree: () => stream$.asObservable(), removePathsForContext: vi.fn(), pathsRemoved$: new Subject<readonly string[]>() } as Partial<DataService>
       }]
     });
     service = TestBed.inject(AisProcessingService);

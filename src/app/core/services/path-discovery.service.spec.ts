@@ -29,12 +29,12 @@ function makeStateEvent(fullPath: string): IPathUpdateEvent {
 describe('PathDiscoveryService', () => {
     let service: PathDiscoveryService;
     let pathUpdates$: Subject<IPathUpdateEvent>;
-    let reset$: Subject<boolean>;
+    let pathsRemoved$: Subject<readonly string[]>;
     let cachedPaths: string[];
 
     beforeEach(() => {
         pathUpdates$ = new Subject<IPathUpdateEvent>();
-        reset$ = new Subject<boolean>();
+        pathsRemoved$ = new Subject<readonly string[]>();
         cachedPaths = [];
 
         TestBed.configureTestingModule({
@@ -44,7 +44,7 @@ describe('PathDiscoveryService', () => {
                     provide: DataService,
                     useValue: {
                         observePathUpdates: () => pathUpdates$.asObservable(),
-                        isResetService: () => reset$.asObservable(),
+                        pathsRemoved$: pathsRemoved$.asObservable(),
                         getCachedPaths: () => cachedPaths
                     }
                 }
@@ -81,20 +81,14 @@ describe('PathDiscoveryService', () => {
         expect(service.activePaths(token).has('self.electrical.batteries.11.capacity.stateOfCharge')).toBe(true);
     });
 
-    it('should clear seeded and live paths on reset', () => {
-        cachedPaths = ['self.electrical.batteries.10.capacity.stateOfCharge'];
+    it('forgets the paths whose data DataService removed', () => {
+        cachedPaths = ['self.electrical.batteries.10.capacity.stateOfCharge', 'vessels.urn:mrn:imo:mmsi:123.navigation.position'];
         service = TestBed.inject(PathDiscoveryService);
+        const all = service.register({ patterns: ['*'] });
 
-        const token = service.register({
-            patterns: ['self.electrical.batteries.*'],
-            contextTypes: ['self'],
-            pathPrefixes: ['electrical.batteries.']
-        });
+        pathsRemoved$.next(['vessels.urn:mrn:imo:mmsi:123.navigation.position']);
 
-        pathUpdates$.next(makeEvent('self.electrical.batteries.11.capacity.stateOfCharge', 0.6));
-        reset$.next(true);
-
-        expect(service.activePaths(token).size).toBe(0);
+        expect([...service.activePaths(all)]).toEqual(['self.electrical.batteries.10.capacity.stateOfCharge']);
     });
 
     it('should add path on state-only event', () => {

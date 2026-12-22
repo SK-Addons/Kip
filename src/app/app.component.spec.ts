@@ -200,14 +200,14 @@ describe('AppComponent', () => {
       startApp({ user: true });
       identityChanged.next();
       expect(localConfig.setSignInExpected).toHaveBeenCalledWith(true);
-      expect(lifecycle.reloadApp).toHaveBeenCalledWith(true);
+      expect(lifecycle.reloadApp).toHaveBeenCalled();
     });
 
     it('E4 restarts on the same page when the user signs out or the session ends', () => {
       startApp();
       identityChanged.next();
       expect(localConfig.setSignInExpected).not.toHaveBeenCalled();
-      expect(lifecycle.reloadApp).toHaveBeenCalledWith(true);
+      expect(lifecycle.reloadApp).toHaveBeenCalled();
     });
 
     it('E6/D5 tells the user, after the restart, that the device access ended', () => {

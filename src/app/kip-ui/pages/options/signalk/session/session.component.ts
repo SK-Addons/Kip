@@ -7,7 +7,7 @@ import { AuthenticationService, type TDeviceAccessOutcome } from '../../../../..
 import { LocalConfigService } from '../../../../../core/config/local-config.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { DialogService } from '../../../../../core/services/dialog.service';
-import { SsoSignInService } from '../../../../../core/session/sso-sign-in.service';
+import { SignInService } from '../../../../../core/session/sign-in.service';
 import type { ISession, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
 import { ConnectionStateMachine } from '../../../../../core/services/connection-state-machine.service';
 
@@ -137,7 +137,7 @@ export class SettingsSessionComponent {
   private readonly localConfig = inject(LocalConfigService);
   private readonly toast = inject(ToastService);
   private readonly dialogs = inject(DialogService);
-  private readonly sso = inject(SsoSignInService);
+  private readonly signInService = inject(SignInService);
   private readonly connection = inject(ConnectionStateMachine);
 
   protected readonly view = computed(() => sessionView(this.auth.session(), this.auth.deviceAccessPending()));
@@ -149,11 +149,7 @@ export class SettingsSessionComponent {
       case 'sign-in':
       case 'switch-user':
         // Signing in (as another user) replaces the session cookie; KIP then restarts with that user.
-        if (await firstValueFrom(this.dialogs.openSignInDialog(false)) === 'sso') {
-          // The page leaves for the provider and comes back signed in (D13).
-          this.localConfig.setSignInExpected(true);
-          this.sso.signIn(this.auth.session().sso);
-        }
+        await this.signInService.signIn();
         break;
       case 'sign-out':
         // KIP restarts without a user and stays so: no sign-in page at the next start.

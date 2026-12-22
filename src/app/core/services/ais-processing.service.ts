@@ -184,6 +184,11 @@ export class AisProcessingService {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(event => this.handleOwnShipTreeUpdate(event));
 
+    // DataService dropped a target's data (KIP stopped receiving remote sources): the target goes with it.
+    this.data.pathsRemoved$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(paths => this.removeTracksOf(paths));
+
     this.targetsDirty$
       .pipe(throttleTime(THROTTLE_MS, undefined, { leading: true, trailing: true }), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.flushTargetsSignal());
@@ -638,6 +643,17 @@ export class AisProcessingService {
       console.debug('[AIS] removed', { id: track.id, mmsi: track.mmsi, status: track.ais.status });
     }
     this.updateTargetsSignal();
+  }
+
+  /** Removes the targets the paths belong to. */
+  private removeTracksOf(paths: readonly string[]): void {
+    const contexts = new Set(paths.map(path => this.matchAisContext(path)?.context));
+    for (const context of contexts) {
+      if (!context) continue;
+      const id = this.contextIndex.get(context);
+      const track = id ? this.tracks.get(id) : undefined;
+      if (track) this.removeTrack(track);
+    }
   }
 
   private updateTargetsSignal(): void {

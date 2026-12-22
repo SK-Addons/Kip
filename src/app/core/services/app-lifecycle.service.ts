@@ -35,21 +35,16 @@ export class AppLifecycleService {
   }
 
   /**
-   * Restarts KIP. Only for a change of identity (#1316) and of this display's own connection settings, until those
-   * apply in place: a change of configuration never needs it.
+   * Reloads the page KIP shows. Only for a change of identity, until it applies in place (#1316): a change of
+   * configuration, session settings or connection never needs it.
    *
-   * @param stayOnPage Reload the page KIP shows now (after a sign-in or sign-out) instead of opening the start page.
-   * @example lifecycle.reloadApp(true);
+   * @example lifecycle.reloadApp();
    */
-  public reloadApp(stayOnPage = false): void {
+  public reloadApp(): void {
     console.log('[App Lifecycle] Reload app');
     // A unit test must not navigate.
     if ((window as { __KIP_TEST__?: boolean }).__KIP_TEST__) return;
-    if (stayOnPage) {
-      location.reload();
-    } else {
-      location.replace('./');
-    }
+    location.reload();
   }
 
   private onVisibilityChange(): void {

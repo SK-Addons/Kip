@@ -138,7 +138,7 @@ export class AppComponent implements OnDestroy {
         // A user signed in: from now on this device signs in, also after the session expires.
         if (this.authenticationService.isUserSession()) this.localConfig.setSignInExpected(true);
         // Stay on the page shown now (for example Settings, after Sign out or Switch user).
-        this.lifecycle.reloadApp(true);
+        this.lifecycle.reloadApp();
       });
 
     if (this.authenticationService.consumeDeviceAccessEnded()) {

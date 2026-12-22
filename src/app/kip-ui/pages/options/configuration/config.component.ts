@@ -4,7 +4,7 @@ import { UntypedFormBuilder, UntypedFormGroup, Validators, FormsModule, Reactive
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ConfigService } from '../../../../core/config/config.service';
-import { AppLifecycleService } from '../../../../core/services/app-lifecycle.service';
+import { SignInService } from '../../../../core/session/sign-in.service';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { IConfig } from '../../../../core/interfaces/app-settings.interfaces';
 import { StorageService } from '../../../../core/services/storage.service';
@@ -35,7 +35,7 @@ interface IRemoteConfigOption extends IRemoteConfig {
 })
 export class SettingsConfigComponent {
   private readonly config = inject(ConfigService);
-  private readonly lifecycle = inject(AppLifecycleService);
+  private readonly signIn = inject(SignInService);
   private readonly localConfig = inject(LocalConfigService);
   /** A display with device access keeps its connection configuration: its token is tied to its id (D17). */
   protected readonly canResetConnection = this.localConfig.canReset;
@@ -212,8 +212,11 @@ export class SettingsConfigComponent {
     if (await this.config.resetConfiguration()) this.confirm('Configuration reset to default.');
   }
 
-  public resetConnectionToDefault() {
-    if (this.localConfig.reset()) this.lifecycle.reloadApp();
+  public resetConnectionToDefault(): void {
+    if (!this.localConfig.reset()) return;
+    this.confirm('Connection settings reset.');
+    // A user signs in on this display again: asked now, as a start would.
+    void this.signIn.signInIfExpected();
   }
 
   public async loadDemoConfig(): Promise<void> {

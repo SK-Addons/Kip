@@ -3,7 +3,8 @@ import { ConfigService } from '../config/config.service';
 import { LocalConfigService } from '../config/local-config.service';
 import { DashboardService, Dashboard } from './dashboard.service';
 import { DataService } from './data.service';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { finalize, map, pairwise, switchMap } from 'rxjs';
 import { SignalkRequestsService } from './signalk-requests.service';
 import { AuthenticationService } from '../session/authentication.service';
 
@@ -62,28 +63,36 @@ export class RemoteDashboardsService {
   private readonly requests = inject(SignalkRequestsService);
   private readonly auth = inject(AuthenticationService);
 
-  private readonly KIP_UUID = inject(LocalConfigService).kipUUID();
-  private readonly ACTIVE_SCREEN_PATH = `self.displays.${this.KIP_UUID}.screenIndex`;
-  private readonly CHANGE_SCREEN_PATH = `self.displays.${this.KIP_UUID}.activeScreen`;
+  /** This display's id; a reset of its connection gives it a new one. */
+  private readonly kipId = inject(LocalConfigService).kipUUID;
 
   private readonly displayName = this.settings.instanceName;
   private readonly isRemoteControl = this.settings.isRemoteControl;
-  private readonly remoteScreenPosition = toSignal(this.data.subscribePath(this.ACTIVE_SCREEN_PATH, 'default'));
-  private readonly changeDashboardTo = toSignal(this.data.subscribePath(this.CHANGE_SCREEN_PATH, 'default'));
+  /** A remote display's request to show another dashboard, read under this display's id. */
+  private readonly changeDashboardTo = toSignal(toObservable(this.kipId).pipe(
+    map(id => `self.displays.${id}.activeScreen`),
+    switchMap(path => this.data.subscribePath(path, 'default').pipe(finalize(() => this.data.unsubscribePath(path, 'default'))))
+  ));
   private previousIsRemoteControl = false;
 
   constructor() {
     // Clear all remote paths on service initialization
-    this.setActiveDashboardOnRemote(this.KIP_UUID, null);
-    this.setScreensOnRemote(this.KIP_UUID, null);
-    this.clearActiveScreenOnRemote(this.KIP_UUID, null);
+    this.clearDisplayOnRemote(untracked(this.kipId));
     console.log('[Remote Dashboards] Cleaning paths on server');
 
-    // Share dashboards configuration when Remote Control is toggled or when display name changes
+    // A reset of the connection gives this display a new id: the old one leaves the server (the effect below shares
+    // the new one).
+    toObservable(this.kipId)
+      .pipe(pairwise(), takeUntilDestroyed())
+      .subscribe(([previousId]) => this.clearDisplayOnRemote(previousId));
+
+    // Share dashboards configuration when Remote Control is toggled, or when the display name or id changes
     effect(() => {
       const isRemoteControl = this.isRemoteControl();
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const displayName = this.displayName();
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const id = this.kipId();
 
       untracked(() => {
         if (!isRemoteControl && !this.previousIsRemoteControl) return;
@@ -97,7 +106,7 @@ export class RemoteDashboardsService {
           screensPayload = this.getScreensPayload(this.dashboard.dashboards());
           const activeDashboard = this.dashboard.activeDashboard()
           if (activeDashboard !== null) {
-            this.setActiveDashboardOnRemote(this.KIP_UUID, this.dashboard.activeDashboard())
+            this.setActiveDashboardOnRemote(this.kipId(), this.dashboard.activeDashboard())
           }
         }
 
@@ -124,7 +133,7 @@ export class RemoteDashboardsService {
         if (!this.isRemoteControl()) return;
         if (activeIdx === null) return;
 
-        this.setActiveDashboardOnRemote(this.KIP_UUID, activeIdx)
+        this.setActiveDashboardOnRemote(this.kipId(), activeIdx)
         console.log(`[Remote Dashboards] Sent new dashboard highlight index ${activeIdx} to server.`);
       });
     });
@@ -148,8 +157,15 @@ export class RemoteDashboardsService {
     });
   }
 
+  /** Clears what a display id published: its active dashboard, its dashboards and any request to change them. */
+  private clearDisplayOnRemote(kipId: string): void {
+    this.setActiveDashboardOnRemote(kipId, null);
+    this.setScreensOnRemote(kipId, null);
+    this.clearActiveScreenOnRemote(kipId, null);
+  }
+
   private clearActiveDashboardOnServer() {
-    this.setActiveDashboardOnRemote(this.KIP_UUID, null)
+    this.setActiveDashboardOnRemote(this.kipId(), null)
     console.log('[Remote Dashboards] Disabled: Cleared active dashboard on server');
   }
 
@@ -161,7 +177,7 @@ export class RemoteDashboardsService {
   }
 
   private shareScreens(screens: IScreensPayload | null): void {
-    this.setScreensOnRemote(this.KIP_UUID, screens)
+    this.setScreensOnRemote(this.kipId(), screens)
     console.log('[Remote Dashboards] Sending dashboard configurations to server.');
   }
 
@@ -228,7 +244,7 @@ export class RemoteDashboardsService {
    */
   private publish(path: string, payload: unknown, failure: string): void {
     if (!this.auth.canWrite()) return;
-    if (!this.requests.putRequest(path, payload, this.KIP_UUID)) {
+    if (!this.requests.putRequest(path, payload, this.kipId())) {
       console.error(`[Remote Dashboards] ${failure}: request was not accepted`);
     }
   }

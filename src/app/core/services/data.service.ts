@@ -1,12 +1,13 @@
 import { DestroyRef, inject, Injectable, OnDestroy } from '@angular/core';
 import type { PathValue } from '@signalk/server-api';
-import { Observable, BehaviorSubject, ReplaySubject, Subject, map, combineLatest, interval, Subscription, filter } from 'rxjs';
+import { Observable, BehaviorSubject, ReplaySubject, Subject, map, combineLatest, interval, Subscription, filter, skip } from 'rxjs';
 import { ISkPathData, IPathValueData, IPathMetaData, IMeta, IPathUpdateEvent } from "../interfaces/app-interfaces";
 import { ISkMetadata, ISignalKNotification, States, TState } from '../interfaces/signalk-interfaces'
 import { SignalKDeltaService } from './signalk-delta.service';
 import { ConnectionStateMachine } from './connection-state-machine.service';
 import { cloneDeep, isEqual, merge } from 'lodash-es';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { SignalKSubscriptionService } from './signalk-subscription.service';
 
 const SELFROOTDEF = "self";
 
@@ -43,6 +44,16 @@ export interface IPathStaleness {
 
 /** Shared staleness of every fresh value, so fresh updates allocate nothing for it. */
 export const FRESH_STALENESS: IPathStaleness = Object.freeze({ stale: false, since: null, lastValue: null });
+
+/**
+ * The update of a path that has no data: no value yet, or no more.
+ *
+ * @returns A new update, with no value.
+ * @example registration.next(emptyPathUpdate());
+ */
+export function emptyPathUpdate(): IPathUpdate {
+  return { data: { value: null, timestamp: null }, state: States.Normal, staleness: FRESH_STALENESS, meta: null };
+}
 
 /**
  * The staleness of a stored path or source value, as widgets receive it.
@@ -187,8 +198,8 @@ export class DataService implements OnDestroy {
   // Notifications
   private _skNotificationMsg$ = new Subject<PathValue>();
   private _skNotificationMeta$ = new Subject<IMeta>();
-  private _isReset = new Subject<boolean>();
   private _pathUpdates$ = new Subject<IPathUpdateEvent>();
+  private readonly _pathsRemoved$ = new Subject<readonly string[]>();
 
   // Service data variables
   private _selfUrn = 'self'; // self urn, should get updated on first delta or rest call.
@@ -209,6 +220,11 @@ export class DataService implements OnDestroy {
   private _objectLeaves = new Map<string, Set<string>>();
 
   constructor() {
+    // KIP stopped receiving remote sources (D19): what it received from them goes.
+    toObservable(inject(SignalKSubscriptionService).subscription)
+      .pipe(skip(1), filter(subscription => subscription === 'self'), takeUntilDestroyed(this._destroyRef))
+      .subscribe(() => this.removeRemoteContexts());
+
     // Emit Delta message update counter every second (RxJS based)
     interval(1000).pipe(takeUntilDestroyed(this._destroyRef)).subscribe(() => {
       const update: IDeltaUpdate = { timestamp: Date.now(), value: this._deltaUpdatesCounter };
@@ -272,22 +288,11 @@ export class DataService implements OnDestroy {
     return this._deltaUpdatesSubject.asObservable();
   }
 
-  private resetSignalKData() {
-    this._skData = new Map<string, ISkPathData>();
-    this._pendingPathStates.clear();
-    this._objectLeaves.clear();
-    this._skDataArrayCache = [];
-    this._skDataIndexByPath.clear();
-    this._selfUrn = 'self';
-    this._isReset.next(true);
-  }
-
   /**
    * Removes cached data, metadata, and pending notification state for every
    * path under a given context (e.g. an AIS target evicted elsewhere).
-   * Active widget subscriptions to the context's paths are left alone - see
-   * unsubscribePath - they simply stop receiving updates once no more deltas
-   * arrive for the removed context.
+   * A widget reading one of its paths shows no value; its subscription stays
+   * (see unsubscribePath) and takes new deltas if the context comes back.
    *
    * A no-op for the self context - self path data is never "evicted" the way an
    * AIS-like context is, so this guards against a future caller wiping the
@@ -302,23 +307,47 @@ export class DataService implements OnDestroy {
    */
   public removePathsForContext(context: string): void {
     if (context === SELFROOTDEF || context === this._selfUrn) return;
-
     const prefix = `${context}.`;
-    let removedSkData = false;
+    this.removePaths(path => path.startsWith(prefix));
+  }
+
+  /** Drops what KIP no longer receives: every context but this vessel's (other vessels, AIS, DSC…). */
+  private removeRemoteContexts(): void {
+    const selfPrefix = `${SELFROOTDEF}.`;
+    this.removePaths(path => !path.startsWith(selfPrefix));
+  }
+
+  /** Emits the paths whose data was just removed, so the services that keep their own copy of it follow. */
+  public readonly pathsRemoved$: Observable<readonly string[]> = this._pathsRemoved$.asObservable();
+
+  /**
+   * Removes cached data, metadata and pending notification state of the paths that match. A widget reading one of
+   * them shows no value, as at a start: nothing will update it any more. `pathsRemoved$` tells the other services.
+   */
+  private removePaths(matches: (path: string) => boolean): void {
+    const removed: string[] = [];
 
     for (const path of this._skData.keys()) {
-      if (path.startsWith(prefix)) {
+      if (matches(path)) {
         this._skData.delete(path);
-        removedSkData = true;
+        removed.push(path);
       }
+    }
+    const removedSkData = removed.length > 0;
+
+    for (const registration of this._pathRegister) {
+      if (!matches(registration.path)) continue;
+      const empty = emptyPathUpdate();
+      registration._pathData$.next({ data: empty.data, staleness: empty.staleness, meta: empty.meta });
+      registration._pathState$.next(empty.state);
     }
 
     for (const path of this._pendingPathStates.keys()) {
-      if (path.startsWith(prefix)) this._pendingPathStates.delete(path);
+      if (matches(path)) this._pendingPathStates.delete(path);
     }
 
     for (const path of this._objectLeaves.keys()) {
-      if (path.startsWith(prefix)) this._objectLeaves.delete(path);
+      if (matches(path)) this._objectLeaves.delete(path);
     }
 
     if (removedSkData && this._isSkDataFullTreeActive) {
@@ -330,7 +359,7 @@ export class DataService implements OnDestroy {
 
     let removedMeta = false;
     for (const path of this._dataServiceMetaByPath.keys()) {
-      if (path.startsWith(prefix)) {
+      if (matches(path)) {
         this._dataServiceMetaByPath.delete(path);
         removedMeta = true;
       }
@@ -342,6 +371,8 @@ export class DataService implements OnDestroy {
         this._dataServiceMetaSubject$.next(this._dataServiceMeta);
       }
     }
+
+    if (removedSkData) this._pathsRemoved$.next(removed);
   }
 
   /**
@@ -419,9 +450,7 @@ export class DataService implements OnDestroy {
     }
 
     const dataPath = this._skData.get(path);
-    const pathUpdate: IPathUpdate = dataPath
-      ? this.buildPathUpdate(dataPath, source)
-      : { data: { value: null, timestamp: null }, state: States.Normal, staleness: FRESH_STALENESS, meta: null };
+    const pathUpdate: IPathUpdate = dataPath ? this.buildPathUpdate(dataPath, source) : emptyPathUpdate();
 
     const newPathSubject: IPathRegistration = {
       path,
@@ -975,10 +1004,6 @@ export class DataService implements OnDestroy {
     return this._skData.get(path)?.meta || null;
   }
 
-  public isResetService(): Observable<boolean> {
-    return this._isReset.asObservable();
-  }
-
   ngOnDestroy(): void {
     if (this._skDataEmitTimer) {
       clearTimeout(this._skDataEmitTimer);
@@ -987,9 +1012,9 @@ export class DataService implements OnDestroy {
     this._deltaUpdatesSubject?.complete();
     this._skNotificationMsg$?.complete();
     this._skNotificationMeta$?.complete();
-    this._isReset?.complete();
     this._skDataSubject$?.complete();
     this._dataServiceMetaSubject$?.complete();
     this._pathUpdates$?.complete();
+    this._pathsRemoved$.complete();
   }
 }

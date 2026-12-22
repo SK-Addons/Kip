@@ -71,7 +71,7 @@ export class LocalConfigService {
   public readonly kipUUID = computed(() => this.config().kipUUID);
   /** A user signs in on this device: with no session, KIP opens the sign-in page at startup. */
   public readonly signInExpected = computed(() => this.config().signInExpected);
-  /** The WebSocket leaves out remote sources (AIS, DSC targets). Applies at the next start. */
+  /** The WebSocket leaves out remote sources (AIS, DSC targets). `SignalKSubscriptionService` applies it at once. */
   public readonly unsubscribeRemoteSources = computed(() => this.config().unsubscribeRemoteSources);
   /** A display with a device token keeps its id: its token is tied to it (D17). */
   public readonly canReset = computed(() => !this.auth.isDeviceSession());
@@ -87,7 +87,7 @@ export class LocalConfigService {
   }
 
   /**
-   * Whether the WebSocket leaves out remote sources. Applies at the next start.
+   * Whether the WebSocket leaves out remote sources. Applies at once.
    *
    * @param unsubscribe True to receive only this vessel's data.
    * @example localConfig.setUnsubscribeRemoteSources(true);
@@ -97,14 +97,17 @@ export class LocalConfigService {
   }
 
   /**
-   * Starts this display's settings over, with a new id. Refused for a display with a device token (D17).
+   * Starts this display's settings over, with a new id. Refused for a display with a device token (D17). The services
+   * that use the id or the settings follow their signals; KIP stops waiting on a device access request sent under the
+   * old id.
    *
    * @returns True when the settings were reset.
-   * @example if (localConfig.reset()) lifecycle.reloadApp();
+   * @example if (localConfig.reset()) toast.show('Connection settings reset.');
    */
   public reset(): boolean {
     if (!this.canReset()) return false;
     this.save(newLocalConfig());
+    this.auth.cancelDeviceAccessRequest();
     return true;
   }
 

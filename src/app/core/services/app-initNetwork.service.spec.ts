@@ -359,13 +359,6 @@ describe('AppNetworkInitService', () => {
 
     });
 
-    it('leaves out remote sources when this display chose so', async () => {
-        TestBed.inject(LocalConfigService).setUnsubscribeRemoteSources(true);
-        await service.initNetworkServices();
-        expect(mockConnection.initializeConnection).toHaveBeenCalledWith(false);
-        localStorage.clear();
-    });
-
     it('should use connection retry window when no timeout is provided', async () => {
         mockConnectionStateMachine.currentState = ConnectionState.HTTPConnected;
 
