@@ -1,6 +1,7 @@
 import { computed, effect, inject, Injector, Service, signal, untracked } from '@angular/core';
 import type { MatSnackBarRef } from '@angular/material/snack-bar';
-import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
+import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
+import type { IConfig } from '../interfaces/app-settings.interfaces';
 import { AuthenticationService } from '../session/authentication.service';
 import { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
 import { AppLifecycleService } from '../services/app-lifecycle.service';
@@ -27,8 +28,8 @@ function mayPassLater({ reason, statusCode }: ISkHttpError): boolean {
 
 /**
  * Saves the configuration's changes where the session's access says: the server, this browser, or nowhere
- * for read-only access. A change leaves at once; changes that follow it quickly (a slider) go together in one
- * request, with the last value of each setting. What waits leaves as soon as KIP is hidden (another app or
+ * for read-only access. A change leaves at once; on the server, changes that follow it quickly (a slider) go
+ * together in one request, with the last value of each setting. What waits leaves as soon as KIP is hidden (another app or
  * tab, a locked screen, a closing page): a phone may then freeze or end KIP without warning. A request the
  * browser cuts while the page closes is lost, so only a change made in the last half second is at risk.
  * When KIP is shown again, what waits leaves at once.
@@ -116,7 +117,14 @@ export class ConfigWriterService {
     const pending = new Map(this.pending());
     for (const operation of operations) pending.set(operation.key, operation);
     this.pending.set(pending);
+    if (this.access().storage !== 'server') {
+      // This browser's storage is written now, in this task: a page closed or reloaded right after keeps the change.
+      clearTimeout(this.timer);
+      void this.flush();
+      return;
+    }
     const now = Date.now();
+    // Grouping saves requests to the server.
     const quiet = now - this.lastChangeAt >= GROUP_DELAY_MS;
     this.lastChangeAt = now;
     this.schedule(quiet ? 0 : GROUP_DELAY_MS);
@@ -126,12 +134,25 @@ export class ConfigWriterService {
    * Drops the changes not sent yet: the whole configuration is about to be replaced, and they belong to the
    * one it replaces.
    *
-   * @example writer.discard(); await storage.setConfig('user', 'default', demo);
+   * @example writer.discard(); // before the configuration is replaced
    */
   public discard(): void {
     clearTimeout(this.timer);
     this.discards++;
     this.pending.set(new Map());
+  }
+
+  /**
+   * Replaces the whole configuration where the session's access says. The changes not sent yet are dropped
+   * first: they belong to the configuration this one replaces.
+   *
+   * @param config The new configuration.
+   * @returns The outcome.
+   * @example const result = await writer.replace(demoConfig);
+   */
+  public replace(config: IConfig): Promise<ISkHttpResult<unknown>> {
+    this.discard();
+    return this.targets[this.access().storage].replace(config);
   }
 
   private schedule(delay: number): void {

@@ -110,21 +110,18 @@ export class SettingsConfigComponent {
     }
   }
 
-  public async saveConfig(conf: IConfig, scope: string, name: string, dontRefreshConfigList?: boolean, forceSave?: boolean): Promise<boolean> {
+  public async saveConfig(conf: IConfig, scope: string, name: string, dontRefreshConfigList?: boolean): Promise<boolean> {
     if (!this.supportApplicationData) {
       return false;
     }
 
-    // Prevent saving with scope 'user' and name 'default'
-    if ((scope === 'user' && name === 'default') && !forceSave) {
+    // The active configuration is replaced through Restore or Upload, never saved as a backup.
+    if (scope === 'user' && name === 'default') {
       this.toast.show("Saving configuration with scope 'user' and name 'default' is not allowed.", 0, false, 'problem');
       return false;
     }
 
-    // setConfig posts to the server asynchronously. We must await it so callers
-    // (upload, restore, save) only reload/refresh once the write has landed —
-    // otherwise reloadApp() navigates away and aborts the in-flight request,
-    // silently dropping the new configuration.
+    // Refresh the list only once the server has the backup.
     try {
       await this.storageSvc.setConfig(scope, name, conf);
     } catch {
@@ -137,19 +134,6 @@ export class SettingsConfigComponent {
       this.getServerConfigList();
     }
     return true;
-  }
-
-  /**
-   * Save config to local storage
-   */
-  public saveToLocalstorage(config: IConfig) {
-    if (config.app) {
-      this.settings.replaceConfig("appConfig", config.app, false);
-    }
-    this.settings.replaceConfig("dashboardsConfig", config.dashboards, false);
-    if (config.theme) {
-      this.settings.replaceConfig("themeConfig", config.theme, false);
-    }
   }
 
   public async copyConfig() {
@@ -178,10 +162,7 @@ export class SettingsConfigComponent {
       return;
     }
 
-    const saved = await this.saveConfig(conf, 'user', 'default', false, true);
-    if (saved) {
-      this.settings.reloadApp();
-    }
+    await this.settings.replaceAndReload(conf);
   }
 
   public deleteConfigByKey(configKey: string) {
@@ -297,34 +278,13 @@ export class SettingsConfigComponent {
           return;
         }
 
-        if (this.isSignedIn()) {
-          if (!this.jsonData) {
-            this.toast.show("Configuration not saved", 0, false, 'problem');
-            return;
-          }
-          // Wait for the server write to complete before reloading; reloading
-          // mid-request aborts the upload and leaves the old config in place.
-          const saved = await this.saveConfig(this.jsonData, 'user', 'default', false, true);
-          if (!saved) {
-            return;
-          }
-        } else {
-          if (!this.jsonData) {
-            this.toast.show("Configuration not saved", 0, false, 'problem');
-            return;
-          }
-          // localStorage.setItem can throw (quota exceeded, private mode). Contain
-          // it here so it surfaces an error instead of escaping this async handler
-          // as an unhandled rejection and silently skipping the reload.
-          try {
-            this.saveToLocalstorage(this.jsonData);
-          } catch (error) {
-            this.toast.show("Configuration not saved", 0, false, 'problem');
-            console.error("Failed to save configuration to local storage:", error);
-            return;
-          }
+        if (!this.jsonData) {
+          this.toast.show("Configuration not saved", 0, false, 'problem');
+          return;
         }
-        this.settings.reloadApp();
+        // On the server or in this browser, as the session's access says; KIP reloads once it is saved. A file
+        // that is not a whole configuration is refused, and told.
+        await this.settings.replaceAndReload(this.jsonData);
       };
       reader.readAsText(file); // Read the file as text
     } else {

@@ -7,6 +7,7 @@ import { SettingsService } from './settings.service';
 import { IAppConfig } from '../interfaces/app-settings.interfaces';
 import { Dashboard } from './dashboard.service';
 import { signal } from '@angular/core';
+import { ConfigService, TConfigStatus } from '../config/config.service';
 
 describe('WidgetDatasetOrchestratorService', () => {
     let service: WidgetDatasetOrchestratorService;
@@ -18,11 +19,11 @@ describe('WidgetDatasetOrchestratorService', () => {
         list: ReturnType<typeof vi.fn>;
     };
     let settingsMock: {
-        configUpgrade: ReturnType<typeof signal<boolean>>;
         getAppConfig: () => IAppConfig;
         getDashboardConfig: () => Dashboard[];
     };
     let configVersion: number;
+    let configStatus: ReturnType<typeof signal<TConfigStatus>>;
     let dashboards: Dashboard[];
 
     beforeEach(() => {
@@ -35,9 +36,9 @@ describe('WidgetDatasetOrchestratorService', () => {
         };
 
         configVersion = 12;
+        configStatus = signal<TConfigStatus>('ready');
         dashboards = [];
         settingsMock = {
-            configUpgrade: signal(false),
             getAppConfig: () => ({ configVersion } as IAppConfig),
             getDashboardConfig: () => dashboards
         };
@@ -46,7 +47,8 @@ describe('WidgetDatasetOrchestratorService', () => {
             providers: [
                 WidgetDatasetOrchestratorService,
                 { provide: DatasetStreamService, useValue: datasetSpy },
-                { provide: SettingsService, useValue: settingsMock }
+                { provide: SettingsService, useValue: settingsMock },
+                { provide: ConfigService, useValue: { status: configStatus } }
             ]
         });
 
@@ -216,7 +218,7 @@ describe('WidgetDatasetOrchestratorService', () => {
         });
 
         it('does nothing while a configuration upgrade is pending', () => {
-            settingsMock.configUpgrade.set(true);
+            configStatus.set('upgrade-required');
 
             service.pruneOrphanDatasets();
 

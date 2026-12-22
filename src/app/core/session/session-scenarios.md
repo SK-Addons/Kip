@@ -20,7 +20,8 @@ only, is a fallback for the cases where the server cannot read or write them.
 Scope:
 - This file sets the **expected result**: where a configuration is read from, and whether changes are
   saved. How it is carried out (memory, browser, server, reading, validating, retrying) belongs to the
-  configuration engine (#1268). Today `SettingsService` and `StorageService` carry it out as an interim.
+  configuration engine (`core/config/`, #1268): `ConfigService` reads it for the session and replaces it;
+  the dashboards and datasets still go through `SettingsService` and `StorageService` until they move into it.
 - The Configuration page (Settings › Configuration: backups, scopes, upload, restore) is not covered
   here; its redesign is #1267.
 

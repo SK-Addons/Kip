@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { DatasetStreamService, IDatasetServiceDatasetConfig, TimeScaleFormat } from './dataset-stream.service';
 import { SettingsService } from './settings.service';
+import { ConfigService } from '../config/config.service';
 import { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { GridStackWidget } from 'gridstack';
 
@@ -13,6 +14,7 @@ const WIDGET_OWNED_DATASETS_CONFIG_VERSION = 12;
 export class WidgetDatasetOrchestratorService {
   private readonly dataset = inject(DatasetStreamService);
   private readonly settings = inject(SettingsService);
+  private readonly config = inject(ConfigService);
 
   /**
    * Ensures Data Chart dataset configuration exists and stays in sync with widget settings.
@@ -197,7 +199,7 @@ export class WidgetDatasetOrchestratorService {
    * lifecycle.pruneOrphanDatasets();
    */
   public pruneOrphanDatasets(): void {
-    if (this.settings.configUpgrade()) {
+    if (this.config.status() === 'upgrade-required') {
       return;
     }
     if (this.settings.getAppConfig().configVersion < WIDGET_OWNED_DATASETS_CONFIG_VERSION) {

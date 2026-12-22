@@ -23,7 +23,6 @@ describe('DatasetStreamService', () => {
 
         const appSettingsMock: Partial<SettingsService> = {
             getDataSets: () => [],
-            configUpgrade: signal(true),
             getAppConfig: () => ({ configVersion: 999 } as IAppConfig),
             getDashboardConfig: () => [],
             saveDataSets: () => undefined

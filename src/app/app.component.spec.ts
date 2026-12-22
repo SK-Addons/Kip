@@ -166,7 +166,7 @@ describe('AppComponent', () => {
       localConfig = TestBed.inject(LocalConfigService);
       vi.spyOn(localConfig, 'setSignInExpected').mockImplementation(() => undefined);
       vi.spyOn(settings, 'reloadApp').mockImplementation(() => undefined);
-      vi.spyOn(settings, 'resetSettings').mockImplementation(() => undefined);
+      vi.spyOn(settings, 'resetSettings').mockResolvedValue(undefined);
       vi.spyOn(settings, 'copyBrowserConfigToServer').mockResolvedValue(undefined);
       show = vi.spyOn(TestBed.inject(ToastService), 'show').mockImplementation(() => undefined as never) as unknown as ReturnType<typeof vi.fn>;
       openChoiceDialog = vi.spyOn(TestBed.inject(DialogService), 'openChoiceDialog') as unknown as ReturnType<typeof vi.fn>;

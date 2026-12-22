@@ -37,7 +37,7 @@ describe('SettingsConfigComponent', () => {
     getDashboardConfig: ReturnType<typeof vi.fn>;
     getThemeConfig: ReturnType<typeof vi.fn>;
     loadConfigFromLocalStorage: ReturnType<typeof vi.fn>;
-    replaceConfig: ReturnType<typeof vi.fn>;
+    replaceAndReload: ReturnType<typeof vi.fn>;
     reloadApp: ReturnType<typeof vi.fn>;
     resetSettings: ReturnType<typeof vi.fn>;
     loadDemoConfig: ReturnType<typeof vi.fn>;
@@ -67,7 +67,7 @@ describe('SettingsConfigComponent', () => {
       getDashboardConfig: vi.fn(),
       getThemeConfig: vi.fn(),
       loadConfigFromLocalStorage: vi.fn(),
-      replaceConfig: vi.fn(),
+      replaceAndReload: vi.fn().mockResolvedValue(undefined),
       reloadApp: vi.fn(),
       resetSettings: vi.fn(),
       loadDemoConfig: vi.fn()
@@ -164,81 +164,26 @@ describe('SettingsConfigComponent', () => {
     expect(storageMock.removeItem).not.toHaveBeenCalled();
   });
 
-  it('restoring a configuration reloads only after the save resolves', async () => {
-    let resolveSave!: (value: unknown) => void;
-    storageMock.setConfig.mockReturnValueOnce(new Promise((resolve) => { resolveSave = resolve; }));
-    component.copyConfigForm.setValue({ sourceTarget: 'global::multi-test2' });
-
-    const done = component.copyConfig();
-    // Let getConfig resolve and saveConfig kick off the (still pending) setConfig.
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(storageMock.setConfig).toHaveBeenCalledWith('user', 'default', expect.anything());
-    // Reload must wait for the server write to complete, not race it.
-    expect(settingsMock.reloadApp).not.toHaveBeenCalled();
-
-    resolveSave(null);
-    await done;
-
-    expect(settingsMock.reloadApp).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not reload when restoring a configuration fails to save', async () => {
-    storageMock.setConfig.mockRejectedValueOnce(new Error('network down'));
+  it('restores a saved configuration as the active one', async () => {
+    const saved = { app: { configVersion: 13 }, dashboards: [], theme: {} };
+    storageMock.getConfig.mockResolvedValueOnce(saved);
     component.copyConfigForm.setValue({ sourceTarget: 'global::multi-test2' });
 
     await component.copyConfig();
 
-    expect(settingsMock.reloadApp).not.toHaveBeenCalled();
-    expect(toastMock.show).toHaveBeenCalledWith('Configuration not saved to server', 0, false, 'problem');
+    expect(storageMock.getConfig).toHaveBeenCalledWith('global', 'multi-test2');
+    expect(settingsMock.replaceAndReload).toHaveBeenCalledWith(saved);
   });
 
-  it('uploading a configuration reloads only after the save resolves', async () => {
-    signInAsDevice();
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    let resolveSave!: (value: unknown) => void;
-    storageMock.setConfig.mockReturnValueOnce(new Promise((resolve) => { resolveSave = resolve; }));
-
-    const file = new File(
-      [JSON.stringify({ app: {}, dashboards: [], theme: {} })],
-      'KipConfig.json',
-      { type: 'application/json' }
-    );
+  it('uploads a configuration as the active one, on the server or in this browser', async () => {
+    const config = { app: { configVersion: 13 }, dashboards: [{ d: 1 }], theme: { t: 1 } };
+    const file = new File([JSON.stringify(config)], 'KipConfig.json', { type: 'application/json' });
     const event = { target: { files: [file] } } as unknown as Event;
 
     component.uploadJsonConfig(event);
 
-    // Wait for FileReader.onload to parse and call setConfig.
-    await vi.waitFor(() => expect(storageMock.setConfig).toHaveBeenCalledWith('user', 'default', expect.anything()));
-    // Reload must not fire while the upload write is still in flight.
-    expect(settingsMock.reloadApp).not.toHaveBeenCalled();
-
-    resolveSave(null);
-    await vi.waitFor(() => expect(settingsMock.reloadApp).toHaveBeenCalledTimes(1));
-  });
-
-  it('does not reload when an uploaded configuration fails to save', async () => {
-    signInAsDevice();
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    storageMock.setConfig.mockRejectedValueOnce(new Error('network down'));
-
-    const file = new File(
-      [JSON.stringify({ app: {}, dashboards: [], theme: {} })],
-      'KipConfig.json',
-      { type: 'application/json' }
-    );
-    const event = { target: { files: [file] } } as unknown as Event;
-
-    component.uploadJsonConfig(event);
-
-    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('Configuration not saved to server', 0, false, 'problem'));
-    expect(settingsMock.reloadApp).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(settingsMock.replaceAndReload).toHaveBeenCalledWith(config));
+    expect(storageMock.setConfig).not.toHaveBeenCalled();
   });
 
   it('refreshes the configuration list only after a delete completes', async () => {
@@ -280,8 +225,7 @@ describe('SettingsConfigComponent', () => {
     component.uploadJsonConfig(event);
 
     await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('File does not contain valid JSON.', 0, false, 'problem'));
-    expect(storageMock.setConfig).not.toHaveBeenCalled();
-    expect(settingsMock.reloadApp).not.toHaveBeenCalled();
+    expect(settingsMock.replaceAndReload).not.toHaveBeenCalled();
   });
 
   it('rejects an uploaded file that is not a JSON file', () => {
@@ -291,36 +235,7 @@ describe('SettingsConfigComponent', () => {
     component.uploadJsonConfig(event);
 
     expect(toastMock.show).toHaveBeenCalledWith('Please select a valid JSON file', 0, false, 'problem');
-    expect(storageMock.setConfig).not.toHaveBeenCalled();
-    expect(settingsMock.reloadApp).not.toHaveBeenCalled();
-  });
-
-  it('uploads to local storage and reloads when no one is signed in', async () => {
-    // Not signed in: the browser's storage.
-    const config = { app: { a: 1 }, dashboards: [{ d: 1 }], theme: { t: 1 } };
-    const file = new File([JSON.stringify(config)], 'KipConfig.json', { type: 'application/json' });
-    const event = { target: { files: [file] } } as unknown as Event;
-
-    component.uploadJsonConfig(event);
-
-    await vi.waitFor(() => expect(settingsMock.reloadApp).toHaveBeenCalledTimes(1));
-    expect(storageMock.setConfig).not.toHaveBeenCalled();
-    expect(settingsMock.replaceConfig).toHaveBeenCalledWith('appConfig', config.app, false);
-    expect(settingsMock.replaceConfig).toHaveBeenCalledWith('dashboardsConfig', config.dashboards, false);
-    expect(settingsMock.replaceConfig).toHaveBeenCalledWith('themeConfig', config.theme, false);
-  });
-
-  it('surfaces an error and does not reload when the local storage upload write fails', async () => {
-    // No token -> localStorage path. A localStorage.setItem throw (quota exceeded /
-    // private mode) must be contained, not escape the async onload handler.
-    settingsMock.replaceConfig.mockImplementation(() => { throw new DOMException('Quota', 'QuotaExceededError'); });
-    const file = new File([JSON.stringify({ app: {}, dashboards: [], theme: {} })], 'KipConfig.json', { type: 'application/json' });
-    const event = { target: { files: [file] } } as unknown as Event;
-
-    component.uploadJsonConfig(event);
-
-    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('Configuration not saved', 0, false, 'problem'));
-    expect(settingsMock.reloadApp).not.toHaveBeenCalled();
+    expect(settingsMock.replaceAndReload).not.toHaveBeenCalled();
   });
 
   it('refreshes the configuration list after a successful save with refresh enabled', async () => {
@@ -358,8 +273,7 @@ describe('SettingsConfigComponent', () => {
     await component.copyConfig();
 
     expect(toastMock.show).toHaveBeenCalledWith('Cannot retrieve server configuration: Not Found', 0, false, 'problem');
-    expect(storageMock.setConfig).not.toHaveBeenCalled();
-    expect(settingsMock.reloadApp).not.toHaveBeenCalled();
+    expect(settingsMock.replaceAndReload).not.toHaveBeenCalled();
   });
 
   it('surfaces the storage-requirements message on a 401 when listing configs', async () => {

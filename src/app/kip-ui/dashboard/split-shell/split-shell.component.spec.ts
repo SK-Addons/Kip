@@ -34,7 +34,6 @@ class MockSettingsService {
     getNotificationConfig() { return this.notificationConfig; }
     // Methods consumed by DatasetStreamService (indirectly via nested components)
     // Return true to bypass cleanup requiring additional settings API
-    configUpgrade() { return true; }
     // Minimal datasets config
     getDataSets() { return []; }
 }

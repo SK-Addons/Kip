@@ -13,7 +13,6 @@ import { SsoSignInService } from '../session/sso-sign-in.service';
 import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './connection-state-machine.service';
 import { SignalKDeltaService } from './signalk-delta.service';
 import { DataService } from './data.service';
-import { StorageService } from './storage.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
 import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
@@ -76,11 +75,10 @@ describe('AppNetworkInitService', () => {
         navigate: vi.fn().mockResolvedValue(true)
     };
 
-    const mockStorage = {
-        waitUntilReady: vi.fn().mockResolvedValue(true),
-        getConfig: vi.fn().mockResolvedValue({}),
-        getDefaultConfigTemplate: vi.fn().mockResolvedValue(null),
-        bootstrapRemoteContext: vi.fn()
+    /** The configuration ConfigService finds for the session: here, one that loads. */
+    const mockConfig = {
+        access: () => configAccessFor(session()),
+        loadForSession: vi.fn().mockResolvedValue({ kind: 'loaded', document: {} })
     };
 
     const mockInternetReachability = {
@@ -118,7 +116,7 @@ describe('AppNetworkInitService', () => {
 
     beforeEach(() => {
         startWith('open'); // no sign-in involved, unless a test sets one
-        mockStorage.getConfig.mockClear();
+        mockConfig.loadForSession.mockClear();
         mockAuth.logout.mockClear();
         state$.next(ConnectionState.Disconnected);
         mockConnectionStateMachine.currentState = ConnectionState.Disconnected;
@@ -143,10 +141,9 @@ describe('AppNetworkInitService', () => {
                 { provide: Router, useValue: mockRouter },
                 { provide: SignalKDeltaService, useValue: {} },
                 { provide: DataService, useValue: {} },
-                { provide: StorageService, useValue: mockStorage },
                 { provide: InternetReachabilityService, useValue: mockInternetReachability },
                 { provide: Injector, useValue: mockInjector },
-                { provide: ConfigService, useValue: { access: () => configAccessFor(session()) } }
+                { provide: ConfigService, useValue: mockConfig }
             ]
         });
         service = TestBed.inject(AppNetworkInitService);
@@ -169,7 +166,7 @@ describe('AppNetworkInitService', () => {
             storeConnection(true);
             startWith('user');
             expect(await service.initNetworkServices()).toBe('start');
-            expect(mockStorage.getConfig).toHaveBeenCalled();
+            expect(mockConfig.loadForSession).toHaveBeenCalled();
             expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
         });
 
@@ -182,7 +179,7 @@ describe('AppNetworkInitService', () => {
             expect(await service.initNetworkServices()).toBe('restart');
             expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
             expect(reload).toHaveBeenCalled();
-            expect(mockStorage.getConfig).not.toHaveBeenCalled();
+            expect(mockConfig.loadForSession).not.toHaveBeenCalled();
             expect(signedInExpected()).toBe(true);
             // The page reloads: this startup does not open the WebSocket.
             expect(mockConnectionStateMachine.enableWebSocketMode).not.toHaveBeenCalled();
@@ -234,7 +231,7 @@ describe('AppNetworkInitService', () => {
           expect(mockSso.autoSignIn).toHaveBeenCalled();
           expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
           // The page is leaving: this startup does not go on.
-          expect(mockStorage.getConfig).not.toHaveBeenCalled();
+          expect(mockConfig.loadForSession).not.toHaveBeenCalled();
           expect(mockConnectionStateMachine.enableWebSocketMode).not.toHaveBeenCalled();
         });
 
@@ -292,51 +289,17 @@ describe('AppNetworkInitService', () => {
             mockDialogs.openSignInDialog.mockClear();
             await service.initNetworkServices();
             expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
-            expect(mockStorage.getConfig).not.toHaveBeenCalled();
+            expect(mockConfig.loadForSession).toHaveBeenCalled(); // this browser's configuration
         });
 
-        it.each(['user', 'device'] as const)('C3/C7 D1/D8 starts a read-only %s without its own configuration from the blank one', async kind => {
+        it('C2/C6 reports a first start when the server has no configuration for the user or device yet', async () => {
             storeConnection(true);
-            startWith(kind, 'readonly');
-            mockStorage.getConfig.mockRejectedValueOnce({ status: 404 });
+            startWith('user');
+            mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'missing', legacyUpgradeAvailable: true });
             await service.initNetworkServices();
-            expect(mockStorage.getConfig).toHaveBeenCalledTimes(1);
-            expect(mockStorage.bootstrapRemoteContext).toHaveBeenCalledWith(expect.objectContaining({
-                initConfig: expect.objectContaining({ dashboards: [] })
-            }));
-            let issue: string | undefined;
-            service.bootstrapIssue$.subscribe(value => issue = value.reason).unsubscribe();
-            expect(issue).toBe('none');
-        });
-
-        const template = { app: { configVersion: 13, instanceName: 'Charter' }, dashboards: [{ id: 'd-1' }], theme: { themeName: '' } };
-
-        it('C3 D1/D2 starts a read-only account without its own configuration from the template', async () => {
-            storeConnection(true);
-            startWith('user', 'readonly');
-            mockStorage.getConfig.mockRejectedValueOnce({ status: 404 });
-            mockStorage.getDefaultConfigTemplate.mockResolvedValueOnce(template);
-            await service.initNetworkServices();
-            expect(mockStorage.bootstrapRemoteContext).toHaveBeenCalledWith(expect.objectContaining({ initConfig: template }));
-        });
-
-        it('C4 D2 starts a new browser without an account from the template', async () => {
-            localStorage.removeItem('appConfig');
-            storeConnection(false);
-            startWith('anonymous');
-            mockStorage.getDefaultConfigTemplate.mockResolvedValueOnce(template);
-            await service.initNetworkServices();
-            expect(JSON.parse(localStorage.getItem('appConfig') ?? 'null')).toEqual(template.app);
-            expect(JSON.parse(localStorage.getItem('dashboardsConfig') ?? 'null')).toEqual(template.dashboards);
-        });
-
-        it('C4 keeps the configuration a browser already has', async () => {
-            storeConnection(false);
-            startWith('anonymous');
-            localStorage.setItem('appConfig', JSON.stringify({ configVersion: 13, instanceName: 'Mine' }));
-            await service.initNetworkServices();
-            expect(mockStorage.getDefaultConfigTemplate).not.toHaveBeenCalled();
-            expect(JSON.parse(localStorage.getItem('appConfig') ?? 'null').instanceName).toBe('Mine');
+            let issue: unknown;
+            service.bootstrapIssue$.subscribe(value => issue = value).unsubscribe();
+            expect(issue).toMatchObject({ reason: 'missing-shared-config', statusCode: 404, legacyUpgradeAvailable: true });
         });
 
         it('C1/C8 D10 starts without sign-in when the server security is off, with the configuration in the browser', async () => {
@@ -345,14 +308,14 @@ describe('AppNetworkInitService', () => {
             await service.initNetworkServices();
             expect(mockRouter.navigate).not.toHaveBeenCalled();
             expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
-            expect(mockStorage.getConfig).not.toHaveBeenCalled();
+            expect(mockConfig.loadForSession).toHaveBeenCalled();
         });
 
         describe('when the server refuses the configuration (401) during startup', () => {
             it('E4 asks to sign in, then restarts as that user', async () => {
                 storeConnection(true);
                 startWith('user');
-                mockStorage.getConfig.mockRejectedValueOnce({ status: 401 });
+                mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'error', status: 401 });
                 mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
                 const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
 
@@ -368,7 +331,7 @@ describe('AppNetworkInitService', () => {
                 storeConnection(false);
                 startWith('device');
                 mockAuth.isDeviceSession.set(true);
-                mockStorage.getConfig.mockRejectedValueOnce({ status: 401 });
+                mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'error', status: 401 });
                 const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
 
                 expect(await service.initNetworkServices()).toBe('restart');
@@ -382,7 +345,7 @@ describe('AppNetworkInitService', () => {
             it('E4 continuing without signing in leaves the refused session and restarts without an account', async () => {
                 storeConnection(true);
                 startWith('user');
-                mockStorage.getConfig.mockRejectedValueOnce({ status: 401 });
+                mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'error', status: 401 });
                 mockDialogs.openSignInDialog.mockReturnValue(of('continue'));
                 const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
 
@@ -492,32 +455,5 @@ describe('AppNetworkInitService', () => {
         privateApi.getDatasetService();
 
         expect(mockDatasetOrchestrator.pruneOrphanDatasets).toHaveBeenCalledTimes(1);
-    });
-
-    describe('shared configuration file', () => {
-        const notFound = { status: 404 };
-        const load = (files: Record<number, unknown>) => {
-            mockStorage.getConfig.mockImplementation(async (_scope: string, _name: string, file: number) => {
-                if (!(file in files)) throw notFound;
-                return files[file];
-            });
-            return (service as unknown as { loadSharedConfig: (name: string) => Promise<unknown> }).loadSharedConfig('default');
-        };
-        const config = (configVersion: number) => ({ app: { configVersion } });
-
-        afterEach(() => mockStorage.getConfig.mockReset().mockResolvedValue({}));
-
-        it('uses the current file when it has the configuration', async () => {
-            await expect(load({ 11: config(12), 13: config(13) })).resolves.toEqual(config(13));
-        });
-
-        it('starts with the configuration of the previous file when there is none yet', async () => {
-            await expect(load({ 11: config(12) })).resolves.toEqual(config(12));
-        });
-
-        it('reports a missing configuration when no file has one that can be upgraded', async () => {
-            await expect(load({})).rejects.toBe(notFound);
-            await expect(load({ 11: config(0) })).rejects.toBe(notFound);
-        });
     });
 });

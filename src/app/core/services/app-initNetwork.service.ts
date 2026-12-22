@@ -8,30 +8,41 @@
 **/
 import { inject, Injectable, Injector } from '@angular/core';
 import { Router } from '@angular/router';
-import { IConfig } from "../interfaces/app-settings.interfaces";
 import { HTTP_DISCOVERY_TIMEOUT_MS, SignalKConnectionService } from "./signalk-connection.service";
 import { AuthenticationService, needsSignInPage } from '../session/authentication.service';
 import { ConfigService } from '../config/config.service';
 import { SsoSignInService } from '../session/sso-sign-in.service';
 import { ssoProviderName } from '../session/sso-sign-in.util';
 import type { ISsoInfo } from '../interfaces/signalk-auth.interfaces';
-import { defaultConfig } from '../../../default-config/config.blank.const';
 import { LocalConfigService } from '../config/local-config.service';
 import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
 import { DialogService } from './dialog.service';
 import { DataService } from './data.service';
 import { SignalKDeltaService } from './signalk-delta.service';
-import { IStorageRemoteBootstrapContext, StorageService } from './storage.service';
 import { ConnectionState, ConnectionStateMachine } from './connection-state-machine.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
 import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
-import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from '../config/config-file';
+import { SHARED_CONFIG_NAME } from '../config/config-file';
 
 /** Id of the status line under the startup spinner, in index.html. */
 const LOADER_STATUS_ID = 'loader-status';
 export type TBootstrapStatus = 'starting' | 'ready' | 'degraded';
 export type TBootstrapIssueReason = 'none' | 'missing-shared-config' | 'network-unreachable' | 'unauthorized' | 'unknown';
+
+/** The server has no configuration for this user or device yet: a first start. */
+class MissingConfigurationError extends Error {
+  constructor(readonly legacyUpgradeAvailable: boolean) {
+    super('[AppInit Network Service] No configuration on the server yet');
+  }
+}
+
+/** The configuration could not be read; `status` is the HTTP status, 0 without an answer. */
+class ConfigurationReadError extends Error {
+  constructor(readonly status: number | undefined) {
+    super('[AppInit Network Service] The configuration could not be read');
+  }
+}
 
 /** Every attempt to reach the Signal K server failed: no answer, a refused connection, or an error page. */
 class ServerUnreachableError extends Error {
@@ -69,7 +80,6 @@ export class AppNetworkInitService {
   private readonly router = inject(Router);
   private readonly delta = inject(SignalKDeltaService); // Init to get data before app starts
   private readonly data = inject(DataService); // Init to get data before app starts
-  private readonly storage = inject(StorageService); // Init to get data before app starts
   private readonly internetReachability = inject(InternetReachabilityService);
   private readonly injector = inject(Injector);
   private datasetService: DatasetStreamService | null = null;
@@ -119,27 +129,11 @@ export class AppNetworkInitService {
         session = this.auth.session();
       }
 
-      // A signed-in user or device keeps its configuration on the server; anonymous, it stays in the browser.
-      if (this.auth.isSignedIn()) {
-        // Wait for storage to be fully ready before accessing it
-        this.showStartupStep('Loading configuration...');
-        const storageReady = await this.storage.waitUntilReady();
-        if (!storageReady) {
-          throw new Error('[AppInit Network Service] StorageService did not become ready in time. Cannot bootstrap remote configuration.');
-        } else {
-          const remoteConfig = this.config.access().storage === 'server-read-only'
-            ? await this.loadReadOnlyConfig()
-            : await this.loadSharedConfig();
-          const bootstrapContext: IStorageRemoteBootstrapContext = {
-            sharedConfigName: SHARED_CONFIG_NAME,
-            configFileVersion: CONFIG_FILE_VERSION,
-            initConfig: remoteConfig
-          };
-          this.storage.bootstrapRemoteContext(bootstrapContext);
-        }
-      } else if (session.kind === 'anonymous') {
-        await this.seedBrowserConfigFromTemplate();
-      }
+      // Where the configuration is read follows the session: the server for a signed-in user or device, else the browser.
+      this.showStartupStep('Loading configuration...');
+      const found = await this.config.loadForSession();
+      if (found.kind === 'missing') throw new MissingConfigurationError(found.legacyUpgradeAvailable);
+      if (found.kind === 'error') throw new ConfigurationReadError(found.status);
 
       this._bootstrapIssue$.next({ reason: 'none' });
 
@@ -148,12 +142,11 @@ export class AppNetworkInitService {
       this.showStartupStep('Loading history...');
       await this.getDatasetService().waitUntilReady();
 
-
     } catch (error) {
       startupDegraded = true;
       const status = this.getErrorStatus(error);
-      if (status === 404 && this.auth.isSignedIn()) {
-        const legacyUpgradeAvailable = await this.probeLegacyUpgradeAvailability();
+      if (error instanceof MissingConfigurationError) {
+        const { legacyUpgradeAvailable } = error;
         this._bootstrapIssue$.next({
           reason: 'missing-shared-config',
           statusCode: 404,
@@ -304,21 +297,6 @@ export class AppNetworkInitService {
   }
 
   /**
-   * Gets the shared configuration from the current file. On the first start after an update from KIP 3 or 4
-   * it is only in the previous file: KIP then starts with that one, and upgrades it.
-   */
-  private async loadSharedConfig(): Promise<IConfig> {
-    try {
-      return await this.storage.getConfig('user', SHARED_CONFIG_NAME, CONFIG_FILE_VERSION);
-    } catch (error) {
-      if (this.getErrorStatus(error) !== 404) throw error;
-      const previous = await this.storage.getConfig('user', SHARED_CONFIG_NAME, PREVIOUS_CONFIG_FILE_VERSION);
-      if (!isAutoUpgradable(previous?.app?.configVersion)) throw error;
-      return previous;
-    }
-  }
-
-  /**
    * Asks to sign in, in a dialog over the startup spinner, or sends the page to the SSO provider when
    * the server asks for automatic SSO (D14). Signed in: KIP restarts, to connect and load the
    * configuration as that user. SSO: the page leaves and comes back signed in. Continuing without an
@@ -400,44 +378,6 @@ export class AppNetworkInitService {
 
   private reloadPage(): void {
     window.location.reload();
-  }
-
-  /**
-   * Gets the configuration of a read-only account or device: its own, when an admin placed one on the
-   * server, else the default configuration template, else KIP's blank configuration. Read-only principals
-   * cannot save, so there is no first-start prompt and no upgrade of an older file.
-   */
-  private async loadReadOnlyConfig(): Promise<IConfig> {
-    try {
-      return await this.storage.getConfig('user', SHARED_CONFIG_NAME, CONFIG_FILE_VERSION);
-    } catch (error) {
-      if (this.getErrorStatus(error) !== 404) throw error;
-      return await this.storage.getDefaultConfigTemplate(CONFIG_FILE_VERSION, LATEST_CONFIG_VERSION) ?? structuredClone(defaultConfig);
-    }
-  }
-
-  /**
-   * A browser without an account starts from the default configuration template the first time, when
-   * the admin published one: it is copied to the browser, which keeps it from then on.
-   */
-  private async seedBrowserConfigFromTemplate(): Promise<void> {
-    if (localStorage.getItem('appConfig') !== null) return;
-    const template = await this.storage.getDefaultConfigTemplate(CONFIG_FILE_VERSION, LATEST_CONFIG_VERSION);
-    if (!template) return;
-    localStorage.setItem('appConfig', JSON.stringify(template.app));
-    localStorage.setItem('dashboardsConfig', JSON.stringify(template.dashboards));
-    localStorage.setItem('themeConfig', JSON.stringify(template.theme));
-    console.log('[AppInit Network Service] Browser configuration started from the default configuration template');
-  }
-
-  private async probeLegacyUpgradeAvailability(): Promise<boolean> {
-    try {
-      const legacyConfig = await this.storage.getConfig('user', SHARED_CONFIG_NAME, 9) as IConfig;
-      const legacyConfigVersion = legacyConfig?.app?.configVersion;
-      return legacyConfigVersion === 10;
-    } catch {
-      return false;
-    }
   }
 
   /** Writes the step under way under the startup spinner. */

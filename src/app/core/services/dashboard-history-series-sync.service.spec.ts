@@ -9,7 +9,7 @@ import { DashboardHistorySeriesSyncService } from './dashboard-history-series-sy
 import { IKipSeriesDefinition, KipSeriesApiClientService } from './kip-series-api-client.service';
 import { IEndpointStatus, SignalKConnectionService } from './signalk-connection.service';
 import { IWidget } from '../interfaces/widgets-interface';
-import { SettingsService } from './settings.service';
+import { ConfigService, TConfigStatus } from '../config/config.service';
 import { WidgetService } from './widget.service';
 
 class DashboardServiceStub {
@@ -173,7 +173,7 @@ describe('DashboardHistorySeriesSyncService', () => {
     };
     let reconcileSpy: Mock;
 
-    let configUpgrade: WritableSignal<boolean>;
+    let configStatus: WritableSignal<TConfigStatus>;
     let canWrite: WritableSignal<boolean>;
     let recordingOff: WritableSignal<boolean>;
 
@@ -190,7 +190,7 @@ describe('DashboardHistorySeriesSyncService', () => {
             getDefaultConfig: vi.fn().mockReturnValue(undefined)
         };
 
-        configUpgrade = signal(false);
+        configStatus = signal<TConfigStatus>('ready');
         canWrite = signal(true);
         recordingOff = signal(false);
         TestBed.configureTestingModule({
@@ -199,7 +199,7 @@ describe('DashboardHistorySeriesSyncService', () => {
                 { provide: DashboardService, useClass: DashboardServiceStub },
                 { provide: SignalKConnectionService, useClass: SignalKConnectionServiceStub },
                 { provide: WidgetService, useValue: widgetServiceMock },
-                { provide: SettingsService, useValue: { configUpgrade } },
+                { provide: ConfigService, useValue: { status: configStatus } },
                 { provide: AuthenticationService, useValue: { canWrite } },
                 {
                     provide: KipSeriesApiClientService,
@@ -352,7 +352,7 @@ describe('DashboardHistorySeriesSyncService', () => {
 
     it('should not reconcile dashboards that still have to be upgraded', async () => {
         vi.useFakeTimers();
-        configUpgrade.set(true);
+        configStatus.set('upgrade-required');
         TestBed.inject(DashboardHistorySeriesSyncService);
         connectionStub.serverServiceEndpoint$.next({
             operation: 2,

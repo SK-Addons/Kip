@@ -8,8 +8,6 @@ describe('ConfigurationUpgradeService', () => {
     let service: ConfigurationUpgradeService;
 
     const mockStorage = {
-        initConfig: null,
-        sharedConfigName: 'default',
         listConfigs: vi.fn().mockResolvedValue([]),
         getConfig: vi.fn().mockResolvedValue(null),
         setConfig: vi.fn().mockResolvedValue(undefined)
@@ -54,7 +52,7 @@ describe('ConfigurationUpgradeService', () => {
     });
 
     it('startFresh retires BOTH global and user legacy configs via an awaited write before resetting', async () => {
-        mockStorage.initConfig = null; // remote (Signal K) path
+        // No configuration loaded (ConfigService still waits): a first start on the server.
         mockStorage.listConfigs.mockResolvedValueOnce([
             { scope: 'global', name: 'gconf' },
             { scope: 'user', name: 'uconf' }
