@@ -1,6 +1,7 @@
 import { computed, effect, inject, Injector, Service, signal, untracked } from '@angular/core';
 import type { MatSnackBarRef } from '@angular/material/snack-bar';
-import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
+import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
+import type { IConfig } from '../interfaces/app-settings.interfaces';
 import { AuthenticationService } from '../session/authentication.service';
 import { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
 import { AppLifecycleService } from '../services/app-lifecycle.service';
@@ -132,6 +133,19 @@ export class ConfigWriterService {
     clearTimeout(this.timer);
     this.discards++;
     this.pending.set(new Map());
+  }
+
+  /**
+   * Replaces the whole configuration where the session's access says. The changes not sent yet are dropped
+   * first: they belong to the configuration this one replaces.
+   *
+   * @param config The new configuration.
+   * @returns The outcome.
+   * @example const result = await writer.replace(demoConfig);
+   */
+  public replace(config: IConfig): Promise<ISkHttpResult<unknown>> {
+    this.discard();
+    return this.targets[this.access().storage].replace(config);
   }
 
   private schedule(delay: number): void {

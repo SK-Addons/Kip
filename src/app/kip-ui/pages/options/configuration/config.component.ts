@@ -139,19 +139,6 @@ export class SettingsConfigComponent {
     return true;
   }
 
-  /**
-   * Save config to local storage
-   */
-  public saveToLocalstorage(config: IConfig) {
-    if (config.app) {
-      this.settings.replaceConfig("appConfig", config.app, false);
-    }
-    this.settings.replaceConfig("dashboardsConfig", config.dashboards, false);
-    if (config.theme) {
-      this.settings.replaceConfig("themeConfig", config.theme, false);
-    }
-  }
-
   public async copyConfig() {
     const sourceTarget = this.parseConfigKey(this.copyConfigForm.value.sourceTarget);
     if (!sourceTarget) {
@@ -178,10 +165,7 @@ export class SettingsConfigComponent {
       return;
     }
 
-    const saved = await this.saveConfig(conf, 'user', 'default', false, true);
-    if (saved) {
-      this.settings.reloadApp();
-    }
+    await this.settings.replaceAndReload(conf);
   }
 
   public deleteConfigByKey(configKey: string) {
@@ -297,34 +281,12 @@ export class SettingsConfigComponent {
           return;
         }
 
-        if (this.isSignedIn()) {
-          if (!this.jsonData) {
-            this.toast.show("Configuration not saved", 0, false, 'problem');
-            return;
-          }
-          // Wait for the server write to complete before reloading; reloading
-          // mid-request aborts the upload and leaves the old config in place.
-          const saved = await this.saveConfig(this.jsonData, 'user', 'default', false, true);
-          if (!saved) {
-            return;
-          }
-        } else {
-          if (!this.jsonData) {
-            this.toast.show("Configuration not saved", 0, false, 'problem');
-            return;
-          }
-          // localStorage.setItem can throw (quota exceeded, private mode). Contain
-          // it here so it surfaces an error instead of escaping this async handler
-          // as an unhandled rejection and silently skipping the reload.
-          try {
-            this.saveToLocalstorage(this.jsonData);
-          } catch (error) {
-            this.toast.show("Configuration not saved", 0, false, 'problem');
-            console.error("Failed to save configuration to local storage:", error);
-            return;
-          }
+        if (!this.jsonData) {
+          this.toast.show("Configuration not saved", 0, false, 'problem');
+          return;
         }
-        this.settings.reloadApp();
+        // On the server or in this browser, as the session's access says; KIP reloads once it is saved.
+        await this.settings.replaceAndReload(this.jsonData);
       };
       reader.readAsText(file); // Read the file as text
     } else {

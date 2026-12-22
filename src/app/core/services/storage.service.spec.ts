@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { StorageService } from './storage.service';
 import { ApplicationDataApiClientService } from './application-data-api-client.service';
-import { ConfigWriterService } from '../config/config-writer.service';
 
 const ok = <T>(data: T): ISkHttpResult<T> => ({ ok: true, statusCode: 200, data });
 const failed = (statusCode: number, reason: 'unauthorized' | 'not-found' | 'server' | 'network' = 'server'): ISkHttpResult<never> =>
@@ -13,7 +12,6 @@ const failed = (statusCode: number, reason: 'unauthorized' | 'not-found' | 'serv
 
 describe('StorageService', () => {
   let service: StorageService;
-  let writer: { discard: ReturnType<typeof vi.fn> };
   let client: {
     ready: ReturnType<typeof signal<boolean>>;
     waitUntilReady: ReturnType<typeof vi.fn>;
@@ -24,7 +22,6 @@ describe('StorageService', () => {
   };
 
   beforeEach(() => {
-    writer = { discard: vi.fn() };
     client = {
       ready: signal(true),
       waitUntilReady: vi.fn().mockResolvedValue(true),
@@ -34,10 +31,9 @@ describe('StorageService', () => {
       patch: vi.fn().mockResolvedValue(ok(null))
     };
     TestBed.configureTestingModule({
-      providers: [StorageService, { provide: ApplicationDataApiClientService, useValue: client }, { provide: ConfigWriterService, useValue: writer }]
+      providers: [StorageService, { provide: ApplicationDataApiClientService, useValue: client }]
     });
     service = TestBed.inject(StorageService);
-    service.bootstrapRemoteContext({ sharedConfigName: 'default', configFileVersion: 13, initConfig: { app: null, theme: null, dashboards: [] } });
   });
 
   it('replaces a part of the active configuration with one patch', () => {
@@ -52,16 +48,6 @@ describe('StorageService', () => {
     await service.setConfig('user', 'default', config);
 
     expect(client.write).toHaveBeenCalledWith('user', 13, 'default', config);
-  });
-
-  it('drops the settings changes not sent yet when it replaces the active configuration, not a named one', async () => {
-    const config = { app: null, theme: null, dashboards: [] };
-
-    await service.setConfig('user', 'race-config', config);
-    expect(writer.discard).not.toHaveBeenCalled();
-
-    await service.setConfig('user', 'default', config);
-    expect(writer.discard).toHaveBeenCalledTimes(1);
   });
 
   it('lists the configurations of both scopes', async () => {
@@ -95,41 +81,6 @@ describe('StorageService', () => {
 
       await expect(service.removeItem('global', 'race-config')).rejects.toMatchObject({ status: 401 });
       expect(count).toBe(0);
-    });
-  });
-
-  describe('D2 default configuration template', () => {
-    const template = { app: { configVersion: 13 }, dashboards: [{ id: 'd-1' }], theme: { themeName: '' } };
-
-    it('reads it from the Global scope, signed in or not', async () => {
-      client.ready.set(false);
-      client.read.mockResolvedValue(ok(template));
-
-      expect(await service.getDefaultConfigTemplate(13, 13)).toEqual(template);
-      expect(client.read).toHaveBeenCalledWith('global', 13, 'defaultConfigTemplate', 5000);
-    });
-
-    it('ignores a template of an older configuration version', async () => {
-      client.read.mockResolvedValue(ok({ ...template, app: { configVersion: 12 } }));
-      expect(await service.getDefaultConfigTemplate(13, 13)).toBeNull();
-    });
-
-    it('answers null when there is none or it cannot be read', async () => {
-      client.read.mockResolvedValue(failed(404, 'not-found'));
-      expect(await service.getDefaultConfigTemplate(13, 13)).toBeNull();
-    });
-
-    it('ignores an incomplete template', async () => {
-      client.read.mockResolvedValue(ok({ app: { configVersion: 13 } }));
-      expect(await service.getDefaultConfigTemplate(13, 13)).toBeNull();
-    });
-
-    it('does not hold startup when the server never answers, or before it is discovered', async () => {
-      client.read.mockResolvedValue({ ok: false, error: { reason: 'network', message: 'timeout' } });
-      expect(await service.getDefaultConfigTemplate(13, 13)).toBeNull();
-
-      client.read.mockResolvedValue({ ok: false, error: { reason: 'no-endpoint', message: 'No endpoint available' } });
-      expect(await service.getDefaultConfigTemplate(13, 13)).toBeNull();
     });
   });
 

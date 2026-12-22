@@ -3,6 +3,7 @@ import { AuthenticationService } from './core/session/authentication.service';
 import { LocalConfigService } from './core/config/local-config.service';
 import { SettingsService } from './core/services/settings.service';
 import { isAutoUpgradable } from './core/config/config-file';
+import { ConfigService } from './core/config/config.service';
 import { SignalKDeltaService } from './core/services/signalk-delta.service';
 import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './core/services/connection-state-machine.service';
 import { MatMenuModule } from '@angular/material/menu';
@@ -71,6 +72,7 @@ export class AppComponent implements OnDestroy {
   private readonly _appNetworkInit = inject(AppNetworkInitService);
   private readonly _historySeriesReconcile = inject(DashboardHistorySeriesSyncService);
   public readonly authenticationService = inject(AuthenticationService);
+  private readonly config = inject(ConfigService);
   private readonly localConfig = inject(LocalConfigService);
   private readonly _dataSet = inject(DatasetStreamService);
 
@@ -152,8 +154,8 @@ export class AppComponent implements OnDestroy {
     });
 
     effect(() => {
-      if (this.settings.configUpgrade()) {
-        const liveVersion = this.settings.getConfigVersion();
+      if (this.config.status() === 'upgrade-required') {
+        const liveVersion = untracked(this.config.document)?.app?.configVersion;
 
         if (isAutoUpgradable(liveVersion)) {
           untracked(() => void this.upgrade.runUpgrade(liveVersion));

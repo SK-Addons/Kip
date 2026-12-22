@@ -7,7 +7,7 @@ import { IWidget, IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-in
 import { IKipSeriesDefinition, KipSeriesApiClientService } from './kip-series-api-client.service';
 import { IElectricalTrackedDeviceRef, IKipConcreteSeriesDefinition, IKipTemplateSeriesDefinition } from '../contracts/kip-series-contract';
 import { SignalKConnectionService } from './signalk-connection.service';
-import { SettingsService } from './settings.service';
+import { ConfigService } from '../config/config.service';
 import { WidgetService } from './widget.service';
 import { AuthenticationService } from '../session/authentication.service';
 import {
@@ -47,7 +47,7 @@ export class DashboardHistorySeriesSyncService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly connection = inject(SignalKConnectionService);
   private readonly widgetService = inject(WidgetService);
-  private readonly settings = inject(SettingsService);
+  private readonly config = inject(ConfigService);
   private readonly auth = inject(AuthenticationService);
 
   private readonly serverEndpoint = toSignal(this.connection.serverServiceEndpoint$, {
@@ -67,7 +67,7 @@ export class DashboardHistorySeriesSyncService {
       const dashboards = this.dashboard.dashboards();
 
       // Dashboards that still have to be upgraded give no series, and the plugin deletes the missing ones.
-      if (this.settings.configUpgrade()) {
+      if (this.config.status() === 'upgrade-required') {
         return;
       }
 

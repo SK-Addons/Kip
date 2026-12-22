@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, Signal } from '@angular/core';
+import { Injectable, effect, inject, Signal, untracked } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { Observable, concat, defer, distinctUntilChanged, of } from 'rxjs';
 
@@ -14,7 +14,7 @@ import { DemoAppConfig, DemoThemeConfig, DemoDashboardsConfig } from '../../../d
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { StorageService, TConfigPart } from './storage.service';
-import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, READ_ONLY_SAVE_MESSAGE, SHARED_CONFIG_NAME } from '../config/config-file';
+import { isAutoUpgradable, LATEST_CONFIG_VERSION } from '../config/config-file';
 import { readStoredJson } from '../config/config-targets';
 import { omit } from 'lodash-es';
 import { Dashboard } from './dashboard.service';
@@ -61,23 +61,18 @@ export class SettingsService {
   private widgets: IWidget[] = [];
   private _dashboards: Dashboard[] = [];
   private dataSets: IDatasetServiceDatasetConfig[] = [];
-  /** The configuration is older than this KIP: it waits for its upgrade, and nothing is saved meanwhile. */
-  public readonly configUpgrade = computed(() => this.config.status() === 'upgrade-required');
   /** True from startup to the reload that ends an automatic upgrade: the running app holds the old configuration and must not save it over the new one. */
   private get savesPaused(): boolean { return isAutoUpgradable(this.configVersion); }
   private configVersion: number | undefined; // store actual config version from config version property in config
 
   constructor() {
-    console.log("[AppSettings Service] Service startup...");
-    this.storage.activeConfigFileVersion = CONFIG_FILE_VERSION;
-
-    if (!window.localStorage) {
-      // REQUIRED BY APP - localStorage support
-      console.error("[AppSettings Service] LocalStorage NOT SUPPORTED by browser\nThis is a requirement to run Kip. See browser documentation to enable this feature.");
-
-    } else {
-      this.startup();
-    }
+    // The dashboards and datasets come from the configuration ConfigService loads: already, or later.
+    const loaded = untracked(this.config.document);
+    if (loaded) this.adopt(loaded);
+    effect(() => {
+      const document = this.config.document();
+      if (document && document !== this.activeConfig) untracked(() => this.adopt(document));
+    });
 
     this.storage.writeRefused$
       .pipe(takeUntilDestroyed())
@@ -99,35 +94,6 @@ export class SettingsService {
       await this.auth.refreshLoginStatus({ force: true });
     } finally {
       this.writeRefusalCheck = false;
-    }
-  }
-
-  /** Read-only access cannot replace the configuration on the server: says so and returns true. */
-  private refusesServerSave(): boolean {
-    if (this.configStorage !== 'server-read-only') return false;
-    this.snackBar.open(READ_ONLY_SAVE_MESSAGE, 'Close', { duration: 0, verticalPosition: 'top' });
-    return true;
-  }
-
-  private async startup(): Promise<void> {
-    if (this.configOnServer) {
-      if (!this.storage.isRemoteContextBootstrapped() || this.storage.initConfig === null) {
-        console.warn('[AppSettings Service] Shared configuration enabled but remote bootstrap handoff is missing. Waiting for explicit recovery action.');
-        return;
-      }
-
-      this.configVersion = this.storage.initConfig?.app?.configVersion;
-      this.activeConfig = this.storage.initConfig;
-      this.pushSettings();
-    } else {
-      console.log("[AppSettings Service] LocalStorage enabled");
-      const localStorageConfig: IConfig = { app: null, theme: null, dashboards: [] };
-      localStorageConfig.app = this.loadConfigFromLocalStorage("appConfig");
-      this.configVersion = localStorageConfig.app?.configVersion;
-      localStorageConfig.dashboards = this.loadConfigFromLocalStorage("dashboardsConfig");
-      localStorageConfig.theme = this.loadConfigFromLocalStorage("themeConfig");
-      this.activeConfig = localStorageConfig;
-      this.pushSettings();
     }
   }
 
@@ -168,12 +134,12 @@ export class SettingsService {
     return config;
   }
 
-  /** Gives the settings to `ConfigService`, and keeps the dashboards and datasets, which it does not hold yet. */
-  private pushSettings(): void {
-    this.activeConfig.app ??= this.getDefaultAppConfig();
-    this.config.load(this.activeConfig.app, this.activeConfig.theme);
-    this.dataSets = this.activeConfig.app.dataSets ?? [];
-    this._dashboards = this.activeConfig.dashboards ?? [];
+  /** Keeps the dashboards and datasets of the loaded configuration, which `ConfigService` does not hold yet. */
+  private adopt(document: IConfig): void {
+    this.configVersion = document.app?.configVersion;
+    this.activeConfig = document;
+    this.dataSets = document.app?.dataSets ?? [];
+    this._dashboards = document.dashboards ?? [];
   }
 
   /** A setting as an Observable that gives its value at once, as the BehaviorSubjects it replaces did. */
@@ -192,11 +158,6 @@ export class SettingsService {
   }
   public setDefaultUnits(newDefaults: IUnitDefaults) {
     this.config.setSettings({ unitDefaults: newDefaults });
-  }
-
-  // Configuration version
-  public getConfigVersion(): number | undefined {
-    return this.activeConfig.app?.configVersion ?? undefined;
   }
 
   // App config - use by Settings Config Component
@@ -439,14 +400,8 @@ export class SettingsService {
    */
   public async copyBrowserConfigToServer(): Promise<void> {
     const config = this.browserConfig();
-    if (!config || !this.configOnServer || this.refusesServerSave()) return;
-    try {
-      await this.storage.setConfig('user', SHARED_CONFIG_NAME, config);
-      this.reloadApp();
-    } catch (error) {
-      console.error("[AppSettings Service] Error copying the browser configuration to the server", error);
-      this.snackBar.open('Problem saving configuration to the server. Resolve this issue before KIP can be used reliably.', 'Close', { duration: 0, verticalPosition: 'top' });
-    }
+    if (!config || !this.configOnServer) return;
+    await this.replaceAndReload(config);
   }
 
   /**
@@ -456,93 +411,31 @@ export class SettingsService {
    *
    * @example settings.resetSettings();
    */
-  public resetSettings() {
-    if (this.refusesServerSave()) return;
-
-      if (this.configOnServer) {
-        // KIP's blank configuration, without touching the configuration this browser keeps.
-        const newDefaultConfig: IConfig = structuredClone(defaultConfig);
-        if (this.storage.storageServiceReady$.getValue()) {
-          // The admin's default configuration template, when there is one, replaces KIP's blank configuration.
-          this.storage.getDefaultConfigTemplate(CONFIG_FILE_VERSION, LATEST_CONFIG_VERSION)
-            .then(template => this.storage.setConfig('user', SHARED_CONFIG_NAME, template ?? newDefaultConfig))
-            .then(() => {
-              console.log("[AppSettings Service] Replaced server config name: " + SHARED_CONFIG_NAME + ", with default configuration values");
-              this.reloadApp();
-            })
-            .catch(error => {
-              console.error("[AppSettings Service] Error replacing server config name: " + SHARED_CONFIG_NAME + ", with default configuration values", error);
-              this.snackBar.open(
-                'Problem saving configuration to the server. Resolve this issue before KIP can be used reliably.',
-                'Close',
-                {
-                  duration: 0,
-                  verticalPosition: 'top'
-                }
-              );
-            });
-        }
-      } else {
-        // The blank configuration replaces the one this browser keeps.
-        this.config.discardPendingWrites();
-        this.getDefaultAppConfig();
-        this.getDefaultThemeConfig();
-        this.getDefaultDashboardsConfig();
-        this.reloadApp();
-      }
+  public async resetSettings(): Promise<void> {
+    await this.replaceAndReload(this.configOnServer ? await this.config.startingConfig() : structuredClone(defaultConfig));
   }
 
   /**
-   * Updates keys of localStorage config and reloads apps if required to apply new config.
+   * Replaces the configuration with the demo one, then restarts KIP with it. Refused for read-only access.
    *
-   * IMPORTANT NOTE: Kip does not apply config unless app is reloaded
-   *
-   * @param configType String of either appConfig, widgetConfig, dashboardConfig or themeConfig.
-   * @param newConfig Object containing config. Of type IAppConfig, IWidgetConfig, Dashboard[] or IThemeConfig
-   * @param reloadApp Optional Boolean. If True, the app will reload, else does nothing. Defaults to False.
+   * @example settings.loadDemoConfig();
    */
-  public replaceConfig(configType: string, newConfig: IAppConfig | IThemeConfig | Dashboard[], reloadApp?: boolean) {
-    this.config.discardPendingWrites(); // they belong to the configuration this one replaces
-    const jsonConfig = JSON.stringify(newConfig);
-    localStorage.setItem(configType, jsonConfig);
-    if (reloadApp) {
-      this.reloadApp();
-    }
+  public async loadDemoConfig(): Promise<void> {
+    await this.replaceAndReload({ app: DemoAppConfig, dashboards: DemoDashboardsConfig, theme: DemoThemeConfig });
   }
 
-  public loadDemoConfig() {
-    if (this.configOnServer) {
-      if (this.refusesServerSave()) return;
-      const demoConfig: IConfig = {
-        app: DemoAppConfig,
-        dashboards: DemoDashboardsConfig,
-        theme: DemoThemeConfig
-      };
-      console.log("[AppSettings Service] Loading Demo configuration settings as remote config: " + this.configOnServer + " and reloading app.");
-      // Wait for the server write to land before reloading; reloading mid-request
-      // aborts the POST and leaves the previous configuration in place.
-      if (this.storage.storageServiceReady$.getValue()) {
-        this.storage.setConfig('user', SHARED_CONFIG_NAME, demoConfig)
-          .then(() => {
-            this.reloadApp();
-          })
-          .catch(error => {
-            console.error("[AppSettings Service] Error saving demo configuration to the server", error);
-            this.snackBar.open(
-              'Problem saving configuration to the server. Resolve this issue before KIP can be used reliably.',
-              'Close',
-              {
-                duration: 0,
-                verticalPosition: 'top'
-              }
-            );
-          });
-      }
-    } else {
-      console.log("[AppSettings Service] Loading Demo configuration settings to LocalStorage");
-      this.replaceConfig("appConfig", DemoAppConfig);
-      this.replaceConfig("dashboardsConfig", DemoDashboardsConfig);
-      this.replaceConfig("themeConfig", DemoThemeConfig, true);
+  /**
+   * Replaces the whole configuration, then restarts KIP with it. KIP reloads only once the configuration is
+   * saved: reloading mid-request would leave the previous one in place.
+   *
+   * @param config The new configuration.
+   * @example await settings.replaceAndReload(restored);
+   */
+  public async replaceAndReload(config: IConfig): Promise<void> {
+    if (await this.config.replaceDocument(config)) {
+      this.reloadApp();
+    } else if (this.config.access().canReplace) {
+      this.snackBar.open('Problem saving configuration to the server. Resolve this issue before KIP can be used reliably.', 'Close', { duration: 0, verticalPosition: 'top' });
     }
   }
 

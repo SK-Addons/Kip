@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { cloneDeep } from 'lodash-es';
 import { StorageService, Config } from '../services/storage.service';
 import { SettingsService } from '../services/settings.service';
+import { ConfigService } from '../config/config.service';
 import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION } from '../config/config-file';
 import { IAppConfig, IConfig, IThemeConfig } from '../interfaces/app-settings.interfaces';
 import { v10IConfig, v10IThemeConfig } from './v10-config-interface';
@@ -40,6 +41,7 @@ export const LOCAL_V12_BACKUP_KEY = 'configBackupV12';
 export class ConfigurationUpgradeService {
   private _storage = inject(StorageService);
   private _settings = inject(SettingsService);
+  private readonly _config = inject(ConfigService);
 
   // Signals/state for UI binding if desired
   public upgrading = signal<boolean>(false);
@@ -301,7 +303,8 @@ export class ConfigurationUpgradeService {
     this.error.set(null);
     this.upgrading.set(true);
 
-    if (this._storage.initConfig === null) {
+    // No configuration loaded: a first start on the server, whose older configurations are retired.
+    if (this._config.document() === null) {
       this._storage.listConfigs(this.legacyFileVersion)
         .then(async (rootConfigs: Config[]) => {
           for (const rootConfig of rootConfigs) {

@@ -4,22 +4,31 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthenticationService } from '../session/authentication.service';
 import { ConfigService } from './config.service';
 import { ConfigWriterService } from './config-writer.service';
+import { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
 import { DEFAULT_SETTINGS } from './config-settings';
 import { sessionOf } from '../../../test-helpers/session.test-helper';
 import type { IAppConfig } from '../interfaces/app-settings.interfaces';
+import { ToastService } from '../services/toast.service';
+import { configAccessFor, IConfigAccess } from './config-access';
 
 describe('ConfigService', () => {
   let config: InstanceType<typeof ConfigService>;
-  let writer: { setActive: ReturnType<typeof vi.fn>; queue: ReturnType<typeof vi.fn> };
+  let writer: { setActive: ReturnType<typeof vi.fn>; queue: ReturnType<typeof vi.fn>; replace: ReturnType<typeof vi.fn> };
+  let access: ReturnType<typeof signal<IConfigAccess>>;
+  let toastShow: ReturnType<typeof vi.fn>;
   const identity = signal('user:captain');
   const session = signal(sessionOf('user', { name: 'captain', level: 'readwrite' }));
 
   beforeEach(() => {
-    writer = { setActive: vi.fn(), queue: vi.fn() };
+    writer = { setActive: vi.fn(), queue: vi.fn(), replace: vi.fn().mockResolvedValue({ ok: true, statusCode: 200, data: null }) };
+    access = signal(configAccessFor(session()));
+    toastShow = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthenticationService, useValue: { identity, session } },
-        { provide: ConfigWriterService, useValue: { ...writer, access: signal(null), pendingWrites: signal(0), lastError: signal(null) } }
+        { provide: ApplicationDataApiClientService, useValue: { read: vi.fn(), waitUntilReady: vi.fn() } },
+        { provide: ConfigWriterService, useValue: { ...writer, access, pendingWrites: signal(0), lastError: signal(null) } },
+        { provide: ToastService, useValue: { show: toastShow } }
       ]
     });
     config = TestBed.inject(ConfigService);
@@ -33,7 +42,7 @@ describe('ConfigService', () => {
   });
 
   it('takes a current configuration, with the defaults for what it lacks, and starts saving', () => {
-    config.load(app({ instanceName: 'Helm' }), { themeName: 'night' });
+    config.load({ app: app({ instanceName: 'Helm' }), theme: { themeName: 'night' }, dashboards: [] });
 
     expect(config.status()).toBe('ready');
     expect(config.settings.instanceName()).toBe('Helm');
@@ -44,14 +53,14 @@ describe('ConfigService', () => {
   });
 
   it('holds an older configuration until its upgrade, without saving', () => {
-    config.load(app({ configVersion: 12 }), null);
+    config.load({ app: app({ configVersion: 12 }), theme: null, dashboards: [] });
 
     expect(config.status()).toBe('upgrade-required');
     expect(writer.setActive).toHaveBeenLastCalledWith(false);
   });
 
   it('applies a change at once and saves only the settings that really change, for the identity it loaded for', () => {
-    config.load(app({ instanceName: 'Helm' }), null);
+    config.load({ app: app({ instanceName: 'Helm' }), theme: null, dashboards: [] });
     identity.set('user:skipper');
 
     config.setSettings({ instanceName: 'Helm', autoNightMode: true, splitShellWidth: 5 });
@@ -67,7 +76,7 @@ describe('ConfigService', () => {
   it('C1 gives a configuration read before the session is known the identity found later', () => {
     session.set(sessionOf('unknown'));
     identity.set('none');
-    config.load(app(), null);
+    config.load({ app: app(), theme: null, dashboards: [] });
 
     session.set(sessionOf('open'));
     identity.set('open');
@@ -79,7 +88,7 @@ describe('ConfigService', () => {
   });
 
   it('saves nothing when nothing changes', () => {
-    config.load(app(), null);
+    config.load({ app: app(), theme: null, dashboards: [] });
 
     config.setSettings({ autoNightMode: DEFAULT_SETTINGS.autoNightMode });
 
@@ -91,5 +100,32 @@ describe('ConfigService', () => {
 
     expect(config.disablePathValidation()).toBe(true);
     expect(writer.queue).not.toHaveBeenCalled();
+  });
+
+  it('C1/C4 loads this browser\'s configuration for a session without an account, and takes it', async () => {
+    access.set(configAccessFor(sessionOf('anonymous')));
+    localStorage.setItem('appConfig', JSON.stringify(app({ instanceName: 'Browser' })));
+
+    const found = await config.loadForSession();
+
+    expect(found.kind).toBe('loaded');
+    expect(config.status()).toBe('ready');
+    expect(config.settings.instanceName()).toBe('Browser');
+    localStorage.clear();
+  });
+
+  it('replaces the whole configuration through the writer', async () => {
+    const demo = { app: app(), theme: null, dashboards: [] };
+
+    expect(await config.replaceDocument(demo)).toBe(true);
+    expect(writer.replace).toHaveBeenCalledWith(demo);
+  });
+
+  it('C3 refuses to replace a read-only configuration, and says so', async () => {
+    access.set(configAccessFor(sessionOf('user', { name: 'guest', level: 'readonly' })));
+
+    expect(await config.replaceDocument({ app: app(), theme: null, dashboards: [] })).toBe(false);
+    expect(writer.replace).not.toHaveBeenCalled();
+    expect(toastShow).toHaveBeenCalledWith('Read-only access cannot save a configuration on the server.', 0, false, 'issue');
   });
 });

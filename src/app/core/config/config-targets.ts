@@ -1,4 +1,5 @@
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
+import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
 import { CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './config-file';
 import { settingPath, TSettingKey } from './config-settings';
@@ -19,9 +20,18 @@ export interface IConfigTarget {
    * @returns The outcome.
    */
   write(operations: readonly IConfigOperation[]): Promise<ISkHttpResult<unknown>>;
+
+  /**
+   * Replaces the whole configuration.
+   *
+   * @param config The new configuration.
+   * @returns The outcome.
+   */
+  replace(config: IConfig): Promise<ISkHttpResult<unknown>>;
 }
 
 const SAVED: ISkHttpResult<unknown> = { ok: true, statusCode: 200, data: null };
+const NOT_ALLOWED: ISkHttpResult<unknown> = { ok: false, error: { reason: 'forbidden', message: 'Read-only access cannot replace the configuration' } };
 
 /** The user's or device's configuration on the server (S1, S2): one JSON Patch request. */
 export class ServerTarget implements IConfigTarget {
@@ -32,12 +42,20 @@ export class ServerTarget implements IConfigTarget {
     return this.client.patch('user', CONFIG_FILE_VERSION, operations.map(({ key, value }) =>
       ({ op: 'add', path: `/${SHARED_CONFIG_NAME}${settingPath(key)}`, value: value ?? null })));
   }
+
+  public replace(config: IConfig): Promise<ISkHttpResult<unknown>> {
+    return this.client.write('user', CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, config);
+  }
 }
 
 /** Read-only access (S5): changes last until KIP reloads, nothing is saved. */
 export class ReadOnlyTarget implements IConfigTarget {
   public write(): Promise<ISkHttpResult<unknown>> {
     return Promise.resolve(SAVED);
+  }
+
+  public replace(): Promise<ISkHttpResult<unknown>> {
+    return Promise.resolve(NOT_ALLOWED);
   }
 }
 
@@ -49,6 +67,18 @@ export class BrowserTarget implements IConfigTarget {
     if (app.length > 0) update('appConfig', app);
     if (theme.length > 0) update('themeConfig', theme);
     return Promise.resolve(SAVED);
+  }
+
+  public replace(config: IConfig): Promise<ISkHttpResult<unknown>> {
+    try {
+      localStorage.setItem('appConfig', JSON.stringify(config.app));
+      localStorage.setItem('dashboardsConfig', JSON.stringify(config.dashboards ?? []));
+      localStorage.setItem('themeConfig', JSON.stringify(config.theme));
+      return Promise.resolve(SAVED);
+    } catch (error) {
+      // Quota exceeded, or storage off in private mode.
+      return Promise.resolve({ ok: false, error: { reason: 'bad-response', message: String(error) } });
+    }
   }
 }
 
