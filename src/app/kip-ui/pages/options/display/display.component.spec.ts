@@ -5,14 +5,14 @@ import { signal } from '@angular/core';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AppService } from '../../../../core/services/app-service';
-import { SettingsService } from '../../../../core/services/settings.service';
+import { ConfigService } from '../../../../core/config/config.service';
+import { fakeConfigService, IFakeConfigService } from '../../../../../test-helpers/config.test-helper';
 import { SignalKConnectionService } from '../../../../core/services/signalk-connection.service';
 import { HistoryApiClientService } from '../../../../core/services/history-api-client.service';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { PluginConfigClientService } from '../../../../core/services/plugin-config-client.service';
 
 import { SettingsDisplayComponent } from './display.component';
-import { MatSlideToggle } from '@angular/material/slide-toggle';
 
 class BreakpointObserverMock {
     public observe() {
@@ -35,37 +35,6 @@ class ToastServiceMock {
     });
 }
 
-class SettingsServiceMock {
-    public getDisablePathValidation() { return false; }
-    public getNightModeBrightness() { return 0.27; }
-    public getAutoNightMode() { return false; }
-    public getThemeName() { return ''; }
-    public getRedNightMode() { return false; }
-    public getWidgetTitleSize(): string | undefined { return undefined; }
-    public getIsRemoteControl() { return false; }
-    public getInstanceName() { return ''; }
-    public getSplitShellEnabled() { return false; }
-    public getSplitShellSide() { return 'left' as const; }
-    public getSplitShellSwipeDisabled() { return false; }
-    public getWidgetHistoryDisabled() { return false; }
-    public getWakeLockDisabled() { return false; }
-    public setAutoNightMode(): void { }
-    public setRedNightMode(): void { }
-    public setWidgetTitleSize = vi.fn();
-    public setNightModeBrightness(): void { }
-    public setIsRemoteControl(): void { }
-    public setInstanceName(): void { }
-    public setThemeName(): void { }
-    public setSplitShellEnabled(): void { }
-    public setSplitShellSide(): void { }
-    public setSplitShellSwipeDisabled(): void { }
-    public setWidgetHistoryDisabled(): void { }
-    public setWakeLockDisabled = vi.fn();
-    public setDisablePathValidation(): void { }
-    public historyProvider = signal<'kip' | 'default'>('kip');
-    public setHistoryProvider = vi.fn();
-}
-
 class PluginConfigClientServiceMock {
     public getPlugin = vi.fn().mockResolvedValue({
         ok: true,
@@ -83,13 +52,17 @@ class PluginConfigClientServiceMock {
     public getPluginStates = vi.fn().mockResolvedValue(new Map());
 }
 
-describe('SettingsNotificationsComponent', () => {
+describe('SettingsDisplayComponent', () => {
     const isAdmin = signal(true);
     const canWrite = signal(true);
     const historyApi = { getProviders: vi.fn().mockResolvedValue(['kip']) };
     let component: SettingsDisplayComponent;
     let fixture: ComponentFixture<SettingsDisplayComponent>;
     let toast: ToastServiceMock;
+    let config: IFakeConfigService;
+    const toggleNamed = (label: string): HTMLButtonElement => ([...fixture.nativeElement.querySelectorAll('mat-slide-toggle')] as HTMLElement[])
+        .find(element => element.textContent?.includes(label))!
+        .querySelector('button') as HTMLButtonElement;
 
     const flushPromises = async (): Promise<void> => {
         await Promise.resolve();
@@ -97,13 +70,14 @@ describe('SettingsNotificationsComponent', () => {
     };
 
     beforeEach(async () => {
+        config = fakeConfigService();
         await TestBed.configureTestingModule({
             imports: [SettingsDisplayComponent],
             providers: [
                 { provide: BreakpointObserver, useClass: BreakpointObserverMock },
                 { provide: AppService, useClass: AppServiceMock },
                 { provide: ToastService, useClass: ToastServiceMock },
-                { provide: SettingsService, useClass: SettingsServiceMock },
+                { provide: ConfigService, useValue: { ...config, setDisablePathValidation: vi.fn() } },
                 { provide: PluginConfigClientService, useClass: PluginConfigClientServiceMock },
                 { provide: AuthenticationService, useValue: { isAdmin, canWrite } },
                 { provide: HistoryApiClientService, useValue: historyApi }
@@ -130,39 +104,66 @@ describe('SettingsNotificationsComponent', () => {
         expect(fixture.nativeElement.querySelector('.title-sizes input:checked')).toBeNull();
     });
 
-    it('saves the widget title size the user selects', async () => {
-        const settings = TestBed.inject(SettingsService) as unknown as SettingsServiceMock;
+    it('saves the widget title size as soon as the user selects it', () => {
         const large = fixture.nativeElement.querySelectorAll('.title-sizes input')[2] as HTMLInputElement;
 
         large.click();
-        fixture.detectChanges();
-        (component as unknown as { saveAllSettings: () => void }).saveAllSettings();
-        await flushPromises();
 
-        expect(settings.setWidgetTitleSize).toHaveBeenCalledWith('large');
+        expect(config.setSettings).toHaveBeenCalledWith({ widgetTitleSize: 'large' });
     });
 
-    it('saves the wake lock setting', async () => {
-        const settings = TestBed.inject(SettingsService) as unknown as SettingsServiceMock;
-        const toggle = ([...fixture.nativeElement.querySelectorAll('mat-slide-toggle')] as HTMLElement[])
-            .find(element => element.textContent?.includes('Disable the wake lock'))!
-            .querySelector('button') as HTMLButtonElement;
+    it('saves the wake lock setting as soon as it is switched', () => {
+        toggleNamed('Disable the wake lock').click();
 
-        toggle.click();
-        fixture.detectChanges();
-        (component as unknown as { saveAllSettings: () => void }).saveAllSettings();
-        await flushPromises();
+        expect(config.setSettings).toHaveBeenCalledWith({ wakeLockDisabled: true });
+    });
 
-        expect(settings.setWakeLockDisabled).toHaveBeenCalledWith(true);
+    it('saves the night mode brightness once the slider is let go, not while it moves', () => {
+        const thumb = fixture.nativeElement.querySelector('input[matSliderThumb]') as HTMLInputElement;
+        thumb.value = '0.5';
+
+        thumb.dispatchEvent(new Event('input'));
+        expect(config.setSettings).not.toHaveBeenCalled();
+
+        thumb.dispatchEvent(new Event('change'));
+        expect(config.setSettings).toHaveBeenCalledWith({ nightModeBrightness: 0.5 });
+    });
+
+    describe('remote control', () => {
+        const nameField = () => fixture.nativeElement.querySelector('input[placeholder="Ex. Mast"]') as HTMLInputElement;
+        const type = (name: string) => {
+            nameField().value = name;
+            nameField().dispatchEvent(new Event('input'));
+        };
+
+        it('waits for the name of this display before saving it, then saves both when the field is left', async () => {
+            toggleNamed('Allow remote KIP instances').click();
+            await fixture.whenStable(); // ngModel enables the field asynchronously
+            expect(config.setSettings).not.toHaveBeenCalled();
+
+            type('Mast');
+            expect(config.setSettings).not.toHaveBeenCalled();
+            nameField().dispatchEvent(new Event('blur'));
+
+            expect(config.setSettings).toHaveBeenCalledWith({ isRemoteControl: true, instanceName: 'Mast' });
+        });
+
+        it('forgets the name when it is turned off', async () => {
+            config.setSettings({ isRemoteControl: true, instanceName: 'Mast' });
+            fixture.detectChanges();
+            await fixture.whenStable();
+            config.setSettings.mockClear();
+
+            toggleNamed('Allow remote KIP instances').click();
+
+            expect(config.setSettings).toHaveBeenCalledWith({ isRemoteControl: false, instanceName: '' });
+        });
     });
 
     it('shows single warning prompt with Ok action when plugin is installed but not enabled/configured', async () => {
-        // Toggle auto night mode on
-        component['isAutoNightModeSupported']({ checked: true, source: {} as MatSlideToggle });
+        // Turning auto night mode on checks its plugin first
+        component['setAutoNightMode'](true);
         expect(component['autoNightMode']()).toBe(true);
-
-        // Trigger save which validates
-        component['saveAllSettings']();
         await flushPromises();
 
         expect(toast.show).toHaveBeenCalledWith("To enable Automatic Night Mode, the Derived Data plugin must be enabled and the environment.sun path must be set to true. Do you wish to enable & and activate the path?", 0, false, 'issue', 'Ok');
@@ -183,12 +184,9 @@ describe('SettingsNotificationsComponent', () => {
             }
         });
 
-        // Toggle auto night mode on
-        component['isAutoNightModeSupported']({ checked: true, source: {} as MatSlideToggle });
+        // Turning auto night mode on checks its plugin first
+        component['setAutoNightMode'](true);
         expect(component['autoNightMode']()).toBe(true);
-
-        // Trigger save which validates
-        component['saveAllSettings']();
         await flushPromises();
 
         expect(toast.show).toHaveBeenCalledWith("To enable Automatic Night Mode, the Derived Data plugin must be enabled. Do you wish to enable the plugin?", 0, false, 'issue', 'Ok');
@@ -209,12 +207,9 @@ describe('SettingsNotificationsComponent', () => {
             }
         });
 
-        // Toggle auto night mode on
-        component['isAutoNightModeSupported']({ checked: true, source: {} as MatSlideToggle });
+        // Turning auto night mode on checks its plugin first
+        component['setAutoNightMode'](true);
         expect(component['autoNightMode']()).toBe(true);
-
-        // Trigger save which validates
-        component['saveAllSettings']();
         await flushPromises();
 
         expect(toast.show).toHaveBeenCalledWith("To enable Automatic Night Mode, the environment.sun path in the Derived Data plugin must be activated. Do you wish to activate the path?", 0, false, 'issue', 'Ok');
@@ -239,13 +234,12 @@ describe('SettingsNotificationsComponent', () => {
         app.hasDayNightSource.set(true);
         const pluginService = TestBed.inject(PluginConfigClientService) as unknown as PluginConfigClientServiceMock;
         pluginService.getPlugin.mockClear();
-        component['autoNightMode'].set(true);
-        component['saveAllSettings']();
+        component['setAutoNightMode'](true);
         await flushPromises();
         app.hasDayNightSource.set(false);
 
         expect(pluginService.getPlugin).not.toHaveBeenCalled();
-        expect(toast.show).toHaveBeenCalledWith('Configuration saved', 1000, true, 'message');
+        expect(config.setSettings).toHaveBeenCalledWith({ autoNightMode: true });
     });
 
     it.each([
@@ -255,18 +249,18 @@ describe('SettingsNotificationsComponent', () => {
         isAdmin.set(false);
         const pluginService = TestBed.inject(PluginConfigClientService) as unknown as PluginConfigClientServiceMock;
         pluginService.getPluginStates.mockResolvedValue(states);
-        component['autoNightMode'].set(true);
-        component['saveAllSettings']();
+        component['setAutoNightMode'](true);
         await flushPromises();
         isAdmin.set(true);
 
         expect(toast.acknowledge).toHaveBeenCalledWith(expect.stringContaining(text));
         expect(pluginService.savePluginConfig).not.toHaveBeenCalled();
+        expect(component['autoNightMode']()).toBe(false);
+        expect(config.setSettings).not.toHaveBeenCalled();
     });
 
     describe('history provider', () => {
         const pluginService = () => TestBed.inject(PluginConfigClientService) as unknown as PluginConfigClientServiceMock;
-        const settings = () => TestBed.inject(SettingsService) as unknown as SettingsServiceMock;
         const open = async (providers: string[]) => {
             TestBed.inject(SignalKConnectionService).serverVersion$.next('2.38.0');
             historyApi.getProviders.mockResolvedValue(providers);
@@ -280,14 +274,12 @@ describe('SettingsNotificationsComponent', () => {
         it('saves where this display reads history, without writing to the KIP plugin', async () => {
             await open(['kip']);
             pluginService().savePluginConfig.mockClear();
-            component['providerMode'].set('default');
+            const serverDefault = (fixture.nativeElement as HTMLElement).querySelector('mat-radio-button[value="default"] input') as HTMLInputElement;
 
-            component['saveAllSettings']();
-            await flushPromises();
+            serverDefault.click();
 
-            expect(settings().setHistoryProvider).toHaveBeenCalledWith('default');
+            expect(config.setSettings).toHaveBeenCalledWith({ historyProvider: 'default' });
             expect(pluginService().savePluginConfig).not.toHaveBeenCalled();
-            expect(toast.show).toHaveBeenCalledWith('Configuration saved', 1000, true, 'message');
         });
 
         it('greys KIP and says why when the KIP provider is not on the server', async () => {

@@ -1,6 +1,5 @@
-<form (ngSubmit)="saveAllSettings()" #displayForm="ngForm" id="displaySetting">
-  <p>Customize your display settings to enable various integrations, improve visibility and adapt to various
-    lighting conditions.</p>
+<p>Customize your display settings to enable various integrations, improve visibility and adapt to various
+    lighting conditions. Changes apply and are saved at once.</p>
      <mat-accordion>
       <mat-expansion-panel>
         <mat-expansion-panel-header>
@@ -14,9 +13,8 @@
           }
         </mat-expansion-panel-header>
         <mat-slide-toggle class="full-width sliders"
-          (change)="isAutoNightModeSupported($event)"
-          name="autoNightMode"
-          [(ngModel)]="autoNightMode">
+          [ngModel]="autoNightMode()"
+          (ngModelChange)="setAutoNightMode($event)">
           Follow the sun: your theme by day, Dark at sunset and dawn, night mode when it's dark.
         </mat-slide-toggle>
         @if (autoNightMode() && !hasDayNightSource()) {
@@ -25,18 +23,20 @@
         <mat-slide-toggle
           #redNightModeToggle
           class="full-width sliders"
-          [(ngModel)]="isRedNightMode"
-          name="redNightMode">
+          [ngModel]="settings.redNightMode()"
+          (ngModelChange)="set({ redNightMode: $event })">
           Enable red-only night mode.
         </mat-slide-toggle>
         <div style="padding-left: 10px;">
           <br/>
           <span [class]="redNightModeToggle.checked ? 'mat-body-medium disable-color' : 'mat-body-medium'">Adjust Night Mode Brightness</span>
           <br/>
-          <mat-slider min="0" max="1" step="0.01" [disabled]="redNightModeToggle.checked" discrete>
+          <mat-slider [min]="minBrightness" max="1" step="0.01" [disabled]="redNightModeToggle.checked" discrete>
             <input #inputBrightness matSliderThumb
-              [value]="nightBrightness()"
-              (input)="setBrightness(+inputBrightness.value)"
+              aria-label="Night mode brightness"
+              [value]="settings.nightModeBrightness()"
+              (input)="previewBrightness(+inputBrightness.value)"
+              (change)="saveBrightness(+inputBrightness.value)"
               [disabled]="redNightModeToggle.checked">
           </mat-slider>
         </div>
@@ -53,8 +53,8 @@
           }
         </mat-expansion-panel-header>
         <mat-slide-toggle class="full-width"
-          [(ngModel)]="isLightTheme"
-          name="isLightTheme">
+          [ngModel]="isLightTheme()"
+          (ngModelChange)="setLightTheme($event)">
             Use the Light theme in daytime, for bright conditions.
         </mat-slide-toggle>
         <p class="dev-option-helper mat-body-small" role="note">
@@ -78,10 +78,10 @@
           show the size on this screen.
         </p>
         <mat-radio-group class="title-sizes"
-          name="widgetTitleSize"
           aria-label="Size of the widget titles"
           aria-describedby="widget-title-size-helper"
-          [(ngModel)]="widgetTitleSize">
+          [ngModel]="settings.widgetTitleSize()"
+          (ngModelChange)="set({ widgetTitleSize: $event })">
           @for (option of widgetTitleSizes; track option.value) {
             <mat-radio-button class="title-size" [value]="option.value">
               <span [class]="'title-preview kip-titles-' + option.value" aria-hidden="true">
@@ -111,9 +111,9 @@
           Fullscreen mode always keeps it on.
         </p>
         <mat-slide-toggle class="full-width"
-          name="wakeLockDisabled"
           aria-describedby="wake-lock-helper"
-          [(ngModel)]="wakeLockDisabled">
+          [ngModel]="settings.wakeLockDisabled()"
+          (ngModelChange)="set({ wakeLockDisabled: $event })">
           Disable the wake lock.
         </mat-slide-toggle>
       </mat-expansion-panel>
@@ -131,25 +131,25 @@
             </mat-panel-description>
           }
         </mat-expansion-panel-header>
-        <mat-slide-toggle #isFskShellEnabled class="full-width"
-          name="freeboardShellEnabled"
-          [(ngModel)]="splitShellEnabled">
+        <mat-slide-toggle class="full-width"
+          [ngModel]="settings.splitShellEnabled()"
+          (ngModelChange)="set({ splitShellEnabled: $event })">
           Enable Freeboard‑SK dual‑panel Chartplotter mode.
         </mat-slide-toggle>
           <mat-form-field class="optional-field">
             <mat-label>Freeboard-SK panel side</mat-label>
             <mat-select
-              name="splitShellSide"
-              [(ngModel)]="splitShellSide"
-              [disabled]="!isFskShellEnabled.checked">
+              [ngModel]="settings.splitShellSide()"
+              (ngModelChange)="set({ splitShellSide: $event })"
+              [disabled]="!settings.splitShellEnabled()">
               <mat-option value="left">Left side</mat-option>
               <mat-option value="right">Right side</mat-option>
             </mat-select>
           </mat-form-field>
-          <mat-slide-toggle #isFskShellSwipeEnabled class="optional-field"
-            name="freeboardShellSwipeEnabled"
-            [(ngModel)]="splitShellSwipeDisabled"
-            [disabled]="!isFskShellEnabled.checked">
+          <mat-slide-toggle class="optional-field"
+            [ngModel]="settings.splitShellSwipeDisabled()"
+            (ngModelChange)="set({ splitShellSwipeDisabled: $event })"
+            [disabled]="!settings.splitShellEnabled()">
             Disable swipe gestures over chart panel.
         </mat-slide-toggle>
       </mat-expansion-panel>
@@ -167,23 +167,23 @@
         @if (!canWrite()) {
           <p class="warning-note"><mat-icon aria-hidden="true">warning</mat-icon><span>You need Read/Write access to turn on Remote Control.</span></p>
         }
-        <mat-slide-toggle #isRemoteControlCb class="full-width"
-          [(ngModel)]="isRemoteControl"
-          [disabled]="!canWrite()"
-          name="isRemoteControl">
+        <mat-slide-toggle class="full-width"
+          [ngModel]="isRemoteControl()"
+          (ngModelChange)="setRemoteControl($event)"
+          [disabled]="!canWrite()">
             Allow remote KIP instances to view and control this dashboard.
         </mat-slide-toggle>
         <mat-form-field class="optional-field">
           <mat-label>Name of this instance</mat-label>
           <input matInput
-            (ngModelChange)="displayForm.form.markAsDirty()"
             #instanceNameModel="ngModel"
-            name="instanceName"
             placeholder="Ex. Mast"
             [(ngModel)]="instanceName"
-            [disabled]="!isRemoteControlCb.checked || !canWrite()"
-            [required]="isRemoteControlCb.checked && canWrite()">
-          @if (isRemoteControlCb.checked && instanceNameModel.invalid && (instanceNameModel.touched || displayForm.submitted)) {
+            (blur)="saveRemoteControl()"
+            (keydown.enter)="saveRemoteControl()"
+            [disabled]="!isRemoteControl() || !canWrite()"
+            [required]="isRemoteControl() && canWrite()">
+          @if (isRemoteControl() && instanceNameModel.invalid && instanceNameModel.touched) {
             <mat-error>This field is required.</mat-error>
           }
         </mat-form-field>
@@ -205,10 +205,9 @@
           }
           <span>Read widget history from:</span>
           <mat-radio-group class="radio-group"
-            name="providerMode"
-            [(ngModel)]="providerMode"
-            [value]="providerMode()"
-            required>
+            aria-label="Read widget history from"
+            [ngModel]="settings.historyProvider()"
+            (ngModelChange)="set({ historyProvider: $event })">
             <mat-radio-button class="radio-button" value="kip" [disabled]="!isKipHistoryProviderAvailable()">
               KIP: the history KIP records for its widgets
             </mat-radio-button>
@@ -217,8 +216,8 @@
             </mat-radio-button>
           </mat-radio-group>
           <mat-slide-toggle class="full-width"
-            name="widgetHistoryDisabled"
-            [(ngModel)]="widgetHistoryDisabled">
+            [ngModel]="settings.widgetHistoryDisabled()"
+            (ngModelChange)="set({ widgetHistoryDisabled: $event })">
             Disable widget historical charts (two-finger tap or right-click to view history feature).
           </mat-slide-toggle>
         } @else {
@@ -240,7 +239,9 @@
           </mat-panel-description>
           }
         </mat-expansion-panel-header>
-        <mat-slide-toggle class="full-width" [(ngModel)]="isPathValidationDisabled" name="isPathValidationDisabled"
+        <mat-slide-toggle class="full-width"
+          [ngModel]="config.disablePathValidation()"
+          (ngModelChange)="config.setDisablePathValidation($event)"
           aria-describedby="path-validation-helper">
           Allow saving widgets with invalid paths (testing only)
         </mat-slide-toggle>
@@ -249,8 +250,4 @@
         </p>
       </mat-expansion-panel>
     </mat-accordion>
-  <div class="formActionFooter">
-    <mat-divider class="formActionDivider"></mat-divider>
-    <button mat-flat-button type="submit" class="formActionButton" [disabled]="!displayForm.form.dirty || displayForm.form.invalid">Save</button>
-  </div>
-</form>
+

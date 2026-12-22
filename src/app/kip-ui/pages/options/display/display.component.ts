@@ -1,38 +1,38 @@
-import { Component, inject, OnInit, viewChild, signal, Signal, model, computed } from '@angular/core';
+import { Component, inject, OnInit, signal, Signal, computed, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver, Breakpoints, BreakpointState } from '@angular/cdk/layout';
 import { AppService } from '../../../../core/services/app-service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { SettingsService } from '../../../../core/services/settings.service';
+import { ConfigService } from '../../../../core/config/config.service';
+import { MIN_NIGHT_MODE_BRIGHTNESS, type IKipSettings } from '../../../../core/config/config-settings';
 import { PluginConfigClientService } from '../../../../core/services/plugin-config-client.service';
 import { IPluginApiFailure, ISignalkPlugin } from '../../../../core/interfaces/signalk-plugin-config.interfaces';
-import { FormsModule, NgForm } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatDividerModule } from '@angular/material/divider';
+import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSliderModule } from '@angular/material/slider';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatInputModule } from '@angular/material/input';
-import { MatSlideToggleModule, MatSlideToggleChange } from '@angular/material/slide-toggle';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSelectModule } from '@angular/material/select';
 import { MatRadioModule } from '@angular/material/radio';
 import { SignalKConnectionService } from '../../../../core/services/signalk-connection.service';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { compare } from 'compare-versions';
 import { WidgetTitleComponent } from '../../../../widget-kit/layout/widget-title/widget-title.component';
-import type { THistoryProviderChoice, WidgetTitleSize } from '../../../../core/interfaces/app-settings.interfaces';
+import type { WidgetTitleSize } from '../../../../core/interfaces/app-settings.interfaces';
 import { HistoryApiClientService, KIP_HISTORY_PROVIDER_ID } from '../../../../core/services/history-api-client.service';
 
 
+/**
+ * Settings › Display. Each change applies and is saved at once; the instance name when the user leaves its field.
+ */
 @Component({
     selector: 'settings-display',
     templateUrl: './display.component.html',
     styleUrls: ['./display.component.scss'],
     imports: [
         FormsModule,
-        MatDividerModule,
         MatIconModule,
-        MatButtonModule,
         MatSliderModule,
         MatExpansionModule,
         MatInputModule,
@@ -45,10 +45,10 @@ import { HistoryApiClientService, KIP_HISTORY_PROVIDER_ID } from '../../../../co
 export class SettingsDisplayComponent implements OnInit {
   private readonly DERIVED_DATA_PLUGIN_ID = 'derived-data';
   private readonly LIGHT_THEME_NAME = "light-theme";
-  private readonly displayForm = viewChild<NgForm>('displayForm');
   private readonly app = inject(AppService);
   private readonly toast = inject(ToastService);
-  private readonly settings = inject(SettingsService);
+  protected readonly config = inject(ConfigService);
+  protected readonly settings = this.config.settings;
   private readonly responsive = inject(BreakpointObserver);
   private readonly pluginConfig = inject(PluginConfigClientService);
   private readonly historyApi = inject(HistoryApiClientService);
@@ -59,35 +59,26 @@ export class SettingsDisplayComponent implements OnInit {
   /** Remote control publishes this display on the server: it needs Read/Write. */
   protected readonly canWrite = this.auth.canWrite;
   protected isPhonePortrait: Signal<BreakpointState>;
-  protected nightBrightness = signal<number>(0.27);
   protected isHistoryApiSupported = computed<boolean>(() => {
     const version = this.server.serverVersion$.getValue();
     return version ? compare(version, '2.22.1', ">=") : false;
   });
-  protected autoNightMode = model<boolean>(false);
+  /** On while its plugin requirement is checked; back off when it is not met. */
+  protected readonly autoNightMode = linkedSignal(() => this.settings.autoNightMode());
   protected hasDayNightSource = this.app.hasDayNightSource;
-  protected isRedNightMode = model<boolean>(false);
-  protected isLightTheme = model<boolean>(false);
-  /** Nothing is selected until the user chooses; the titles are then medium. */
-  protected widgetTitleSize = model<WidgetTitleSize | undefined>(undefined);
+  protected readonly minBrightness = MIN_NIGHT_MODE_BRIGHTNESS;
+  protected readonly isLightTheme = computed(() => this.settings.themeName() === this.LIGHT_THEME_NAME);
   protected readonly widgetTitleSizes: { value: WidgetTitleSize; label: string }[] = [
     { value: 'small', label: 'Small' },
     { value: 'medium', label: 'Medium' },
     { value: 'large', label: 'Large' },
     { value: 'proportional', label: 'Proportional' }
   ];
-  protected isRemoteControl = model<boolean>(false);
-  protected instanceName = model<string>('');
-  protected splitShellEnabled = model<boolean>(false);
-  protected splitShellSide = model<'left' | 'right'>('left');
-  protected splitShellSwipeDisabled = model<boolean>(false);
-  /** Where this display reads widget history: the KIP provider, or the server's default. */
-  protected providerMode = model<THistoryProviderChoice>(this.settings.historyProvider());
-  protected widgetHistoryDisabled = model<boolean>(false);
-  protected wakeLockDisabled = model<boolean>(false);
+  /** On, without a name yet: saved once the name is given. */
+  protected readonly isRemoteControl = linkedSignal(() => this.settings.isRemoteControl());
+  protected readonly instanceName = linkedSignal(() => this.settings.instanceName());
   /** The KIP plugin is one of the server's History providers. Until the server answers, KIP is offered. */
   protected isKipHistoryProviderAvailable = signal<boolean>(true);
-  protected isPathValidationDisabled = model<boolean>(this.settings.getDisablePathValidation());
   // Guards concurrent plugin enable checks to avoid stale promise handlers mutating state
   private _pluginCheckSeq = 0;
 
@@ -96,79 +87,68 @@ export class SettingsDisplayComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.nightBrightness.set(this.settings.getNightModeBrightness());
-    this.autoNightMode.set(this.settings.getAutoNightMode());
-    this.isLightTheme.set(this.settings.getThemeName() === this.LIGHT_THEME_NAME);
-    this.isRedNightMode.set(this.settings.getRedNightMode());
-    this.widgetTitleSize.set(this.settings.getWidgetTitleSize());
-    this.isRemoteControl.set(this.settings.getIsRemoteControl());
-    this.instanceName.set(this.settings.getInstanceName());
-    this.splitShellEnabled.set(this.settings.getSplitShellEnabled());
-    this.splitShellSide.set(this.settings.getSplitShellSide());
-    this.splitShellSwipeDisabled.set(this.settings.getSplitShellSwipeDisabled());
-    this.widgetHistoryDisabled.set(this.settings.getWidgetHistoryDisabled());
-    this.wakeLockDisabled.set(this.settings.getWakeLockDisabled());
     void this.checkKipHistoryProvider();
   }
 
-  protected saveAllSettings():void {
-    const form = this.displayForm();
-    if (!form || form.invalid) {
-      form?.form.markAllAsTouched();
-      this.toast.show('Please fill out required fields before saving.', 3000, true);
-      return;
-    }
-
-    // If auto night mode is enabled, validate plugin requirements before saving
-    if (this.autoNightMode()) {
-      const seq = ++this._pluginCheckSeq;
-      void this.validateAndSaveSettings(seq);
-      return;
-    }
-
-    void this.applyAndSaveSettings();
+  /**
+   * Applies and saves settings.
+   *
+   * @param changes The settings to change.
+   */
+  protected set(changes: Partial<IKipSettings>): void {
+    this.config.setSettings(changes);
   }
 
-  private async applyAndSaveSettings(): Promise<void> {
-    this.settings.setAutoNightMode(this.autoNightMode());
-    this.settings.setRedNightMode(this.isRedNightMode());
-    this.settings.setNightModeBrightness(this.nightBrightness());
-    this.settings.setIsRemoteControl(this.isRemoteControl());
-    if (this.isRemoteControl()) {
-      this.settings.setInstanceName(this.instanceName());
-    } else {
-      // If remote control is disabled, reset instance name
-      this.settings.setInstanceName('');
-    }
-
-    if (!this.app.isNightMode()) {
-      this.app.setBrightness(1);
-    }
-    if (this.isLightTheme()) {
-    this.settings.setThemeName(this.LIGHT_THEME_NAME);
-    } else {
-      this.settings.setThemeName("");
-    }
-    this.settings.setWidgetTitleSize(this.widgetTitleSize());
-    this.settings.setSplitShellEnabled(this.splitShellEnabled());
-    this.settings.setSplitShellSide(this.splitShellSide());
-    this.settings.setSplitShellSwipeDisabled(this.splitShellSwipeDisabled());
-    this.settings.setWidgetHistoryDisabled(this.widgetHistoryDisabled());
-    this.settings.setWakeLockDisabled(this.wakeLockDisabled());
-    this.settings.setDisablePathValidation(this.isPathValidationDisabled());
-    this.settings.setHistoryProvider(this.providerMode());
-    this.displayForm()?.form.markAsPristine();
-    this.toast.show("Configuration saved", 1000, true, 'message');
+  protected setLightTheme(light: boolean): void {
+    this.set({ themeName: light ? this.LIGHT_THEME_NAME : '' });
   }
 
-  private async validateAndSaveSettings(seq: number): Promise<void> {
+  /** Turning it off applies at once; turning it on first checks that sun data can arrive. */
+  protected setAutoNightMode(enabled: boolean): void {
+    this.autoNightMode.set(enabled);
+    const seq = ++this._pluginCheckSeq;
+    if (!enabled) {
+      this.set({ autoNightMode: false });
+      return;
+    }
+    void this.validateAndSaveAutoNightMode(seq);
+  }
+
+  /** Turning it off forgets the name; turning it on waits for a name. */
+  protected setRemoteControl(enabled: boolean): void {
+    this.isRemoteControl.set(enabled);
+    if (enabled) {
+      this.saveRemoteControl();
+    } else {
+      this.instanceName.set('');
+      this.set({ isRemoteControl: false, instanceName: '' });
+    }
+  }
+
+  /** Saves remote control once it has a name: other KIP displays list this one by it. */
+  protected saveRemoteControl(): void {
+    const name = this.instanceName();
+    if (this.isRemoteControl() && name) this.set({ isRemoteControl: true, instanceName: name });
+  }
+
+  /** While the slider moves: the brightness shows, in day mode too. */
+  protected previewBrightness(value: number): void {
+    this.app.setBrightness(value, this.app.isNightMode());
+  }
+
+  /** Once the slider is let go: saved, and in day mode the screen is bright again. */
+  protected saveBrightness(value: number): void {
+    this.set({ nightModeBrightness: value });
+    if (!this.app.isNightMode()) this.app.setBrightness(1);
+  }
+
+  private async validateAndSaveAutoNightMode(seq: number): Promise<void> {
     const isValid = await this.validateAndHandleAutoNightRequirement(seq);
     if (seq !== this._pluginCheckSeq) return;
 
     if (isValid) {
-      await this.applyAndSaveSettings();
+      this.set({ autoNightMode: true });
     } else {
-      // Reset toggle and abort save
       this.autoNightMode.set(false);
     }
   }
@@ -176,11 +156,6 @@ export class SettingsDisplayComponent implements OnInit {
   private async checkKipHistoryProvider(): Promise<void> {
     const providers = await this.historyApi.getProviders();
     this.isKipHistoryProviderAvailable.set(providers?.includes(KIP_HISTORY_PROVIDER_ID) ?? false);
-  }
-
-  protected isAutoNightModeSupported(e: MatSlideToggleChange): void {
-    this.displayForm()?.form.markAsDirty();
-    this.autoNightMode.set(e.checked);
   }
 
   private async validateAndHandleAutoNightRequirement(seq: number): Promise<boolean> {
@@ -345,11 +320,5 @@ export class SettingsDisplayComponent implements OnInit {
 
   private cloneConfig(configuration: Record<string, unknown>): Record<string, unknown> {
     return JSON.parse(JSON.stringify(configuration || {})) as Record<string, unknown>;
-  }
-
-  protected setBrightness(value: number): void {
-    this.displayForm()?.form.markAsDirty();
-    this.nightBrightness.set(value);
-    this.app.setBrightness(value, this.app.isNightMode());
   }
 }
