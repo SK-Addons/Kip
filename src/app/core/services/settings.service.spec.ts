@@ -95,9 +95,6 @@ describe('SettingsService', () => {
   });
 
   describe('startup with a configuration to upgrade', () => {
-    const connection = {
-      configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: true
-    };
     const dashboards = [{ id: 'd-0', name: 'Main', configuration: [] }];
     let patchConfig: ReturnType<typeof vi.fn>;
     let setConfig: ReturnType<typeof vi.fn>;
@@ -109,7 +106,6 @@ describe('SettingsService', () => {
     /** Starts SettingsService with the configuration on the server (signed in) or in the browser. */
     const start = (configVersion: number, signedIn: boolean, appExtra: Record<string, unknown> = {}, level: TSkUserLevel = 'readwrite'): SettingsService => {
       const app = { configVersion, notificationConfig: {}, unitDefaults: {}, dataSets: [], ...appExtra };
-      localStorage.setItem('connectionConfig', JSON.stringify(connection));
       localStorage.setItem('appConfig', JSON.stringify(app));
       localStorage.setItem('dashboardsConfig', JSON.stringify(dashboards));
       localStorage.setItem('themeConfig', JSON.stringify({ themeName: '' }));
@@ -143,11 +139,10 @@ describe('SettingsService', () => {
 
     afterEach(() => localStorage.clear());
 
-    it.each([12, 13])('keeps the connection settings with a version %i configuration', version => {
+    it.each([12, 13])('asks for an upgrade of a version 12 configuration only (version %i)', version => {
       const service = start(version, true);
 
       expect(service.configUpgrade()).toBe(version === 12);
-      expect(service.getConnectionConfig()).toMatchObject({ configVersion: 13, kipUUID: 'kip-1', signInExpected: true });
     });
 
     it('does not save the old shared configuration over the upgraded one', () => {

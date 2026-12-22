@@ -4,6 +4,7 @@ import { UntypedFormBuilder, UntypedFormGroup, Validators, FormsModule, Reactive
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { SettingsService } from '../../../../core/services/settings.service';
+import { DeviceConfigService } from '../../../../core/config/device-config.service';
 import { IConfig } from '../../../../core/interfaces/app-settings.interfaces';
 import { StorageService } from '../../../../core/services/storage.service';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -33,6 +34,9 @@ interface IRemoteConfigOption extends IRemoteConfig {
 })
 export class SettingsConfigComponent {
   private settings = inject(SettingsService);
+  private readonly deviceConfig = inject(DeviceConfigService);
+  /** A display with device access keeps its connection configuration: its token is tied to its id (D17). */
+  protected readonly canResetConnection = this.deviceConfig.canReset;
   private storageSvc = inject(StorageService);
   private toast = inject(ToastService);
   private auth = inject(AuthenticationService);
@@ -226,7 +230,7 @@ export class SettingsConfigComponent {
   }
 
   public resetConnectionToDefault() {
-    this.settings.resetConnection();
+    if (this.deviceConfig.reset()) this.settings.reloadApp();
   }
 
   public loadDemoConfig() {

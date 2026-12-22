@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { restartSignalK } from '../../support/bench';
-import { action, requestDeviceAccessAtStartup, restartsKip, sessionBlock } from '../../support/kip';
+import { action, kipUUID, requestDeviceAccessAtStartup, restartsKip, sessionBlock } from '../../support/kip';
 import { SignalKAdmin } from '../../support/signalk-admin';
 
 // The bench refuses anonymous read and accepts device access requests (M2−). Each test has a new
@@ -49,6 +49,17 @@ test('U-A5 Remove device access: KIP goes back to the sign-in dialog', async ({ 
   await action(page, 'remove-device-access').click();
 
   await expect(action(page, 'request-device')).toBeVisible({ timeout: 30_000 });
+});
+
+test('D17 a device keeps its id: Reset connection is greyed until device access is removed', async ({ page }) => {
+  const clientId = await requestDeviceAccessAtStartup(page);
+  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+  await sessionBlock(page);
+
+  await page.getByRole('tab', { name: 'Configurations' }).click();
+
+  await expect(action(page, 'reset-connection')).toBeDisabled();
+  expect(await kipUUID(page)).toBe(clientId);
 });
 
 test('E6 a revoked device: at the next start KIP drops its token and shows the sign-in dialog', async ({ page }) => {

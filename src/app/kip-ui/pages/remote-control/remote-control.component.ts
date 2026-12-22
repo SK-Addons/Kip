@@ -6,7 +6,7 @@ import { MatListModule } from '@angular/material/list';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { IKipDisplayInfo, IKipDisplayScreen } from '../../../core/interfaces/app-interfaces';
-import { SettingsService } from '../../../core/services/settings.service';
+import { DeviceConfigService } from '../../../core/config/device-config.service';
 import { TileLargeIconComponent } from '../../shared/tile-large-icon/tile-large-icon.component';
 import { MatIconModule } from '@angular/material/icon';
 import { DataService } from '../../../core/services/data.service';
@@ -23,13 +23,12 @@ import { SignalkRequestsService } from '../../../core/services/signalk-requests.
 export class RemoteControlComponent {
   private readonly COMMAND_REQUEST_ACTIVE_SCREEN_PATH = 'self.kip.remote.requestActiveScreen';
 
-  private readonly _settings = inject(SettingsService);
   private readonly _data = inject(DataService);
   private readonly _requests = inject(SignalkRequestsService);
   private readonly _destroyRef = inject(DestroyRef);
 
   protected readonly pageTitle = 'Remote Control';
-  private readonly appID = this._settings.KipUUID;
+  private readonly appID = inject(DeviceConfigService).kipUUID();
   private displayId = signal<string | null>(null);
   protected selectedDisplayButtonId = signal<string | null>(null);
   protected readonly screensLoading = signal<boolean>(false);

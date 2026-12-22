@@ -8,14 +8,15 @@
 **/
 import { inject, Injectable, Injector } from '@angular/core';
 import { Router } from '@angular/router';
-import { IConfig, IConnectionConfig } from "../interfaces/app-settings.interfaces";
+import { IConfig } from "../interfaces/app-settings.interfaces";
 import { HTTP_DISCOVERY_TIMEOUT_MS, SignalKConnectionService } from "./signalk-connection.service";
 import { AuthenticationService } from '../session/authentication.service';
 import { SsoSignInService } from '../session/sso-sign-in.service';
 import { ssoProviderName } from '../session/sso-sign-in.util';
 import type { ISsoInfo } from '../interfaces/signalk-auth.interfaces';
 import { configStorageFor, needsSignInPage } from '../session/config-storage.util';
-import { DefaultConnectionConfig, defaultConfig } from '../../../default-config/config.blank.const';
+import { defaultConfig } from '../../../default-config/config.blank.const';
+import { DeviceConfigService } from '../config/device-config.service';
 import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
 import { DialogService } from './dialog.service';
 import { DataService } from './data.service';
@@ -27,28 +28,6 @@ import { DatasetStreamService } from './dataset-stream.service';
 import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './settings.service';
 
-const CONNECTION_CONFIG_KEY = 'connectionConfig';
-
-/** What the upgrade reads from version 12 connection settings; the other fields are dropped. */
-interface IConnectionConfigV12 {
-  kipUUID: string;
-  signalKSubscribeAll?: boolean;
-  /** The configuration is on the server, so a user signs in on this device. */
-  useSharedConfig?: boolean;
-}
-
-/**
- * Keeps only what KIP still needs. The server is always the one that serves KIP, the session cookie
- * replaces the stored user name and password, and the server config name is always `default`.
- */
-function upgradeConnectionV12(config: IConnectionConfigV12): IConnectionConfig {
-  return {
-    configVersion: 13,
-    kipUUID: config.kipUUID,
-    unsubscribeRemoteSources: config.signalKSubscribeAll === false,
-    signInExpected: config.useSharedConfig ?? true
-  };
-}
 /** Id of the status line under the startup spinner, in index.html. */
 const LOADER_STATUS_ID = 'loader-status';
 export type TBootstrapStatus = 'starting' | 'ready' | 'degraded';
@@ -78,12 +57,12 @@ export type TStartupOutcome = 'start' | 'restart';
 
 @Injectable()
 export class AppNetworkInitService {
-  private config: IConnectionConfig = { ...DefaultConnectionConfig };
   /** A sign-in at startup reloads KIP: the rest of the startup must not run. */
   private restarting = false;
 
   private readonly connection = inject(SignalKConnectionService);
   private readonly auth = inject(AuthenticationService);
+  private readonly deviceConfig = inject(DeviceConfigService);
   private readonly sso = inject(SsoSignInService);
   private readonly connectionStateMachine = inject(ConnectionStateMachine);
   private readonly router = inject(Router);
@@ -123,7 +102,6 @@ export class AppNetworkInitService {
     let startupDegraded = false;
     // The spinner shows the connection steps until Angular replaces it with the app.
     const connectionSteps = this.connectionStateMachine.status$.subscribe(status => this.showStartupStep(status.message));
-    this.loadLocalStorageConfig();
     this.preloadFonts();
     this.internetReachability.start();
 
@@ -135,7 +113,7 @@ export class AppNetworkInitService {
       this.showStartupStep('Checking sign-in...');
       let session = await sessionCheck;
       if (session.kind === 'user') this.sso.resetAutoAttempts();
-      if (needsSignInPage(session, this.config.signInExpected)) {
+      if (needsSignInPage(session, this.deviceConfig.signInExpected())) {
         if (await this.signInAtStartup()) return;
         session = this.auth.session();
       }
@@ -281,7 +259,7 @@ export class AppNetworkInitService {
    */
   private async connectToServer(): Promise<void> {
     try {
-      await this.connection.initializeConnection(!this.config.unsubscribeRemoteSources);
+      await this.connection.initializeConnection(!this.deviceConfig.unsubscribeRemoteSources());
     } catch (error) {
       console.warn('[AppInit Network Service] Connection failed. Waiting for the HTTP retries.', error);
       const finalState = await this.waitForHttpRetryCompletion();
@@ -350,7 +328,7 @@ export class AppNetworkInitService {
   private async signInAtStartup(): Promise<boolean> {
     const sso = this.auth.session().sso;
     // Automatic SSO (D14): only for someone who chose to sign in on this display, not after a Sign out.
-    if (sso.enabled && sso.autoLogin && this.config.signInExpected && this.sso.autoSignIn(sso) === 'redirected') {
+    if (sso.enabled && sso.autoLogin && this.deviceConfig.signInExpected() && this.sso.autoSignIn(sso) === 'redirected') {
       this.leaveForSso(sso);
       return true;
     }
@@ -366,8 +344,7 @@ export class AppNetworkInitService {
         }
         continue;
       }
-      this.config.signInExpected = result === 'signed-in' || result === 'sso';
-      this.setLocalStorageConfig();
+      this.deviceConfig.setSignInExpected(result === 'signed-in' || result === 'sso');
       if (result === 'sso') {
         this.sso.signIn(sso);
         this.leaveForSso(sso);
@@ -393,7 +370,7 @@ export class AppNetworkInitService {
       stopped = true;
       this.auth.cancelDeviceAccessRequest();
     });
-    const outcome = await this.auth.requestDeviceAccess(this.config.kipUUID);
+    const outcome = await this.auth.requestDeviceAccess(this.deviceConfig.kipUUID());
     if (!stopped) waiting.close();
     await closed;
     if (outcome === 'denied' || outcome === 'failed') {
@@ -459,41 +436,6 @@ export class AppNetworkInitService {
       return legacyConfigVersion === 10;
     } catch {
       return false;
-    }
-  }
-
-  private setLocalStorageConfig(): void {
-    localStorage.setItem(CONNECTION_CONFIG_KEY, JSON.stringify(this.config));
-  }
-
-  private loadLocalStorageConfig(): void {
-    const raw = localStorage.getItem(CONNECTION_CONFIG_KEY);
-    this.config = raw ? JSON.parse(raw) as IConnectionConfig : { ...DefaultConnectionConfig };
-
-    if (!raw) {
-      console.log('[AppInit Network Service] Connection Configuration not found. Creating default configuration');
-      this.setLocalStorageConfig();
-    }
-
-    if (this.config.configVersion == 9) {
-      this.config.configVersion = 10;
-      this.setLocalStorageConfig();
-      console.log(`[AppInit Network Service] Upgrading Connection version from 9 to 10`);
-    }
-    if (this.config.configVersion == 10) {
-      this.config.configVersion = 11;
-      this.setLocalStorageConfig();
-      console.log(`[AppInit Network Service] Upgrading Connection version from 10 to 11`);
-    }
-    if (this.config.configVersion == 11) {
-      this.config.configVersion = 12;
-      this.setLocalStorageConfig();
-      console.log(`[AppInit Network Service] Upgrading Connection version from 11 to 12`);
-    }
-    if (this.config.configVersion == 12) {
-      this.config = upgradeConnectionV12(this.config as IConnectionConfigV12);
-      this.setLocalStorageConfig();
-      console.log(`[AppInit Network Service] Upgrading Connection version from 12 to 13`);
     }
   }
 

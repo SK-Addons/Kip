@@ -1,0 +1,101 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it } from 'vitest';
+import { AuthenticationService } from '../session/authentication.service';
+import { DeviceConfigService, readDeviceConfig } from './device-config.service';
+
+const KEY = 'connectionConfig';
+const stored = (): unknown => JSON.parse(localStorage.getItem(KEY) ?? 'null');
+
+describe('DeviceConfigService', () => {
+  const start = (device = false): DeviceConfigService => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: AuthenticationService, useValue: { isDeviceSession: signal(device) } }]
+    });
+    return TestBed.inject(DeviceConfigService);
+  };
+
+  afterEach(() => localStorage.clear());
+
+  it('creates and keeps a configuration for a display that has none', () => {
+    const service = start();
+
+    expect(service.kipUUID()).toMatch(/\S+/);
+    expect(service.signInExpected()).toBe(true);
+    expect(service.unsubscribeRemoteSources()).toBe(false);
+    expect(stored()).toEqual({ configVersion: 13, kipUUID: service.kipUUID(), unsubscribeRemoteSources: false, signInExpected: true });
+  });
+
+  it('reads the stored configuration', () => {
+    localStorage.setItem(KEY, JSON.stringify({ configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: true, signInExpected: false }));
+
+    const service = start();
+
+    expect(service.kipUUID()).toBe('kip-1');
+    expect(service.unsubscribeRemoteSources()).toBe(true);
+    expect(service.signInExpected()).toBe(false);
+  });
+
+  it('saves each change at once', () => {
+    const service = start();
+
+    service.setSignInExpected(false);
+    service.setUnsubscribeRemoteSources(true);
+
+    expect(stored()).toMatchObject({ signInExpected: false, unsubscribeRemoteSources: true });
+    expect(service.signInExpected()).toBe(false);
+  });
+
+  it('gives a new id when it starts over', () => {
+    localStorage.setItem(KEY, JSON.stringify({ configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: true, signInExpected: false }));
+    const service = start();
+
+    expect(service.reset()).toBe(true);
+
+    expect(service.kipUUID()).not.toBe('kip-1');
+    expect(stored()).toEqual({ configVersion: 13, kipUUID: service.kipUUID(), unsubscribeRemoteSources: false, signInExpected: true });
+  });
+
+  it('D17 keeps the id of a display with device access', () => {
+    localStorage.setItem(KEY, JSON.stringify({ configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: true }));
+    const service = start(true);
+
+    expect(service.canReset()).toBe(false);
+    expect(service.reset()).toBe(false);
+    expect(service.kipUUID()).toBe('kip-1');
+  });
+});
+
+describe('readDeviceConfig', () => {
+  it.each([true, false])('E9 upgrades version 12 settings to what KIP still needs (useSharedConfig %s)', useSharedConfig => {
+    const raw = JSON.stringify({
+      configVersion: 12, kipUUID: 'kip-1', signalKUrl: 'http://other-boat:3000', proxyEnabled: false, signalKSubscribeAll: true,
+      useDeviceToken: false, loginName: 'captain', loginPassword: 'secret', useSharedConfig, sharedConfigName: 'default'
+    });
+
+    expect(readDeviceConfig(raw)).toEqual({
+      config: { configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: useSharedConfig },
+      changed: true
+    });
+  });
+
+  it('keeps an older choice to leave out remote sources', () => {
+    const raw = JSON.stringify({ configVersion: 9, kipUUID: 'kip-1', signalKSubscribeAll: false, useSharedConfig: false });
+
+    expect(readDeviceConfig(raw).config).toMatchObject({ kipUUID: 'kip-1', unsubscribeRemoteSources: true });
+  });
+
+  it.each([null, 'not json', '42', JSON.stringify({ configVersion: 99, kipUUID: 'kip-1' })])('starts a new configuration from %s', raw => {
+    const { config, changed } = readDeviceConfig(raw);
+
+    expect(changed).toBe(true);
+    expect(config).toMatchObject({ configVersion: 13, unsubscribeRemoteSources: false, signInExpected: true });
+    expect(config.kipUUID).not.toBe('kip-1');
+  });
+
+  it('leaves a current configuration as it is', () => {
+    const config = { configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: true };
+
+    expect(readDeviceConfig(JSON.stringify(config))).toEqual({ config, changed: false });
+  });
+});

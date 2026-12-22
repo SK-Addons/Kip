@@ -4,7 +4,7 @@ import { MatButton } from '@angular/material/button';
 import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { AuthenticationService, type TDeviceAccessOutcome } from '../../../../../core/session/authentication.service';
-import { SettingsService } from '../../../../../core/services/settings.service';
+import { DeviceConfigService } from '../../../../../core/config/device-config.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { DialogService } from '../../../../../core/services/dialog.service';
 import { SsoSignInService } from '../../../../../core/session/sso-sign-in.service';
@@ -133,7 +133,7 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
 })
 export class SettingsSessionComponent {
   private readonly auth = inject(AuthenticationService);
-  private readonly settings = inject(SettingsService);
+  private readonly deviceConfig = inject(DeviceConfigService);
   private readonly toast = inject(ToastService);
   private readonly dialogs = inject(DialogService);
   private readonly sso = inject(SsoSignInService);
@@ -147,24 +147,24 @@ export class SettingsSessionComponent {
         // Signing in (as another user) replaces the session cookie; KIP then restarts with that user.
         if (await firstValueFrom(this.dialogs.openSignInDialog(false)) === 'sso') {
           // The page leaves for the provider and comes back signed in (D13).
-          this.settings.setSignInExpected(true);
+          this.deviceConfig.setSignInExpected(true);
           this.sso.signIn(this.auth.session().sso);
         }
         break;
       case 'sign-out':
         // KIP restarts without a user and stays so: no sign-in page at the next start.
-        this.settings.setSignInExpected(false);
+        this.deviceConfig.setSignInExpected(false);
         await this.auth.logout();
         break;
       case 'request-device-access':
         if (await firstValueFrom(this.dialogs.openDeviceAccessDialog(false))) {
           // An approved token restarts KIP as the device (identityChanged$): nothing to say here.
-          this.tellDeviceAccessOutcome(await this.auth.requestDeviceAccess(this.settings.KipUUID));
+          this.tellDeviceAccessOutcome(await this.auth.requestDeviceAccess(this.deviceConfig.kipUUID()));
         }
         break;
       case 'remove-device-access':
         // KIP restarts on the sign-in dialog: the user chooses how this display connects now.
-        this.settings.setSignInExpected(true);
+        this.deviceConfig.setSignInExpected(true);
         this.auth.removeDeviceAccessToken();
         break;
       case 'cancel-request':

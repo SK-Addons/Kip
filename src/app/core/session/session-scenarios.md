@@ -3,7 +3,8 @@
 The sign-in, access and configuration-storage behaviour KIP supports. Code in `core/session/` (session,
 SSO, interceptor, where the configuration goes), `kip-ui/session/` (sign-in, device access and first-start
 dialogs), `app-initNetwork.service.ts`, `settings.service.ts` (where the configuration is read and saved),
-`storage.service.ts`, `signalk-requests.service.ts` and the Session block follows this file. When a change
+`storage.service.ts`, `signalk-requests.service.ts`, `core/config/device-config.service.ts` (this display's
+id and sign-in choice) and the Session block follows this file. When a change
 contradicts it, decide first whether the scenario or the code changes; a scenario and its test change
 together. Each combination (`C3`), use case (`U-B3`) and event (`E4`) has an id that its test names.
 
@@ -350,6 +351,9 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   Admin; security off allows both. KIP skips what the rights forbid instead of getting a refusal, and
   greys an offer it cannot carry out, saying why. Reading data and history stays open to every session
   the server lets read. The KIP plugin applies the same rule on its routes (#1067).
+- **D17 A device display keeps its id.** Its device access token is tied to the display's id
+  (`kipUUID`). Resetting the connection configuration (Settings › Configuration) would give it a new id,
+  so it is greyed for a device, with a note: Remove device access first (D4).
 
 ## 9. Open questions
 

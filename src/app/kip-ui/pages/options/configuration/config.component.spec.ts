@@ -5,6 +5,7 @@ import { SettingsConfigComponent } from './config.component';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { StorageService } from '../../../../core/services/storage.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { DeviceConfigService } from '../../../../core/config/device-config.service';
 import { SettingsService } from '../../../../core/services/settings.service';
 
 const isSignedIn = signal(false);
@@ -39,7 +40,6 @@ describe('SettingsConfigComponent', () => {
     replaceConfig: ReturnType<typeof vi.fn>;
     reloadApp: ReturnType<typeof vi.fn>;
     resetSettings: ReturnType<typeof vi.fn>;
-    resetConnection: ReturnType<typeof vi.fn>;
     loadDemoConfig: ReturnType<typeof vi.fn>;
   };
 
@@ -70,7 +70,6 @@ describe('SettingsConfigComponent', () => {
       replaceConfig: vi.fn(),
       reloadApp: vi.fn(),
       resetSettings: vi.fn(),
-      resetConnection: vi.fn(),
       loadDemoConfig: vi.fn()
     };
 
@@ -97,6 +96,34 @@ describe('SettingsConfigComponent', () => {
 
   it('should be created', () => {
     expect(component).toBeTruthy();
+  });
+
+  describe('reset connection', () => {
+    const resetButton = (): HTMLButtonElement =>
+      fixture.nativeElement.querySelector('[data-action="reset-connection"]');
+
+    afterEach(() => localStorage.clear());
+
+    it('gives this display a new id, then restarts KIP', () => {
+      const deviceConfig = TestBed.inject(DeviceConfigService);
+      const id = deviceConfig.kipUUID();
+
+      resetButton().click();
+
+      expect(deviceConfig.kipUUID()).not.toBe(id);
+      expect(settingsMock.reloadApp).toHaveBeenCalled();
+    });
+
+    it('D17 is greyed for a display with device access, which keeps its id', () => {
+      const deviceConfig = TestBed.inject(DeviceConfigService);
+      const id = deviceConfig.kipUUID();
+      signInAsDevice();
+      fixture.detectChanges();
+
+      expect(resetButton().disabled).toBe(true);
+      expect(deviceConfig.reset()).toBe(false);
+      expect(deviceConfig.kipUUID()).toBe(id);
+    });
   });
 
   it('derives auth state and config options from signals', async () => {
