@@ -12,7 +12,7 @@ import { DefaultNotificationConfig } from '../../../default-config/config.blank.
 import { DemoAppConfig, DemoThemeConfig, DemoDashboardsConfig } from '../../../default-config/config.demo.const';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
-import { StorageService } from './storage.service';
+import { StorageService, TConfigPart } from './storage.service';
 import { Dashboard } from './dashboard.service';
 import { SignalKConnectionService } from '../services/signalk-connection.service';
 import { AuthenticationService } from '../session/authentication.service';
@@ -820,7 +820,7 @@ export class SettingsService {
     return storageObject;
   }
 
-  private patchSharedConfig(objType: string, value: unknown): void {
+  private patchSharedConfig(objType: TConfigPart, value: unknown): void {
     // Read-only access keeps changes in memory until KIP reloads.
     if (this.savesPaused || this.configStorage !== 'server') return;
     this.storage.patchConfig(objType, value);

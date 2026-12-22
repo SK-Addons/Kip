@@ -24,6 +24,28 @@ export function joinUrl(base: string, path: string): string {
   return trimmedPath ? `${trimmedBase}/${trimmedPath}` : `${trimmedBase}/`;
 }
 
+const V1_API_PATH = /\/v1\/api\/?$/;
+
+/**
+ * The v1 applicationData URL, beside the v1 API URL that discovery gives (a relative URL resolves against
+ * the page). Signal K has no v2 applicationData API.
+ *
+ * @param v1Url The v1 API URL, such as `http://boat:3000/signalk/v1/api/`.
+ * @returns `http://boat:3000/signalk/v1/applicationData/`, or `null` for a URL that does not end in `/v1/api/`.
+ * @example applicationDataUrlBesideV1('http://boat:3000/signalk/v1/api/') // 'http://boat:3000/signalk/v1/applicationData/'
+ */
+export function applicationDataUrlBesideV1(v1Url: string | null): string | null {
+  if (!v1Url) return null;
+  try {
+    const url = new URL(v1Url, window.location.href);
+    if (!V1_API_PATH.test(url.pathname)) return null;
+    url.pathname = url.pathname.replace(V1_API_PATH, '/v1/applicationData/');
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Maps any error raised by an `HttpClient` call to a Signal K HTTP error.
  *
