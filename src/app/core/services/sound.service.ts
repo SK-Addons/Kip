@@ -1,7 +1,7 @@
 import { computed, DestroyRef, inject, Service } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppLifecycleService } from './app-lifecycle.service';
-import { SettingsService } from './settings.service';
+import { ConfigService } from '../config/config.service';
 import { UserActivationService } from './user-activation.service';
 
 /** A sound file of KIP: `src/assets/<name>.mp3`. */
@@ -63,11 +63,8 @@ type NavigatorWithAudioSession = Navigator & { audioSession?: { type: string } }
  */
 @Service()
 export class SoundService {
-  private readonly settings = inject(SettingsService);
   private readonly activation = inject(UserActivationService);
-  private readonly config = toSignal(this.settings.getNotificationServiceConfigAsO(), {
-    initialValue: this.settings.getNotificationConfig()
-  });
+  private readonly config = inject(ConfigService).settings.notificationConfig;
   /** True when the app sounds play: sounds on, and app sounds not muted. */
   public readonly appSoundsOn = computed(() => {
     const sound = this.config().sound;

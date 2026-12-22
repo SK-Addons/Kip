@@ -51,6 +51,9 @@ export const DEFAULT_SETTINGS: Readonly<IKipSettings> = {
   themeName: DefaultThemeConfig.themeName
 };
 
+/** The darkest night mode brightness: below it the screen is black, and its own slider cannot be found again. */
+export const MIN_NIGHT_MODE_BRIGHTNESS = 0.05;
+
 type TRule<T> = (value: unknown) => T | undefined;
 const bool: TRule<boolean> = value => typeof value === 'boolean' ? value : undefined;
 const text: TRule<string> = value => typeof value === 'string' ? value : undefined;
@@ -63,7 +66,7 @@ const oneOf = <T>(...choices: readonly T[]): TRule<T> => value => choices.find(c
 const RULES: { [K in TSettingKey]: TRule<IKipSettings[K]> } = {
   autoNightMode: bool,
   redNightMode: bool,
-  nightModeBrightness: between(0, 1),
+  nightModeBrightness: between(MIN_NIGHT_MODE_BRIGHTNESS, 1),
   isRemoteControl: bool,
   instanceName: text,
   unitDefaults: object<IUnitDefaults>(),

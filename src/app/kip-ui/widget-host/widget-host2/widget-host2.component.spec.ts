@@ -16,7 +16,8 @@ import { WidgetService } from '../../../core/services/widget.service';
 import { AppService } from '../../../core/services/app-service';
 import { DashboardHistorySeriesSyncService } from '../../../core/services/dashboard-history-series-sync.service';
 import { DragStateService } from '../../../core/services/drag-state.service';
-import { SettingsService } from '../../../core/services/settings.service';
+import { ConfigService } from '../../../core/config/config.service';
+import { fakeConfigService } from '../../../../test-helpers/config.test-helper';
 import { UnitsService } from '../../../core/services/units.service';
 import { KipSeriesApiClientService } from '../../../core/services/kip-series-api-client.service';
 import { IWidget } from '../../../core/interfaces/widgets-interface';
@@ -114,12 +115,7 @@ describe('WidgetHost2Component', () => {
             providers: [
                 { provide: DashboardService, useValue: dashboard },
                 { provide: DialogService, useValue: dialogServiceMock },
-                {
-                    provide: SettingsService,
-                    useValue: {
-                        getWidgetHistoryDisabled: () => false
-                    }
-                },
+                { provide: ConfigService, useValue: fakeConfigService({ widgetHistoryDisabled: false }) },
                 {
                     provide: UnitsService,
                     useValue: {

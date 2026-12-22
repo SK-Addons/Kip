@@ -3,9 +3,8 @@ import { beforeEach, describe, expect, it, afterEach } from 'vitest';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 import { SignalKConnectionService, IEndpointStatus } from './signalk-connection.service';
-import { signal } from '@angular/core';
-import { SettingsService } from './settings.service';
-import type { THistoryProviderChoice } from '../interfaces/app-settings.interfaces';
+import { ConfigService } from '../config/config.service';
+import { fakeConfigService } from '../../../test-helpers/config.test-helper';
 import { HistoryApiClientService, withHistorySource } from './history-api-client.service';
 
 class SignalKConnectionServiceStub {
@@ -23,7 +22,7 @@ describe('HistoryApiClientService', () => {
   let service: HistoryApiClientService;
   let httpMock: HttpTestingController;
   let connectionStub: SignalKConnectionServiceStub;
-  const historyProvider = signal<THistoryProviderChoice>('kip');
+  const config = fakeConfigService({ historyProvider: 'kip' });
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -31,7 +30,7 @@ describe('HistoryApiClientService', () => {
       providers: [
         HistoryApiClientService,
         { provide: SignalKConnectionService, useClass: SignalKConnectionServiceStub },
-        { provide: SettingsService, useValue: { historyProvider } }
+        { provide: ConfigService, useValue: config }
       ]
     });
 
@@ -107,7 +106,7 @@ describe('HistoryApiClientService', () => {
     });
 
     it('reads from the server default, without asking for the providers, when this display chose it', async () => {
-      historyProvider.set('default');
+      config.setSettings({ historyProvider: 'default' });
       try {
         const contexts = service.getContexts({ duration: 'PT1H' });
         await new Promise(resolve => setTimeout(resolve));
@@ -117,7 +116,7 @@ describe('HistoryApiClientService', () => {
         req.flush(['vessels.self']);
         await contexts;
       } finally {
-        historyProvider.set('kip');
+        config.setSettings({ historyProvider: 'kip' });
       }
     });
 

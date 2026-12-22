@@ -1,14 +1,15 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { SettingsUnitsComponent } from './units.component';
-import { IUnitDefaults, UnitsService } from '../../../../core/services/units.service';
-import { SettingsService } from '../../../../core/services/settings.service';
-import { ToastService } from '../../../../core/services/toast.service';
+import { UnitsService } from '../../../../core/services/units.service';
+import { ConfigService } from '../../../../core/config/config.service';
+import { fakeConfigService, IFakeConfigService } from '../../../../../test-helpers/config.test-helper';
 
 describe('SettingsUnitsComponent', () => {
-  let defaults: Partial<IUnitDefaults>;
+  let config: IFakeConfigService;
 
   beforeEach(() => {
+    config = fakeConfigService({ unitDefaults: { Speed: 'knots', Depth: 'm' } });
     TestBed.configureTestingModule({
       imports: [SettingsUnitsComponent],
       providers: [
@@ -16,32 +17,33 @@ describe('SettingsUnitsComponent', () => {
           provide: UnitsService,
           useValue: {
             getConversions: () => [
-              { group: 'Speed', units: [{ measure: 'knots', description: 'Knots' }] },
+              { group: 'Speed', units: [{ measure: 'knots', description: 'Knots' }, { measure: 'kph', description: 'kph' }] },
               { group: 'Position', units: [] }
             ],
           },
         },
-        { provide: SettingsService, useValue: { getDefaultUnits: () => defaults, setDefaultUnits: vi.fn() } },
-        { provide: ToastService, useValue: { show: vi.fn() } },
+        { provide: ConfigService, useValue: config },
       ],
     });
   });
 
-  const saveButton = (element: HTMLElement) => element.querySelector<HTMLButtonElement>('button[type="submit"]');
+  it('lists the unit groups, without Position, each with its default', async () => {
+    const fixture = TestBed.createComponent(SettingsUnitsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable(); // the select shows its value once its options are there
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
 
-  it('enables Save when every group has a default', () => {
-    defaults = { Speed: 'knots' };
+    expect([...element.querySelectorAll('mat-label')].map(label => label.textContent?.trim())).toEqual(['Speed']);
+    expect(element.querySelector('mat-select')?.textContent).toContain('Knots');
+  });
+
+  it('saves a unit as soon as it is chosen, keeping the other groups', () => {
     const fixture = TestBed.createComponent(SettingsUnitsComponent);
     fixture.detectChanges();
 
-    expect(saveButton(fixture.nativeElement)?.disabled).toBe(false);
-  });
+    (fixture.componentInstance as unknown as { choose: (group: string, measure: string) => void }).choose('Speed', 'kph');
 
-  it('disables Save from the first check when a group has no saved default', () => {
-    defaults = {};
-    const fixture = TestBed.createComponent(SettingsUnitsComponent);
-
-    expect(() => fixture.detectChanges()).not.toThrow();
-    expect(saveButton(fixture.nativeElement)?.disabled).toBe(true);
+    expect(config.setSettings).toHaveBeenCalledWith({ unitDefaults: { Speed: 'kph', Depth: 'm' } });
   });
 });

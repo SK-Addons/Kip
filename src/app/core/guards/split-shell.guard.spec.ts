@@ -1,19 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Router, UrlSegment, UrlTree } from '@angular/router';
-import { SettingsService } from '../services/settings.service';
+import { ConfigService } from '../config/config.service';
+import { fakeConfigService, IFakeConfigService } from '../../../test-helpers/config.test-helper';
 import { splitShellGuard } from './split-shell.guard';
 
-class MockSettingsService {
-    public splitShellEnabled = false;
-
-    public getSplitShellEnabled(): boolean {
-        return this.splitShellEnabled;
-    }
-}
-
 describe('splitShellGuard', () => {
-    let settings: MockSettingsService;
+    let config: IFakeConfigService;
     let router: Router;
     let createUrlTreeMock: ReturnType<typeof vi.fn>;
     let defaultTree: UrlTree;
@@ -28,18 +21,17 @@ describe('splitShellGuard', () => {
         defaultTree = {} as UrlTree;
         createUrlTreeMock.mockReturnValue(defaultTree);
 
+        config = fakeConfigService({ splitShellEnabled: false });
         TestBed.configureTestingModule({
             providers: [
-                { provide: SettingsService, useClass: MockSettingsService },
+                { provide: ConfigService, useValue: config },
                 { provide: Router, useValue: router }
             ]
         });
-
-        settings = TestBed.inject(SettingsService) as unknown as MockSettingsService;
     });
 
     it('normalizes root URL to chartplotter/0 when split-shell is enabled', () => {
-        settings.splitShellEnabled = true;
+        config.setSettings({ splitShellEnabled: true });
 
         const result = runGuard([]);
 
@@ -48,7 +40,7 @@ describe('splitShellGuard', () => {
     });
 
     it('normalizes root URL to dashboard/0 when split-shell is disabled', () => {
-        settings.splitShellEnabled = false;
+        config.setSettings({ splitShellEnabled: false });
 
         const result = runGuard([]);
 
@@ -57,7 +49,7 @@ describe('splitShellGuard', () => {
     });
 
     it('normalizes /chartplotter without id to /chartplotter/0 when split-shell is enabled', () => {
-        settings.splitShellEnabled = true;
+        config.setSettings({ splitShellEnabled: true });
 
         const result = runGuard(['chartplotter']);
 
@@ -66,7 +58,7 @@ describe('splitShellGuard', () => {
     });
 
     it('normalizes /dashboard without id to /chartplotter/0 when split-shell is enabled', () => {
-        settings.splitShellEnabled = true;
+        config.setSettings({ splitShellEnabled: true });
 
         const result = runGuard(['dashboard']);
 
@@ -75,7 +67,7 @@ describe('splitShellGuard', () => {
     });
 
     it('normalizes /chartplotter without id to /dashboard/0 when split-shell is disabled', () => {
-        settings.splitShellEnabled = false;
+        config.setSettings({ splitShellEnabled: false });
 
         const result = runGuard(['chartplotter']);
 
@@ -84,7 +76,7 @@ describe('splitShellGuard', () => {
     });
 
     it('redirects /dashboard/:id to /chartplotter/:id when split-shell is enabled', () => {
-        settings.splitShellEnabled = true;
+        config.setSettings({ splitShellEnabled: true });
 
         const result = runGuard(['dashboard', '3']);
 
@@ -93,7 +85,7 @@ describe('splitShellGuard', () => {
     });
 
     it('redirects /chartplotter/:id to /dashboard/:id when split-shell is disabled', () => {
-        settings.splitShellEnabled = false;
+        config.setSettings({ splitShellEnabled: false });
 
         const result = runGuard(['chartplotter', '4']);
 
@@ -102,7 +94,7 @@ describe('splitShellGuard', () => {
     });
 
     it('allows /chartplotter/:id when split-shell is enabled', () => {
-        settings.splitShellEnabled = true;
+        config.setSettings({ splitShellEnabled: true });
 
         const result = runGuard(['chartplotter', '1']);
 
@@ -111,7 +103,7 @@ describe('splitShellGuard', () => {
     });
 
     it('allows /dashboard/:id when split-shell is disabled', () => {
-        settings.splitShellEnabled = false;
+        config.setSettings({ splitShellEnabled: false });
 
         const result = runGuard(['dashboard', '1']);
 
@@ -120,7 +112,7 @@ describe('splitShellGuard', () => {
     });
 
     it('allows unrelated routes', () => {
-        settings.splitShellEnabled = true;
+        config.setSettings({ splitShellEnabled: true });
 
         const result = runGuard(['settings']);
 

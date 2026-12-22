@@ -3,8 +3,7 @@ import { computed, inject, Service, signal, WritableSignal } from '@angular/core
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DashboardService } from './dashboard.service';
 import { DragStateService } from './drag-state.service';
-import { SettingsService } from './settings.service';
-import { map } from 'rxjs';
+import { ConfigService } from '../config/config.service';
 
 /**
  * The two side bars: actions on the right, notifications on the left. At most one is open, and neither opens while the
@@ -19,12 +18,9 @@ import { map } from 'rxjs';
 export class SidebarsService {
   private readonly _dashboard = inject(DashboardService);
   private readonly _drag = inject(DragStateService);
+  private readonly _config = inject(ConfigService);
   private readonly _phonePortrait = toSignal(inject(BreakpointObserver).observe(Breakpoints.HandsetPortrait));
-  private readonly _settings = inject(SettingsService);
-  private readonly _notificationsDisabled = toSignal(
-    this._settings.getNotificationServiceConfigAsO().pipe(map(config => config.disableNotifications)),
-    { initialValue: this._settings.getNotificationConfig().disableNotifications }
-  );
+  private readonly _notificationsDisabled = computed(() => this._config.settings.notificationConfig().disableNotifications);
 
   public readonly actionsOpen = signal(false);
   public readonly notificationsOpen = signal(false);

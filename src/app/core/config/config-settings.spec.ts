@@ -23,7 +23,11 @@ describe('config settings', () => {
   });
 
   it('brings a value out of bounds back within them', () => {
-    expect(normalizeSettings({ splitShellWidth: 2, nightModeBrightness: -1 })).toMatchObject({ splitShellWidth: 0.9, nightModeBrightness: 0 });
+    expect(normalizeSettings({ splitShellWidth: 2, nightModeBrightness: -1 })).toMatchObject({ splitShellWidth: 0.9, nightModeBrightness: 0.05 });
+  });
+
+  it('never loads a night brightness so dark that its slider cannot be found again', () => {
+    expect(settingsOf({ configVersion: 13, nightModeBrightness: 0 } as never, null).nightModeBrightness).toBe(0.05);
   });
 
   it('changes only what it is given', () => {

@@ -1,15 +1,14 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Route, UrlSegment, Router, UrlTree } from '@angular/router';
-import { SettingsService } from '../services/settings.service';
+import { ConfigService } from '../config/config.service';
 
 /**
  * Guard transparently redirects between standard dashboard route and split view route
  * based on the global freeboard shell enabled flag. It preserves route params and query params.
  */
 export const splitShellGuard: CanMatchFn = (route: Route, segments: UrlSegment[]): boolean | UrlTree => {
-  const settings = inject(SettingsService);
   const router = inject(Router);
-  const enabled = settings.getSplitShellEnabled();
+  const enabled = inject(ConfigService).settings.splitShellEnabled();
   const url = '/' + segments.map(s => s.path).join('/');
   const defaultTarget = enabled ? 'chartplotter' : 'dashboard';
 

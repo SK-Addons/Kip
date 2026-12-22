@@ -1,51 +1,37 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { UntypedFormGroup, UntypedFormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { SettingsService } from '../../../../core/services/settings.service';
-import { ToastService } from '../../../../core/services/toast.service';
-import { IUnitDefaults, UnitsService, IUnit } from '../../../../core/services/units.service';
-import { MatButton } from '@angular/material/button';
-import { MatDivider } from '@angular/material/divider';
+import { Component, inject } from '@angular/core';
+import { ConfigService } from '../../../../core/config/config.service';
+import { UnitsService, IUnit } from '../../../../core/services/units.service';
 import { MatOption } from '@angular/material/core';
 import { MatSelect } from '@angular/material/select';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { KeyValuePipe } from '@angular/common';
 
+/**
+ * Settings › Units: the default unit of each group. A choice applies and is saved at once.
+ */
 @Component({
     selector: 'settings-units',
     templateUrl: './units.component.html',
     styleUrls: ['./units.component.scss'],
-    imports: [FormsModule, ReactiveFormsModule, MatFormField, MatLabel, MatSelect, MatOption, MatDivider, MatButton, KeyValuePipe]
+    imports: [MatFormField, MatLabel, MatSelect, MatOption, KeyValuePipe]
 })
-export class SettingsUnitsComponent implements OnInit {
-  private units = inject(UnitsService);
-  private settings = inject(SettingsService);
-  private toast = inject(ToastService);
+export class SettingsUnitsComponent {
+  private readonly config = inject(ConfigService);
+  protected readonly unitDefaults = this.config.settings.unitDefaults;
+  /** The units of each group. Position has no single unit: its format is set per widget. */
+  protected readonly groupUnits: Record<string, IUnit[]> = Object.fromEntries(
+    inject(UnitsService).getConversions()
+      .filter(({ group }) => group !== 'Position')
+      .map(({ group, units }) => [group, [...units]])
+  );
 
-  public unitsFormGroup = new UntypedFormGroup({});
-  protected groupUnits: Record<string, IUnit[]> = {};
-
-  ngOnInit() {
-    const unitsSettings: IUnitDefaults = this.settings.getDefaultUnits();
-    // Format unit group data a bit better for consumption in template
-    const unitGroupsRaw = this.units.getConversions();
-
-    for (const groupRaw of unitGroupsRaw) {
-      if (groupRaw.group === "Position") continue; // Skip the iteration when key is "Position" as it's not a valid unit group as-is. We need to use position Objects instead. Then we can set format properly.
-      const units: IUnit[] = [];
-
-      for (const unit of groupRaw.units) {
-        units.push(unit);
-      }
-      this.groupUnits[groupRaw.group] = units;
-      // Required here, not only in the template: a group without a saved default is invalid before the first check,
-      // so the Save button does not change state during it (NG0100).
-      this.unitsFormGroup.addControl(groupRaw.group, new UntypedFormControl(unitsSettings[groupRaw.group], Validators.required));
-    }
-    this.unitsFormGroup.updateValueAndValidity();
-  }
-
-  submitConfig() {
-    this.settings.setDefaultUnits(this.unitsFormGroup.value);
-    this.toast.show("Configuration saved", 1000, true, 'message');
+  /**
+   * Makes a unit the default of its group, and saves it.
+   *
+   * @param group The unit group, such as `Speed`.
+   * @param measure The unit chosen.
+   */
+  protected choose(group: string, measure: string): void {
+    this.config.setSettings({ unitDefaults: { ...this.unitDefaults(), [group]: measure } });
   }
 }

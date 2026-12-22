@@ -3,7 +3,7 @@ import { compare } from 'compare-versions';
 import type { AggregateMethod, TimeRangeQueryParams } from '@signalk/server-api/history';
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { SignalKConnectionService } from './signalk-connection.service';
-import { SettingsService } from './settings.service';
+import { ConfigService } from '../config/config.service';
 import { SignalKV2ApiService } from './signalk-v2-api.service';
 
 /**
@@ -73,7 +73,7 @@ export function withHistorySource(pathExpression: string, source: string | null 
  * Calls go through `SignalKV2ApiService`, which logs failures with their reason.
  * A server without a History provider answers 501 (`unavailable`). Every read returns `null` on failure.
  *
- * Provider choice follows this display's History setting (`SettingsService.historyProvider`):
+ * Provider choice follows this display's History setting (`ConfigService.settings.historyProvider`):
  * - KIP: reads ask for the KIP plugin's provider (`provider=kip`), whatever the server default, when it is registered.
  * - Server default, or KIP not registered: reads leave `provider` out and the server's default provider answers.
  */
@@ -83,7 +83,7 @@ export function withHistorySource(pathExpression: string, source: string | null 
 export class HistoryApiClientService {
   private readonly v2 = inject(SignalKV2ApiService);
   private readonly connection = inject(SignalKConnectionService);
-  private readonly settings = inject(SettingsService);
+  private readonly settings = inject(ConfigService).settings;
   private providersInFlight: Promise<string[] | null> | null = null;
 
   /**

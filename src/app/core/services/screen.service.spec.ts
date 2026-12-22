@@ -1,10 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { Subject } from 'rxjs';
 import screenfull from 'screenfull';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppLifecycleService, IAppResume } from './app-lifecycle.service';
-import { SettingsService } from './settings.service';
+import { ConfigService } from '../config/config.service';
+import { fakeConfigService, IFakeConfigService } from '../../../test-helpers/config.test-helper';
 import { UserActivationService } from './user-activation.service';
 import { isEmbeddedInIframe, isInstalledApp, ScreenService } from './screen.service';
 
@@ -25,7 +26,7 @@ describe('ScreenService', () => {
   const original = { ...screenfull };
   const fake = { isEnabled: true, isFullscreen: false, on: vi.fn(), off: vi.fn(), request: vi.fn(), exit: vi.fn() };
   const lifecycle = { visible: signal(true), resumed$: new Subject<IAppResume>() };
-  let wakeLockDisabled$: BehaviorSubject<boolean>;
+  let config: IFakeConfigService;
   let sentinels: FakeSentinel[];
   /** Like Safari: a request is refused outside a tap or a key press. */
   let needsGesture: boolean;
@@ -65,11 +66,11 @@ describe('ScreenService', () => {
       return Promise.resolve(sentinel);
     });
     Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
-    wakeLockDisabled$ = new BehaviorSubject(false);
+    config = fakeConfigService({ wakeLockDisabled: false });
     TestBed.configureTestingModule({
       providers: [
         { provide: AppLifecycleService, useValue: lifecycle },
-        { provide: SettingsService, useValue: { getWakeLockDisabledAsO: () => wakeLockDisabled$ } }
+        { provide: ConfigService, useValue: config }
       ]
     });
     Object.assign(screenfull, fake);
@@ -155,7 +156,7 @@ describe('ScreenService', () => {
   });
 
   it('lets the device sleep when the user disabled the wake lock, but not in fullscreen', async () => {
-    wakeLockDisabled$.next(true);
+    config.setSettings({ wakeLockDisabled: true });
     const service = create({ installed: true });
     await settle();
     expect(service.autoWakeLock()).toBe(false);
@@ -170,10 +171,10 @@ describe('ScreenService', () => {
     await vi.waitFor(() => expect(held()).toBe(1));
     expect(service.autoWakeLock()).toBe(true);
 
-    wakeLockDisabled$.next(true);
+    config.setSettings({ wakeLockDisabled: true });
     await vi.waitFor(() => expect(held()).toBe(0));
 
-    wakeLockDisabled$.next(false);
+    config.setSettings({ wakeLockDisabled: false });
     await vi.waitFor(() => expect(held()).toBe(1));
   });
 

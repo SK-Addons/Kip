@@ -1,18 +1,16 @@
 import { Component, viewChild, inject, Signal } from '@angular/core';
-import { cloneDeep } from 'lodash-es';
 import { INotificationConfig } from '../../../../core/interfaces/app-settings.interfaces';
-import { ToastService } from '../../../../core/services/toast.service';
-import { SettingsService } from '../../../../core/services/settings.service';
-import { MatButton } from '@angular/material/button';
-import { MatDivider } from '@angular/material/divider';
+import { ConfigService } from '../../../../core/config/config.service';
 import { MatExpansionModule, MatExpansionPanel } from '@angular/material/expansion';
 import { MatCheckbox } from '@angular/material/checkbox';
-import { MatSlideToggleModule, MatSlideToggleChange } from '@angular/material/slide-toggle';
-import { FormsModule, NgForm } from '@angular/forms';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { FormsModule } from '@angular/forms';
 import { BreakpointObserver, Breakpoints, BreakpointState } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
 
-
+/**
+ * Settings › Notifications. Each change applies and is saved at once.
+ */
 @Component({
     selector: 'settings-notifications',
     templateUrl: './notifications.component.html',
@@ -22,37 +20,46 @@ import { toSignal } from '@angular/core/rxjs-interop';
         MatCheckbox,
         MatSlideToggleModule,
         MatExpansionModule,
-        MatDivider,
-        MatButton,
     ],
 })
 export class SettingsNotificationsComponent {
-  private toast = inject(ToastService);
-  private settings = inject(SettingsService);
-  private _responsive = inject(BreakpointObserver);
-  protected isPhonePortrait: Signal<BreakpointState>;
-  readonly notificationsForm = viewChild<NgForm>('notificationsForm');
+  private readonly config = inject(ConfigService);
+  private readonly _responsive = inject(BreakpointObserver);
+  protected isPhonePortrait: Signal<BreakpointState> = toSignal(this._responsive.observe(Breakpoints.HandsetPortrait), { initialValue: { matches: false, breakpoints: {} } });
   readonly statePanel = viewChild<MatExpansionPanel>('statePanel');
   readonly soundPanel = viewChild<MatExpansionPanel>('soundPanel');
-  public notificationConfig: INotificationConfig;
-  public notificationDisabledExpandPanel = false;
+  protected readonly notificationConfig = this.config.settings.notificationConfig;
 
-  constructor() {
-    this.isPhonePortrait = toSignal(this._responsive.observe(Breakpoints.HandsetPortrait), { initialValue: { matches: false, breakpoints: {} } });
-    this.notificationConfig = cloneDeep(this.settings.getNotificationConfig());
+  /**
+   * Changes sound settings, and saves them.
+   *
+   * @param changes The sound settings to change.
+   */
+  protected setSound(changes: Partial<INotificationConfig['sound']>): void {
+    const current = this.notificationConfig();
+    this.save({ ...current, sound: { ...current.sound, ...changes } });
   }
 
-  public saveAllSettings():void {
-    this.settings.setNotificationConfig(cloneDeep(this.notificationConfig));
-    this.notificationsForm()?.form?.markAsPristine();
-    this.toast.show("Configuration saved", 1000, true, 'message');
+  /**
+   * Changes which states show, and saves it.
+   *
+   * @param changes The state filters to change.
+   */
+  protected setDevices(changes: Partial<INotificationConfig['devices']>): void {
+    const current = this.notificationConfig();
+    this.save({ ...current, devices: { ...current.devices, ...changes } });
   }
 
-  public togglePanel(e: MatSlideToggleChange): void {
-    if(e.checked) {
-      this.notificationDisabledExpandPanel = false;
+  /** Turns notifications off or on; off closes their panels. */
+  protected setNotificationsDisabled(disabled: boolean): void {
+    this.save({ ...this.notificationConfig(), disableNotifications: disabled });
+    if (disabled) {
       this.statePanel()?.close();
       this.soundPanel()?.close();
     }
+  }
+
+  private save(notificationConfig: INotificationConfig): void {
+    this.config.setSettings({ notificationConfig });
   }
 }

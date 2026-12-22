@@ -3,15 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Router, Route, RouterOutlet, provideRouter } from '@angular/router';
 import { routes } from './app.routes';
-import { SettingsService } from './core/services/settings.service';
-
-class MockSettingsService {
-  public splitShellEnabled = false;
-
-  public getSplitShellEnabled(): boolean {
-    return this.splitShellEnabled;
-  }
-}
+import { ConfigService } from './core/config/config.service';
+import { fakeConfigService, IFakeConfigService } from '../test-helpers/config.test-helper';
 
 @Component({
   selector: 'test-route-target',
@@ -28,7 +21,7 @@ class TestRouterHostComponent {}
 
 describe('app.routes split-shell integration', () => {
   let router: Router;
-  let settings: MockSettingsService;
+  let config: IFakeConfigService;
 
   beforeEach(async () => {
     const testRoutes: Route[] = routes.map((route) => {
@@ -47,22 +40,22 @@ describe('app.routes split-shell integration', () => {
       return route;
     });
 
+    config = fakeConfigService({ splitShellEnabled: false });
     await TestBed.configureTestingModule({
       imports: [TestRouterHostComponent],
       providers: [
         provideRouter(testRoutes),
-        { provide: SettingsService, useClass: MockSettingsService }
+        { provide: ConfigService, useValue: config }
       ]
     }).compileComponents();
 
     router = TestBed.inject(Router);
-    settings = TestBed.inject(SettingsService) as unknown as MockSettingsService;
     const fixture = TestBed.createComponent(TestRouterHostComponent);
     fixture.detectChanges();
   });
 
   it('routes root URL through wildcard + guard to /chartplotter/0 when split-shell is enabled', async () => {
-    settings.splitShellEnabled = true;
+    config.setSettings({ splitShellEnabled: true });
 
     await router.navigateByUrl('/');
 
@@ -70,7 +63,7 @@ describe('app.routes split-shell integration', () => {
   });
 
   it('routes /chartplotter without id to /dashboard/0 when split-shell is disabled', async () => {
-    settings.splitShellEnabled = false;
+    config.setSettings({ splitShellEnabled: false });
 
     await router.navigateByUrl('/chartplotter');
 
@@ -78,7 +71,7 @@ describe('app.routes split-shell integration', () => {
   });
 
   it('routes /dashboard/:id to /chartplotter/:id when split-shell is enabled', async () => {
-    settings.splitShellEnabled = true;
+    config.setSettings({ splitShellEnabled: true });
 
     await router.navigateByUrl('/dashboard/7');
 

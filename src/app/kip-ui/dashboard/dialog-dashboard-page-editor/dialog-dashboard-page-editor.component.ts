@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -9,7 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { SelectIconComponent } from '../select-icon/select-icon.component';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDividerModule } from '@angular/material/divider';
-import { SettingsService } from '../../../core/services/settings.service';
+import { ConfigService } from '../../../core/config/config.service';
 
 @Component({
   selector: 'dialog-dashboard-page-editor',
@@ -21,15 +21,13 @@ import { SettingsService } from '../../../core/services/settings.service';
 export class DialogDashboardPageEditorComponent {
   protected dialogRef = inject<MatDialogRef<DialogDashboardPageEditorComponent>>(MatDialogRef);
   protected data = inject<DialogDashboardPageEditorData>(MAT_DIALOG_DATA);
-  private _settings = inject(SettingsService);
-  protected isSplitShellEnabled = signal<boolean>(true);
+  protected readonly isSplitShellEnabled = inject(ConfigService).settings.splitShellEnabled;
 
   constructor() {
     // Set default icon if not provided
     if (!this.data.icon) {
       this.data.icon = 'dashboard-dashboard';
     }
-    this.isSplitShellEnabled.set(this._settings.getSplitShellEnabled());
   }
 
   protected save(): void {

@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { signal } from '@angular/core';
 import { SettingsService } from './settings.service';
 import { StorageService } from './storage.service';
@@ -18,7 +17,6 @@ import { configAccessFor } from '../config/config-access';
 describe('SettingsService', () => {
   const dashboards = [{ id: 'd-0', name: 'Main', configuration: [] }];
   let patchConfig: ReturnType<typeof vi.fn>;
-  let snackOpen: ReturnType<typeof vi.fn>;
   let toastShow: ReturnType<typeof vi.fn>;
   let refreshLoginStatus: ReturnType<typeof vi.fn>;
   let writeRefused$: Subject<void>;
@@ -32,7 +30,6 @@ describe('SettingsService', () => {
     localStorage.setItem('appConfig', JSON.stringify(app));
     localStorage.setItem('dashboardsConfig', JSON.stringify(dashboards));
     patchConfig = vi.fn();
-    snackOpen = vi.fn();
     toastShow = vi.fn();
     refreshLoginStatus = vi.fn().mockResolvedValue(undefined);
     writeRefused$ = new Subject<void>();
@@ -43,7 +40,6 @@ describe('SettingsService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: StorageService, useValue: { patchConfig, writeRefused$, storageServiceReady$: new BehaviorSubject(true) } },
-        { provide: MatSnackBar, useValue: { open: snackOpen } },
         { provide: ToastService, useValue: { show: toastShow } },
         { provide: ApplicationDataApiClientService, useValue: { read, waitUntilReady: vi.fn().mockResolvedValue(true) } },
         { provide: AuthenticationService, useValue: { isSignedIn: signal(signedIn), session: signal(session), refreshLoginStatus, identity: signal(signedIn ? 'user:captain' : 'none'), identityChanged$: new Subject<void>() } },
@@ -69,7 +65,7 @@ describe('SettingsService', () => {
     const service = start(12, true);
 
     service.saveDashboards([]);
-    service.setInstanceName('Helm');
+    TestBed.inject(ConfigService).setSettings({ instanceName: 'Helm' });
 
     expect(patchConfig).not.toHaveBeenCalled();
     expect(writer.setActive).toHaveBeenLastCalledWith(false);
@@ -105,7 +101,7 @@ describe('SettingsService', () => {
     const service = start(13, true, {}, 'readonly');
 
     service.saveDashboards([]);
-    service.setInstanceName('Helm');
+    TestBed.inject(ConfigService).setSettings({ instanceName: 'Helm' });
 
     expect(service.configStorage).toBe('server-read-only');
     expect(patchConfig).not.toHaveBeenCalled();
@@ -171,26 +167,5 @@ describe('SettingsService', () => {
 
     expect(refreshLoginStatus).toHaveBeenCalledWith({ force: true });
     expect(patchConfig).not.toHaveBeenCalled();
-  });
-
-  it.each([{}, { widgetTitleSize: 'huge' }])('has no widget title size until the user chooses one: %o', appExtra => {
-    expect(start(13, false, appExtra).getWidgetTitleSize()).toBeUndefined();
-  });
-
-  it('reads the settings without writing the missing ones', () => {
-    const service = start(13, false, { widgetTitleSize: 'large' });
-
-    expect(service.getWidgetTitleSize()).toBe('large');
-    expect(service.getSplitShellWidth()).toBe(0.5);
-    expect(writer.queue).not.toHaveBeenCalled();
-    expect(JSON.parse(localStorage.getItem('appConfig')!).splitShellWidth).toBeUndefined();
-  });
-
-  it('hands the widget title size the user chooses to the writer', () => {
-    const service = start(13, false);
-
-    service.setWidgetTitleSize('proportional');
-
-    expect(writer.queue).toHaveBeenCalledWith([{ key: 'widgetTitleSize', value: 'proportional', identity: 'none' }]);
   });
 });

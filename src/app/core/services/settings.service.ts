@@ -1,17 +1,12 @@
-import { Injectable, effect, inject, Signal, untracked } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
-import { Observable, concat, defer, distinctUntilChanged, of } from 'rxjs';
+import { Injectable, effect, inject, untracked } from '@angular/core';
 
 import { IDatasetServiceDatasetConfig } from './dataset-stream.service';
-import { IWidget } from '../interfaces/widgets-interface';
-import { IUnitDefaults } from './units.service';
 
-import { IConfig, IAppConfig, IThemeConfig, INotificationConfig, WidgetTitleSize, THistoryProviderChoice } from "../interfaces/app-settings.interfaces";
+import { IConfig, IAppConfig, IThemeConfig } from "../interfaces/app-settings.interfaces";
 import { DefaultAppConfig, DefaultThemeConfig, defaultConfig } from '../../../default-config/config.blank.const';
 import { DefaultUnitsConfig } from '../../../default-config/config.blank.units.const'
 import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
 import { DemoAppConfig, DemoThemeConfig, DemoDashboardsConfig } from '../../../default-config/config.demo.const';
-import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { StorageService, TConfigPart } from './storage.service';
 import { LATEST_CONFIG_VERSION } from '../config/config-file';
@@ -22,7 +17,6 @@ import { AuthenticationService } from '../session/authentication.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { TConfigStorage } from '../config/config-access';
 import { ConfigService } from '../config/config.service';
-import type { IKipSettings } from '../config/config-settings';
 
 
 @Injectable({
@@ -30,27 +24,10 @@ import type { IKipSettings } from '../config/config-settings';
 })
 export class SettingsService {
   private readonly storage = inject(StorageService);
-  private readonly snackBar = inject(MatSnackBar);
   private readonly auth = inject(AuthenticationService);
 
-  /** The settings live in `ConfigService`; this service still gives them to the parts not moved to it yet. */
+  /** The settings live in `ConfigService`; this service keeps the dashboards and datasets until they move there. */
   private readonly config = inject(ConfigService);
-  private readonly unitDefaults$ = this.observe('unitDefaults');
-  private readonly themeName$ = this.observe('themeName');
-  private readonly notificationConfig$ = this.observe('notificationConfig');
-  private readonly autoNightMode$ = this.observe('autoNightMode');
-  private readonly redNightMode$ = this.observe('redNightMode');
-  private readonly isRemoteControl$ = this.observe('isRemoteControl');
-  private readonly instanceName$ = this.observe('instanceName');
-  private readonly splitShellEnabled$ = this.observe('splitShellEnabled');
-  private readonly splitShellSide$ = this.observe('splitShellSide');
-  private readonly splitShellSwipeDisabled$ = this.observe('splitShellSwipeDisabled');
-  private readonly splitShellWidth$ = this.observe('splitShellWidth');
-  private readonly widgetHistoryDisabled$ = this.observe('widgetHistoryDisabled');
-  private readonly wakeLockDisabled$ = this.observe('wakeLockDisabled');
-  private readonly widgetTitleSize$ = this.observe('widgetTitleSize');
-  /** Where this display reads widget history: the KIP provider, or the server's default. */
-  public readonly historyProvider = this.config.settings.historyProvider;
 
   /** Where the configuration is read and saved (`session-scenarios.md`, section 3). */
   public get configStorage(): TConfigStorage { return this.config.access().storage; }
@@ -58,7 +35,6 @@ export class SettingsService {
   public get configOnServer(): boolean { return this.configStorage !== 'browser'; }
   private activeConfig: IConfig = { app: null, theme: null, dashboards: [] };
 
-  private widgets: IWidget[] = [];
   private _dashboards: Dashboard[] = [];
   private dataSets: IDatasetServiceDatasetConfig[] = [];
   /**
@@ -143,24 +119,6 @@ export class SettingsService {
     this._dashboards = document.dashboards ?? [];
   }
 
-  /** A setting as an Observable that gives its value at once, as the BehaviorSubjects it replaces did. */
-  private observe<K extends keyof IKipSettings>(key: K): Observable<IKipSettings[K]> {
-    const value = this.config.settings[key] as Signal<IKipSettings[K]>;
-    const changes = toObservable(value);
-    return defer(() => concat(of(value()), changes)).pipe(distinctUntilChanged());
-  }
-
-  //UnitDefaults
-  public getDefaultUnitsAsO() {
-    return this.unitDefaults$;
-  }
-  public getDefaultUnits() {
-    return this.config.settings.unitDefaults();
-  }
-  public setDefaultUnits(newDefaults: IUnitDefaults) {
-    this.config.setSettings({ unitDefaults: newDefaults });
-  }
-
   // App config - use by Settings Config Component
   public getAppConfig(): IAppConfig {
     return this.buildAppStorageObject();
@@ -172,175 +130,6 @@ export class SettingsService {
 
   public getThemeConfig(): IThemeConfig {
     return this.buildThemeStorageObject();
-  }
-
-  // Themes
-  public getThemeNameAsO() {
-    return this.themeName$;
-  }
-
-  public setThemeName(newTheme: string) {
-    this.config.setSettings({ themeName: newTheme });
-  }
-
-  public getThemeName(): string {
-    return this.config.settings.themeName();
-  }
-
-  // Auto night mode
-  public getAutoNightModeAsO() {
-    return this.autoNightMode$;
-  }
-
-  public setAutoNightMode(enabled: boolean) {
-    this.config.setSettings({ autoNightMode: enabled });
-  }
-
-  public getAutoNightMode(): boolean {
-    return this.config.settings.autoNightMode();
-  }
-
-  // Red night mode
-  public getRedNightModeAsO() {
-    return this.redNightMode$;
-  }
-
-  public getRedNightMode(): boolean {
-    return this.config.settings.redNightMode();
-  }
-
-  public setRedNightMode(enabled: boolean) {
-    this.config.setSettings({ redNightMode: enabled });
-  }
-
-  // isRemoteControl mode
-  public getIsRemoteControlAsO() {
-    return this.isRemoteControl$;
-  }
-
-  public getIsRemoteControl(): boolean {
-    return this.config.settings.isRemoteControl();
-  }
-
-  public setIsRemoteControl(enabled: boolean) {
-    this.config.setSettings({ isRemoteControl: enabled });
-  }
-
-  // Remote Control Instance Name
-  public getInstanceNameAsO() {
-    return this.instanceName$;
-  }
-
-  public getInstanceName(): string {
-    return this.config.settings.instanceName();
-  }
-
-  public setInstanceName(name: string) {
-    this.config.setSettings({ instanceName: name });
-  }
-
-  public getDisablePathValidation(): boolean {
-    return this.config.disablePathValidation();
-  }
-
-  public setDisablePathValidation(disable: boolean) {
-    this.config.setDisablePathValidation(disable);
-  }
-
-  // --- split Shell Settings API ---
-  public getSplitShellEnabledAsO() {
-    return this.splitShellEnabled$;
-  }
-  public getSplitShellEnabled(): boolean {
-    return this.config.settings.splitShellEnabled();
-  }
-  public setSplitShellEnabled(enabled: boolean): void {
-    this.config.setSettings({ splitShellEnabled: enabled });
-  }
-
-  public getSplitShellSideAsO() {
-    return this.splitShellSide$;
-  }
-  public getSplitShellSide(): 'left' | 'right' {
-    return this.config.settings.splitShellSide();
-  }
-  public setSplitShellSide(side: 'left' | 'right'): void {
-    this.config.setSettings({ splitShellSide: side });
-  }
-
-  public getWidgetTitleSizeAsO() {
-    return this.widgetTitleSize$;
-  }
-  /** The size the user chose for the widget titles; `undefined` when they have not chosen. */
-  public getWidgetTitleSize(): WidgetTitleSize | undefined {
-    return this.config.settings.widgetTitleSize();
-  }
-  public setWidgetTitleSize(size: WidgetTitleSize | undefined): void {
-    this.config.setSettings({ widgetTitleSize: size });
-  }
-
-  public getWidgetHistoryDisabledAsO() {
-    return this.widgetHistoryDisabled$;
-  }
-  public getWidgetHistoryDisabled(): boolean {
-    return this.config.settings.widgetHistoryDisabled();
-  }
-  public setWidgetHistoryDisabled(disabled: boolean): void {
-    this.config.setSettings({ widgetHistoryDisabled: disabled });
-  }
-
-  public getWakeLockDisabledAsO() {
-    return this.wakeLockDisabled$;
-  }
-  public getWakeLockDisabled(): boolean {
-    return this.config.settings.wakeLockDisabled();
-  }
-  /**
-   * Sets where this display reads widget history, and saves it with the display's settings.
-   *
-   * @param choice `kip` for the KIP plugin's provider, `default` for the server's default provider.
-   * @example settings.setHistoryProvider('default');
-   */
-  public setHistoryProvider(choice: THistoryProviderChoice): void {
-    this.config.setSettings({ historyProvider: choice });
-  }
-
-  public setWakeLockDisabled(disabled: boolean): void {
-    this.config.setSettings({ wakeLockDisabled: disabled });
-  }
-
-  public getSplitShellSwipeDisabledAsO() {
-    return this.splitShellSwipeDisabled$;
-  }
-  public getSplitShellSwipeDisabled(): boolean {
-    return this.config.settings.splitShellSwipeDisabled();
-  }
-  public setSplitShellSwipeDisabled(enabled: boolean): void {
-    this.config.setSettings({ splitShellSwipeDisabled: enabled });
-  }
-
-  public getSplitShellWidthAsO() {
-    return this.splitShellWidth$;
-  }
-  public getSplitShellWidth(): number {
-    return this.config.settings.splitShellWidth();
-  }
-  /** @param width The dashboard's share of the screen, kept between 0.1 and 0.9. */
-  public setSplitShellWidth(width: number): void {
-    this.config.setSettings({ splitShellWidth: width });
-  }
-
-  public getNightModeBrightness(): number {
-    return this.config.settings.nightModeBrightness();
-  }
-
-  public setNightModeBrightness(brightness: number): void {
-    this.config.setSettings({ nightModeBrightness: brightness });
-  }
-
-  // Widgets
-  public getWidgets() {
-    return this.widgets;
   }
 
   public saveDashboards(dashboards: Dashboard[]) {
@@ -365,17 +154,6 @@ export class SettingsService {
   }
   public getDataSets() {
     return this.dataSets;
-  }
-
-  // Notification Service Setting
-  public getNotificationServiceConfigAsO(): Observable<INotificationConfig> {
-    return this.notificationConfig$;
-  }
-  public getNotificationConfig(): INotificationConfig {
-    return this.config.settings.notificationConfig();
-  }
-  public setNotificationConfig(notificationConfig: INotificationConfig) {
-    this.config.setSettings({ notificationConfig });
   }
 
   //Config manipulation: RAW and SignalK server - used by Settings Config Component

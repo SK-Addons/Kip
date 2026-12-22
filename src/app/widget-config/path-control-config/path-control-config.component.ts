@@ -18,7 +18,7 @@ import { compare } from 'compare-versions';
 import { SignalKConnectionService } from '../../core/services/signalk-connection.service';
 import { IDynamicControl } from '../../core/interfaces/widgets-interface';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { SettingsService } from '../../core/services/settings.service';
+import { ConfigService } from '../../core/config/config.service';
 
 function pathRequiredOrValidMatch(getPaths: () => IPathMetaData[]): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
@@ -54,7 +54,7 @@ function pathRequiredOrValidMatch(getPaths: () => IPathMetaData[]): ValidatorFn 
 export class PathControlConfigComponent implements OnInit, OnChanges {
   private readonly _data = inject(DataService);
   private readonly _units = inject(UnitsService);
-  private readonly _settings = inject(SettingsService);
+  private readonly _config = inject(ConfigService);
   private readonly _connection = inject(SignalKConnectionService);
   private readonly _destroyRef = inject(DestroyRef);
 
@@ -100,7 +100,7 @@ export class PathControlConfigComponent implements OnInit, OnChanges {
     }
 
     // if not disabled, add path validator fn and validate
-    if (!this._settings.getDisablePathValidation()) {
+    if (!this._config.disablePathValidation()) {
       pathFormGroup.controls['path'].setValidators([
         pathRequiredOrValidMatch(() => this.getPaths())
       ]);

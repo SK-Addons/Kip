@@ -21,7 +21,7 @@ import { IKipSeriesDefinition, KipSeriesApiClientService } from '../../../core/s
 import { isKipSeriesEnabled, isKipTemplateSeriesDefinition } from '../../../core/contracts/kip-series-contract';
 import { getElectricalWidgetFamilyDescriptor } from '../../../core/contracts/electrical-widget-family.contract';
 import cloneDeep from 'lodash-es/cloneDeep';
-import { SettingsService } from '../../../core/services/settings.service';
+import { ConfigService } from '../../../core/config/config.service';
 
 // Base shape expected from view components (optional defaultConfig)
 // NOTE: Widgets should expose a static DEFAULT_CONFIG to avoid temporary instantiation.
@@ -72,7 +72,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private readonly historySync = inject(DashboardHistorySeriesSyncService);
   private readonly kipSeries = inject(KipSeriesApiClientService);
 
-  private readonly settings = inject(SettingsService);
+  private readonly settings = inject(ConfigService).settings;
   /** The widget's staleness when all its data is stale: the card greys its content and shows the stale marker and message. */
   protected readonly staleAll = computed(() => {
     const staleness = this.streams?.staleness();
@@ -293,7 +293,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
 
   private async openWidgetHistoryDialogInternal(): Promise<void> {
 
-    if (this.settings.getWidgetHistoryDisabled()) {
+    if (this.settings.widgetHistoryDisabled()) {
       return;
     }
 

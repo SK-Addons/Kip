@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import { UnitsService } from './units.service';
-import { SettingsService } from './settings.service';
+import { ConfigService } from '../config/config.service';
+import { fakeConfigService } from '../../../test-helpers/config.test-helper';
 import { DataService } from './data.service';
 
 describe('UnitsService.getSymbol', () => {
@@ -10,7 +10,7 @@ describe('UnitsService.getSymbol', () => {
     TestBed.configureTestingModule({
       providers: [
         UnitsService,
-        { provide: SettingsService, useValue: { getDefaultUnitsAsO: () => of({}) } },
+        { provide: ConfigService, useValue: fakeConfigService({ unitDefaults: {} }) },
         { provide: DataService, useValue: {} }
       ]
     });
