@@ -1036,6 +1036,22 @@ describe('DashboardComponent', () => {
         expect(mockDashboardService.draft()).toBeNull();
     });
 
+    it('keeps an edit on its dashboard when the list changes, and ends it when that dashboard is deleted elsewhere', () => {
+        privateApi.loadDashboard(0);
+        (mockDashboardService.isEditMode as WritableSignal<boolean>).set(true);
+        TestBed.tick();
+
+        mockDashboardService.dashboards.set([{ id: 'other', configuration: [] }, { id: 'd-0', configuration: [] }]);
+        TestBed.tick();
+        expect(mockDashboardService.activeDashboard()).toBe(1);
+        expect(mockDashboardService.setEditMode).not.toHaveBeenCalledWith(false);
+
+        mockDashboardService.dashboards.set([{ id: 'other', configuration: [] }]);
+        TestBed.tick();
+        expect(mockDashboardService.setEditMode).toHaveBeenCalledWith(false);
+        expect(TestBed.inject(ToastService).show).toHaveBeenCalledWith(expect.stringContaining('deleted on another device'), 0, false, 'issue');
+    });
+
     it('shows the saved widgets again when an edit is cancelled', () => {
         const saved = [{ id: 'saved-chart' }];
         mockDashboardService.dashboards.set([{ id: 'd-0', configuration: saved }]);

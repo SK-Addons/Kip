@@ -189,6 +189,8 @@ test('a widget\'s options are saved with the dashboard', async ({ page }) => {
   await openDashboard(page);
   await startEdit(page);
 
+  // The widget's code is loaded, and with it its defaults: the seeded config is a short one.
+  await expect(card(page, 'sog').locator('canvas').first()).toBeVisible();
   const box = (await card(page, 'sog').boundingBox())!;
   const dialog = page.getByRole('dialog');
   // A double tap opens the options. Before the widget is chosen, the first one may only choose it: then once more.

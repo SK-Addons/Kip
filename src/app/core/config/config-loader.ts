@@ -114,9 +114,9 @@ export async function loadReadOnly(client: TClient): Promise<TConfigLoad> {
 export async function loadFromBrowser(client: TClient, fromTemplate: boolean): Promise<TConfigLoad> {
   const kept = readBrowserConfig();
   if (kept) return { kind: 'loaded', document: kept };
-  // Without the template, no dashboard is written: the blank one shows until the user changes it, and a browser
-  // never used keeps no dashboards to offer at a first sign-in.
-  const start = fromTemplate ? await startingConfig(client) : structuredClone(defaultConfig);
+  // Without the template's dashboards, none is written: the blank one shows until the user changes it, and a
+  // browser never used keeps no dashboards to offer at a first sign-in.
+  const start = (fromTemplate ? await readTemplate(client) : null) ?? structuredClone(defaultConfig);
   await new BrowserTarget().replace(start);
   return { kind: 'loaded', document: start };
 }

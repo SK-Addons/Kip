@@ -251,14 +251,17 @@ export class DatasetStreamService implements OnDestroy {
     if (configuration.baseUnit) return this.record(configuration, dataSource, configuration.baseUnit);
     // At startup the path's metadata is not there yet: it comes with the first value, once KIP is connected. The
     // history waits for it, since angles are averaged as angles only when the unit says so. Startup does not.
-    dataSource.pathObserverSubscription = this.data.subscribePath(configuration.path, configuration.pathSource)
+    // The path may already hold a value: then the wait ends inside `subscribe()`, before it returns.
+    let waiting: Subscription | null = null;
+    waiting = this.data.subscribePath(configuration.path, configuration.pathSource)
       .pipe(filter(update => update.data.value != null || !!update.meta), take(1))
       .subscribe(() => {
-        dataSource.pathObserverSubscription?.unsubscribe();
-        dataSource.pathObserverSubscription = null;
+        if (dataSource.pathObserverSubscription === waiting) dataSource.pathObserverSubscription = null;
         this.data.unsubscribePath(configuration.path, configuration.pathSource);
         void this.record(configuration, dataSource, this.data.getPathUnitType(configuration.path) ?? '');
       });
+    // Still waiting: a stop releases the path. Done already: `record()` may hold the path's subscription now.
+    if (!waiting.closed) dataSource.pathObserverSubscription = waiting;
   }
 
   /** Seeds a started dataset with its history, then records the path's values. */

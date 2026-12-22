@@ -80,14 +80,17 @@ export class DashboardsEditorComponent implements OnDestroy {
 
   protected openMenu(index: number): void {
     this.cancelPendingDrag();
+    // By id: the list may change while the menu is open (configuration read again).
+    const dashboard = this._dashboard.dashboards()[index];
+    if (!dashboard) return;
     this._bottomSheet.open(DashboardsBottomSheetComponent).afterDismissed().subscribe(action => {
       switch (action) {
         case 'delete':
-          this.deleteDashboard(index);
+          this._dashboard.delete(dashboard.id);
           break;
 
         case 'duplicate':
-          this.duplicateDashboard(index, `${this._dashboard.dashboards()[index].name}`);
+          this.duplicateDashboard(dashboard);
           break;
 
         default:
@@ -118,23 +121,17 @@ export class DashboardsEditorComponent implements OnDestroy {
     });
   }
 
-  protected deleteDashboard(index: number): void {
-    const dashboard = this._dashboard.dashboards()[index];
-    if (dashboard) this._dashboard.delete(dashboard.id);
-  }
-
-  protected duplicateDashboard(itemIndex: number, currentName: string): void {
-    const originalDashboard = this._dashboard.dashboards()[itemIndex];
+  protected duplicateDashboard(original: Dashboard): void {
     this._dialog.openDashboardPageEditorDialog({
       title: 'Duplicate Dashboard',
-      name: `${currentName} copy`,
-      icon: originalDashboard.icon || 'dashboard-dashboard',
+      name: `${original.name} copy`,
+      icon: original.icon || 'dashboard-dashboard',
       confirmBtnText: 'Save',
       cancelBtnText: 'Cancel',
-      collapseSplitShell: originalDashboard.collapseSplitShell ?? false
+      collapseSplitShell: original.collapseSplitShell ?? false
     }).afterClosed().subscribe(data => {
       if (!data) { return } //clicked cancel
-      this._dashboard.duplicate(originalDashboard.id, data.name, data.icon, data.collapseSplitShell);
+      this._dashboard.duplicate(original.id, data.name, data.icon, data.collapseSplitShell);
     });
   }
 

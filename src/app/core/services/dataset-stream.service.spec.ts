@@ -516,6 +516,20 @@ describe('DatasetStreamService', () => {
             service.ngOnDestroy();
         }));
 
+        it('records a path that already holds a value, and releases it once when it stops', inject([DatasetStreamService], async (service: DatasetStreamService) => {
+            (dataServiceMock as { getPathUnitType: unknown }).getPathUnitType = vi.fn().mockReturnValueOnce(undefined).mockReturnValue('number');
+            wanted.set([spec('now', { sampleTime: 500, timeScaleFormat: 'Last Minute' })]);
+            await service.waitUntilReady();
+            expect(await firstValueFrom(service.getDatasetObservable('now')!)).toBeDefined();
+
+            wanted.set([]);
+            TestBed.tick();
+
+            // Once for the wait for its unit, once for its recording: none left behind.
+            expect(dataServiceMock.unsubscribePath).toHaveBeenCalledTimes(2);
+            expect(service.getDataSourceInfo('now')).toBeUndefined();
+        }));
+
         it('waits for the path\'s unit, which comes with its first value, before seeding its history as angles', inject([DatasetStreamService], async (service: DatasetStreamService) => {
             const path$ = new BehaviorSubject<IPathUpdate>({ data: { value: null, timestamp: null }, state: 'normal', staleness: FRESH_STALENESS, meta: null } as unknown as IPathUpdate);
             dataServiceMock.subscribePath.mockReturnValue(path$.asObservable());

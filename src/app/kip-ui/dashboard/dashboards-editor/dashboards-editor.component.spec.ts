@@ -59,6 +59,21 @@ describe('DashboardsManageComponent', () => {
     expect(open).toHaveBeenCalledTimes(2);
   });
 
+  it('deletes the dashboard whose menu was opened, even when the list changed meanwhile', () => {
+    loadDashboards(['a', 'b', 'c'].map(id => ({ id, name: id, configuration: [] })));
+    fixture.detectChanges();
+    const dismissed = new Subject<string>();
+    vi.spyOn(fixture.debugElement.injector.get(MatBottomSheet), 'open')
+      .mockReturnValue({ afterDismissed: () => dismissed } as unknown as ReturnType<MatBottomSheet['open']>);
+    const remove = vi.spyOn(TestBed.inject(DashboardService), 'delete').mockImplementation(() => undefined);
+
+    (component as unknown as { openMenu(index: number): void }).openMenu(2);
+    loadDashboards(['b', 'c'].map(id => ({ id, name: id, configuration: [] })));
+    dismissed.next('delete');
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith('c');
+  });
+
   it('opens the menu of a tile with Space, without scrolling the list', () => {
     const open = vi.spyOn(fixture.debugElement.injector.get(MatBottomSheet), 'open')
       .mockReturnValue({ afterDismissed: () => new Subject() } as unknown as ReturnType<MatBottomSheet['open']>);

@@ -147,7 +147,11 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       const editing = this.dashboard.isEditMode();
 
       untracked(() => {
-        if (activeIdx === null || activeIdx === undefined || editing) return;
+        if (activeIdx === null || activeIdx === undefined) return;
+        if (editing) {
+          this.followEditedDashboard();
+          return;
+        }
         if (activeIdx === this._loadedIndex && configuration === this._loadedConfiguration) return;
         this.loadDashboard(activeIdx);
       });
@@ -402,6 +406,26 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     }
     this.dashboard.setEditMode(false);
     this.dashboard.notifyLayoutEditCanceled();
+  }
+
+  /**
+   * The list changed during an edit (configuration read again after a conflict): the edit stays on its dashboard,
+   * wherever it moved. A dashboard deleted elsewhere ends the edit, and the user is told.
+   */
+  private followEditedDashboard(): void {
+    if (this._loadedId === null) return;
+    const index = this.dashboard.dashboards().findIndex(dashboard => dashboard.id === this._loadedId);
+    if (index < 0) {
+      this.toast.show('The dashboard you were editing was deleted on another device: your changes are not saved.', 0, false, 'issue');
+      this.dashboard.setEditMode(false);
+      this.dashboard.notifyLayoutEditCanceled();
+      this._loadedIndex = null;
+      return;
+    }
+    if (index !== this.dashboard.activeDashboard()) {
+      this._loadedIndex = index;
+      this.dashboard.activeDashboard.set(index);
+    }
   }
 
   /** During an edit, gives the dashboard's widgets as the grid has them: their datasets record before Save. */
