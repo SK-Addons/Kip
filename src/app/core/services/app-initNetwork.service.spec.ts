@@ -4,6 +4,8 @@ import { BehaviorSubject, Subject, of } from 'rxjs';
 import { Router } from '@angular/router';
 
 import { DeviceConfigService } from '../config/device-config.service';
+import { ConfigService } from '../config/config.service';
+import { configAccessFor } from '../config/config-access';
 import { AppNetworkInitService } from './app-initNetwork.service';
 import { SignalKConnectionService } from './signalk-connection.service';
 import { AuthenticationService } from '../session/authentication.service';
@@ -28,7 +30,8 @@ describe('AppNetworkInitService', () => {
     const status$ = new BehaviorSubject<IConnectionStatus>(status('Not connected'));
 
     const mockConnection = {
-        initializeConnection: vi.fn().mockResolvedValue(undefined)
+        initializeConnection: vi.fn().mockResolvedValue(undefined),
+        serverServiceEndpoint$: new BehaviorSubject({ operation: 0, httpServiceUrl: null })
     };
 
     const isSignedIn = signal(false);
@@ -41,7 +44,9 @@ describe('AppNetworkInitService', () => {
         cancelDeviceAccessRequest: vi.fn(),
         logout: vi.fn().mockResolvedValue(undefined),
         isDeviceSession: signal(false),
-        deviceAccessRefused: vi.fn()
+        deviceAccessRefused: vi.fn(),
+        identity: signal('browser'),
+        identityChanged$: new Subject<void>()
     };
     /** The session the server reports at startup. */
     const startWith = (kind: TSessionKind, level: TSkUserLevel | null = kind === 'user' || kind === 'device' ? 'readwrite' : null): void => {
@@ -140,7 +145,8 @@ describe('AppNetworkInitService', () => {
                 { provide: DataService, useValue: {} },
                 { provide: StorageService, useValue: mockStorage },
                 { provide: InternetReachabilityService, useValue: mockInternetReachability },
-                { provide: Injector, useValue: mockInjector }
+                { provide: Injector, useValue: mockInjector },
+                { provide: ConfigService, useValue: { access: () => configAccessFor(session()) } }
             ]
         });
         service = TestBed.inject(AppNetworkInitService);

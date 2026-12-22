@@ -16,7 +16,7 @@ describe('RemoteDashboardsService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: SignalkRequestsService, useValue: { putRequest } },
-        { provide: AuthenticationService, useValue: { identityChanged$: new Subject<void>(), isSignedIn: signal(false), canWrite: signal(canWrite), session: signal(sessionOf(canWrite ? 'user' : 'anonymous', { level: canWrite ? 'readwrite' : null })) } }
+        { provide: AuthenticationService, useValue: { identityChanged$: new Subject<void>(), identity: signal('browser'), isSignedIn: signal(false), canWrite: signal(canWrite), session: signal(sessionOf(canWrite ? 'user' : 'anonymous', { level: canWrite ? 'readwrite' : null })) } }
       ]
     });
     return TestBed.inject(RemoteDashboardsService);

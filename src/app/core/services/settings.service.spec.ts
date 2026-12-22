@@ -8,6 +8,8 @@ import { AuthenticationService } from '../session/authentication.service';
 import { signal } from '@angular/core';
 import type { TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
 import { sessionOf } from '../../../test-helpers/session.test-helper';
+import { ConfigWriterService } from '../config/config-writer.service';
+import { configAccessFor } from '../config/config-access';
 
 describe('SettingsService', () => {
   it('should be created', () => {
@@ -102,6 +104,7 @@ describe('SettingsService', () => {
     let refreshLoginStatus: ReturnType<typeof vi.fn>;
     let writeRefused$: Subject<void>;
     let getDefaultConfigTemplate: ReturnType<typeof vi.fn>;
+    let writer: { setActive: ReturnType<typeof vi.fn>; queue: ReturnType<typeof vi.fn> };
 
     /** Starts SettingsService with the configuration on the server (signed in) or in the browser. */
     const start = (configVersion: number, signedIn: boolean, appExtra: Record<string, unknown> = {}, level: TSkUserLevel = 'readwrite'): SettingsService => {
@@ -116,6 +119,7 @@ describe('SettingsService', () => {
       writeRefused$ = new Subject<void>();
       getDefaultConfigTemplate = vi.fn().mockResolvedValue(null);
       const session = signedIn ? sessionOf('user', { name: 'captain', level }) : sessionOf('anonymous');
+      writer = { setActive: vi.fn(), queue: vi.fn() };
       TestBed.configureTestingModule({
         providers: [
           {
@@ -131,7 +135,11 @@ describe('SettingsService', () => {
             }
           },
           { provide: MatSnackBar, useValue: { open: snackOpen } },
-          { provide: AuthenticationService, useValue: { isSignedIn: signal(signedIn), session: signal(session), refreshLoginStatus } }
+          { provide: AuthenticationService, useValue: { isSignedIn: signal(signedIn), session: signal(session), refreshLoginStatus, identity: signal(signedIn ? 'user:captain' : 'browser'), identityChanged$: new Subject<void>() } },
+          {
+            provide: ConfigWriterService,
+            useValue: { ...writer, access: signal(configAccessFor(session)), pendingWrites: signal(0), lastError: signal(null) }
+          }
         ]
       });
       return TestBed.inject(SettingsService);
@@ -152,6 +160,7 @@ describe('SettingsService', () => {
       service.setInstanceName('Helm');
 
       expect(patchConfig).not.toHaveBeenCalled();
+      expect(writer.setActive).toHaveBeenLastCalledWith(false);
     });
 
     it('does not save the old local configuration over the upgraded one', () => {
@@ -241,19 +250,21 @@ describe('SettingsService', () => {
       expect(start(13, false, appExtra).getWidgetTitleSize()).toBeUndefined();
     });
 
-    it('keeps the widget title size when it saves the settings missing from the configuration', () => {
+    it('reads the settings without writing the missing ones', () => {
       const service = start(13, false, { widgetTitleSize: 'large' });
 
       expect(service.getWidgetTitleSize()).toBe('large');
-      expect(JSON.parse(localStorage.getItem('appConfig')!).widgetTitleSize).toBe('large');
+      expect(service.getSplitShellWidth()).toBe(0.5);
+      expect(writer.queue).not.toHaveBeenCalled();
+      expect(JSON.parse(localStorage.getItem('appConfig')!).splitShellWidth).toBeUndefined();
     });
 
-    it('saves the widget title size the user chooses', () => {
+    it('hands the widget title size the user chooses to the writer', () => {
       const service = start(13, false);
 
       service.setWidgetTitleSize('proportional');
 
-      expect(JSON.parse(localStorage.getItem('appConfig')!).widgetTitleSize).toBe('proportional');
+      expect(writer.queue).toHaveBeenCalledWith([{ key: 'widgetTitleSize', value: 'proportional', identity: 'browser' }]);
     });
   });
 });

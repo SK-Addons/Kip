@@ -10,11 +10,11 @@ import { inject, Injectable, Injector } from '@angular/core';
 import { Router } from '@angular/router';
 import { IConfig } from "../interfaces/app-settings.interfaces";
 import { HTTP_DISCOVERY_TIMEOUT_MS, SignalKConnectionService } from "./signalk-connection.service";
-import { AuthenticationService } from '../session/authentication.service';
+import { AuthenticationService, needsSignInPage } from '../session/authentication.service';
+import { ConfigService } from '../config/config.service';
 import { SsoSignInService } from '../session/sso-sign-in.service';
 import { ssoProviderName } from '../session/sso-sign-in.util';
 import type { ISsoInfo } from '../interfaces/signalk-auth.interfaces';
-import { configStorageFor, needsSignInPage } from '../session/config-storage.util';
 import { defaultConfig } from '../../../default-config/config.blank.const';
 import { DeviceConfigService } from '../config/device-config.service';
 import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
@@ -26,7 +26,7 @@ import { ConnectionState, ConnectionStateMachine } from './connection-state-mach
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
 import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
-import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './settings.service';
+import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from '../config/config-file';
 
 /** Id of the status line under the startup spinner, in index.html. */
 const LOADER_STATUS_ID = 'loader-status';
@@ -63,6 +63,7 @@ export class AppNetworkInitService {
   private readonly connection = inject(SignalKConnectionService);
   private readonly auth = inject(AuthenticationService);
   private readonly deviceConfig = inject(DeviceConfigService);
+  private readonly config = inject(ConfigService);
   private readonly sso = inject(SsoSignInService);
   private readonly connectionStateMachine = inject(ConnectionStateMachine);
   private readonly router = inject(Router);
@@ -126,7 +127,7 @@ export class AppNetworkInitService {
         if (!storageReady) {
           throw new Error('[AppInit Network Service] StorageService did not become ready in time. Cannot bootstrap remote configuration.');
         } else {
-          const remoteConfig = configStorageFor(session) === 'server-read-only'
+          const remoteConfig = this.config.access().storage === 'server-read-only'
             ? await this.loadReadOnlyConfig()
             : await this.loadSharedConfig();
           const bootstrapContext: IStorageRemoteBootstrapContext = {

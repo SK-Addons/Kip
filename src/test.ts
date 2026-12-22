@@ -273,6 +273,7 @@ class AuthenticationServiceStub {
   public isSecurityOff = signal(false);
   public isAdmin = signal(false);
   public canWrite = signal(false);
+  public identity = signal('browser');
   public deviceTokenToSend = signal<string | null>(null);
   refreshLoginStatus = async () => this.session();
   login = async () => null;

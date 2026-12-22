@@ -1,7 +1,8 @@
 import { Component, OnDestroy, inject, effect, Signal, DestroyRef, viewChild, ElementRef, untracked, computed } from '@angular/core';
 import { AuthenticationService } from './core/session/authentication.service';
 import { DeviceConfigService } from './core/config/device-config.service';
-import { isAutoUpgradable, SettingsService } from './core/services/settings.service';
+import { SettingsService } from './core/services/settings.service';
+import { isAutoUpgradable } from './core/config/config-file';
 import { SignalKDeltaService } from './core/services/signalk-delta.service';
 import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './core/services/connection-state-machine.service';
 import { MatMenuModule } from '@angular/material/menu';

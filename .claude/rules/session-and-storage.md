@@ -5,7 +5,7 @@ paths:
   - "src/app/core/services/app-initNetwork.service.ts"
   - "src/app/core/services/settings.service.ts"
   - "src/app/core/services/storage.service.ts"
-  - "src/app/core/config/device-config.service.ts"
+  - "src/app/core/config/**"
   - "src/app/core/services/signalk-requests.service.ts"
   - "src/app/core/services/signalk-delta.service.ts"
   - "src/app/core/interfaces/signalk-auth.interfaces.ts"
