@@ -1,7 +1,7 @@
 import { ElementRef, Component, OnInit, OnDestroy, AfterViewInit, viewChild, inject, DestroyRef, computed, ChangeDetectorRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppService } from '../../../../core/services/app-service';
-import { SettingsService } from '../../../../core/services/settings.service';
+import { AppLifecycleService } from '../../../../core/services/app-lifecycle.service';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { SignalKConnectionService, IEndpointStatus } from '../../../../core/services/signalk-connection.service';
 import { IDeltaUpdate, DataService } from '../../../../core/services/data.service';
@@ -25,7 +25,7 @@ import { SettingsSessionComponent, sessionView } from './session/session.compone
 })
 
 export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestroy {
-  private readonly settings = inject(SettingsService);
+  private readonly lifecycle = inject(AppLifecycleService);
   protected readonly app = inject(AppService);
   private readonly DataService = inject(DataService);
   private readonly signalKConnectionService = inject(SignalKConnectionService);
@@ -118,7 +118,7 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
    */
   protected setUnsubscribeRemoteSources(unsubscribe: boolean): void {
     this.localConfig.setUnsubscribeRemoteSources(unsubscribe);
-    this.settings.reloadApp();
+    this.lifecycle.reloadApp();
   }
 
   /**

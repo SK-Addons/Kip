@@ -123,11 +123,37 @@ describe('ConfigService', () => {
     localStorage.clear();
   });
 
-  it('replaces the whole configuration through the writer', async () => {
-    const demo = { app: app(), theme: null, dashboards: [] };
+  it('replaces the whole configuration through the writer, then shows it without reloading KIP', async () => {
+    config.load({ app: app({ instanceName: 'Before' }), theme: null, dashboards: [{ id: 'old', configuration: [] }] });
+    const restored = { app: app({ instanceName: 'Helm' }), theme: { themeName: 'light-theme' }, dashboards: [{ id: 'restored', configuration: [] }] };
 
-    expect(await config.replaceDocument(demo)).toBe(true);
-    expect(writer.replace).toHaveBeenCalledWith(demo);
+    expect(await config.replaceDocument(restored)).toBe(true);
+    expect(writer.replace).toHaveBeenCalledWith(restored);
+    expect(config.settings.instanceName()).toBe('Helm');
+    expect(config.dashboards().map(({ id }) => id)).toEqual(['restored']);
+    expect(config.replaced()).toBe(1);
+    expect(config.currentDocument()).toMatchObject({ app: { instanceName: 'Helm', configVersion: 13 }, theme: { themeName: 'light-theme' }, dashboards: restored.dashboards });
+  });
+
+  it('keeps what it shows when the new configuration is not saved', async () => {
+    config.load({ app: app({ instanceName: 'Before' }), theme: null, dashboards: [] });
+    writer.replace.mockResolvedValue({ ok: false, error: { reason: 'network', message: 'down' } });
+
+    expect(await config.replaceDocument({ app: app({ instanceName: 'Helm' }), theme: null, dashboards: [] })).toBe(false);
+    expect(config.settings.instanceName()).toBe('Before');
+    expect(config.replaced()).toBe(0);
+  });
+
+  it('C1 starts this browser again from the blank configuration, with its dashboard', async () => {
+    access.set(configAccessFor(sessionOf('anonymous')));
+
+    expect(await config.resetConfiguration()).toBe(true);
+    expect(writer.replace).toHaveBeenCalledWith(expect.objectContaining({ dashboards: [expect.objectContaining({ name: 'Dashboard 1' })] }));
+  });
+
+  it('loads the demo configuration', async () => {
+    expect(await config.loadDemo()).toBe(true);
+    expect(config.dashboards().length).toBeGreaterThan(1);
   });
 
   it('refuses what is not a whole configuration, and says so', async () => {

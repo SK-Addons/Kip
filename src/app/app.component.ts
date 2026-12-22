@@ -1,7 +1,8 @@
 import { Component, OnDestroy, inject, effect, Signal, DestroyRef, viewChild, ElementRef, untracked, computed } from '@angular/core';
 import { AuthenticationService } from './core/session/authentication.service';
 import { LocalConfigService } from './core/config/local-config.service';
-import { SettingsService } from './core/services/settings.service';
+import { keptBrowserConfig } from './core/config/config-targets';
+import { AppLifecycleService } from './core/services/app-lifecycle.service';
 import { isAutoUpgradable } from './core/config/config-file';
 import { ConfigService } from './core/config/config.service';
 import { SignalKDeltaService } from './core/services/signalk-delta.service';
@@ -92,7 +93,7 @@ export class AppComponent implements OnDestroy {
   protected readonly sidebars = inject(SidebarsService);
   private readonly _shortcuts = inject(ShortcutsService);
   private readonly _dialog = inject(DialogService);
-  public readonly settings = inject(SettingsService);
+  private readonly lifecycle = inject(AppLifecycleService);
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _notificationOverlay = inject(NotificationOverlayService);
   protected readonly upgrade = inject(ConfigurationUpgradeService); // expose for template overlay
@@ -137,7 +138,7 @@ export class AppComponent implements OnDestroy {
         // A user signed in: from now on this device signs in, also after the session expires.
         if (this.authenticationService.isUserSession()) this.localConfig.setSignInExpected(true);
         // Stay on the page shown now (for example Settings, after Sign out or Switch user).
-        this.settings.reloadApp(true);
+        this.lifecycle.reloadApp(true);
       });
 
     if (this.authenticationService.consumeDeviceAccessEnded()) {
@@ -243,6 +244,12 @@ export class AppComponent implements OnDestroy {
       this.missingConfigPromptShown = true;
       void this.startOnServer(issue.legacyUpgradeAvailable === true);
     });
+
+    // The first start's answer gave a configuration (kept, fresh or upgraded): KIP goes on without restarting.
+    effect(() => {
+      if (this.config.status() !== 'ready' || this.bootstrapIssue().reason !== 'missing-shared-config') return;
+      untracked(() => this._appNetworkInit.completeFirstStart());
+    });
   }
 
   /**
@@ -253,16 +260,17 @@ export class AppComponent implements OnDestroy {
   private async startOnServer(olderConfig: boolean): Promise<void> {
     const question = firstStartPrompt({
       olderConfig,
-      browserConfig: this.settings.browserConfig() !== null,
+      browserConfig: keptBrowserConfig() !== null,
       device: this.authenticationService.isDeviceSession()
     });
     const keep = question !== null && await firstValueFrom(this._dialog.openChoiceDialog(question));
     if (keep && olderConfig) {
       void this.upgrade.runUpgrade();
     } else if (keep) {
-      void this.settings.copyBrowserConfigToServer();
+      const kept = keptBrowserConfig();
+      if (kept) void this.config.replaceDocument(kept);
     } else {
-      this.settings.resetSettings();
+      void this.config.resetConfiguration();
     }
   }
 

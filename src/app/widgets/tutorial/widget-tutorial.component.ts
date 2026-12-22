@@ -1,6 +1,6 @@
 import { Component, inject, input } from '@angular/core';
 import { MatButton } from '@angular/material/button';
-import { SettingsService } from '../../core/services/settings.service';
+import { ConfigService } from '../../core/config/config.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/services/app-service';
@@ -22,9 +22,9 @@ export class WidgetTutorialComponent  {
   };
 
   protected dashboard = inject(DashboardService);
-  protected settings = inject(SettingsService);
+  private readonly config = inject(ConfigService);
 
   public loadDemoConfig() {
-    this.settings.loadDemoConfig();
+    void this.config.loadDemo();
   }
 }

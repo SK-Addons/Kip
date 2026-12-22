@@ -2,7 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigurationUpgradeService, LOCAL_V12_BACKUP_KEY } from './configuration-upgrade.service';
 import { StorageService } from '../services/storage.service';
-import { SettingsService } from '../services/settings.service';
+import { signal } from '@angular/core';
+import { ConfigService } from '../config/config.service';
+import type { IConfig } from '../interfaces/app-settings.interfaces';
 
 describe('ConfigurationUpgradeService', () => {
     let service: ConfigurationUpgradeService;
@@ -13,28 +15,28 @@ describe('ConfigurationUpgradeService', () => {
         setConfig: vi.fn().mockResolvedValue(undefined)
     };
 
-    const mockAppSettings = {
-        configOnServer: true,
-        reloadApp: vi.fn(),
-        getAppConfig: vi.fn().mockReturnValue({}),
-        getDashboardConfig: vi.fn().mockReturnValue([]),
-        getThemeConfig: vi.fn().mockReturnValue({}),
-        loadConfigFromLocalStorage: vi.fn().mockReturnValue({}),
-        resetSettings: vi.fn()
+    const storage = signal<'server' | 'browser'>('server');
+    const mockConfig = {
+        access: () => ({ storage: storage() }),
+        document: signal<IConfig | null>(null),
+        loadReplaced: vi.fn().mockResolvedValue({ kind: 'loaded' }),
+        resetConfiguration: vi.fn().mockResolvedValue(true)
     };
 
     beforeEach(() => {
         mockStorage.listConfigs.mockClear();
         mockStorage.getConfig.mockClear();
         mockStorage.setConfig.mockReset().mockResolvedValue(undefined);
-        mockAppSettings.configOnServer = true;
-        mockAppSettings.reloadApp.mockClear();
+        storage.set('server');
+        mockConfig.document.set(null);
+        mockConfig.loadReplaced.mockClear();
+        mockConfig.resetConfiguration.mockClear();
 
         TestBed.configureTestingModule({
             providers: [
                 ConfigurationUpgradeService,
                 { provide: StorageService, useValue: mockStorage },
-                { provide: SettingsService, useValue: mockAppSettings }
+                { provide: ConfigService, useValue: mockConfig }
             ]
         });
         service = TestBed.inject(ConfigurationUpgradeService);
@@ -62,7 +64,7 @@ describe('ConfigurationUpgradeService', () => {
         service.startFresh();
 
         // The reset (which reloads the page) must run only after retiring completes.
-        await vi.waitFor(() => expect(mockAppSettings.resetSettings).toHaveBeenCalled());
+        await vi.waitFor(() => expect(mockConfig.resetConfiguration).toHaveBeenCalled());
 
         // Global must be retired via an awaited setConfig (not a deferred fire-and-forget),
         // to legacy file version 9 with configVersion 0 — same as the user scope.
@@ -131,7 +133,7 @@ describe('ConfigurationUpgradeService', () => {
                 ['user', 'default', v13Config(), 13],
                 ['global', 'shared', v13Config(), 13]
             ]);
-            expect(mockAppSettings.reloadApp).toHaveBeenCalledTimes(1);
+            expect(mockConfig.loadReplaced).toHaveBeenCalledTimes(1);
         });
 
         it('keeps a global configuration that another user already upgraded', async () => {
@@ -153,7 +155,7 @@ describe('ConfigurationUpgradeService', () => {
 
             expect(mockStorage.setConfig).not.toHaveBeenCalled();
             expect(service.error()).toBeNull();
-            expect(mockAppSettings.reloadApp).toHaveBeenCalledTimes(1);
+            expect(mockConfig.loadReplaced).toHaveBeenCalledTimes(1);
         });
 
         it('converts an imported older configuration in place, without reading the previous file again', async () => {
@@ -231,7 +233,7 @@ describe('ConfigurationUpgradeService', () => {
 
             expect(service.error()).toContain('was not upgraded');
             expect(service.upgrading()).toBe(true);
-            expect(mockAppSettings.reloadApp).not.toHaveBeenCalled();
+            expect(mockConfig.loadReplaced).not.toHaveBeenCalled();
         });
 
         it('takes a version 10 configuration to the current version', async () => {
@@ -261,27 +263,38 @@ describe('ConfigurationUpgradeService', () => {
 
         beforeEach(() => {
             vi.useFakeTimers();
-            mockAppSettings.configOnServer = false;
+            storage.set('browser');
             const config = v12Config();
             localStorage.setItem('appConfig', JSON.stringify(config.app));
             localStorage.setItem('dashboardsConfig', JSON.stringify(config.dashboards));
             localStorage.setItem('themeConfig', JSON.stringify(config.theme));
-            mockAppSettings.loadConfigFromLocalStorage.mockImplementation(saved);
         });
         afterEach(() => {
             vi.useRealTimers();
             localStorage.clear();
-            mockAppSettings.loadConfigFromLocalStorage.mockReset().mockReturnValue({});
         });
 
-        it('keeps a copy, converts version 12 and reloads', async () => {
+        it('keeps a copy, converts version 12 and starts with it without reloading', async () => {
+            service.upgrading.set(true);
             await service.runUpgrade(12);
-            vi.advanceTimersByTime(2000);
+            await vi.advanceTimersByTimeAsync(0);
 
             expect(saved('appConfig')).toEqual(v13Config().app);
             expect(saved('dashboardsConfig')).toEqual(v13Config().dashboards);
             expect(saved(LOCAL_V12_BACKUP_KEY)).toEqual(v12Config());
-            expect(mockAppSettings.reloadApp).toHaveBeenCalledTimes(1);
+            expect(mockConfig.loadReplaced).toHaveBeenCalledTimes(1);
+            expect(service.upgrading()).toBe(false);
+        });
+
+        it('says so, and stays, when the upgraded configuration cannot be read', async () => {
+            mockConfig.loadReplaced.mockResolvedValueOnce({ kind: 'error', status: 0 });
+            service.upgrading.set(true);
+
+            await service.runUpgrade(12);
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(service.error()).toContain('could not be read');
+            expect(service.upgrading()).toBe(true);
         });
 
         it('does not replace the copy when it runs again', async () => {

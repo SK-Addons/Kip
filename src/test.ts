@@ -7,7 +7,7 @@ import { cwd } from 'node:process';
 
 // jsdom in this unit-test runner ships WITHOUT Web Storage, so `localStorage`/`sessionStorage`
 // are undefined. Any service that reads localStorage in its constructor (AuthenticationService,
-// SettingsService, StorageService, …) throws "Cannot read properties of undefined (reading
+// LocalConfigService, StorageService, …) throws "Cannot read properties of undefined (reading
 // 'getItem')" and every spec that builds that real service fails. Provide an in-memory polyfill.
 if (typeof globalThis.localStorage === 'undefined') {
   class MemoryStorage implements Storage {
@@ -193,8 +193,7 @@ import { UnitsService } from './app/core/services/units.service';
 import { AppNetworkInitService } from './app/core/services/app-initNetwork.service';
 import { AuthenticationService } from './app/core/session/authentication.service';
 import { ActivatedRoute } from '@angular/router';
-import { SettingsService } from './app/core/services/settings.service';
-import { BehaviorSubject, Observable, Subject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { ReactiveFormsModule, FormGroupDirective, FormGroup } from '@angular/forms';
 // Note: Avoid globally providing directive stubs for Host2 directives because it breaks their own specs.
 // If a specific spec needs them, it should declare/provide local stubs in that spec.
@@ -205,14 +204,12 @@ import { WidgetRuntimeDirective } from './app/core/directives/widget-runtime.dir
 import { WidgetDataDirective } from './app/core/directives/widget-data.directive';
 import { ENVIRONMENT_INITIALIZER, signal, inject as diInject, provideZonelessChangeDetection } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig } from './app/core/interfaces/widgets-interface';
-import type { IAppConfig } from './app/core/interfaces/app-settings.interfaces';
 import type {
   IPluginApiCapabilities,
   IPluginApiResult,
   IPluginConfigSaveResult,
   ISignalkPlugin,
 } from './app/core/interfaces/signalk-plugin-config.interfaces';
-import type { IUnitDefaults } from './app/core/services/units.service';
 // Global provider setup (HttpClient, RouterTestingModule, animation & material stubs, etc.)
 import { TestBed } from '@angular/core/testing';
 import type { Provider } from '@angular/core';
@@ -260,6 +257,7 @@ class AppNetworkInitServiceStub {
 
   public bootstrapStatus$ = this._bootstrapStatusSubject.asObservable();
   public bootstrapIssue$ = this._bootstrapIssueSubject.asObservable();
+  public completeFirstStart(): void { this._bootstrapIssueSubject.next({ reason: 'none' }); this._bootstrapStatusSubject.next('ready'); }
 }
 class AuthenticationServiceStub {
   // Minimal stub surface for tests that inject AuthenticationService
@@ -362,112 +360,6 @@ class PluginConfigClientServiceStub implements Partial<PluginConfigClientService
   }
 }
 
-// A robust global SettingsService stub exposing both sync getters and observable getters
-class SettingsServiceStub {
-  private themeNameSubject = new BehaviorSubject<string>('light');
-  private redNightModeSubject = new BehaviorSubject<boolean>(false);
-  private autoNightModeSubject = new BehaviorSubject<boolean>(false);
-  private splitShellWidthRatioSubject = new BehaviorSubject<number>(0.3); // 30% default
-  private splitShellEnabledSubject = new BehaviorSubject<boolean>(false);
-  private splitShellSideSubject = new BehaviorSubject<'left' | 'right'>('left');
-  private splitShellSwipeDisabledSubject = new BehaviorSubject<boolean>(false);
-  private dashboards: unknown[] = [];
-  private unitDefaultsSubject = new BehaviorSubject<Record<string, string>>({});
-  private instanceNameSubject = new BehaviorSubject<string>('');
-  private _isRemoteControlSubject = new BehaviorSubject<boolean>(false);
-  private _configUpgradeSubject = new BehaviorSubject<boolean>(false);
-  private nightModeBrightnessSubject = new BehaviorSubject<number>(0.2);
-  private _notificationConfig = new BehaviorSubject<import('./app/core/interfaces/app-settings.interfaces').INotificationConfig>({
-    disableNotifications: true,
-    menuGrouping: false,
-    security: { disableSecurity: true },
-    devices: { disableDevices: true, showNormalState: false, showNominalState: false },
-    sound: { disableSound: true, muteNormal: true, muteNominal: true, muteWarn: true, muteAlert: true, muteAlarm: true, muteEmergency: true }
-  });
-
-  // Observable getters used throughout the app
-  getThemeNameAsO(): Observable<string> { return this.themeNameSubject.asObservable(); }
-  getRedNightModeAsO(): Observable<boolean> { return this.redNightModeSubject.asObservable(); }
-  getAutoNightModeAsO(): Observable<boolean> { return this.autoNightModeSubject.asObservable(); }
-
-  // Synchronous getters for places not using observables
-  getThemeName(): string { return this.themeNameSubject.value; }
-  getRedNightMode(): boolean { return this.redNightModeSubject.value; }
-  getAutoNightMode(): boolean { return this.autoNightModeSubject.value; }
-
-  // Test utilities to control state from specs when needed
-  setThemeName(name: string): void { this.themeNameSubject.next(name); }
-  setRedNightMode(v: boolean): void { this.redNightModeSubject.next(v); }
-  setAutoNightMode(v: boolean): void { this.autoNightModeSubject.next(v); }
-
-  // Legacy helpers used by some components/specs
-  getSplitShellSide(): 'left' | 'right' { return 'left'; }
-  getSplitShellWidth(): number { return this.splitShellWidthRatioSubject.value; }
-  setSplitShellWidth(v: number): void { this.splitShellWidthRatioSubject.next(v); }
-  getSplitShellSwipeDisabledAsO(): Observable<boolean> { return this.splitShellSwipeDisabledSubject.asObservable(); }
-  // Sync getter used by SettingsDisplayComponent
-  getSplitShellSwipeDisabled(): boolean { return this.splitShellSwipeDisabledSubject.value; }
-  // Split shell enabled/side APIs used in app
-  getSplitShellEnabledAsO(): Observable<boolean> { return this.splitShellEnabledSubject.asObservable(); }
-  getSplitShellEnabled(): boolean { return this.splitShellEnabledSubject.value; }
-  setSplitShellEnabled(v: boolean): void { this.splitShellEnabledSubject.next(v); }
-  getSplitShellSideAsO(): Observable<'left' | 'right'> { return this.splitShellSideSubject.asObservable(); }
-  setSplitShellSide(v: 'left' | 'right'): void { this.splitShellSideSubject.next(v); }
-  // Dashboards API used by the configuration page and specs
-  getDashboardConfig(): unknown[] { return this.dashboards; }
-
-  // Units defaults used by UnitsService
-  getDefaultUnitsAsO(): Observable<Record<string, string>> { return this.unitDefaultsSubject.asObservable(); }
-  getDefaultUnits(): Record<string, string> { return this.unitDefaultsSubject.value; }
-  setDefaultUnits(v: Record<string, string>): void { this.unitDefaultsSubject.next(v); }
-
-  // Instance name used by RemoteDashboardsService and others
-  getInstanceNameAsO(): Observable<string> { return this.instanceNameSubject.asObservable(); }
-  getInstanceName(): string { return this.instanceNameSubject.value; }
-  setInstanceName(v: string): void { this.instanceNameSubject.next(v); }
-
-  // Remote control mode flag used by RemoteDashboardsService and others
-  getIsRemoteControlAsO(): Observable<boolean> { return this._isRemoteControlSubject.asObservable(); }
-  getIsRemoteControl(): boolean { return this._isRemoteControlSubject.value; }
-  setIsRemoteControl(v: boolean): void { this._isRemoteControlSubject.next(v); }
-
-  // Minimal signal-like shim for configUpgrade used by DatasetStreamService cleanup logic
-  // Supports both reading as a function and optional .set(boolean) for specs that toggle it
-  // Strongly-typed signal-like shim for configUpgrade
-  private _buildConfigUpgradeShim() {
-    type BoolSignalLike = (() => boolean) & { set: (v: boolean) => void };
-    const getter = (() => this._configUpgradeSubject.value).bind(this) as () => boolean;
-    const shim = Object.assign(getter, { set: (v: boolean) => this._configUpgradeSubject.next(!!v) }) as unknown as BoolSignalLike;
-    return shim;
-  }
-  public configUpgrade = this._buildConfigUpgradeShim();
-
-  // App-level getters used by multiple services
-  public getAppConfig(): IAppConfig {
-    return {
-      configVersion: 12,
-      autoNightMode: this.autoNightModeSubject.value,
-      redNightMode: this.redNightModeSubject.value,
-      nightModeBrightness: this.nightModeBrightnessSubject.value,
-      isRemoteControl: this._isRemoteControlSubject.value,
-      instanceName: this.instanceNameSubject.value,
-      unitDefaults: this.unitDefaultsSubject.value as IUnitDefaults,
-      notificationConfig: this._notificationConfig.value,
-      splitShellEnabled: false,
-      splitShellSide: 'left',
-      splitShellSwipeDisabled: false,
-      splitShellWidth: 0.3
-    };
-  }
-
-  // Additional APIs required by various specs/services
-  public getNightModeBrightness(): number { return this.nightModeBrightnessSubject.value; }
-  public getNotificationServiceConfigAsO(): Observable<import('./app/core/interfaces/app-settings.interfaces').INotificationConfig> { return this._notificationConfig.asObservable(); }
-  public getNotificationConfig(): import('./app/core/interfaces/app-settings.interfaces').INotificationConfig { return this._notificationConfig.value; }
-  // Used by SettingsDisplayComponent at field init (model<boolean>(this.settings.getDisablePathValidation())).
-  public getDisablePathValidation(): boolean { return false; }
-}
-
 // Lightweight runtime directive stub so components can inject it in tests
 class WidgetRuntimeDirectiveStub implements Partial<WidgetRuntimeDirective> {
   // Expose API surface commonly used by widgets; provide safe defaults
@@ -541,7 +433,6 @@ const GLOBAL_PROVIDERS: GlobalProvider[] = [
   { provide: AppNetworkInitService, useClass: AppNetworkInitServiceStub },
   { provide: AuthenticationService, useClass: AuthenticationServiceStub },
   { provide: ActivatedRoute, useValue: ActivatedRouteStub },
-  { provide: SettingsService, useClass: SettingsServiceStub },
   { provide: SignalKConnectionService, useClass: SignalKConnectionServiceStub },
   { provide: ConnectionStateMachine, useClass: ConnectionStateMachineStub },
   { provide: PluginConfigClientService, useClass: PluginConfigClientServiceStub },

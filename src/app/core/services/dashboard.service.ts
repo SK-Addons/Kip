@@ -80,6 +80,15 @@ export class DashboardService {
       )
       .subscribe(raw => this.applyDashboardParam(raw, false));
 
+    // A configuration that replaced the whole one (Reset, Demo, Restore, first start) opens on its first dashboard.
+    effect(() => {
+      if (this._config.replaced() === 0) return;
+      untracked(() => {
+        this.activeDashboard.set(0);
+        this.navigateToActive();
+      });
+    });
+
     // Fewer dashboards (one deleted, or another configuration): the active one stays within the list.
     effect(() => {
       const count = this.dashboards().length;

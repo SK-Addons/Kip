@@ -1,9 +1,9 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { cloneDeep } from 'lodash-es';
 import { StorageService, Config } from '../services/storage.service';
-import { SettingsService } from '../services/settings.service';
 import { ConfigService } from '../config/config.service';
 import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from '../config/config-file';
+import { readStoredJson } from '../config/config-targets';
 import { IAppConfig, IConfig, IThemeConfig } from '../interfaces/app-settings.interfaces';
 import { v10IConfig, v10IThemeConfig } from './v10-config-interface';
 import { GridStackWidget } from 'gridstack';
@@ -40,7 +40,6 @@ export const LOCAL_V12_BACKUP_KEY = 'configBackupV12';
 @Injectable({ providedIn: 'root' })
 export class ConfigurationUpgradeService {
   private _storage = inject(StorageService);
-  private _settings = inject(SettingsService);
   private readonly _config = inject(ConfigService);
 
   // Signals/state for UI binding if desired
@@ -120,12 +119,12 @@ export class ConfigurationUpgradeService {
           }
         }
         // After processing remote configs, reload
-        this.scheduleReload();
+        void this.applyUpgrade();
       } catch (error) {
         this.pushError('Error fetching configuration data: ' + (error as Error).message);
       }
 
-    } else if (isAutoUpgradable(version) && this._settings.configOnServer) {
+    } else if (isAutoUpgradable(version) && this._config.access().storage !== 'browser') {
       await this.upgradeSharedConfigs();
 
     } else if (version === 12) {
@@ -133,10 +132,14 @@ export class ConfigurationUpgradeService {
 
     } else if (version === 11) {
       // LocalStorage upgrade path for config version 11
-      const upgradedConfig: IConfig = { app: null, dashboards: [], theme: null };
-      upgradedConfig.app = this._settings.getAppConfig();
-      upgradedConfig.dashboards = this._settings.getDashboardConfig();
-      upgradedConfig.theme = this._settings.getThemeConfig();
+      // As read: the datasets of version 11 are still in it, and become Data Chart widgets.
+      const loaded = this._config.document();
+      if (!loaded?.app) {
+        this.pushError('[Upgrade] No configuration to upgrade. Reload KIP to try again.');
+        this.upgrading.set(false);
+        return;
+      }
+      const upgradedConfig = structuredClone({ app: loaded.app, dashboards: loaded.dashboards ?? [], theme: loaded.theme ?? null });
 
       this.addSplitShellConfigKeys(upgradedConfig.app);
       const datasetInfo = this.extractAppDatasets(upgradedConfig.app);
@@ -148,15 +151,14 @@ export class ConfigurationUpgradeService {
       localStorage.setItem('appConfig', JSON.stringify(upgradedConfig.app));
       localStorage.setItem('dashboardsConfig', JSON.stringify(upgradedConfig.dashboards));
       localStorage.setItem('themeConfig', JSON.stringify(upgradedConfig.theme));
-      this.scheduleReload();
-      this.upgrading.set(false);
+      void this.applyUpgrade();
     } else {
       // LocalStorage upgrade path for config version 10
       const localStorageConfig = {} as v10IConfig;
-      localStorageConfig.app = this._settings.loadConfigFromLocalStorage('appConfig');
-      localStorageConfig.widget = this._settings.loadConfigFromLocalStorage('widgetConfig');
-      localStorageConfig.layout = this._settings.loadConfigFromLocalStorage('layoutConfig');
-      localStorageConfig.theme = this._settings.loadConfigFromLocalStorage('themeConfig');
+      localStorageConfig.app = this.fromBrowser('appConfig');
+      localStorageConfig.widget = this.fromBrowser('widgetConfig');
+      localStorageConfig.layout = this.fromBrowser('layoutConfig');
+      localStorageConfig.theme = this.fromBrowser('themeConfig');
 
       const transformedApp = this.transformApp(localStorageConfig.app as IAppConfig);
       if (!transformedApp) {
@@ -182,8 +184,7 @@ export class ConfigurationUpgradeService {
       localStorage.setItem('appConfig', JSON.stringify(upgraded.app));
       localStorage.setItem('dashboardsConfig', JSON.stringify(upgraded.dashboards));
       localStorage.setItem('themeConfig', JSON.stringify(transformedTheme));
-      this.scheduleReload();
-      this.upgrading.set(false);
+      void this.applyUpgrade();
     }
   }
 
@@ -241,14 +242,14 @@ export class ConfigurationUpgradeService {
       this.pushError('[Upgrade] Your configuration was not upgraded and has not changed. Reload KIP to try again.');
       return;
     }
-    this.scheduleReload();
+    void this.applyUpgrade();
   }
 
   private upgradeLocalV12Config(): void {
     const config: IConfig = {
-      app: this._settings.loadConfigFromLocalStorage('appConfig'),
-      dashboards: this._settings.loadConfigFromLocalStorage('dashboardsConfig'),
-      theme: this._settings.loadConfigFromLocalStorage('themeConfig')
+      app: this.fromBrowser('appConfig'),
+      dashboards: this.fromBrowser('dashboardsConfig'),
+      theme: this.fromBrowser('themeConfig')
     };
     try {
       // Keep the first copy: a second run converts a retry or an imported file, not the configuration KIP 4 left.
@@ -263,7 +264,7 @@ export class ConfigurationUpgradeService {
       this.pushError('[Upgrade] Error saving the upgraded configuration: ' + (error as Error).message);
       return;
     }
-    this.scheduleReload();
+    void this.applyUpgrade();
   }
 
   /** Converts a version 12 configuration in place. Widgets already in the current format are kept as is. */
@@ -314,10 +315,7 @@ export class ConfigurationUpgradeService {
             }
             try {
               // Await the retire write for BOTH scopes so it completes before the
-              // finally() block runs resetSettings() and reloads the page. The old
-              // 'global' branch scheduled a deferred, un-awaited patchGlobal (via
-              // setTimeout) that the reload aborted, leaving the legacy global config
-              // un-retired. Mirror the awaited setConfig pattern used by runUpgrade().
+              // finally() block starts fresh. Mirror the awaited setConfig pattern used by runUpgrade().
               await this._storage.setConfig(rootConfig.scope, rootConfig.name, oldConfiguration, this.legacyFileVersion);
               this.pushMsg(`[Retired] Configuration ${rootConfig.scope}/${rootConfig.name} patched to version 0.`);
             } catch {
@@ -328,13 +326,13 @@ export class ConfigurationUpgradeService {
         .catch(error => this.pushError('Error fetching configuration data: ' + (error as Error).message))
         .finally(() => {
           this.upgrading.set(false);
-          this._settings.resetSettings();
-          // close handled by component dialog; service only reloads on upgrade path
+          void this._config.resetConfiguration();
+          // close handled by component dialog
         });
     } else {
       const localStorageConfig: IConfig = { app: null, dashboards: [], theme: null };
-      localStorageConfig.app = this._settings.loadConfigFromLocalStorage('appConfig');
-      localStorageConfig.theme = this._settings.loadConfigFromLocalStorage('themeConfig');
+      localStorageConfig.app = this.fromBrowser('appConfig');
+      localStorageConfig.theme = this.fromBrowser('themeConfig');
       if (localStorageConfig.app) {
         localStorageConfig.app.configVersion = LATEST_CONFIG_VERSION; // baseline fresh
         localStorageConfig.app.nightModeBrightness = 0.27;
@@ -683,9 +681,20 @@ export class ConfigurationUpgradeService {
     return extractedWidgets;
   }
 
-  private scheduleReload(): void {
-    this.pushMsg('[Upgrade] Reloading app to finalize upgrade...');
-    setTimeout(() => this._settings.reloadApp(), 1500);
+  /** KIP takes the upgraded configuration, as it is saved, without reloading, and opens its first dashboard. */
+  private async applyUpgrade(): Promise<void> {
+    this.pushMsg('[Upgrade] Starting with the upgraded configuration...');
+    const found = await this._config.loadReplaced();
+    if (found.kind !== 'loaded') {
+      this.pushError('[Upgrade] The upgraded configuration could not be read. Reload KIP to try again.');
+      return;
+    }
+    this.upgrading.set(false);
+  }
+
+  /** A key of this browser's storage, as an older KIP left it; null when it has none. */
+  private fromBrowser<T>(key: string): T {
+    return readStoredJson(key) as T;
   }
 
   private pushMsg(msg: string) {

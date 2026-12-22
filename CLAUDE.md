@@ -23,7 +23,7 @@ CI runs lint, app tests, schematic tests, plugin tests and the production build.
 
 - Live data: `SignalKConnectionService` → `SignalKDeltaService` → `DataService` → widgets. `DataService` hands out RxJS Observables: bridge them with `toSignal()`, or subscribe with `takeUntilDestroyed()`. No hand-written unsubscribe bookkeeping.
 - Target Signal K server 2.38 or later. No code, fallback or test for older servers.
-- No new `reloadApp()` or `location.reload()`. A change of configuration, session or connection reaches the app through its services and their signals, and the app follows without restarting. The reloads that remain are being removed (#1268, #1316).
+- No new `reloadApp()` or `location.reload()`. A change of configuration, session or connection reaches the app through its services and their signals, and the app follows without restarting. The reloads that remain (`AppLifecycleService.reloadApp()`: a change of identity, this display's connection settings) are being removed (#1316, and the device configuration task of #1268).
 - Signal K v2 REST: call through `SignalKV2ApiService` and the API's client (`HistoryApiClientService`, `AutopilotApiClientService`, `NotificationsApiClientService`). No hardcoded `/signalk/v2/api` URL. No `HttpClient` in widgets, widget config or KIP UI.
 - Signal K types: `import type` from `@signalk/server-api` (`PathValue`, `AlarmStatus`, `AutopilotInfo`, `DiscoveryData`…); never import its values (CommonJS). Keep KIP's `ISkMetadata`, `States`, `Methods` and zone types. Do not write an interface that server-api already has.
 - History series: `DashboardService` → `DashboardHistorySeriesSyncService` → `KipSeriesApiClientService` → plugin `/plugins/kip/series/reconcile`.

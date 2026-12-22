@@ -292,6 +292,14 @@ describe('AppNetworkInitService', () => {
             let issue: unknown;
             service.bootstrapIssue$.subscribe(value => issue = value).unsubscribe();
             expect(issue).toMatchObject({ reason: 'missing-shared-config', statusCode: 404, legacyUpgradeAvailable: true });
+
+            // The user's answer gives a configuration: the startup is complete, without a restart.
+            service.completeFirstStart();
+            let status: unknown;
+            service.bootstrapIssue$.subscribe(value => issue = value).unsubscribe();
+            service.bootstrapStatus$.subscribe(value => status = value).unsubscribe();
+            expect(issue).toEqual({ reason: 'none' });
+            expect(status).toBe('ready');
         });
 
         it('C1/C8 D10 starts without sign-in when the server security is off, with the configuration in the browser', async () => {

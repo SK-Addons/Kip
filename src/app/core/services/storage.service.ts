@@ -1,8 +1,6 @@
 import { cloneDeep } from 'lodash-es';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BehaviorSubject } from 'rxjs';
 import { IConfig } from "../interfaces/app-settings.interfaces";
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { ApplicationDataApiClientService, TApplicationDataScope } from './application-data-api-client.service';
@@ -25,25 +23,6 @@ export class StorageService {
 
   /** Signal K serves applicationData on every server KIP supports. */
   public readonly isAppDataSupported = true;
-  public storageServiceReady$ = new BehaviorSubject<boolean>(this.client.ready());
-
-  constructor() {
-    toObservable(this.client.ready)
-      .pipe(takeUntilDestroyed())
-      .subscribe(ready => this.storageServiceReady$.next(ready));
-  }
-
-  /**
-   * Waits until the user's configuration files can be read and written.
-   *
-   * @param {number} timeoutMs Maximum time to wait in milliseconds.
-   * @returns {Promise<boolean>} Resolves true when ready; false on timeout.
-   * @example if (!await this.storage.waitUntilReady()) { console.warn('Storage did not become ready in time.'); }
-   */
-  public waitUntilReady(timeoutMs = 10000): Promise<boolean> {
-    return this.client.waitUntilReady(timeoutMs);
-  }
-
   private ensureReady(): void {
     if (!this.client.ready()) {
       throw new Error('[StorageService] Not ready: storageServiceReady is false');

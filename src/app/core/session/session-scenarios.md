@@ -2,7 +2,7 @@
 
 The sign-in, access and configuration-storage behaviour KIP supports. Code in `core/session/` (session,
 SSO, interceptor, where the configuration goes), `kip-ui/session/` (sign-in, device access and first-start
-dialogs), `app-initNetwork.service.ts`, `settings.service.ts` (where the configuration is read and saved),
+dialogs), `app-initNetwork.service.ts`,
 `storage.service.ts`, `signalk-requests.service.ts`, `core/config/` (the configuration engine, and this
 display's id and sign-in choice) and the Session block follows this file. When a change
 contradicts it, decide first whether the scenario or the code changes; a scenario and its test change
@@ -20,8 +20,8 @@ only, is a fallback for the cases where the server cannot read or write them.
 Scope:
 - This file sets the **expected result**: where a configuration is read from, and whether changes are
   saved. How it is carried out (memory, browser, server, reading, validating, retrying) belongs to the
-  configuration engine (`core/config/`, #1268): `ConfigService` reads it for the session and replaces it;
-  the dashboards and datasets still go through `SettingsService` and `StorageService` until they move into it.
+  configuration engine (`core/config/`, #1268): `ConfigService` reads it for the session, saves its settings
+  and dashboards, and replaces it.
 - The Configuration page (Settings › Configuration: backups, scopes, upload, restore) is not covered
   here; its redesign is #1267.
 
@@ -132,7 +132,7 @@ First start of a user or device with no configuration on the server yet (C2, C6)
   this user or device) or **Start fresh**.
 - Else, no question.
 - Starting fresh is the S3 template, else KIP's blank configuration, saved on the server. The question
-  has no close button: both answers lead to a usable configuration.
+  has no close button: both answers lead to a usable configuration, which KIP shows without restarting.
 
 A write of the active configuration the server refuses: KIP checks the session first. Signed out or
 another identity: KIP restarts (E4). Rights lowered: KIP keeps the changes in memory (S5) and tells the

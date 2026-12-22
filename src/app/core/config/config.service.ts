@@ -1,7 +1,7 @@
-import { effect, inject, Injector, untracked } from '@angular/core';
-import { patchState, signalStore, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
+import { computed, effect, inject, Injector, untracked } from '@angular/core';
+import { patchState, signalStore, withComputed, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
-import { isEqual } from 'lodash-es';
+import { isEqual, omit } from 'lodash-es';
 import { AuthenticationService } from '../session/authentication.service';
 import type { IAppConfig, IConfig } from '../interfaces/app-settings.interfaces';
 import { ApplicationDataApiClientService, type IJsonPatchOperation } from '../services/application-data-api-client.service';
@@ -9,7 +9,8 @@ import { ToastService } from '../services/toast.service';
 import type { Dashboard } from '../services/dashboard.service';
 import { isKipConfiguration, LATEST_CONFIG_VERSION, NOT_A_CONFIGURATION_MESSAGE, READ_ONLY_SAVE_MESSAGE } from './config-file';
 import type { TConfigStorage } from './config-access';
-import { loadFromBrowser, loadFromServer, loadReadOnly, startingConfig, TConfigLoad } from './config-loader';
+import { blankConfig, loadFromBrowser, loadFromServer, loadReadOnly, startingConfig, TConfigLoad } from './config-loader';
+import { DemoAppConfig, DemoDashboardsConfig, DemoThemeConfig } from '../../../default-config/config.demo.const';
 import { DEFAULT_SETTINGS, IKipSettings, normalizeSettings, settingsOf, TSettingKey } from './config-settings';
 import { ConfigWriterService } from './config-writer.service';
 import {
@@ -37,8 +38,13 @@ interface IConfigState {
   status: TConfigStatus;
   /** The identity the configuration was loaded for: its operations are saved for that identity only. Null before the session is known. */
   loadedFor: string | null;
-  /** The whole configuration as loaded. Its datasets are read from here by `SettingsService` until they are derived. */
+  /** The whole configuration as loaded: its version, and what an upgrade reads. */
   document: IConfig | null;
+  /**
+   * Counts the configurations that replaced the whole one: the app shows the first dashboard of each. A counter, not
+   * `document`: a configuration read again after a conflict changes `document` too, and must not move the user.
+   */
+  replaced: number;
 }
 
 /**
@@ -54,7 +60,7 @@ export const ConfigService = signalStore(
   { providedIn: 'root' },
   withState<IConfigState>({
     // KIP always shows a dashboard, a configuration loaded or not.
-    settings: DEFAULT_SETTINGS, dashboards: [blankDashboard()], dashboardsInFile: 'absent', disablePathValidation: false, status: 'loading', loadedFor: null, document: null
+    settings: DEFAULT_SETTINGS, dashboards: [blankDashboard()], dashboardsInFile: 'absent', disablePathValidation: false, status: 'loading', loadedFor: null, document: null, replaced: 0
   }),
   withProps(() => {
     const writer = inject(ConfigWriterService);
@@ -72,6 +78,14 @@ export const ConfigService = signalStore(
       lastError: writer.lastError
     };
   }),
+  withComputed(store => ({
+    /** The configuration as it is now, for a backup or a copy: settings, theme and dashboards. */
+    currentDocument: computed<IConfig>(() => ({
+      app: { ...omit(store.settings(), 'themeName'), configVersion: store.document()?.app?.configVersion ?? LATEST_CONFIG_VERSION } as IAppConfig,
+      theme: { themeName: store.settings.themeName() },
+      dashboards: store.dashboards()
+    }))
+  })),
   withMethods(store => {
     const loaders: Record<TConfigStorage, () => Promise<TConfigLoad>> = {
       server: () => loadFromServer(store._client),
@@ -119,6 +133,35 @@ export const ConfigService = signalStore(
       store._writer.setActive(status === 'ready');
     };
 
+    /**
+     * Replaces the whole configuration where the session's access says, then shows it: everything follows through
+     * its signals, without reloading KIP, and the app opens its first dashboard. The changes not saved yet are
+     * dropped first. Refused, and told, for read-only access and for what is not a whole configuration; a failed
+     * save is told too, and the configuration shown stays.
+     *
+     * @param document The new configuration.
+     * @returns True once it is saved and shown.
+     * @example await config.replaceDocument(restored);
+     */
+    const replaceDocument = async (document: IConfig): Promise<boolean> => {
+      if (!store.access().canReplace) {
+        tell(READ_ONLY_SAVE_MESSAGE);
+        return false;
+      }
+      if (!isKipConfiguration(document)) {
+        tell(NOT_A_CONFIGURATION_MESSAGE);
+        return false;
+      }
+      const result = await store._writer.replace(document);
+      if (!result.ok) {
+        tell(`Configuration not saved: ${result.error.message}`);
+        return false;
+      }
+      load(document);
+      patchState(store, { replaced: store.replaced() + 1 });
+      return true;
+    };
+
     return {
       load,
 
@@ -138,6 +181,19 @@ export const ConfigService = signalStore(
       },
 
       /**
+       * Reads again a configuration replaced outside the store (an upgrade wrote it), and shows it as
+       * `replaceDocument` does: the app opens its first dashboard.
+       *
+       * @returns What was found.
+       * @example await config.loadReplaced();
+       */
+      async loadReplaced(): Promise<TConfigLoad> {
+        const found = await this.loadForSession();
+        if (found.kind === 'loaded') patchState(store, { replaced: store.replaced() + 1 });
+        return found;
+      },
+
+      /**
        * The configuration a user, device or browser starts from: the admin's template, else KIP's blank one.
        *
        * @returns A configuration of its own.
@@ -147,27 +203,28 @@ export const ConfigService = signalStore(
         return startingConfig(store._client);
       },
 
+      replaceDocument,
+
       /**
-       * Replaces the whole configuration where the session's access says. The settings changes not saved yet are
-       * dropped first. Refused, and told, for read-only access and for what is not a whole configuration; a
-       * failed save is told too.
+       * Starts again from the starting configuration: on the server, the admin's template when there is one, else
+       * KIP's blank configuration; in this browser, the blank one.
        *
-       * @param document The new configuration.
-       * @returns True once it is saved; KIP then reloads to start with it.
-       * @example if (await config.replaceDocument(demo)) settings.reloadApp();
+       * @returns True once it is saved and shown.
+       * @example await config.resetConfiguration();
        */
-      async replaceDocument(document: IConfig): Promise<boolean> {
-        if (!store.access().canReplace) {
-          tell(READ_ONLY_SAVE_MESSAGE);
-          return false;
-        }
-        if (!isKipConfiguration(document)) {
-          tell(NOT_A_CONFIGURATION_MESSAGE);
-          return false;
-        }
-        const result = await store._writer.replace(document);
-        if (!result.ok) tell(`Configuration not saved: ${result.error.message}`);
-        return result.ok;
+      async resetConfiguration(): Promise<boolean> {
+        // This browser does not read the admin's template: it starts from KIP's blank configuration (C1).
+        return replaceDocument(store.access().storage === 'browser' ? blankConfig() : await startingConfig(store._client));
+      },
+
+      /**
+       * Replaces the configuration with KIP's demo one.
+       *
+       * @returns True once it is saved and shown.
+       * @example await config.loadDemo();
+       */
+      loadDemo(): Promise<boolean> {
+        return replaceDocument(structuredClone({ app: DemoAppConfig, dashboards: DemoDashboardsConfig, theme: DemoThemeConfig }));
       },
 
       /**

@@ -122,6 +122,18 @@ export function readBrowserConfig(): IConfig | null {
 }
 
 /**
+ * The configuration kept in this browser, when it has dashboards: from a time KIP ran without a user or device
+ * signed in. A first sign-in offers to keep it.
+ *
+ * @returns It, or null when there is none worth keeping.
+ * @example if (keptBrowserConfig()) { offerToKeepIt(); }
+ */
+export function keptBrowserConfig(): IConfig | null {
+  const kept = readBrowserConfig();
+  return kept && kept.dashboards.length > 0 ? kept : null;
+}
+
+/**
  * Reads a JSON value kept in this browser.
  *
  * @param key The `localStorage` key.
