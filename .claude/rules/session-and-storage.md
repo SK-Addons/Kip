@@ -3,7 +3,6 @@ paths:
   - "src/app/core/session/**"
   - "src/app/kip-ui/session/**"
   - "src/app/core/services/app-initNetwork.service.ts"
-  - "src/app/core/services/settings.service.ts"
   - "src/app/core/services/storage.service.ts"
   - "src/app/core/config/**"
   - "src/app/core/services/signalk-requests.service.ts"

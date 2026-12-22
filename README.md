@@ -268,7 +268,7 @@ Once done with your work, from your fork's working branch, make a GitHub pull re
 The project's coding rules and AI assistant setup are written for Claude Code, and are just as useful to read yourself:
 
 - **[CLAUDE.md](./CLAUDE.md)**: commands, architecture anchors, Angular 22 and TypeScript rules.
-- **[.claude/rules/](./.claude/rules/)**: rules for specific areas (widgets, widget config, device widgets, history and datasets, plugin and contracts).
+- **[.claude/rules/](./.claude/rules/)**: rules for specific areas (widgets, widget config, device widgets, history and datasets, configuration, session and storage, plugin and contracts, Signal K APIs, end-to-end tests).
 - **[.claude/skills/](./.claude/skills/)**: step-by-step guides (Host2 widgets, widget creation, dataset orchestration, history series).
 - **[docs/architecture.md](./docs/architecture.md)**: how the main parts fit together and why the rules hold.
 
