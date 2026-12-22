@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
 import { MatButton, MatIconButton } from '@angular/material/button';
-import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
@@ -42,7 +42,7 @@ export type TSignInDialogResult = 'signed-in' | 'sso' | 'continue' | 'request-de
   styleUrl: './sign-in-dialog.component.scss',
   imports: [
     ReactiveFormsModule, MatButton, MatIconButton, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle,
-    MatDivider, MatFormField, MatIcon, MatInput, MatLabel, NgTemplateOutlet
+    MatDivider, MatError, MatFormField, MatIcon, MatInput, MatLabel, NgTemplateOutlet
   ]
 })
 export class SignInDialogComponent {

@@ -1,247 +1,245 @@
-<div class="page-content">
-  <p>
-    Recommended Reading: To understand configuration management and storage
-    options, consult the
-    <a routerLink="/help/configuration">Login and Configuration</a> help section.
-  </p>
-  <div class="flex-container">
-    <mat-card appearance="filled" class="flex-item-card">
-      <mat-card-content>
-        <form
-          name="saveConfigForm"
-          (ngSubmit)="saveConfig(this.getActiveConfig(), saveConfigScope ?? '', saveConfigName ?? 'No Name')"
-          #saveConfigForm="ngForm"
-          >
-          <h3>Backup</h3>
-          <p style="margin-bottom: 16px">
-            Create a backup of the current active configuration on the server.
-          </p>
-          @if (isSignedIn()) {
-            <div>
-              <mat-form-field style="width: 25%">
-                <mat-label>Scope</mat-label>
-                <mat-select
-                  name="serverConfiScope"
-                  [(ngModel)]="saveConfigScope"
-                  required
-                  >
-                  <mat-option value="global"> Global </mat-option>
-                  <mat-option value="user"> User </mat-option>
-                </mat-select>
-              </mat-form-field>
-              <mat-form-field style="width: 70%; padding-left: 3%">
-                <mat-label>Configuration Name</mat-label>
-                <input
-                  matInput
-                  name="serverConfigName"
-                  placeholder="Enter a name for the configuration"
-                  [(ngModel)]="saveConfigName"
-                  [ngModelOptions]="{ standalone: false }"
-                  required
-                  />
-              </mat-form-field>
-            </div>
-          } @else {
-            <div class="no-token-notice">
-              <p>Sign in, or use a device access token, to keep configurations on the server</p>
-            </div>
-          }
-          <div class="formActionFooter">
-            <mat-divider class="formActionDivider"></mat-divider>
-            <button
-              mat-flat-button
-              type="submit"
-              [disabled]="!isSignedIn() || !saveConfigForm.valid"
-              color="accent"
-              >
-              Create
-            </button>
+<p class="settings-tab-intro">
+  Recommended Reading: To understand configuration management and storage
+  options, consult the
+  <a routerLink="/help/configuration">Login and Configuration</a> help section.
+</p>
+<div class="flex-container">
+  <mat-card appearance="filled" class="flex-item-card">
+    <mat-card-content>
+      <form
+        name="saveConfigForm"
+        (ngSubmit)="saveConfig(this.getActiveConfig(), saveConfigScope ?? '', saveConfigName ?? 'No Name')"
+        #saveConfigForm="ngForm"
+        >
+        <h3>Backup</h3>
+        <p style="margin-bottom: 16px">
+          Create a backup of the current active configuration on the server.
+        </p>
+        @if (isSignedIn()) {
+          <div>
+            <mat-form-field style="width: 25%">
+              <mat-label>Scope</mat-label>
+              <mat-select
+                name="serverConfiScope"
+                [(ngModel)]="saveConfigScope"
+                required
+                >
+                <mat-option value="global"> Global </mat-option>
+                <mat-option value="user"> User </mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field style="width: 70%; padding-left: 3%">
+              <mat-label>Configuration Name</mat-label>
+              <input
+                matInput
+                name="serverConfigName"
+                placeholder="Enter a name for the configuration"
+                [(ngModel)]="saveConfigName"
+                [ngModelOptions]="{ standalone: false }"
+                required
+                />
+            </mat-form-field>
           </div>
-        </form>
-      </mat-card-content>
-    </mat-card>
-    <mat-card appearance="filled" class="flex-item-card">
-      <mat-card-content>
-        <form
-          name="deleteConfigForm"
-          (ngSubmit)="deleteConfigByKey(deleteConfigKey ?? '')"
-          #deleteConfigForm="ngForm"
-          >
-          <h3>Delete</h3>
-          <p style="margin-bottom: 16px">
-            Select a backup configuration to permanently delete from the server.
-          </p>
-          @if (isSignedIn()) {
-            <div>
-              <mat-form-field style="width: 100%">
-                <mat-label>Configuration</mat-label>
-                <mat-select
-                  name="selectedDeleteItem"
-                  [(ngModel)]="deleteConfigKey"
-                  required
-                  >
-                  @for (config of serverConfigOptions(); track config.key) {
-                    <mat-option
-                      [value]="config.key"
-                      >
-                      {{ config.scope }} / {{ config.name }}
-                    </mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            </div>
-          } @else {
-            <div class="no-token-notice">
-              <p>Authentication or Device Token required</p>
-            </div>
-          }
-          <div class="formActionFooter">
-            <mat-divider class="formActionDivider"></mat-divider>
-            <button
-              mat-flat-button
-              type="submit"
-              [disabled]="!isSignedIn() || !deleteConfigForm.valid"
-              color="accent"
-              >
-              Delete
-            </button>
+        } @else {
+          <div class="no-token-notice">
+            <p>Sign in, or use a device access token, to keep configurations on the server</p>
           </div>
-        </form>
-      </mat-card-content>
-    </mat-card>
-    <mat-card appearance="filled" class="flex-item-card">
-      <mat-card-content>
-        <form [formGroup]="copyConfigForm" (ngSubmit)="copyConfig()">
-          <h3>Restore</h3>
-          <p style="margin-bottom: 16px">
-            Replace the current configuration with a backup from the server.
-          </p>
-          @if (isSignedIn()) {
-            <div>
-              <mat-form-field style="width: 100%">
-                <mat-label>Configuration</mat-label>
-                <mat-select formControlName="sourceTarget">
-                  @for (config of serverConfigOptions(); track config.key) {
-                    <mat-option
-                      [value]="config.key"
-                      >
-                      {{ config.scope }} / {{ config.name }}
-                    </mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            </div>
-          } @else {
-            <div class="no-token-notice">
-              <p>Authentication or Device Token required</p>
-            </div>
-          }
-          <div class="formActionFooter">
-            <mat-divider class="formActionDivider"></mat-divider>
-            <button
-              mat-flat-button
-              type="submit"
-              color="accent"
-              [disabled]="!this.copyConfigForm.valid"
-              >
-              Restore
-            </button>
-          </div>
-        </form>
-      </mat-card-content>
-    </mat-card>
-    <mat-card appearance="filled" class="flex-item-reset">
-      <mat-card-content>
-        <h3>Advanced</h3>
-        <div class="config-operation-container" style="margin-top: 20px">
-          <div class="download-txt">
-            To reuse your configuration on different devices, simply login using the same credential
-              from any device (See <a routerLink="/help/configuration">Login and Configuration</a> for more information). If
-              you need to move your configuration between different Signal K servers, you can use Download
-              to obtain a copy of the active configuration to a file.
-          </div>
-          <div class="download-btn btn-div">
-            <button
-              mat-flat-button
-              type="button"
-              class="adv-btn"
-              (click)="downloadJsonConfig()"
-              >
-              Download
-            </button>
-          </div>
-          <div class="upload-txt">
-              Select a configuration file to upload. The file must be a valid KIP
-              configuration file of JSON format.
-              <br /><strong>WARNING: This will permanently overwrite active configuration.</strong>
-          </div>
-          <div class="upload-btn btn-div">
-            <!-- Hidden file input -->
-            <input
-              type="file"
-              #fileInput
-              (change)="uploadJsonConfig($event)"
-              accept=".json"
-              hidden
-              />
-            <!-- Material button to trigger file input -->
-            <button mat-flat-button class="adv-btn" (click)="fileInput.click()">
-              Upload
-            </button>
-          </div>
-          <div class="demo-txt">
-              Load the demonstration configuration and connection to Signal K demo
-              server.
-              <br /><strong>WARNING: This will permanently reset your active configuration.</strong>
-          </div>
-          <div class="demo-btn btn-div">
-            <button
-              mat-flat-button
-              type="button"
-              class="adv-btn"
-              (click)="loadDemoConfig()"
-              >
-              Demo
-            </button>
-          </div>
-          <div class="reset-txt">
-              Reset all your settings to default. The default configuration has a
-              single Getting Started instruction widget. Your Signal K server
-              connection settings will remain.
-              <br /><strong>WARNING: This will permanently reset your active configuration.</strong>
-          </div>
-          <div class="reset-btn btn-div">
-            <button
-              mat-flat-button
-              type="button"
-              class="adv-btn"
-              (click)="resetConfigToDefault()"
-              >
-              Default
-            </button>
-          </div>
-          <div class="config-txt">
-            Clear the current connection configuration. This only affects
-            Connectivity settings tab.
-            @if (!canResetConnection()) {
-              <br />This display has device access, which is tied to its connection configuration.
-              To reset it, first remove device access in Settings › Connectivity.
-            }
-          </div>
-          <div class="config-btn btn-div">
-            <button
-              mat-flat-button
-              type="button"
-              class="adv-btn"
-              data-action="reset-connection"
-              [disabled]="!canResetConnection()"
-              (click)="resetConnectionToDefault()"
-              >
-              Connection
-            </button>
-          </div>
+        }
+        <div class="formActionFooter">
+          <mat-divider class="formActionDivider"></mat-divider>
+          <button
+            mat-flat-button
+            type="submit"
+            [disabled]="!isSignedIn() || !saveConfigForm.valid"
+            color="accent"
+            >
+            Create
+          </button>
         </div>
-      </mat-card-content>
-    </mat-card>
-  </div>
+      </form>
+    </mat-card-content>
+  </mat-card>
+  <mat-card appearance="filled" class="flex-item-card">
+    <mat-card-content>
+      <form
+        name="deleteConfigForm"
+        (ngSubmit)="deleteConfigByKey(deleteConfigKey ?? '')"
+        #deleteConfigForm="ngForm"
+        >
+        <h3>Delete</h3>
+        <p style="margin-bottom: 16px">
+          Select a backup configuration to permanently delete from the server.
+        </p>
+        @if (isSignedIn()) {
+          <div>
+            <mat-form-field style="width: 100%">
+              <mat-label>Configuration</mat-label>
+              <mat-select
+                name="selectedDeleteItem"
+                [(ngModel)]="deleteConfigKey"
+                required
+                >
+                @for (config of serverConfigOptions(); track config.key) {
+                  <mat-option
+                    [value]="config.key"
+                    >
+                    {{ config.scope }} / {{ config.name }}
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+        } @else {
+          <div class="no-token-notice">
+            <p>Authentication or Device Token required</p>
+          </div>
+        }
+        <div class="formActionFooter">
+          <mat-divider class="formActionDivider"></mat-divider>
+          <button
+            mat-flat-button
+            type="submit"
+            [disabled]="!isSignedIn() || !deleteConfigForm.valid"
+            color="accent"
+            >
+            Delete
+          </button>
+        </div>
+      </form>
+    </mat-card-content>
+  </mat-card>
+  <mat-card appearance="filled" class="flex-item-card">
+    <mat-card-content>
+      <form [formGroup]="copyConfigForm" (ngSubmit)="copyConfig()">
+        <h3>Restore</h3>
+        <p style="margin-bottom: 16px">
+          Replace the current configuration with a backup from the server.
+        </p>
+        @if (isSignedIn()) {
+          <div>
+            <mat-form-field style="width: 100%">
+              <mat-label>Configuration</mat-label>
+              <mat-select formControlName="sourceTarget">
+                @for (config of serverConfigOptions(); track config.key) {
+                  <mat-option
+                    [value]="config.key"
+                    >
+                    {{ config.scope }} / {{ config.name }}
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+        } @else {
+          <div class="no-token-notice">
+            <p>Authentication or Device Token required</p>
+          </div>
+        }
+        <div class="formActionFooter">
+          <mat-divider class="formActionDivider"></mat-divider>
+          <button
+            mat-flat-button
+            type="submit"
+            color="accent"
+            [disabled]="!this.copyConfigForm.valid"
+            >
+            Restore
+          </button>
+        </div>
+      </form>
+    </mat-card-content>
+  </mat-card>
+  <mat-card appearance="filled" class="flex-item-reset">
+    <mat-card-content>
+      <h3>Advanced</h3>
+      <div class="config-operation-container" style="margin-top: 20px">
+        <div class="download-txt">
+          To reuse your configuration on different devices, simply login using the same credential
+            from any device (See <a routerLink="/help/configuration">Login and Configuration</a> for more information). If
+            you need to move your configuration between different Signal K servers, you can use Download
+            to obtain a copy of the active configuration to a file.
+        </div>
+        <div class="download-btn btn-div">
+          <button
+            mat-flat-button
+            type="button"
+            class="adv-btn"
+            (click)="downloadJsonConfig()"
+            >
+            Download
+          </button>
+        </div>
+        <div class="upload-txt">
+            Select a configuration file to upload. The file must be a valid KIP
+            configuration file of JSON format.
+            <br /><strong>WARNING: This will permanently overwrite active configuration.</strong>
+        </div>
+        <div class="upload-btn btn-div">
+          <!-- Hidden file input -->
+          <input
+            type="file"
+            #fileInput
+            (change)="uploadJsonConfig($event)"
+            accept=".json"
+            hidden
+            />
+          <!-- Material button to trigger file input -->
+          <button mat-flat-button class="adv-btn" (click)="fileInput.click()">
+            Upload
+          </button>
+        </div>
+        <div class="demo-txt">
+            Load the demonstration configuration and connection to Signal K demo
+            server.
+            <br /><strong>WARNING: This will permanently reset your active configuration.</strong>
+        </div>
+        <div class="demo-btn btn-div">
+          <button
+            mat-flat-button
+            type="button"
+            class="adv-btn"
+            (click)="loadDemoConfig()"
+            >
+            Demo
+          </button>
+        </div>
+        <div class="reset-txt">
+            Reset all your settings to default. The default configuration has a
+            single Getting Started instruction widget. Your Signal K server
+            connection settings will remain.
+            <br /><strong>WARNING: This will permanently reset your active configuration.</strong>
+        </div>
+        <div class="reset-btn btn-div">
+          <button
+            mat-flat-button
+            type="button"
+            class="adv-btn"
+            (click)="resetConfigToDefault()"
+            >
+            Default
+          </button>
+        </div>
+        <div class="config-txt">
+          Clear the current connection configuration. This only affects
+          Connectivity settings tab.
+          @if (!canResetConnection()) {
+            <br />This display has device access, which is tied to its connection configuration.
+            To reset it, first remove device access in Settings › Connectivity.
+          }
+        </div>
+        <div class="config-btn btn-div">
+          <button
+            mat-flat-button
+            type="button"
+            class="adv-btn"
+            data-action="reset-connection"
+            [disabled]="!canResetConnection()"
+            (click)="resetConnectionToDefault()"
+            >
+            Connection
+          </button>
+        </div>
+      </div>
+    </mat-card-content>
+  </mat-card>
 </div>

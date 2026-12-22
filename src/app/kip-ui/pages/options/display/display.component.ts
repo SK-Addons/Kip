@@ -1,6 +1,4 @@
-import { Component, inject, OnDestroy, OnInit, signal, Signal, computed, linkedSignal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { BreakpointObserver, Breakpoints, BreakpointState } from '@angular/cdk/layout';
+import { Component, inject, OnDestroy, OnInit, signal, computed, linkedSignal } from '@angular/core';
 import { AppService } from '../../../../core/services/app-service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ConfigService } from '../../../../core/config/config.service';
@@ -15,9 +13,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSelectModule } from '@angular/material/select';
 import { MatRadioModule } from '@angular/material/radio';
-import { SignalKConnectionService } from '../../../../core/services/signalk-connection.service';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
-import { compare } from 'compare-versions';
 import { WidgetTitleComponent } from '../../../../widget-kit/layout/widget-title/widget-title.component';
 import type { WidgetTitleSize } from '../../../../core/interfaces/app-settings.interfaces';
 import { HistoryApiClientService, KIP_HISTORY_PROVIDER_ID } from '../../../../core/services/history-api-client.service';
@@ -49,20 +45,13 @@ export class SettingsDisplayComponent implements OnInit, OnDestroy {
   private readonly toast = inject(ToastService);
   protected readonly config = inject(ConfigService);
   protected readonly settings = this.config.settings;
-  private readonly responsive = inject(BreakpointObserver);
   private readonly pluginConfig = inject(PluginConfigClientService);
   private readonly historyApi = inject(HistoryApiClientService);
-  private readonly server = inject(SignalKConnectionService);
   private readonly auth = inject(AuthenticationService);
   /** Only an administrator may read and change plugins (Automatic Night Mode's plugin). */
   protected readonly isAdmin = this.auth.isAdmin;
   /** Remote control publishes this display on the server: it needs Read/Write. */
   protected readonly canWrite = this.auth.canWrite;
-  protected isPhonePortrait: Signal<BreakpointState>;
-  protected isHistoryApiSupported = computed<boolean>(() => {
-    const version = this.server.serverVersion$.getValue();
-    return version ? compare(version, '2.22.1', ">=") : false;
-  });
   /** On while its plugin requirement is checked; back off when it is not met. */
   protected readonly autoNightMode = linkedSignal(() => this.settings.autoNightMode());
   protected hasDayNightSource = this.app.hasDayNightSource;
@@ -82,9 +71,6 @@ export class SettingsDisplayComponent implements OnInit, OnDestroy {
   // Guards concurrent plugin enable checks to avoid stale promise handlers mutating state
   private _pluginCheckSeq = 0;
 
-  constructor() {
-    this.isPhonePortrait = toSignal(this.responsive.observe(Breakpoints.HandsetPortrait), { initialValue: { matches: false, breakpoints: {} } });
-  }
 
   ngOnInit() {
     void this.checkKipHistoryProvider();

@@ -9,6 +9,7 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { DialogService } from '../../../../../core/services/dialog.service';
 import { SsoSignInService } from '../../../../../core/session/sso-sign-in.service';
 import type { ISession, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
+import { ConnectionStateMachine } from '../../../../../core/services/connection-state-machine.service';
 
 type TSessionAction = 'sign-in' | 'sign-out' | 'switch-user' | 'request-device-access' | 'remove-device-access' | 'cancel-request';
 type TChipTone = 'elevated' | 'primary' | 'neutral' | 'tertiary';
@@ -137,8 +138,11 @@ export class SettingsSessionComponent {
   private readonly toast = inject(ToastService);
   private readonly dialogs = inject(DialogService);
   private readonly sso = inject(SsoSignInService);
+  private readonly connection = inject(ConnectionStateMachine);
 
   protected readonly view = computed(() => sessionView(this.auth.session(), this.auth.deviceAccessPending()));
+  /** Each action needs the server, and most restart KIP, which the server serves: they wait until it is back. */
+  protected readonly serverLost = computed(() => this.connection.dataStreamLost().lost);
 
   protected async run(action: TSessionAction): Promise<void> {
     switch (action) {

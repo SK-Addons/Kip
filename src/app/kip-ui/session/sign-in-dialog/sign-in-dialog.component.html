@@ -28,11 +28,13 @@
         <mat-label>User</mat-label>
         <input #username matInput formControlName="username" autocomplete="username" autocapitalize="off" autocorrect="off"
           spellcheck="false" required cdkFocusInitial />
-        </mat-form-field>
+        <mat-error>User is required.</mat-error>
+      </mat-form-field>
 
       <mat-form-field>
         <mat-label>Password</mat-label>
         <input matInput type="password" formControlName="password" autocomplete="current-password" required />
+        <mat-error>Password is required.</mat-error>
       </mat-form-field>
       </mat-dialog-content>
 

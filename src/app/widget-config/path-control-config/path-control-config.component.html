@@ -3,18 +3,18 @@
     <mat-card-content>
       <div [formGroup]="pathFormGroup()" class="flex-container">
         <div class="flex-field-100">
-          <span [style.color]="pathFormGroup().enabled ? '' : 'rgba(255,255,255,0.5)'">{{pathFormGroup().value.description}}</span>
+          <span class="path-title" [class.disabled]="pathFormGroup().disabled" [class.invalid]="pathFormGroup().invalid">
+            @if (pathFormGroup().invalid) {
+              <mat-icon class="path-title-icon" aria-hidden="true">error</mat-icon>
+            }
+            {{pathFormGroup().value.description}}
+          </span>
         </div>
           @if (pathFormGroup().value.pathType === 'number' && showPathSkUnitsFilter) {
             <div class="flex-field-fixed">
-              <mat-form-field floatLabel="auto" appearance="fill" class="filter-path">
-                <mat-label>
-                  @if (!pathUnitsFilter.value) {
-                    <i class="fa-solid fa-filter"></i>
-                  } @else {
-                    <i class="fa-solid fa-filter-circle-xmark"></i>
-                  }
-                  Filter</mat-label>
+              <mat-form-field class="filter-path">
+                <mat-label>Filter</mat-label>
+                <mat-icon matIconPrefix aria-hidden="true">{{ pathUnitsFilter.value ? 'filter_alt_off' : 'filter_alt' }}</mat-icon>
                 <mat-select #pathUnitsFilter
                   [formControl]="pathSkUnitsFilterControl"
                   panelWidth=""
@@ -28,7 +28,7 @@
             </div>
           }
           <div class="flex-field-to-100">
-            <mat-form-field floatLabel="auto" appearance="fill" class="pathField">
+            <mat-form-field class="pathField">
               <mat-label>
                 Signal K Path
                 @if (pathFormGroup().value.pathRequired === false) {
@@ -60,11 +60,11 @@
               }
               <mat-autocomplete #pathAutoComplete="matAutocomplete">
                 @for (option of filteredPaths | async; track option.path) {
-                  <mat-option [value]="option.path"  style="min-height: 48px; line-height: 1.15; height: auto; padding: 8px 16px; white-space: normal;">
+                  <mat-option [value]="option.path" class="path-option">
                     @if (option.meta !== undefined) {
                       <span>{{option.path}}</span>
                       <br>
-                      <small class="pathMetaDescription">{{option.meta.description}}</small>
+                      <small class="path-option-description">{{option.meta.description}}</small>
                     } @else {
                       {{option.path}}
                     }
@@ -76,7 +76,7 @@
 
         <div class="pathProperties">
           <div class="sourceField">
-            <mat-form-field class="fields" appearance="outline" floatLabel="always">
+            <mat-form-field class="fields">
               <mat-label>Data Source</mat-label>
               <mat-select
                 placeholder="Select source"
@@ -88,16 +88,18 @@
                   </mat-option>
                 }
               </mat-select>
+              <mat-error>Data Source is required.</mat-error>
             </mat-form-field>
           </div>
           @if (!pathFormGroup().value.zonesOnlyPaths) {
             <div class="sampleTimeField">
-              <mat-form-field class="fields" appearance="outline" floatLabel="always">
+              <mat-form-field class="fields">
                 <mat-label>Sample Time</mat-label>
                 <input matInput type="number"
                   placeholder="Sample time in milliseconds"
                   formControlName="sampleTime"
                   required>
+                <mat-error>Sample Time is required.</mat-error>
               </mat-form-field>
             </div>
             <div class="unitField">
@@ -118,6 +120,7 @@
                         </mat-optgroup>
                       }
                   </mat-select>
+                  <mat-error>Display Format is required.</mat-error>
                 </mat-form-field>
               }
             </div>

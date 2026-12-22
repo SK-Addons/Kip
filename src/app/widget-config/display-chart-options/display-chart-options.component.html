@@ -32,6 +32,7 @@
           <mat-option value='{{color.value}}'><color-option [value]="color.value" /></mat-option>
         }
       </mat-select>
+      <mat-error>Color is required.</mat-error>
     </mat-form-field>
   </div>
 
@@ -48,6 +49,7 @@
             name="numDecimal"
             [formControl]="numDecimal()"
             required>
+          <mat-error>Enter a number from 0 to 5.</mat-error>
         </mat-form-field>
 
 
@@ -118,6 +120,7 @@
                     name="yScaleMin"
                     [formControl]="yScaleMin()"
                     required>
+                  <mat-error>Min is required.</mat-error>
                 </mat-form-field>
               </div>
               <div class="chart-option-radio-button-config-item">
@@ -127,6 +130,7 @@
                     name="yScaleMax"
                     [formControl]="yScaleMax()"
                     required>
+                  <mat-error>Max is required.</mat-error>
                 </mat-form-field>
               </div>
             </div>

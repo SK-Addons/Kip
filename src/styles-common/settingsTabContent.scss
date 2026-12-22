@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 
 .form-card {
   margin-top: 10px;
@@ -7,10 +9,6 @@
   width: 100%;
   text-align: end;
   margin-top: 10px;
-}
-
-.formActionButton {
-  margin: 0px 3px 10px 10px;
 }
 
 .formActionDivider {
@@ -86,7 +84,8 @@
   grid-column: 1 / span 2;
 }
 
-// Group heading inside the widget options grid (e.g. Wind Steer).
+// Group heading: in the widget options grid (e.g. Wind Steer) and on a Settings tab (Connectivity). Material 3
+// title small in the primary colour, as Material settings head a group of options.
 .options-section-title {
   margin: 12px 0 0;
   font: var(--mat-sys-title-small);
@@ -120,6 +119,127 @@
   width: 100%;
 }
 
-.page-content-wrapper {
-  padding: 0px 24px 14px 24px;
+// A tab of the Settings page: the page margin above and below (the tab group gives it on the sides), and its
+// sections stacked with the same space between them on every tab.
+.settings-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kip-page-gap);
+  padding-block: var(--kip-page-margin);
+
+  // The content sits in from the intro, which spans the page: the intro heads what is under it. Not on phones,
+  // which have no width to spare (Material compact window, under 600 px).
+  > :not(.settings-tab-intro) {
+    margin-inline-start: var(--kip-page-gap);
+
+    @media (max-width: 599.98px) {
+      margin-inline-start: 0;
+    }
+  }
+
+  // Panel headers, the same on every tab and set only here. The title is what the user looks for; the description
+  // is read once: supporting text, body medium (the header's title medium otherwise), one tone under the title
+  // (the night theme's dim red is too dark to read there). An open panel's header, title, description and arrow,
+  // takes Material's primary colour, the active role. A phone in portrait has no width for the description (CDK's
+  // HandsetPortrait).
+  @include mat.expansion-overrides((
+    header-description-color: var(--kip-contrast-dim-color)
+  ));
+
+  .night-theme & {
+    @include mat.expansion-overrides((
+      header-description-color: var(--mat-sys-on-surface-variant)
+    ));
+  }
+
+  .mat-expansion-panel.mat-expanded {
+    @include mat.expansion-overrides((
+      header-text-color: var(--mat-sys-primary),
+      header-description-color: var(--mat-sys-primary),
+      header-indicator-color: var(--mat-sys-primary)
+    ));
+  }
+
+  .mat-expansion-panel-header-description {
+    font: var(--mat-sys-body-medium);
+    letter-spacing: var(--mat-sys-body-medium-tracking);
+
+    @media (max-width: 599.98px) and (orientation: portrait) {
+      display: none;
+    }
+  }
+}
+
+// Texts of the Settings tabs, one class per role. Descriptions are in the outline grey of KIP's descriptions (as
+// the sign-in dialog's intro). Errors of a field are Material's own `mat-error`.
+
+// What a tab is for, at its top.
+.settings-tab-intro {
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+  color: var(--mat-sys-outline);
+}
+
+// What a section's controls do, above them.
+.settings-description {
+  margin: 0 0 12px;
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+  color: var(--mat-sys-outline);
+}
+
+// The title of a control that has no label of its own (a slider, a group of choices), linked to it by
+// `aria-labelledby`: Material 3 title small. Greyed as Material greys a disabled label: on-surface at 38 %.
+.settings-label {
+  display: block;
+  margin: 0 0 4px;
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+  color: var(--mat-sys-on-surface);
+
+  &.disabled {
+    color: color-mix(in srgb, var(--mat-sys-on-surface) 38%, transparent);
+  }
+}
+
+// Supporting text under a switch, lined up with its label.
+.settings-hint {
+  margin: 4px 0 0 55px;
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+  color: var(--mat-sys-outline);
+}
+
+// Why a choice is greyed or does not work now: supporting text with a warning icon. Material has no warning role,
+// so the icon takes KIP's warning colour.
+.settings-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+  color: var(--mat-sys-outline);
+
+  // Under a switch, lined up with its label.
+  &.under-switch {
+    margin: 4px 0 8px 55px;
+  }
+
+  mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--kip-zone-warn-color);
+  }
+}
+
+// Switches stacked in a section.
+.settings-switches {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
 }

@@ -1,89 +1,74 @@
-<p>Configure audio and visual notification settings and stay
-  informed of critical events. Changes apply and are saved at once.</p>
+<p class="settings-tab-intro">Configure audio and visual notification settings and stay
+  informed of critical events.</p>
 <mat-slide-toggle
   [ngModel]="notificationConfig().sound.disableSound"
   (ngModelChange)="setSound({ disableSound: $event })">
     Turn off all sounds
 </mat-slide-toggle>
-<br/><br/>
 <mat-slide-toggle
   [ngModel]="notificationConfig().sound.muteApp"
   (ngModelChange)="setSound({ muteApp: $event })"
   [disabled]="notificationConfig().sound.disableSound">
     Mute system sounds (messages, connection chimes and widget beeps)
 </mat-slide-toggle>
-<br/><br/>
 <mat-slide-toggle
   [ngModel]="notificationConfig().disableNotifications"
   (ngModelChange)="setNotificationsDisabled($event)">
     Disable notifications (and sidebar)
 </mat-slide-toggle>
-<br/><br/>
-<div class="notification-accordion">
-  <mat-accordion>
-    <mat-expansion-panel #statePanel
-      [disabled]="notificationConfig().disableNotifications">
-      <mat-expansion-panel-header>
-        <mat-panel-title>
-          States
-        </mat-panel-title>
-        @if (!isPhonePortrait().matches) {
-          <mat-panel-description>
-            Filter notifications
-          </mat-panel-description>
-        }
-      </mat-expansion-panel-header>
-      <mat-checkbox
+<mat-accordion>
+  <mat-expansion-panel #statePanel [disabled]="statesDisabled()">
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        States
+      </mat-panel-title>
+      <mat-panel-description>
+        Filter notifications
+      </mat-panel-description>
+    </mat-expansion-panel-header>
+    <div class="settings-switches">
+      <mat-slide-toggle
         [ngModel]="notificationConfig().devices.showNormalState"
         (ngModelChange)="setDevices({ showNormalState: $event })">
         Show <b>Normal</b> state
-      </mat-checkbox>
-      <br/>
-      <mat-checkbox
+      </mat-slide-toggle>
+      <mat-slide-toggle
         [ngModel]="notificationConfig().devices.showNominalState"
         (ngModelChange)="setDevices({ showNominalState: $event })">
         Show <b>Nominal</b> state
-      </mat-checkbox>
-    </mat-expansion-panel>
-    <mat-expansion-panel #soundPanel
-      [disabled]="notificationConfig().disableNotifications">
-      <mat-expansion-panel-header>
-        <mat-panel-title>
-          Audio
-        </mat-panel-title>
-        @if (!isPhonePortrait().matches) {
-          <mat-panel-description>
-            Override audio methods
-          </mat-panel-description>
-        }
-      </mat-expansion-panel-header>
-      <mat-checkbox
+      </mat-slide-toggle>
+    </div>
+  </mat-expansion-panel>
+  <mat-expansion-panel #soundPanel [disabled]="audioDisabled()">
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        Audio
+      </mat-panel-title>
+      <mat-panel-description>
+        Override audio methods
+      </mat-panel-description>
+    </mat-expansion-panel-header>
+    <div class="settings-switches">
+      <mat-slide-toggle
         [ngModel]="notificationConfig().sound.muteAlert"
-        (ngModelChange)="setSound({ muteAlert: $event })"
-        [disabled]="notificationConfig().sound.disableSound">
+        (ngModelChange)="setSound({ muteAlert: $event })">
         Mute <b>Alert</b> notifications
-      </mat-checkbox>
-      <br/>
-      <mat-checkbox
+      </mat-slide-toggle>
+      <mat-slide-toggle
         [ngModel]="notificationConfig().sound.muteWarn"
-        (ngModelChange)="setSound({ muteWarn: $event })"
-        [disabled]="notificationConfig().sound.disableSound">
+        (ngModelChange)="setSound({ muteWarn: $event })">
         Mute <b>Warn</b> notifications
-      </mat-checkbox>
-      <br/>
-      <mat-checkbox
+      </mat-slide-toggle>
+      <mat-slide-toggle
         [ngModel]="notificationConfig().sound.muteAlarm"
-        (ngModelChange)="setSound({ muteAlarm: $event })"
-        [disabled]="notificationConfig().sound.disableSound">
+        (ngModelChange)="setSound({ muteAlarm: $event })">
         Mute <b>Alarm</b> notifications
-      </mat-checkbox>
-      <br/>
-      <mat-checkbox
+      </mat-slide-toggle>
+      <mat-slide-toggle
         [ngModel]="notificationConfig().sound.muteEmergency"
-        (ngModelChange)="setSound({ muteEmergency: $event })"
-        [disabled]="notificationConfig().sound.disableSound">
+        (ngModelChange)="setSound({ muteEmergency: $event })">
         Mute <b>Emergency</b> notifications
-      </mat-checkbox>
-    </mat-expansion-panel>
-  </mat-accordion>
-</div>
+      </mat-slide-toggle>
+    </div>
+  </mat-expansion-panel>
+</mat-accordion>

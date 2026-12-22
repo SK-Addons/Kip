@@ -1,15 +1,13 @@
-import { Component, viewChild, inject, Signal } from '@angular/core';
+import { Component, viewChild, inject, computed, effect } from '@angular/core';
 import { INotificationConfig } from '../../../../core/interfaces/app-settings.interfaces';
 import { ConfigService } from '../../../../core/config/config.service';
 import { MatExpansionModule, MatExpansionPanel } from '@angular/material/expansion';
-import { MatCheckbox } from '@angular/material/checkbox';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { FormsModule } from '@angular/forms';
-import { BreakpointObserver, Breakpoints, BreakpointState } from '@angular/cdk/layout';
-import { toSignal } from '@angular/core/rxjs-interop';
 
 /**
- * Settings › Notifications. Each change applies and is saved at once.
+ * Settings › Notifications. Each change applies and is saved at once. Notifications off greys their panels; all
+ * sounds off greys Audio.
  */
 @Component({
     selector: 'settings-notifications',
@@ -17,18 +15,25 @@ import { toSignal } from '@angular/core/rxjs-interop';
     styleUrls: ['./notifications.component.scss'],
     imports: [
         FormsModule,
-        MatCheckbox,
         MatSlideToggleModule,
         MatExpansionModule,
     ],
 })
 export class SettingsNotificationsComponent {
   private readonly config = inject(ConfigService);
-  private readonly _responsive = inject(BreakpointObserver);
-  protected isPhonePortrait: Signal<BreakpointState> = toSignal(this._responsive.observe(Breakpoints.HandsetPortrait), { initialValue: { matches: false, breakpoints: {} } });
   readonly statePanel = viewChild<MatExpansionPanel>('statePanel');
   readonly soundPanel = viewChild<MatExpansionPanel>('soundPanel');
   protected readonly notificationConfig = this.config.settings.notificationConfig;
+  /** States filter notifications: nothing to filter while they are off. */
+  protected readonly statesDisabled = computed(() => this.notificationConfig().disableNotifications);
+  /** Audio mutes notification sounds: nothing to mute while notifications or all sounds are off. */
+  protected readonly audioDisabled = computed(() => this.statesDisabled() || this.notificationConfig().sound.disableSound);
+
+  constructor() {
+    // A Material panel disabled while open stays open: close it, its controls no longer apply.
+    effect(() => { if (this.statesDisabled()) this.statePanel()?.close(); });
+    effect(() => { if (this.audioDisabled()) this.soundPanel()?.close(); });
+  }
 
   /**
    * Changes sound settings, and saves them.
@@ -50,13 +55,9 @@ export class SettingsNotificationsComponent {
     this.save({ ...current, devices: { ...current.devices, ...changes } });
   }
 
-  /** Turns notifications off or on; off closes their panels. */
+  /** Turns notifications off or on. */
   protected setNotificationsDisabled(disabled: boolean): void {
     this.save({ ...this.notificationConfig(), disableNotifications: disabled });
-    if (disabled) {
-      this.statePanel()?.close();
-      this.soundPanel()?.close();
-    }
   }
 
   private save(notificationConfig: INotificationConfig): void {

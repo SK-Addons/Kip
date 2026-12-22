@@ -9,6 +9,7 @@
               type="string"
               placeholder="Enter a display label..."
               formControlName="ctrlLabel">
+            <mat-error>Label is required.</mat-error>
           </mat-form-field>
         </div>
         <div class="flex-settings">
@@ -27,6 +28,7 @@
                 <mat-option value=4>Zone State</mat-option>
               }
             </mat-select>
+            <mat-error>Type is required.</mat-error>
           </mat-form-field>
         </div>
         <div class="flex-settings">
@@ -42,6 +44,7 @@
                 <mat-option value='{{color.value}}'><color-option [value]="color.value" /></mat-option>
               }
             </mat-select>
+            <mat-error>Color is required.</mat-error>
           </mat-form-field>
         </div>
         <div class="flex-full-width">

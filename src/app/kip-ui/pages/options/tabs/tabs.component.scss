@@ -8,12 +8,5 @@
   height: calc(100% - 63px);
   overflow: hidden;
   width: 100%;
-  padding: 0px 24px 0px 24px;
-}
-
-.tab-content{
-  overflow-y: auto;
-  width: 100%;
-  scroll-behavior: smooth;
-  display: block;
+  padding-inline: var(--kip-page-margin);
 }

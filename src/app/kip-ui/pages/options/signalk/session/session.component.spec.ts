@@ -10,6 +10,7 @@ import { SsoSignInService } from '../../../../../core/session/sso-sign-in.servic
 import { SettingsSessionComponent, sessionView } from './session.component';
 import type { ISession, TSessionKind, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
 import { sessionOf } from '../../../../../../test-helpers/session.test-helper';
+import { ConnectionStateMachine } from '../../../../../core/services/connection-state-machine.service';
 
 const session = (kind: TSessionKind, level: TSkUserLevel | null = null, extra: Partial<ISession> = {}): ISession =>
   sessionOf(kind, { name: kind === 'user' ? 'captain' : kind === 'device' ? 'helm-display' : null, level, deviceAccessRequestsAllowed: true, ...extra });
@@ -79,6 +80,7 @@ describe('SettingsSessionComponent', () => {
   const logout = vi.fn().mockResolvedValue(undefined);
   const cancelDeviceAccessRequest = vi.fn();
   const ssoSignIn = vi.fn();
+  const dataStreamLost = signal({ lost: false, since: null as Date | null });
 
   const create = (session: ISession, pending = false) => {
     vi.clearAllMocks();
@@ -89,7 +91,8 @@ describe('SettingsSessionComponent', () => {
         { provide: LocalConfigService, useValue: { setSignInExpected, kipUUID: () => 'kip-1' } },
         { provide: ToastService, useValue: { show } },
         { provide: DialogService, useValue: { openSignInDialog, openDeviceAccessDialog } },
-        { provide: SsoSignInService, useValue: { signIn: ssoSignIn } }
+        { provide: SsoSignInService, useValue: { signIn: ssoSignIn } },
+        { provide: ConnectionStateMachine, useValue: { dataStreamLost } }
       ]
     });
     const fixture = TestBed.createComponent(SettingsSessionComponent);
@@ -103,6 +106,20 @@ describe('SettingsSessionComponent', () => {
     button.click();
     await fixture.whenStable();
   };
+
+  it('greys the session actions while KIP has lost the server, and gives them back when it returns', () => {
+    const fixture = create(sessionOf('user', { level: 'admin' }));
+    const buttons = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button[data-action]')];
+
+    dataStreamLost.set({ lost: true, since: new Date() });
+    fixture.detectChanges();
+    expect(buttons().length).toBeGreaterThan(0);
+    expect(buttons().every(button => button.disabled)).toBe(true);
+
+    dataStreamLost.set({ lost: false, since: null });
+    fixture.detectChanges();
+    expect(buttons().some(button => button.disabled)).toBe(false);
+  });
 
   it.each([[true, 1], [false, 0]] as const)('U-A4 explains device access before requesting it (sent: %s)', async (confirmed, requests) => {
     const fixture = create(sessionOf('anonymous', { deviceAccessRequestsAllowed: true }));

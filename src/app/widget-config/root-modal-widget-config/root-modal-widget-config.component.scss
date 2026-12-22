@@ -16,8 +16,22 @@
   padding-bottom: 10px;
 }
 
-.warning {
-  color: var(--mat-sys-error-container);
+// A tab whose options have an error, as Material's stepper shows a step in error: an error icon before the label,
+// both in the error role, so the user sees which tab to open from any other.
+.tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  &.invalid {
+    color: var(--mat-sys-error);
+  }
+}
+
+.tab-label-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
 }
 
 .tab-group-content {
