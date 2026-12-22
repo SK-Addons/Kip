@@ -2,23 +2,15 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY, of } from 'rxjs';
 import { signal } from '@angular/core';
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AppService } from '../../../../core/services/app-service';
 import { ConfigService } from '../../../../core/config/config.service';
 import { fakeConfigService, IFakeConfigService } from '../../../../../test-helpers/config.test-helper';
-import { SignalKConnectionService } from '../../../../core/services/signalk-connection.service';
 import { HistoryApiClientService } from '../../../../core/services/history-api-client.service';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { PluginConfigClientService } from '../../../../core/services/plugin-config-client.service';
 
 import { SettingsDisplayComponent } from './display.component';
-
-class BreakpointObserverMock {
-    public observe() {
-        return of({ matches: false, breakpoints: {} });
-    }
-}
 
 class AppServiceMock {
     public isNightMode = signal(false);
@@ -73,7 +65,6 @@ describe('SettingsDisplayComponent', () => {
         await TestBed.configureTestingModule({
             imports: [SettingsDisplayComponent],
             providers: [
-                { provide: BreakpointObserver, useClass: BreakpointObserverMock },
                 { provide: AppService, useClass: AppServiceMock },
                 { provide: ToastService, useClass: ToastServiceMock },
                 { provide: ConfigService, useValue: config },
@@ -250,7 +241,7 @@ describe('SettingsDisplayComponent', () => {
         const toggle = [...element.querySelectorAll('mat-slide-toggle')].find(t => t.textContent?.includes('Allow remote KIP instances'));
 
         expect(toggle?.querySelector('button[role="switch"]')?.hasAttribute('disabled')).toBe(true);
-        expect(element.querySelector('.warning-note')?.textContent).toContain('Read/Write');
+        expect(element.querySelector('.settings-warning')?.textContent).toContain('Read/Write');
     });
 
     it('D16 saves Automatic Night Mode without checking plugins when sun data already arrives', async () => {
@@ -286,7 +277,6 @@ describe('SettingsDisplayComponent', () => {
     describe('history provider', () => {
         const pluginService = () => TestBed.inject(PluginConfigClientService) as unknown as PluginConfigClientServiceMock;
         const open = async (providers: string[]) => {
-            TestBed.inject(SignalKConnectionService).serverVersion$.next('2.38.0');
             historyApi.getProviders.mockResolvedValue(providers);
             fixture = TestBed.createComponent(SettingsDisplayComponent);
             component = fixture.componentInstance;
@@ -312,7 +302,7 @@ describe('SettingsDisplayComponent', () => {
             const kip = element.querySelector('mat-radio-button[value="kip"] input');
 
             expect(kip?.hasAttribute('disabled')).toBe(true);
-            expect(element.querySelector('.warning-note')?.textContent).toContain('KIP history is not available');
+            expect(element.querySelector('.settings-warning')?.textContent).toContain('KIP history is not available');
         });
     });
 });

@@ -36,12 +36,6 @@ describe('StorageService', () => {
     service = TestBed.inject(StorageService);
   });
 
-  it('replaces a part of the active configuration with one patch', () => {
-    service.patchConfig('Dashboards', []);
-
-    expect(client.patch).toHaveBeenCalledWith('user', 13, [{ op: 'replace', path: '/default/dashboards', value: [] }]);
-  });
-
   it('saves a whole configuration through the write queue', async () => {
     const config = { app: null, theme: null, dashboards: [] };
 
@@ -63,25 +57,10 @@ describe('StorageService', () => {
     await expect(service.getConfig('user', 'default')).rejects.toBeInstanceOf(HttpErrorResponse);
   });
 
-  describe('D9 refused writes', () => {
-    it('reports a refused write of the active configuration (Signal K answers 401)', async () => {
-      let count = 0;
-      service.writeRefused$.subscribe(() => count++);
-      client.patch.mockResolvedValue(failed(401, 'unauthorized'));
+  it('throws what the server answered when it refuses to delete a configuration', async () => {
+    client.patch.mockResolvedValue(failed(401, 'unauthorized'));
 
-      service.patchConfig('Dashboards', []);
-
-      await vi.waitFor(() => expect(count).toBe(1));
-    });
-
-    it('does not report a refused deletion, which is not the active configuration', async () => {
-      let count = 0;
-      service.writeRefused$.subscribe(() => count++);
-      client.patch.mockResolvedValue(failed(401, 'unauthorized'));
-
-      await expect(service.removeItem('global', 'race-config')).rejects.toMatchObject({ status: 401 });
-      expect(count).toBe(0);
-    });
+    await expect(service.removeItem('global', 'race-config')).rejects.toMatchObject({ status: 401 });
   });
 
   it('removeItem resolves only once the server has deleted the configuration', async () => {

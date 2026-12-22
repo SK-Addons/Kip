@@ -1,6 +1,3 @@
-@use '@angular/material' as mat;
-
-
 .optional-field {
   margin-left: 55px;
   margin-top: 10px;
@@ -10,14 +7,9 @@
   margin: 5px 0px 5px 0px;
 }
 
-// Shown under the automatic night mode switch while Signal K sends no sun phase or mode.
-// Under the night mode toggle, lined up with its label.
-.warning-note.night-source-hint {
-  margin: 0 0 10px 55px;
-}
-
-.disable-color {
-  color: var(--mat-sys-outline);
+// The night mode brightness: its name over its slider.
+.brightness {
+  margin-top: 16px;
 }
 
 .radio-group {
@@ -29,13 +21,6 @@
 
 .radio-button {
   margin: 5px;
-}
-
-.dev-option-helper {
-  margin: 4px 0 0 55px;
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-outline);
 }
 
 // One box per size of the widget titles, each with a real title on the background of a tile.
@@ -62,27 +47,5 @@
     + widget-title {
       font-size: 2rem;
     }
-  }
-}
-
-// Why a choice is greyed: Material 3 supporting text (body small), in the outline grey KIP uses for descriptions.
-// Material has no warning role, so the icon takes KIP's warning colour.
-.warning-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 8px;
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-outline);
-  @include mat.icon-overrides((
-    color: var(--kip-zone-warn-color)
-  ));
-
-  mat-icon {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
   }
 }

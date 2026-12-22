@@ -10,6 +10,7 @@ import { DashboardService } from '../../../core/services/dashboard.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { DragStateService } from '../../../core/services/drag-state.service';
 import { autoScrollStep, DashboardsEditorComponent } from './dashboards-editor.component';
+import { loadDashboards } from '../../../../test-helpers/config.test-helper';
 
 describe('DashboardsManageComponent', () => {
   let component: DashboardsEditorComponent;
@@ -26,6 +27,7 @@ describe('DashboardsManageComponent', () => {
       imports: [DashboardsEditorComponent]
     })
     .compileComponents();
+    loadDashboards([{ id: 'first', name: 'Dashboard 1', icon: 'dashboard-dashboard', configuration: [] }]);
 
     fixture = TestBed.createComponent(DashboardsEditorComponent);
     component = fixture.componentInstance;
@@ -41,7 +43,7 @@ describe('DashboardsManageComponent', () => {
     const open = vi.spyOn(TestBed.inject(DialogService), 'openDashboardPageEditorDialog')
       .mockReturnValue({ afterClosed: () => closed } as unknown as ReturnType<DialogService['openDashboardPageEditorDialog']>);
     const dashboards = TestBed.inject(DashboardService).dashboards;
-    dashboards.set([{ id: 'a', name: 'Sailing', icon: 'dashboard-dashboard', configuration: [], collapseSplitShell: false }]);
+    loadDashboards([{ id: 'a', name: 'Sailing', icon: 'dashboard-dashboard', configuration: [], collapseSplitShell: false }]);
     fixture.detectChanges();
     const tile: HTMLElement = fixture.nativeElement.querySelector('.dashboard-item');
     const pressEnter = () => tile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
@@ -55,6 +57,21 @@ describe('DashboardsManageComponent', () => {
 
     pressEnter();
     expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it('deletes the dashboard whose menu was opened, even when the list changed meanwhile', () => {
+    loadDashboards(['a', 'b', 'c'].map(id => ({ id, name: id, configuration: [] })));
+    fixture.detectChanges();
+    const dismissed = new Subject<string>();
+    vi.spyOn(fixture.debugElement.injector.get(MatBottomSheet), 'open')
+      .mockReturnValue({ afterDismissed: () => dismissed } as unknown as ReturnType<MatBottomSheet['open']>);
+    const remove = vi.spyOn(TestBed.inject(DashboardService), 'delete').mockImplementation(() => undefined);
+
+    (component as unknown as { openMenu(index: number): void }).openMenu(2);
+    loadDashboards(['b', 'c'].map(id => ({ id, name: id, configuration: [] })));
+    dismissed.next('delete');
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith('c');
   });
 
   it('opens the menu of a tile with Space, without scrolling the list', () => {

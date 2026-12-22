@@ -97,16 +97,19 @@ export class MinichartComponent implements OnDestroy {
 
   public startChart(): void {
     if (this.isDestroyed || !this.datasetUUID) return;
+    const previousDataset = this.datasetConfig;
     this.datasetConfig = this.dsService.getDatasetConfig(this.datasetUUID) ?? null;
     this.dataSourceInfo = this.dsService.getDataSourceInfo(this.datasetUUID) ?? null;
 
     if (this.datasetConfig && this.dataSourceInfo) {
       const chartSignature = this.buildChartSignature();
-      if (this.chart && chartSignature === this.lastChartSignature) {
+      // A dataset started again is a new one, with a new stream: the chart follows it even with the same look.
+      const sameDataset = this.datasetConfig === previousDataset;
+      if (this.chart && chartSignature === this.lastChartSignature && sameDataset) {
         return;
       }
 
-      if (this.chart && chartSignature !== this.lastChartSignature) {
+      if (this.chart) {
         this.destroyChart();
       }
 

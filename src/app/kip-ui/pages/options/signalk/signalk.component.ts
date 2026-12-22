@@ -1,17 +1,17 @@
 import { ElementRef, Component, OnInit, OnDestroy, AfterViewInit, viewChild, inject, DestroyRef, computed, ChangeDetectorRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppService } from '../../../../core/services/app-service';
-import { SettingsService } from '../../../../core/services/settings.service';
+import { AppLifecycleService } from '../../../../core/services/app-lifecycle.service';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { SignalKConnectionService, IEndpointStatus } from '../../../../core/services/signalk-connection.service';
 import { IDeltaUpdate, DataService } from '../../../../core/services/data.service';
 import { SignalKDeltaService, IStreamStatus } from '../../../../core/services/signalk-delta.service';
-import { AuthenticationService } from '../../../../core/session/authentication.service';
-import { MatCheckbox } from '@angular/material/checkbox';
+import { MatSlideToggle } from '@angular/material/slide-toggle';
+import { MatIcon } from '@angular/material/icon';
 import Chart from 'chart.js/auto';
 import 'chartjs-adapter-date-fns';
 import { InternetReachabilityService } from '../../../../core/services/internet-reachability.service';
-import { SettingsSessionComponent, sessionView } from './session/session.component';
+import { SettingsSessionComponent } from './session/session.component';
 
 /**
  * Settings › Connectivity: the session on the server that serves KIP, the stream subscription
@@ -21,17 +21,16 @@ import { SettingsSessionComponent, sessionView } from './session/session.compone
   selector: 'settings-signalk',
   templateUrl: './signalk.component.html',
   styleUrls: ['./signalk.component.scss'],
-  imports: [MatCheckbox, SettingsSessionComponent]
+  imports: [MatIcon, MatSlideToggle, SettingsSessionComponent]
 })
 
 export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestroy {
-  private readonly settings = inject(SettingsService);
+  private readonly lifecycle = inject(AppLifecycleService);
   protected readonly app = inject(AppService);
   private readonly DataService = inject(DataService);
   private readonly signalKConnectionService = inject(SignalKConnectionService);
   private readonly deltaService = inject(SignalKDeltaService);
   private readonly internetReachability = inject(InternetReachabilityService);
-  private readonly auth = inject(AuthenticationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
 
@@ -40,6 +39,8 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
 
   private readonly localConfig = inject(LocalConfigService);
   protected readonly unsubscribeRemoteSources = this.localConfig.unsubscribeRemoteSources();
+  /** The data setting restarts KIP, which the server serves: it waits until the server is back. */
+  protected readonly serverLost = computed(() => this.DataService.dataStreamLost().lost);
 
   public endpointServiceStatus: IEndpointStatus = this.signalKConnectionService.serverServiceEndpoint$.getValue();
   public streamStatus: IStreamStatus = this.deltaService.streamEndpoint$.getValue();
@@ -58,13 +59,6 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
     }
 
     return 'Unknown';
-  });
-
-
-  /** Session, for the status line: the Session block's title and access level. */
-  protected readonly sessionLine = computed(() => {
-    const { title, chip } = sessionView(this.auth.session(), false);
-    return chip ? `${title} (${chip.label})` : title;
   });
 
   private _chart: Chart | null = null;
@@ -118,7 +112,7 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
    */
   protected setUnsubscribeRemoteSources(unsubscribe: boolean): void {
     this.localConfig.setUnsubscribeRemoteSources(unsubscribe);
-    this.settings.reloadApp();
+    this.lifecycle.reloadApp();
   }
 
   /**

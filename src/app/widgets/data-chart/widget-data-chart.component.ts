@@ -7,7 +7,6 @@ import { Subscription } from 'rxjs';
 import { UnitsService } from '../../core/services/units.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { ITheme } from '../../core/services/app-service';
-import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
 
 import { Chart, ChartConfiguration, ChartData, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';
@@ -49,7 +48,6 @@ export class WidgetDataChartComponent implements OnDestroy {
   private readonly streams = inject(WidgetDataDirective);
   private readonly ngZone = inject(NgZone);
   private readonly unitsService = inject(UnitsService);
-  private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
   readonly widgetDataChart = viewChild('widgetDataChart', { read: ElementRef });
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
     displayName: 'Chart Label',
@@ -117,30 +115,18 @@ export class WidgetDataChartComponent implements OnDestroy {
     const cfg = this.runtime.options();
     return !!cfg?.datachartPath;
   });
-  private pathSignature = computed<string | undefined>(() => {
-    const cfg = this.runtime.options();
-    if (!cfg?.datachartPath) {
-      return undefined;
-    }
-    return [cfg.datachartPath, cfg.convertUnitTo, cfg.datachartSource, cfg.timeScale, cfg.period].join('|');
-  });
-  private previousPathSignature: string | undefined = undefined;
+  /** The widget's dataset, as `WidgetDatasetOrchestratorService` derives it from its config: a new one when it starts again. */
+  private readonly dataset = computed(() => this.dsService.datasets().get(this.id()));
 
   constructor() {
-    // Effect: react to Dataset config changes
+    // The dataset started (again), or the canvas is there: the chart is built for it.
     effect(() => {
-      const sig = this.pathSignature();
-
+      this.dataset();
+      const canvas = this.widgetDataChart();
+      if (!canvas) return;
       untracked(() => {
-        if (sig !== this.previousPathSignature) {
-          untracked(() => {
-          this.previousPathSignature = sig;
-          const cfg = this.runtime.options();
-          if (cfg) {
-            this.rebuildForDataset(cfg);
-          }
-          });
-        }
+        const cfg = this.runtime.options();
+        if (cfg) this.rebuildForDataset(cfg);
       });
     });
 
@@ -166,14 +152,6 @@ export class WidgetDataChartComponent implements OnDestroy {
       });
     });
 
-    // Guard: ensure chart builds once canvas exists after initial render
-    effect(() => {
-      const cfg = this.runtime.options();
-      const canvas = this.widgetDataChart();
-      const hasPath = this.hasPath();
-      if (!cfg || !hasPath || !canvas || this.chart) return;
-      untracked(() => this.rebuildForDataset(cfg));
-    });
   }
 
   private rebuildForDataset(cfg: IWidgetSvcConfig): void {
@@ -182,8 +160,6 @@ export class WidgetDataChartComponent implements OnDestroy {
 
     this.dsServiceSub?.unsubscribe(); // Cleanup old subscription & chart data
     this.lineChartData.datasets = [];
-
-    this.datasetLifecycle.syncDataChartDataset(this.id(), cfg, this.pathSignature());
 
     this.datasetConfig = this.dsService.getDatasetConfig(this.id()) ?? null;
     this.dataSourceInfo = this.dsService.getDataSourceInfo(this.id()) ?? null;

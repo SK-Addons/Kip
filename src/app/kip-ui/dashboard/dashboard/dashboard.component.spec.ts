@@ -8,10 +8,9 @@ import { provideRouter } from '@angular/router';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 
 import { DashboardComponent } from './dashboard.component';
-import { DashboardService } from '../../../core/services/dashboard.service';
+import { Dashboard, DashboardService } from '../../../core/services/dashboard.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { PluginConfigClientService } from '../../../core/services/plugin-config-client.service';
-import { WidgetDatasetOrchestratorService } from '../../../core/services/widget-dataset-orchestrator.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { DragStateService } from '../../../core/services/drag-state.service';
 import { WidgetService } from '../../../core/services/widget.service';
@@ -38,7 +37,7 @@ describe('DashboardComponent', () => {
     let fixture: ComponentFixture<DashboardComponent>;
     let component: DashboardComponent;
     let privateApi: DashboardComponentPrivateApi;
-    let mockDashboardService: DashboardService;
+    let mockDashboardService: Omit<DashboardService, 'dashboards'> & { dashboards: WritableSignal<Dashboard[]> };
     let gridMock: {
         grid: {
             save: Mock;
@@ -61,7 +60,7 @@ describe('DashboardComponent', () => {
 
     beforeEach(async () => {
         mockDashboardService = {
-            updateConfiguration: vi.fn().mockName("DashboardService.updateConfiguration"),
+            saveLayout: vi.fn().mockName("DashboardService.saveLayout"),
             setEditMode: vi.fn().mockName("DashboardService.setEditMode"),
             notifyLayoutEditSaved: vi.fn().mockName("DashboardService.notifyLayoutEditSaved"),
             notifyLayoutEditCanceled: vi.fn().mockName("DashboardService.notifyLayoutEditCanceled"),
@@ -74,8 +73,10 @@ describe('DashboardComponent', () => {
             activeDashboard: signal(0),
             dashboards: signal([{ id: 'd-0', configuration: [] }]),
             widgetClipboard: signal(null),
+            draft: signal(null),
+            draftChanged: signal(0),
             widgetAction$: new Subject()
-        } as unknown as DashboardService;
+        } as unknown as typeof mockDashboardService;
 
         const mockToastService = {
             show: vi.fn().mockName("ToastService.show")
@@ -83,10 +84,6 @@ describe('DashboardComponent', () => {
         const mockPluginConfigService = {
             getPlugin: vi.fn().mockName("PluginConfigClientService.getPlugin"),
             setPluginEnabled: vi.fn().mockName("PluginConfigClientService.setPluginEnabled")
-        };
-        const mockDatasetLifecycleService = {
-            removeOwnedDatasets: vi.fn().mockName("WidgetDatasetOrchestratorService.removeOwnedDatasets"),
-            removeOwnedDatasetsForNodes: vi.fn().mockName("WidgetDatasetOrchestratorService.removeOwnedDatasetsForNodes")
         };
         const mockDialogService = {
             openSelectWidgetDialog: vi.fn().mockName("DialogService.openSelectWidgetDialog").mockReturnValue(of(undefined))
@@ -110,7 +107,6 @@ describe('DashboardComponent', () => {
                 { provide: DashboardService, useValue: mockDashboardService },
                 { provide: ToastService, useValue: mockToastService },
                 { provide: PluginConfigClientService, useValue: mockPluginConfigService },
-                { provide: WidgetDatasetOrchestratorService, useValue: mockDatasetLifecycleService },
                 { provide: DialogService, useValue: mockDialogService },
                 { provide: DragStateService, useValue: mockDragState },
                 { provide: WidgetService, useValue: mockWidgetService },
@@ -163,11 +159,12 @@ describe('DashboardComponent', () => {
         expect(component).toBeTruthy();
     });
 
-    it('should save dashboard configuration', () => {
+    it('saves the grid to the dashboard it shows, by id', () => {
+        privateApi.loadDashboard(0);
         privateApi.saveDashboard();
 
         expect(privateApi._gridstack().grid.save).toHaveBeenCalledWith(false, false);
-        expect(mockDashboardService.updateConfiguration).toHaveBeenCalledWith(0, []);
+        expect(mockDashboardService.saveLayout).toHaveBeenCalledWith('d-0', []);
     });
 
     it('should clone dashboard configuration before loading gridstack', () => {
@@ -1014,67 +1011,54 @@ describe('DashboardComponent', () => {
         expect(add).toHaveBeenCalledTimes(1);
     });
 
-    it('should remove datasets of a deleted group and its children', () => {
-        const lifecycle = TestBed.inject(WidgetDatasetOrchestratorService) as unknown as { removeOwnedDatasetsForNodes: Mock };
-        const groupItem = {
-            gridstackNode: {
-                id: 'group-1',
-                subGridOpts: { children: [{ id: 'child-chart' }, { id: 'child-wind' }] }
-            }
-        };
+    const gridChanged = () => (component as unknown as { onGridItemsChanged(): void }).onGridItemsChanged();
 
-        privateApi.deleteWidget(groupItem);
+    it('gives the edited widgets as a draft after each change: their datasets record before Save', () => {
+        const edited = [{ id: 'chart' }, { id: 'group-1', subGridOpts: { children: [{ id: 'new-numeric' }] } }];
+        gridMock.grid.save.mockReturnValue(edited);
+        privateApi.loadDashboard(0);
+        (mockDashboardService.isEditMode as WritableSignal<boolean>).set(true);
 
-        expect(gridMock.grid.removeWidget).toHaveBeenCalledWith(groupItem);
-        expect(lifecycle.removeOwnedDatasetsForNodes).toHaveBeenCalledWith([
-            { id: 'group-1', subGridOpts: { children: [{ id: 'child-chart' }, { id: 'child-wind' }] } }
-        ], [], true);
+        gridChanged(); // a widget removed
+        expect(mockDashboardService.draft()).toEqual({ id: 'd-0', widgets: edited });
+
+        mockDashboardService.draft.set(null);
+        mockDashboardService.draftChanged.set(1); // options saved
+        TestBed.tick();
+        expect(mockDashboardService.draft()).toEqual({ id: 'd-0', widgets: edited });
     });
 
-    it('should read deleted group children from its live sub-grid', () => {
-        const lifecycle = TestBed.inject(WidgetDatasetOrchestratorService) as unknown as { removeOwnedDatasetsForNodes: Mock };
-        const groupItem = {
-            gridstackNode: {
-                id: 'group-1',
-                subGridOpts: { children: [] },
-                subGrid: { save: vi.fn().mockReturnValue([{ id: 'moved-in-chart' }]) }
-            }
-        };
+    it('gives no draft outside an edit', () => {
+        privateApi.loadDashboard(0);
 
-        privateApi.deleteWidget(groupItem);
+        gridChanged();
 
-        expect(groupItem.gridstackNode.subGrid.save).toHaveBeenCalledWith(false, false);
-        expect(lifecycle.removeOwnedDatasetsForNodes).toHaveBeenCalledWith([
-            { id: 'group-1', subGridOpts: { children: [{ id: 'moved-in-chart' }] } }
-        ], [], true);
+        expect(mockDashboardService.draft()).toBeNull();
     });
 
-    it('should pass the widgets of the other dashboards as still in use when deleting', () => {
-        const lifecycle = TestBed.inject(WidgetDatasetOrchestratorService) as unknown as { removeOwnedDatasetsForNodes: Mock };
-        const otherWidgets = [{ id: 'group-copy', subGridOpts: { children: [{ id: 'child-chart' }] } }];
-        mockDashboardService.dashboards.set([
-            { id: 'd-0', configuration: [] },
-            { id: 'd-1', configuration: otherWidgets }
-        ]);
-        const groupItem = { gridstackNode: { id: 'group-1', subGridOpts: { children: [{ id: 'child-chart' }] } } };
+    it('keeps an edit on its dashboard when the list changes, and ends it when that dashboard is deleted elsewhere', () => {
+        privateApi.loadDashboard(0);
+        (mockDashboardService.isEditMode as WritableSignal<boolean>).set(true);
+        TestBed.tick();
 
-        privateApi.deleteWidget(groupItem);
+        mockDashboardService.dashboards.set([{ id: 'other', configuration: [] }, { id: 'd-0', configuration: [] }]);
+        TestBed.tick();
+        expect(mockDashboardService.activeDashboard()).toBe(1);
+        expect(mockDashboardService.setEditMode).not.toHaveBeenCalledWith(false);
 
-        expect(lifecycle.removeOwnedDatasetsForNodes).toHaveBeenCalledWith([
-            { id: 'group-1', subGridOpts: { children: [{ id: 'child-chart' }] } }
-        ], otherWidgets, true);
+        mockDashboardService.dashboards.set([{ id: 'other', configuration: [] }]);
+        TestBed.tick();
+        expect(mockDashboardService.setEditMode).toHaveBeenCalledWith(false);
+        expect(TestBed.inject(ToastService).show).toHaveBeenCalledWith(expect.stringContaining('deleted on another device'), 0, false, 'problem');
     });
 
-    it('removes the datasets of the widgets added during a cancelled edit, and keeps the saved ones', () => {
-        const lifecycle = TestBed.inject(WidgetDatasetOrchestratorService) as unknown as { removeOwnedDatasetsForNodes: Mock };
+    it('shows the saved widgets again when an edit is cancelled', () => {
         const saved = [{ id: 'saved-chart' }];
         mockDashboardService.dashboards.set([{ id: 'd-0', configuration: saved }]);
-        const edited = [{ id: 'saved-chart' }, { id: 'group-1', subGridOpts: { children: [{ id: 'new-numeric' }] } }];
-        gridMock.grid.save.mockReturnValue(edited);
 
         privateApi.cancelLayoutChanges();
 
-        expect(lifecycle.removeOwnedDatasetsForNodes).toHaveBeenCalledWith(edited, saved, true);
         expect(gridMock.grid.load).toHaveBeenCalledWith(saved);
+        expect(mockDashboardService.setEditMode).toHaveBeenCalledWith(false);
     });
 });

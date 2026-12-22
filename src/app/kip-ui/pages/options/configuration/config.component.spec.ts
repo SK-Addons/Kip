@@ -6,7 +6,9 @@ import { AuthenticationService } from '../../../../core/session/authentication.s
 import { StorageService } from '../../../../core/services/storage.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
-import { SettingsService } from '../../../../core/services/settings.service';
+import { ConfigService } from '../../../../core/config/config.service';
+import { AppLifecycleService } from '../../../../core/services/app-lifecycle.service';
+import { signal as storeSignal } from '@angular/core';
 
 const isSignedIn = signal(false);
 const isDeviceSession = signal(false);
@@ -31,17 +33,13 @@ describe('SettingsConfigComponent', () => {
   let toastMock: {
     show: ReturnType<typeof vi.fn>;
   };
-  let settingsMock: {
-    configOnServer: boolean;
-    getAppConfig: ReturnType<typeof vi.fn>;
-    getDashboardConfig: ReturnType<typeof vi.fn>;
-    getThemeConfig: ReturnType<typeof vi.fn>;
-    loadConfigFromLocalStorage: ReturnType<typeof vi.fn>;
-    replaceAndReload: ReturnType<typeof vi.fn>;
-    reloadApp: ReturnType<typeof vi.fn>;
-    resetSettings: ReturnType<typeof vi.fn>;
-    loadDemoConfig: ReturnType<typeof vi.fn>;
+  let configMock: {
+    currentDocument: ReturnType<typeof storeSignal<unknown>>;
+    replaceDocument: ReturnType<typeof vi.fn>;
+    resetConfiguration: ReturnType<typeof vi.fn>;
+    loadDemo: ReturnType<typeof vi.fn>;
   };
+  let lifecycleMock: { reloadApp: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     isSignedIn.set(false);
@@ -61,17 +59,13 @@ describe('SettingsConfigComponent', () => {
     toastMock = {
       show: vi.fn()
     };
-    settingsMock = {
-      configOnServer: false,
-      getAppConfig: vi.fn(),
-      getDashboardConfig: vi.fn(),
-      getThemeConfig: vi.fn(),
-      loadConfigFromLocalStorage: vi.fn(),
-      replaceAndReload: vi.fn().mockResolvedValue(undefined),
-      reloadApp: vi.fn(),
-      resetSettings: vi.fn(),
-      loadDemoConfig: vi.fn()
+    configMock = {
+      currentDocument: storeSignal<unknown>({ app: { configVersion: 13 }, dashboards: [], theme: { themeName: '' } }),
+      replaceDocument: vi.fn().mockResolvedValue(true),
+      resetConfiguration: vi.fn().mockResolvedValue(true),
+      loadDemo: vi.fn().mockResolvedValue(true)
     };
+    lifecycleMock = { reloadApp: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [SettingsConfigComponent],
@@ -82,7 +76,8 @@ describe('SettingsConfigComponent', () => {
         },
         { provide: StorageService, useValue: storageMock },
         { provide: ToastService, useValue: toastMock },
-        { provide: SettingsService, useValue: settingsMock }
+        { provide: ConfigService, useValue: configMock },
+        { provide: AppLifecycleService, useValue: lifecycleMock }
       ]
     })
       .compileComponents();
@@ -111,7 +106,7 @@ describe('SettingsConfigComponent', () => {
       resetButton().click();
 
       expect(localConfig.kipUUID()).not.toBe(id);
-      expect(settingsMock.reloadApp).toHaveBeenCalled();
+      expect(lifecycleMock.reloadApp).toHaveBeenCalled();
     });
 
     it('D17 is greyed for a display with device access, which keeps its id', () => {
@@ -172,7 +167,52 @@ describe('SettingsConfigComponent', () => {
     await component.copyConfig();
 
     expect(storageMock.getConfig).toHaveBeenCalledWith('global', 'multi-test2');
-    expect(settingsMock.replaceAndReload).toHaveBeenCalledWith(saved);
+    expect(configMock.replaceDocument).toHaveBeenCalledWith(saved);
+    expect(toastMock.show).toHaveBeenCalledWith('Configuration "multi-test2" restored.', 3000, true, 'confirmation');
+  });
+
+  it('confirms nothing when the configuration service refuses the replace: it tells why itself', async () => {
+    storageMock.getConfig.mockResolvedValueOnce({ app: { configVersion: 13 }, dashboards: [], theme: {} });
+    configMock.replaceDocument.mockResolvedValueOnce(false);
+    component.copyConfigForm.setValue({ sourceTarget: 'global::multi-test2' });
+
+    await component.copyConfig();
+
+    expect(toastMock.show).not.toHaveBeenCalled();
+  });
+
+  it('confirms a reset and a demo once they are done', async () => {
+    await component.resetConfigToDefault();
+    await component.loadDemoConfig();
+
+    expect(toastMock.show).toHaveBeenCalledWith('Configuration reset to default.', 3000, true, 'confirmation');
+    expect(toastMock.show).toHaveBeenCalledWith('Demo configuration loaded.', 3000, true, 'confirmation');
+  });
+
+  it('confirms nothing when a reset or a demo is refused', async () => {
+    configMock.resetConfiguration.mockResolvedValueOnce(false);
+    configMock.loadDemo.mockResolvedValueOnce(false);
+
+    await component.resetConfigToDefault();
+    await component.loadDemoConfig();
+
+    expect(toastMock.show).not.toHaveBeenCalled();
+  });
+
+  it('confirms a download with the file name', () => {
+    const { createObjectURL, revokeObjectURL } = URL;
+    URL.createObjectURL = vi.fn(() => 'blob:kip');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    try {
+      component.downloadJsonConfig();
+
+      expect(click).toHaveBeenCalled();
+      expect(toastMock.show).toHaveBeenCalledWith('Configuration downloaded as KipConfig.json.', 3000, true, 'confirmation');
+    } finally {
+      click.mockRestore();
+      Object.assign(URL, { createObjectURL, revokeObjectURL });
+    }
   });
 
   it('uploads a configuration as the active one, on the server or in this browser', async () => {
@@ -182,8 +222,9 @@ describe('SettingsConfigComponent', () => {
 
     component.uploadJsonConfig(event);
 
-    await vi.waitFor(() => expect(settingsMock.replaceAndReload).toHaveBeenCalledWith(config));
+    await vi.waitFor(() => expect(configMock.replaceDocument).toHaveBeenCalledWith(config));
     expect(storageMock.setConfig).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('Configuration uploaded from KipConfig.json.', 3000, true, 'confirmation'));
   });
 
   it('refreshes the configuration list only after a delete completes', async () => {
@@ -225,7 +266,7 @@ describe('SettingsConfigComponent', () => {
     component.uploadJsonConfig(event);
 
     await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('File does not contain valid JSON.', 0, false, 'problem'));
-    expect(settingsMock.replaceAndReload).not.toHaveBeenCalled();
+    expect(configMock.replaceDocument).not.toHaveBeenCalled();
   });
 
   it('rejects an uploaded file that is not a JSON file', () => {
@@ -235,7 +276,7 @@ describe('SettingsConfigComponent', () => {
     component.uploadJsonConfig(event);
 
     expect(toastMock.show).toHaveBeenCalledWith('Please select a valid JSON file', 0, false, 'problem');
-    expect(settingsMock.replaceAndReload).not.toHaveBeenCalled();
+    expect(configMock.replaceDocument).not.toHaveBeenCalled();
   });
 
   it('refreshes the configuration list after a successful save with refresh enabled', async () => {
@@ -263,7 +304,7 @@ describe('SettingsConfigComponent', () => {
 
     expect(toastMock.show).toHaveBeenCalledWith('Please select a valid configuration to restore.', 0, false, 'problem');
     expect(storageMock.getConfig).not.toHaveBeenCalled();
-    expect(settingsMock.reloadApp).not.toHaveBeenCalled();
+    expect(lifecycleMock.reloadApp).not.toHaveBeenCalled();
   });
 
   it('shows an error and does not reload when the source config cannot be retrieved', async () => {
@@ -273,7 +314,7 @@ describe('SettingsConfigComponent', () => {
     await component.copyConfig();
 
     expect(toastMock.show).toHaveBeenCalledWith('Cannot retrieve server configuration: Not Found', 0, false, 'problem');
-    expect(settingsMock.replaceAndReload).not.toHaveBeenCalled();
+    expect(configMock.replaceDocument).not.toHaveBeenCalled();
   });
 
   it('surfaces the storage-requirements message on a 401 when listing configs', async () => {
@@ -285,24 +326,10 @@ describe('SettingsConfigComponent', () => {
       expect.stringContaining('Storage Service: Unauthorized'), 0, false, 'problem'));
   });
 
-  it('reads the active config from memory when shared config is enabled', () => {
-    settingsMock.configOnServer = true;
-    settingsMock.getAppConfig.mockReturnValue({ a: 1 });
-    settingsMock.getDashboardConfig.mockReturnValue([{ d: 1 }]);
-    settingsMock.getThemeConfig.mockReturnValue({ t: 1 });
+  it('backs up and downloads the configuration as it is now, on the server or in this browser', () => {
+    const now = { app: { configVersion: 13, instanceName: 'Helm' }, dashboards: [{ id: 'd' }], theme: { themeName: '' } };
+    configMock.currentDocument.set(now);
 
-    expect(component.getActiveConfig()).toEqual({ app: { a: 1 }, dashboards: [{ d: 1 }], theme: { t: 1 } });
-    expect(settingsMock.loadConfigFromLocalStorage).not.toHaveBeenCalled();
-  });
-
-  it('reads the active config from local storage when shared config is disabled', () => {
-    settingsMock.configOnServer = false;
-    settingsMock.loadConfigFromLocalStorage.mockImplementation((key: string) => ({ from: key }));
-
-    expect(component.getActiveConfig()).toEqual({
-      app: { from: 'appConfig' },
-      dashboards: { from: 'dashboardsConfig' },
-      theme: { from: 'themeConfig' }
-    });
+    expect(component.getActiveConfig()).toEqual(now);
   });
 });

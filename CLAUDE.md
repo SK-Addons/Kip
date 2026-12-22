@@ -23,11 +23,11 @@ CI runs lint, app tests, schematic tests, plugin tests and the production build.
 
 - Live data: `SignalKConnectionService` → `SignalKDeltaService` → `DataService` → widgets. `DataService` hands out RxJS Observables: bridge them with `toSignal()`, or subscribe with `takeUntilDestroyed()`. No hand-written unsubscribe bookkeeping.
 - Target Signal K server 2.38 or later. No code, fallback or test for older servers.
-- No new `reloadApp()` or `location.reload()`. A change of configuration, session or connection reaches the app through its services and their signals, and the app follows without restarting. The reloads that remain are being removed (#1268, #1316).
+- No new `reloadApp()` or `location.reload()`. A change of configuration, session or connection reaches the app through its services and their signals, and the app follows without restarting. The reloads that remain (`AppLifecycleService.reloadApp()`: a change of identity, this display's connection settings) are being removed (#1316, and the device configuration task of #1268).
 - Signal K v2 REST: call through `SignalKV2ApiService` and the API's client (`HistoryApiClientService`, `AutopilotApiClientService`, `NotificationsApiClientService`). No hardcoded `/signalk/v2/api` URL. No `HttpClient` in widgets, widget config or KIP UI.
 - Signal K types: `import type` from `@signalk/server-api` (`PathValue`, `AlarmStatus`, `AutopilotInfo`, `DiscoveryData`…); never import its values (CommonJS). Keep KIP's `ISkMetadata`, `States`, `Methods` and zone types. Do not write an interface that server-api already has.
 - History series: `DashboardService` → `DashboardHistorySeriesSyncService` → `KipSeriesApiClientService` → plugin `/plugins/kip/series/reconcile`.
-- Datasets: `WidgetDatasetOrchestratorService` is the only write-owner (create/edit/remove). Cleanup is by owner widget UUID (`uuid` and `uuid-*`, group children included), never by selector or label.
+- Datasets are derived from the widgets, never saved: `WidgetDatasetOrchestratorService` computes the wanted list (by owner widget UUID, `uuid` and `uuid-*`, group children and the edit draft included) and `DatasetStreamService` follows it.
 - History values → chart datapoints: only in `HistoryToChartMapperService` (`DatasetStreamService` delegates to it).
 - Widgets use the Host2 contract (`WidgetHost2Component`, `WidgetRuntimeDirective`, `WidgetDataDirective`). `WidgetHost2Component` and `GroupWidgetComponent` extend gridstack's `BaseWidget`; that is expected. Do not bring back the old KIP base-widget inheritance in widgets.
 - Plugin config goes through `PluginConfigClientService`. Do not add plugin install/uninstall behaviour unless asked.
@@ -96,6 +96,6 @@ Path-scoped rules in `.claude/rules/` load with the files they cover (widgets, w
 Skills in `.claude/skills/`:
 - `kip-host2-widget`: change a widget's runtime or stream wiring.
 - `kip-widget-creation`: create a new widget.
-- `kip-dataset-orchestration`: dataset lifecycle and ownership cleanup.
+- `kip-dataset-orchestration`: derived datasets and their lifecycle.
 - `kip-history-series-reconcile`: series reconciliation, history mapping, history dialog.
 - `angular-developer`: Angular API reference (signals, DI, forms, routing, testing).

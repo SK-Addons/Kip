@@ -102,7 +102,7 @@
                 }
               }
               @if (formMaster.get('displayScale')) {
-                <mat-form-field formGroupName="displayScale" appearance="outline">
+                <mat-form-field formGroupName="displayScale">
                   <mat-label>Scale Start</mat-label>
                   <input
                     matNativeControl
@@ -112,7 +112,7 @@
                     placeholder="Enter number..."
                   />
                 </mat-form-field>
-                <mat-form-field formGroupName="displayScale" appearance="outline">
+                <mat-form-field formGroupName="displayScale">
                   <mat-label>Scale End</mat-label>
                   <input
                     matInput
@@ -137,6 +137,7 @@
                     formControlName="numInt"
                     required
                   />
+                  <mat-error>Enter a number from 1 to 5.</mat-error>
                 </mat-form-field>
               }
               @if (($safeNavigationMigration(widgetConfig?.sliderValueDisplay) !== undefined)) {
@@ -169,6 +170,7 @@
                     formControlName="numDecimal"
                     required
                   />
+                  <mat-error>Enter a number from 0 to 5.</mat-error>
                 </mat-form-field>
               }
               @if (($safeNavigationMigration(widgetConfig?.showMin) !== undefined)) {
@@ -216,6 +218,7 @@
                     </mat-optgroup>
                     } }
                   </mat-select>
+                  <mat-error>Display Units is required.</mat-error>
                 </mat-form-field>
               }
               @if ($safeNavigationMigration(widgetConfig?.playBeeps) !== undefined) {
@@ -534,6 +537,7 @@
                     formControlName="highlightsWidth"
                     required
                   />
+                  <mat-error>Enter a number from 0 to 25.</mat-error>
                 </mat-form-field>
                 <div formGroupName="gauge">
                   <mat-checkbox name="enableNeedle" formControlName="enableNeedle">
@@ -634,6 +638,7 @@
                         name="scaleStart"
                         formControlName="scaleStart"
                         required />
+                      <mat-error>Enter a number from 1 to 360.</mat-error>
                     </mat-form-field>
                   }
                 }
@@ -678,6 +683,7 @@
                       <mat-option value="{{ color.value }}"><color-option [value]="color.value" /></mat-option>
                     }
                   </mat-select>
+                  <mat-error>Color is required.</mat-error>
                 </mat-form-field>
               }
               @if (($safeNavigationMigration(widgetConfig?.timeScale) !== undefined)) {
@@ -693,6 +699,7 @@
                     <mat-option value="Last 5 Minutes">5 Minutes</mat-option>
                     <mat-option value="Last 30 Minutes">30 Minutes</mat-option>
                   </mat-select>
+                  <mat-error>Scale Span is required.</mat-error>
                 </mat-form-field>
                 <div style="grid-column: 1 / -1; font-size: 0.9em; color: var(--mat-sys-outline);">
                   <strong>History API:</strong> Wind Trends can be pre-filled with historical data from the Signal K History API.
@@ -720,6 +727,7 @@
                     formControlName="yScaleMin"
                     required
                   />
+                  <mat-error>Suggested Scale Start is required.</mat-error>
                 </mat-form-field>
               }
               @if (($safeNavigationMigration(widgetConfig?.yScaleMax) !== undefined)) {
@@ -733,6 +741,7 @@
                     formControlName="yScaleMax"
                     required
                   />
+                  <mat-error>Suggested Scale End is required.</mat-error>
                 </mat-form-field>
               }
               @if (($safeNavigationMigration(widgetConfig?.inverseYAxis) !== undefined)) {
@@ -769,6 +778,7 @@
                   <mat-option value="{{ color.value }}"><color-option [value]="color.value" /></mat-option>
                   }
                 </mat-select>
+                <mat-error>Background Color is required.</mat-error>
               </mat-form-field>
               }
               @if (($safeNavigationMigration(widgetConfig?.ais) !== undefined)) {
@@ -783,6 +793,7 @@
                       <mat-option value="north-up">North Up</mat-option>
                       <mat-option value="course-up">Course Up</mat-option>
                     </mat-select>
+                    <mat-error>View Mode is required.</mat-error>
                   </mat-form-field>
                   <mat-form-field>
                     <mat-label>Fully Visible Rings Range</mat-label>
@@ -798,6 +809,7 @@
                       <mat-option value=4>24 miles</mat-option>
                       <mat-option value=5>48 miles</mat-option>
                     </mat-select>
+                    <mat-error>Fully Visible Rings Range is required.</mat-error>
                   </mat-form-field>
                   <mat-checkbox
                     name="showCogVectors"
@@ -895,22 +907,18 @@
       <!-- Boolean Multi Child Control Config Panel -->
       @if (($safeNavigationMigration(widgetConfig?.multiChildCtrls) !== undefined)) {
         <mat-tab label="Controls">
+          <ng-template mat-tab-label>
+            <span class="tab-label" [class.invalid]="!formMaster.controls.multiChildCtrls.valid">
+              @if (!formMaster.controls.multiChildCtrls.valid) {
+                <mat-icon class="tab-label-icon" aria-hidden="true">error</mat-icon>
+              }
+              Controls
+              @if (!formMaster.controls.multiChildCtrls.valid) {
+                <span class="cdk-visually-hidden">(has errors)</span>
+              }
+            </span>
+          </ng-template>
           <div class="tab-content">
-            <div>
-              <ng-template mat-tab-label>
-                <span
-                  [style]="
-                    formMaster.controls.multiChildCtrls.valid
-                      ? 'display: none'
-                      : 'display: block'
-                  "
-                    class="warning material-symbols-outlined"
-                >
-                  error
-                </span
-                >&nbsp;Controls
-              </ng-template>
-            </div>
             <boolean-multicontrol-options
               [multiCtrlArray]="multiChildCtrlsToControl"
               [zonesOnlyPaths]="widgetConfig?.zonesOnlyPaths ?? false"
@@ -925,23 +933,18 @@
       <!-- Paths stuff -->
       @if (hasConfigurablePaths) {
         <mat-tab label="Paths">
+          <ng-template mat-tab-label>
+            <span class="tab-label" [class.invalid]="formMaster.controls.paths.invalid">
+              @if (formMaster.controls.paths.invalid) {
+                <mat-icon class="tab-label-icon" aria-hidden="true">error</mat-icon>
+              }
+              Paths
+              @if (formMaster.controls.paths.invalid) {
+                <span class="cdk-visually-hidden">(has errors)</span>
+              }
+            </span>
+          </ng-template>
           <div class="tab-content">
-            <div>
-              <ng-template mat-tab-label>
-                <span
-                  [style]="
-                    formMaster.controls.paths.valid ||
-                    formMaster.controls.paths.disabled
-                      ? 'display: none'
-                      : 'display: block'
-                  "
-                  class="warning material-symbols-outlined"
-                >
-                  error
-                </span>
-                &nbsp;Paths
-              </ng-template>
-            </div>
             <paths-options
               formGroupName="paths"
               [isArray]="isPathArray"
@@ -1028,10 +1031,16 @@
       <!-- Charts -->
       @if ($safeNavigationMigration(widgetConfig?.datachartPath) !== undefined) {
         <mat-tab label="Dataset">
-          <ng-template mat-tab-label>
-            @if (!formMaster.controls.datachartPath.valid) {
-            <span class="warning fa fa-exclamation-circle"></span>
-            } Dataset
+<ng-template mat-tab-label>
+            <span class="tab-label" [class.invalid]="!formMaster.controls.datachartPath.valid">
+              @if (!formMaster.controls.datachartPath.valid) {
+                <mat-icon class="tab-label-icon" aria-hidden="true">error</mat-icon>
+              }
+              Dataset
+              @if (!formMaster.controls.datachartPath.valid) {
+                <span class="cdk-visually-hidden">(has errors)</span>
+              }
+            </span>
           </ng-template>
           <config-dataset-chart-options
             [filterSelfPaths]="filterSelfPathsToControl"
@@ -1051,15 +1060,18 @@
       }
       @if (widgetConfig?.solarCharger) {
         <mat-tab label="Solar Chargers">
+          <ng-template mat-tab-label>
+            <span class="tab-label" [class.invalid]="!formMaster.controls.solarCharger.valid">
+              @if (!formMaster.controls.solarCharger.valid) {
+                <mat-icon class="tab-label-icon" aria-hidden="true">error</mat-icon>
+              }
+              Solar Chargers
+              @if (!formMaster.controls.solarCharger.valid) {
+                <span class="cdk-visually-hidden">(has errors)</span>
+              }
+            </span>
+          </ng-template>
           <div class="tab-content">
-            <div>
-              <ng-template mat-tab-label>
-                <span [style]="formMaster.controls.solarCharger.valid ? 'display: none' : 'display: block'"
-                  class="warning material-symbols-outlined">
-                  error
-                </span>&nbsp;Solar Chargers
-              </ng-template>
-            </div>
             <solar-charger-setup formGroupName="solarCharger" class="tab-content" />
           </div>
         </mat-tab>

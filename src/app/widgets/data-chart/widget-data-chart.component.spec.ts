@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { DataService } from '../../core/services/data.service';
@@ -46,7 +47,6 @@ vi.doMock('chart.js', () => {
 import type { WidgetDataChartComponent as WidgetDataChartComponentType } from './widget-data-chart.component';
 import { DatasetStreamService } from '../../core/services/dataset-stream.service';
 import { UnitsService } from '../../core/services/units.service';
-import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 
 describe('WidgetDataChartComponent', () => {
@@ -102,11 +102,7 @@ describe('WidgetDataChartComponent', () => {
       getDataSourceInfo: () => ({ maxDataPoints: 30, sampleTime: 1000 }),
       getDatasetBatchThenLiveObservable: () => of([]),
       getDatasetSourceObservable: () => null,
-    };
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const datasetLifecycleStub: any = {
-      syncDataChartDataset: () => {},
+      datasets: signal(new Map()),
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -120,7 +116,6 @@ describe('WidgetDataChartComponent', () => {
       providers: [
         { provide: WidgetRuntimeDirective, useValue: runtimeStub },
         { provide: DatasetStreamService, useValue: datasetServiceStub },
-        { provide: WidgetDatasetOrchestratorService, useValue: datasetLifecycleStub },
         { provide: UnitsService, useValue: unitsServiceStub },
         WidgetDataDirective,
         { provide: DataService, useValue: {} },

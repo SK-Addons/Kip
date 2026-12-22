@@ -50,10 +50,11 @@ test('U-A4 C6 device access requested from the Session block and approved: KIP r
   await continueWithoutSigningIn(page);
   const clientId = await requestFromSessionBlock(page);
 
-  await admin.answerAccessRequest(clientId, 'approved', 'readwrite');
+  // A first start for the device: KIP opens its first dashboard.
+  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
 
-  const session = page.locator('section[aria-label="Session"]');
-  await expect(session.locator('h3')).toHaveText(`Device access: ${clientId}`, { timeout: 30_000 });
+  const session = await sessionBlock(page);
+  await expect(session.locator('h3')).toHaveText(`Device access: ${clientId}`);
   await expect(session.locator('mat-chip')).toHaveText('Read/Write');
 });
 
@@ -78,8 +79,8 @@ test('U-A4 Cancel request: the block offers the request again, and a new request
   // The server still has the first request: KIP waits on it instead of sending a second one, which the
   // server would refuse.
   await requestFromSessionBlock(page);
-  await admin.answerAccessRequest(clientId, 'approved', 'readwrite');
-  await expect(page.locator('section[aria-label="Session"] h3')).toHaveText(`Device access: ${clientId}`, { timeout: 30_000 });
+  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+  await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Device access: ${clientId}`);
 });
 
 test('E8 the connection drops while the Session block request waits: KIP keeps waiting on the same request', async ({ page, context }) => {
@@ -90,9 +91,9 @@ test('E8 the connection drops while the Session block request waits: KIP keeps w
   await context.setOffline(true);
   await admin.answerAccessRequest(clientId, 'approved', 'readwrite');
   await page.waitForEvent('requestfailed', request => request.url().includes('/signalk/v1/requests/'));
-  await context.setOffline(false);
+  await restartsKip(page, () => context.setOffline(false));
 
-  await expect(page.locator('section[aria-label="Session"] h3')).toHaveText(`Device access: ${clientId}`, { timeout: 30_000 });
+  await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Device access: ${clientId}`);
 });
 
 test('E4 the session cookie is gone (expired): at the next start KIP asks to sign in again, not to continue anonymously', async ({ page, context }) => {

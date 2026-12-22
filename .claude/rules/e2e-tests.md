@@ -36,12 +36,13 @@ paths:
 - Tests are filed by domain, one file per scenario family, named `*.e2e.ts` (the `.spec.ts` suffix belongs to Vitest):
   - `e2e/tests/session/`: who is signed in, sign-in and sign-out, device access, SSO, the rights KIP shows and follows.
   - `e2e/tests/storage/`: where the configuration is read and saved, and what happens to a save. These tests name the ids of `session-scenarios.md` until the configuration engine has scenarios of its own.
+  - `e2e/tests/dashboards/`: dashboards and their edit (Cancel, Save, widget menu, options, moves, the chartplotter's width), the history series of their widgets, and replacing the whole configuration. They seed a configuration in the browser on the security-off server, and read the series from KIP's reconcile requests to the plugin.
   - A test that touches both is split in two, one per folder.
 - A test's name starts with the scenario ids it covers (`D12 E7 …`). When a scenario changes, its end-to-end test changes in the same commit.
 - Click buttons by `data-action` (`action(page, 'sign-in')`), never by label. Find form fields by `formcontrolname`. Outside the session UI, controls have no `data-action`: use roles and names (`getByRole('tab', { name: 'Units' })`), knowing such a test changes with the label.
 - What an administrator does in the Admin UI (approve, deny, revoke, change rights) goes through Signal K's REST API: `e2e/support/signalk-admin.ts`. `restartSignalK()` restarts the server; `context.setOffline()` cuts the browser's connection.
 - A sign-in in another tab of the same browser (the Admin UI): `signInInAnotherTab()`. KIP sees it when its tab comes back: `returnToKip()` plays the browser's visibility events, since headless tabs are always visible.
-- A sign-in or an approved device restarts KIP, and a first start restarts it once more. Wrap the cause in `restartsKip()` before looking at the page.
+- A sign-in or an approved device restarts KIP. Wrap the cause in `restartsKip()` before looking at the page: it waits until KIP shows a dashboard, after the first start's answer too.
 - Each test starts in a new browser context: no cookie, no `localStorage`, a new `kipUUID`. Do not rely on another test's state on the server. Use the accounts as they are, and a test's own device id.
 - Embedded apps (Freeboard-SK in the chart plotter) make their own requests: a test about KIP's requests counts only the page's main frame.
-- Wait for what the user would see (`expect(...).toHaveText`, `waitForURL`), never for a fixed time.
+- Wait for what the user would see (`expect(...).toHaveText`, `waitForURL`), never for a fixed time. A long press holds the pointer for the press's duration: that is a gesture, not a wait.

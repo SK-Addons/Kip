@@ -3,7 +3,8 @@ import { UntypedFormBuilder, UntypedFormGroup, Validators, FormsModule, Reactive
 
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { SettingsService } from '../../../../core/services/settings.service';
+import { ConfigService } from '../../../../core/config/config.service';
+import { AppLifecycleService } from '../../../../core/services/app-lifecycle.service';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { IConfig } from '../../../../core/interfaces/app-settings.interfaces';
 import { StorageService } from '../../../../core/services/storage.service';
@@ -33,7 +34,8 @@ interface IRemoteConfigOption extends IRemoteConfig {
     imports: [RouterLink, FormsModule, MatCard, MatCardContent, MatDivider, MatButton, MatFormField, MatLabel, MatSelect, MatOption, MatInput, ReactiveFormsModule, MatInputModule]
 })
 export class SettingsConfigComponent {
-  private settings = inject(SettingsService);
+  private readonly config = inject(ConfigService);
+  private readonly lifecycle = inject(AppLifecycleService);
   private readonly localConfig = inject(LocalConfigService);
   /** A display with device access keeps its connection configuration: its token is tied to its id (D17). */
   protected readonly canResetConnection = this.localConfig.canReset;
@@ -162,7 +164,7 @@ export class SettingsConfigComponent {
       return;
     }
 
-    await this.settings.replaceAndReload(conf);
+    if (await this.config.replaceDocument(conf)) this.confirm(`Configuration "${sourceTarget.name}" restored.`);
   }
 
   public deleteConfigByKey(configKey: string) {
@@ -206,44 +208,21 @@ export class SettingsConfigComponent {
     return { scope, name };
   }
 
-  public resetConfigToDefault() {
-    this.settings.resetSettings();
+  public async resetConfigToDefault(): Promise<void> {
+    if (await this.config.resetConfiguration()) this.confirm('Configuration reset to default.');
   }
 
   public resetConnectionToDefault() {
-    if (this.localConfig.reset()) this.settings.reloadApp();
+    if (this.localConfig.reset()) this.lifecycle.reloadApp();
   }
 
-  public loadDemoConfig() {
-    this.settings.loadDemoConfig();
+  public async loadDemoConfig(): Promise<void> {
+    if (await this.config.loadDemo()) this.confirm('Demo configuration loaded.');
   }
 
+  /** The configuration as it is now: what a backup saves and the download gives. */
   public getActiveConfig(): IConfig {
-    let conf: IConfig;
-    if (this.settings.configOnServer) {
-      conf = this.getLocalConfigFromMemory();
-    } else {
-      conf = this.getLocalConfigFromLocalStorage();
-    }
-    return conf;
-  }
-
-  public getLocalConfigFromMemory(): IConfig {
-    const localConfig: IConfig = {
-      "app": this.settings.getAppConfig(),
-      "dashboards": this.settings.getDashboardConfig(),
-      "theme": this.settings.getThemeConfig(),
-    };
-    return localConfig;
-  }
-
-  public getLocalConfigFromLocalStorage(): IConfig {
-    const localConfig: IConfig = {
-      "app": this.settings.loadConfigFromLocalStorage('appConfig'),
-      "dashboards": this.settings.loadConfigFromLocalStorage('dashboardsConfig'),
-      "theme": this.settings.loadConfigFromLocalStorage('themeConfig'),
-    };
-    return localConfig;
+    return this.config.currentDocument();
   }
 
   public downloadJsonConfig(): void {
@@ -262,6 +241,7 @@ export class SettingsConfigComponent {
     document.body.removeChild(a);
 
     window.URL.revokeObjectURL(downloadURL); // Cleanup memory
+    this.confirm(`Configuration downloaded as ${a.download}.`);
   }
 
   public uploadJsonConfig(event: Event) {
@@ -282,9 +262,9 @@ export class SettingsConfigComponent {
           this.toast.show("Configuration not saved", 0, false, 'problem');
           return;
         }
-        // On the server or in this browser, as the session's access says; KIP reloads once it is saved. A file
+        // On the server or in this browser, as the session's access says; KIP shows it once it is saved. A file
         // that is not a whole configuration is refused, and told.
-        await this.settings.replaceAndReload(this.jsonData);
+        if (await this.config.replaceDocument(this.jsonData)) this.confirm(`Configuration uploaded from ${file.name}.`);
       };
       reader.readAsText(file); // Read the file as text
     } else {
@@ -292,4 +272,8 @@ export class SettingsConfigComponent {
     }
   }
 
+  /** Confirms a done action briefly. A refused one is told where it is refused. */
+  private confirm(message: string): void {
+    this.toast.show(message, 3000, true, 'confirmation');
+  }
 }

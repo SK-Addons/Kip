@@ -4,6 +4,7 @@ import type { ApplicationDataApiClientService } from '../services/application-da
 import { defaultConfig } from '../../../default-config/config.blank.const';
 import { CONFIG_FILE_VERSION, isAutoUpgradable, isKipConfiguration, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './config-file';
 import { BrowserTarget, readBrowserConfig } from './config-targets';
+import { withStartingDashboard } from './config-dashboards';
 
 /** Name of the Global configuration the admin manages as everyone's starting configuration. */
 export const DEFAULT_CONFIG_TEMPLATE_NAME = 'defaultConfigTemplate';
@@ -58,7 +59,18 @@ export async function readTemplate(client: TClient): Promise<IConfig | null> {
  * @example await config.replaceDocument(await startingConfig(client));
  */
 export async function startingConfig(client: TClient): Promise<IConfig> {
-  return await readTemplate(client) ?? structuredClone(defaultConfig);
+  const template = await readTemplate(client);
+  return template ? withStartingDashboard(template) : blankConfig();
+}
+
+/**
+ * KIP's blank configuration: the default settings and the blank dashboard.
+ *
+ * @returns A configuration of its own.
+ * @example await config.replaceDocument(blankConfig());
+ */
+export function blankConfig(): IConfig {
+  return withStartingDashboard(structuredClone(defaultConfig));
 }
 
 /**
@@ -102,7 +114,9 @@ export async function loadReadOnly(client: TClient): Promise<TConfigLoad> {
 export async function loadFromBrowser(client: TClient, fromTemplate: boolean): Promise<TConfigLoad> {
   const kept = readBrowserConfig();
   if (kept) return { kind: 'loaded', document: kept };
-  const start = fromTemplate ? await startingConfig(client) : structuredClone(defaultConfig);
+  // Without the template's dashboards, none is written: the blank one shows until the user changes it, and a
+  // browser never used keeps no dashboards to offer at a first sign-in.
+  const start = (fromTemplate ? await readTemplate(client) : null) ?? structuredClone(defaultConfig);
   await new BrowserTarget().replace(start);
   return { kind: 'loaded', document: start };
 }

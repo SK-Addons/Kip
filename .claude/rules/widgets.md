@@ -33,7 +33,7 @@ Implementation patterns: skill `kip-host2-widget`. New widgets: skill `kip-widge
 - Transient UI state in signals; never mutate the merged config object.
 - Edit mode belongs to the host: `WidgetHost2Component` makes the widget `inert`, so no touch, click or key reaches it. Do not add overlays or edit mode checks to a widget. Read `DashboardService.isEditMode` only to show other content in edit mode.
 - Units and number formatting through `UnitsService` and the existing format helpers, not hand-written conversions.
-- Widgets that keep chart or trend datasets use the orchestrator's sync helpers; the widget UUID owns its datasets and must stay stable.
+- A widget that keeps chart or trend datasets declares them in `datasetsForWidget()` (`WidgetDatasetOrchestratorService`) and only reads them: they follow its config. The widget UUID owns its datasets and must stay stable.
 
 ## Rendering
 

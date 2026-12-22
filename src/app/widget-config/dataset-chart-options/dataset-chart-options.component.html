@@ -60,6 +60,7 @@
             </mat-option>
           }
         </mat-select>
+        <mat-error>Source is required.</mat-error>
       </mat-form-field>
     </div>
     <div class="flex-field-50">
@@ -80,6 +81,7 @@
             </mat-optgroup>
           }
         </mat-select>
+        <mat-error>Display Format is required.</mat-error>
       </mat-form-field>
     </div>
   </div>
@@ -101,6 +103,7 @@
           <mat-option value="minute">Minutes</mat-option>
           <mat-option value="second">Seconds</mat-option>
         </mat-select>
+        <mat-error>Time Scale is required.</mat-error>
       </mat-form-field>
     </div>
     <div class="flex-field-50">
@@ -111,6 +114,7 @@
           placeholder="Enter or select number..."
           [formControl]="period()"
           required>
+        <mat-error>Enter a number of at least 1.</mat-error>
       </mat-form-field>
     </div>
     <div style="grid-column: 1 / -1; font-size: 0.9em; color: var(--mat-sys-outline);">

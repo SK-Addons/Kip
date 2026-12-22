@@ -6,6 +6,7 @@
       name="dateFormat"
       [formControl]="dateFormat()"
       required>
+    <mat-error>Date & Time Format is required.</mat-error>
   </mat-form-field>
   <mat-form-field class="options-grid-span2">
     <mat-label>Adjust Value to Time Zone</mat-label>
@@ -27,5 +28,6 @@
         </mat-option>
       }
     </mat-autocomplete>
+    <mat-error>Choose a time zone from the list.</mat-error>
   </mat-form-field>
 </div>

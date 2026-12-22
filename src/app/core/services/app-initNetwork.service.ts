@@ -22,7 +22,6 @@ import { SignalKDeltaService } from './signalk-delta.service';
 import { ConnectionState, ConnectionStateMachine } from './connection-state-machine.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DatasetStreamService } from './dataset-stream.service';
-import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 import { SHARED_CONFIG_NAME } from '../config/config-file';
 
 /** Id of the status line under the startup spinner, in index.html. */
@@ -85,6 +84,18 @@ export class AppNetworkInitService {
   private datasetService: DatasetStreamService | null = null;
   private readonly _bootstrapStatus$ = new BehaviorSubject<TBootstrapStatus>('starting');
   private readonly _bootstrapIssue$ = new BehaviorSubject<IBootstrapIssue>({ reason: 'none' });
+
+  /**
+   * A first start waited for the user's answer (`missing-shared-config`): once it gave a configuration, the
+   * startup is complete, without restarting KIP.
+   *
+   * @example if (config.status() === 'ready') appNetworkInit.completeFirstStart();
+   */
+  public completeFirstStart(): void {
+    if (this._bootstrapIssue$.value.reason !== 'missing-shared-config') return;
+    this._bootstrapIssue$.next({ reason: 'none' });
+    this._bootstrapStatus$.next('ready');
+  }
 
   private getErrorStatus(error: unknown): number | undefined {
     if (!error || typeof error !== 'object') {
@@ -241,8 +252,6 @@ export class AppNetworkInitService {
   private getDatasetService(): DatasetStreamService {
     if (!this.datasetService) {
       this.datasetService = this.injector.get(DatasetStreamService);
-      // Prune right after creation: orphans other than the first one never start, and one that did is stopped.
-      this.injector.get(WidgetDatasetOrchestratorService).pruneOrphanDatasets();
     }
     return this.datasetService;
   }

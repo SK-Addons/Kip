@@ -15,7 +15,6 @@ import { DisplayChartOptionsComponent } from '../display-chart-options/display-c
 import { DatasetChartOptionsComponent } from '../dataset-chart-options/dataset-chart-options.component';
 import { IUnitGroup, UnitsService } from '../../core/services/units.service';
 import { AppService } from '../../core/services/app-service';
-import { DatasetStreamService, IDatasetServiceDatasetConfig } from '../../core/services/dataset-stream.service';
 import type { IDynamicControl, IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { PathsOptionsComponent } from '../paths-options/paths-options.component';
 import { IDeleteEventObj } from '../boolean-control-config/boolean-control-config.component';
@@ -28,12 +27,17 @@ import { ElectricalFamilySetupComponent } from '../electrical-family-setup/elect
 import { MatTabsModule } from '@angular/material/tabs';
 import { ColorOptionComponent } from '../color-option/color-option.component';
 import { normalizeDeviceSelections } from '../../core/utils/tracked-devices.util';
+import { MatIconModule } from '@angular/material/icon';
+import { ErrorStateMatcher } from '@angular/material/core';
+import { InvalidErrorStateMatcher } from './invalid-error-state-matcher';
 
 @Component({
   selector: 'modal-widget-config',
   templateUrl: './root-modal-widget-config.component.html',
   styleUrls: ['./root-modal-widget-config.component.scss'],
-  imports: [FormsModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatTabsModule, MatCheckboxModule, MatSelectModule, MatDividerModule, MatButtonModule, DisplayDatetimeComponent, DisplayChartOptionsComponent, DatasetChartOptionsComponent, BooleanMultiControlOptionsComponent, PathsOptionsComponent, SelectAutopilotComponent, AisTargetOptionsComponent, BmsBankSetupComponent, SolarChargerSetupComponent, ElectricalFamilySetupComponent, ColorOptionComponent]
+  // Errors show at once: see InvalidErrorStateMatcher.
+  providers: [{ provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher }],
+  imports: [FormsModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatTabsModule, MatCheckboxModule, MatSelectModule, MatDividerModule, MatButtonModule, MatIconModule, DisplayDatetimeComponent, DisplayChartOptionsComponent, DatasetChartOptionsComponent, BooleanMultiControlOptionsComponent, PathsOptionsComponent, SelectAutopilotComponent, AisTargetOptionsComponent, BmsBankSetupComponent, SolarChargerSetupComponent, ElectricalFamilySetupComponent, ColorOptionComponent]
 })
 export class RootModalWidgetConfigComponent implements OnInit {
   // Property name constants to avoid magic strings
@@ -46,7 +50,6 @@ export class RootModalWidgetConfigComponent implements OnInit {
   private static readonly KEY_CONVERT_UNIT_TO = 'convertUnitTo';
   private dialogRef = inject<MatDialogRef<RootModalWidgetConfigComponent>>(MatDialogRef);
   private fb = inject(UntypedFormBuilder);
-  private DatasetStreamService = inject(DatasetStreamService);
   private units = inject(UnitsService);
   private app = inject(AppService);
   private readonly destroyRef = inject(DestroyRef);
@@ -60,7 +63,6 @@ export class RootModalWidgetConfigComponent implements OnInit {
   /** Title of the dialog; `DialogService.openWidgetOptions` can set another one. */
   public readonly titleDialog = signal('Widget Options');
   public formMaster!: UntypedFormGroup;
-  public availableDataSets: IDatasetServiceDatasetConfig[] = [];
   public unitList: { default?: string, conversions?: IUnitGroup[] } = {};
   public isPathArray = false;
   public addPathEvent?: IAddNewPathObject;
@@ -76,11 +78,6 @@ export class RootModalWidgetConfigComponent implements OnInit {
       this.dialogRef.close();
       return;
     }
-    this.availableDataSets = this.DatasetStreamService.list().sort((a, b) => {
-      const aLabel = (a as unknown as { label?: string }).label || '';
-      const bLabel = (b as unknown as { label?: string }).label || '';
-      return aLabel.localeCompare(bLabel, undefined, { sensitivity: 'base' });
-    });
     this.unitList = this.units.getConversionsForPath(''); // array of Group or Groups: "angle", "speed", etc...
     this.formMaster = this.generateFormGroups(this.widgetConfig);
     this.setupWindsteerControlState();

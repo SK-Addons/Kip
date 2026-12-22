@@ -4,7 +4,10 @@ import { provideRouter, Router } from '@angular/router';
 import { beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { DashboardService } from './dashboard.service';
-import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
+import { loadDashboards } from '../../../test-helpers/config.test-helper';
+import { ConfigService } from '../config/config.service';
+import { ConfigWriterService } from '../config/config-writer.service';
+import type { IAppConfig } from '../interfaces/app-settings.interfaces';
 
 describe('DashboardService', () => {
   let service: DashboardService;
@@ -32,7 +35,7 @@ describe('DashboardService', () => {
 
     beforeEach(() => {
       navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      service.dashboards.set(['a', 'b', 'c'].map(id => ({ id, configuration: [] })));
+      loadDashboards(['a', 'b', 'c'].map(id => ({ id, configuration: [] })));
     });
 
     it.each([{ from: 1, next: 0, previous: 2 }, { from: 0, next: 2, previous: 1 }, { from: 2, next: 1, previous: 0 }])('goes around the list: %o', ({ from, next, previous }) => {
@@ -60,11 +63,11 @@ describe('DashboardService', () => {
       props: { widgetProperties: { type: 'x', uuid: id, config: {} } },
       ...(children ? { subGridOpts: { children } } : {})
     });
-    service.dashboards.set([
+    loadDashboards([
       { id: 'd-0', name: 'Main', configuration: [widget('top'), widget('group', [widget('child')])] }
     ]);
 
-    const newIndex = service.duplicate(0, 'Copy', '', false);
+    const newIndex = service.duplicate('d-0', 'Copy', '', false);
 
     const copy = service.dashboards()[newIndex].configuration as NgGridStackWidget[];
     const group = copy[1];
@@ -77,6 +80,33 @@ describe('DashboardService', () => {
     expect(child.props?.widgetProperties?.uuid).toBe(child.id);
     const original = service.dashboards()[0].configuration as NgGridStackWidget[];
     expect((original[1].subGridOpts!.children![0] as NgGridStackWidget).id).toBe('child');
+  });
+
+  it('keeps the same dashboard active when one is moved, and stays within the list when one is deleted', () => {
+    loadDashboards(['a', 'b', 'c'].map(id => ({ id, configuration: [] })));
+    service.activeDashboard.set(2);
+
+    service.move(2, 0);
+    expect(service.dashboards().map(({ id }) => id)).toEqual(['c', 'a', 'b']);
+    expect(service.activeDashboard()).toBe(0);
+
+    service.activeDashboard.set(2);
+    service.delete('b');
+    TestBed.tick();
+    expect(service.activeDashboard()).toBe(1);
+  });
+
+  it('opens the first dashboard of a configuration that replaced the whole one', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    loadDashboards(['a', 'b'].map(id => ({ id, configuration: [] })));
+    service.activeDashboard.set(1);
+    vi.spyOn(TestBed.inject(ConfigWriterService), 'replace').mockResolvedValue({ ok: true, statusCode: 200, data: null });
+
+    await TestBed.inject(ConfigService).replaceDocument({ app: { configVersion: 13 } as IAppConfig, theme: null, dashboards: [{ id: 'c', configuration: [] }] });
+    TestBed.tick();
+
+    expect(service.activeDashboard()).toBe(0);
+    expect(navigate).toHaveBeenLastCalledWith(['/dashboard', 0]);
   });
 
   it('keeps its own copy of the widgets of a copied group', () => {
@@ -105,36 +135,6 @@ describe('DashboardService', () => {
     });
 
     expect(service.widgetClipboard()).not.toHaveProperty('subGridOpts');
-  });
-});
-
-describe('DashboardService, deleting a dashboard', () => {
-  const datasets = { removeOwnedDatasetsForNodes: vi.fn() };
-  let service: DashboardService;
-
-  beforeEach(() => {
-    datasets.removeOwnedDatasetsForNodes.mockClear();
-    TestBed.configureTestingModule({ providers: [{ provide: WidgetDatasetOrchestratorService, useValue: datasets }] });
-    service = TestBed.inject(DashboardService);
-  });
-
-  it('removes the datasets of its widgets, and keeps those of the widgets on the other dashboards', () => {
-    const removed: NgGridStackWidget[] = [{ id: 'chart' }, { id: 'group', subGridOpts: { children: [{ id: 'child' }] } }];
-    const kept: NgGridStackWidget[] = [{ id: 'other' }];
-    service.dashboards.set([{ id: 'a', configuration: removed }, { id: 'b', configuration: kept }]);
-
-    service.delete(0);
-
-    expect(service.dashboards().map(dashboard => dashboard.id)).toEqual(['b']);
-    expect(datasets.removeOwnedDatasetsForNodes).toHaveBeenCalledExactlyOnceWith(removed, kept, true);
-  });
-
-  it('has no datasets to remove for an empty dashboard', () => {
-    service.dashboards.set([{ id: 'a', configuration: [] }, { id: 'b', configuration: [{ id: 'other' }] }]);
-
-    service.delete(0);
-
-    expect(datasets.removeOwnedDatasetsForNodes).not.toHaveBeenCalled();
   });
 });
 

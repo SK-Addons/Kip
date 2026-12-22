@@ -7,6 +7,7 @@ import { ConfigService } from '../../../core/config/config.service';
 import { SidebarsService } from '../../../core/services/sidebars.service';
 import { ScreenService } from '../../../core/services/screen.service';
 import { MenuActionsComponent } from './menu-actions.component';
+import { loadDashboards } from '../../../../test-helpers/config.test-helper';
 
 describe('MenuActionsComponent', () => {
   let component: MenuActionsComponent;
@@ -39,7 +40,7 @@ describe('MenuActionsComponent', () => {
 
   it('puts the active dashboard in the middle of the list', () => {
     const dashboard = TestBed.inject(DashboardService);
-    dashboard.dashboards.set(Array.from({ length: 10 }, (_, i) => ({ id: `${i}`, name: `Dashboard ${i}`, configuration: [] })));
+    loadDashboards(Array.from({ length: 10 }, (_, i) => ({ id: `${i}`, name: `Dashboard ${i}`, configuration: [] })));
     dashboard.activeDashboard.set(6);
     fixture.detectChanges();
     const list = fixture.nativeElement.querySelector('.menu-item-container') as HTMLElement;

@@ -1,10 +1,11 @@
 import { Component, inject, input } from '@angular/core';
 import { MatButton } from '@angular/material/button';
-import { SettingsService } from '../../core/services/settings.service';
+import { ConfigService } from '../../core/config/config.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/services/app-service';
 import { RouterLink } from '@angular/router';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
     selector: 'widget-tutorial',
@@ -22,9 +23,10 @@ export class WidgetTutorialComponent  {
   };
 
   protected dashboard = inject(DashboardService);
-  protected settings = inject(SettingsService);
+  private readonly config = inject(ConfigService);
+  private readonly toast = inject(ToastService);
 
-  public loadDemoConfig() {
-    this.settings.loadDemoConfig();
+  public async loadDemoConfig(): Promise<void> {
+    if (await this.config.loadDemo()) this.toast.show('Demo configuration loaded.', 3000, true, 'confirmation');
   }
 }

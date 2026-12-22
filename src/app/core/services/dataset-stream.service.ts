@@ -1,11 +1,9 @@
-import { Injectable, inject, OnDestroy } from '@angular/core';
+import { Injectable, effect, inject, OnDestroy, signal, untracked } from '@angular/core';
 import { BehaviorSubject, Subscription, Observable, ReplaySubject, withLatestFrom, concat, skip, from, filter, merge, shareReplay, take, tap, timer } from 'rxjs';
-import { SettingsService } from './settings.service';
 import { DataService, IPathUpdate } from './data.service';
 import { HistoryApiClientService, IHistoryValuesResponse, IHistoryValuesQueryParams, withHistorySource } from './history-api-client.service';
 import { HistoryToChartMapperService } from './history-to-chart-mapper.service';
-import { UUID } from '../utils/uuid.util'
-import { cloneDeep } from 'lodash-es';
+import { sameSpec, TDatasetSpec, WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 
 
 export interface IDatasetServiceDatapoint {
@@ -63,19 +61,19 @@ type AngleDomain = 'scalar' | 'direction' | 'signed';
   providedIn: 'root'
 })
 export class DatasetStreamService implements OnDestroy {
-  private readonly appSettings = inject(SettingsService);
   private readonly data = inject(DataService);
+  private readonly orchestrator = inject(WidgetDatasetOrchestratorService);
   private readonly history = inject(HistoryApiClientService);
   private readonly historyChartAdapter = inject(HistoryToChartMapperService);
   private readonly historyMinSampleTimeMs = 1000;
 
-  private _svcDatasetConfigs: IDatasetServiceDatasetConfig[] = [];
+  private readonly _datasets = signal<ReadonlyMap<string, IDatasetServiceDatasetConfig>>(new Map());
+  /** The datasets recording now, by UUID. A dataset started again (its configuration changed) is a new object. */
+  public readonly datasets = this._datasets.asReadonly();
   private _svcDataSource: IDatasetServiceDataSource[] = [];
   private _svcSubjectObserverRegistry: IDatasetServiceObserverRegistration[] = [];
-  private _startAllPromise: Promise<void>;
-  /** Pending write of the dataset list: saves asked within this window are written once. */
-  private readonly saveWindowMs = 500;
-  private _saveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Settles once the datasets started so far are seeded with their history. */
+  private _started: Promise<void> = Promise.resolve();
 
   // List of Signal K paths that should be interpreted as signed angles (-π, π].
   // Add your specific paths here. All other radian paths will default to direction domain [0, 2π).
@@ -91,8 +89,45 @@ export class DatasetStreamService implements OnDestroy {
   ]);
 
   constructor() {
-    this._svcDatasetConfigs = this.appSettings.getDataSets();
-    this._startAllPromise = this.startAll();
+    // The datasets follow the widgets: started, stopped or started again as the wanted list changes.
+    effect(() => {
+      const wanted = this.orchestrator.wanted();
+      untracked(() => this.reconcile(wanted));
+    });
+  }
+
+  /**
+   * Makes the recording datasets those wanted: new ones start, missing ones stop, changed ones start again.
+   * Unchanged ones keep running, with what they recorded.
+   */
+  private reconcile(wanted: readonly TDatasetSpec[]): void {
+    const running = this._datasets();
+    const wantedIds = new Set(wanted.map(spec => spec.uuid));
+    let changed = false;
+    for (const uuid of running.keys()) {
+      if (!wantedIds.has(uuid)) {
+        this.remove(uuid);
+        changed = true;
+      }
+    }
+    const next = new Map<string, IDatasetServiceDatasetConfig>();
+    const starts: Promise<void>[] = [];
+    for (const spec of wanted) {
+      const current = running.get(spec.uuid);
+      if (current && sameSpec(current, spec)) {
+        next.set(spec.uuid, current);
+        continue;
+      }
+      if (current) this.stop(spec.uuid);
+      const configuration: IDatasetServiceDatasetConfig = { ...spec, baseUnit: this.data.getPathUnitType(spec.path) ?? '' };
+      next.set(spec.uuid, configuration);
+      // Its subject is registered at once: widgets observe it before its history arrives.
+      starts.push(this.start(configuration));
+      changed = true;
+    }
+    if (!changed) return;
+    this._datasets.set(next);
+    this._started = Promise.all([this._started, ...starts]).then(() => undefined);
   }
 
   /**
@@ -177,33 +212,16 @@ export class DatasetStreamService implements OnDestroy {
   }
 
   /**
-   * Waits for all datasets to be fully initialized and seeded.
-   * Returns immediately if initialization is already complete.
+   * Starts the datasets the widgets want now, and waits for their history.
    *
-   * @returns {Promise<void>} Resolves when all datasets are ready
-   * @memberof DatasetStreamService
-   *
+   * @returns Settles once they are seeded.
    * @example
    * await datasetStreamService.waitUntilReady();
    * // All datasets are now seeded and ready for subscribers
    */
-  public async waitUntilReady(): Promise<void> {
-    return this._startAllPromise;
-  }
-
-  /**
-   * Start all dataset stream service configs.
-   *
-   * @memberof DatasetStreamService
-   */
-  private async startAll(): Promise<void> {
-    console.log("[DatasetStreamService] Auto Starting " + this._svcDatasetConfigs.length.toString() + " Datasets");
-    // Iterate a snapshot: datasets may be removed (orphan pruning) while earlier ones are seeding.
-    for (const uuid of this._svcDatasetConfigs.map(config => config.uuid)) {
-      if (this.getDatasetConfig(uuid)) {
-        await this.start(uuid);
-      }
-    }
+  public waitUntilReady(): Promise<void> {
+    this.reconcile(untracked(this.orchestrator.wanted));
+    return this._started;
   }
 
   /**
@@ -218,18 +236,10 @@ export class DatasetStreamService implements OnDestroy {
    * Once a datasource is started, subscribers will receive historical data (from History API if available,
    * equal to the length of the dataset) pushed to the Subject, followed by live future data.
    *
-   * @private
-   * @param {string} uuid The UUID of the DataSource to start
-   * @return {*}  {void}
-   * @memberof DatasetStreamService
+   * @param configuration The dataset to start.
+   * @returns Settles once its history is seeded.
    */
-  private async start(uuid: string): Promise<void> {
-    const configuration = this._svcDatasetConfigs.find(configuration => configuration.uuid == uuid);
-    if (!configuration) {
-      console.warn(`[DatasetStreamService] Dataset UUID:${uuid} not found`);
-      return;
-    }
-
+  private async start(configuration: IDatasetServiceDatasetConfig): Promise<void> {
     const newDataSourceConfig: IDatasetServiceDataSource = this.createDataSourceConfiguration(configuration);
     this.setupServiceSubjectRegistry(newDataSourceConfig.uuid, newDataSourceConfig.maxDataPoints);
     const dataSource = this._svcDataSource[this._svcDataSource.push(newDataSourceConfig) - 1];
@@ -238,13 +248,31 @@ export class DatasetStreamService implements OnDestroy {
       `[DatasetStreamService] Starting recording process: ${configuration.path}, Scale: ${configuration.timeScaleFormat}, Period: ${configuration.period}, Datapoints: ${newDataSourceConfig.maxDataPoints}`
     );
 
+    if (configuration.baseUnit) return this.record(configuration, dataSource, configuration.baseUnit);
+    // At startup the path's metadata is not there yet: it comes with the first value, once KIP is connected. The
+    // history waits for it, since angles are averaged as angles only when the unit says so. Startup does not.
+    // The path may already hold a value: then the wait ends inside `subscribe()`, before it returns.
+    let waiting: Subscription | null = null;
+    waiting = this.data.subscribePath(configuration.path, configuration.pathSource)
+      .pipe(filter(update => update.data.value != null || !!update.meta), take(1))
+      .subscribe(() => {
+        if (dataSource.pathObserverSubscription === waiting) dataSource.pathObserverSubscription = null;
+        this.data.unsubscribePath(configuration.path, configuration.pathSource);
+        void this.record(configuration, dataSource, this.data.getPathUnitType(configuration.path) ?? '');
+      });
+    // Still waiting: a stop releases the path. Done already: `record()` may hold the path's subscription now.
+    if (!waiting.closed) dataSource.pathObserverSubscription = waiting;
+  }
+
+  /** Seeds a started dataset with its history, then records the path's values. */
+  private async record(configuration: IDatasetServiceDatasetConfig, dataSource: IDatasetServiceDataSource, unit: string): Promise<void> {
     // Decide how to interpret the dataset values (scalar vs radian domains)
-    const angleDomain = this.resolveAngleDomain(configuration.path, configuration.baseUnit);
+    const angleDomain = this.resolveAngleDomain(configuration.path, unit);
 
     // Attempt to seed dataset with history if eligible
-    const historyResolutionSeconds = Math.max(1, Math.round(newDataSourceConfig.sampleTime / 1000));
-    if (this.shouldSeedHistory(newDataSourceConfig.sampleTime)) {
-      await this.seedHistoryData(dataSource, configuration, historyResolutionSeconds, angleDomain);
+    const historyResolutionSeconds = Math.max(1, Math.round(dataSource.sampleTime / 1000));
+    if (this.shouldSeedHistory(dataSource.sampleTime)) {
+      await this.seedHistoryData(dataSource, configuration, historyResolutionSeconds, unit, angleDomain);
     }
 
     // A concurrent stop() may have removed this dataSource while history was loading -
@@ -268,7 +296,7 @@ export class DatasetStreamService implements OnDestroy {
     const isCurrent = (u: IPathUpdate) => u.data.value != null && !u.staleness.stale && !this.data.dataStreamLost().lost;
     const firstValue$ = path$.pipe(filter(isCurrent), take(1));
 
-    const sampled$ = timer(newDataSourceConfig.sampleTime, newDataSourceConfig.sampleTime).pipe(
+    const sampled$ = timer(dataSource.sampleTime, dataSource.sampleTime).pipe(
       withLatestFrom(path$, (_tick, value) => value),
       filter(isCurrent)
     );
@@ -281,7 +309,7 @@ export class DatasetStreamService implements OnDestroy {
       }
       dataSource.historicalData.push(newValue.data.value);
 
-      const datapoint: IDatasetServiceDatapoint = this.updateDataset(dataSource, configuration.baseUnit, angleDomain);
+      const datapoint: IDatasetServiceDatapoint = this.updateDataset(dataSource, unit, angleDomain);
 
       const registration = this._svcSubjectObserverRegistry
         .find(observerRegistration => observerRegistration.datasetUuid === dataSource.uuid);
@@ -296,6 +324,7 @@ export class DatasetStreamService implements OnDestroy {
    * @param {IDatasetServiceDataSource} dataSource The data source to seed.
    * @param {IDatasetServiceDatasetConfig} configuration The dataset config.
    * @param {number} historyResolutionSeconds The resolution in seconds (minimum 1).
+   * @param {string} unit The path's base unit.
    * @param {AngleDomain} angleDomain The angle domain interpretation.
    * @return {Promise<void>}
    */
@@ -303,6 +332,7 @@ export class DatasetStreamService implements OnDestroy {
     dataSource: IDatasetServiceDataSource,
     configuration: IDatasetServiceDatasetConfig,
     historyResolutionSeconds: number,
+    unit: string,
     angleDomain: AngleDomain
   ): Promise<void> {
     try {
@@ -343,7 +373,7 @@ export class DatasetStreamService implements OnDestroy {
       }
 
       // Convert history response to datapoints
-      const historyDatapoints = this.convertHistoryToDatapoints(response, configuration.baseUnit, angleDomain);
+      const historyDatapoints = this.convertHistoryToDatapoints(response, unit, angleDomain);
 
       // Seed the ReplaySubject with history datapoints
       const subject = this._svcSubjectObserverRegistry.find(r => r.datasetUuid === dataSource.uuid)?.rxjsSubject;
@@ -362,7 +392,7 @@ export class DatasetStreamService implements OnDestroy {
           }
           dataSource.historicalData.push(value);
 
-          const computedPoint = this.updateDataset(dataSource, configuration.baseUnit, angleDomain);
+          const computedPoint = this.updateDataset(dataSource, unit, angleDomain);
           computedPoint.timestamp = historyPoint.timestamp;
           seededPoints.push(computedPoint);
         });
@@ -404,24 +434,14 @@ export class DatasetStreamService implements OnDestroy {
   }
 
   /**
-   * Returns a copy of all existing dataset configurations
+   * The configuration of a dataset recording now.
    *
-   * @return {*}  {IDatasetServiceDatasetConfig[]} Arrays of all historicalData configurations
-   * @memberof DatasetStreamService
-   */
-  public list(): IDatasetServiceDatasetConfig[] {
-    return cloneDeep(this._svcDatasetConfigs);
-  }
-
-  /**
-   * Returns a copy of a dataset configuration.
-   *
-   * @param {string} uuid The UUID of the desired historicalData
-   * @return {*}  {IDatasetServiceDatasetConfig} A Dataset configuration object
-   * @memberof DatasetStreamService
+   * @param uuid The dataset's UUID.
+   * @returns Its configuration, or undefined when it does not record (yet).
+   * @example const chart = datasets.getDatasetConfig(widgetUuid);
    */
   public getDatasetConfig(uuid: string): IDatasetServiceDatasetConfig | undefined {
-    return this._svcDatasetConfigs.find(config => config.uuid === uuid);
+    return this._datasets().get(uuid);
   }
 
   /**
@@ -435,116 +455,22 @@ export class DatasetStreamService implements OnDestroy {
     return this._svcDataSource.find(config => config.uuid === uuid);
   }
 
-  /**
-   * Creates a new historicalData and starts the data capture process.
-   *
-   * @param {string} path Signal K path of the data to record
-   * @param {string} source The path's chosen source
-   * @param {TimeScaleFormat} timeScaleFormat The duration of the historicalData: "day", "hour", "minute", "second". See {@link TimeScaleFormat}
-   * @param {number} period Window size expressed in units of timeScaleFormat (ignored for "Last *" presets).
-   * @param {string} label Name of the historicalData
-   * @param {boolean} [serialize] If true, the dataset configuration will be persisted to application settings. If set to false, dataset will not be present in the configuration on app restart. Defaults to true.
-  * @param {boolean} [editable] If true, the dataset configuration can be edited by the user. Defaults to true.
-   * @param {string} [forced_id] If provided, this ID will be used instead of generating a new UUID. Useful for testing or when you want to ensure a specific ID is used.
-   * @param {number} [sampleTime] Time between two datapoints in milliseconds. By default, it follows from the window size.
-   * @returns {string} The ID of the newly created dataset configuration
-  * @memberof DatasetStreamService
-   */
-  public create(path: string, source: string, timeScaleFormat: TimeScaleFormat, period: number, label: string, serialize = true, editable = true, forced_id?: string, sampleTime?: number): string | null {
-    if (!path || !source || !timeScaleFormat || !period || !label) return null;
-    const uuid = forced_id || UUID.create();
-
-    const newSvcDataset: IDatasetServiceDatasetConfig = {
-      uuid: uuid,
-      path: path,
-      pathSource: source,
-      baseUnit: this.data.getPathUnitType(path) ?? '',
-      timeScaleFormat: timeScaleFormat,
-      period: period,
-      label: label,
-      editable: editable,
-      ...(sampleTime && { sampleTime })
-    };
-
-    console.log(`[DatasetStreamService] Creating ${serialize ? '' : 'non-'}persistent ${editable ? '' : 'hidden '}dataset: ${newSvcDataset.uuid}, Path: ${newSvcDataset.path}, Source: ${newSvcDataset.pathSource} Scale: ${newSvcDataset.timeScaleFormat}, Period: ${newSvcDataset.period}`);
-
-    this._svcDatasetConfigs.push(newSvcDataset);
-
-    this.start(uuid);
-    if (serialize === true) this.scheduleSave();
-    return uuid;
-  }
-
-  /**
-   * Updates an existing dataset configuration and persists the changes to application settings.
-   *
-   * - If the dataset with the given UUID does not exist, returns false.
-   * - If the configuration has not changed, returns false and avoids unnecessary restart.
-   * - Otherwise, stops the current dataset, updates its configuration, restarts it, and saves all configs.
-   *
-   * @param {IDatasetServiceDatasetConfig} datasetConfig The updated dataset configuration object.
-   * @returns {boolean} True if the dataset was updated and restarted, false if not found or unchanged.
-   * @memberof DatasetStreamService
-   */
-  public edit(datasetConfig: IDatasetServiceDatasetConfig, serialize = true): boolean {
-    const existingConfig = this._svcDatasetConfigs.find(conf => conf.uuid === datasetConfig.uuid);
-    if (!existingConfig) {
-      return false; // Dataset not found
-    }
-    if (JSON.stringify(existingConfig) === JSON.stringify(datasetConfig)) {
-      console.log(`[DatasetStreamService] No changes detected for Dataset ${datasetConfig.uuid}.`);
-      return false; // Avoid unnecessary stop/start
-    }
-
-    this.stop(datasetConfig.uuid);
-    console.log(`[DatasetStreamService] Updating Dataset: ${datasetConfig.uuid}`);
-    datasetConfig.baseUnit = this.data.getPathUnitType(datasetConfig.path) ?? '';
-    this._svcDatasetConfigs.splice(this._svcDatasetConfigs.findIndex(conf => conf.uuid === datasetConfig.uuid), 1, datasetConfig);
-
-    this.start(datasetConfig.uuid);
-    if (serialize === true) this.scheduleSave();
-    return true;
-  }
-
-  /**
-   * Removes a dataset and all associated resources from the DatasetStreamService.
-   *
-   * - Stops the data source recording process for the given UUID.
-   * - Deletes the dataset configuration and removes it from the service registry.
-   * - Completes the Subject so that all observers (widgets) terminate their subscriptions.
-   * - Optionally persists the removal to application settings (default: true).
-   *
-   * @param {string} uuid The UUID of the dataset to remove.
-   * @param {boolean} [serialize=true] If true, the removal is persisted to application settings. If false, the dataset will reappear on app restart.
-   * @returns {boolean} True if the dataset was found and removed, false otherwise.
-   * @memberof DatasetStreamService
-   */
-  public remove(uuid: string, serialize = true): boolean {
-    if (!uuid || uuid === "" || this._svcDatasetConfigs.findIndex(c => c.uuid === uuid) === -1) return false;
-
+  /** Stops a dataset and ends its observers' stream. */
+  private remove(uuid: string): void {
     this.stop(uuid);
-    console.log(`[DatasetStreamService] Removing ${serialize ? '' : 'non-'}persistent Dataset: ${uuid}`);
-    // Clean service data entries
-    this._svcDatasetConfigs.splice(this._svcDatasetConfigs.findIndex(c => c.uuid === uuid), 1);
-    // stop Subject Observers
-    // A dataset that has not started yet has no registration.
+    console.log(`[DatasetStreamService] Removing Dataset: ${uuid}`);
     const registrationIndex = this._svcSubjectObserverRegistry.findIndex(r => r.datasetUuid === uuid);
     if (registrationIndex >= 0) {
       this._svcSubjectObserverRegistry[registrationIndex].rxjsSubject.complete();
       this._svcSubjectObserverRegistry.splice(registrationIndex, 1);
     }
-
-    if (serialize === true) this.scheduleSave();
-    return true;
   }
 
   /**
-   * Returns an Observable for the historicalData UUID or null if not found. Clients (widget) can use
-   * subscribe() to start receiving historicalData data.
+   * The datapoints of a dataset: those it holds, then each new one. Completes when the dataset stops.
    *
-   * @param {string} dataSetUuid The UUID is the historicalData
-   * @return {*}  {Observable<IDatasetServiceDatapoint> | null} Observable of data point array or null if not found
-  * @memberof DatasetStreamService
+   * @param dataSetUuid The UUID of the dataset.
+   * @returns The stream, or null when the dataset does not record.
    */
   public getDatasetObservable(dataSetUuid: string): Observable<IDatasetServiceDatapoint> | null {
     const registration = this._svcSubjectObserverRegistry.find(registration => registration.datasetUuid == dataSetUuid);
@@ -740,15 +666,6 @@ export class DatasetStreamService implements OnDestroy {
   }
 
   /**
-   * Convenience: remove only if dataset exists (silently no-op otherwise).
-   */
-  public removeIfExists(uuid: string, serialize = true): boolean {
-    if (!uuid) return false;
-    if (this._svcDatasetConfigs.findIndex(c => c.uuid === uuid) === -1) return false;
-    return this.remove(uuid, serialize);
-  }
-
-  /**
    * Determines if history seeding is eligible for a dataset based on derived sampleTime.
   * History seeding is skipped when sampleTime is below the minimum supported threshold.
    *
@@ -808,25 +725,7 @@ export class DatasetStreamService implements OnDestroy {
    * On app/service teardown, stop all active data sources to release subscriptions.
    * We purposefully do not persist changes; this is runtime-only cleanup.
    */
-  /**
-   * Saves the dataset list once for all the changes made within `saveWindowMs`. A dashboard that
-   * opens creates its widgets' datasets one by one: each save writes the whole list, and with a
-   * shared config each one is a request to the server.
-   */
-  private scheduleSave(): void {
-    if (this._saveTimer !== null) return;
-    this._saveTimer = setTimeout(() => this.flushSave(), this.saveWindowMs);
-  }
-
-  private flushSave(): void {
-    if (this._saveTimer === null) return;
-    clearTimeout(this._saveTimer);
-    this._saveTimer = null;
-    this.appSettings.saveDataSets(this._svcDatasetConfigs);
-  }
-
   ngOnDestroy(): void {
-    this.flushSave();
     // Copy array as stop() mutates _svcDataSource
     [...this._svcDataSource].forEach(ds => {
       try { this.stop(ds.uuid); } catch { /* ignore */ }

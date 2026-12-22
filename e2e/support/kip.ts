@@ -45,8 +45,7 @@ export async function signIn(page: Page, username: string): Promise<void> {
 
 /**
  * Runs what makes KIP restart (a sign-in, an approved device access), then waits until KIP has started
- * again and shows a dashboard. A first start restarts KIP once more (it sets up the configuration on
- * the server), so a single page load is not enough: KIP opens a dashboard only once it is done.
+ * again and shows a dashboard. A first start shows one only once its configuration is set up on the server.
  *
  * @param page The KIP page, opened at KIP's start page.
  * @param cause What restarts KIP.

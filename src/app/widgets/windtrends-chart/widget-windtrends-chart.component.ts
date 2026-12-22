@@ -7,7 +7,6 @@ import { UnitsService } from '../../core/services/units.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { ITheme } from '../../core/services/app-service';
 import { IDatasetServiceDatasetConfig, TimeScaleFormat } from '../../core/services/dataset-stream.service';
-import { WidgetDatasetOrchestratorService } from '../../core/services/widget-dataset-orchestrator.service';
 
 import { Chart, ChartConfiguration, ChartData, ChartArea, Scale } from 'chart.js';
 import 'chartjs-adapter-date-fns';
@@ -44,7 +43,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   private readonly ngZone = inject(NgZone);
   private readonly _dataset = inject(DatasetStreamService);
   private readonly streams = inject(WidgetDataDirective);
-  private readonly datasetLifecycle = inject(WidgetDatasetOrchestratorService);
+  /** Its direction dataset, as `WidgetDatasetOrchestratorService` derives it: a new one when it starts again. */
+  private readonly directionDataset = computed(() => this._dataset.datasets().get(`${this.id()}-twd`));
   private readonly unitsService = inject(UnitsService);
   readonly widgetDataChart = viewChild('widgetDataChart', { read: ElementRef });
   public lineChartData: ChartData<'line', { x: number, y: number }[]> = {
@@ -297,18 +297,11 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
       });
     });
 
-    // Config lifecycle (timeScale or color): recreate datasets when timeScale changes
+    // Its datasets started (again, for another time scale), or the canvas is there: the chart is built for them.
     effect(() => {
-      const cfg = this.runtime?.options();
-      if (!cfg) return;
-      const needsDataset = !this.datasetConfig || this.datasetConfig.timeScaleFormat !== cfg.timeScale;
-      if (needsDataset) {
-        this.syncServiceDatasets();
-        this.startWidget();
-      } else if (this.chart) {
-        // color-only change already handled above, but ensure labels updated
-        this.setChartOptions();
-      }
+      this.directionDataset();
+      this.widgetDataChart();
+      untracked(() => this.startWidget());
     });
   }
 
@@ -335,12 +328,6 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
       this.ngZone.runOutsideAngular(() => this.chart?.update('none'));
     }
     this.startStreaming();
-  }
-
-  private syncServiceDatasets(): void {
-    const cfg = this.runtime?.options();
-    if (!cfg || cfg.timeScale === '') return;
-    this.datasetLifecycle.syncWindTrendsDatasets(this.id(), cfg.timeScale as TimeScaleFormat);
   }
 
   private setChartOptions() {

@@ -249,9 +249,12 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     return defaultCfg;
   }
 
-  /** Opens the widget's options in edit mode, and applies them when the user saves. */
+  /**
+   * Opens the widget's options in edit mode, and applies them when the user saves. The options start from the
+   * config the widget runs with, its type's defaults included: a config saved before a key existed has every field.
+   */
   public openOptions(): void {
-    this.widgetEdit.openOptions(this.widgetProperties().config, saved => this.applyRuntimeConfig(saved));
+    this.widgetEdit.openOptions(this.runtime?.options() ?? this.widgetProperties().config, saved => this.applyRuntimeConfig(saved));
   }
 
   /** Opens the widget's menu in edit mode. */

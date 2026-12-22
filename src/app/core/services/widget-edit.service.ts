@@ -64,7 +64,9 @@ export class WidgetEditService {
     this._isOpen = true;
     dialog.afterClosed().subscribe((saved?: IWidgetSvcConfig) => {
       this._isOpen = false;
-      if (saved) save(saved);
+      if (!saved) return;
+      save(saved);
+      this._dashboard.draftChanged.update(count => count + 1);
     });
   }
 

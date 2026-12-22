@@ -27,7 +27,7 @@
     }
   </div>
   @if (canConvert()) {
-    <mat-form-field class="unit-field" appearance="outline" subscriptSizing="dynamic">
+    <mat-form-field class="unit-field">
       <mat-label>Show as</mat-label>
       <mat-select [value]="unit()" (selectionChange)="unitChange.emit($event.value)">
         <!-- The unit's short symbol in the field; the options keep their full names. -->

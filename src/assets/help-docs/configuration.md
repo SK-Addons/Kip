@@ -40,7 +40,7 @@ On the **Configurations** page, you can perform the following actions:
 
 - **Backup**: Save the currently active configuration. Backups can be created in different scopes (see below for details).
 - **Delete**: Permanently delete a backup configuration. This action is irreversible.
-- **Restore**: Replace the active configuration with a selected backup and reload the app. It is recommended to back up your active configuration before restoring, to avoid losing it.
+- **Restore**: Replace the active configuration with a selected backup; KIP shows it at once, on its first dashboard. It is recommended to back up your active configuration before restoring, to avoid losing it.
 
 ### Storage Scopes
 

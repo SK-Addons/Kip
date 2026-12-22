@@ -10,6 +10,7 @@ import { WidgetRuntimeDirective } from '../../../core/directives/widget-runtime.
 import { WidgetDataDirective } from '../../../core/directives/widget-data.directive';
 import type { IWidgetStaleness } from '../../../core/utils/widget-staleness-tracker.util';
 import { StaleGroup } from '../../../widget-kit/stale/stale-group';
+import { WidgetEditService } from '../../../core/services/widget-edit.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { Dashboard, DashboardService } from '../../../core/services/dashboard.service';
 import { WidgetService } from '../../../core/services/widget.service';
@@ -276,6 +277,18 @@ describe('WidgetHost2Component', () => {
         component.openWidgetHistoryDialog(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
         await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+    });
+
+    it('opens the options on the config the widget runs with, its defaults included', () => {
+        dashboard.isEditMode.set(true);
+        const widgetEdit = TestBed.inject(WidgetEditService);
+        const open = vi.spyOn(widgetEdit, 'openOptions').mockImplementation(() => undefined);
+        const runtime = (component as unknown as { runtime: { options: () => unknown } }).runtime;
+        vi.spyOn(runtime, 'options').mockReturnValue({ displayName: 'Merged', timeScale: 'minute' });
+
+        component.openOptions();
+
+        expect(open).toHaveBeenCalledWith({ displayName: 'Merged', timeScale: 'minute' }, expect.any(Function));
     });
 
     it('ignores options dialog open request when dashboard is locked', () => {

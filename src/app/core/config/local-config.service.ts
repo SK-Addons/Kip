@@ -100,7 +100,7 @@ export class LocalConfigService {
    * Starts this display's settings over, with a new id. Refused for a display with a device token (D17).
    *
    * @returns True when the settings were reset.
-   * @example if (localConfig.reset()) settings.reloadApp();
+   * @example if (localConfig.reset()) lifecycle.reloadApp();
    */
   public reset(): boolean {
     if (!this.canReset()) return false;

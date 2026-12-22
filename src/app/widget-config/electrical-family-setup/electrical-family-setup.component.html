@@ -33,11 +33,13 @@
         <mat-form-field>
           <mat-label>Group id</mat-label>
           <input matInput formControlName="id" />
+          <mat-error>Group id is required.</mat-error>
         </mat-form-field>
 
           <mat-form-field>
             <mat-label>Name</mat-label>
             <input matInput formControlName="name" />
+            <mat-error>Name is required.</mat-error>
           </mat-form-field>
 
           <mat-form-field>
@@ -47,6 +49,7 @@
               <mat-option [value]="mode">{{ mode }}</mat-option>
               }
               </mat-select>
+                <mat-error>Connection is required.</mat-error>
               </mat-form-field>
 
           <button mat-icon-button type="button" color="warn" aria-label="Remove group" (click)="removeGroup($index)">

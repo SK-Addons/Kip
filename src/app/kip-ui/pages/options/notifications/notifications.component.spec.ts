@@ -27,7 +27,7 @@ describe('SettingsNotificationsComponent', () => {
   it('saves a sound setting as soon as it is changed, keeping the others', () => {
     const before = config.settings.notificationConfig();
 
-    control('mat-checkbox', 'Warn').click();
+    control('mat-slide-toggle', 'Warn').click();
 
     expect(config.setSettings).toHaveBeenCalledWith({
       notificationConfig: { ...before, sound: { ...before.sound, muteWarn: !before.sound.muteWarn } }
@@ -37,7 +37,7 @@ describe('SettingsNotificationsComponent', () => {
   it('saves which states show as soon as one is changed', () => {
     const before = config.settings.notificationConfig();
 
-    control('mat-checkbox', 'Nominal').click();
+    control('mat-slide-toggle', 'Nominal').click();
 
     expect(config.setSettings).toHaveBeenCalledWith({
       notificationConfig: { ...before, devices: { ...before.devices, showNominalState: !before.devices.showNominalState } }
@@ -54,5 +54,23 @@ describe('SettingsNotificationsComponent', () => {
 
     expect(config.settings.notificationConfig().disableNotifications).toBe(true);
     expect(element().querySelector('mat-expansion-panel-header')?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('greys Audio, and closes it, when all sounds are turned off; States stay usable', async () => {
+    const before = config.settings.notificationConfig();
+    config.setSettings({ notificationConfig: { ...before, disableNotifications: false, sound: { ...before.sound, disableSound: false } } });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const [states, audio] = [...element().querySelectorAll('mat-expansion-panel-header')];
+    (audio as HTMLElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.soundPanel()?.expanded).toBe(true);
+
+    control('mat-slide-toggle', 'Turn off all sounds').click();
+    fixture.detectChanges();
+
+    expect(audio.getAttribute('aria-disabled')).toBe('true');
+    expect(fixture.componentInstance.soundPanel()?.expanded).toBe(false);
+    expect(states.getAttribute('aria-disabled')).toBe('false');
   });
 });
