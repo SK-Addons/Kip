@@ -4,7 +4,7 @@ import { Injectable, inject } from '@angular/core';
 import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { IConfig } from "../interfaces/app-settings.interfaces";
-import type { ISkHttpFailure, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
+import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { ApplicationDataApiClientService, IJsonPatchOperation, TApplicationDataScope } from './application-data-api-client.service';
 
 /** Name of the Global configuration the admin manages as everyone's starting configuration. */
@@ -23,6 +23,15 @@ export interface IStorageRemoteBootstrapContext {
 
 /** A part of the active configuration that `patchConfig` replaces. */
 export type TConfigPart = 'IAppConfig' | 'IThemeConfig' | 'Dashboards' | 'Array<IUnitDefaults>' | 'Array<IDatasetDef>' | 'INotificationConfig';
+
+/** Where each part of the active configuration sits, under its name. The theme saves only its name. */
+const PART_PATHS: Record<Exclude<TConfigPart, 'IThemeConfig'>, string> = {
+  IAppConfig: 'app',
+  Dashboards: 'dashboards',
+  'Array<IUnitDefaults>': 'app/unitDefaults',
+  'Array<IDatasetDef>': 'app/dataSets',
+  INotificationConfig: 'app/notificationConfig'
+};
 
 /** Longest wait for the default configuration template: startup must not hang on it. */
 const TEMPLATE_TIMEOUT_MS = 5000;
@@ -81,12 +90,9 @@ export class StorageService {
   public async listConfigs(forceConfigFileVersion?: number): Promise<Config[]> {
     this.ensureReady();
     const version = this.versionOr(forceConfigFileVersion);
-    const configs: Config[] = [];
-    for (const scope of ['global', 'user'] as const) {
-      const names = throwIfFailed(await this.client.listKeys(scope, version));
-      configs.push(...names.map(name => ({ scope, name })));
-    }
-    return configs;
+    const scopes = ['global', 'user'] as const;
+    const lists = await Promise.all(scopes.map(scope => this.client.listKeys(scope, version)));
+    return scopes.flatMap((scope, index) => throwIfFailed(lists[index]).map(name => ({ scope, name })));
   }
 
   /**
@@ -100,12 +106,8 @@ export class StorageService {
    * @example const template = await storage.getDefaultConfigTemplate(CONFIG_FILE_VERSION, LATEST_CONFIG_VERSION);
    */
   public async getDefaultConfigTemplate(fileVersion: number, configVersion: number): Promise<IConfig | null> {
-    if (!this.client.baseUrl()) return null;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const tooLate = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), TEMPLATE_TIMEOUT_MS); });
-    const result = await Promise.race([this.client.read<IConfig>('global', fileVersion, DEFAULT_CONFIG_TEMPLATE_NAME), tooLate]);
-    clearTimeout(timer);
-    if (!result?.ok) return null;
+    const result = await this.client.read<IConfig>('global', fileVersion, DEFAULT_CONFIG_TEMPLATE_NAME, TEMPLATE_TIMEOUT_MS);
+    if (!result.ok) return null;
     const template = result.data;
     const usable = template?.app?.configVersion === configVersion
       && Array.isArray(template.dashboards)
@@ -233,15 +235,10 @@ export class StorageService {
   }
 
   private partOperation(part: TConfigPart, value: unknown): IJsonPatchOperation {
-    const root = `/${this.sharedConfigName}`;
-    switch (part) {
-      case 'IAppConfig': return { op: 'replace', path: `${root}/app`, value };
-      case 'IThemeConfig': return { op: 'replace', path: `${root}/theme/themeName`, value: (value as { themeName?: unknown }).themeName };
-      case 'Dashboards': return { op: 'replace', path: `${root}/dashboards`, value };
-      case 'Array<IUnitDefaults>': return { op: 'replace', path: `${root}/app/unitDefaults`, value };
-      case 'Array<IDatasetDef>': return { op: 'replace', path: `${root}/app/dataSets`, value };
-      case 'INotificationConfig': return { op: 'replace', path: `${root}/app/notificationConfig`, value };
+    if (part === 'IThemeConfig') {
+      return { op: 'replace', path: `/${this.sharedConfigName}/theme/themeName`, value: (value as { themeName?: unknown }).themeName };
     }
+    return { op: 'replace', path: `/${this.sharedConfigName}/${PART_PATHS[part]}`, value };
   }
 }
 
@@ -252,6 +249,6 @@ function toScope(scope: string): TApplicationDataScope {
 /** Gives the data, or throws the failure as an `HttpErrorResponse`, as this service's callers expect. */
 function throwIfFailed<T>(result: ISkHttpResult<T>): T {
   if (result.ok) return result.data;
-  const { error } = result as ISkHttpFailure;
+  const { error } = result;
   throw new HttpErrorResponse({ status: error.statusCode ?? 0, statusText: error.message, error: error.message });
 }

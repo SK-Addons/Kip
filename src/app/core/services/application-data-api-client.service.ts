@@ -2,13 +2,16 @@ import { HttpClient } from '@angular/common/http';
 import { computed, effect, inject, Injector, Service } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
-import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
+import type { ISkHttpFailure, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { AuthenticationService } from '../session/authentication.service';
 import { SignalKConnectionService } from './signalk-connection.service';
-import { applicationDataUrlBesideV1, joinUrl, skHttpRequest } from './signalk-http-request.util';
+import { joinUrl, skHttpRequest, urlBesideV1Api } from './signalk-http-request.util';
 
 /** KIP's application id in applicationData. */
 const APP_ID = 'kip';
+/** Longest wait for a write's answer: a request the server never answers must not hold the writes behind it. */
+const WRITE_TIMEOUT_MS = 30_000;
+const CANCELLED: ISkHttpFailure = { ok: false, error: { reason: 'cancelled', message: 'Dropped: the identity changed before it was sent' } };
 
 /** `user`: the signed-in user's or device's own folder. `global`: shared, written by admins only. */
 export type TApplicationDataScope = 'user' | 'global';
@@ -27,8 +30,9 @@ export interface IJsonPatchOperation {
  * path to read or write.
  *
  * Every write goes through one queue and leaves only when the previous one has finished, so writes reach the
- * server in the order they were made. Writes still waiting when the identity changes are dropped: they
- * belonged to the previous user or device. Results never throw: see `ISkHttpResult`.
+ * server in the order they were made. A write without an answer after 30 s is aborted, and the next one leaves.
+ * Writes still waiting when the identity changes are dropped: they belonged to the previous user or device.
+ * Results never throw: see `ISkHttpResult`.
  *
  * @example
  *   const result = await client.patch('user', 13, [{ op: 'add', path: '/default/app/autoNightMode', value: true }]);
@@ -44,7 +48,7 @@ export class ApplicationDataApiClientService {
   ), { requireSync: true });
 
   /** The applicationData URL, with a trailing slash, or `null` before the server is discovered. */
-  public readonly baseUrl = computed(() => applicationDataUrlBesideV1(this.discovery().v1Url));
+  public readonly baseUrl = computed(() => urlBesideV1Api(this.discovery().v1Url, '/v1/applicationData/'));
   /** The server is discovered and a user or device is signed in: the `user` scope can be read and written. */
   public readonly ready = computed(() => this.discovery().discovered && this.auth.isSignedIn() && !!this.baseUrl());
 
@@ -88,11 +92,12 @@ export class ApplicationDataApiClientService {
    * @param scope Where the file is.
    * @param version The file's version (`13` reads `13.0.0.json`).
    * @param path The part to read, such as `default` or `default/app`; the whole file when left out.
+   * @param timeout Longest wait for the answer, in ms; none when left out.
    * @returns The data.
    * @example const config = await client.read<IConfig>('user', 13, 'default');
    */
-  public read<T>(scope: TApplicationDataScope, version: number | string, path = ''): Promise<ISkHttpResult<T>> {
-    return skHttpRequest<T>(this.http, 'GET', this.url(scope, version, path));
+  public read<T>(scope: TApplicationDataScope, version: number | string, path = '', timeout?: number): Promise<ISkHttpResult<T>> {
+    return skHttpRequest<T>(this.http, 'GET', this.url(scope, version, path), { timeout });
   }
 
   /**
@@ -119,7 +124,7 @@ export class ApplicationDataApiClientService {
    * @example await client.write('user', 13, 'default', config);
    */
   public write(scope: TApplicationDataScope, version: number | string, path: string, value: unknown): Promise<ISkHttpResult<unknown>> {
-    return this.enqueue(() => skHttpRequest(this.http, 'POST', this.url(scope, version, path), { body: value }));
+    return this.enqueue(() => skHttpRequest(this.http, 'POST', this.url(scope, version, path), { body: value, timeout: WRITE_TIMEOUT_MS }));
   }
 
   /**
@@ -132,7 +137,7 @@ export class ApplicationDataApiClientService {
    * @example await client.patch('user', 13, [{ op: 'remove', path: '/race-config' }]);
    */
   public patch(scope: TApplicationDataScope, version: number | string, operations: IJsonPatchOperation[]): Promise<ISkHttpResult<unknown>> {
-    return this.enqueue(() => skHttpRequest(this.http, 'POST', this.url(scope, version), { body: operations }));
+    return this.enqueue(() => skHttpRequest(this.http, 'POST', this.url(scope, version), { body: operations, timeout: WRITE_TIMEOUT_MS }));
   }
 
   private url(scope: TApplicationDataScope, version: number | string, path = ''): string | null {
@@ -142,9 +147,7 @@ export class ApplicationDataApiClientService {
 
   private enqueue<T>(send: () => Promise<ISkHttpResult<T>>): Promise<ISkHttpResult<T>> {
     const identity = this.identity;
-    const result = this.queue.then((): Promise<ISkHttpResult<T>> => identity === this.identity
-      ? send()
-      : Promise.resolve({ ok: false, error: { reason: 'cancelled', message: 'Dropped: the identity changed before it was sent' } }));
+    const result = this.queue.then(async () => identity === this.identity ? send() : CANCELLED);
     this.queue = result;
     return result;
   }

@@ -84,8 +84,18 @@ describe('ApplicationDataApiClientService', () => {
     http.expectOne(`${BASE}user/kip/13`).flush('Patch test failed', { status: 409, statusText: 'Conflict' });
     expect(await refused).toMatchObject({ ok: false, error: { statusCode: 409, message: 'Patch test failed' } });
 
-    await vi.waitFor(() => http.expectOne(`${BASE}user/kip/13`).flush(null));
+    http.expectOne(`${BASE}user/kip/13`).flush(null);
     expect(await next).toMatchObject({ ok: true });
+  });
+
+  it('aborts a write the server does not answer within 30 s, so the next one can leave', async () => {
+    const write = client.patch('user', 13, [{ op: 'add', path: '/a', value: 1 }]);
+    await Promise.resolve();
+
+    const request = http.expectOne(`${BASE}user/kip/13`);
+    expect(request.request.timeout).toBe(30_000);
+    request.flush(null);
+    await write;
   });
 
   it('drops the writes still waiting when the identity changes', async () => {

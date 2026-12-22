@@ -15,7 +15,7 @@ export type TSkHttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
  * - `unavailable`: 501 or 503, the API exists but cannot serve (no provider, feature disabled).
  * - `server`: any other error status.
  * - `bad-response`: the answer could not be read, or failed the caller's `validate` guard.
- * - `cancelled`: dropped before it was sent (a queued write after a change of identity). No request was sent.
+ * - `cancelled`: dropped by the caller before it was sent. No request was sent.
  */
 export type TSkHttpErrorReason =
   | 'no-endpoint'
@@ -58,6 +58,8 @@ export interface ISkHttpRequestOptions<T> {
   /** Request body (POST, PUT). */
   body?: unknown;
   params?: TSkHttpParams;
+  /** Longest wait for the answer, in ms: the request is then aborted and gives a `network` failure. */
+  timeout?: number;
   /** Optional type guard run on the response body; a refused body gives a `bad-response` failure. */
   validate?: (body: unknown) => body is T;
 }

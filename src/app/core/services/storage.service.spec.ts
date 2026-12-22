@@ -14,7 +14,6 @@ describe('StorageService', () => {
   let service: StorageService;
   let client: {
     ready: ReturnType<typeof signal<boolean>>;
-    baseUrl: ReturnType<typeof signal<string | null>>;
     waitUntilReady: ReturnType<typeof vi.fn>;
     read: ReturnType<typeof vi.fn>;
     listKeys: ReturnType<typeof vi.fn>;
@@ -25,7 +24,6 @@ describe('StorageService', () => {
   beforeEach(() => {
     client = {
       ready: signal(true),
-      baseUrl: signal<string | null>('http://boat/signalk/v1/applicationData/'),
       waitUntilReady: vi.fn().mockResolvedValue(true),
       read: vi.fn(),
       listKeys: vi.fn(),
@@ -95,7 +93,7 @@ describe('StorageService', () => {
       client.read.mockResolvedValue(ok(template));
 
       expect(await service.getDefaultConfigTemplate(13, 13)).toEqual(template);
-      expect(client.read).toHaveBeenCalledWith('global', 13, 'defaultConfigTemplate');
+      expect(client.read).toHaveBeenCalledWith('global', 13, 'defaultConfigTemplate', 5000);
     });
 
     it('ignores a template of an older configuration version', async () => {
@@ -113,19 +111,12 @@ describe('StorageService', () => {
       expect(await service.getDefaultConfigTemplate(13, 13)).toBeNull();
     });
 
-    it('does not hold startup when the server never answers', async () => {
-      vi.useFakeTimers();
-      client.read.mockReturnValue(new Promise(() => undefined));
-      const reading = service.getDefaultConfigTemplate(13, 13);
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(await reading).toBeNull();
-      vi.useRealTimers();
-    });
-
-    it('answers null before the server is discovered', async () => {
-      client.baseUrl.set(null);
+    it('does not hold startup when the server never answers, or before it is discovered', async () => {
+      client.read.mockResolvedValue({ ok: false, error: { reason: 'network', message: 'timeout' } });
       expect(await service.getDefaultConfigTemplate(13, 13)).toBeNull();
-      expect(client.read).not.toHaveBeenCalled();
+
+      client.read.mockResolvedValue({ ok: false, error: { reason: 'no-endpoint', message: 'No endpoint available' } });
+      expect(await service.getDefaultConfigTemplate(13, 13)).toBeNull();
     });
   });
 
