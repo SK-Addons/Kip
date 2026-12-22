@@ -1,8 +1,9 @@
-import { computed, DestroyRef, effect, inject, Injector, Service, signal, untracked } from '@angular/core';
+import { computed, effect, inject, Injector, Service, signal, untracked } from '@angular/core';
 import type { MatSnackBarRef } from '@angular/material/snack-bar';
-import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
+import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { AuthenticationService } from '../session/authentication.service';
 import { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
+import { AppLifecycleService } from '../services/app-lifecycle.service';
 import { ToastService } from '../services/toast.service';
 import { configAccessFor, IConfigAccess, READ_ONLY_ACCESS, TConfigStorage } from './config-access';
 import { READ_ONLY_REFUSED_MESSAGE } from './config-file';
@@ -16,13 +17,30 @@ const RETRY_DELAYS_MS = [5_000, 15_000, 60_000];
 /** After failing this long, a save failure is told to the user. */
 const NOT_SAVED_NOTICE_AFTER_MS = 60_000;
 const NOT_SAVED_MESSAGE = 'Settings not saved: the server cannot be reached. KIP keeps trying.';
+const REFUSED_MESSAGE = 'Settings not saved: the server refused them.';
+
+/** A change waiting to be saved; `version` tells it from a later change of the same setting. */
+interface IQueuedOperation extends IConfigOperation {
+  version: number;
+}
+
+/** A failure that may pass later: no answer, no server yet, or a server error. */
+function mayPassLater({ reason, statusCode }: ISkHttpError): boolean {
+  return reason === 'network' || reason === 'no-endpoint' || reason === 'unavailable'
+    || (reason === 'server' && (statusCode ?? 0) >= 500);
+}
 
 /**
  * Saves the configuration's changes where the session's access says: the server, this browser, or nowhere
  * for read-only access. A change leaves at once; changes that follow it quickly (a slider) go together in one
- * request, with the last value of each setting. What waits leaves when the page is hidden or closed.
- * A save that fails for the network or the server is tried again; a refusal checks the session again.
- * An operation made for another identity than the session's is dropped.
+ * request, with the last value of each setting. What waits leaves as soon as KIP is hidden (another app or
+ * tab, a locked screen, a closing page): a phone may then freeze or end KIP without warning. A request the
+ * browser cuts while the page closes is lost, so only a change made in the last half second is at risk.
+ * When KIP is shown again, what waits leaves at once.
+ *
+ * A save that fails for the network or a server error is tried again, only with the setting's latest value.
+ * A refusal checks the session again; any other failure is dropped and told. An operation made for another
+ * identity than the session's is dropped.
  *
  * @example writer.queue([{ key: 'nightModeBrightness', value: 0.3, identity: auth.identity() }]);
  */
@@ -41,7 +59,7 @@ export class ConfigWriterService {
     return this.refusedReadOnly() && access.storage === 'server' ? READ_ONLY_ACCESS : access;
   });
 
-  private readonly pending = signal<ReadonlyMap<TSettingKey, IConfigOperation>>(new Map());
+  private readonly pending = signal<ReadonlyMap<TSettingKey, IQueuedOperation>>(new Map());
   private readonly sending = signal(0);
   /** Changes not saved yet. */
   public readonly pendingWrites = computed(() => this.pending().size + this.sending());
@@ -59,11 +77,17 @@ export class ConfigWriterService {
   private failingSince: number | null = null;
   private lastChangeAt = Number.NEGATIVE_INFINITY;
   private notSavedNotice: MatSnackBarRef<unknown> | null = null;
+  private version = 0;
+  /** The version of each setting's latest change. */
+  private readonly latest = new Map<TSettingKey, number>();
 
   constructor() {
-    const leave = (): void => { clearTimeout(this.timer); void this.flush(); };
-    window.addEventListener('pagehide', leave);
-    inject(DestroyRef).onDestroy(() => window.removeEventListener('pagehide', leave));
+    const lifecycle = inject(AppLifecycleService);
+    // Hidden: what waits leaves before the page may freeze or end. Shown again: it leaves without waiting.
+    effect(() => {
+      lifecycle.visible();
+      untracked(() => { if (this.pending().size > 0) this.schedule(0); });
+    });
     // Back online: what waits goes now.
     effect(() => {
       if (this.client.ready() && untracked(this.pending).size > 0) untracked(() => this.schedule(0));
@@ -90,12 +114,27 @@ export class ConfigWriterService {
   public queue(operations: readonly IConfigOperation[]): void {
     if (operations.length === 0) return;
     const pending = new Map(this.pending());
-    for (const operation of operations) pending.set(operation.key, operation);
+    for (const operation of operations) {
+      const version = ++this.version;
+      this.latest.set(operation.key, version);
+      pending.set(operation.key, { ...operation, version });
+    }
     this.pending.set(pending);
     const now = Date.now();
     const quiet = now - this.lastChangeAt >= GROUP_DELAY_MS;
     this.lastChangeAt = now;
     this.schedule(quiet ? 0 : GROUP_DELAY_MS);
+  }
+
+  /**
+   * Drops the changes not sent yet: the whole configuration is about to be replaced, and they belong to the
+   * one it replaces.
+   *
+   * @example writer.discard(); await storage.setConfig('user', 'default', demo);
+   */
+  public discard(): void {
+    clearTimeout(this.timer);
+    this.pending.set(new Map());
   }
 
   private schedule(delay: number): void {
@@ -128,15 +167,15 @@ export class ConfigWriterService {
   }
 
   /** @returns True when the operations are tried again later. */
-  private async failed(operations: IConfigOperation[], result: Exclude<ISkHttpResult<unknown>, { ok: true }>): Promise<boolean> {
-    const { reason, statusCode, message } = result.error;
-    this.lastError.set(message);
-    if (reason === 'cancelled' || statusCode === 400 || statusCode === 409) {
-      // Not something a retry fixes: the identity changed, or KIP sent a wrong patch.
-      if (reason !== 'cancelled') console.error('[Config Writer] The server refused the settings', message);
-      return false;
+  private async failed(operations: IQueuedOperation[], result: Exclude<ISkHttpResult<unknown>, { ok: true }>): Promise<boolean> {
+    const { error } = result;
+    this.lastError.set(error.message);
+    if (error.reason === 'cancelled') return false; // the identity changed: these changes belong to the previous one
+    if (mayPassLater(error)) {
+      this.retry(operations);
+      return true;
     }
-    if (reason === 'unauthorized' || reason === 'forbidden') {
+    if (error.reason === 'unauthorized' || error.reason === 'forbidden') {
       const session = await this.auth.refreshLoginStatus({ force: true });
       if (configAccessFor(session).storage === 'server-read-only') {
         this.refusedReadOnly.set(true);
@@ -144,14 +183,16 @@ export class ConfigWriterService {
         return false;
       }
     }
-    this.retry(operations);
-    return true;
+    console.error('[Config Writer] The server refused the settings', error.message);
+    this.injector.get(ToastService).show(REFUSED_MESSAGE, 0, false, 'issue');
+    return false;
   }
 
-  private retry(operations: IConfigOperation[]): void {
+  private retry(operations: IQueuedOperation[]): void {
     const pending = new Map(this.pending());
     for (const operation of operations) {
-      if (!pending.has(operation.key)) pending.set(operation.key, operation);
+      // A later change of the setting supersedes this one, sent or not.
+      if (this.latest.get(operation.key) === operation.version && !pending.has(operation.key)) pending.set(operation.key, operation);
     }
     this.pending.set(pending);
     this.failingSince ??= Date.now();

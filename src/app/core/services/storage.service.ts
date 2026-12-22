@@ -6,6 +6,7 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { IConfig } from "../interfaces/app-settings.interfaces";
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { ApplicationDataApiClientService, IJsonPatchOperation, TApplicationDataScope } from './application-data-api-client.service';
+import { ConfigWriterService } from '../config/config-writer.service';
 
 /** Name of the Global configuration the admin manages as everyone's starting configuration. */
 export const DEFAULT_CONFIG_TEMPLATE_NAME = 'defaultConfigTemplate';
@@ -46,6 +47,7 @@ const TEMPLATE_TIMEOUT_MS = 5000;
 })
 export class StorageService {
   private readonly client = inject(ApplicationDataApiClientService);
+  private readonly writer = inject(ConfigWriterService);
 
   /** Signal K serves applicationData on every server KIP supports. */
   public readonly isAppDataSupported = true;
@@ -145,6 +147,8 @@ export class StorageService {
    */
   public async setConfig(scope: string, configName: string, config: IConfig, forceConfigFileVersion?: number | string): Promise<null> {
     this.ensureReady();
+    // The active configuration is replaced: the settings changes not sent yet belong to the one it replaces.
+    if (scope === 'user' && configName === this.sharedConfigName) this.writer.discard();
     throwIfFailed(await this.client.write(toScope(scope), this.versionOr(forceConfigFileVersion), configName, config));
     console.log(`[Storage Service] Saved config [${configName}] to [${scope}] scope`);
     return null;

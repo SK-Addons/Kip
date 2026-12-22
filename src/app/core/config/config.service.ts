@@ -76,6 +76,15 @@ export const ConfigService = signalStore(
     },
 
     /**
+     * Drops the settings changes not saved yet: the whole configuration is about to be replaced.
+     *
+     * @example config.discardPendingWrites(); localStorage.setItem('appConfig', JSON.stringify(demo.app));
+     */
+    discardPendingWrites(): void {
+      store._writer.discard();
+    },
+
+    /**
      * Turns the path check in the widget options off or on, until KIP reloads.
      *
      * @param disable True to turn it off.

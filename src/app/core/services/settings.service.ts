@@ -492,6 +492,7 @@ export class SettingsService {
         }
       } else {
         // The blank configuration replaces the one this browser keeps.
+        this.config.discardPendingWrites();
         this.getDefaultAppConfig();
         this.getDefaultThemeConfig();
         this.getDefaultDashboardsConfig();
@@ -509,6 +510,7 @@ export class SettingsService {
    * @param reloadApp Optional Boolean. If True, the app will reload, else does nothing. Defaults to False.
    */
   public replaceConfig(configType: string, newConfig: IAppConfig | IThemeConfig | Dashboard[], reloadApp?: boolean) {
+    this.config.discardPendingWrites(); // they belong to the configuration this one replaces
     const jsonConfig = JSON.stringify(newConfig);
     localStorage.setItem(configType, jsonConfig);
     if (reloadApp) {
