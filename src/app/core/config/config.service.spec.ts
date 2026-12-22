@@ -5,18 +5,20 @@ import { AuthenticationService } from '../session/authentication.service';
 import { ConfigService } from './config.service';
 import { ConfigWriterService } from './config-writer.service';
 import { DEFAULT_SETTINGS } from './config-settings';
+import { sessionOf } from '../../../test-helpers/session.test-helper';
 import type { IAppConfig } from '../interfaces/app-settings.interfaces';
 
 describe('ConfigService', () => {
   let config: InstanceType<typeof ConfigService>;
   let writer: { setActive: ReturnType<typeof vi.fn>; queue: ReturnType<typeof vi.fn> };
   const identity = signal('user:captain');
+  const session = signal(sessionOf('user', { name: 'captain', level: 'readwrite' }));
 
   beforeEach(() => {
     writer = { setActive: vi.fn(), queue: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthenticationService, useValue: { identity } },
+        { provide: AuthenticationService, useValue: { identity, session } },
         { provide: ConfigWriterService, useValue: { ...writer, access: signal(null), pendingWrites: signal(0), lastError: signal(null) } }
       ]
     });
@@ -60,6 +62,20 @@ describe('ConfigService', () => {
       { key: 'autoNightMode', value: true, identity: 'user:captain' },
       { key: 'splitShellWidth', value: 0.9, identity: 'user:captain' }
     ]);
+  });
+
+  it('C1 gives a configuration read before the session is known the identity found later', () => {
+    session.set(sessionOf('unknown'));
+    identity.set('none');
+    config.load(app(), null);
+
+    session.set(sessionOf('open'));
+    identity.set('open');
+    config.setSettings({ autoNightMode: true });
+
+    expect(writer.queue).toHaveBeenCalledWith([{ key: 'autoNightMode', value: true, identity: 'open' }]);
+    session.set(sessionOf('user', { name: 'captain', level: 'readwrite' }));
+    identity.set('user:captain');
   });
 
   it('saves nothing when nothing changes', () => {

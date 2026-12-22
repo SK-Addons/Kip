@@ -15,7 +15,7 @@ interface IConfigState {
   /** Not saved: lasts until KIP reloads. Turns off the path check in the widget options. */
   disablePathValidation: boolean;
   status: TConfigStatus;
-  /** The identity the configuration was loaded for: its operations are saved for that identity only. */
+  /** The identity the configuration was loaded for: its operations are saved for that identity only. Null before the session is known. */
   loadedFor: string | null;
 }
 
@@ -55,7 +55,9 @@ export const ConfigService = signalStore(
      */
     load(app: IAppConfig | null | undefined, theme: IThemeConfig | null | undefined): void {
       const status: TConfigStatus = app?.configVersion === LATEST_CONFIG_VERSION ? 'ready' : 'upgrade-required';
-      patchState(store, { settings: settingsOf(app, theme), status, loadedFor: store._auth.identity() });
+      // Read before the first session check answered (this browser's configuration): it belongs to no identity yet.
+      const loadedFor = store._auth.session().kind === 'unknown' ? null : store._auth.identity();
+      patchState(store, { settings: settingsOf(app, theme), status, loadedFor });
       store._writer.setActive(status === 'ready');
     },
 
