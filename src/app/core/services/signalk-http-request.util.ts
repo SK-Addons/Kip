@@ -24,6 +24,29 @@ export function joinUrl(base: string, path: string): string {
   return trimmedPath ? `${trimmedBase}/${trimmedPath}` : `${trimmedBase}/`;
 }
 
+const V1_API_PATH = /\/v1\/api\/?$/;
+
+/**
+ * A Signal K URL beside the v1 API URL that discovery gives (a relative URL resolves against the page).
+ * Discovery lists only the v1 API; the server serves the v2 API and applicationData beside it.
+ *
+ * @param v1Url The v1 API URL, such as `http://boat:3000/signalk/v1/api/`.
+ * @param replacement What takes the place of `/v1/api/`, such as `/v2/api/` or `/v1/applicationData/`.
+ * @returns The URL, or `null` for a URL that does not end in `/v1/api/`.
+ * @example urlBesideV1Api('http://boat:3000/signalk/v1/api/', '/v2/api/') // 'http://boat:3000/signalk/v2/api/'
+ */
+export function urlBesideV1Api(v1Url: string | null, replacement: string): string | null {
+  if (!v1Url) return null;
+  try {
+    const url = new URL(v1Url, window.location.href);
+    if (!V1_API_PATH.test(url.pathname)) return null;
+    url.pathname = url.pathname.replace(V1_API_PATH, replacement);
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Maps any error raised by an `HttpClient` call to a Signal K HTTP error.
  *
@@ -76,7 +99,7 @@ export async function skHttpRequest<T>(
 
   try {
     const response = await firstValueFrom(
-      http.request<T>(method, url, { body: options.body, params: options.params, observe: 'response' })
+      http.request<T>(method, url, { body: options.body, params: options.params, timeout: options.timeout, observe: 'response' })
     );
     const body: unknown = response.body;
     if (options.validate && !options.validate(body)) {

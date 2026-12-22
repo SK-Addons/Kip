@@ -5,7 +5,7 @@ import { filter, map, scan } from 'rxjs';
 import type { FeatureInfo, SignalKApiId } from '@signalk/server-api';
 import type { ISkHttpRequestOptions, ISkHttpResult, TSkHttpMethod } from '../interfaces/signalk-http.interfaces';
 import { SignalKConnectionService } from './signalk-connection.service';
-import { joinUrl, skHttpRequest } from './signalk-http-request.util';
+import { joinUrl, skHttpRequest, urlBesideV1Api } from './signalk-http-request.util';
 
 /**
  * Common base for calls to the Signal K v2 REST APIs (`/signalk/v2/api/...`).
@@ -45,7 +45,7 @@ export class SignalKV2ApiService {
    * Signal K server discovery (`GET /signalk`) lists only v1 endpoints; the v2 API sits beside v1
    * on the same server (`/signalk/v1/api/` → `/signalk/v2/api/`).
    */
-  public readonly baseUrl = computed(() => v2UrlBesideV1(this.v1Url()));
+  public readonly baseUrl = computed(() => urlBesideV1Api(this.v1Url(), '/v2/api/'));
 
   private apisCache: { connection: number; apis: Promise<ReadonlySet<SignalKApiId> | null> } | null = null;
 
@@ -124,28 +124,6 @@ export class SignalKV2ApiService {
     if (result.error.reason !== 'not-found' && this.apisCache?.connection === connection) {
       this.apisCache = null;
     }
-    return null;
-  }
-}
-
-const V1_API_PATH = /\/v1\/api\/?$/;
-
-/**
- * `http://boat:3000/signalk/v1/api/` → `http://boat:3000/signalk/v2/api/` (a relative URL resolves against the page).
- * `null` for a URL that does not end in `/v1/api/`: Signal K server always serves v1 there, so the v2 path is unknown.
- */
-function v2UrlBesideV1(v1Url: string | null): string | null {
-  if (!v1Url) {
-    return null;
-  }
-  try {
-    const url = new URL(v1Url, window.location.href);
-    if (!V1_API_PATH.test(url.pathname)) {
-      return null;
-    }
-    url.pathname = url.pathname.replace(V1_API_PATH, '/v2/api/');
-    return url.href;
-  } catch {
     return null;
   }
 }

@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse, provideHttpClient } from '@angular/commo
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { joinUrl, skHttpRequest, toSkHttpError } from './signalk-http-request.util';
+import { joinUrl, skHttpRequest, toSkHttpError, urlBesideV1Api } from './signalk-http-request.util';
 
 describe('joinUrl', () => {
   it('puts exactly one slash between base and path', () => {
@@ -12,6 +12,20 @@ describe('joinUrl', () => {
 
   it('keeps a trailing slash for an empty path', () => {
     expect(joinUrl('http://boat/signalk/v2/api', '')).toBe('http://boat/signalk/v2/api/');
+  });
+});
+
+describe('urlBesideV1Api', () => {
+  it.each([
+    ['/v2/api/', 'http://boat:3000/signalk/v2/api/'],
+    ['/v1/applicationData/', 'http://boat:3000/signalk/v1/applicationData/']
+  ])('puts %s in place of /v1/api/', (replacement, expected) => {
+    expect(urlBesideV1Api('http://boat:3000/signalk/v1/api/', replacement)).toBe(expected);
+  });
+
+  it('gives null without a v1 API URL', () => {
+    expect(urlBesideV1Api(null, '/v2/api/')).toBeNull();
+    expect(urlBesideV1Api('http://boat:3000/other/', '/v2/api/')).toBeNull();
   });
 });
 
@@ -99,6 +113,15 @@ describe('skHttpRequest', () => {
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ value: 1 });
     req.flush({ state: 'COMPLETED', statusCode: 200 });
+
+    expect((await promise).ok).toBe(true);
+  });
+
+  it('gives the request its timeout', async () => {
+    const promise = skHttpRequest(http, 'GET', 'http://boat/a', { timeout: 5000 });
+    const req = httpMock.expectOne('http://boat/a');
+    expect(req.request.timeout).toBe(5000);
+    req.flush(null);
 
     expect((await promise).ok).toBe(true);
   });

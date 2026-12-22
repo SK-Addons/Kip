@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RemoteDashboardsService } from './remote-dashboards.service';
 import { SignalkRequestsService } from './signalk-requests.service';
@@ -15,7 +16,7 @@ describe('RemoteDashboardsService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: SignalkRequestsService, useValue: { putRequest } },
-        { provide: AuthenticationService, useValue: { canWrite: signal(canWrite), session: signal(sessionOf(canWrite ? 'user' : 'anonymous', { level: canWrite ? 'readwrite' : null })) } }
+        { provide: AuthenticationService, useValue: { identityChanged$: new Subject<void>(), isSignedIn: signal(false), canWrite: signal(canWrite), session: signal(sessionOf(canWrite ? 'user' : 'anonymous', { level: canWrite ? 'readwrite' : null })) } }
       ]
     });
     return TestBed.inject(RemoteDashboardsService);
