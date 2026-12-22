@@ -9,6 +9,7 @@ import { provideRouter, Router } from '@angular/router';
 import { ConnectionStateMachine } from './core/services/connection-state-machine.service';
 import { SoundService } from './core/services/sound.service';
 import { AuthenticationService } from './core/session/authentication.service';
+import { DeviceConfigService } from './core/config/device-config.service';
 import { SettingsService } from './core/services/settings.service';
 import { ToastService } from './core/services/toast.service';
 import { DialogService } from './core/services/dialog.service';
@@ -149,6 +150,7 @@ describe('AppComponent', () => {
   describe('session', () => {
     let identityChanged: Subject<void>;
     let settings: SettingsService;
+    let deviceConfig: DeviceConfigService;
     let show: ReturnType<typeof vi.fn>;
     let openChoiceDialog: ReturnType<typeof vi.fn>;
 
@@ -161,7 +163,8 @@ describe('AppComponent', () => {
       Object.defineProperty(auth, 'isDeviceSession', { value: signal(session.device === true) });
       vi.spyOn(auth, 'consumeDeviceAccessEnded').mockReturnValue(session.accessEnded === true);
       settings = TestBed.inject(SettingsService);
-      vi.spyOn(settings, 'setSignInExpected').mockImplementation(() => undefined);
+      deviceConfig = TestBed.inject(DeviceConfigService);
+      vi.spyOn(deviceConfig, 'setSignInExpected').mockImplementation(() => undefined);
       vi.spyOn(settings, 'reloadApp').mockImplementation(() => undefined);
       vi.spyOn(settings, 'resetSettings').mockImplementation(() => undefined);
       vi.spyOn(settings, 'copyBrowserConfigToServer').mockResolvedValue(undefined);
@@ -188,14 +191,14 @@ describe('AppComponent', () => {
     it('E4 restarts on the same page when a user signs in, and remembers that this device signs in', () => {
       startApp({ user: true });
       identityChanged.next();
-      expect(settings.setSignInExpected).toHaveBeenCalledWith(true);
+      expect(deviceConfig.setSignInExpected).toHaveBeenCalledWith(true);
       expect(settings.reloadApp).toHaveBeenCalledWith(true);
     });
 
     it('E4 restarts on the same page when the user signs out or the session ends', () => {
       startApp();
       identityChanged.next();
-      expect(settings.setSignInExpected).not.toHaveBeenCalled();
+      expect(deviceConfig.setSignInExpected).not.toHaveBeenCalled();
       expect(settings.reloadApp).toHaveBeenCalledWith(true);
     });
 

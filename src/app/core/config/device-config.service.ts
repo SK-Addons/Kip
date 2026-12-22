@@ -1,0 +1,120 @@
+import { computed, inject, Service, signal } from '@angular/core';
+import type { IConnectionConfig } from '../interfaces/app-settings.interfaces';
+import { AuthenticationService } from '../session/authentication.service';
+import { UUID } from '../utils/uuid.util';
+
+const DEVICE_CONFIG_KEY = 'connectionConfig';
+const DEVICE_CONFIG_VERSION = 13;
+
+/** What the upgrade reads from settings of versions 9 to 12; the other fields are dropped. */
+interface IConnectionConfigV12 {
+  configVersion?: number;
+  kipUUID?: string;
+  signalKSubscribeAll?: boolean;
+  /** The configuration is on the server, so a user signs in on this device. */
+  useSharedConfig?: boolean;
+}
+
+function newDeviceConfig(): IConnectionConfig {
+  return { configVersion: DEVICE_CONFIG_VERSION, kipUUID: UUID.create(), unsubscribeRemoteSources: false, signInExpected: true };
+}
+
+/**
+ * Reads the stored device configuration. A configuration saved by an older KIP (versions 9 to 12) is
+ * converted to the current version; anything else unreadable gives a new configuration.
+ *
+ * @param raw The stored text, or null when there is none.
+ * @returns The configuration in the current version, and whether it differs from what is stored.
+ * @example const { config, changed } = readDeviceConfig(localStorage.getItem('connectionConfig'));
+ */
+export function readDeviceConfig(raw: string | null): { config: IConnectionConfig; changed: boolean } {
+  let stored: unknown = null;
+  try {
+    stored = raw ? JSON.parse(raw) : null;
+  } catch {
+    stored = null;
+  }
+  if (!stored || typeof stored !== 'object') return { config: newDeviceConfig(), changed: true };
+
+  const version = (stored as IConnectionConfigV12).configVersion;
+  if (version === DEVICE_CONFIG_VERSION) {
+    const config = stored as IConnectionConfig;
+    return config.kipUUID ? { config, changed: false } : { config: { ...config, kipUUID: UUID.create() }, changed: true };
+  }
+  if (typeof version === 'number' && version >= 9 && version < DEVICE_CONFIG_VERSION) {
+    const old = stored as IConnectionConfigV12;
+    return {
+      config: {
+        configVersion: DEVICE_CONFIG_VERSION,
+        kipUUID: old.kipUUID || UUID.create(),
+        unsubscribeRemoteSources: old.signalKSubscribeAll === false,
+        signInExpected: old.useSharedConfig ?? true
+      },
+      changed: true
+    };
+  }
+  return { config: newDeviceConfig(), changed: true };
+}
+
+/**
+ * This display's own settings, kept in its browser and never on the server: its id (remote control, and the
+ * client id of its device access token), whether a user signs in on it, and whether its WebSocket leaves out
+ * remote sources. The only owner of the stored `connectionConfig`.
+ */
+@Service()
+export class DeviceConfigService {
+  private readonly auth = inject(AuthenticationService);
+  private readonly config = signal<IConnectionConfig>(this.load());
+
+  /** This display's id. */
+  public readonly kipUUID = computed(() => this.config().kipUUID);
+  /** A user signs in on this device: with no session, KIP opens the sign-in page at startup. */
+  public readonly signInExpected = computed(() => this.config().signInExpected);
+  /** The WebSocket leaves out remote sources (AIS, DSC targets). Applies at the next start. */
+  public readonly unsubscribeRemoteSources = computed(() => this.config().unsubscribeRemoteSources);
+  /** A display with a device token keeps its id: its token is tied to it (D17). */
+  public readonly canReset = computed(() => !this.auth.isDeviceSession());
+
+  /**
+   * Whether a user signs in on this device. False when the user continues without signing in or signs out.
+   *
+   * @param expected True to open the sign-in page at startup when nobody is signed in.
+   * @example deviceConfig.setSignInExpected(false);
+   */
+  public setSignInExpected(expected: boolean): void {
+    this.save({ ...this.config(), signInExpected: expected });
+  }
+
+  /**
+   * Whether the WebSocket leaves out remote sources. Applies at the next start.
+   *
+   * @param unsubscribe True to receive only this vessel's data.
+   * @example deviceConfig.setUnsubscribeRemoteSources(true);
+   */
+  public setUnsubscribeRemoteSources(unsubscribe: boolean): void {
+    this.save({ ...this.config(), unsubscribeRemoteSources: unsubscribe });
+  }
+
+  /**
+   * Starts this display's settings over, with a new id. Refused for a display with a device token (D17).
+   *
+   * @returns True when the settings were reset.
+   * @example if (deviceConfig.reset()) settings.reloadApp();
+   */
+  public reset(): boolean {
+    if (!this.canReset()) return false;
+    this.save(newDeviceConfig());
+    return true;
+  }
+
+  private load(): IConnectionConfig {
+    const { config, changed } = readDeviceConfig(localStorage.getItem(DEVICE_CONFIG_KEY));
+    if (changed) localStorage.setItem(DEVICE_CONFIG_KEY, JSON.stringify(config));
+    return config;
+  }
+
+  private save(config: IConnectionConfig): void {
+    this.config.set(config);
+    localStorage.setItem(DEVICE_CONFIG_KEY, JSON.stringify(config));
+  }
+}

@@ -4,10 +4,9 @@ import { BehaviorSubject, Observable } from 'rxjs';
 import { IDatasetServiceDatasetConfig } from './dataset-stream.service';
 import { IWidget } from '../interfaces/widgets-interface';
 import { IUnitDefaults } from './units.service';
-import { UUID } from '../utils/uuid.util';
 
-import { IConfig, IAppConfig, IConnectionConfig, IThemeConfig, INotificationConfig, WIDGET_TITLE_SIZES, WidgetTitleSize, THistoryProviderChoice } from "../interfaces/app-settings.interfaces";
-import { DefaultAppConfig, DefaultConnectionConfig as DefaultConnectionConfig, DefaultThemeConfig, defaultConfig } from '../../../default-config/config.blank.const';
+import { IConfig, IAppConfig, IThemeConfig, INotificationConfig, WIDGET_TITLE_SIZES, WidgetTitleSize, THistoryProviderChoice } from "../interfaces/app-settings.interfaces";
+import { DefaultAppConfig, DefaultThemeConfig, defaultConfig } from '../../../default-config/config.blank.const';
 import { DefaultUnitsConfig } from '../../../default-config/config.blank.units.const'
 import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
 import { DemoAppConfig, DemoThemeConfig, DemoDashboardsConfig } from '../../../default-config/config.demo.const';
@@ -41,7 +40,6 @@ const READ_ONLY_REFUSED_MESSAGE = 'The server no longer lets you save the config
 const READ_ONLY_SAVE_MESSAGE = 'Read-only access cannot save a configuration on the server.';
 /** Name of the configuration KIP uses on the server, in the user's (or device's) applicationData. */
 export const SHARED_CONFIG_NAME = 'default';
-const latestConnectionConfigVersion = 13; // connectionConfig has its own version: it stays in the browser and is not part of a saved configuration.
 @Injectable({
   providedIn: 'root'
 })
@@ -70,17 +68,12 @@ export class SettingsService {
   public readonly historyProvider = this._historyProvider.asReadonly();
   private widgetTitleSize: BehaviorSubject<WidgetTitleSize | undefined> = new BehaviorSubject<WidgetTitleSize | undefined>(undefined);
 
-  /** The WebSocket leaves out remote sources (AIS, DSC targets). */
-  public unsubscribeRemoteSources = false;
-  /** A user signs in on this device. */
-  private signInExpected = true;
   /** Where the configuration is read and saved (`session-scenarios.md`, section 3). */
   public configStorage: TConfigStorage = 'browser';
   /** The configuration is read from the server: a user or a device was signed in when KIP started. */
   public get configOnServer(): boolean { return this.configStorage !== 'browser'; }
   private activeConfig: IConfig = { app: null, theme: null, dashboards: [] };
 
-  private kipUUID = '';
   private widgets: IWidget[] = [];
   private _dashboards: Dashboard[] = [];
   private dataSets: IDatasetServiceDatasetConfig[] = [];
@@ -99,7 +92,7 @@ export class SettingsService {
       console.error("[AppSettings Service] LocalStorage NOT SUPPORTED by browser\nThis is a requirement to run Kip. See browser documentation to enable this feature.");
 
     } else {
-      this.loadConnectionConfig();
+      this.configStorage = configStorageFor(this.auth.session());
       this.startup();
     }
 
@@ -159,20 +152,6 @@ export class SettingsService {
     }
   }
 
-  private loadConnectionConfig(): void {
-    const config: IConnectionConfig = this.loadConfigFromLocalStorage("connectionConfig");
-
-    this.unsubscribeRemoteSources = config.unsubscribeRemoteSources ?? false;
-    this.signInExpected = config.signInExpected ?? true;
-    this.configStorage = configStorageFor(this.auth.session());
-    this.kipUUID = config.kipUUID;
-  }
-
-  public resetConnection() {
-    localStorage.setItem("connectionConfig", JSON.stringify(this.getDefaultConnectionConfig()));
-    this.reloadApp();
-  }
-
   private checkConfigUpgradeRequired(isLocalStorageConfig: boolean, storageVersion?: number): void {
     if (storageVersion !== LATEST_CONFIG_VERSION) {
       this.configUpgrade.set(true);
@@ -183,7 +162,7 @@ export class SettingsService {
    * Get configuration from local browser storage rather then in
    * memory running config.
    *
-   * @param {string} type Possible choices are: appConfig, dashboardsConfig, themeConfig, connectionConfig or older v2 if they are present widgetConfig, layoutConfig, themeConfig, zonesConfig, connectionConfig.
+   * @param {string} type Possible choices are: appConfig, dashboardsConfig, themeConfig or older v2 if they are present widgetConfig, layoutConfig, themeConfig, zonesConfig.
    * @return {*}
    * @memberof SettingsService
    */
@@ -199,10 +178,6 @@ export class SettingsService {
           config = this.getDefaultAppConfig();
           break;
 
-        case "connectionConfig":
-          config = this.getDefaultConnectionConfig();
-          break;
-
         case "dashboardsConfig":
           config = this.getDefaultDashboardsConfig();
           break;
@@ -214,18 +189,6 @@ export class SettingsService {
         default:
           console.error(`[AppSettings Service] Invalid ${type} default config requested`);
           break;
-      }
-    }
-
-    if(type === 'connectionConfig') {
-      if (config.configVersion !== latestConnectionConfigVersion) {
-        console.log(`[AppSettings Service] Invalid ${type} version. Force loading defaults`);
-
-        switch (type) {
-          case "connectionConfig":
-            config = this.getDefaultConnectionConfig();
-            break;
-        }
       }
     }
 
@@ -347,43 +310,12 @@ export class SettingsService {
     return this.buildAppStorageObject();
   }
 
-  public getConnectionConfig(): IConnectionConfig {
-    return this.buildConnectionStorageObject();
-  }
-
-  /**
-   * Whether the WebSocket leaves out remote sources (AIS, DSC targets). Applies at the next start.
-   *
-   * @param unsubscribe True to receive only this vessel's data.
-   * @example settings.setUnsubscribeRemoteSources(true); settings.reloadApp();
-   */
-  public setUnsubscribeRemoteSources(unsubscribe: boolean): void {
-    this.unsubscribeRemoteSources = unsubscribe;
-    this.saveConnectionConfigToLocalStorage();
-  }
-
-  /**
-   * Whether a user signs in on this device. False when the user continues without signing in or
-   * signs out: KIP then starts without the sign-in page.
-   *
-   * @param expected True to open the sign-in page at startup when nobody is signed in.
-   * @example settings.setSignInExpected(false);
-   */
-  public setSignInExpected(expected: boolean): void {
-    this.signInExpected = expected;
-    this.saveConnectionConfigToLocalStorage();
-  }
-
   public getDashboardConfig(): Dashboard[] {
     return this.buildDashboardStorageObject();
   }
 
   public getThemeConfig(): IThemeConfig {
     return this.buildThemeStorageObject();
-  }
-
-  public get KipUUID(): string {
-    return this.kipUUID;
   }
 
   // Themes
@@ -783,11 +715,11 @@ export class SettingsService {
    *
    * IMPORTANT NOTE: Kip does not apply config unless app is reloaded
    *
-   * @param configType String of either connectionConfig, appConfig, widgetConfig, dashboardConfig or themeConfig.
+   * @param configType String of either appConfig, widgetConfig, dashboardConfig or themeConfig.
    * @param newConfig Object containing config. Of type IAppConfig, IWidgetConfig, Dashboard[] or IThemeConfig
    * @param reloadApp Optional Boolean. If True, the app will reload, else does nothing. Defaults to False.
    */
-  public replaceConfig(configType: string, newConfig: IAppConfig | IConnectionConfig | IThemeConfig | Dashboard[], reloadApp?: boolean) {
+  public replaceConfig(configType: string, newConfig: IAppConfig | IThemeConfig | Dashboard[], reloadApp?: boolean) {
     const jsonConfig = JSON.stringify(newConfig);
     localStorage.setItem(configType, jsonConfig);
     if (reloadApp) {
@@ -877,16 +809,6 @@ export class SettingsService {
     return storageObject;
   }
 
-  private buildConnectionStorageObject() {
-    const storageObject: IConnectionConfig = {
-      configVersion: latestConnectionConfigVersion,
-      kipUUID: this.kipUUID,
-      unsubscribeRemoteSources: this.unsubscribeRemoteSources,
-      signInExpected: this.signInExpected
-    }
-    return storageObject;
-  }
-
   private buildDashboardStorageObject() {
     return this._dashboards;
   }
@@ -911,11 +833,6 @@ export class SettingsService {
     localStorage.setItem('appConfig', JSON.stringify(this.buildAppStorageObject()));
   }
 
-  private saveConnectionConfigToLocalStorage() {
-    console.log("[AppSettings Service] Saving Connection config to LocalStorage");
-    localStorage.setItem('connectionConfig', JSON.stringify(this.buildConnectionStorageObject()));
-  }
-
   private saveLDashboardsConfigToLocalStorage(dashboards: Dashboard[]) {
     if (this.savesPaused) return;
     console.log("[AppSettings Service] Saving Dashboard config to LocalStorage");
@@ -935,13 +852,6 @@ export class SettingsService {
     config.unitDefaults = DefaultUnitsConfig;
     config['configVersion'] = LATEST_CONFIG_VERSION;
     localStorage.setItem('appConfig', JSON.stringify(config));
-    return config;
-  }
-
-  private getDefaultConnectionConfig(): IConnectionConfig {
-    const config: IConnectionConfig = DefaultConnectionConfig;
-    config.kipUUID = UUID.create();
-    localStorage.setItem('connectionConfig', JSON.stringify(config));
     return config;
   }
 

@@ -2,6 +2,7 @@ import { ElementRef, Component, OnInit, OnDestroy, AfterViewInit, viewChild, inj
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppService } from '../../../../core/services/app-service';
 import { SettingsService } from '../../../../core/services/settings.service';
+import { DeviceConfigService } from '../../../../core/config/device-config.service';
 import { SignalKConnectionService, IEndpointStatus } from '../../../../core/services/signalk-connection.service';
 import { IDeltaUpdate, DataService } from '../../../../core/services/data.service';
 import { SignalKDeltaService, IStreamStatus } from '../../../../core/services/signalk-delta.service';
@@ -37,7 +38,8 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
 
   protected readonly activityGraph = viewChild<ElementRef<HTMLCanvasElement>>('activityGraph');
 
-  protected readonly unsubscribeRemoteSources = this.settings.getConnectionConfig().unsubscribeRemoteSources;
+  private readonly deviceConfig = inject(DeviceConfigService);
+  protected readonly unsubscribeRemoteSources = this.deviceConfig.unsubscribeRemoteSources();
 
   public endpointServiceStatus: IEndpointStatus = this.signalKConnectionService.serverServiceEndpoint$.getValue();
   public streamStatus: IStreamStatus = this.deltaService.streamEndpoint$.getValue();
@@ -115,7 +117,7 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
    * Saves the subscription option and restarts KIP: the WebSocket subscription is set when it connects.
    */
   protected setUnsubscribeRemoteSources(unsubscribe: boolean): void {
-    this.settings.setUnsubscribeRemoteSources(unsubscribe);
+    this.deviceConfig.setUnsubscribeRemoteSources(unsubscribe);
     this.settings.reloadApp();
   }
 

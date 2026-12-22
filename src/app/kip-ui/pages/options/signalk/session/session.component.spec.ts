@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { signal } from '@angular/core';
 import { AuthenticationService } from '../../../../../core/session/authentication.service';
-import { SettingsService } from '../../../../../core/services/settings.service';
+import { DeviceConfigService } from '../../../../../core/config/device-config.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { DialogService } from '../../../../../core/services/dialog.service';
 import { SsoSignInService } from '../../../../../core/session/sso-sign-in.service';
@@ -86,7 +86,7 @@ describe('SettingsSessionComponent', () => {
       imports: [SettingsSessionComponent],
       providers: [
         { provide: AuthenticationService, useValue: { session: signal(session), removeDeviceAccessToken, logout, requestDeviceAccess, cancelDeviceAccessRequest, deviceAccessPending: signal(pending) } },
-        { provide: SettingsService, useValue: { setSignInExpected, KipUUID: 'kip-1' } },
+        { provide: DeviceConfigService, useValue: { setSignInExpected, kipUUID: () => 'kip-1' } },
         { provide: ToastService, useValue: { show } },
         { provide: DialogService, useValue: { openSignInDialog, openDeviceAccessDialog } },
         { provide: SsoSignInService, useValue: { signIn: ssoSignIn } }

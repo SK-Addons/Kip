@@ -19,8 +19,6 @@ class MockSettingsService {
         devices: { disableDevices: true, showNormalState: false, showNominalState: false },
         sound: { disableSound: true, muteNormal: true, muteNominal: true, muteWarn: true, muteAlert: true, muteAlarm: true, muteEmergency: true }
     };
-    // Minimal properties consumed by other services
-    public KipUUID = 'test-kip-uuid';
     getSplitShellSide() { return this.side; }
     getSplitShellWidth() { return this.ratio; }
     setSplitShellWidth(v: number) { this.ratio = v; }

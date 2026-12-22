@@ -1,5 +1,6 @@
 import { effect, inject, Injectable, untracked } from '@angular/core';
 import { SettingsService } from './settings.service';
+import { DeviceConfigService } from '../config/device-config.service';
 import { DashboardService, Dashboard } from './dashboard.service';
 import { DataService } from './data.service';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -61,7 +62,7 @@ export class RemoteDashboardsService {
   private readonly requests = inject(SignalkRequestsService);
   private readonly auth = inject(AuthenticationService);
 
-  private readonly KIP_UUID = this.settings.KipUUID;
+  private readonly KIP_UUID = inject(DeviceConfigService).kipUUID();
   private readonly ACTIVE_SCREEN_PATH = `self.displays.${this.KIP_UUID}.screenIndex`;
   private readonly CHANGE_SCREEN_PATH = `self.displays.${this.KIP_UUID}.activeScreen`;
 

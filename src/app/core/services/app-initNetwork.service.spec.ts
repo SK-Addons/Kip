@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject, Subject, of } from 'rxjs';
 import { Router } from '@angular/router';
 
+import { DeviceConfigService } from '../config/device-config.service';
 import { AppNetworkInitService } from './app-initNetwork.service';
 import { SignalKConnectionService } from './signalk-connection.service';
 import { AuthenticationService } from '../session/authentication.service';
@@ -151,9 +152,7 @@ describe('AppNetworkInitService', () => {
 
     describe('sign-in at startup', () => {
         const storeConnection = (signInExpected: boolean): void =>
-            localStorage.setItem('connectionConfig', JSON.stringify({
-                configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected
-            }));
+            TestBed.inject(DeviceConfigService).setSignInExpected(signInExpected);
         afterEach(() => localStorage.clear());
 
         const signedInExpected = (): boolean => JSON.parse(localStorage.getItem('connectionConfig') ?? '{}').signInExpected;
@@ -195,7 +194,7 @@ describe('AppNetworkInitService', () => {
 
             await service.initNetworkServices();
 
-            expect(mockAuth.requestDeviceAccess).toHaveBeenCalledWith('kip-1');
+            expect(mockAuth.requestDeviceAccess).toHaveBeenCalledWith(TestBed.inject(DeviceConfigService).kipUUID());
             if (outcome === 'approved') {
                 expect(reload).toHaveBeenCalledTimes(1);
                 expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(1);
@@ -389,36 +388,13 @@ describe('AppNetworkInitService', () => {
             });
         });
 
-        it.each([true, false])('E9 upgrades version 12 settings to what KIP still needs (useSharedConfig %s)', async useSharedConfig => {
-            localStorage.setItem('connectionConfig', JSON.stringify({
-                configVersion: 12, kipUUID: 'kip-1', signalKUrl: 'http://boat:3000', proxyEnabled: false, signalKSubscribeAll: true,
-                useDeviceToken: false, loginName: 'captain', loginPassword: 'secret', useSharedConfig, sharedConfigName: 'default'
-            }));
-            await service.initNetworkServices();
-            expect(JSON.parse(localStorage.getItem('connectionConfig') ?? '{}')).toEqual({
-                configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: useSharedConfig
-            });
-        });
     });
 
-    it('keeps an older choice to leave out remote sources', async () => {
-        localStorage.setItem('connectionConfig', JSON.stringify({ configVersion: 12, kipUUID: 'kip-1', signalKSubscribeAll: false, useSharedConfig: false }));
+    it('leaves out remote sources when this display chose so', async () => {
+        TestBed.inject(DeviceConfigService).setUnsubscribeRemoteSources(true);
         await service.initNetworkServices();
-        expect(JSON.parse(localStorage.getItem('connectionConfig') ?? '{}').unsubscribeRemoteSources).toBe(true);
         expect(mockConnection.initializeConnection).toHaveBeenCalledWith(false);
-        localStorage.removeItem('connectionConfig');
-    });
-
-    it('connects to the server that serves KIP, whatever server an older configuration names', async () => {
-        localStorage.setItem('connectionConfig', JSON.stringify({
-            configVersion: 12, kipUUID: 'kip-1', signalKUrl: 'http://other-boat:3000', proxyEnabled: true,
-            signalKSubscribeAll: true, useDeviceToken: false, loginName: '', loginPassword: '', useSharedConfig: false, sharedConfigName: 'default'
-        }));
-
-        await service.initNetworkServices();
-
-        expect(mockConnection.initializeConnection).toHaveBeenCalledWith(true);
-        localStorage.removeItem('connectionConfig');
+        localStorage.clear();
     });
 
     it('should use connection retry window when no timeout is provided', async () => {

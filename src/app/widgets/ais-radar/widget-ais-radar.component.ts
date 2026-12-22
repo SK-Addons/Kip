@@ -10,7 +10,7 @@ import { AisAton, AisProcessingService, AisSar, AisTrack, AisVessel, Position } 
 import { DialogService } from '../../core/services/dialog.service';
 import { DialogAisTargetComponent } from './dialog-ais-target/dialog-ais-target.component';
 import { UnitsService } from '../../core/services/units.service';
-import { SettingsService } from '../../core/services/settings.service';
+import { DeviceConfigService } from '../../core/config/device-config.service';
 import { ToastService } from '../../core/services/toast.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
@@ -137,7 +137,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   private readonly dialog = inject(DialogService);
   private readonly ngZone = inject(NgZone);
   private readonly units = inject(UnitsService);
-  private readonly settings = inject(SettingsService);
+  private readonly deviceConfig = inject(DeviceConfigService);
   private readonly toast = inject(ToastService);
 
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
@@ -268,7 +268,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   }
 
   private warnIfRemoteDataDisabled(): void {
-    if (!this.settings.unsubscribeRemoteSources) return;
+    if (!this.deviceConfig.unsubscribeRemoteSources()) return;
     this.toast.show(
       'AIS data is disabled in your connection. To see radar targets, go to Settings -> Options -> Connectivity, turn off "Unsubscribe from remote sources messages", then reconnect.', 0, false, 'issue'
     );
