@@ -23,8 +23,7 @@ class BreakpointObserverMock {
 class AppServiceMock {
     public isNightMode = signal(false);
     public hasDayNightSource = signal(false);
-
-    public setBrightness(): void { }
+    public brightnessPreview = signal<number | null>(null);
 }
 
 class ToastServiceMock {
@@ -77,7 +76,7 @@ describe('SettingsDisplayComponent', () => {
                 { provide: BreakpointObserver, useClass: BreakpointObserverMock },
                 { provide: AppService, useClass: AppServiceMock },
                 { provide: ToastService, useClass: ToastServiceMock },
-                { provide: ConfigService, useValue: { ...config, setDisablePathValidation: vi.fn() } },
+                { provide: ConfigService, useValue: config },
                 { provide: PluginConfigClientService, useClass: PluginConfigClientServiceMock },
                 { provide: AuthenticationService, useValue: { isAdmin, canWrite } },
                 { provide: HistoryApiClientService, useValue: historyApi }
@@ -129,6 +128,21 @@ describe('SettingsDisplayComponent', () => {
         expect(config.setSettings).toHaveBeenCalledWith({ nightModeBrightness: 0.5 });
     });
 
+    it('previews the brightness while the slider moves, until it is let go or the page closes', () => {
+        const app = TestBed.inject(AppService) as unknown as AppServiceMock;
+        const thumb = fixture.nativeElement.querySelector('input[matSliderThumb]') as HTMLInputElement;
+        thumb.value = '0.3';
+
+        thumb.dispatchEvent(new Event('input'));
+        expect(app.brightnessPreview()).toBe(0.3);
+        thumb.dispatchEvent(new Event('change'));
+        expect(app.brightnessPreview()).toBeNull();
+
+        thumb.dispatchEvent(new Event('input'));
+        fixture.destroy();
+        expect(app.brightnessPreview()).toBeNull();
+    });
+
     describe('remote control', () => {
         const nameField = () => fixture.nativeElement.querySelector('input[placeholder="Ex. Mast"]') as HTMLInputElement;
         const type = (name: string) => {
@@ -144,6 +158,16 @@ describe('SettingsDisplayComponent', () => {
             type('Mast');
             expect(config.setSettings).not.toHaveBeenCalled();
             nameField().dispatchEvent(new Event('blur'));
+
+            expect(config.setSettings).toHaveBeenCalledWith({ isRemoteControl: true, instanceName: 'Mast' });
+        });
+
+        it('keeps the name typed when the page closes before the field is left', async () => {
+            toggleNamed('Allow remote KIP instances').click();
+            await fixture.whenStable();
+            type('Mast');
+
+            fixture.destroy();
 
             expect(config.setSettings).toHaveBeenCalledWith({ isRemoteControl: true, instanceName: 'Mast' });
         });

@@ -1,253 +1,252 @@
 <p>Customize your display settings to enable various integrations, improve visibility and adapt to various
-    lighting conditions. Changes apply and are saved at once.</p>
-     <mat-accordion>
-      <mat-expansion-panel>
-        <mat-expansion-panel-header>
-          <mat-panel-title>
-            Night Mode
-          </mat-panel-title>
-          @if (!isPhonePortrait().matches) {
-            <mat-panel-description [hidden]="isPhonePortrait().matches">
-              Adjust night mode settings to enhance visibility in low-light environments.
-            </mat-panel-description>
-          }
-        </mat-expansion-panel-header>
-        <mat-slide-toggle class="full-width sliders"
-          [ngModel]="autoNightMode()"
-          (ngModelChange)="setAutoNightMode($event)">
-          Follow the sun: your theme by day, Dark at sunset and dawn, night mode when it's dark.
-        </mat-slide-toggle>
-        @if (autoNightMode() && !hasDayNightSource()) {
-          <p class="warning-note night-source-hint"><mat-icon aria-hidden="true">warning</mat-icon><span>KIP isn't receiving sun data from Signal K, so it won't switch automatically yet. The Derived Data plugin must be installed and enabled, with its sun option on and a GPS position on the server.</span></p>
-        }
-        <mat-slide-toggle
-          #redNightModeToggle
-          class="full-width sliders"
-          [ngModel]="settings.redNightMode()"
-          (ngModelChange)="set({ redNightMode: $event })">
-          Enable red-only night mode.
-        </mat-slide-toggle>
-        <div style="padding-left: 10px;">
-          <br/>
-          <span [class]="redNightModeToggle.checked ? 'mat-body-medium disable-color' : 'mat-body-medium'">Adjust Night Mode Brightness</span>
-          <br/>
-          <mat-slider [min]="minBrightness" max="1" step="0.01" [disabled]="redNightModeToggle.checked" discrete>
-            <input #inputBrightness matSliderThumb
-              aria-label="Night mode brightness"
-              [value]="settings.nightModeBrightness()"
-              (input)="previewBrightness(+inputBrightness.value)"
-              (change)="saveBrightness(+inputBrightness.value)"
-              [disabled]="redNightModeToggle.checked">
-          </mat-slider>
-        </div>
-      </mat-expansion-panel>
-      <mat-expansion-panel>
-        <mat-expansion-panel-header>
-          <mat-panel-title>
-            Theme
-          </mat-panel-title>
-          @if (!isPhonePortrait().matches) {
-            <mat-panel-description>
-              Choose the daytime theme.
-            </mat-panel-description>
-          }
-        </mat-expansion-panel-header>
-        <mat-slide-toggle class="full-width"
-          [ngModel]="isLightTheme()"
-          (ngModelChange)="setLightTheme($event)">
-            Use the Light theme in daytime, for bright conditions.
-        </mat-slide-toggle>
-        <p class="dev-option-helper mat-body-small" role="note">
-          Night mode and the automatic sunset switch always use Dark.
-        </p>
-      </mat-expansion-panel>
-      <mat-expansion-panel>
-        <mat-expansion-panel-header>
-          <mat-panel-title>
-            Widget Titles
-          </mat-panel-title>
-          @if (!isPhonePortrait().matches) {
-            <mat-panel-description>
-              Choose the size of the widget titles.
-            </mat-panel-description>
-          }
-        </mat-expansion-panel-header>
-        <p id="widget-title-size-helper">
-          Small, Medium and Large give all the titles the same size, adapted to each screen. Proportional
-          follows the size of each widget. Titles inside round gauges keep their own size. The examples
-          show the size on this screen.
-        </p>
-        <mat-radio-group class="title-sizes"
-          aria-label="Size of the widget titles"
-          aria-describedby="widget-title-size-helper"
-          [ngModel]="settings.widgetTitleSize()"
-          (ngModelChange)="set({ widgetTitleSize: $event })">
-          @for (option of widgetTitleSizes; track option.value) {
-            <mat-radio-button class="title-size" [value]="option.value">
-              <span [class]="'title-preview kip-titles-' + option.value" aria-hidden="true">
-                <widget-title text="Aa" />
-                @if (option.value === 'proportional') {
-                  <widget-title text="Aa" />
-                }
-              </span>
-              {{ option.label }}
-            </mat-radio-button>
-          }
-        </mat-radio-group>
-      </mat-expansion-panel>
-      <mat-expansion-panel>
-        <mat-expansion-panel-header>
-          <mat-panel-title>
-            Wake Lock
-          </mat-panel-title>
-          @if (!isPhonePortrait().matches) {
-            <mat-panel-description>
-              Keep the screens of phones and tablets on.
-            </mat-panel-description>
-          }
-        </mat-expansion-panel-header>
-        <p id="wake-lock-helper">
-          On mobile devices, KIP keeps the screen on when opened from the Home Screen, and in Safari on iPhone.
-          Fullscreen mode always keeps it on.
-        </p>
-        <mat-slide-toggle class="full-width"
-          aria-describedby="wake-lock-helper"
-          [ngModel]="settings.wakeLockDisabled()"
-          (ngModelChange)="set({ wakeLockDisabled: $event })">
-          Disable the wake lock.
-        </mat-slide-toggle>
-      </mat-expansion-panel>
-    </mat-accordion>
-    <br />
-    <mat-accordion>
-      <mat-expansion-panel>
-        <mat-expansion-panel-header>
-          <mat-panel-title>
-            Chartplotter Mode
-          </mat-panel-title>
-          @if (!isPhonePortrait().matches) {
-            <mat-panel-description>
-              Configure persistent dual‑panel chart & dashboards layout.
-            </mat-panel-description>
-          }
-        </mat-expansion-panel-header>
-        <mat-slide-toggle class="full-width"
-          [ngModel]="settings.splitShellEnabled()"
-          (ngModelChange)="set({ splitShellEnabled: $event })">
-          Enable Freeboard‑SK dual‑panel Chartplotter mode.
-        </mat-slide-toggle>
-          <mat-form-field class="optional-field">
-            <mat-label>Freeboard-SK panel side</mat-label>
-            <mat-select
-              [ngModel]="settings.splitShellSide()"
-              (ngModelChange)="set({ splitShellSide: $event })"
-              [disabled]="!settings.splitShellEnabled()">
-              <mat-option value="left">Left side</mat-option>
-              <mat-option value="right">Right side</mat-option>
-            </mat-select>
-          </mat-form-field>
-          <mat-slide-toggle class="optional-field"
-            [ngModel]="settings.splitShellSwipeDisabled()"
-            (ngModelChange)="set({ splitShellSwipeDisabled: $event })"
-            [disabled]="!settings.splitShellEnabled()">
-            Disable swipe gestures over chart panel.
-        </mat-slide-toggle>
-      </mat-expansion-panel>
-      <mat-expansion-panel>
-        <mat-expansion-panel-header>
-          <mat-panel-title>
-            Remote Control
-          </mat-panel-title>
-          @if (!isPhonePortrait().matches) {
-            <mat-panel-description>
-              Configure remote dashboard operations between KIP instances.
-            </mat-panel-description>
-          }
-        </mat-expansion-panel-header>
-        @if (!canWrite()) {
-          <p class="warning-note"><mat-icon aria-hidden="true">warning</mat-icon><span>You need Read/Write access to turn on Remote Control.</span></p>
-        }
-        <mat-slide-toggle class="full-width"
-          [ngModel]="isRemoteControl()"
-          (ngModelChange)="setRemoteControl($event)"
-          [disabled]="!canWrite()">
-            Allow remote KIP instances to view and control this dashboard.
-        </mat-slide-toggle>
-        <mat-form-field class="optional-field">
-          <mat-label>Name of this instance</mat-label>
-          <input matInput
-            #instanceNameModel="ngModel"
-            placeholder="Ex. Mast"
-            [(ngModel)]="instanceName"
-            (blur)="saveRemoteControl()"
-            (keydown.enter)="saveRemoteControl()"
-            [disabled]="!isRemoteControl() || !canWrite()"
-            [required]="isRemoteControl() && canWrite()">
-          @if (isRemoteControl() && instanceNameModel.invalid && instanceNameModel.touched) {
-            <mat-error>This field is required.</mat-error>
-          }
-        </mat-form-field>
-      </mat-expansion-panel>
-      <mat-expansion-panel>
-        <mat-expansion-panel-header>
-          <mat-panel-title>
-            Widget Historical Data
-          </mat-panel-title>
-          @if (!isPhonePortrait().matches) {
-            <mat-panel-description>
-              Set historical charting and data logging for widgets. This enables retrospective views and access to historical data.
-            </mat-panel-description>
-          }
-        </mat-expansion-panel-header>
-        @if (isHistoryApiSupported()) {
-          @if (!isKipHistoryProviderAvailable()) {
-            <p class="warning-note"><mat-icon aria-hidden="true">warning</mat-icon><span>KIP history is not available: enable the KIP plugin on your Signal K server to use it.</span></p>
-          }
-          <span>Read widget history from:</span>
-          <mat-radio-group class="radio-group"
-            aria-label="Read widget history from"
-            [ngModel]="settings.historyProvider()"
-            (ngModelChange)="set({ historyProvider: $event })">
-            <mat-radio-button class="radio-button" value="kip" [disabled]="!isKipHistoryProviderAvailable()">
-              KIP: the history KIP records for its widgets
-            </mat-radio-button>
-            <mat-radio-button class="radio-button" value="default">
-              Server default: the History API provider chosen in Signal K
-            </mat-radio-button>
-          </mat-radio-group>
-          <mat-slide-toggle class="full-width"
-            [ngModel]="settings.widgetHistoryDisabled()"
-            (ngModelChange)="set({ widgetHistoryDisabled: $event })">
-            Disable widget historical charts (two-finger tap or right-click to view history feature).
-          </mat-slide-toggle>
-        } @else {
-          <p>Historical data features requires both Signal K server version 2.22.1 or later.</p>
-        }
-      </mat-expansion-panel>
-    </mat-accordion>
-    <br />
-    <mat-accordion>
-      <mat-expansion-panel>
-        <mat-expansion-panel-header>
-          <mat-panel-title>
-            Advanced and Testing
-          </mat-panel-title>
-          @if (!isPhonePortrait().matches) {
-          <mat-panel-description>
-            Specialized options for development, troubleshooting, and test scenarios. Most users should leave these settings
-            off.
-          </mat-panel-description>
-          }
-        </mat-expansion-panel-header>
-        <mat-slide-toggle class="full-width"
-          [ngModel]="config.disablePathValidation()"
-          (ngModelChange)="config.setDisablePathValidation($event)"
-          aria-describedby="path-validation-helper">
-          Allow saving widgets with invalid paths (testing only)
-        </mat-slide-toggle>
-        <p id="path-validation-helper" class="dev-option-helper mat-body-small" role="note">
-          Use only for development and troubleshooting. This temporary setting is reset when the app restarts.
-        </p>
-      </mat-expansion-panel>
-    </mat-accordion>
-
+  lighting conditions. Changes apply and are saved at once.</p>
+<mat-accordion>
+  <mat-expansion-panel>
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        Night Mode
+      </mat-panel-title>
+      @if (!isPhonePortrait().matches) {
+        <mat-panel-description [hidden]="isPhonePortrait().matches">
+          Adjust night mode settings to enhance visibility in low-light environments.
+        </mat-panel-description>
+      }
+    </mat-expansion-panel-header>
+    <mat-slide-toggle class="full-width sliders"
+      [ngModel]="autoNightMode()"
+      (ngModelChange)="setAutoNightMode($event)">
+      Follow the sun: your theme by day, Dark at sunset and dawn, night mode when it's dark.
+    </mat-slide-toggle>
+    @if (autoNightMode() && !hasDayNightSource()) {
+      <p class="warning-note night-source-hint"><mat-icon aria-hidden="true">warning</mat-icon><span>KIP isn't receiving sun data from Signal K, so it won't switch automatically yet. The Derived Data plugin must be installed and enabled, with its sun option on and a GPS position on the server.</span></p>
+    }
+    <mat-slide-toggle
+      class="full-width sliders"
+      [ngModel]="settings.redNightMode()"
+      (ngModelChange)="config.setSettings({ redNightMode: $event })">
+      Enable red-only night mode.
+    </mat-slide-toggle>
+    <div style="padding-left: 10px;">
+      <br/>
+      <span [class]="settings.redNightMode() ? 'mat-body-medium disable-color' : 'mat-body-medium'">Adjust Night Mode Brightness</span>
+      <br/>
+      <mat-slider [min]="minBrightness" max="1" step="0.01" [disabled]="settings.redNightMode()" discrete>
+        <input #inputBrightness matSliderThumb
+          aria-label="Night mode brightness"
+          [value]="settings.nightModeBrightness()"
+          (input)="previewBrightness(+inputBrightness.value)"
+          (change)="saveBrightness(+inputBrightness.value)"
+          (dragEnd)="saveBrightness($event.value)"
+          [disabled]="settings.redNightMode()">
+      </mat-slider>
+    </div>
+  </mat-expansion-panel>
+  <mat-expansion-panel>
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        Theme
+      </mat-panel-title>
+      @if (!isPhonePortrait().matches) {
+        <mat-panel-description>
+          Choose the daytime theme.
+        </mat-panel-description>
+      }
+    </mat-expansion-panel-header>
+    <mat-slide-toggle class="full-width"
+      [ngModel]="isLightTheme()"
+      (ngModelChange)="setLightTheme($event)">
+        Use the Light theme in daytime, for bright conditions.
+    </mat-slide-toggle>
+    <p class="dev-option-helper mat-body-small" role="note">
+      Night mode and the automatic sunset switch always use Dark.
+    </p>
+  </mat-expansion-panel>
+  <mat-expansion-panel>
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        Widget Titles
+      </mat-panel-title>
+      @if (!isPhonePortrait().matches) {
+        <mat-panel-description>
+          Choose the size of the widget titles.
+        </mat-panel-description>
+      }
+    </mat-expansion-panel-header>
+    <p id="widget-title-size-helper">
+      Small, Medium and Large give all the titles the same size, adapted to each screen. Proportional
+      follows the size of each widget. Titles inside round gauges keep their own size. The examples
+      show the size on this screen.
+    </p>
+    <mat-radio-group class="title-sizes"
+      aria-label="Size of the widget titles"
+      aria-describedby="widget-title-size-helper"
+      [ngModel]="settings.widgetTitleSize()"
+      (ngModelChange)="config.setSettings({ widgetTitleSize: $event })">
+      @for (option of widgetTitleSizes; track option.value) {
+        <mat-radio-button class="title-size" [value]="option.value">
+          <span [class]="'title-preview kip-titles-' + option.value" aria-hidden="true">
+            <widget-title text="Aa" />
+            @if (option.value === 'proportional') {
+              <widget-title text="Aa" />
+            }
+          </span>
+          {{ option.label }}
+        </mat-radio-button>
+      }
+    </mat-radio-group>
+  </mat-expansion-panel>
+  <mat-expansion-panel>
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        Wake Lock
+      </mat-panel-title>
+      @if (!isPhonePortrait().matches) {
+        <mat-panel-description>
+          Keep the screens of phones and tablets on.
+        </mat-panel-description>
+      }
+    </mat-expansion-panel-header>
+    <p id="wake-lock-helper">
+      On mobile devices, KIP keeps the screen on when opened from the Home Screen, and in Safari on iPhone.
+      Fullscreen mode always keeps it on.
+    </p>
+    <mat-slide-toggle class="full-width"
+      aria-describedby="wake-lock-helper"
+      [ngModel]="settings.wakeLockDisabled()"
+      (ngModelChange)="config.setSettings({ wakeLockDisabled: $event })">
+      Disable the wake lock.
+    </mat-slide-toggle>
+  </mat-expansion-panel>
+</mat-accordion>
+<br />
+<mat-accordion>
+  <mat-expansion-panel>
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        Chartplotter Mode
+      </mat-panel-title>
+      @if (!isPhonePortrait().matches) {
+        <mat-panel-description>
+          Configure persistent dual‑panel chart & dashboards layout.
+        </mat-panel-description>
+      }
+    </mat-expansion-panel-header>
+    <mat-slide-toggle class="full-width"
+      [ngModel]="settings.splitShellEnabled()"
+      (ngModelChange)="config.setSettings({ splitShellEnabled: $event })">
+      Enable Freeboard‑SK dual‑panel Chartplotter mode.
+    </mat-slide-toggle>
+      <mat-form-field class="optional-field">
+        <mat-label>Freeboard-SK panel side</mat-label>
+        <mat-select
+          [ngModel]="settings.splitShellSide()"
+          (ngModelChange)="config.setSettings({ splitShellSide: $event })"
+          [disabled]="!settings.splitShellEnabled()">
+          <mat-option value="left">Left side</mat-option>
+          <mat-option value="right">Right side</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-slide-toggle class="optional-field"
+        [ngModel]="settings.splitShellSwipeDisabled()"
+        (ngModelChange)="config.setSettings({ splitShellSwipeDisabled: $event })"
+        [disabled]="!settings.splitShellEnabled()">
+        Disable swipe gestures over chart panel.
+    </mat-slide-toggle>
+  </mat-expansion-panel>
+  <mat-expansion-panel>
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        Remote Control
+      </mat-panel-title>
+      @if (!isPhonePortrait().matches) {
+        <mat-panel-description>
+          Configure remote dashboard operations between KIP instances.
+        </mat-panel-description>
+      }
+    </mat-expansion-panel-header>
+    @if (!canWrite()) {
+      <p class="warning-note"><mat-icon aria-hidden="true">warning</mat-icon><span>You need Read/Write access to turn on Remote Control.</span></p>
+    }
+    <mat-slide-toggle class="full-width"
+      [ngModel]="isRemoteControl()"
+      (ngModelChange)="setRemoteControl($event)"
+      [disabled]="!canWrite()">
+        Allow remote KIP instances to view and control this dashboard.
+    </mat-slide-toggle>
+    <mat-form-field class="optional-field">
+      <mat-label>Name of this instance</mat-label>
+      <input matInput
+        #instanceNameModel="ngModel"
+        placeholder="Ex. Mast"
+        [(ngModel)]="instanceName"
+        (blur)="saveRemoteControl()"
+        (keydown.enter)="saveRemoteControl()"
+        [disabled]="!isRemoteControl() || !canWrite()"
+        [required]="isRemoteControl() && canWrite()">
+      @if (isRemoteControl() && instanceNameModel.invalid && instanceNameModel.touched) {
+        <mat-error>This field is required.</mat-error>
+      }
+    </mat-form-field>
+  </mat-expansion-panel>
+  <mat-expansion-panel>
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        Widget Historical Data
+      </mat-panel-title>
+      @if (!isPhonePortrait().matches) {
+        <mat-panel-description>
+          Set historical charting and data logging for widgets. This enables retrospective views and access to historical data.
+        </mat-panel-description>
+      }
+    </mat-expansion-panel-header>
+    @if (isHistoryApiSupported()) {
+      @if (!isKipHistoryProviderAvailable()) {
+        <p class="warning-note"><mat-icon aria-hidden="true">warning</mat-icon><span>KIP history is not available: enable the KIP plugin on your Signal K server to use it.</span></p>
+      }
+      <span>Read widget history from:</span>
+      <mat-radio-group class="radio-group"
+        aria-label="Read widget history from"
+        [ngModel]="settings.historyProvider()"
+        (ngModelChange)="config.setSettings({ historyProvider: $event })">
+        <mat-radio-button class="radio-button" value="kip" [disabled]="!isKipHistoryProviderAvailable()">
+          KIP: the history KIP records for its widgets
+        </mat-radio-button>
+        <mat-radio-button class="radio-button" value="default">
+          Server default: the History API provider chosen in Signal K
+        </mat-radio-button>
+      </mat-radio-group>
+      <mat-slide-toggle class="full-width"
+        [ngModel]="settings.widgetHistoryDisabled()"
+        (ngModelChange)="config.setSettings({ widgetHistoryDisabled: $event })">
+        Disable widget historical charts (two-finger tap or right-click to view history feature).
+      </mat-slide-toggle>
+    } @else {
+      <p>Historical data features requires both Signal K server version 2.22.1 or later.</p>
+    }
+  </mat-expansion-panel>
+</mat-accordion>
+<br />
+<mat-accordion>
+  <mat-expansion-panel>
+    <mat-expansion-panel-header>
+      <mat-panel-title>
+        Advanced and Testing
+      </mat-panel-title>
+      @if (!isPhonePortrait().matches) {
+      <mat-panel-description>
+        Specialized options for development, troubleshooting, and test scenarios. Most users should leave these settings
+        off.
+      </mat-panel-description>
+      }
+    </mat-expansion-panel-header>
+    <mat-slide-toggle class="full-width"
+      [ngModel]="config.disablePathValidation()"
+      (ngModelChange)="config.setDisablePathValidation($event)"
+      aria-describedby="path-validation-helper">
+      Allow saving widgets with invalid paths (testing only)
+    </mat-slide-toggle>
+    <p id="path-validation-helper" class="dev-option-helper mat-body-small" role="note">
+      Use only for development and troubleshooting. This temporary setting is reset when the app restarts.
+    </p>
+  </mat-expansion-panel>
+</mat-accordion>

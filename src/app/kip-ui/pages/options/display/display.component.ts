@@ -1,10 +1,10 @@
-import { Component, inject, OnInit, signal, Signal, computed, linkedSignal } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, signal, Signal, computed, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver, Breakpoints, BreakpointState } from '@angular/cdk/layout';
 import { AppService } from '../../../../core/services/app-service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ConfigService } from '../../../../core/config/config.service';
-import { MIN_NIGHT_MODE_BRIGHTNESS, type IKipSettings } from '../../../../core/config/config-settings';
+import { MIN_NIGHT_MODE_BRIGHTNESS } from '../../../../core/config/config-settings';
 import { PluginConfigClientService } from '../../../../core/services/plugin-config-client.service';
 import { IPluginApiFailure, ISignalkPlugin } from '../../../../core/interfaces/signalk-plugin-config.interfaces';
 import { FormsModule } from '@angular/forms';
@@ -42,7 +42,7 @@ import { HistoryApiClientService, KIP_HISTORY_PROVIDER_ID } from '../../../../co
         WidgetTitleComponent
     ],
 })
-export class SettingsDisplayComponent implements OnInit {
+export class SettingsDisplayComponent implements OnInit, OnDestroy {
   private readonly DERIVED_DATA_PLUGIN_ID = 'derived-data';
   private readonly LIGHT_THEME_NAME = "light-theme";
   private readonly app = inject(AppService);
@@ -90,17 +90,15 @@ export class SettingsDisplayComponent implements OnInit {
     void this.checkKipHistoryProvider();
   }
 
-  /**
-   * Applies and saves settings.
-   *
-   * @param changes The settings to change.
-   */
-  protected set(changes: Partial<IKipSettings>): void {
-    this.config.setSettings(changes);
+  ngOnDestroy(): void {
+    // Leaving the page does not blur the name field: what was typed is kept.
+    this.saveRemoteControl();
+    // A drag cut by leaving the page fires no change: the saved brightness applies again.
+    this.app.brightnessPreview.set(null);
   }
 
   protected setLightTheme(light: boolean): void {
-    this.set({ themeName: light ? this.LIGHT_THEME_NAME : '' });
+    this.config.setSettings({ themeName: light ? this.LIGHT_THEME_NAME : '' });
   }
 
   /** Turning it off applies at once; turning it on first checks that sun data can arrive. */
@@ -108,7 +106,7 @@ export class SettingsDisplayComponent implements OnInit {
     this.autoNightMode.set(enabled);
     const seq = ++this._pluginCheckSeq;
     if (!enabled) {
-      this.set({ autoNightMode: false });
+      this.config.setSettings({ autoNightMode: false });
       return;
     }
     void this.validateAndSaveAutoNightMode(seq);
@@ -121,25 +119,25 @@ export class SettingsDisplayComponent implements OnInit {
       this.saveRemoteControl();
     } else {
       this.instanceName.set('');
-      this.set({ isRemoteControl: false, instanceName: '' });
+      this.config.setSettings({ isRemoteControl: false, instanceName: '' });
     }
   }
 
   /** Saves remote control once it has a name: other KIP displays list this one by it. */
   protected saveRemoteControl(): void {
     const name = this.instanceName();
-    if (this.isRemoteControl() && name) this.set({ isRemoteControl: true, instanceName: name });
+    if (this.isRemoteControl() && name) this.config.setSettings({ isRemoteControl: true, instanceName: name });
   }
 
   /** While the slider moves: the brightness shows, in day mode too. */
   protected previewBrightness(value: number): void {
-    this.app.setBrightness(value, this.app.isNightMode());
+    this.app.brightnessPreview.set(value);
   }
 
-  /** Once the slider is let go: saved, and in day mode the screen is bright again. */
+  /** Once the slider is let go (by pointer, or a key): saved, and the preview ends. */
   protected saveBrightness(value: number): void {
-    this.set({ nightModeBrightness: value });
-    if (!this.app.isNightMode()) this.app.setBrightness(1);
+    this.config.setSettings({ nightModeBrightness: value });
+    this.app.brightnessPreview.set(null);
   }
 
   private async validateAndSaveAutoNightMode(seq: number): Promise<void> {
@@ -147,7 +145,7 @@ export class SettingsDisplayComponent implements OnInit {
     if (seq !== this._pluginCheckSeq) return;
 
     if (isValid) {
-      this.set({ autoNightMode: true });
+      this.config.setSettings({ autoNightMode: true });
     } else {
       this.autoNightMode.set(false);
     }

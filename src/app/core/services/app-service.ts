@@ -114,10 +114,8 @@ export class AppService {
   public isNightMode = signal<boolean>(false);
   /** Auto mode between day and night (sunset, dusk, dawn): the Dark theme without the night tint. */
   private readonly isTwilight = signal<boolean>(false);
-  private _useAutoNightMode = this._settings.autoNightMode;
-  private _theme = this._settings.themeName;
-  private _redNightMode = this._settings.redNightMode;
-  private _widgetTitleSize = this._settings.widgetTitleSize;
+  /** A brightness shown while the user chooses it (Settings › Display), in place of the saved one; null otherwise. */
+  public readonly brightnessPreview = signal<number | null>(null);
   private _environmentMode = toSignal(this._data.subscribePath(this.MODE_PATH, 'default'));
   private _environmentSun = toSignal(this._data.subscribePath(this.SUN_PATH, 'default'));
 
@@ -140,16 +138,28 @@ export class AppService {
     // Applies the theme classes and re-reads the colour roles whenever the theme, night mode,
     // twilight or red night mode changes, so widgets drawing with ITheme values follow along.
     effect(() => {
-      this._theme();
-      this._redNightMode();
+      this._settings.themeName();
+      this._settings.redNightMode();
       this.isNightMode();
       this.isTwilight();
       untracked(() => this.toggleDayNightMode());
     });
 
+    // Brightness: dimmed in night mode (not red-only), else full; a preview wins while the user chooses it.
+    effect(() => {
+      const preview = this.brightnessPreview();
+      const night = this.isNightMode();
+      const dim = night && !this._settings.redNightMode();
+      const level = this._settings.nightModeBrightness();
+      untracked(() => {
+        if (preview !== null) this.setBrightness(preview, night);
+        else this.setBrightness(dim ? level : 1, dim);
+      });
+    });
+
     // Size of the widget titles: a class that sets it for all of them (widget-title/_title-tokens.scss).
     effect(() => {
-      const chosen = this._widgetTitleSize() ?? DEFAULT_WIDGET_TITLE_SIZE;
+      const chosen = this._settings.widgetTitleSize() ?? DEFAULT_WIDGET_TITLE_SIZE;
       for (const size of WIDGET_TITLE_SIZES) {
         document.body.classList.toggle(`kip-titles-${size}`, size === chosen);
       }
@@ -160,7 +170,7 @@ export class AppService {
     effect(() => {
       const sun = this._environmentSun()?.data?.value;
       const mode = this._environmentMode()?.data?.value;
-      const auto = this._useAutoNightMode();
+      const auto = this._settings.autoNightMode();
 
       untracked(() => {
         if (!auto) {
@@ -242,7 +252,7 @@ export class AppService {
     return this._cssThemeColorRoles;
   }
 
-  public setBrightness(brightness: number, applyNightFilters = false): void {
+  private setBrightness(brightness: number, applyNightFilters = false): void {
     const appFilterWrapper = document.body;
 
     // Set the brightness level
@@ -260,22 +270,17 @@ export class AppService {
 
   /**
    * Applies the theme classes for the current state: the chosen theme by day, Dark at twilight
-   * and at night so a bright Light theme is never shown after sunset. Night mode also dims, or
-   * uses the red-only theme.
+   * and at night so a bright Light theme is never shown after sunset. Night mode also uses the
+   * red-only theme when chosen.
    */
   private toggleDayNightMode(): void {
     const night = this.isNightMode();
-    const redNight = night && this._redNightMode();
+    const redNight = night && this._settings.redNightMode();
     const afterDark = night || this.isTwilight();
 
     document.body.classList.toggle('night-theme', redNight);
-    document.body.classList.toggle('light-theme', !afterDark && this._theme() === 'light-theme');
+    document.body.classList.toggle('light-theme', !afterDark && this._settings.themeName() === 'light-theme');
 
-    if (night && !redNight) {
-      this.setBrightness(this._settings.nightModeBrightness(), true);
-    } else {
-      this.setBrightness(1, false);
-    }
     this.readThemeCssRoleVariables();
     this._cssThemeColorRoles = this.cssThemeColorRoles$.getValue();
   }

@@ -7,6 +7,7 @@ export interface IFakeConfigService {
   /** All the settings, and one signal per setting, as the store gives them. */
   settings: Signal<IKipSettings> & { [K in TSettingKey]: Signal<IKipSettings[K]> };
   disablePathValidation: WritableSignal<boolean>;
+  setDisablePathValidation: Mock<(disable: boolean) => void>;
   /** Applies the changes at once, as the store does; nothing is saved. */
   setSettings: Mock<(changes: Partial<IKipSettings>) => void>;
 }
@@ -24,9 +25,11 @@ export function fakeConfigService(initial: Partial<IKipSettings> = {}): IFakeCon
     (Object.keys(DEFAULT_SETTINGS) as TSettingKey[]).map(key => [key, computed(() => state()[key])])
   ) as { [K in TSettingKey]: Signal<IKipSettings[K]> };
   const settings: IFakeConfigService['settings'] = Object.assign(computed(() => state()), perSetting);
+  const disablePathValidation = signal(false);
   return {
     settings,
-    disablePathValidation: signal(false),
+    disablePathValidation,
+    setDisablePathValidation: vi.fn((disable: boolean) => disablePathValidation.set(disable)),
     setSettings: vi.fn((changes: Partial<IKipSettings>) => state.update(current => ({ ...current, ...changes })))
   };
 }

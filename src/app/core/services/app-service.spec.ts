@@ -27,4 +27,29 @@ describe('AppService', () => {
     TestBed.tick();
     expect(titleClasses()).toEqual(['kip-titles-proportional']);
   });
+
+  it('dims the screen in night mode to the saved brightness, follows its changes, and shows a preview first', () => {
+    const config = TestBed.inject(ConfigService);
+    const brightness = () => document.body.style.getPropertyValue('--kip-nightModeBrightness');
+    config.setSettings({ nightModeBrightness: 0.4, redNightMode: false });
+    TestBed.tick();
+    expect(brightness()).toBe('1');
+
+    service.isNightMode.set(true);
+    TestBed.tick();
+    expect(brightness()).toBe('0.4');
+
+    config.setSettings({ nightModeBrightness: 0.6 });
+    TestBed.tick();
+    expect(brightness()).toBe('0.6');
+
+    service.brightnessPreview.set(0.2);
+    TestBed.tick();
+    expect(brightness()).toBe('0.2');
+
+    service.brightnessPreview.set(null);
+    config.setSettings({ redNightMode: true });
+    TestBed.tick();
+    expect(brightness()).toBe('1');
+  });
 });
