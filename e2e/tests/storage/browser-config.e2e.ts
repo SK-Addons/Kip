@@ -15,8 +15,8 @@ test('C1 D10 the configuration stays in this browser, not on the server', async 
   await openKip(page);
   await page.waitForURL(/#\/(dashboard|chartplotter)\/\d+$/);
 
+  // Written in this browser at once: a reload right after keeps it.
   const { before, chosen } = await changeSpeedUnit(page);
-  await expect(page.locator('.mat-mdc-snack-bar-container')).toContainText('saved');
   await page.reload();
   await expect(await speedUnit(page)).toHaveText(chosen);
   expect(serverSaves).toEqual([]);

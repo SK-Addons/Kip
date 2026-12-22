@@ -12,8 +12,11 @@ test('U-A3 same user on two devices: a change saved on one shows on the other af
     await restartsKip(device, () => signIn(device, bench.users.crew));
   }
 
+  // Settings are saved as a JSON Patch, which applicationData takes by POST.
+  const saved = page.waitForResponse(response =>
+    response.request().method() === 'POST' && response.url().includes('/applicationData/'));
   const { chosen } = await changeSpeedUnit(page);
-  await expect(page.locator('.mat-mdc-snack-bar-container')).toContainText('saved');
+  expect((await saved).ok()).toBe(true);
 
   await phone.reload();
   await expect(await speedUnit(phone)).toHaveText(chosen);

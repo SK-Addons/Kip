@@ -153,7 +153,7 @@ export async function speedUnit(page: Page): Promise<Locator> {
 }
 
 /**
- * Picks another Speed unit in Settings › Units, then saves: a change to the user's configuration.
+ * Picks another Speed unit in Settings › Units: a change to the user's configuration, saved at once.
  *
  * @param page The KIP page.
  * @returns The unit before, and the unit chosen.
@@ -166,7 +166,6 @@ export async function changeSpeedUnit(page: Page): Promise<{ before: string; cho
   const chosen = (await option.innerText()).trim();
   await option.click();
   await expect(speed).toHaveText(chosen);
-  await page.locator('settings-units button[type="submit"]').click();
   return { before, chosen };
 }
 

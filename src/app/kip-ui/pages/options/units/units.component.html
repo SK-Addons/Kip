@@ -1,23 +1,17 @@
-<form (ngSubmit)="submitConfig()" [formGroup]="unitsFormGroup" style="height: 100%;">
-  <p>Configure your preferred default unit types. These defaults can be overridden
-    within individual widget settings.</p>
-  <div class="unit-grid">
-    @for(control of unitsFormGroup.controls | keyvalue; track control.key) {
-      <mat-form-field>
-        <mat-label>{{control.key}}</mat-label>
-        <mat-select
-          [placeholder] = "control.key"
-          [formControlName] = "control.key"
-          required>
-          @for(unit of (groupUnits[control.key] ?? []); track unit.measure) {
-            <mat-option [value]="unit.measure" >{{ unit.description }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-    }
-  </div>
-  <div class="formActionFooter">
-    <mat-divider class="formActionDivider"></mat-divider>
-    <button mat-flat-button class="formActionButton" type="submit" [disabled]="!unitsFormGroup.valid">Save</button>
-  </div>
-</form>
+<p>Configure your preferred default unit types. These defaults can be overridden
+  within individual widget settings. A choice applies and is saved at once.</p>
+<div class="unit-grid">
+  @for (group of groupUnits | keyvalue; track group.key) {
+    <mat-form-field>
+      <mat-label>{{ group.key }}</mat-label>
+      <mat-select
+        [placeholder]="group.key"
+        [value]="unitDefaults()[group.key]"
+        (selectionChange)="choose(group.key, $event.value)">
+        @for (unit of group.value; track unit.measure) {
+          <mat-option [value]="unit.measure">{{ unit.description }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+</div>

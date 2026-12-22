@@ -17,7 +17,6 @@ test.afterEach(async () => { await admin.dispose(); });
  */
 async function expectSaveRefused(page: Page): Promise<void> {
   const { before } = await changeSpeedUnit(page);
-  // "Configuration saved" shows first: the refusal comes with the server's answer.
   await expect(page.locator('.mat-mdc-snack-bar-container', { hasText: /no longer lets you save|cannot save/ })).toBeVisible();
 
   await page.reload();
