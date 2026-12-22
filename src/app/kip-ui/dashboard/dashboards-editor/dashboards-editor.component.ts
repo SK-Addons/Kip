@@ -3,7 +3,7 @@ import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/direc
 import { Dashboard, DashboardService } from '../../../core/services/dashboard.service';
 import { MatIconModule } from '@angular/material/icon';
 import { DialogService } from '../../../core/services/dialog.service';
-import { CdkDropList, CdkDrag, CdkDragDrop, CdkDragMove, moveItemInArray } from '@angular/cdk/drag-drop';
+import { CdkDropList, CdkDrag, CdkDragDrop, CdkDragMove } from '@angular/cdk/drag-drop';
 import { DashboardsBottomSheetComponent } from '../dashboards-bottom-sheet/dashboards-bottom-sheet.component';
 import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
 import { DragStateService } from '../../../core/services/drag-state.service';
@@ -113,12 +113,14 @@ export class DashboardsEditorComponent implements OnDestroy {
     }).afterClosed().subscribe(data => {
       this._optionsOpen = false;
       if (!data) { return } //clicked cancel
-      this._dashboard.update(itemIndex, data.name, data.icon, data.collapseSplitShell);
+      // By id: the list may change while the dialog is open (configuration read again).
+      this._dashboard.update(dashboard.id, data.name, data.icon, data.collapseSplitShell);
     });
   }
 
   protected deleteDashboard(index: number): void {
-    this._dashboard.delete(index);
+    const dashboard = this._dashboard.dashboards()[index];
+    if (dashboard) this._dashboard.delete(dashboard.id);
   }
 
   protected duplicateDashboard(itemIndex: number, currentName: string): void {
@@ -132,32 +134,12 @@ export class DashboardsEditorComponent implements OnDestroy {
       collapseSplitShell: originalDashboard.collapseSplitShell ?? false
     }).afterClosed().subscribe(data => {
       if (!data) { return } //clicked cancel
-      this._dashboard.duplicate(itemIndex, data.name, data.icon, data.collapseSplitShell);
+      this._dashboard.duplicate(originalDashboard.id, data.name, data.icon, data.collapseSplitShell);
     });
   }
 
   protected drop(event: CdkDragDrop<Dashboard[]>): void {
-    this._dashboard.dashboards.update(dashboards => {
-      const updatedDashboards = [...dashboards];
-      moveItemInArray(updatedDashboards, event.previousIndex, event.currentIndex);
-
-      // Update active dashboard index if it was affected by the move
-      const currentActive = this._dashboard.activeDashboard();
-      if (currentActive === null) {
-        return updatedDashboards;
-      }
-      if (currentActive === event.previousIndex) {
-        // Active item was moved to new position
-        this._dashboard.activeDashboard.set(event.currentIndex);
-      } else if (currentActive > event.previousIndex && currentActive <= event.currentIndex) {
-        // Active item shifted down due to move
-        this._dashboard.activeDashboard.set(currentActive - 1);
-      } else if (currentActive < event.previousIndex && currentActive >= event.currentIndex) {
-        // Active item shifted up due to move
-        this._dashboard.activeDashboard.set(currentActive + 1);
-      }
-      return updatedDashboards;
-    });
+    this._dashboard.move(event.previousIndex, event.currentIndex);
   }
 
   /** The CDK sends no end when the page is left during a move. */

@@ -415,9 +415,8 @@ class SettingsServiceStub {
   setSplitShellEnabled(v: boolean): void { this.splitShellEnabledSubject.next(v); }
   getSplitShellSideAsO(): Observable<'left' | 'right'> { return this.splitShellSideSubject.asObservable(); }
   setSplitShellSide(v: 'left' | 'right'): void { this.splitShellSideSubject.next(v); }
-  // Dashboards APIs used by DashboardService and specs
+  // Dashboards API used by the configuration page and specs
   getDashboardConfig(): unknown[] { return this.dashboards; }
-  saveDashboards(d: unknown[]): void { this.dashboards = d; }
 
   // Units defaults used by UnitsService
   getDefaultUnitsAsO(): Observable<Record<string, string>> { return this.unitDefaultsSubject.asObservable(); }

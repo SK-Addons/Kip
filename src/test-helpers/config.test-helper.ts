@@ -1,6 +1,11 @@
 import { computed, signal, Signal, WritableSignal } from '@angular/core';
 import { vi, type Mock } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 import { DEFAULT_SETTINGS, IKipSettings, TSettingKey } from '../app/core/config/config-settings';
+import { ConfigService } from '../app/core/config/config.service';
+import { LATEST_CONFIG_VERSION } from '../app/core/config/config-file';
+import type { IAppConfig } from '../app/core/interfaces/app-settings.interfaces';
+import type { Dashboard } from '../app/core/services/dashboard.service';
 
 /** The part of `ConfigService` that the settings' consumers use, for tests. */
 export interface IFakeConfigService {
@@ -32,4 +37,14 @@ export function fakeConfigService(initial: Partial<IKipSettings> = {}): IFakeCon
     setDisablePathValidation: vi.fn((disable: boolean) => disablePathValidation.set(disable)),
     setSettings: vi.fn((changes: Partial<IKipSettings>) => state.update(current => ({ ...current, ...changes })))
   };
+}
+
+/**
+ * Loads dashboards into the real `ConfigService`, as a configuration read at startup.
+ *
+ * @param dashboards The dashboards.
+ * @example loadDashboards([{ id: 'a', configuration: [] }]);
+ */
+export function loadDashboards(dashboards: Dashboard[]): void {
+  TestBed.inject(ConfigService).load({ app: { configVersion: LATEST_CONFIG_VERSION } as IAppConfig, theme: null, dashboards });
 }

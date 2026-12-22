@@ -8,7 +8,7 @@ import { provideRouter } from '@angular/router';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 
 import { DashboardComponent } from './dashboard.component';
-import { DashboardService } from '../../../core/services/dashboard.service';
+import { Dashboard, DashboardService } from '../../../core/services/dashboard.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { PluginConfigClientService } from '../../../core/services/plugin-config-client.service';
 import { WidgetDatasetOrchestratorService } from '../../../core/services/widget-dataset-orchestrator.service';
@@ -38,7 +38,7 @@ describe('DashboardComponent', () => {
     let fixture: ComponentFixture<DashboardComponent>;
     let component: DashboardComponent;
     let privateApi: DashboardComponentPrivateApi;
-    let mockDashboardService: DashboardService;
+    let mockDashboardService: Omit<DashboardService, 'dashboards'> & { dashboards: WritableSignal<Dashboard[]> };
     let gridMock: {
         grid: {
             save: Mock;
@@ -61,7 +61,7 @@ describe('DashboardComponent', () => {
 
     beforeEach(async () => {
         mockDashboardService = {
-            updateConfiguration: vi.fn().mockName("DashboardService.updateConfiguration"),
+            saveLayout: vi.fn().mockName("DashboardService.saveLayout"),
             setEditMode: vi.fn().mockName("DashboardService.setEditMode"),
             notifyLayoutEditSaved: vi.fn().mockName("DashboardService.notifyLayoutEditSaved"),
             notifyLayoutEditCanceled: vi.fn().mockName("DashboardService.notifyLayoutEditCanceled"),
@@ -75,7 +75,7 @@ describe('DashboardComponent', () => {
             dashboards: signal([{ id: 'd-0', configuration: [] }]),
             widgetClipboard: signal(null),
             widgetAction$: new Subject()
-        } as unknown as DashboardService;
+        } as unknown as typeof mockDashboardService;
 
         const mockToastService = {
             show: vi.fn().mockName("ToastService.show")
@@ -163,11 +163,12 @@ describe('DashboardComponent', () => {
         expect(component).toBeTruthy();
     });
 
-    it('should save dashboard configuration', () => {
+    it('saves the grid to the dashboard it shows, by id', () => {
+        privateApi.loadDashboard(0);
         privateApi.saveDashboard();
 
         expect(privateApi._gridstack().grid.save).toHaveBeenCalledWith(false, false);
-        expect(mockDashboardService.updateConfiguration).toHaveBeenCalledWith(0, []);
+        expect(mockDashboardService.saveLayout).toHaveBeenCalledWith('d-0', []);
     });
 
     it('should clone dashboard configuration before loading gridstack', () => {

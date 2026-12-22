@@ -21,7 +21,7 @@ describe('SettingsService', () => {
   let refreshLoginStatus: ReturnType<typeof vi.fn>;
   let writeRefused$: Subject<void>;
   let read: ReturnType<typeof vi.fn>;
-  let writer: { setActive: ReturnType<typeof vi.fn>; queue: ReturnType<typeof vi.fn>; replace: ReturnType<typeof vi.fn> };
+  let writer: { setActive: ReturnType<typeof vi.fn>; queue: ReturnType<typeof vi.fn>; queueDashboards: ReturnType<typeof vi.fn>; replace: ReturnType<typeof vi.fn> };
   let access: ReturnType<typeof signal<ReturnType<typeof configAccessFor>>>;
 
   /** Starts SettingsService on a configuration ConfigService loaded, on the server (signed in) or in the browser. */
@@ -36,7 +36,7 @@ describe('SettingsService', () => {
     read = vi.fn().mockResolvedValue({ ok: false, error: { reason: 'not-found', statusCode: 404, message: '' } });
     const session = signedIn ? sessionOf('user', { name: 'captain', level }) : sessionOf('anonymous');
     access = signal(configAccessFor(session));
-    writer = { setActive: vi.fn(), queue: vi.fn(), replace: vi.fn().mockResolvedValue({ ok: true, statusCode: 200, data: null }) };
+    writer = { setActive: vi.fn(), queue: vi.fn(), queueDashboards: vi.fn(), replace: vi.fn().mockResolvedValue({ ok: true, statusCode: 200, data: null }) };
     TestBed.configureTestingModule({
       providers: [
         { provide: StorageService, useValue: { patchConfig, writeRefused$, storageServiceReady$: new BehaviorSubject(true) } },
@@ -64,7 +64,7 @@ describe('SettingsService', () => {
   it('does not save the old shared configuration over the upgraded one', () => {
     const service = start(12, true);
 
-    service.saveDashboards([]);
+    service.saveDataSets([]);
     TestBed.inject(ConfigService).setSettings({ instanceName: 'Helm' });
 
     expect(patchConfig).not.toHaveBeenCalled();
@@ -72,17 +72,16 @@ describe('SettingsService', () => {
   });
 
   it('does not save the old local configuration over the upgraded one', () => {
-    const service = start(12, false);
+    const service = start(12, false, { dataSets: [{ uuid: 'd' }] });
 
-    service.saveDashboards([]);
+    service.saveDataSets([]);
 
-    expect(JSON.parse(localStorage.getItem('dashboardsConfig')!)).toEqual(dashboards);
+    expect(JSON.parse(localStorage.getItem('appConfig')!).dataSets).toEqual([{ uuid: 'd' }]);
   });
 
   it('does not replace this browser\'s dashboards before its configuration is loaded (server not reached)', () => {
     const service = start(13, false, {}, 'readwrite', false);
 
-    service.saveDashboards([]);
     service.saveDataSets([]);
 
     expect(JSON.parse(localStorage.getItem('dashboardsConfig')!)).toEqual(dashboards);
@@ -92,15 +91,15 @@ describe('SettingsService', () => {
   it('saves as usual with a current configuration', () => {
     const service = start(13, true);
 
-    service.saveDashboards([]);
+    service.saveDataSets([]);
 
-    expect(patchConfig).toHaveBeenCalledWith('Dashboards', []);
+    expect(patchConfig).toHaveBeenCalledWith('Array<IDatasetDef>', []);
   });
 
   it('C3 keeps a read-only account\'s changes in memory', () => {
     const service = start(13, true, {}, 'readonly');
 
-    service.saveDashboards([]);
+    service.saveDataSets([]);
     TestBed.inject(ConfigService).setSettings({ instanceName: 'Helm' });
 
     expect(service.configStorage).toBe('server-read-only');
@@ -147,7 +146,7 @@ describe('SettingsService', () => {
 
     await service.resetSettings();
 
-    expect(writer.replace).toHaveBeenCalledWith(template ?? expect.objectContaining({ dashboards: [] }));
+    expect(writer.replace).toHaveBeenCalledWith(template ?? expect.objectContaining({ dashboards: [expect.objectContaining({ name: 'Dashboard 1' })] }));
     expect(service.reloadApp).toHaveBeenCalled();
     // Starting fresh on the server keeps the dashboards this browser has.
     expect(localStorage.getItem('dashboardsConfig')).toBe(JSON.stringify(dashboards));
@@ -163,7 +162,7 @@ describe('SettingsService', () => {
 
     writeRefused$.next();
     await vi.waitFor(() => expect(service.configStorage).toBe('server-read-only'));
-    service.saveDashboards([]);
+    service.saveDataSets([]);
 
     expect(refreshLoginStatus).toHaveBeenCalledWith({ force: true });
     expect(patchConfig).not.toHaveBeenCalled();

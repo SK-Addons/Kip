@@ -1,13 +1,11 @@
-import { SettingsService } from './settings.service';
 import { DestroyRef, effect, inject, Injectable, Injector, signal, untracked } from '@angular/core';
 import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
-import { UUID } from '../utils/uuid.util';
 import { BehaviorSubject, distinctUntilChanged, filter, map, shareReplay, skip, take } from 'rxjs';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import isEqual from 'lodash-es/isEqual';
 import cloneDeep from 'lodash-es/cloneDeep';
-import { DefaultDashboard } from '../../../default-config/config.blank.dashboard';
+import { ConfigService } from '../config/config.service';
+import { DEFAULT_DASHBOARD_ICON, emptyDashboard, withNewWidgetIds } from '../config/config-dashboards';
 import { WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 
 export interface Dashboard {
@@ -27,11 +25,12 @@ export type widgetOperation =
   providedIn: 'root'
 })
 export class DashboardService {
-  private readonly _settings = inject(SettingsService);
+  private readonly _config = inject(ConfigService);
   private readonly _router = inject(Router);
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _injector = inject(Injector);
-  public dashboards = signal<Dashboard[]>([], { equal: isEqual });
+  /** The saved dashboards (`ConfigService`). They change only through this service's methods. */
+  public readonly dashboards = this._config.dashboards;
   public readonly activeDashboard = signal<number | null>(null);
   private _widgetAction = new BehaviorSubject<widgetOperation | null>(null);
   public widgetAction$ = this._widgetAction.asObservable();
@@ -48,19 +47,6 @@ export class DashboardService {
   public readonly layoutEditCanceled = signal<number>(0);
 
   constructor() {
-    const dashboardsConfig = this._settings.getDashboardConfig();
-
-    if (!dashboardsConfig || dashboardsConfig.length === 0) {
-      console.warn('[Dashboard Service] No dashboards found in settings, creating blank dashboard');
-      const newBlankDashboard = DefaultDashboard.map(dashboard => ({
-        ...dashboard,
-        id: UUID.create()
-      }));
-      this.dashboards.set([...newBlankDashboard]);
-    } else {
-      this.dashboards.set(dashboardsConfig);
-    }
-
     // Best-effort immediate init.
     // If the Router has already completed initial navigation, the snapshot has the param.
     // If not, we avoid defaulting to 0 prematurely and wait for the first NavigationEnd.
@@ -89,11 +75,12 @@ export class DashboardService {
       )
       .subscribe(raw => this.applyDashboardParam(raw, false));
 
+    // Fewer dashboards (one deleted, or another configuration): the active one stays within the list.
     effect(() => {
-      const dashboards = this.dashboards();
-
+      const count = this.dashboards().length;
       untracked(() => {
-        this._settings.saveDashboards(dashboards);
+        const active = this.activeDashboard();
+        if (active !== null && active >= count) this.activeDashboard.set(Math.max(0, count - 1));
       });
     });
   }
@@ -144,17 +131,10 @@ export class DashboardService {
   }
 
   /**
-   * Adds a new dashboard.
+   * Adds a new dashboard at the end.
    *
-   * Behavior:
-   * - Generates a new UUID for the dashboard.
-   * - If no icon provided, defaults to 'dashboard-dashboard'.
-   * - collapseSplitShell flag (optional) controls forced Freeboard Shell panel collapse
-   *   when global Freeboard Shell Mode is enabled:
-   *     true  => In split view the Freeboard panel is locked collapsed (user cannot expand/resize).
-   *     false/undefined => Normal persisted panel behavior.
-   * - The flag does not overwrite previously persisted user width/collapse preferences;
-   *   it only enforces collapse while true.
+   * collapseSplitShell: when the split shell is on, true keeps the Freeboard panel collapsed and locked on this
+   * dashboard; false keeps the panel as the user left it.
    *
    * @param name  Display name of the dashboard.
    * @param configuration Initial Gridstack widget configuration (empty array for blank).
@@ -163,155 +143,81 @@ export class DashboardService {
    * @returns Index (0-based) of the newly inserted dashboard.
    */
   public add(name: string, configuration: NgGridStackWidget[], icon?: string, collapseSplitShell?: boolean): number {
-    let newIndex = 0;
-    this.dashboards.update(dashboards => {
-      const updated = [...dashboards, { id: UUID.create(), name, icon: icon ?? 'dashboard-dashboard', configuration, collapseSplitShell: collapseSplitShell ?? false }];
-      newIndex = updated.length - 1;
-      return updated;
-    });
-    return newIndex;
+    this._config.addDashboard({ ...emptyDashboard(name, { icon, collapseSplitShell }), configuration });
+    return this.dashboards().length - 1;
   }
 
   /**
-   * Updates dashboard metadata at the specified index.
+   * Changes a dashboard's name, icon and split shell flag (see `add`). Its id and widgets stay.
    *
-   * Mutates only lightweight descriptive fields (name, icon) plus the
-   * per‑dashboard Freeboard Shell collapse flag. It does NOT:
-   *  - change the dashboard id
-   *  - alter the widget configuration array
-   *
-   * collapseSplitShell semantics:
-   *  - true  => When global Freeboard Shell Mode is enabled the Freeboard panel
-   *            is forced collapsed & locked for this dashboard (no expand/resize).
-   *  - false => Normal persisted panel behavior (user can expand/resize if allowed).
-   *
-   * @param itemIndex Index of the dashboard to update (0-based).
+   * @param id The dashboard.
    * @param name New display name.
    * @param icon New icon key (fallback to 'dashboard-dashboard').
    * @param collapseSplitShell Per-dashboard forced collapse flag.
    */
-  public update(itemIndex: number, name: string, icon: string, collapseSplitShell: boolean): void {
-    this.dashboards.update(dashboards => dashboards.map((dashboard, i) =>
-      i === itemIndex ? { ...dashboard, name: name, icon: icon ?? 'dashboard-dashboard', collapseSplitShell: collapseSplitShell ?? false } : dashboard));
+  public update(id: string, name: string, icon: string, collapseSplitShell: boolean): void {
+    this._config.updateDashboard(id, { name, icon: icon || DEFAULT_DASHBOARD_ICON, collapseSplitShell: collapseSplitShell ?? false });
   }
 
   /**
    * Deletes the dashboard at the specified index, and the datasets of its widgets (group children
-   * included) that no other dashboard uses. If no dashboards remain, creates a new blank dashboard.
+   * included) that no other dashboard uses. The last dashboard is replaced by an empty one.
    * Datasets left behind by an interrupted session are removed at startup
    * (`WidgetDatasetOrchestratorService.pruneOrphanDatasets`).
-   * @param itemIndex The index of the dashboard to delete.
+   * @param id The dashboard.
    */
-  public delete(itemIndex: number): void {
-    const removedWidgets = this.dashboards()[itemIndex]?.configuration ?? [];
-    this.dashboards.update(dashboards => dashboards.filter((_, i) => i !== itemIndex));
+  public delete(id: string): void {
+    const removed = this.dashboards().find(dashboard => dashboard.id === id);
+    if (!removed) return;
+    this._config.removeDashboard(removed.id);
 
+    const removedWidgets = removed.configuration ?? [];
     if (removedWidgets.length > 0) {
       const widgetsInUse = this.dashboards().flatMap(dashboard => dashboard.configuration ?? []);
       // Resolved here, not injected: the dataset service must not start before the app has signed in.
       this._injector.get(WidgetDatasetOrchestratorService).removeOwnedDatasetsForNodes(removedWidgets, widgetsInUse, true);
     }
-
-    if (this.dashboards().length === 0) {
-      this.add('Dashboard ' + (this.dashboards().length + 1), []);
-      this.activeDashboard.set(0);
-    } else if ((this.activeDashboard() ?? -1) > this.dashboards().length - 1) {
-      this.activeDashboard.set(this.dashboards().length - 1);
-    }
   }
 
   /**
-   * Duplicates an existing dashboard (deep clone) and appends it to the dashboards list.
+   * Duplicates a dashboard at the end of the list. Every widget of the copy, group children included, gets a new
+   * id: datasets and history series follow widget ids, so the copy shares none with its original.
    *
-   * Behavior:
-   * - Deep clones the source dashboard (including its widget configuration).
-   * - Generates a new UUID for the duplicated dashboard itself.
-   * - Generates a new UUID for every widget, widgets nested in groups included, AND updates each
-   *   widget's props.widgetProperties.uuid to keep internal references consistent. Datasets and
-   *   history series derive from widget UUIDs, so the copy gets its own and shares none.
-   * - Name and icon are replaced with the provided values (icon defaults to 'dashboard-dashboard' if empty).
-   * - collapseSplitShell flag explicitly set from the provided parameter (falls back to false if undefined),
-   *   rather than inheriting the original value silently. Caller decides whether to retain or change it.
-   *
-   * Safety / Validation:
-   * - Returns -1 and logs an error if itemIndex is out of bounds.
-   * - If the original configuration is not an array, logs an error and replaces with [] in the duplicate.
-   * - Logs an error if any widget lacks the expected props.widgetProperties structure.
-   *
-   * Freeboard Shell Flag Semantics (collapseSplitShell):
-   * - true  => When global Freeboard Shell Mode is enabled, the Freeboard panel is forced collapsed & locked
-   *            (no expand/resize) for the duplicated dashboard.
-   * - false => Normal persisted panel behavior (user may expand/resize when allowed).
-   *
-   * @param itemIndex             Index of the dashboard to duplicate (0-based).
-   * @param newName               Display name for the duplicated dashboard.
-   * @param newIcon               Optional icon key (defaults to 'dashboard-dashboard' if falsy).
-   * @param collapseSplitShell Per-dashboard forced Freeboard panel collapse flag for the duplicate.
-   * @returns                     The new dashboard's index, or -1 on failure.
+   * @param id The dashboard to duplicate.
+   * @param newName Display name for the duplicated dashboard.
+   * @param newIcon Optional icon key (defaults to 'dashboard-dashboard' if falsy).
+   * @param collapseSplitShell Per-dashboard forced Freeboard panel collapse flag for the duplicate (see `add`).
+   * @returns The new dashboard's index, or -1 when the dashboard is gone.
    */
-  public duplicate(itemIndex: number, newName: string, newIcon: string, collapseSplitShell: boolean): number {
-    if (itemIndex < 0 || itemIndex >= this.dashboards().length) {
-      console.error(`[Dashboard Service] Invalid itemIndex: ${itemIndex}`);
-      return -1;
-    }
-
-    const originalDashboard = this.dashboards()[itemIndex];
-    const newDashboard = cloneDeep(originalDashboard);
-
-    newDashboard.id = UUID.create();
-    newDashboard.name = newName;
-    newDashboard.icon = newIcon || 'dashboard-dashboard';
-    newDashboard.collapseSplitShell = collapseSplitShell ?? false;
-
-    if (Array.isArray(newDashboard.configuration)) {
-      this.assignNewWidgetUuids(newDashboard.configuration);
-    } else {
-      console.error("Dashboard Service] Dashboard configuration is not an array:", newDashboard.configuration);
-      newDashboard.configuration = [];
-    }
-
-    let newIndex = -1;
-    this.dashboards.update(dashboards => {
-      const updated = [...dashboards, newDashboard];
-      newIndex = updated.length - 1;
-      return updated;
-    });
-    return newIndex;
-  }
-
-  private assignNewWidgetUuids(widgets: NgGridStackWidget[]): void {
-    widgets.forEach(widget => {
-      if (widget && widget.props?.widgetProperties) {
-        widget.id = UUID.create();
-        widget.props.widgetProperties.uuid = widget.id;
-      } else {
-        console.error("Dashboard Service] Widget configuration is missing required properties:", widget);
-      }
-      const children = widget?.subGridOpts?.children;
-      if (Array.isArray(children)) {
-        this.assignNewWidgetUuids(children as NgGridStackWidget[]);
-      }
-    });
+  public duplicate(id: string, newName: string, newIcon: string, collapseSplitShell: boolean): number {
+    const original = this.dashboards().find(dashboard => dashboard.id === id);
+    if (!original) return -1;
+    return this.add(newName, withNewWidgetIds(original.configuration ?? []), newIcon, collapseSplitShell);
   }
 
   /**
-   * Updates the widget configuration for the dashboard at the specified index.
-   * Only updates if the configuration has changed.
-   * @param itemIndex The index of the dashboard to update.
+   * Moves a dashboard to another position. The active dashboard stays the same one.
+   *
+   * @param from Its position now.
+   * @param to Its new position.
+   * @example dashboard.move(event.previousIndex, event.currentIndex);
+   */
+  public move(from: number, to: number): void {
+    const moved = this.dashboards()[from];
+    if (!moved) return;
+    const active = this.dashboards()[this.activeDashboard() ?? -1]?.id;
+    this._config.moveDashboard(moved.id, to);
+    const index = this.dashboards().findIndex(dashboard => dashboard.id === active);
+    if (index >= 0) this.activeDashboard.set(index);
+  }
+
+  /**
+   * Saves the widgets of a dashboard, as one edit. Nothing is saved when they are the same, or the dashboard is gone.
+   * @param id The dashboard.
    * @param configuration The new widget configuration array.
    */
-  public updateConfiguration(itemIndex: number, configuration: NgGridStackWidget[]): void {
-    const nextConfiguration = cloneDeep(configuration ?? []);
-    this.dashboards.update(dashboards => dashboards.map((dashboard, i) => {
-      if (i === itemIndex) {
-        // Only update if the configuration has changed
-        if (isEqual(dashboard.configuration, nextConfiguration)) {
-          return dashboard; // No changes, return the same reference
-        }
-        return { ...dashboard, configuration: nextConfiguration }; // Update with new configuration
-      }
-      return dashboard; // No changes for other dashboards
-    }));
+  public saveLayout(id: string, configuration: NgGridStackWidget[]): void {
+    this._config.saveLayout(id, cloneDeep(configuration ?? []));
   }
 
   /**
@@ -432,8 +338,7 @@ export class DashboardService {
    */
   public createWidgetCopy(source: NgGridStackWidget): NgGridStackWidget | null {
     const copy = this.snapshotWidget(source);
-    if (copy) this.assignNewWidgetUuids([copy]);
-    return copy;
+    return copy ? withNewWidgetIds([copy])[0] : null;
   }
 
   private snapshotWidget(node: NgGridStackWidget): NgGridStackWidget | null {

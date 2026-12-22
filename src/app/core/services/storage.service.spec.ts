@@ -37,9 +37,9 @@ describe('StorageService', () => {
   });
 
   it('replaces a part of the active configuration with one patch', () => {
-    service.patchConfig('Dashboards', []);
+    service.patchConfig('Array<IDatasetDef>', []);
 
-    expect(client.patch).toHaveBeenCalledWith('user', 13, [{ op: 'replace', path: '/default/dashboards', value: [] }]);
+    expect(client.patch).toHaveBeenCalledWith('user', 13, [{ op: 'replace', path: '/default/app/dataSets', value: [] }]);
   });
 
   it('saves a whole configuration through the write queue', async () => {
@@ -69,7 +69,7 @@ describe('StorageService', () => {
       service.writeRefused$.subscribe(() => count++);
       client.patch.mockResolvedValue(failed(401, 'unauthorized'));
 
-      service.patchConfig('Dashboards', []);
+      service.patchConfig('Array<IDatasetDef>', []);
 
       await vi.waitFor(() => expect(count).toBe(1));
     });

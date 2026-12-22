@@ -14,12 +14,11 @@ export interface Config {
 }
 
 /** A part of the active configuration that `patchConfig` replaces. */
-export type TConfigPart = 'IAppConfig' | 'IThemeConfig' | 'Dashboards' | 'Array<IUnitDefaults>' | 'Array<IDatasetDef>' | 'INotificationConfig';
+export type TConfigPart = 'IAppConfig' | 'IThemeConfig' | 'Array<IUnitDefaults>' | 'Array<IDatasetDef>' | 'INotificationConfig';
 
 /** Where each part of the active configuration sits, under its name. The theme saves only its name. */
 const PART_PATHS: Record<Exclude<TConfigPart, 'IThemeConfig'>, string> = {
   IAppConfig: 'app',
-  Dashboards: 'dashboards',
   'Array<IUnitDefaults>': 'app/unitDefaults',
   'Array<IDatasetDef>': 'app/dataSets',
   INotificationConfig: 'app/notificationConfig'
@@ -120,7 +119,7 @@ export class StorageService {
    * @param {TConfigPart} part The part to replace.
    * @param {unknown} value Its new content.
    * @param {number} [forceConfigFileVersion] Writes another configuration file than the current one.
-   * @example storage.patchConfig('Dashboards', dashboards);
+   * @example storage.patchConfig('Array<IDatasetDef>', dataSets);
    */
   public patchConfig(part: TConfigPart, value: unknown, forceConfigFileVersion?: number): void {
     this.ensureReady();

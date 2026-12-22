@@ -45,7 +45,7 @@ describe('config loader', () => {
       expect(await startingConfig(api())).toEqual(template);
 
       files({});
-      expect(await startingConfig(api())).toMatchObject({ dashboards: [] });
+      expect(await startingConfig(api())).toMatchObject({ dashboards: [expect.objectContaining({ name: 'Dashboard 1' })] });
     });
   });
 
@@ -94,7 +94,7 @@ describe('config loader', () => {
       expect(await loadReadOnly(api())).toEqual({ kind: 'loaded', document: template });
 
       files({});
-      expect(await loadReadOnly(api())).toMatchObject({ kind: 'loaded', document: { dashboards: [] } });
+      expect(await loadReadOnly(api())).toMatchObject({ kind: 'loaded', document: { dashboards: [expect.objectContaining({ name: 'Dashboard 1' })] } });
     });
   });
 

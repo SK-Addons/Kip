@@ -1,6 +1,7 @@
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
-import type { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
+import type { ApplicationDataApiClientService, IJsonPatchOperation } from '../services/application-data-api-client.service';
+import type { Dashboard } from '../services/dashboard.service';
 import { CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './config-file';
 import { settingPath, TSettingKey } from './config-settings';
 
@@ -11,15 +12,26 @@ export interface IConfigOperation {
   identity: string;
 }
 
+/**
+ * A change of the dashboards, for the configuration of `identity`: its JSON Patch (paths from the configuration's
+ * root), and the list after it.
+ */
+export interface IDashboardsOperation {
+  patch: IJsonPatchOperation[];
+  dashboards: Dashboard[];
+  identity: string;
+}
+
 /** Where the writer saves the configuration. */
 export interface IConfigTarget {
   /**
    * Saves the operations, all or nothing.
    *
    * @param operations Changes of different settings.
+   * @param dashboards Changes of the dashboards, in order.
    * @returns The outcome.
    */
-  write(operations: readonly IConfigOperation[]): Promise<ISkHttpResult<unknown>>;
+  write(operations: readonly IConfigOperation[], dashboards: readonly IDashboardsOperation[]): Promise<ISkHttpResult<unknown>>;
 
   /**
    * Replaces the whole configuration.
@@ -37,10 +49,14 @@ const NOT_ALLOWED: ISkHttpResult<unknown> = { ok: false, error: { reason: 'forbi
 export class ServerTarget implements IConfigTarget {
   constructor(private readonly client: ApplicationDataApiClientService) {}
 
-  public write(operations: readonly IConfigOperation[]): Promise<ISkHttpResult<unknown>> {
+  public write(operations: readonly IConfigOperation[], dashboards: readonly IDashboardsOperation[]): Promise<ISkHttpResult<unknown>> {
+    const inConfig = (path: string): string => `/${SHARED_CONFIG_NAME}${path}`;
     // `add` sets an object member whether the file has it yet or not; JSON has no `undefined`.
-    return this.client.patch('user', CONFIG_FILE_VERSION, operations.map(({ key, value }) =>
-      ({ op: 'add', path: `/${SHARED_CONFIG_NAME}${settingPath(key)}`, value: value ?? null })));
+    const settings = operations.map(({ key, value }): IJsonPatchOperation =>
+      ({ op: 'add', path: inConfig(settingPath(key)), value: value ?? null }));
+    const changes = dashboards.flatMap(({ patch }) => patch.map(operation =>
+      ({ ...operation, path: inConfig(operation.path), ...(operation.from !== undefined && { from: inConfig(operation.from) }) })));
+    return this.client.patch('user', CONFIG_FILE_VERSION, [...settings, ...changes]);
   }
 
   public replace(config: IConfig): Promise<ISkHttpResult<unknown>> {
@@ -59,26 +75,36 @@ export class ReadOnlyTarget implements IConfigTarget {
   }
 }
 
-/** This browser (S4): the settings in `appConfig`, the theme in `themeConfig`. */
+/** This browser (S4): the settings in `appConfig`, the theme in `themeConfig`, the dashboards in `dashboardsConfig`. */
 export class BrowserTarget implements IConfigTarget {
-  public write(operations: readonly IConfigOperation[]): Promise<ISkHttpResult<unknown>> {
-    const theme = operations.filter(({ key }) => key === 'themeName');
-    const app = operations.filter(({ key }) => key !== 'themeName');
-    if (app.length > 0) update('appConfig', app);
-    if (theme.length > 0) update('themeConfig', theme);
-    return Promise.resolve(SAVED);
+  public write(operations: readonly IConfigOperation[], dashboards: readonly IDashboardsOperation[]): Promise<ISkHttpResult<unknown>> {
+    return inBrowser(() => {
+      const theme = operations.filter(({ key }) => key === 'themeName');
+      const app = operations.filter(({ key }) => key !== 'themeName');
+      if (app.length > 0) update('appConfig', app);
+      if (theme.length > 0) update('themeConfig', theme);
+      // Nothing else writes this browser's dashboards: the list after the last change is the whole change.
+      const last = dashboards.at(-1);
+      if (last) localStorage.setItem('dashboardsConfig', JSON.stringify(last.dashboards));
+    });
   }
 
   public replace(config: IConfig): Promise<ISkHttpResult<unknown>> {
-    try {
+    return inBrowser(() => {
       localStorage.setItem('appConfig', JSON.stringify(config.app));
       localStorage.setItem('dashboardsConfig', JSON.stringify(config.dashboards ?? []));
       localStorage.setItem('themeConfig', JSON.stringify(config.theme));
-      return Promise.resolve(SAVED);
-    } catch (error) {
-      // Quota exceeded, or storage off in private mode.
-      return Promise.resolve({ ok: false, error: { reason: 'bad-response', message: String(error) } });
-    }
+    });
+  }
+}
+
+/** Writes this browser's storage: refused when the quota is exceeded, or storage is off in private mode. */
+function inBrowser(write: () => void): Promise<ISkHttpResult<unknown>> {
+  try {
+    write();
+    return Promise.resolve(SAVED);
+  } catch (error) {
+    return Promise.resolve({ ok: false, error: { reason: 'bad-response', message: String(error) } });
   }
 }
 

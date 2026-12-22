@@ -150,7 +150,41 @@ describe('ConfigWriterService', () => {
   });
 
   it.each([
-    ['a wrong patch (409)', failure('server', 409)],
+    ['a conflict (409)', { ok: false, error: { reason: 'server', statusCode: 409, message: 'Patch test failed' } }],
+    ['a failed test on a 2.38 server (500)', { ok: false, error: { reason: 'server', statusCode: 500, message: 'Patch test failed' } }],
+    ['a server error on dashboard changes (500)', { ok: false, error: { reason: 'server', statusCode: 500, message: 'Internal error' } }]
+  ] as const)('drops what waits after %s, and asks to read the configuration again, without trying again', async (_, conflict) => {
+    patch.mockResolvedValue(conflict);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    writer.queue([op('instanceName', 'Helm')]);
+    writer.queueDashboards({ patch: [{ op: 'test', path: '/dashboards/0/id', value: 'a' }], dashboards: [], identity: 'user:captain' });
+
+    await vi.advanceTimersByTimeAsync(500 + 60_000);
+
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(writer.pendingWrites()).toBe(0);
+    expect(writer.conflicts()).toBe(1);
+    expect(toastShow).not.toHaveBeenCalled();
+  });
+
+  it('sends the dashboards\' changes in order, after the failed ones when it tries again', async () => {
+    patch.mockResolvedValueOnce(failure('network')).mockResolvedValue(ok);
+    const change = (id: string) => ({ patch: [{ op: 'add' as const, path: '/dashboards/-', value: { id } }], dashboards: [], identity: 'user:captain' });
+    writer.queueDashboards(change('a'));
+    await vi.advanceTimersByTimeAsync(1);
+    writer.queueDashboards(change('b'));
+
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(patch).toHaveBeenCalledTimes(2);
+    expect(patch.mock.calls[1][2]).toEqual([
+      { op: 'add', path: '/default/dashboards/-', value: { id: 'a' } },
+      { op: 'add', path: '/default/dashboards/-', value: { id: 'b' } }
+    ]);
+  });
+
+  it.each([
+    ['a wrong patch (400)', failure('server', 400)],
     ['a missing file (404)', failure('not-found', 404)]
   ])('drops changes the server refuses for %s, says so, and does not try again', async (_, refusal) => {
     patch.mockResolvedValue(refusal);

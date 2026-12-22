@@ -3,7 +3,7 @@ import { Injectable, effect, inject, untracked } from '@angular/core';
 import { IDatasetServiceDatasetConfig } from './dataset-stream.service';
 
 import { IConfig, IAppConfig, IThemeConfig } from "../interfaces/app-settings.interfaces";
-import { DefaultAppConfig, DefaultThemeConfig, defaultConfig } from '../../../default-config/config.blank.const';
+import { DefaultAppConfig, DefaultThemeConfig } from '../../../default-config/config.blank.const';
 import { DefaultUnitsConfig } from '../../../default-config/config.blank.units.const'
 import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
 import { DemoAppConfig, DemoThemeConfig, DemoDashboardsConfig } from '../../../default-config/config.demo.const';
@@ -17,6 +17,7 @@ import { AuthenticationService } from '../session/authentication.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { TConfigStorage } from '../config/config-access';
 import { ConfigService } from '../config/config.service';
+import { blankConfig } from '../config/config-loader';
 
 
 @Injectable({
@@ -35,7 +36,6 @@ export class SettingsService {
   public get configOnServer(): boolean { return this.configStorage !== 'browser'; }
   private activeConfig: IConfig = { app: null, theme: null, dashboards: [] };
 
-  private _dashboards: Dashboard[] = [];
   private dataSets: IDatasetServiceDatasetConfig[] = [];
   /**
    * Saving waits for a current configuration: none was loaded yet (the server could not be reached, and an empty
@@ -112,11 +112,10 @@ export class SettingsService {
     return config;
   }
 
-  /** Keeps the dashboards and datasets of the loaded configuration, which `ConfigService` does not hold yet. */
+  /** Keeps the datasets of the loaded configuration, which `ConfigService` does not hold. */
   private adopt(document: IConfig): void {
     this.activeConfig = document;
     this.dataSets = document.app?.dataSets ?? [];
-    this._dashboards = document.dashboards ?? [];
   }
 
   // App config - use by Settings Config Component
@@ -125,22 +124,11 @@ export class SettingsService {
   }
 
   public getDashboardConfig(): Dashboard[] {
-    return this.buildDashboardStorageObject();
+    return this.config.dashboards();
   }
 
   public getThemeConfig(): IThemeConfig {
     return this.buildThemeStorageObject();
-  }
-
-  public saveDashboards(dashboards: Dashboard[]) {
-    if (this.configOnServer) {
-      if (this.storage.storageServiceReady$.getValue()) {
-        this.patchSharedConfig('Dashboards', dashboards);
-      }
-    } else {
-      this.saveLDashboardsConfigToLocalStorage(dashboards);
-    }
-    this._dashboards = dashboards;
   }
 
   // DataSets
@@ -189,7 +177,7 @@ export class SettingsService {
    * @example settings.resetSettings();
    */
   public async resetSettings(): Promise<void> {
-    await this.replaceAndReload(this.configOnServer ? await this.config.startingConfig() : structuredClone(defaultConfig));
+    await this.replaceAndReload(this.configOnServer ? await this.config.startingConfig() : blankConfig());
   }
 
   /**
@@ -240,10 +228,6 @@ export class SettingsService {
     return { ...omit(this.config.settings(), 'themeName'), configVersion: this.config.document()?.app?.configVersion ?? LATEST_CONFIG_VERSION, dataSets: this.dataSets };
   }
 
-  private buildDashboardStorageObject() {
-    return this._dashboards;
-  }
-
   private buildThemeStorageObject(): IThemeConfig {
     return { themeName: this.config.settings.themeName() };
   }
@@ -259,12 +243,6 @@ export class SettingsService {
     if (this.savesPaused) return;
     console.log("[AppSettings Service] Saving Application config to LocalStorage");
     localStorage.setItem('appConfig', JSON.stringify(this.buildAppStorageObject()));
-  }
-
-  private saveLDashboardsConfigToLocalStorage(dashboards: Dashboard[]) {
-    if (this.savesPaused) return;
-    console.log("[AppSettings Service] Saving Dashboard config to LocalStorage");
-    localStorage.setItem('dashboardsConfig', JSON.stringify(dashboards));
   }
 
   // Creates config from defaults and saves to LocalStorage

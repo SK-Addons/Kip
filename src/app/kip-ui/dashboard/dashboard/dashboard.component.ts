@@ -3,7 +3,7 @@ import { GestureDirective, GesturePoint, TOUCH_DOUBLE_TAP_MS } from '../../../co
 import { KipResizeObserverDirective } from '../../../core/directives/kip-resize-observer.directive';
 import { GridstackComponent, NgGridStackNode, NgGridStackWidget, NgGridStackOptions, elementCB, GridItemCompHTMLElement, nodesCB } from 'gridstack/dist/angular';
 import { GridItemHTMLElement, GridStack, GridStackNode, GridStackOptions } from 'gridstack';
-import { DashboardService, widgetOperation } from '../../../core/services/dashboard.service';
+import { Dashboard, DashboardService, widgetOperation } from '../../../core/services/dashboard.service';
 import { DashboardScrollerComponent } from "../dashboard-scroller/dashboard-scroller.component";
 import { UUID } from '../../../core/utils/uuid.util';
 import { ToastService } from '../../../core/services/toast.service';
@@ -67,7 +67,10 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   protected readonly gridIsEmpty = signal<boolean>(true);
   private readonly _gridstack = viewChild.required<GridstackComponent>('grid');
   private _previousEditMode = false;
-
+  /** The dashboard the grid shows, and the saved widgets it was loaded from. */
+  private _loadedIndex: number | null = null;
+  private _loadedId: string | null = null;
+  private _loadedConfiguration: Dashboard['configuration'] = undefined;
 
   private subGridOptions: GridStackOptions = {
     cellHeight: 'initial', // the styles give a group the cells of the dashboard
@@ -136,13 +139,19 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       });
     });
 
+    // Another dashboard, or the saved one changed (configuration read again, replaced): the grid shows it. Its
+    // own Save gives back the widgets the grid shows, and an edit in progress keeps the grid as it is: it saves
+    // to its dashboard by id, wherever the list moved it.
     effect(() => {
       const activeIdx = this.dashboard.activeDashboard();
+      const configuration = activeIdx === null ? undefined : this.dashboard.dashboards()[activeIdx]?.configuration;
+      // Tracked: what changed during an edit shows once it ends.
+      const editing = this.dashboard.isEditMode();
 
       untracked(() => {
-        if (activeIdx !== null && activeIdx !== undefined) {
-          this.loadDashboard(activeIdx);
-        }
+        if (activeIdx === null || activeIdx === undefined || editing) return;
+        if (activeIdx === this._loadedIndex && configuration === this._loadedConfiguration) return;
+        this.loadDashboard(activeIdx);
       });
     });
   }
@@ -202,6 +211,9 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       queueMicrotask(() => this.loadDashboard(dashboardId));
       return;
     }
+    this._loadedIndex = dashboardId;
+    this._loadedId = dashboard.id;
+    this._loadedConfiguration = dashboard.configuration;
     // Batch load for a single DOM update eliminates one-frame empty dashboard flicker.
     const dashboardConfiguration = cloneDeep(dashboard.configuration ?? []);
     _gridstack.grid.batchUpdate();
@@ -364,12 +376,9 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   protected saveDashboard(): void {
     const gridCmp = this._gridstack();
     if (!gridCmp.grid) return;
-    const serializedData = gridCmp.grid.save(false, false) as NgGridStackWidget[] || null;
-    const immutableConfiguration = cloneDeep(serializedData);
-    const activeDashboard = this.dashboard.activeDashboard();
-    if (activeDashboard !== null && activeDashboard !== undefined) {
-      this.dashboard.updateConfiguration(activeDashboard, immutableConfiguration);
-    }
+    if (this._loadedId === null) return;
+    this.dashboard.saveLayout(this._loadedId, gridCmp.grid.save(false, false) as NgGridStackWidget[]);
+    this._loadedConfiguration = this.dashboard.dashboards().find(dashboard => dashboard.id === this._loadedId)?.configuration;
   }
 
   protected saveLayoutChanges(): void {

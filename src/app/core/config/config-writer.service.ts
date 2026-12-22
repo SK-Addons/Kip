@@ -9,7 +9,7 @@ import { ToastService } from '../services/toast.service';
 import { configAccessFor, IConfigAccess, TConfigStorage } from './config-access';
 import { READ_ONLY_REFUSED_MESSAGE } from './config-file';
 import type { TSettingKey } from './config-settings';
-import { BrowserTarget, IConfigOperation, IConfigTarget, ReadOnlyTarget, ServerTarget } from './config-targets';
+import { BrowserTarget, IConfigOperation, IConfigTarget, IDashboardsOperation, ReadOnlyTarget, ServerTarget } from './config-targets';
 
 /** A change after a quiet time leaves at once; the changes that follow it within this delay go together. */
 const GROUP_DELAY_MS = 500;
@@ -19,6 +19,17 @@ const RETRY_DELAYS_MS = [5_000, 15_000, 60_000];
 const NOT_SAVED_NOTICE_AFTER_MS = 60_000;
 const NOT_SAVED_MESSAGE = 'Settings not saved: the server cannot be reached. KIP keeps trying.';
 const REFUSED_MESSAGE = 'Settings not saved: the server refused them.';
+
+/**
+ * The file is not what KIP holds: a dashboard's position test failed, or a member is missing. Signal K answers 409
+ * (SignalK/signalk-server#3476); a 2.38 server without it answers 500 with the JSON Patch library's message. A 500
+ * on a patch with dashboard changes counts as one too, whatever its message: trying them again could block every
+ * later save. A gateway error (502–504, a server restarting) is tried again.
+ */
+function isConflict({ statusCode = 0, message }: ISkHttpError, withDashboards: boolean): boolean {
+  return statusCode === 409
+    || (statusCode === 500 && (withDashboards || /Patch test failed|out of bounds|does not exist/i.test(message)));
+}
 
 /** A failure that may pass later: no answer, no server yet, or a server error. */
 function mayPassLater({ reason, statusCode }: ISkHttpError): boolean {
@@ -34,10 +45,13 @@ function mayPassLater({ reason, statusCode }: ISkHttpError): boolean {
  * browser cuts while the page closes is lost, so only a change made in the last half second is at risk.
  * When KIP is shown again, what waits leaves at once.
  *
+ * Changes of the dashboards go in order and are never merged; one request may carry them with settings.
+ *
  * A save that fails for the network or a server error is tried again, unless a later change of the setting or
- * a replaced configuration supersedes it. A refusal checks the session again: once it is read-only, changes
- * last until KIP reloads, and the user is told. Any other failure is dropped and told. An operation made for
- * another identity than the session's is dropped.
+ * a replaced configuration supersedes it. A conflict (the file changed on another device) drops what waits and
+ * counts in `conflicts`: the configuration is read again. A refusal checks the session again: once it is
+ * read-only, changes last until KIP reloads, and the user is told. Any other failure is dropped and told. An
+ * operation made for another identity than the session's is dropped.
  *
  * @example writer.queue([{ key: 'nightModeBrightness', value: 0.3, identity: auth.identity() }]);
  */
@@ -52,9 +66,13 @@ export class ConfigWriterService {
   public readonly access = computed<IConfigAccess>(() => configAccessFor(this.auth.session()));
 
   private readonly pending = signal<ReadonlyMap<TSettingKey, IConfigOperation>>(new Map());
+  private readonly ordered = signal<readonly IDashboardsOperation[]>([]);
   private readonly sending = signal(0);
   /** Changes not saved yet. */
-  public readonly pendingWrites = computed(() => this.pending().size + this.sending());
+  public readonly pendingWrites = computed(() => this.pending().size + this.ordered().length + this.sending());
+  private readonly _conflicts = signal(0);
+  /** Counts the saves refused because the file changed elsewhere: each one asks to read the configuration again. */
+  public readonly conflicts = this._conflicts.asReadonly();
   /** Why the last save failed, until one succeeds. */
   public readonly lastError = signal<string | null>(null);
 
@@ -77,12 +95,12 @@ export class ConfigWriterService {
     // Hidden: what waits leaves before the page may freeze or end. Shown again: it leaves without waiting.
     effect(() => {
       lifecycle.visible();
-      untracked(() => { if (this.pending().size > 0) this.schedule(0); });
+      untracked(() => { if (this.hasPending()) this.schedule(0); });
     });
     // Back online: what waits goes now.
     effect(() => {
       if (!this.client.ready()) return;
-      untracked(() => { if (this.pending().size > 0) this.schedule(0); });
+      untracked(() => { if (this.hasPending()) this.schedule(0); });
     });
     // Saving on the server stopped being allowed (rights lowered): changes now last until KIP reloads.
     let storage = untracked(this.access).storage;
@@ -103,7 +121,7 @@ export class ConfigWriterService {
    */
   public setActive(active: boolean): void {
     this.active = active;
-    if (active && this.pending().size > 0) this.schedule(GROUP_DELAY_MS);
+    if (active && this.hasPending()) this.schedule(GROUP_DELAY_MS);
   }
 
   /**
@@ -117,6 +135,21 @@ export class ConfigWriterService {
     const pending = new Map(this.pending());
     for (const operation of operations) pending.set(operation.key, operation);
     this.pending.set(pending);
+    this.scheduleAfterChange();
+  }
+
+  /**
+   * Adds a change of the dashboards to save, after the ones waiting.
+   *
+   * @param operation The change.
+   * @example writer.queueDashboards({ patch, dashboards, identity: 'user:skipper' });
+   */
+  public queueDashboards(operation: IDashboardsOperation): void {
+    this.ordered.update(ordered => [...ordered, operation]);
+    this.scheduleAfterChange();
+  }
+
+  private scheduleAfterChange(): void {
     if (this.access().storage !== 'server') {
       // This browser's storage is written now, in this task: a page closed or reloaded right after keeps the change.
       clearTimeout(this.timer);
@@ -140,6 +173,7 @@ export class ConfigWriterService {
     clearTimeout(this.timer);
     this.discards++;
     this.pending.set(new Map());
+    this.ordered.set([]);
   }
 
   /**
@@ -155,6 +189,10 @@ export class ConfigWriterService {
     return this.targets[this.access().storage].replace(config);
   }
 
+  private hasPending(): boolean {
+    return this.pending().size > 0 || this.ordered().length > 0;
+  }
+
   private schedule(delay: number): void {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), delay);
@@ -164,21 +202,30 @@ export class ConfigWriterService {
     if (!this.active || this.sending() > 0) return;
     const identity = this.auth.identity();
     const operations = [...this.pending().values()].filter(operation => operation.identity === identity);
+    const dashboards = this.ordered().filter(operation => operation.identity === identity);
     this.pending.set(new Map());
-    if (operations.length === 0) return;
+    this.ordered.set([]);
+    if (operations.length === 0 && dashboards.length === 0) return;
 
     const discards = this.discards;
-    this.sending.set(operations.length);
-    const result = await this.targets[this.access().storage].write(operations);
-    this.sending.set(0);
+    this.sending.set(operations.length + dashboards.length);
+    let result: ISkHttpResult<unknown>;
+    try {
+      result = await this.targets[this.access().storage].write(operations, dashboards);
+    } finally {
+      this.sending.set(0);
+    }
 
     if (result.ok) {
       this.saved();
+    } else if (isConflict(result.error, dashboards.length > 0)) {
+      this.conflicted(result.error);
+      return;
     } else if (await this.failed(result.error)) {
-      if (discards === this.discards) this.retry(operations);
+      if (discards === this.discards) this.retry(operations, dashboards);
       return;
     }
-    if (this.pending().size > 0) this.schedule(GROUP_DELAY_MS);
+    if (this.hasPending()) this.schedule(GROUP_DELAY_MS);
   }
 
   private saved(): void {
@@ -204,13 +251,23 @@ export class ConfigWriterService {
     return false;
   }
 
-  private retry(operations: IConfigOperation[]): void {
+  /** What waits was made on a file that changed elsewhere: it is dropped, and the configuration is read again. */
+  private conflicted(error: ISkHttpError): void {
+    console.warn('[Config Writer] The configuration changed elsewhere', error.message);
+    this.discard();
+    this.saved();
+    this._conflicts.update(count => count + 1);
+  }
+
+  private retry(operations: IConfigOperation[], dashboards: readonly IDashboardsOperation[]): void {
     const pending = new Map(this.pending());
     for (const operation of operations) {
       // A later change of the setting, waiting now, supersedes this one.
       if (!pending.has(operation.key)) pending.set(operation.key, operation);
     }
     this.pending.set(pending);
+    // Changes of the dashboards keep their order: the failed ones go first again.
+    this.ordered.update(ordered => [...dashboards, ...ordered]);
     this.failingSince ??= Date.now();
     if (!this.notSavedNotice && Date.now() - this.failingSince >= NOT_SAVED_NOTICE_AFTER_MS) {
       this.notSavedNotice = this.injector.get(ToastService).show(NOT_SAVED_MESSAGE, 0, false, 'issue');
