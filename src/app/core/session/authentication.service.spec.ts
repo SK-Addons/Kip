@@ -338,6 +338,22 @@ describe('AuthenticationService', () => {
         expect(await again).toBe('denied');
       });
 
+      it('D18 sends a new request under a new id, instead of waiting on one sent under the old id', async () => {
+        create();
+        const old = service.requestDeviceAccess('kip-uuid');
+        const post = httpMock.expectOne(REQUESTS_URL);
+        // A reset while the request is being sent.
+        service.cancelDeviceAccessRequest();
+        post.flush({ state: 'PENDING', href: '/signalk/v1/requests/r-1' }, { status: 202, statusText: 'Accepted' });
+        expect(await old).toBe('cancelled');
+
+        void service.requestDeviceAccess('kip-new');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(httpMock.expectOne(REQUESTS_URL).request.body).toEqual({ clientId: 'kip-new', description: 'KIP Instrument MDF' });
+        httpMock.expectNone(POLL_URL);
+        service.cancelDeviceAccessRequest();
+      });
+
       it('stops waiting when cancelled', async () => {
         const outcome = send();
         service.cancelDeviceAccessRequest();

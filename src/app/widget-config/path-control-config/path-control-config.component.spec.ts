@@ -31,7 +31,7 @@ describe('PathControlConfigComponent', () => {
           provide: SignalKConnectionService,
           useValue: {
             skServerVersion: '2.14.0',
-            serverServiceEndpoint$: new BehaviorSubject({ operation: 0, httpServiceUrl: '', WsServiceUrl: '', subscribeAll: false }),
+            serverServiceEndpoint$: new BehaviorSubject({ operation: 0, httpServiceUrl: '', WsServiceUrl: '' }),
             serverVersion$: new BehaviorSubject(null),
             serverUrl: 'http://localhost',
             getServiceEndpointStatusAsO(): unknown { return this.serverServiceEndpoint$.asObservable(); }

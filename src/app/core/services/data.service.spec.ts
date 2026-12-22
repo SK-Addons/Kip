@@ -5,6 +5,8 @@ import { IMeta, IPathMetaData, IPathValueData, ISkPathData } from '../interfaces
 import { States } from '../interfaces/signalk-interfaces';
 import { DataService, FRESH_STALENESS, IPathUpdate, IPathUpdateWithPath } from './data.service';
 import { SignalKDeltaService } from './signalk-delta.service';
+import { SignalKSubscriptionService, type TSignalKSubscription } from './signalk-subscription.service';
+import { signal } from '@angular/core';
 
 describe('DataService', () => {
   let service: DataService;
@@ -15,7 +17,10 @@ describe('DataService', () => {
   let notificationUpdates$: Subject<{ path: string; value: unknown }>;
   let selfUpdates$: Subject<string>;
 
+  const subscription = signal<TSignalKSubscription>('all');
+
   beforeEach(() => {
+    subscription.set('all');
     dataPathUpdates$ = new Subject<IPathValueData>();
     metadataUpdates$ = new Subject<IMeta>();
     notificationUpdates$ = new Subject<{ path: string; value: unknown }>();
@@ -33,10 +38,12 @@ describe('DataService', () => {
             subscribeSelfUpdates: () => selfUpdates$.asObservable(),
           },
         },
+        { provide: SignalKSubscriptionService, useValue: { subscription } },
       ],
     });
 
     service = TestBed.inject(DataService);
+    TestBed.tick();
   });
 
   it('should be created', () => {
@@ -370,6 +377,25 @@ describe('DataService', () => {
 
     expect(latestTree!.map(item => item.path)).toContain('self.navigation.speedOverGround');
     expect(latestTree!.map(item => item.path)).not.toContain('vessels.urn:mrn:imo:mmsi:123456789.navigation.position');
+  });
+
+  it('D19 drops every context but this vessel\'s once remote sources are turned off, and says which paths went', () => {
+    for (const context of ['self', 'vessels.urn:mrn:imo:mmsi:123456789', 'atons.urn:mrn:imo:mmsi:987654321']) {
+      dataPathUpdates$.next({ context, path: 'navigation.position', source: 'test-source', timestamp: '2026-01-01T00:00:01.000Z', value: { latitude: 1, longitude: 2 } });
+    }
+    let removed: readonly string[] = [];
+    service.pathsRemoved$.subscribe(paths => removed = paths);
+    let shown: unknown;
+    service.subscribePath('vessels.urn:mrn:imo:mmsi:123456789.navigation.position', 'default').subscribe(update => shown = update.data.value);
+    expect(shown).toEqual({ latitude: 1, longitude: 2 });
+
+    subscription.set('self');
+    TestBed.tick();
+
+    expect(service.getCachedPaths()).toEqual(['self.navigation.position']);
+    expect([...removed].sort()).toEqual(['atons.urn:mrn:imo:mmsi:987654321.navigation.position', 'vessels.urn:mrn:imo:mmsi:123456789.navigation.position']);
+    // A widget on a remote path shows no value: nothing will update it any more.
+    expect(shown).toBeNull();
   });
 
   it('removePathsForContext is a no-op for the self context, so a future caller can never wipe the boat\'s own instrument data', () => {

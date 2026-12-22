@@ -107,7 +107,8 @@ load sample dashboards (for example on demo.signalk.org).
   dialog opens over KIP; signing in restarts KIP as that user, closing it changes nothing).
 - **Request device access** (only when nobody is signed in and the server accepts requests),
   **Cancel request**, **Remove device access**.
-- **Unsubscribe from remote sources** (`unsubscribeRemoteSources`, off by default): per display, applies at the next start.
+- **Unsubscribe from remote sources** (`unsubscribeRemoteSources`, off by default): per display, applies at once (D19).
+- **Reset the connection** (Settings › Configurations): this display's settings start over, applied at once (D18).
 
 ## 3. Combinations: what KIP does
 
@@ -355,6 +356,14 @@ configuration is saved is not its subject: the Configuration page shows that (#1
 - **D17 A device display keeps its id.** Its device access token is tied to the display's id
   (`kipUUID`). Resetting the connection configuration (Settings › Configuration) would give it a new id,
   so it is greyed for a device, with a note: Remove device access first (D4).
+- **D18 Resetting the connection applies at once.** The display gets a new id, `signInExpected` is set
+  again and remote sources come back, without restarting KIP: remote control leaves the old id and goes on
+  under the new one, KIP stops waiting on a device access request sent under the old id and sends any new one
+  under the new id, and with no session KIP asks to sign in as a start would (D14, else the dialog over KIP).
+- **D19 Remote sources follow the choice at once.** Turned off, KIP drops what it received from other
+  vessels and aids to navigation, then opens its WebSocket again for this vessel only; turned on, it opens
+  it again for every context. Opening it again is not a lost connection. Without a connection, the choice
+  waits for the next one.
 
 ## 9. Open questions
 

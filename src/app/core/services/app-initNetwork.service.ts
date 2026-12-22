@@ -262,7 +262,7 @@ export class AppNetworkInitService {
    */
   private async connectToServer(): Promise<void> {
     try {
-      await this.connection.initializeConnection(!this.localConfig.unsubscribeRemoteSources());
+      await this.connection.initializeConnection();
     } catch (error) {
       console.warn('[AppInit Network Service] Connection failed. Waiting for the HTTP retries.', error);
       const finalState = await this.waitForHttpRetryCompletion();

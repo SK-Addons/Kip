@@ -28,7 +28,8 @@ export class RemoteControlComponent {
   private readonly _destroyRef = inject(DestroyRef);
 
   protected readonly pageTitle = 'Remote Control';
-  private readonly appID = inject(LocalConfigService).kipUUID();
+  /** This display's id: a reset of its connection gives it a new one. */
+  private readonly appID = inject(LocalConfigService).kipUUID;
   private displayId = signal<string | null>(null);
   protected selectedDisplayButtonId = signal<string | null>(null);
   protected readonly screensLoading = signal<boolean>(false);
@@ -40,7 +41,7 @@ export class RemoteControlComponent {
   protected readonly displays = computed<IKipDisplayInfo[]>(() => {
     const items = Object.values(this.displaysMap());
     return items
-      .filter(display => display.displayId !== this.appID)
+      .filter(display => display.displayId !== this.appID())
       .sort((a, b) => {
         const nameA = (a.displayName ?? '').toLowerCase();
         const nameB = (b.displayName ?? '').toLowerCase();
@@ -84,7 +85,7 @@ export class RemoteControlComponent {
 
   private updateDisplayCatalog(path: string, value: unknown): void {
     const displayId = this.extractDisplayId(path);
-    if (!displayId || displayId === this.appID) {
+    if (!displayId || displayId === this.appID()) {
       return;
     }
 
@@ -216,7 +217,7 @@ export class RemoteControlComponent {
     const requestId = this._requests.putRequest(
       this.COMMAND_REQUEST_ACTIVE_SCREEN_PATH,
       { displayId, screenIdx },
-      this.appID
+      this.appID()
     );
     if (!requestId) {
       console.error('Failed to set active screen: request was not accepted');

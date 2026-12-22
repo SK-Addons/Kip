@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthenticationService } from '../session/authentication.service';
 import { LocalConfigService, readLocalConfig } from './local-config.service';
 
@@ -8,9 +8,10 @@ const KEY = 'connectionConfig';
 const stored = (): unknown => JSON.parse(localStorage.getItem(KEY) ?? 'null');
 
 describe('LocalConfigService', () => {
+  const cancelDeviceAccessRequest = vi.fn();
   const start = (device = false): LocalConfigService => {
     TestBed.configureTestingModule({
-      providers: [{ provide: AuthenticationService, useValue: { isDeviceSession: signal(device) } }]
+      providers: [{ provide: AuthenticationService, useValue: { isDeviceSession: signal(device), cancelDeviceAccessRequest } }]
     });
     return TestBed.inject(LocalConfigService);
   };
@@ -54,6 +55,8 @@ describe('LocalConfigService', () => {
 
     expect(service.kipUUID()).not.toBe('kip-1');
     expect(stored()).toEqual({ configVersion: 13, kipUUID: service.kipUUID(), unsubscribeRemoteSources: false, signInExpected: true });
+    // No more waiting on a request sent under the old id.
+    expect(cancelDeviceAccessRequest).toHaveBeenCalled();
   });
 
   it('D17 keeps the id of a display with device access', () => {

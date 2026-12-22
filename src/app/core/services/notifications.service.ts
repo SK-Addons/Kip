@@ -72,7 +72,6 @@ export class NotificationsService implements OnDestroy {
 
   private _notificationDataStreamSubscription: Subscription | null = null;
   private _notificationMetaStreamSubscription: Subscription | null = null;
-  private _resetServiceSubscription: Subscription | null = null;
 
   private _notificationConfig: INotificationConfig = DefaultNotificationConfig;
   private _notificationConfig$ = new BehaviorSubject<INotificationConfig>(DefaultNotificationConfig);
@@ -93,10 +92,6 @@ export class NotificationsService implements OnDestroy {
     effect(() => {
       const config = this.settings.notificationConfig();
       untracked(() => { if (config !== this._notificationConfig) this.applyConfig(config); });
-    });
-
-    this._resetServiceSubscription = this.data.isResetService().subscribe(reset => {
-      if (reset) this.reset();
     });
   }
 
@@ -343,7 +338,6 @@ export class NotificationsService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this._resetServiceSubscription?.unsubscribe();
     this._notificationDataStreamSubscription?.unsubscribe();
     this._notificationMetaStreamSubscription?.unsubscribe();
 

@@ -48,6 +48,28 @@ export function needsSignInPage(session: ISession, signInExpected: boolean): boo
   return session.kind === 'signed-out' || (session.kind === 'anonymous' && signInExpected);
 }
 
+/** A device access request waiting for the administrator, and the display id it was sent under. */
+interface IPendingRequest {
+  href: string;
+  clientId: string;
+}
+
+/**
+ * The address of the request this display sent under `clientId` and kept in this browser; null when there is none,
+ * or when it was sent under another id. A plain address, as earlier KIP versions kept it, counts for any id.
+ */
+function readPendingRequest(clientId: string): string | null {
+  const stored = localStorage.getItem(PENDING_ACCESS_REQUEST_KEY);
+  if (!stored) return null;
+  let pending: Partial<IPendingRequest> | null = null;
+  try {
+    pending = JSON.parse(stored) as Partial<IPendingRequest>;
+  } catch {
+    return stored;
+  }
+  return pending?.clientId === clientId && typeof pending.href === 'string' ? pending.href : null;
+}
+
 function identityOf(session: ISession): string {
   switch (session.kind) {
     case 'user':
@@ -294,7 +316,8 @@ export class AuthenticationService {
   private async waitForDeviceAccess(clientId: string, cancelled: () => boolean): Promise<TDeviceAccessOutcome> {
     // A request sent earlier and still waiting is waited on again: the server refuses a second one for the same
     // display while the first waits.
-    const earlier = localStorage.getItem(PENDING_ACCESS_REQUEST_KEY);
+    // Only a request sent under this id: a reset of the connection gives the display a new one (D18).
+    const earlier = readPendingRequest(clientId);
     const href = (earlier ? await this.pendingAccessRequest(earlier) : null) ?? await this.sendAccessRequest(clientId);
     if (!href) return 'failed';
     while (!cancelled()) {
@@ -323,7 +346,7 @@ export class AuthenticationService {
       body: { clientId, description: DEVICE_ACCESS_DESCRIPTION }
     });
     const href = sent.ok ? sent.data?.href ?? null : null;
-    if (href) localStorage.setItem(PENDING_ACCESS_REQUEST_KEY, href);
+    if (href) localStorage.setItem(PENDING_ACCESS_REQUEST_KEY, JSON.stringify({ href, clientId } satisfies IPendingRequest));
     return href;
   }
 

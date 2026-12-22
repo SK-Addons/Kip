@@ -21,7 +21,6 @@ export interface IEndpointStatus {
   serverDescription: string | null;
   httpServiceUrl: string | null;     // v1 API endpoint
   WsServiceUrl: string | null;
-  subscribeAll?: boolean;
 }
 
 /** Longest time (ms) a Signal K discovery request may take before it fails. */
@@ -56,8 +55,6 @@ export class SignalKConnectionService {
   private serverRoles: string[] = [];
   private http = inject(HttpClient);
 
-  // Store current connection parameters for retries
-  private currentSubscribeAll?: boolean;
 
   /**
    * Base URL of the Signal K server: the origin KIP was loaded from. KIP is always served by the
@@ -77,15 +74,12 @@ export class SignalKConnectionService {
    * Connects to the Signal K server that serves KIP ({@link serverUrl}): retrieves the server's
    * endpoint information and starts the HTTP discovery process.
    *
-   * @param {boolean} [subscribeAll] - Optional flag to subscribe to all Delta messages.
    * @return {Promise<void>} - A promise that resolves when the operation is complete.
    *
    * @example
-   * await connection.initializeConnection(!config.unsubscribeRemoteSources);
+   * await connection.initializeConnection();
    */
-  public async initializeConnection(subscribeAll?: boolean): Promise<void> {
-    // Kept for the retries
-    this.currentSubscribeAll = subscribeAll;
+  public async initializeConnection(): Promise<void> {
     this.serverServiceEndpoint$.next({
       operation: 1,
       message: "Connecting...",
@@ -128,7 +122,6 @@ export class SignalKConnectionService {
         serverDescription: null,
         httpServiceUrl: null,
         WsServiceUrl: null,
-        subscribeAll: !!this.currentSubscribeAll,
       });
       this.handleError(error);
     }
@@ -160,7 +153,6 @@ export class SignalKConnectionService {
       serverDescription: `${endpointBody.server.id} ${endpointBody.server.version}`,
       httpServiceUrl: httpUrl ? this.serverUrl + new URL(httpUrl).pathname : null,
       WsServiceUrl: wsUrl ? this.serverUrl.replace(/^http/, 'ws') + new URL(wsUrl).pathname : null,
-      subscribeAll: !!this.currentSubscribeAll,
     };
 
     console.debug("[Connection Service] HTTP URI: " + serverServiceEndpoints.httpServiceUrl);

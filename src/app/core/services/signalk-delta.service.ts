@@ -8,6 +8,7 @@ import { IMeta, IPathValueData } from "../interfaces/app-interfaces";
 import { SignalKConnectionService, IEndpointStatus } from './signalk-connection.service'
 import { AuthenticationService } from '../session/authentication.service';
 import { ConnectionStateMachine, ConnectionState } from './connection-state-machine.service';
+import { SignalKSubscriptionService } from './signalk-subscription.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 
@@ -62,7 +63,6 @@ export class SignalKDeltaService implements OnDestroy {
 
   // Websocket config
   private endpointWS: string | null = null;
-  private SubscriptionType = "self";
   private readonly WS_CONNECTION_SUBSCRIBE = "?subscribe=";
   private readonly WS_CONNECTION_META = "&sendMeta=all"; // default but we could use none + specific paths in the future
   private socketWS$: WebSocketSubject<object> | null = null;
@@ -75,6 +75,7 @@ export class SignalKDeltaService implements OnDestroy {
 
   private server = inject(SignalKConnectionService);
   private auth = inject(AuthenticationService);
+  private readonly subscription = inject(SignalKSubscriptionService);
   private connectionStateMachine = inject(ConnectionStateMachine);
 
   // Object flattening configuration - conservative settings for performance
@@ -100,13 +101,6 @@ export class SignalKDeltaService implements OnDestroy {
       .subscribe((endpointStatus: IEndpointStatus) => {
         if (endpointStatus.operation === 2) {
           this.endpointWS = endpointStatus.WsServiceUrl;
-
-          // Set subscription type
-          if (endpointStatus.subscribeAll) {
-            this.SubscriptionType = "all";
-          } else {
-            this.SubscriptionType = "self";
-          }
         }
       });
 
@@ -264,7 +258,8 @@ export class SignalKDeltaService implements OnDestroy {
    * Handles connection arguments, token and links socket Open/Close Observers
    */
   private getNewWebSocket(): WebSocketSubject<object> {
-    let args = this.WS_CONNECTION_SUBSCRIBE + this.SubscriptionType + this.WS_CONNECTION_META;
+    // Asked at each opening, so a reconnection keeps the subscription in use.
+    let args = this.WS_CONNECTION_SUBSCRIBE + this.subscription.subscription() + this.WS_CONNECTION_META;
     // The session cookie goes with the upgrade request; a device token only when no user is signed in.
     const deviceToken = this.auth.deviceTokenToSend();
     if (deviceToken) {

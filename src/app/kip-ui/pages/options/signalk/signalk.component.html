@@ -2,7 +2,7 @@
   the data it receives.</p>
 <div class="connectivity">
   @if (serverLost()) {
-    <p class="settings-warning"><mat-icon aria-hidden="true">warning</mat-icon><span>KIP has lost the Signal K server. The session and data settings can change once it is back.</span></p>
+    <p class="settings-warning"><mat-icon aria-hidden="true">warning</mat-icon><span>KIP has lost the Signal K server. The session actions can be used once it is back.</span></p>
   }
   <section class="connectivity-section">
     <h2 class="options-section-title">Session</h2>
@@ -13,8 +13,7 @@
     <h2 class="options-section-title">Data</h2>
     <div>
       <mat-slide-toggle
-        [checked]="unsubscribeRemoteSources"
-        [disabled]="serverLost()"
+        [checked]="unsubscribeRemoteSources()"
         (change)="setUnsubscribeRemoteSources($event.checked)"
         aria-describedby="remote-sources-hint">
         Unsubscribe from remote sources messages such as AIS and DSC targets

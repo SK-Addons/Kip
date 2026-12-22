@@ -77,9 +77,10 @@ export class PathDiscoveryService implements OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(event => this.applyPathUpdate(event));
 
-    this.data.isResetService()
+    // Paths whose data DataService dropped (an AIS target evicted, remote sources turned off) are no longer known.
+    this.data.pathsRemoved$
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.reset());
+      .subscribe(paths => paths.forEach(path => this.removePath(path)));
   }
 
   private seedFromDataCache(): void {
@@ -196,16 +197,6 @@ export class PathDiscoveryService implements OnDestroy {
         registration.changes$.next({ type: 'remove', path });
       }
     }
-  }
-
-  private reset(): void {
-    for (const registration of this.registrations.values()) {
-      for (const path of registration.matches) {
-        registration.changes$.next({ type: 'remove', path });
-      }
-      registration.matches.clear();
-    }
-    this.allPaths.clear();
   }
 
   private compileCriteria(criteria: PathDiscoveryCriteria): CompiledPathDiscoveryCriteria {

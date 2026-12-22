@@ -37,7 +37,7 @@ describe('SignalKConnectionService', () => {
   });
 
   it('keeps the paths the server announces, on the page origin (reverse proxy or tunnel)', async () => {
-    const connecting = service.initializeConnection(false);
+    const connecting = service.initializeConnection();
     httpMock.expectOne(`${origin}/signalk/`).flush({
       endpoints: {
         v1: {

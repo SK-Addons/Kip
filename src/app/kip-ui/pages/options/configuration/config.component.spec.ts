@@ -7,7 +7,7 @@ import { StorageService } from '../../../../core/services/storage.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { ConfigService } from '../../../../core/config/config.service';
-import { AppLifecycleService } from '../../../../core/services/app-lifecycle.service';
+import { SignInService } from '../../../../core/session/sign-in.service';
 import { signal as storeSignal } from '@angular/core';
 
 const isSignedIn = signal(false);
@@ -39,7 +39,7 @@ describe('SettingsConfigComponent', () => {
     resetConfiguration: ReturnType<typeof vi.fn>;
     loadDemo: ReturnType<typeof vi.fn>;
   };
-  let lifecycleMock: { reloadApp: ReturnType<typeof vi.fn> };
+  const signInIfExpected = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(async () => {
     isSignedIn.set(false);
@@ -65,19 +65,19 @@ describe('SettingsConfigComponent', () => {
       resetConfiguration: vi.fn().mockResolvedValue(true),
       loadDemo: vi.fn().mockResolvedValue(true)
     };
-    lifecycleMock = { reloadApp: vi.fn() };
+    signInIfExpected.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [SettingsConfigComponent],
       providers: [
         {
           provide: AuthenticationService,
-          useValue: { isSignedIn, isDeviceSession, isAdmin }
+          useValue: { isSignedIn, isDeviceSession, isAdmin, cancelDeviceAccessRequest: vi.fn() }
         },
         { provide: StorageService, useValue: storageMock },
         { provide: ToastService, useValue: toastMock },
         { provide: ConfigService, useValue: configMock },
-        { provide: AppLifecycleService, useValue: lifecycleMock }
+        { provide: SignInService, useValue: { signInIfExpected } }
       ]
     })
       .compileComponents();
@@ -99,14 +99,17 @@ describe('SettingsConfigComponent', () => {
 
     afterEach(() => localStorage.clear());
 
-    it('gives this display a new id, then restarts KIP', () => {
+    it('D18 gives this display a new id at once, and asks to sign in as a start would', () => {
       const localConfig = TestBed.inject(LocalConfigService);
       const id = localConfig.kipUUID();
+      localConfig.setSignInExpected(false);
 
       resetButton().click();
 
       expect(localConfig.kipUUID()).not.toBe(id);
-      expect(lifecycleMock.reloadApp).toHaveBeenCalled();
+      expect(localConfig.signInExpected()).toBe(true);
+      expect(toastMock.show).toHaveBeenCalledWith('Connection settings reset.', 3000, true, 'confirmation');
+      expect(signInIfExpected).toHaveBeenCalledOnce();
     });
 
     it('D17 is greyed for a display with device access, which keeps its id', () => {
@@ -304,7 +307,6 @@ describe('SettingsConfigComponent', () => {
 
     expect(toastMock.show).toHaveBeenCalledWith('Please select a valid configuration to restore.', 0, false, 'problem');
     expect(storageMock.getConfig).not.toHaveBeenCalled();
-    expect(lifecycleMock.reloadApp).not.toHaveBeenCalled();
   });
 
   it('shows an error and does not reload when the source config cannot be retrieved', async () => {

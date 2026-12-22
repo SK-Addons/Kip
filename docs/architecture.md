@@ -38,6 +38,8 @@ ESLint checks the imports (`eslint.config.js`). Widget and kit code may not impo
 
 KIP is always loaded from the Signal K server it talks to, and `SignalKConnectionService.serverUrl` is the page origin. Discovery (`GET /signalk`) gives the HTTP and WebSocket paths; KIP puts them on the page origin and ignores the host the server announces. Behind a reverse proxy or a tunnel (the Victron VRM portal), the server announces its internal address, which the browser cannot reach and which would not get the session cookie. In development, the dev server proxies the Signal K paths to a server of the developer's choice (`README.md`, "Choosing the Signal K server").
 
+What KIP receives has one owner, `SignalKSubscriptionService`: this vessel only, or every context, from the display's remote-sources choice. `SignalKDeltaService` asks it for its `?subscribe=` at each opening of the WebSocket, which keeps one listener per display on the server (a `subscribe` message on `*` would add one per path). A change opens the WebSocket again, which is not a lost connection, and `DataService` drops what KIP no longer receives. When `DataService` drops data (that, or an AIS target it evicts), widgets reading it show no value and `pathsRemoved$` tells the services that keep a copy: AIS targets, path discovery.
+
 ## Session and access
 
 The supported scenarios (who connects, server modes, where configurations are stored, and what KIP does for each combination) are in [`src/app/core/session/session-scenarios.md`](../src/app/core/session/session-scenarios.md).

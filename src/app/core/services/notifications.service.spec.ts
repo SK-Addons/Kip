@@ -67,7 +67,6 @@ describe('NotificationsService', () => {
     beforeEach(() => {
       messages = new Subject();
       TestBed.overrideProvider(DataService, { useValue: {
-        isResetService: () => new Subject<boolean>(),
         getNotificationMsgObservable: () => messages.asObservable(),
         getNotificationMetaObservable: () => new Subject().asObservable()
       } });
