@@ -83,6 +83,19 @@ export class BrowserTarget implements IConfigTarget {
 }
 
 /**
+ * Reads the configuration kept in this browser.
+ *
+ * @returns It, or null when this browser has none (no settings yet).
+ * @example const mine = readBrowserConfig();
+ */
+export function readBrowserConfig(): IConfig | null {
+  const app = readStoredJson('appConfig') as IConfig['app'];
+  if (!app) return null;
+  const dashboards = readStoredJson('dashboardsConfig');
+  return { app, theme: readStoredJson('themeConfig') as IConfig['theme'], dashboards: Array.isArray(dashboards) ? dashboards : [] };
+}
+
+/**
  * Reads a JSON value kept in this browser.
  *
  * @param key The `localStorage` key.

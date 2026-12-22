@@ -15,7 +15,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { StorageService, TConfigPart } from './storage.service';
 import { LATEST_CONFIG_VERSION } from '../config/config-file';
-import { readStoredJson } from '../config/config-targets';
+import { readBrowserConfig } from '../config/config-targets';
 import { omit } from 'lodash-es';
 import { Dashboard } from './dashboard.service';
 import { AuthenticationService } from '../session/authentication.service';
@@ -66,7 +66,6 @@ export class SettingsService {
    * dashboard list must not replace the saved one), or an older one waits for its upgrade.
    */
   private get savesPaused(): boolean { return this.config.status() !== 'ready'; }
-  private configVersion: number | undefined; // store actual config version from config version property in config
 
   constructor() {
     // The dashboards and datasets come from the configuration ConfigService loads: already, or later.
@@ -139,7 +138,6 @@ export class SettingsService {
 
   /** Keeps the dashboards and datasets of the loaded configuration, which `ConfigService` does not hold yet. */
   private adopt(document: IConfig): void {
-    this.configVersion = document.app?.configVersion;
     this.activeConfig = document;
     this.dataSets = document.app?.dataSets ?? [];
     this._dashboards = document.dashboards ?? [];
@@ -389,10 +387,8 @@ export class SettingsService {
    * @example if (settings.browserConfig()) { offerToCopyIt(); }
    */
   public browserConfig(): IConfig | null {
-    const app = readStoredJson('appConfig') as IAppConfig | null;
-    const dashboards = readStoredJson('dashboardsConfig');
-    if (!app || !Array.isArray(dashboards) || dashboards.length === 0) return null;
-    return { app, dashboards: dashboards as Dashboard[], theme: readStoredJson('themeConfig') as IThemeConfig | null };
+    const kept = readBrowserConfig();
+    return kept && kept.dashboards.length > 0 ? kept : null;
   }
 
   /**
@@ -435,11 +431,8 @@ export class SettingsService {
    * @example await settings.replaceAndReload(restored);
    */
   public async replaceAndReload(config: IConfig): Promise<void> {
-    if (await this.config.replaceDocument(config)) {
-      this.reloadApp();
-    } else if (this.config.access().canReplace) {
-      this.snackBar.open('Problem saving configuration to the server. Resolve this issue before KIP can be used reliably.', 'Close', { duration: 0, verticalPosition: 'top' });
-    }
+    // ConfigService tells the user why when it does not save it.
+    if (await this.config.replaceDocument(config)) this.reloadApp();
   }
 
   /**
@@ -466,7 +459,7 @@ export class SettingsService {
   // builds config data oject from running data
   private buildAppStorageObject(): IAppConfig {
     // The theme has its own part.
-    return { ...omit(this.config.settings(), 'themeName'), configVersion: this.configVersion ?? LATEST_CONFIG_VERSION, dataSets: this.dataSets };
+    return { ...omit(this.config.settings(), 'themeName'), configVersion: this.config.document()?.app?.configVersion ?? LATEST_CONFIG_VERSION, dataSets: this.dataSets };
   }
 
   private buildDashboardStorageObject() {

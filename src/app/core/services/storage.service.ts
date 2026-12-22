@@ -38,8 +38,6 @@ export class StorageService {
 
   /** Signal K serves applicationData on every server KIP supports. */
   public readonly isAppDataSupported = true;
-  /** Name of the active configuration in the file. */
-  public readonly sharedConfigName = SHARED_CONFIG_NAME;
   public storageServiceReady$ = new BehaviorSubject<boolean>(this.client.ready());
   /** The server refused a change to the active configuration (401 or 403): signed out, or rights lowered. */
   public readonly writeRefused$ = new Subject<void>();
@@ -151,9 +149,9 @@ export class StorageService {
 
   private partOperation(part: TConfigPart, value: unknown): IJsonPatchOperation {
     if (part === 'IThemeConfig') {
-      return { op: 'replace', path: `/${this.sharedConfigName}/theme/themeName`, value: (value as { themeName?: unknown }).themeName };
+      return { op: 'replace', path: `/${SHARED_CONFIG_NAME}/theme/themeName`, value: (value as { themeName?: unknown }).themeName };
     }
-    return { op: 'replace', path: `/${this.sharedConfigName}/${PART_PATHS[part]}`, value };
+    return { op: 'replace', path: `/${SHARED_CONFIG_NAME}/${PART_PATHS[part]}`, value };
   }
 }
 

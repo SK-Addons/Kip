@@ -3,7 +3,7 @@ import { cloneDeep } from 'lodash-es';
 import { StorageService, Config } from '../services/storage.service';
 import { SettingsService } from '../services/settings.service';
 import { ConfigService } from '../config/config.service';
-import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION } from '../config/config-file';
+import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from '../config/config-file';
 import { IAppConfig, IConfig, IThemeConfig } from '../interfaces/app-settings.interfaces';
 import { v10IConfig, v10IThemeConfig } from './v10-config-interface';
 import { GridStackWidget } from 'gridstack';
@@ -196,7 +196,7 @@ export class ConfigurationUpgradeService {
    * again, without end.
    */
   private async upgradeSharedConfigs(): Promise<void> {
-    const activeKey = `user/${this._storage.sharedConfigName}`;
+    const activeKey = `user/${SHARED_CONFIG_NAME}`;
     let activeUpgraded = false;
     try {
       const current = await this._storage.listConfigs(CONFIG_FILE_VERSION);

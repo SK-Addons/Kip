@@ -1,3 +1,5 @@
+import type { IConfig } from '../interfaces/app-settings.interfaces';
+
 /**
  * Version of the file that holds the shared configurations on the Signal K server (13 is `13.0.0.json`).
  * A format that older KIP versions cannot read needs a new file: they keep using theirs.
@@ -19,3 +21,20 @@ export const SHARED_CONFIG_NAME = 'default';
  */
 export const READ_ONLY_REFUSED_MESSAGE = 'The server no longer lets you save the configuration. Your changes last until KIP reloads.';
 export const READ_ONLY_SAVE_MESSAGE = 'Read-only access cannot save a configuration on the server.';
+export const NOT_A_CONFIGURATION_MESSAGE = 'This is not a KIP configuration: it needs its settings (app, with configVersion) and dashboards.';
+
+/**
+ * Whether a value is a whole KIP configuration: its settings with their version, and its dashboards.
+ *
+ * @param value The value read or uploaded.
+ * @param configVersion The version it must have, when it matters.
+ * @returns True for a configuration KIP can take whole.
+ * @example if (!isKipConfiguration(uploaded)) refuse();
+ */
+export function isKipConfiguration(value: unknown, configVersion?: number): value is IConfig {
+  const config = value as Partial<IConfig> | null;
+  if (!config || typeof config !== 'object' || !Array.isArray(config.dashboards)) return false;
+  if (config.theme !== undefined && config.theme !== null && typeof config.theme !== 'object') return false;
+  const version = config.app?.configVersion;
+  return typeof version === 'number' && (configVersion === undefined || version === configVersion);
+}

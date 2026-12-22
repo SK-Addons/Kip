@@ -128,6 +128,19 @@ describe('ConfigService', () => {
     expect(writer.replace).toHaveBeenCalledWith(demo);
   });
 
+  it('refuses what is not a whole configuration, and says so', async () => {
+    expect(await config.replaceDocument({ dashboards: [] } as never)).toBe(false);
+    expect(writer.replace).not.toHaveBeenCalled();
+    expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('not a KIP configuration'), 0, false, 'issue');
+  });
+
+  it('says why a replace was not saved', async () => {
+    writer.replace.mockResolvedValue({ ok: false, error: { reason: 'network', message: 'timeout' } });
+
+    expect(await config.replaceDocument({ app: app(), theme: null, dashboards: [] })).toBe(false);
+    expect(toastShow).toHaveBeenCalledWith('Configuration not saved: timeout', 0, false, 'issue');
+  });
+
   it('C3 refuses to replace a read-only configuration, and says so', async () => {
     access.set(configAccessFor(sessionOf('user', { name: 'guest', level: 'readonly' })));
 

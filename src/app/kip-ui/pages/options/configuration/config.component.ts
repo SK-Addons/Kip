@@ -26,12 +26,6 @@ interface IRemoteConfigOption extends IRemoteConfig {
   key: string
 }
 
-/** A whole KIP configuration: its settings with their version, and its dashboards. */
-function isKipConfiguration(value: unknown): value is IConfig {
-  const config = value as Partial<IConfig> | null;
-  return !!config && typeof config === 'object' && typeof config.app?.configVersion === 'number' && Array.isArray(config.dashboards);
-}
-
 @Component({
     selector: 'settings-config',
     templateUrl: './config.component.html',
@@ -116,21 +110,18 @@ export class SettingsConfigComponent {
     }
   }
 
-  public async saveConfig(conf: IConfig, scope: string, name: string, dontRefreshConfigList?: boolean, forceSave?: boolean): Promise<boolean> {
+  public async saveConfig(conf: IConfig, scope: string, name: string, dontRefreshConfigList?: boolean): Promise<boolean> {
     if (!this.supportApplicationData) {
       return false;
     }
 
-    // Prevent saving with scope 'user' and name 'default'
-    if ((scope === 'user' && name === 'default') && !forceSave) {
+    // The active configuration is replaced through Restore or Upload, never saved as a backup.
+    if (scope === 'user' && name === 'default') {
       this.toast.show("Saving configuration with scope 'user' and name 'default' is not allowed.", 0, false, 'problem');
       return false;
     }
 
-    // setConfig posts to the server asynchronously. We must await it so callers
-    // (upload, restore, save) only reload/refresh once the write has landed —
-    // otherwise reloadApp() navigates away and aborts the in-flight request,
-    // silently dropping the new configuration.
+    // Refresh the list only once the server has the backup.
     try {
       await this.storageSvc.setConfig(scope, name, conf);
     } catch {
@@ -287,11 +278,12 @@ export class SettingsConfigComponent {
           return;
         }
 
-        if (!isKipConfiguration(this.jsonData)) {
-          this.toast.show("This file is not a KIP configuration: it needs its settings (app, with configVersion) and dashboards.", 0, false, 'problem');
+        if (!this.jsonData) {
+          this.toast.show("Configuration not saved", 0, false, 'problem');
           return;
         }
-        // On the server or in this browser, as the session's access says; KIP reloads once it is saved.
+        // On the server or in this browser, as the session's access says; KIP reloads once it is saved. A file
+        // that is not a whole configuration is refused, and told.
         await this.settings.replaceAndReload(this.jsonData);
       };
       reader.readAsText(file); // Read the file as text

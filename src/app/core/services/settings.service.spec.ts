@@ -139,7 +139,7 @@ describe('SettingsService', () => {
     await service.loadDemoConfig();
 
     expect(service.reloadApp).not.toHaveBeenCalled();
-    expect(snackOpen).toHaveBeenCalledTimes(1);
+    expect(toastShow).toHaveBeenCalledWith('Configuration not saved: down', 0, false, 'issue');
   });
 
   it.each([

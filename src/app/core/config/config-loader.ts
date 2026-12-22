@@ -2,8 +2,8 @@ import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
 import type { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
 import { defaultConfig } from '../../../default-config/config.blank.const';
-import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './config-file';
-import { BrowserTarget, readStoredJson } from './config-targets';
+import { CONFIG_FILE_VERSION, isAutoUpgradable, isKipConfiguration, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './config-file';
+import { BrowserTarget, readBrowserConfig } from './config-targets';
 
 /** Name of the Global configuration the admin manages as everyone's starting configuration. */
 export const DEFAULT_CONFIG_TEMPLATE_NAME = 'defaultConfigTemplate';
@@ -25,6 +25,14 @@ export type TConfigLoad =
 
 type TClient = Pick<ApplicationDataApiClientService, 'read' | 'waitUntilReady'>;
 
+/** The user's or device's own configuration: `null` when it has none (404). */
+async function readOwn(client: TClient): Promise<TConfigLoad | null> {
+  if (!await client.waitUntilReady()) return { kind: 'error', status: undefined };
+  const own = await client.read<IConfig>('user', CONFIG_FILE_VERSION, SHARED_CONFIG_NAME);
+  if (own.ok) return { kind: 'loaded', document: own.data };
+  return own.error.statusCode === 404 ? null : failed(own.error);
+}
+
 /** A read that failed: its HTTP status, 0 when the server did not answer. */
 function failed(error: ISkHttpError): TConfigLoad {
   return { kind: 'error', status: error.statusCode ?? 0 };
@@ -39,12 +47,7 @@ function failed(error: ISkHttpError): TConfigLoad {
  */
 export async function readTemplate(client: TClient): Promise<IConfig | null> {
   const result = await client.read<IConfig>('global', CONFIG_FILE_VERSION, DEFAULT_CONFIG_TEMPLATE_NAME, TEMPLATE_TIMEOUT_MS);
-  if (!result.ok) return null;
-  const template = result.data;
-  const usable = template?.app?.configVersion === LATEST_CONFIG_VERSION
-    && Array.isArray(template.dashboards)
-    && (template.theme === null || typeof template.theme === 'object');
-  return usable ? template : null;
+  return result.ok && isKipConfiguration(result.data, LATEST_CONFIG_VERSION) ? result.data : null;
 }
 
 /**
@@ -66,10 +69,8 @@ export async function startingConfig(client: TClient): Promise<IConfig> {
  * @returns What was found.
  */
 export async function loadFromServer(client: TClient): Promise<TConfigLoad> {
-  if (!await client.waitUntilReady()) return { kind: 'error', status: undefined };
-  const current = await client.read<IConfig>('user', CONFIG_FILE_VERSION, SHARED_CONFIG_NAME);
-  if (current.ok) return { kind: 'loaded', document: current.data };
-  if (current.error.statusCode !== 404) return failed(current.error);
+  const own = await readOwn(client);
+  if (own) return own;
 
   const previous = await client.read<IConfig>('user', PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME);
   if (previous.ok && isAutoUpgradable(previous.data?.app?.configVersion)) return { kind: 'loaded', document: previous.data };
@@ -87,11 +88,7 @@ export async function loadFromServer(client: TClient): Promise<TConfigLoad> {
  * @returns What was found.
  */
 export async function loadReadOnly(client: TClient): Promise<TConfigLoad> {
-  if (!await client.waitUntilReady()) return { kind: 'error', status: undefined };
-  const own = await client.read<IConfig>('user', CONFIG_FILE_VERSION, SHARED_CONFIG_NAME);
-  if (own.ok) return { kind: 'loaded', document: own.data };
-  if (own.error.statusCode !== 404) return failed(own.error);
-  return { kind: 'loaded', document: await startingConfig(client) };
+  return await readOwn(client) ?? { kind: 'loaded', document: await startingConfig(client) };
 }
 
 /**
@@ -103,17 +100,9 @@ export async function loadReadOnly(client: TClient): Promise<TConfigLoad> {
  * @returns What was found.
  */
 export async function loadFromBrowser(client: TClient, fromTemplate: boolean): Promise<TConfigLoad> {
-  if (readStoredJson('appConfig') === null) {
-    const start = (fromTemplate ? await readTemplate(client) : null) ?? structuredClone(defaultConfig);
-    void new BrowserTarget().replace(start);
-  }
-  const dashboards = readStoredJson('dashboardsConfig');
-  return {
-    kind: 'loaded',
-    document: {
-      app: readStoredJson('appConfig') as IConfig['app'],
-      theme: readStoredJson('themeConfig') as IConfig['theme'],
-      dashboards: Array.isArray(dashboards) ? dashboards : []
-    }
-  };
+  const kept = readBrowserConfig();
+  if (kept) return { kind: 'loaded', document: kept };
+  const start = fromTemplate ? await startingConfig(client) : structuredClone(defaultConfig);
+  await new BrowserTarget().replace(start);
+  return { kind: 'loaded', document: start };
 }

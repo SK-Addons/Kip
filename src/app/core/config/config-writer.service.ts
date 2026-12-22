@@ -117,9 +117,15 @@ export class ConfigWriterService {
     const pending = new Map(this.pending());
     for (const operation of operations) pending.set(operation.key, operation);
     this.pending.set(pending);
+    if (this.access().storage !== 'server') {
+      // This browser's storage is written now, in this task: a page closed or reloaded right after keeps the change.
+      clearTimeout(this.timer);
+      void this.flush();
+      return;
+    }
     const now = Date.now();
-    // Grouping saves requests to the server; this browser's storage is written at once.
-    const quiet = now - this.lastChangeAt >= GROUP_DELAY_MS || this.access().storage !== 'server';
+    // Grouping saves requests to the server.
+    const quiet = now - this.lastChangeAt >= GROUP_DELAY_MS;
     this.lastChangeAt = now;
     this.schedule(quiet ? 0 : GROUP_DELAY_MS);
   }
@@ -128,7 +134,7 @@ export class ConfigWriterService {
    * Drops the changes not sent yet: the whole configuration is about to be replaced, and they belong to the
    * one it replaces.
    *
-   * @example writer.discard(); await storage.setConfig('user', 'default', demo);
+   * @example writer.discard(); // before the configuration is replaced
    */
   public discard(): void {
     clearTimeout(this.timer);

@@ -32,8 +32,6 @@ export type TBootstrapIssueReason = 'none' | 'missing-shared-config' | 'network-
 
 /** The server has no configuration for this user or device yet: a first start. */
 class MissingConfigurationError extends Error {
-  readonly status = 404;
-
   constructor(readonly legacyUpgradeAvailable: boolean) {
     super('[AppInit Network Service] No configuration on the server yet');
   }

@@ -186,15 +186,6 @@ describe('SettingsConfigComponent', () => {
     expect(storageMock.setConfig).not.toHaveBeenCalled();
   });
 
-  it('refuses a file that is not a whole KIP configuration', async () => {
-    const file = new File([JSON.stringify({ dashboards: [] })], 'KipConfig.json', { type: 'application/json' });
-
-    component.uploadJsonConfig({ target: { files: [file] } } as unknown as Event);
-
-    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith(expect.stringContaining('not a KIP configuration'), 0, false, 'problem'));
-    expect(settingsMock.replaceAndReload).not.toHaveBeenCalled();
-  });
-
   it('refreshes the configuration list only after a delete completes', async () => {
     storageMock.listConfigs.mockClear();
     let resolveDelete!: () => void;
