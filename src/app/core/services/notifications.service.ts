@@ -1,10 +1,10 @@
 /**
  * This Service handles app notifications sent by the Signal K server.
  */
-import { Injectable, OnDestroy, inject } from '@angular/core';
+import { Injectable, OnDestroy, effect, inject, untracked } from '@angular/core';
 import type { PathValue } from '@signalk/server-api';
 import { BehaviorSubject, map, Observable, Subscription } from 'rxjs';
-import { SettingsService } from "./settings.service";
+import { ConfigService } from '../config/config.service';
 import { ISoundLoop, SoundService, TSoundName } from './sound.service';
 import { INotificationConfig } from '../interfaces/app-settings.interfaces';
 import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
@@ -57,7 +57,7 @@ type IAlarmSeverities = Record<string, ISeverityLevel>;
 
 @Injectable({ providedIn: 'root' })
 export class NotificationsService implements OnDestroy {
-  private settings = inject(SettingsService);
+  private readonly settings = inject(ConfigService).settings;
   private readonly sound = inject(SoundService);
   private data = inject(DataService);
 
@@ -70,7 +70,6 @@ export class NotificationsService implements OnDestroy {
     emergency: { sound: 4, visual: 2 },
   };
 
-  private _notificationSettingsSubscription: Subscription | null = null;
   private _notificationDataStreamSubscription: Subscription | null = null;
   private _notificationMetaStreamSubscription: Subscription | null = null;
   private _resetServiceSubscription: Subscription | null = null;
@@ -89,28 +88,34 @@ export class NotificationsService implements OnDestroy {
   private _lastEmittedValue: IAlarmInfo | null = null;
 
   constructor() {
-    this._notificationSettingsSubscription = this.settings.getNotificationServiceConfigAsO()
-      .subscribe((config: INotificationConfig) => {
-        this._notificationConfig = config;
-        this.reset();
-        this._notificationConfig$.next(config);
-        if (this._notificationConfig.disableNotifications && !this._notificationDataStreamSubscription?.closed) {
-          this.stopNotificationStream();
-        }
-        if (!this._notificationConfig.disableNotifications &&
-          (this._notificationDataStreamSubscription === null || this._notificationDataStreamSubscription?.closed)) {
-          this.startNotificationStream();
-        }
-        if (this._notificationConfig.sound.disableSound) {
-          this.playAlarm(1000);
-        } else {
-          this.updateNotificationsState();
-        }
-      });
+    // At once, then at each change of the settings.
+    this.applyConfig(untracked(this.settings.notificationConfig));
+    effect(() => {
+      const config = this.settings.notificationConfig();
+      untracked(() => { if (config !== this._notificationConfig) this.applyConfig(config); });
+    });
 
     this._resetServiceSubscription = this.data.isResetService().subscribe(reset => {
       if (reset) this.reset();
     });
+  }
+
+  private applyConfig(config: INotificationConfig): void {
+    this._notificationConfig = config;
+    this.reset();
+    this._notificationConfig$.next(config);
+    if (this._notificationConfig.disableNotifications && !this._notificationDataStreamSubscription?.closed) {
+      this.stopNotificationStream();
+    }
+    if (!this._notificationConfig.disableNotifications &&
+      (this._notificationDataStreamSubscription === null || this._notificationDataStreamSubscription?.closed)) {
+      this.startNotificationStream();
+    }
+    if (this._notificationConfig.sound.disableSound) {
+      this.playAlarm(1000);
+    } else {
+      this.updateNotificationsState();
+    }
   }
 
   private startNotificationStream() {
@@ -338,7 +343,6 @@ export class NotificationsService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this._notificationSettingsSubscription?.unsubscribe();
     this._resetServiceSubscription?.unsubscribe();
     this._notificationDataStreamSubscription?.unsubscribe();
     this._notificationMetaStreamSubscription?.unsubscribe();

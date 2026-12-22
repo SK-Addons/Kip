@@ -1,6 +1,6 @@
-import { Component, computed, effect, inject, signal, ElementRef, viewChild, OnDestroy } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal, ElementRef, viewChild, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { SettingsService } from '../../../core/services/settings.service';
+import { ConfigService } from '../../../core/config/config.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { WidgetFreeboardskComponent } from '../../../widgets/freeboardsk/widget-freeboardsk.component';
 import { DashboardComponent } from '../dashboard/dashboard.component';
@@ -17,12 +17,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 })
 export class SplitShellComponent implements OnDestroy {
   private readonly panelEl = viewChild.required<ElementRef<HTMLElement>>('panel');
-  private readonly _settings = inject(SettingsService);
+  private readonly _config = inject(ConfigService);
   private readonly _dashboard = inject(DashboardService);
   private readonly breakpointObserver = inject(BreakpointObserver);
-  public readonly side = signal<'left' | 'right'>(this._settings.getSplitShellSide());
-  // Stored as ratio (0-1)
-  public panelRatio = signal<number>(this._settings.getSplitShellWidth());
+  public readonly side = this._config.settings.splitShellSide;
+  // Stored as ratio (0-1); a drag changes it here until the layout is saved.
+  public panelRatio = linkedSignal(() => this._config.settings.splitShellWidth());
   private originalPanelRatio: number | null = null; // captured when entering edit (non-static) mode
   public panelWidth = signal<number>(0); // derived pixels
   public panelCollapsed = computed(() => {
@@ -33,8 +33,7 @@ export class SplitShellComponent implements OnDestroy {
     }
     return !!dashboards[active]?.collapseSplitShell;
   });
-  private readonly _fskShellSwipeDisabled = toSignal(this._settings.getSplitShellSwipeDisabledAsO(), { initialValue: false });
-  protected readonly fskShellSwipeDisabled = computed(() => this._fskShellSwipeDisabled() ?? false);
+  protected readonly fskShellSwipeDisabled = this._config.settings.splitShellSwipeDisabled;
 
   // Only show toggle on handset (portrait) per requirement
   private handset$ = this.breakpointObserver.observe(Breakpoints.HandsetPortrait);
@@ -101,7 +100,7 @@ export class SplitShellComponent implements OnDestroy {
       // If saved while in edit mode, commit current ratio to settings
       if (this.originalPanelRatio !== null) {
         const r = this.panelRatio();
-        this._settings.setSplitShellWidth(r);
+        this._config.setSettings({ splitShellWidth: r });
         this.originalPanelRatio = null;
       }
     });

@@ -2,7 +2,7 @@ import { computed, effect, inject, Injectable, signal, untracked } from '@angula
 import { MatIconRegistry } from '@angular/material/icon';
 import { DomSanitizer } from '@angular/platform-browser';
 import { BehaviorSubject } from 'rxjs';
-import { SettingsService } from './settings.service';
+import { ConfigService } from '../config/config.service';
 import { DEFAULT_WIDGET_TITLE_SIZE, WIDGET_TITLE_SIZES } from '../interfaces/app-settings.interfaces';
 import { DataService } from './data.service';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -107,17 +107,17 @@ export class AppService {
   ];
   public readonly cssThemeColorRoles$ = new BehaviorSubject<ITheme>(AppService.EMPTY_THEME);
   private _cssThemeColorRoles: ITheme = AppService.EMPTY_THEME;
-  private readonly _settings = inject(SettingsService);
+  private readonly _settings = inject(ConfigService).settings;
   private readonly _data = inject(DataService);
   private readonly _iconRegistry = inject(MatIconRegistry);
   private readonly _sanitizer = inject(DomSanitizer);
   public isNightMode = signal<boolean>(false);
   /** Auto mode between day and night (sunset, dusk, dawn): the Dark theme without the night tint. */
   private readonly isTwilight = signal<boolean>(false);
-  private _useAutoNightMode = toSignal(this._settings.getAutoNightModeAsO(), { requireSync: true });
-  private _theme = toSignal(this._settings.getThemeNameAsO(), { requireSync: true });
-  private _redNightMode = toSignal(this._settings.getRedNightModeAsO(), { requireSync: true });
-  private _widgetTitleSize = toSignal(this._settings.getWidgetTitleSizeAsO(), { requireSync: true });
+  private _useAutoNightMode = this._settings.autoNightMode;
+  private _theme = this._settings.themeName;
+  private _redNightMode = this._settings.redNightMode;
+  private _widgetTitleSize = this._settings.widgetTitleSize;
   private _environmentMode = toSignal(this._data.subscribePath(this.MODE_PATH, 'default'));
   private _environmentSun = toSignal(this._data.subscribePath(this.SUN_PATH, 'default'));
 
@@ -272,7 +272,7 @@ export class AppService {
     document.body.classList.toggle('light-theme', !afterDark && this._theme() === 'light-theme');
 
     if (night && !redNight) {
-      this.setBrightness(this._settings.getNightModeBrightness(), true);
+      this.setBrightness(this._settings.nightModeBrightness(), true);
     } else {
       this.setBrightness(1, false);
     }

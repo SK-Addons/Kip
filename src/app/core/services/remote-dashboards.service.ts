@@ -1,5 +1,5 @@
 import { effect, inject, Injectable, untracked } from '@angular/core';
-import { SettingsService } from './settings.service';
+import { ConfigService } from '../config/config.service';
 import { LocalConfigService } from '../config/local-config.service';
 import { DashboardService, Dashboard } from './dashboard.service';
 import { DataService } from './data.service';
@@ -56,7 +56,7 @@ export class RemoteDashboardsService {
   private readonly COMMAND_SET_SCREEN_INDEX_PATH = 'self.kip.remote.setScreenIndex';
   private readonly COMMAND_REQUEST_ACTIVE_SCREEN_PATH = 'self.kip.remote.requestActiveScreen';
 
-  private readonly settings = inject(SettingsService);
+  private readonly settings = inject(ConfigService).settings;
   private readonly dashboard = inject(DashboardService);
   private readonly data = inject(DataService);
   private readonly requests = inject(SignalkRequestsService);
@@ -66,8 +66,8 @@ export class RemoteDashboardsService {
   private readonly ACTIVE_SCREEN_PATH = `self.displays.${this.KIP_UUID}.screenIndex`;
   private readonly CHANGE_SCREEN_PATH = `self.displays.${this.KIP_UUID}.activeScreen`;
 
-  private readonly displayName = toSignal(this.settings.getInstanceNameAsO());
-  private readonly isRemoteControl = toSignal(this.settings.getIsRemoteControlAsO());
+  private readonly displayName = this.settings.instanceName;
+  private readonly isRemoteControl = this.settings.isRemoteControl;
   private readonly remoteScreenPosition = toSignal(this.data.subscribePath(this.ACTIVE_SCREEN_PATH, 'default'));
   private readonly changeDashboardTo = toSignal(this.data.subscribePath(this.CHANGE_SCREEN_PATH, 'default'));
   private previousIsRemoteControl = false;

@@ -33,7 +33,7 @@ import { ScreenService } from './core/services/screen.service';
 import { AppNetworkInitService, IBootstrapIssue } from './core/services/app-initNetwork.service';
 import { blockBrowserSwipes } from './core/utils/browser-swipes.util';
 import { DashboardHistorySeriesSyncService } from './core/services/dashboard-history-series-sync.service';
-import { firstValueFrom, map } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { firstStartPrompt } from './kip-ui/session/first-start-prompt';
 
 /**
@@ -109,10 +109,7 @@ export class AppComponent implements OnDestroy {
   private missingConfigPromptShown = false;
   /** True from the chime of a lost connection until the chime of its return. */
   private _connectionLossChimed = false;
-  private readonly soundOn = toSignal(
-    this.settings.getNotificationServiceConfigAsO().pipe(map(config => !config.sound.disableSound)),
-    { initialValue: !this.settings.getNotificationConfig().sound.disableSound }
-  );
+  private readonly soundOn = computed(() => !this.config.settings.notificationConfig().sound.disableSound);
   /**
    * On a phone or a tablet, before the first touch, what the browser will block: the sounds, when they are on, and the
    * screen, when KIP keeps it on by itself. On a computer, KIP waits for a service to be refused: a display without

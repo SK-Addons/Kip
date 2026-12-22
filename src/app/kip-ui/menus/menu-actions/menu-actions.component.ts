@@ -6,9 +6,8 @@ import { AppService } from '../../../core/services/app-service';
 import { LargeIconTile, TileLargeIconComponent } from '../../shared/tile-large-icon/tile-large-icon.component';
 import { ScreenService } from '../../../core/services/screen.service';
 import { SidebarsService } from '../../../core/services/sidebars.service';
-import { SettingsService } from '../../../core/services/settings.service';
+import { ConfigService } from '../../../core/config/config.service';
 import { Router } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
 
 interface MenuActionItem extends LargeIconTile {
   id: number;
@@ -33,10 +32,9 @@ export class MenuActionsComponent {
   protected readonly screen = inject(ScreenService);
   protected dashboard = inject(DashboardService);
   protected app = inject(AppService);
-  private _settings = inject(SettingsService);
   private readonly _tileContainer = viewChild.required<ElementRef<HTMLElement>>('tileContainer');
   private readonly _tiles = viewChildren<unknown, ElementRef<HTMLElement>>('tile', { read: ElementRef });
-  protected isAutoNightMode = toSignal(this._settings.getAutoNightModeAsO(), { requireSync: true });
+  protected readonly isAutoNightMode = inject(ConfigService).settings.autoNightMode;
 
   protected readonly menuItems = computed<MenuActionItem[]>(() => {
     const dashboards = this.dashboard.dashboards();

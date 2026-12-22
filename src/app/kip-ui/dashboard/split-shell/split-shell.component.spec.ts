@@ -7,34 +7,11 @@ import { DashboardService, widgetOperation } from '../../../core/services/dashbo
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { BehaviorSubject, of } from 'rxjs';
 import { RemoteDashboardsService } from '../../../core/services/remote-dashboards.service';
-import { INotificationConfig } from '../../../core/interfaces/app-settings.interfaces';
+import { ConfigService } from '../../../core/config/config.service';
+import { fakeConfigService } from '../../../../test-helpers/config.test-helper';
 
 class MockSettingsService {
-    private ratio = 0.3; // stored as ratio (0-1)
-    private side: 'left' | 'right' = 'right';
-    private notificationConfig: INotificationConfig = {
-        disableNotifications: true,
-        menuGrouping: false,
-        security: { disableSecurity: true },
-        devices: { disableDevices: true, showNormalState: false, showNominalState: false },
-        sound: { disableSound: true, muteNormal: true, muteNominal: true, muteWarn: true, muteAlert: true, muteAlarm: true, muteEmergency: true }
-    };
-    getSplitShellSide() { return this.side; }
-    getSplitShellWidth() { return this.ratio; }
-    setSplitShellWidth(v: number) { this.ratio = v; }
-    // New API consumed by component to build a signal
-    getSplitShellSwipeDisabledAsO() { return of(false); }
-    // Methods consumed by AppService/RemoteDashboardsService in nested imports
-    getInstanceNameAsO() { return of('Test Instance'); }
-    getIsRemoteControlAsO() { return of(false); }
-    getAutoNightModeAsO() { return of(false); }
-    getThemeNameAsO() { return of('light-theme'); }
-    getRedNightModeAsO() { return of(false); }
-    getNotificationServiceConfigAsO() { return of(this.notificationConfig); }
-    getNotificationConfig() { return this.notificationConfig; }
-    // Methods consumed by DatasetStreamService (indirectly via nested components)
-    // Return true to bypass cleanup requiring additional settings API
-    // Minimal datasets config
+    // Consumed by DatasetStreamService (indirectly via nested components)
     getDataSets() { return []; }
 }
 
@@ -87,6 +64,7 @@ describe('SplitShellComponent', () => {
             imports: [SplitShellComponent],
             providers: [
                 { provide: SettingsService, useClass: MockSettingsService },
+                { provide: ConfigService, useValue: fakeConfigService({ splitShellSide: 'right', splitShellWidth: 0.3 }) },
                 { provide: DashboardService, useClass: MockDashboardService },
                 { provide: BreakpointObserver, useClass: MockBreakpointObserver },
                 { provide: RemoteDashboardsService, useClass: MockRemoteDashboardsService }

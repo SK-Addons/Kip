@@ -1,9 +1,9 @@
-import { inject, OnDestroy, Service, signal } from '@angular/core';
+import { effect, inject, OnDestroy, Service, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import screenfull from 'screenfull';
 import { ScreenWakeLock } from '../utils/screen-wake-lock.util';
+import { ConfigService } from '../config/config.service';
 import { AppLifecycleService } from './app-lifecycle.service';
-import { SettingsService } from './settings.service';
 import { UserActivationService } from './user-activation.service';
 
 /**
@@ -76,12 +76,14 @@ export class ScreenService implements OnDestroy {
 
     this.installed = isInstalledApp();
     console.log('[Screen Service] Installed as an app:', this.installed);
-    inject(SettingsService).getWakeLockDisabledAsO()
-      .pipe(takeUntilDestroyed())
-      .subscribe(disabled => {
+    const wakeLockDisabled = inject(ConfigService).settings.wakeLockDisabled;
+    effect(() => {
+      const disabled = wakeLockDisabled();
+      untracked(() => {
         this.autoWakeLock.set(!disabled && !this.embedded && (this.installed || !screenfull.isEnabled));
         void this.syncWakeLock();
       });
+    });
     this.lifecycle.resumed$
       .pipe(takeUntilDestroyed())
       .subscribe(() => void this.syncWakeLock());

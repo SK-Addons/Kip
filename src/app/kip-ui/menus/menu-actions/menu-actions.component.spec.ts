@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router } from '@angular/router';
 import { AppService } from '../../../core/services/app-service';
 import { DashboardService } from '../../../core/services/dashboard.service';
-import { SettingsService } from '../../../core/services/settings.service';
+import { ConfigService } from '../../../core/config/config.service';
 import { SidebarsService } from '../../../core/services/sidebars.service';
 import { ScreenService } from '../../../core/services/screen.service';
 import { MenuActionsComponent } from './menu-actions.component';
@@ -56,7 +56,7 @@ describe('MenuActionsComponent', () => {
 
   it.each<[string, () => unknown, () => void]>([
     ['fullscreen', () => vi.spyOn(TestBed.inject(ScreenService), 'toggleFullScreen').mockImplementation(() => undefined), () => TestBed.inject(ScreenService).fullscreenSupported.set(true)],
-    ['mode_night', () => vi.spyOn(TestBed.inject(AppService), 'toggleNightMode').mockImplementation(() => undefined), () => TestBed.inject(SettingsService).setAutoNightMode(false)]
+    ['mode_night', () => vi.spyOn(TestBed.inject(AppService), 'toggleNightMode').mockImplementation(() => undefined), () => TestBed.inject(ConfigService).setSettings({ autoNightMode: false })]
   ])('asks for its action with the %s button, and closes the side bar', (icon, spyOnAction, arrange) => {
     const action = spyOnAction();
     const sidebars = TestBed.inject(SidebarsService);

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppService } from '../../core/services/app-service';
-import { SettingsService } from '../../core/services/settings.service';
+import { ConfigService } from '../../core/config/config.service';
 import { SignalKConnectionService } from '../../core/services/signalk-connection.service';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
 import { WidgetFreeboardskComponent } from './widget-freeboardsk.component';
@@ -45,7 +45,7 @@ describe('WidgetFreeboardskComponent', () => {
       });
 
       it('sets the night mode of Freeboard-SK with its own', () => {
-        TestBed.inject(SettingsService).setRedNightMode(true);
+        TestBed.inject(ConfigService).setSettings({ redNightMode: true });
         const app = TestBed.inject(AppService);
         create({ disableWidgetShell });
         const postMessage = vi.spyOn(iframe().contentWindow as Window, 'postMessage').mockImplementation(() => undefined);

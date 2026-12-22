@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AppService } from './app-service';
-import { SettingsService } from './settings.service';
+import { ConfigService } from '../config/config.service';
 
 describe('AppService', () => {
   let service: AppService;
@@ -17,13 +17,13 @@ describe('AppService', () => {
 
   it('puts the class of the widget title size on the page: medium, then the size the user chooses', () => {
     const titleClasses = () => [...document.body.classList].filter(name => name.startsWith('kip-titles-'));
-    const settings = TestBed.inject(SettingsService);
+    const config = TestBed.inject(ConfigService);
 
-    settings.setWidgetTitleSize(undefined);
+    config.setSettings({ widgetTitleSize: undefined });
     TestBed.tick();
     expect(titleClasses()).toEqual(['kip-titles-medium']);
 
-    settings.setWidgetTitleSize('proportional');
+    config.setSettings({ widgetTitleSize: 'proportional' });
     TestBed.tick();
     expect(titleClasses()).toEqual(['kip-titles-proportional']);
   });

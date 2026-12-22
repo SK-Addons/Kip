@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SettingsService } from './settings.service';
+import { ConfigService } from '../config/config.service';
+import { fakeConfigService, IFakeConfigService } from '../../../test-helpers/config.test-helper';
 import { SoundService } from './sound.service';
 import { UserActivationService } from './user-activation.service';
 
@@ -54,10 +54,13 @@ class FakeAudioContext {
   }
 }
 
-interface ISoundConfig { sound: { disableSound: boolean; muteApp?: boolean } }
 
 describe('SoundService', () => {
-  let config: BehaviorSubject<ISoundConfig>;
+  let config: IFakeConfigService;
+  const setSound = (sound: { disableSound: boolean; muteApp?: boolean }) => {
+    const current = config.settings.notificationConfig();
+    config.setSettings({ notificationConfig: { ...current, sound: { ...current.sound, ...sound } } });
+  };
   let service: SoundService;
   let activation: UserActivationService;
 
@@ -70,12 +73,10 @@ describe('SoundService', () => {
     browser.allowsAudio = true;
     vi.stubGlobal('AudioContext', FakeAudioContext);
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) })));
-    config = new BehaviorSubject<ISoundConfig>({ sound: { disableSound: false, muteApp: false } });
+    config = fakeConfigService();
+    setSound({ disableSound: false, muteApp: false });
     TestBed.configureTestingModule({
-      providers: [{
-        provide: SettingsService,
-        useValue: { getNotificationServiceConfigAsO: () => config.asObservable(), getNotificationConfig: () => config.value }
-      }]
+      providers: [{ provide: ConfigService, useValue: config }]
     });
     service = TestBed.inject(SoundService);
     activation = TestBed.inject(UserActivationService);
@@ -122,11 +123,11 @@ describe('SoundService', () => {
   it('keeps the app sounds silent when the user mutes them or disables all sounds', async () => {
     activation.hasBeenActive.set(true);
 
-    config.next({ sound: { disableSound: false, muteApp: true } });
+    setSound({ disableSound: false, muteApp: true });
     service.beep();
     service.chime('disconnected');
     service.play('notification');
-    config.next({ sound: { disableSound: true, muteApp: false } });
+    setSound({ disableSound: true, muteApp: false });
     service.beep();
     await flush();
 
@@ -152,7 +153,7 @@ describe('SoundService', () => {
   });
 
   it('loops an alarm, even with the app sounds muted, from the touch on and until it stops', async () => {
-    config.next({ sound: { disableSound: false, muteApp: true } });
+    setSound({ disableSound: false, muteApp: true });
     browser.allowsAudio = false;
 
     const alarm = service.loop('alarm');
@@ -181,7 +182,7 @@ describe('SoundService', () => {
   });
 
   it('makes no audio at the first touch when the user disabled all sounds', () => {
-    config.next({ sound: { disableSound: true } });
+    setSound({ disableSound: true });
 
     touch();
 

@@ -1,5 +1,5 @@
 import { AuthenticationService } from '../../core/session/authentication.service';
-import { SettingsService } from './../../core/services/settings.service';
+import { ConfigService } from '../../core/config/config.service';
 import { SignalKConnectionService } from '../../core/services/signalk-connection.service';
 import { Component, ElementRef, effect, inject, input, viewChild, untracked } from '@angular/core';
 import { SafePipe } from "../../core/pipes/safe.pipe";
@@ -32,7 +32,7 @@ export class WidgetFreeboardskComponent {
   public swipeDisabled = input<boolean>(false);
 
   private readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
-  private readonly appSettings = inject(SettingsService);
+  private readonly settings = inject(ConfigService).settings;
   private readonly app = inject(AppService);
   private readonly auth = inject(AuthenticationService);
   private readonly connection = inject(SignalKConnectionService);
@@ -59,7 +59,7 @@ export class WidgetFreeboardskComponent {
 
       untracked(() => {
         if (!this.iframeLoaded) return;
-        if(this.appSettings.getRedNightMode()) {
+        if(this.settings.redNightMode()) {
           this.sendMessage({ commands: { nightModeEnable: nightModeEnabled } });
         }
       });

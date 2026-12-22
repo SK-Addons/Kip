@@ -2,7 +2,8 @@ import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
-import { SettingsService } from './settings.service';
+import { ConfigService } from '../config/config.service';
+import { fakeConfigService, IFakeConfigService } from '../../../test-helpers/config.test-helper';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DashboardService } from './dashboard.service';
 import { SidebarsService } from './sidebars.service';
@@ -13,7 +14,9 @@ describe('SidebarsService', () => {
   const isDashboardPage = signal(true);
   const isDragging = signal(false);
   let phonePortrait: BehaviorSubject<BreakpointState>;
-  let notificationConfig: BehaviorSubject<{ disableNotifications: boolean }>;
+  let config: IFakeConfigService;
+  const setNotificationsDisabled = (disableNotifications: boolean) =>
+    config.setSettings({ notificationConfig: { ...config.settings.notificationConfig(), disableNotifications } });
   let service: SidebarsService;
   const open = () => ({ actions: service.actionsOpen(), notifications: service.notificationsOpen() });
 
@@ -22,19 +25,14 @@ describe('SidebarsService', () => {
     isDashboardPage.set(true);
     isDragging.set(false);
     phonePortrait = new BehaviorSubject<BreakpointState>({ matches: false, breakpoints: {} });
-    notificationConfig = new BehaviorSubject<{ disableNotifications: boolean }>({ disableNotifications: false });
+    config = fakeConfigService();
+    setNotificationsDisabled(false);
     TestBed.configureTestingModule({
       providers: [
         { provide: DashboardService, useValue: { isEditMode, isDashboardPage } },
         { provide: DragStateService, useValue: { isDragging } },
         { provide: BreakpointObserver, useValue: { observe: () => phonePortrait } },
-        {
-          provide: SettingsService,
-          useValue: {
-            getNotificationServiceConfigAsO: () => notificationConfig,
-            getNotificationConfig: () => notificationConfig.getValue()
-          }
-        }
+        { provide: ConfigService, useValue: config }
       ]
     });
     service = TestBed.inject(SidebarsService);
@@ -77,13 +75,13 @@ describe('SidebarsService', () => {
   });
 
   it('does not open the notifications while they are disabled in the settings', () => {
-    notificationConfig.next({ disableNotifications: true });
+    setNotificationsDisabled(true);
     service.toggleActions();
     service.toggleNotifications();
 
     expect(open()).toEqual({ actions: true, notifications: false });
 
-    notificationConfig.next({ disableNotifications: false });
+    setNotificationsDisabled(false);
     service.toggleNotifications();
 
     expect(open()).toEqual({ actions: false, notifications: true });

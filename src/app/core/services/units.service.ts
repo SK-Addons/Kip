@@ -1,9 +1,8 @@
 import { DataService } from './data.service';
-import { Injectable, OnDestroy, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import Qty from 'js-quantities';
 
-import { SettingsService } from './settings.service';
-import { Subscription } from 'rxjs';
+import { ConfigService } from '../config/config.service';
 
 /**
  * All valid Signal K numeric units supported by KIP.
@@ -101,11 +100,9 @@ type UnitConverter = (v: any) => any;
 
 @Injectable()
 
-export class UnitsService implements OnDestroy {
-  private SettingsService = inject(SettingsService);
+export class UnitsService {
   private data = inject(DataService);
 
-  private _defaultUnitsSub: Subscription;
 
   /**
    * Definition of available Kip units to be used for conversion.
@@ -451,15 +448,7 @@ export class UnitsService implements OnDestroy {
       }
     ];
 
-  private _defaultUnits: IUnitDefaults = {};
-
-  constructor() {
-      this._defaultUnitsSub = this.SettingsService.getDefaultUnitsAsO().subscribe(
-        appSettings => {
-          this._defaultUnits = appSettings;
-        }
-      );
-  }
+  private readonly _defaultUnits = inject(ConfigService).settings.unitDefaults;
 
   private unitConversionFunctions: Record<string, UnitConverter> = {
 
@@ -650,7 +639,7 @@ export class UnitsService implements OnDestroy {
    * @memberof UnitsService
    */
   public getDefaults(): IUnitDefaults {
-    return this._defaultUnits;
+    return this._defaultUnits();
   }
 
   /**
@@ -706,7 +695,7 @@ export class UnitsService implements OnDestroy {
 
         const unitExists = unitGroup.units.find(unit => unit.measure == pathUnitType);
         if (unitExists) {
-          defaultUnit = this._defaultUnits[unitGroup.group];
+          defaultUnit = this._defaultUnits()[unitGroup.group];
           return true;
         }
 
@@ -720,9 +709,5 @@ export class UnitsService implements OnDestroy {
       console.log("[Units Service] Unit type: " + pathUnitType + ", found for path: " + path + "\nbut Kip does not support it.");
       return { base: UNITLESS, conversions: this._conversionList };
     }
-  }
-
-  ngOnDestroy(): void {
-    this._defaultUnitsSub?.unsubscribe();
   }
 }

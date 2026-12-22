@@ -4,7 +4,7 @@ import { HttpClientTestingModule, HttpTestingController } from '@angular/common/
 import { BehaviorSubject } from 'rxjs';
 import { SignalKConnectionService, IEndpointStatus } from './signalk-connection.service';
 import { signal } from '@angular/core';
-import { SettingsService } from './settings.service';
+import { ConfigService } from '../config/config.service';
 import type { THistoryProviderChoice } from '../interfaces/app-settings.interfaces';
 import { HistoryApiClientService, withHistorySource } from './history-api-client.service';
 
@@ -31,7 +31,7 @@ describe('HistoryApiClientService', () => {
       providers: [
         HistoryApiClientService,
         { provide: SignalKConnectionService, useClass: SignalKConnectionServiceStub },
-        { provide: SettingsService, useValue: { historyProvider } }
+        { provide: ConfigService, useValue: { settings: { historyProvider } } }
       ]
     });
 
