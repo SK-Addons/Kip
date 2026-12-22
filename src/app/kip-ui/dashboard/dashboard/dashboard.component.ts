@@ -416,7 +416,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     if (this._loadedId === null) return;
     const index = this.dashboard.dashboards().findIndex(dashboard => dashboard.id === this._loadedId);
     if (index < 0) {
-      this.toast.show('The dashboard you were editing was deleted on another device: your changes are not saved.', 0, false, 'issue');
+      this.toast.show('The dashboard you were editing was deleted on another device: your changes are not saved.', 0, false, 'problem');
       this.dashboard.setEditMode(false);
       this.dashboard.notifyLayoutEditCanceled();
       this._loadedIndex = null;

@@ -92,7 +92,8 @@ export const ConfigService = signalStore(
       'server-read-only': () => loadReadOnly(store._client),
       browser: () => loadFromBrowser(store._client, store._auth.session().kind === 'anonymous')
     };
-    const tell = (message: string): void => { store._injector.get(ToastService).show(message, 0, false, 'issue'); };
+    // A refused or failed replace: nothing was saved.
+    const tell = (message: string): void => { store._injector.get(ToastService).show(message, 0, false, 'problem'); };
     const identity = (): string => store.loadedFor() ?? store._auth.identity();
 
     /**
@@ -323,7 +324,7 @@ export const ConfigService = signalStore(
             // Not read: KIP keeps what it shows and saves again; the next change meets the conflict again if it lasts.
             patchState(store, { status: before });
             store._writer.setActive(before === 'ready');
-            toast.show(CONFLICT_NOT_READ_MESSAGE, 0, false, 'issue');
+            toast.show(CONFLICT_NOT_READ_MESSAGE, 0, false, 'problem');
           });
         });
       });

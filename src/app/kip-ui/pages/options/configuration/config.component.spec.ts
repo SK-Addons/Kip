@@ -168,6 +168,51 @@ describe('SettingsConfigComponent', () => {
 
     expect(storageMock.getConfig).toHaveBeenCalledWith('global', 'multi-test2');
     expect(configMock.replaceDocument).toHaveBeenCalledWith(saved);
+    expect(toastMock.show).toHaveBeenCalledWith('Configuration "multi-test2" restored.', 3000, true, 'confirmation');
+  });
+
+  it('confirms nothing when the configuration service refuses the replace: it tells why itself', async () => {
+    storageMock.getConfig.mockResolvedValueOnce({ app: { configVersion: 13 }, dashboards: [], theme: {} });
+    configMock.replaceDocument.mockResolvedValueOnce(false);
+    component.copyConfigForm.setValue({ sourceTarget: 'global::multi-test2' });
+
+    await component.copyConfig();
+
+    expect(toastMock.show).not.toHaveBeenCalled();
+  });
+
+  it('confirms a reset and a demo once they are done', async () => {
+    await component.resetConfigToDefault();
+    await component.loadDemoConfig();
+
+    expect(toastMock.show).toHaveBeenCalledWith('Configuration reset to default.', 3000, true, 'confirmation');
+    expect(toastMock.show).toHaveBeenCalledWith('Demo configuration loaded.', 3000, true, 'confirmation');
+  });
+
+  it('confirms nothing when a reset or a demo is refused', async () => {
+    configMock.resetConfiguration.mockResolvedValueOnce(false);
+    configMock.loadDemo.mockResolvedValueOnce(false);
+
+    await component.resetConfigToDefault();
+    await component.loadDemoConfig();
+
+    expect(toastMock.show).not.toHaveBeenCalled();
+  });
+
+  it('confirms a download with the file name', () => {
+    const { createObjectURL, revokeObjectURL } = URL;
+    URL.createObjectURL = vi.fn(() => 'blob:kip');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    try {
+      component.downloadJsonConfig();
+
+      expect(click).toHaveBeenCalled();
+      expect(toastMock.show).toHaveBeenCalledWith('Configuration downloaded as KipConfig.json.', 3000, true, 'confirmation');
+    } finally {
+      click.mockRestore();
+      Object.assign(URL, { createObjectURL, revokeObjectURL });
+    }
   });
 
   it('uploads a configuration as the active one, on the server or in this browser', async () => {
@@ -179,6 +224,7 @@ describe('SettingsConfigComponent', () => {
 
     await vi.waitFor(() => expect(configMock.replaceDocument).toHaveBeenCalledWith(config));
     expect(storageMock.setConfig).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('Configuration uploaded from KipConfig.json.', 3000, true, 'confirmation'));
   });
 
   it('refreshes the configuration list only after a delete completes', async () => {

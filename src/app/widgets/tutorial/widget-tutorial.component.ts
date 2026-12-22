@@ -5,6 +5,7 @@ import { DashboardService } from '../../core/services/dashboard.service';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/services/app-service';
 import { RouterLink } from '@angular/router';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
     selector: 'widget-tutorial',
@@ -23,8 +24,9 @@ export class WidgetTutorialComponent  {
 
   protected dashboard = inject(DashboardService);
   private readonly config = inject(ConfigService);
+  private readonly toast = inject(ToastService);
 
-  public loadDemoConfig() {
-    void this.config.loadDemo();
+  public async loadDemoConfig(): Promise<void> {
+    if (await this.config.loadDemo()) this.toast.show('Demo configuration loaded.', 3000, true, 'confirmation');
   }
 }

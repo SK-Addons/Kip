@@ -159,14 +159,14 @@ describe('ConfigService', () => {
   it('refuses what is not a whole configuration, and says so', async () => {
     expect(await config.replaceDocument({ dashboards: [] } as never)).toBe(false);
     expect(writer.replace).not.toHaveBeenCalled();
-    expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('not a KIP configuration'), 0, false, 'issue');
+    expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('not a KIP configuration'), 0, false, 'problem');
   });
 
   it('says why a replace was not saved', async () => {
     writer.replace.mockResolvedValue({ ok: false, error: { reason: 'network', message: 'timeout' } });
 
     expect(await config.replaceDocument({ app: app(), theme: null, dashboards: [] })).toBe(false);
-    expect(toastShow).toHaveBeenCalledWith('Configuration not saved: timeout', 0, false, 'issue');
+    expect(toastShow).toHaveBeenCalledWith('Configuration not saved: timeout', 0, false, 'problem');
   });
 
   it('C3 refuses to replace a read-only configuration, and says so', async () => {
@@ -174,7 +174,7 @@ describe('ConfigService', () => {
 
     expect(await config.replaceDocument({ app: app(), theme: null, dashboards: [] })).toBe(false);
     expect(writer.replace).not.toHaveBeenCalled();
-    expect(toastShow).toHaveBeenCalledWith('Read-only access cannot save a configuration on the server.', 0, false, 'issue');
+    expect(toastShow).toHaveBeenCalledWith('Read-only access cannot save a configuration on the server.', 0, false, 'problem');
   });
 
   describe('dashboards', () => {
@@ -251,7 +251,7 @@ describe('ConfigService', () => {
       conflicts.set(1);
       TestBed.tick();
 
-      await vi.waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('could not be read again'), 0, false, 'issue'));
+      await vi.waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('could not be read again'), 0, false, 'problem'));
       expect(config.status()).toBe('ready');
       expect(writer.setActive).toHaveBeenLastCalledWith(true);
       expect(config.dashboards()).toEqual([dashboard('a')]);

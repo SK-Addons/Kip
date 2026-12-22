@@ -164,7 +164,7 @@ export class SettingsConfigComponent {
       return;
     }
 
-    await this.config.replaceDocument(conf);
+    if (await this.config.replaceDocument(conf)) this.confirm(`Configuration "${sourceTarget.name}" restored.`);
   }
 
   public deleteConfigByKey(configKey: string) {
@@ -208,16 +208,16 @@ export class SettingsConfigComponent {
     return { scope, name };
   }
 
-  public resetConfigToDefault() {
-    void this.config.resetConfiguration();
+  public async resetConfigToDefault(): Promise<void> {
+    if (await this.config.resetConfiguration()) this.confirm('Configuration reset to default.');
   }
 
   public resetConnectionToDefault() {
     if (this.localConfig.reset()) this.lifecycle.reloadApp();
   }
 
-  public loadDemoConfig() {
-    void this.config.loadDemo();
+  public async loadDemoConfig(): Promise<void> {
+    if (await this.config.loadDemo()) this.confirm('Demo configuration loaded.');
   }
 
   /** The configuration as it is now: what a backup saves and the download gives. */
@@ -241,6 +241,7 @@ export class SettingsConfigComponent {
     document.body.removeChild(a);
 
     window.URL.revokeObjectURL(downloadURL); // Cleanup memory
+    this.confirm(`Configuration downloaded as ${a.download}.`);
   }
 
   public uploadJsonConfig(event: Event) {
@@ -263,7 +264,7 @@ export class SettingsConfigComponent {
         }
         // On the server or in this browser, as the session's access says; KIP shows it once it is saved. A file
         // that is not a whole configuration is refused, and told.
-        await this.config.replaceDocument(this.jsonData);
+        if (await this.config.replaceDocument(this.jsonData)) this.confirm(`Configuration uploaded from ${file.name}.`);
       };
       reader.readAsText(file); // Read the file as text
     } else {
@@ -271,4 +272,8 @@ export class SettingsConfigComponent {
     }
   }
 
+  /** Confirms a done action briefly. A refused one is told where it is refused. */
+  private confirm(message: string): void {
+    this.toast.show(message, 3000, true, 'confirmation');
+  }
 }

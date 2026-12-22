@@ -1049,7 +1049,7 @@ describe('DashboardComponent', () => {
         mockDashboardService.dashboards.set([{ id: 'other', configuration: [] }]);
         TestBed.tick();
         expect(mockDashboardService.setEditMode).toHaveBeenCalledWith(false);
-        expect(TestBed.inject(ToastService).show).toHaveBeenCalledWith(expect.stringContaining('deleted on another device'), 0, false, 'issue');
+        expect(TestBed.inject(ToastService).show).toHaveBeenCalledWith(expect.stringContaining('deleted on another device'), 0, false, 'problem');
     });
 
     it('shows the saved widgets again when an edit is cancelled', () => {

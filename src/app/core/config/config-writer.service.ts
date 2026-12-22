@@ -17,8 +17,8 @@ const GROUP_DELAY_MS = 500;
 const RETRY_DELAYS_MS = [5_000, 15_000, 60_000];
 /** After failing this long, a save failure is told to the user. */
 const NOT_SAVED_NOTICE_AFTER_MS = 60_000;
-const NOT_SAVED_MESSAGE = 'Settings not saved: the server cannot be reached. KIP keeps trying.';
-const REFUSED_MESSAGE = 'Settings not saved: the server refused them.';
+const NOT_SAVED_MESSAGE = 'Changes not saved: the server cannot be reached. KIP keeps trying.';
+const REFUSED_MESSAGE = 'Changes not saved: the server refused them.';
 
 /**
  * The file is not what KIP holds: a dashboard's position test failed, or a member is missing. Signal K answers 409
@@ -247,7 +247,7 @@ export class ConfigWriterService {
       if (configAccessFor(session).storage !== 'server') return false;
     }
     console.error('[Config Writer] The server refused the settings', error.message);
-    this.injector.get(ToastService).show(REFUSED_MESSAGE, 0, false, 'issue');
+    this.injector.get(ToastService).show(REFUSED_MESSAGE, 0, false, 'problem');
     return false;
   }
 

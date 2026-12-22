@@ -195,7 +195,7 @@ describe('ConfigWriterService', () => {
 
     expect(patch).toHaveBeenCalledTimes(1);
     expect(writer.pendingWrites()).toBe(0);
-    expect(toastShow).toHaveBeenCalledExactlyOnceWith('Settings not saved: the server refused them.', 0, false, 'issue');
+    expect(toastShow).toHaveBeenCalledExactlyOnceWith('Changes not saved: the server refused them.', 0, false, 'problem');
   });
 
   it('does not send an older value again over a newer one saved meanwhile', async () => {
