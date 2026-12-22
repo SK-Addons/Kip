@@ -26,8 +26,8 @@ describe('config targets', () => {
     localStorage.setItem('appConfig', JSON.stringify({ configVersion: 13, dataSets: [{ uuid: 'd' }] }));
 
     await new BrowserTarget().write([
-      { key: 'autoNightMode', value: true, identity: 'browser' },
-      { key: 'themeName', value: 'night', identity: 'browser' }
+      { key: 'autoNightMode', value: true, identity: 'none' },
+      { key: 'themeName', value: 'night', identity: 'none' }
     ]);
 
     expect(JSON.parse(localStorage.getItem('appConfig')!)).toEqual({ configVersion: 13, dataSets: [{ uuid: 'd' }], autoNightMode: true });

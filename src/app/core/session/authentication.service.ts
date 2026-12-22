@@ -40,12 +40,24 @@ export function levelCanWrite(level: TSkUserLevel | null): boolean {
  * server allows anonymous read but a user signs in on this device.
  *
  * @param session The session found at startup.
- * @param signInExpected A user signs in on this device (`DeviceConfigService.signInExpected`).
+ * @param signInExpected A user signs in on this device (`LocalConfigService.signInExpected`).
  * @returns True to open the sign-in page.
- * @example needsSignInPage(auth.session(), deviceConfig.signInExpected())
+ * @example needsSignInPage(auth.session(), localConfig.signInExpected())
  */
 export function needsSignInPage(session: ISession, signInExpected: boolean): boolean {
   return session.kind === 'signed-out' || (session.kind === 'anonymous' && signInExpected);
+}
+
+function identityOf(session: ISession): string {
+  switch (session.kind) {
+    case 'user':
+    case 'device':
+      return `${session.kind}:${session.name ?? ''}`;
+    case 'open':
+      return 'open';
+    default:
+      return 'none';
+  }
 }
 
 /** Signal K's answer about a device access request. */
@@ -121,13 +133,10 @@ export class AuthenticationService {
   /** The session may change data and save the configuration. */
   public readonly canWrite = computed(() => this.isSecurityOff() || levelCanWrite(this._session().level));
   /**
-   * Who the configuration belongs to: `user:<name>`, `device:<client id>`, or `browser` for everyone else
-   * (no account, or the server's security off). A change of it is a change of identity.
+   * Who the configuration belongs to: `user:<name>`, `device:<client id>`, `open` (the server's security off)
+   * or `none` (no account). A change of it is a change of identity (`identityChanged$`).
    */
-  public readonly identity = computed(() => {
-    const { kind, name } = this._session();
-    return kind === 'user' || kind === 'device' ? `${kind}:${name ?? ''}` : 'browser';
-  });
+  public readonly identity = computed(() => identityOf(this._session()));
 
   /**
    * Token for the WebSocket and for embedded web app URLs: the device token, unless a user is
@@ -374,21 +383,9 @@ export class AuthenticationService {
   private applySession(session: ISession): void {
     const previous = this._session();
     this._session.set(session);
-    if (this.firstCheckDone && this.identityOf(previous) !== this.identityOf(session)) {
-      console.log(`[Authentication Service] Identity changed: ${this.identityOf(previous)} → ${this.identityOf(session)}`);
+    if (this.firstCheckDone && identityOf(previous) !== identityOf(session)) {
+      console.log(`[Authentication Service] Identity changed: ${identityOf(previous)} → ${identityOf(session)}`);
       this._identityChanged$.next();
-    }
-  }
-
-  private identityOf(session: ISession): string {
-    switch (session.kind) {
-      case 'user':
-      case 'device':
-        return `${session.kind}:${session.name ?? ''}`;
-      case 'open':
-        return 'open';
-      default:
-        return 'none';
     }
   }
 

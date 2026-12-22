@@ -14,11 +14,13 @@ import { DemoAppConfig, DemoThemeConfig, DemoDashboardsConfig } from '../../../d
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { StorageService, TConfigPart } from './storage.service';
-import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, READ_ONLY_REFUSED_MESSAGE, READ_ONLY_SAVE_MESSAGE, SHARED_CONFIG_NAME } from '../config/config-file';
+import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, READ_ONLY_SAVE_MESSAGE, SHARED_CONFIG_NAME } from '../config/config-file';
+import { readStoredJson } from '../config/config-targets';
+import { omit } from 'lodash-es';
 import { Dashboard } from './dashboard.service';
 import { AuthenticationService } from '../session/authentication.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { configAccessFor, TConfigStorage } from '../config/config-access';
+import type { TConfigStorage } from '../config/config-access';
 import { ConfigService } from '../config/config.service';
 import type { IKipSettings } from '../config/config-settings';
 
@@ -48,10 +50,10 @@ export class SettingsService {
   private readonly wakeLockDisabled$ = this.observe('wakeLockDisabled');
   private readonly widgetTitleSize$ = this.observe('widgetTitleSize');
   /** Where this display reads widget history: the KIP provider, or the server's default. */
-  public readonly historyProvider = computed(() => this.config.settings().historyProvider);
+  public readonly historyProvider = this.config.settings.historyProvider;
 
   /** Where the configuration is read and saved (`session-scenarios.md`, section 3). */
-  public configStorage: TConfigStorage = 'browser';
+  public get configStorage(): TConfigStorage { return this.config.access().storage; }
   /** The configuration is read from the server: a user or a device was signed in when KIP started. */
   public get configOnServer(): boolean { return this.configStorage !== 'browser'; }
   private activeConfig: IConfig = { app: null, theme: null, dashboards: [] };
@@ -74,7 +76,6 @@ export class SettingsService {
       console.error("[AppSettings Service] LocalStorage NOT SUPPORTED by browser\nThis is a requirement to run Kip. See browser documentation to enable this feature.");
 
     } else {
-      this.configStorage = configAccessFor(this.auth.session()).storage;
       this.startup();
     }
 
@@ -86,18 +87,16 @@ export class SettingsService {
   private writeRefusalCheck = false;
 
   /**
-   * The server refused a save. Signed out or another identity: KIP restarts (`identityChanged$`).
-   * Rights lowered to read-only: later changes stay in memory, and the user is told.
+   * The server refused a save. The session is checked again, and the configuration's access follows it:
+   * signed out or another identity restarts KIP (`identityChanged$`); rights lowered to read-only keep later
+   * changes in memory, and `ConfigWriterService` tells the user.
    */
   private async onWriteRefused(): Promise<void> {
     // Queued saves are refused one after the other: one check answers for all of them.
     if (this.configStorage !== 'server' || this.writeRefusalCheck) return;
     this.writeRefusalCheck = true;
     try {
-      const session = await this.auth.refreshLoginStatus({ force: true });
-      if (configAccessFor(session).storage !== 'server-read-only') return;
-      this.configStorage = 'server-read-only';
-      this.snackBar.open(READ_ONLY_REFUSED_MESSAGE, 'Close', { duration: 0, verticalPosition: 'top' });
+      await this.auth.refreshLoginStatus({ force: true });
     } finally {
       this.writeRefusalCheck = false;
     }
@@ -179,7 +178,7 @@ export class SettingsService {
 
   /** A setting as an Observable that gives its value at once, as the BehaviorSubjects it replaces did. */
   private observe<K extends keyof IKipSettings>(key: K): Observable<IKipSettings[K]> {
-    const value: Signal<IKipSettings[K]> = computed(() => this.config.settings()[key]);
+    const value = this.config.settings[key] as Signal<IKipSettings[K]>;
     const changes = toObservable(value);
     return defer(() => concat(of(value()), changes)).pipe(distinctUntilChanged());
   }
@@ -189,7 +188,7 @@ export class SettingsService {
     return this.unitDefaults$;
   }
   public getDefaultUnits() {
-    return this.config.settings().unitDefaults;
+    return this.config.settings.unitDefaults();
   }
   public setDefaultUnits(newDefaults: IUnitDefaults) {
     this.config.setSettings({ unitDefaults: newDefaults });
@@ -223,7 +222,7 @@ export class SettingsService {
   }
 
   public getThemeName(): string {
-    return this.config.settings().themeName;
+    return this.config.settings.themeName();
   }
 
   // Auto night mode
@@ -236,7 +235,7 @@ export class SettingsService {
   }
 
   public getAutoNightMode(): boolean {
-    return this.config.settings().autoNightMode;
+    return this.config.settings.autoNightMode();
   }
 
   // Red night mode
@@ -245,7 +244,7 @@ export class SettingsService {
   }
 
   public getRedNightMode(): boolean {
-    return this.config.settings().redNightMode;
+    return this.config.settings.redNightMode();
   }
 
   public setRedNightMode(enabled: boolean) {
@@ -258,7 +257,7 @@ export class SettingsService {
   }
 
   public getIsRemoteControl(): boolean {
-    return this.config.settings().isRemoteControl;
+    return this.config.settings.isRemoteControl();
   }
 
   public setIsRemoteControl(enabled: boolean) {
@@ -271,7 +270,7 @@ export class SettingsService {
   }
 
   public getInstanceName(): string {
-    return this.config.settings().instanceName;
+    return this.config.settings.instanceName();
   }
 
   public setInstanceName(name: string) {
@@ -291,7 +290,7 @@ export class SettingsService {
     return this.splitShellEnabled$;
   }
   public getSplitShellEnabled(): boolean {
-    return this.config.settings().splitShellEnabled;
+    return this.config.settings.splitShellEnabled();
   }
   public setSplitShellEnabled(enabled: boolean): void {
     this.config.setSettings({ splitShellEnabled: enabled });
@@ -301,7 +300,7 @@ export class SettingsService {
     return this.splitShellSide$;
   }
   public getSplitShellSide(): 'left' | 'right' {
-    return this.config.settings().splitShellSide;
+    return this.config.settings.splitShellSide();
   }
   public setSplitShellSide(side: 'left' | 'right'): void {
     this.config.setSettings({ splitShellSide: side });
@@ -312,7 +311,7 @@ export class SettingsService {
   }
   /** The size the user chose for the widget titles; `undefined` when they have not chosen. */
   public getWidgetTitleSize(): WidgetTitleSize | undefined {
-    return this.config.settings().widgetTitleSize;
+    return this.config.settings.widgetTitleSize();
   }
   public setWidgetTitleSize(size: WidgetTitleSize | undefined): void {
     this.config.setSettings({ widgetTitleSize: size });
@@ -322,7 +321,7 @@ export class SettingsService {
     return this.widgetHistoryDisabled$;
   }
   public getWidgetHistoryDisabled(): boolean {
-    return this.config.settings().widgetHistoryDisabled;
+    return this.config.settings.widgetHistoryDisabled();
   }
   public setWidgetHistoryDisabled(disabled: boolean): void {
     this.config.setSettings({ widgetHistoryDisabled: disabled });
@@ -332,7 +331,7 @@ export class SettingsService {
     return this.wakeLockDisabled$;
   }
   public getWakeLockDisabled(): boolean {
-    return this.config.settings().wakeLockDisabled;
+    return this.config.settings.wakeLockDisabled();
   }
   /**
    * Sets where this display reads widget history, and saves it with the display's settings.
@@ -352,7 +351,7 @@ export class SettingsService {
     return this.splitShellSwipeDisabled$;
   }
   public getSplitShellSwipeDisabled(): boolean {
-    return this.config.settings().splitShellSwipeDisabled;
+    return this.config.settings.splitShellSwipeDisabled();
   }
   public setSplitShellSwipeDisabled(enabled: boolean): void {
     this.config.setSettings({ splitShellSwipeDisabled: enabled });
@@ -362,7 +361,7 @@ export class SettingsService {
     return this.splitShellWidth$;
   }
   public getSplitShellWidth(): number {
-    return this.config.settings().splitShellWidth;
+    return this.config.settings.splitShellWidth();
   }
   /** @param width The dashboard's share of the screen, kept between 0.1 and 0.9. */
   public setSplitShellWidth(width: number): void {
@@ -370,7 +369,7 @@ export class SettingsService {
   }
 
   public getNightModeBrightness(): number {
-    return this.config.settings().nightModeBrightness;
+    return this.config.settings.nightModeBrightness();
   }
 
   public setNightModeBrightness(brightness: number): void {
@@ -411,7 +410,7 @@ export class SettingsService {
     return this.notificationConfig$;
   }
   public getNotificationConfig(): INotificationConfig {
-    return this.config.settings().notificationConfig;
+    return this.config.settings.notificationConfig();
   }
   public setNotificationConfig(notificationConfig: INotificationConfig) {
     this.config.setSettings({ notificationConfig });
@@ -426,17 +425,10 @@ export class SettingsService {
    * @example if (settings.browserConfig()) { offerToCopyIt(); }
    */
   public browserConfig(): IConfig | null {
-    const read = (key: string): unknown => {
-      try {
-        return JSON.parse(localStorage.getItem(key) ?? 'null');
-      } catch {
-        return null;
-      }
-    };
-    const app = read('appConfig') as IAppConfig | null;
-    const dashboards = read('dashboardsConfig');
+    const app = readStoredJson('appConfig') as IAppConfig | null;
+    const dashboards = readStoredJson('dashboardsConfig');
     if (!app || !Array.isArray(dashboards) || dashboards.length === 0) return null;
-    return { app, dashboards: dashboards as Dashboard[], theme: read('themeConfig') as IThemeConfig | null };
+    return { app, dashboards: dashboards as Dashboard[], theme: readStoredJson('themeConfig') as IThemeConfig | null };
   }
 
   /**
@@ -577,9 +569,8 @@ export class SettingsService {
 
   // builds config data oject from running data
   private buildAppStorageObject(): IAppConfig {
-    const settings: Partial<IKipSettings> = { ...this.config.settings() };
-    delete settings.themeName; // saved in the theme part
-    return { ...settings, configVersion: this.configVersion ?? LATEST_CONFIG_VERSION, dataSets: this.dataSets } as IAppConfig;
+    // The theme has its own part.
+    return { ...omit(this.config.settings(), 'themeName'), configVersion: this.configVersion ?? LATEST_CONFIG_VERSION, dataSets: this.dataSets };
   }
 
   private buildDashboardStorageObject() {
@@ -587,7 +578,7 @@ export class SettingsService {
   }
 
   private buildThemeStorageObject(): IThemeConfig {
-    return { themeName: this.config.settings().themeName };
+    return { themeName: this.config.settings.themeName() };
   }
 
   private patchSharedConfig(objType: TConfigPart, value: unknown): void {

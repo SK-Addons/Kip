@@ -180,8 +180,8 @@ describe('ConfigWriterService', () => {
 
   it('saves in this browser without an account', async () => {
     session.set(sessionOf('anonymous'));
-    identity.set('browser');
-    writer.queue([op('themeName', 'night', 'browser')]);
+    identity.set('none');
+    writer.queue([op('themeName', 'night', 'none')]);
 
     await vi.advanceTimersByTimeAsync(500);
 

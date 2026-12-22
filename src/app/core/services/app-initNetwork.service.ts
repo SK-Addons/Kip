@@ -16,7 +16,7 @@ import { SsoSignInService } from '../session/sso-sign-in.service';
 import { ssoProviderName } from '../session/sso-sign-in.util';
 import type { ISsoInfo } from '../interfaces/signalk-auth.interfaces';
 import { defaultConfig } from '../../../default-config/config.blank.const';
-import { DeviceConfigService } from '../config/device-config.service';
+import { LocalConfigService } from '../config/local-config.service';
 import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
 import { DialogService } from './dialog.service';
 import { DataService } from './data.service';
@@ -62,7 +62,7 @@ export class AppNetworkInitService {
 
   private readonly connection = inject(SignalKConnectionService);
   private readonly auth = inject(AuthenticationService);
-  private readonly deviceConfig = inject(DeviceConfigService);
+  private readonly localConfig = inject(LocalConfigService);
   private readonly config = inject(ConfigService);
   private readonly sso = inject(SsoSignInService);
   private readonly connectionStateMachine = inject(ConnectionStateMachine);
@@ -114,7 +114,7 @@ export class AppNetworkInitService {
       this.showStartupStep('Checking sign-in...');
       let session = await sessionCheck;
       if (session.kind === 'user') this.sso.resetAutoAttempts();
-      if (needsSignInPage(session, this.deviceConfig.signInExpected())) {
+      if (needsSignInPage(session, this.localConfig.signInExpected())) {
         if (await this.signInAtStartup()) return;
         session = this.auth.session();
       }
@@ -260,7 +260,7 @@ export class AppNetworkInitService {
    */
   private async connectToServer(): Promise<void> {
     try {
-      await this.connection.initializeConnection(!this.deviceConfig.unsubscribeRemoteSources());
+      await this.connection.initializeConnection(!this.localConfig.unsubscribeRemoteSources());
     } catch (error) {
       console.warn('[AppInit Network Service] Connection failed. Waiting for the HTTP retries.', error);
       const finalState = await this.waitForHttpRetryCompletion();
@@ -329,7 +329,7 @@ export class AppNetworkInitService {
   private async signInAtStartup(): Promise<boolean> {
     const sso = this.auth.session().sso;
     // Automatic SSO (D14): only for someone who chose to sign in on this display, not after a Sign out.
-    if (sso.enabled && sso.autoLogin && this.deviceConfig.signInExpected() && this.sso.autoSignIn(sso) === 'redirected') {
+    if (sso.enabled && sso.autoLogin && this.localConfig.signInExpected() && this.sso.autoSignIn(sso) === 'redirected') {
       this.leaveForSso(sso);
       return true;
     }
@@ -345,7 +345,7 @@ export class AppNetworkInitService {
         }
         continue;
       }
-      this.deviceConfig.setSignInExpected(result === 'signed-in' || result === 'sso');
+      this.localConfig.setSignInExpected(result === 'signed-in' || result === 'sso');
       if (result === 'sso') {
         this.sso.signIn(sso);
         this.leaveForSso(sso);
@@ -371,7 +371,7 @@ export class AppNetworkInitService {
       stopped = true;
       this.auth.cancelDeviceAccessRequest();
     });
-    const outcome = await this.auth.requestDeviceAccess(this.deviceConfig.kipUUID());
+    const outcome = await this.auth.requestDeviceAccess(this.localConfig.kipUUID());
     if (!stopped) waiting.close();
     await closed;
     if (outcome === 'denied' || outcome === 'failed') {

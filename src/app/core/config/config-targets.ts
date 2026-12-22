@@ -44,23 +44,32 @@ export class ReadOnlyTarget implements IConfigTarget {
 /** This browser (S4): the settings in `appConfig`, the theme in `themeConfig`. */
 export class BrowserTarget implements IConfigTarget {
   public write(operations: readonly IConfigOperation[]): Promise<ISkHttpResult<unknown>> {
-    const app = read('appConfig');
-    const theme = read('themeConfig');
-    for (const { key, value } of operations) {
-      if (key === 'themeName') theme['themeName'] = value;
-      else app[key] = value;
-    }
-    localStorage.setItem('appConfig', JSON.stringify(app));
-    localStorage.setItem('themeConfig', JSON.stringify(theme));
+    const theme = operations.filter(({ key }) => key === 'themeName');
+    const app = operations.filter(({ key }) => key !== 'themeName');
+    if (app.length > 0) update('appConfig', app);
+    if (theme.length > 0) update('themeConfig', theme);
     return Promise.resolve(SAVED);
   }
 }
 
-function read(key: string): Record<string, unknown> {
+/**
+ * Reads a JSON value kept in this browser.
+ *
+ * @param key The `localStorage` key.
+ * @returns The value, or null when there is none or it cannot be read.
+ * @example const app = readStoredJson('appConfig') as IAppConfig | null;
+ */
+export function readStoredJson(key: string): unknown {
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
-    return stored && typeof stored === 'object' ? stored as Record<string, unknown> : {};
+    return JSON.parse(localStorage.getItem(key) ?? 'null');
   } catch {
-    return {};
+    return null;
   }
+}
+
+function update(key: string, operations: readonly IConfigOperation[]): void {
+  const stored = readStoredJson(key);
+  const object: Record<string, unknown> = stored && typeof stored === 'object' ? stored as Record<string, unknown> : {};
+  for (const { key: setting, value } of operations) object[setting] = value;
+  localStorage.setItem(key, JSON.stringify(object));
 }

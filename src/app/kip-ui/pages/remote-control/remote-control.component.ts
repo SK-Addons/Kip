@@ -6,7 +6,7 @@ import { MatListModule } from '@angular/material/list';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { IKipDisplayInfo, IKipDisplayScreen } from '../../../core/interfaces/app-interfaces';
-import { DeviceConfigService } from '../../../core/config/device-config.service';
+import { LocalConfigService } from '../../../core/config/local-config.service';
 import { TileLargeIconComponent } from '../../shared/tile-large-icon/tile-large-icon.component';
 import { MatIconModule } from '@angular/material/icon';
 import { DataService } from '../../../core/services/data.service';
@@ -28,7 +28,7 @@ export class RemoteControlComponent {
   private readonly _destroyRef = inject(DestroyRef);
 
   protected readonly pageTitle = 'Remote Control';
-  private readonly appID = inject(DeviceConfigService).kipUUID();
+  private readonly appID = inject(LocalConfigService).kipUUID();
   private displayId = signal<string | null>(null);
   protected selectedDisplayButtonId = signal<string | null>(null);
   protected readonly screensLoading = signal<boolean>(false);

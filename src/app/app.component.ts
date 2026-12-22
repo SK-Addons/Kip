@@ -1,6 +1,6 @@
 import { Component, OnDestroy, inject, effect, Signal, DestroyRef, viewChild, ElementRef, untracked, computed } from '@angular/core';
 import { AuthenticationService } from './core/session/authentication.service';
-import { DeviceConfigService } from './core/config/device-config.service';
+import { LocalConfigService } from './core/config/local-config.service';
 import { SettingsService } from './core/services/settings.service';
 import { isAutoUpgradable } from './core/config/config-file';
 import { SignalKDeltaService } from './core/services/signalk-delta.service';
@@ -71,7 +71,7 @@ export class AppComponent implements OnDestroy {
   private readonly _appNetworkInit = inject(AppNetworkInitService);
   private readonly _historySeriesReconcile = inject(DashboardHistorySeriesSyncService);
   public readonly authenticationService = inject(AuthenticationService);
-  private readonly deviceConfig = inject(DeviceConfigService);
+  private readonly localConfig = inject(LocalConfigService);
   private readonly _dataSet = inject(DatasetStreamService);
 
   // ============================================================================
@@ -136,7 +136,7 @@ export class AppComponent implements OnDestroy {
       .pipe(takeUntilDestroyed(this._destroyRef))
       .subscribe(() => {
         // A user signed in: from now on this device signs in, also after the session expires.
-        if (this.authenticationService.isUserSession()) this.deviceConfig.setSignInExpected(true);
+        if (this.authenticationService.isUserSession()) this.localConfig.setSignInExpected(true);
         // Stay on the page shown now (for example Settings, after Sign out or Switch user).
         this.settings.reloadApp(true);
       });

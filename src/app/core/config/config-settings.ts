@@ -30,7 +30,7 @@ export interface IKipSettings {
 
 export type TSettingKey = keyof IKipSettings;
 
-/** The settings of a configuration that has none saved: KIP's blank configuration. */
+/** The settings of a configuration that has none saved: KIP's blank configuration's. The `??` only satisfy `IAppConfig`'s optional fields. */
 export const DEFAULT_SETTINGS: Readonly<IKipSettings> = {
   autoNightMode: DefaultAppConfig.autoNightMode,
   redNightMode: DefaultAppConfig.redNightMode,
@@ -43,36 +43,40 @@ export const DEFAULT_SETTINGS: Readonly<IKipSettings> = {
   splitShellSide: DefaultAppConfig.splitShellSide ?? 'left',
   splitShellSwipeDisabled: DefaultAppConfig.splitShellSwipeDisabled ?? false,
   splitShellWidth: DefaultAppConfig.splitShellWidth ?? 0.5,
-  widgetHistoryDisabled: false,
-  historyProvider: 'kip',
+  widgetHistoryDisabled: DefaultAppConfig.widgetHistoryDisabled ?? false,
+  historyProvider: DefaultAppConfig.historyProvider ?? 'kip',
   wakeLockDisabled: DefaultAppConfig.wakeLockDisabled ?? false,
+  // Not the blank configuration's `medium`: a user who has not chosen follows the default title size.
   widgetTitleSize: undefined,
   themeName: DefaultThemeConfig.themeName
 };
 
-const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
-const isString = (value: unknown): value is string => typeof value === 'string';
-const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
-const isObject = (value: unknown): value is object => !!value && typeof value === 'object' && !Array.isArray(value);
+type TRule<T> = (value: unknown) => T | undefined;
+const bool: TRule<boolean> = value => typeof value === 'boolean' ? value : undefined;
+const text: TRule<string> = value => typeof value === 'string' ? value : undefined;
+const object = <T>(): TRule<T> => value => value && typeof value === 'object' && !Array.isArray(value) ? value as T : undefined;
+const between = (min: number, max: number): TRule<number> =>
+  value => typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : undefined;
+const oneOf = <T>(...choices: readonly T[]): TRule<T> => value => choices.find(choice => choice === value);
 
 /** Each setting's check, and its fix for a value out of bounds. A value that fails the check keeps the default. */
-const RULES: { [K in TSettingKey]: (value: unknown) => IKipSettings[K] | undefined } = {
-  autoNightMode: value => isBoolean(value) ? value : undefined,
-  redNightMode: value => isBoolean(value) ? value : undefined,
-  nightModeBrightness: value => isNumber(value) ? Math.min(1, Math.max(0, value)) : undefined,
-  isRemoteControl: value => isBoolean(value) ? value : undefined,
-  instanceName: value => isString(value) ? value : undefined,
-  unitDefaults: value => isObject(value) ? value as IUnitDefaults : undefined,
-  notificationConfig: value => isObject(value) ? value as INotificationConfig : undefined,
-  splitShellEnabled: value => isBoolean(value) ? value : undefined,
-  splitShellSide: value => value === 'left' || value === 'right' ? value : undefined,
-  splitShellSwipeDisabled: value => isBoolean(value) ? value : undefined,
-  splitShellWidth: value => isNumber(value) ? Math.min(0.9, Math.max(0.1, value)) : undefined,
-  widgetHistoryDisabled: value => isBoolean(value) ? value : undefined,
-  historyProvider: value => value === 'kip' || value === 'default' ? value : undefined,
-  wakeLockDisabled: value => isBoolean(value) ? value : undefined,
-  widgetTitleSize: value => WIDGET_TITLE_SIZES.find(size => size === value),
-  themeName: value => isString(value) ? value : undefined
+const RULES: { [K in TSettingKey]: TRule<IKipSettings[K]> } = {
+  autoNightMode: bool,
+  redNightMode: bool,
+  nightModeBrightness: between(0, 1),
+  isRemoteControl: bool,
+  instanceName: text,
+  unitDefaults: object<IUnitDefaults>(),
+  notificationConfig: object<INotificationConfig>(),
+  splitShellEnabled: bool,
+  splitShellSide: oneOf('left', 'right'),
+  splitShellSwipeDisabled: bool,
+  splitShellWidth: between(0.1, 0.9),
+  widgetHistoryDisabled: bool,
+  historyProvider: oneOf<THistoryProviderChoice>('kip', 'default'),
+  wakeLockDisabled: bool,
+  widgetTitleSize: oneOf(...WIDGET_TITLE_SIZES),
+  themeName: text
 };
 
 /**

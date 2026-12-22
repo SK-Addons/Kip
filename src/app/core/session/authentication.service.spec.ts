@@ -81,10 +81,10 @@ describe('AuthenticationService', () => {
       expect(service.identity()).toBe('user:captain');
 
       await answerStatus({ status: 'notLoggedIn', authenticationRequired: true, readOnlyAccess: true });
-      expect(service.identity()).toBe('browser');
+      expect(service.identity()).toBe('none');
 
       await answerStatus({ status: 'notLoggedIn', authenticationRequired: false });
-      expect(service.identity()).toBe('browser');
+      expect(service.identity()).toBe('open');
     });
 
     it('tells a read-only user it cannot write', async () => {

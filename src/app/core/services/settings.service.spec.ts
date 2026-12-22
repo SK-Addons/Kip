@@ -45,12 +45,18 @@ describe('SettingsService', () => {
         providers: [
           SettingsService,
           { provide: StorageService, useValue: storageMock },
-          { provide: MatSnackBar, useValue: snackMock }
+          { provide: MatSnackBar, useValue: snackMock },
+          {
+            provide: ConfigWriterService,
+            useValue: {
+              access: signal(configAccessFor(sessionOf('user', { name: 'captain', level: 'readwrite' }))),
+              pendingWrites: signal(0), lastError: signal(null), setActive: vi.fn(), queue: vi.fn(), discard: vi.fn()
+            }
+          }
         ]
       });
 
       service = TestBed.inject(SettingsService);
-      service.configStorage = 'server';
       vi.spyOn(service, 'reloadApp').mockImplementation(() => undefined);
     });
 
@@ -105,6 +111,7 @@ describe('SettingsService', () => {
     let writeRefused$: Subject<void>;
     let getDefaultConfigTemplate: ReturnType<typeof vi.fn>;
     let writer: { setActive: ReturnType<typeof vi.fn>; queue: ReturnType<typeof vi.fn> };
+    let access: ReturnType<typeof signal<ReturnType<typeof configAccessFor>>>;
 
     /** Starts SettingsService with the configuration on the server (signed in) or in the browser. */
     const start = (configVersion: number, signedIn: boolean, appExtra: Record<string, unknown> = {}, level: TSkUserLevel = 'readwrite'): SettingsService => {
@@ -120,6 +127,7 @@ describe('SettingsService', () => {
       getDefaultConfigTemplate = vi.fn().mockResolvedValue(null);
       const session = signedIn ? sessionOf('user', { name: 'captain', level }) : sessionOf('anonymous');
       writer = { setActive: vi.fn(), queue: vi.fn() };
+      access = signal(configAccessFor(session));
       TestBed.configureTestingModule({
         providers: [
           {
@@ -135,10 +143,10 @@ describe('SettingsService', () => {
             }
           },
           { provide: MatSnackBar, useValue: { open: snackOpen } },
-          { provide: AuthenticationService, useValue: { isSignedIn: signal(signedIn), session: signal(session), refreshLoginStatus, identity: signal(signedIn ? 'user:captain' : 'browser'), identityChanged$: new Subject<void>() } },
+          { provide: AuthenticationService, useValue: { isSignedIn: signal(signedIn), session: signal(session), refreshLoginStatus, identity: signal(signedIn ? 'user:captain' : 'none'), identityChanged$: new Subject<void>() } },
           {
             provide: ConfigWriterService,
-            useValue: { ...writer, access: signal(configAccessFor(session)), pendingWrites: signal(0), lastError: signal(null) }
+            useValue: { ...writer, access, pendingWrites: signal(0), lastError: signal(null), discard: vi.fn() }
           }
         ]
       });
@@ -225,13 +233,18 @@ describe('SettingsService', () => {
       refreshLoginStatus.mockResolvedValue(sessionOf('user', { name: 'captain', level: 'readonly' }));
       patchConfig.mockClear();
 
+      refreshLoginStatus.mockImplementation(async () => {
+        const readOnly = sessionOf('user', { name: 'captain', level: 'readonly' });
+        access.set(configAccessFor(readOnly));
+        return readOnly;
+      });
+
       writeRefused$.next();
       await vi.waitFor(() => expect(service.configStorage).toBe('server-read-only'));
       service.saveDashboards([]);
 
       expect(refreshLoginStatus).toHaveBeenCalledWith({ force: true });
       expect(patchConfig).not.toHaveBeenCalled();
-      expect(snackOpen).toHaveBeenCalledTimes(1);
     });
 
     it('D9 leaves a refused save to the restart when the user is no longer signed in', async () => {
@@ -264,7 +277,7 @@ describe('SettingsService', () => {
 
       service.setWidgetTitleSize('proportional');
 
-      expect(writer.queue).toHaveBeenCalledWith([{ key: 'widgetTitleSize', value: 'proportional', identity: 'browser' }]);
+      expect(writer.queue).toHaveBeenCalledWith([{ key: 'widgetTitleSize', value: 'proportional', identity: 'none' }]);
     });
   });
 });
