@@ -20,6 +20,7 @@ import { NotificationOverlayService } from '../notifications/notification-overla
 import { NotificationsService } from '../notifications/notifications.service';
 import { PathDiscoveryService } from '../data/path-discovery.service';
 import { RemoteDashboardsService } from '../dashboard/remote-dashboards.service';
+import { RemoteDisplaysService } from '../dashboard/remote-displays.service';
 import { ShortcutsService } from '../input/shortcuts.service';
 import { SidebarsService } from '../ui/sidebars.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
@@ -57,6 +58,7 @@ export const SESSION_SERVICES = [
   NotificationsService,
   PathDiscoveryService,
   RemoteDashboardsService,
+  RemoteDisplaysService,
   SessionStartService,
   SettingsSyncService,
   ShortcutsService,

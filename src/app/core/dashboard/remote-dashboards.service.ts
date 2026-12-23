@@ -159,7 +159,7 @@ export class RemoteDashboardsService {
   private clearDisplayOnRemote(kipId: string): void {
     this.setActiveDashboardOnRemote(kipId, null);
     this.setScreensOnRemote(kipId, null);
-    this.clearActiveScreenOnRemote(kipId, null);
+    this.requestActiveScreen(kipId, null);
   }
 
   private clearActiveDashboardOnServer() {
@@ -220,30 +220,35 @@ export class RemoteDashboardsService {
   }
 
   /**
-   * Publishes a remote screen-change request command for a target display.
+   * Asks a display to show another of its dashboards.
    *
    * @param kipId Target display UUID.
-   * @param screenIdx Requested dashboard index, or `null` to clear request.
-   * @returns `void`.
+   * @param screenIdx Requested dashboard index, or `null` to clear the request.
+   * @param errorLabel For a request of the user: starts the message shown if the server refuses it.
+   * @returns The request's id, or `null` when nothing was sent: the session may not change data, or the request was
+   * not accepted.
    *
    * @example
    * ```ts
-   * remoteDashboards.clearActiveScreenOnRemote('881d9185-426e-4dc3-bb95-ed58b81392c1', 1);
+   * remoteDashboards.requestActiveScreen('881d9185-426e-4dc3-bb95-ed58b81392c1', 1);
    * ```
    */
-  public clearActiveScreenOnRemote(kipId: string, screenIdx: number | null): void {
+  public requestActiveScreen(kipId: string, screenIdx: number | null, errorLabel?: string): string | null {
     const payload: IRemoteScreenCommand = { displayId: kipId, screenIdx };
-    this.publish(this.COMMAND_REQUEST_ACTIVE_SCREEN_PATH, payload, 'Error clearing active screen request path');
+    return this.publish(this.COMMAND_REQUEST_ACTIVE_SCREEN_PATH, payload, 'Error requesting another active dashboard', errorLabel);
   }
 
   /**
    * Sends a remote control command to the server. A session that may not change data (read only, or
-   * not signed in) sends nothing: the server would refuse it.
+   * not signed in) sends nothing: the server would refuse it. Returns the request's id, or `null` when nothing
+   * was sent.
    */
-  private publish(path: string, payload: unknown, failure: string): void {
-    if (!this.auth.canWrite()) return;
-    if (!this.requests.putRequest(path, payload, this.kipId())) {
+  private publish(path: string, payload: unknown, failure: string, errorLabel?: string): string | null {
+    if (!this.auth.canWrite()) return null;
+    const requestId = this.requests.putRequest(path, payload, this.kipId(), errorLabel);
+    if (!requestId) {
       console.error(`[Remote Dashboards] ${failure}: request was not accepted`);
     }
+    return requestId;
   }
 }

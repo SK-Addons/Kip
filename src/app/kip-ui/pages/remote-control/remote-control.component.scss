@@ -1,12 +1,19 @@
+@use '@angular/material' as mat;
+
 .sidenav-remote-control-container {
-  height: calc(100% - 63px - 24px);
-  width: calc(100% - 48px);
-  margin: 0px 24px 24px 24px;
+  height: calc(100% - 63px - var(--kip-work-page-margin));
+  width: calc(100% - 2 * var(--kip-work-page-margin));
+  margin: 0 var(--kip-work-page-margin) var(--kip-work-page-margin);
   border: 1px solid var(--mat-sys-outline-variant);
+
+  @include mat.sidenav-overrides((
+    container-width: 150px,
+  ));
 }
 
-mat-sidenav {
-  width: 150px;
+.no-remote {
+  text-align: center;
+  font-style: italic;
 }
 
 .loading-container {
@@ -14,7 +21,7 @@ mat-sidenav {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--kip-work-page-margin);
 }
 
 .sidenav-remote-control-content {
@@ -38,6 +45,15 @@ tile-large-icon {
   width: 190px;
 }
 
+// In place of the displays, when the session may not control them: in the middle of the page.
+.no-access {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(100% - 63px);
+  padding-inline: var(--kip-work-page-margin);
+}
+
 .empty-state-msg {
   display: flex;
   flex-direction: column;
@@ -49,7 +65,7 @@ tile-large-icon {
   min-height: 70vh;
   padding: 2rem;
   text-align: center;
-  color: var(--mat-sys-outline-variant);
+  color: var(--mat-sys-on-surface-variant);
   font-style: italic;
 }
 

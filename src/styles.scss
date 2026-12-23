@@ -34,8 +34,10 @@
   // the gap between tiles on the dashboard (Gridstack margin 4 px on each side).
   --kip-widget-card-gap: 8px;
   // Page layout, which Material has no token for: the margin around a page's content (Material 3 layout
-  // margin) and the space between its sections.
+  // margin), narrower on a page to work in than on one to read, and the space between its sections.
+  // Which one to use: docs/app-styling.md, Page margins.
   --kip-page-margin: 24px;
+  --kip-work-page-margin: 16px;
   --kip-page-gap: 16px;
 
   // Unit symbols after a value (.kip-unit, .kip-degree): sizes and gap in value font sizes.

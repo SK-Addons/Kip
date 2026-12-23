@@ -102,6 +102,7 @@ Control which dashboard is shown on another KIP instance (for example: a mast di
 ### Requirements
 - Both devices must be connected to the same Signal K server.
 - You must be signed in on both devices (Settings › Connectivity, Session block).
+- Both devices need Read/Write access. Without it, Settings does not show Remote Control.
 - The target device must explicitly allow remote control (Display tab → Remote Control option group).
 
 ### Good Naming Practice
@@ -127,6 +128,7 @@ If multiple devices log in with the same Signal K user to share configuration, t
 |---------|----------------|
 | Target device not listed | Is remote control enabled there? Is Instance Name set? Both on same Signal K server? |
 | No highlight / not switching | Confirm target device stays online (no sleep / browser closed). Refresh controller panel. |
+| Remote Control is not in Settings | You need Read/Write access on the controlling device. See who is signed in, and with which access, in Settings › Connectivity. |
 | Wrong device switched | Two devices share same Instance Name—rename one. |
 | Works, then stops | Network drop or Signal K reconnect in progress—wait a few seconds or reload. |
 

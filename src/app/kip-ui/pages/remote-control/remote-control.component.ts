@@ -1,227 +1,61 @@
-import { Component, computed, effect, inject, signal, DestroyRef } from '@angular/core';
-import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
-import { PageContentDirective } from '../../shared/page-content/page-content.directive';
-import { MatSidenavModule } from '@angular/material/sidenav';
-import { MatListModule } from '@angular/material/list';
-import { MatButtonModule } from '@angular/material/button';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { IKipDisplayInfo, IKipDisplayScreen } from '../../../core/interfaces/app-interfaces';
-import { LocalConfigService } from '../../../core/config/local-config.service';
-import { TileLargeIconComponent } from '../../shared/tile-large-icon/tile-large-icon.component';
+import { Component, computed, DestroyRef, inject, linkedSignal } from '@angular/core';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
-import { DataService } from '../../../core/data/data.service';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription } from 'rxjs';
-import { SignalkRequestsService } from '../../../core/signalk/signalk-requests.service';
+import { MatListModule } from '@angular/material/list';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSidenavModule } from '@angular/material/sidenav';
+import { map, of, startWith, switchMap } from 'rxjs';
+import { RemoteDisplaysService } from '../../../core/dashboard/remote-displays.service';
+import type { IKipDisplayInfo } from '../../../core/interfaces/app-interfaces';
+import { AuthenticationService } from '../../../core/session/authentication.service';
+import { PageContentDirective } from '../../shared/page-content/page-content.directive';
+import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { TileLargeIconComponent } from '../../shared/tile-large-icon/tile-large-icon.component';
 
 @Component({
   selector: 'remote-control',
-  imports: [ PageHeaderComponent, PageContentDirective, MatSidenavModule, MatListModule, MatButtonModule, MatProgressSpinnerModule, TileLargeIconComponent, MatIconModule ],
+  imports: [PageHeaderComponent, PageContentDirective, MatSidenavModule, MatListModule, MatProgressSpinnerModule, TileLargeIconComponent, MatIconModule],
   templateUrl: './remote-control.component.html',
   styleUrl: './remote-control.component.scss'
 })
 export class RemoteControlComponent {
-  private readonly COMMAND_REQUEST_ACTIVE_SCREEN_PATH = 'self.kip.remote.requestActiveScreen';
-
-  private readonly _data = inject(DataService);
-  private readonly _requests = inject(SignalkRequestsService);
-  private readonly _destroyRef = inject(DestroyRef);
+  private readonly remoteDisplays = inject(RemoteDisplaysService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly pageTitle = 'Remote Control';
-  /** This display's id: a reset of its connection gives it a new one. */
-  private readonly appID = inject(LocalConfigService).kipUUID;
-  private displayId = signal<string | null>(null);
-  protected selectedDisplayButtonId = signal<string | null>(null);
-  protected readonly screensLoading = signal<boolean>(false);
-  private readonly displaysMap = signal<Record<string, IKipDisplayInfo>>({});
-  private selectedDisplaySub: Subscription | null = null;
-  private selectedScreenIndexSub: Subscription | null = null;
-  private boundDisplayId: string | null = null;
-
-  protected readonly displays = computed<IKipDisplayInfo[]>(() => {
-    const items = Object.values(this.displaysMap());
-    return items
-      .filter(display => display.displayId !== this.appID())
-      .sort((a, b) => {
-        const nameA = (a.displayName ?? '').toLowerCase();
-        const nameB = (b.displayName ?? '').toLowerCase();
-        if (nameA && nameB) return nameA.localeCompare(nameB);
-        if (nameA) return -1;
-        if (nameB) return 1;
-        return a.displayId.localeCompare(b.displayId);
-      });
+  protected readonly canWrite = inject(AuthenticationService).canWrite;
+  protected readonly displays = toSignal(this.remoteDisplays.displays$, { initialValue: [] });
+  /** The display whose dashboards show: the user's choice while it is there, else the first one. */
+  protected readonly selectedDisplayId = linkedSignal<IKipDisplayInfo[], string | null>({
+    source: this.displays,
+    computation: (displays, previous) =>
+      displays.find(display => display.displayId === previous?.value)?.displayId ?? displays[0]?.displayId ?? null
   });
-  protected readonly screens = signal<IKipDisplayScreen>([]);
-  protected readonly activeScreenIdx = signal<number | null>(null);
 
+  private readonly selectedDisplayId$ = toObservable(this.selectedDisplayId);
+  /** The dashboards of the selected display; `null` until they are read. */
+  protected readonly screens = toSignal(this.selectedDisplayId$.pipe(
+    switchMap(id => id ? this.remoteDisplays.screens(id).pipe(startWith(null)) : of([]))
+  ), { initialValue: [] });
+  protected readonly screensLoading = computed(() => this.screens() === null);
 
-  constructor() {
-    this._data.subscribePathTree('self.displays.*')
-      .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe(({ path, update }) => {
-        this.updateDisplayCatalog(path, update.data.value);
-      });
-
-    effect(() => {
-      const remoteDisplays = this.displays();
-      const selectedId = this.selectedDisplayButtonId();
-
-      if (!remoteDisplays.length) {
-        this.displayDashboards(null);
-        return;
-      }
-
-      if (!selectedId || !remoteDisplays.some(display => display.displayId === selectedId)) {
-        this.displayDashboards(remoteDisplays[0].displayId);
-      }
-    });
-
-    effect(() => {
-      this.rebindSelectedDisplaySubscriptions(this.displayId());
-    });
-
-    this._destroyRef.onDestroy(() => this.releaseBoundDisplaySubscriptions());
-  }
-
-  private updateDisplayCatalog(path: string, value: unknown): void {
-    const displayId = this.extractDisplayId(path);
-    if (!displayId || displayId === this.appID()) {
-      return;
-    }
-
-    const rootPath = `self.displays.${displayId}`;
-
-    this.displaysMap.update(currentMap => {
-      const nextMap = { ...currentMap };
-
-      if (path === rootPath && (value === null || typeof value === 'undefined')) {
-        delete nextMap[displayId];
-        return nextMap;
-      }
-
-      const existing = nextMap[displayId] ?? { displayId, displayName: null };
-      let displayName = existing.displayName;
-
-      if (path === rootPath && value && typeof value === 'object') {
-        const node = value as { displayName?: unknown };
-        if (typeof node.displayName === 'string') {
-          displayName = node.displayName;
-        } else if (node.displayName === null) {
-          displayName = null;
-        }
-      }
-
-      nextMap[displayId] = { displayId, displayName };
-      return nextMap;
-    });
-  }
-
-  /** Release the DataService registrations for whichever displayId is currently bound, if any. */
-  private releaseBoundDisplaySubscriptions(): void {
-    const displayId = this.boundDisplayId;
-    if (!displayId) return;
-    this._data.unsubscribePath(`self.displays.${displayId}`, 'default');
-    this._data.unsubscribePath(`self.displays.${displayId}.screenIndex`, 'default');
-    this.boundDisplayId = null;
-  }
-
-  private rebindSelectedDisplaySubscriptions(displayId: string | null): void {
-    this.selectedDisplaySub?.unsubscribe();
-    this.selectedDisplaySub = null;
-    this.selectedScreenIndexSub?.unsubscribe();
-    this.selectedScreenIndexSub = null;
-    this.releaseBoundDisplaySubscriptions();
-
-    if (!displayId) {
-      this.screensLoading.set(false);
-      this.screens.set([]);
-      this.activeScreenIdx.set(null);
-      return;
-    }
-
-    this.boundDisplayId = displayId;
-    this.screensLoading.set(true);
-
-    this.selectedDisplaySub = this._data.subscribePath(`self.displays.${displayId}`, 'default')
-      .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe(update => {
-        this.screensLoading.set(false);
-
-        const node = update.data.value as { screens?: unknown; displayName?: unknown } | null;
-        const screenItems = Array.isArray(node?.screens)
-          ? node.screens.filter((screen): screen is { id: string; name: string; icon: string } => {
-              return !!screen
-                && typeof screen === 'object'
-                && typeof (screen as { id?: unknown }).id === 'string'
-                && typeof (screen as { name?: unknown }).name === 'string'
-                && typeof (screen as { icon?: unknown }).icon === 'string';
-            })
-          : [];
-
-        this.screens.set(screenItems);
-
-        if (node && Object.prototype.hasOwnProperty.call(node, 'displayName')) {
-          this.displaysMap.update(currentMap => {
-            const existing = currentMap[displayId];
-            if (!existing) return currentMap;
-
-            const nextName = typeof node.displayName === 'string'
-              ? node.displayName
-              : node.displayName === null
-                ? null
-                : existing.displayName;
-
-            if (nextName === existing.displayName) {
-              return currentMap;
-            }
-
-            return {
-              ...currentMap,
-              [displayId]: {
-                ...existing,
-                displayName: nextName
-              }
-            };
-          });
-        }
-      });
-
-    this.selectedScreenIndexSub = this._data.subscribePath(`self.displays.${displayId}.screenIndex`, 'default')
-      .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe(update => {
-        const nextValue = update.data.value;
-        this.activeScreenIdx.set(typeof nextValue === 'number' ? nextValue : null);
-      });
-  }
-
-  private extractDisplayId(path: string): string | null {
-    const match = path.match(/^self\.displays\.([^.]+)(?:\.|$)/);
-    return match?.[1] ?? null;
-  }
-
-  protected displayDashboards(displayId: string | null): void {
-    this.displayId.set(displayId);
-    this.selectedDisplayButtonId.set(displayId);
-  }
+  /** What the display says it shows. A new object each time, so each answer replaces what the user chose here. */
+  private readonly reportedScreen = toSignal(this.selectedDisplayId$.pipe(
+    switchMap(id => id ? this.remoteDisplays.activeScreen(id).pipe(startWith(null)) : of(null)),
+    map(index => ({ index }))
+  ), { initialValue: { index: null } });
+  /** The dashboard marked as shown: the user's choice at once, then what the display says. */
+  protected readonly activeScreenIdx = linkedSignal(() => this.reportedScreen().index);
 
   protected setActiveScreen(screenIdx: number): void {
-    const previous = this.activeScreenIdx();
-    const displayId = this.displayId();
-    if (!displayId) {
-      return;
-    }
+    const displayId = this.selectedDisplayId();
+    if (!displayId) return;
 
-    // Optimistic UI update
     this.activeScreenIdx.set(screenIdx);
-
-    const requestId = this._requests.putRequest(
-      this.COMMAND_REQUEST_ACTIVE_SCREEN_PATH,
-      { displayId, screenIdx },
-      this.appID()
-    );
-    if (!requestId) {
-      console.error('Failed to set active screen: request was not accepted');
-      this.activeScreenIdx.set(previous);
-    }
+    this.remoteDisplays.showScreen(displayId, screenIdx).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(accepted => {
+      // Refused: back to what the display shows, unless the user chose something else meanwhile.
+      const stillChosen = this.selectedDisplayId() === displayId && this.activeScreenIdx() === screenIdx;
+      if (!accepted && stillChosen) this.activeScreenIdx.set(this.reportedScreen().index);
+    });
   }
 }

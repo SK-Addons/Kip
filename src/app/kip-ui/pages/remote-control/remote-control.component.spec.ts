@@ -1,109 +1,122 @@
-import { ApplicationRef } from '@angular/core';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
+import { RemoteDisplaysService } from '../../../core/dashboard/remote-displays.service';
+import type { IKipDisplayInfo, IKipDisplayScreen } from '../../../core/interfaces/app-interfaces';
+import { AuthenticationService } from '../../../core/session/authentication.service';
+import { ensureTestIconsReady } from '../../../../test-helpers/icon-test-utils';
 import { RemoteControlComponent } from './remote-control.component';
-import { DataService } from '../../../core/data/data.service';
+
+const HELM: IKipDisplayInfo = { displayId: 'helm', displayName: 'Helm' };
+const MAST: IKipDisplayInfo = { displayId: 'mast', displayName: 'Mast' };
+const SCREENS: IKipDisplayScreen = [
+  { id: '1', name: 'Navigation', icon: 'dashboard-dashboard' },
+  { id: '2', name: 'Engines', icon: 'dashboard-dashboard' }
+];
 
 describe('RemoteControlComponent', () => {
-  let component: RemoteControlComponent;
   let fixture: ComponentFixture<RemoteControlComponent>;
+  let element: HTMLElement;
+  const canWrite = signal(true);
+  const showScreen = vi.fn<(displayId: string, screenIdx: number) => Observable<boolean>>();
+  let answer$: Subject<boolean>;
+  const screens = vi.fn<(displayId: string) => Observable<IKipDisplayScreen>>();
+  let displays$: BehaviorSubject<IKipDisplayInfo[]>;
+  let screens$: BehaviorSubject<IKipDisplayScreen>;
+  let active$: BehaviorSubject<number | null>;
+
+  const tiles = () => [...element.querySelectorAll<HTMLElement>('tile-large-icon [role=button]')];
+  const shown = () => tiles().filter(tile => tile.getAttribute('aria-current')).map(tile => tile.textContent?.trim());
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [RemoteControlComponent]
-    })
-    .compileComponents();
-
-    fixture = TestBed.createComponent(RemoteControlComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-});
-
-class FakeDataService {
-  treeSubject = new Subject<{ path: string; update: { data: { value: unknown; timestamp: Date | null }; state: string } }>();
-  unsubCalls: { path: string; source: string }[] = [];
-
-  subscribePathTree() {
-    return this.treeSubject.asObservable();
-  }
-
-  subscribePath() {
-    return new Subject<{ data: { value: unknown; timestamp: Date | null }; state: string }>().asObservable();
-  }
-
-  unsubscribePath(path: string, source: string): void {
-    this.unsubCalls.push({ path, source });
-  }
-}
-
-// A remote display is only picked up once its path payload carries a displayName,
-// mirroring what the real self.displays.<id> root node looks like on the wire.
-function pushDisplay(dataSvc: FakeDataService, displayId: string, displayName: string): void {
-  dataSvc.treeSubject.next({
-    path: `self.displays.${displayId}`,
-    update: { data: { value: { displayName }, timestamp: null }, state: 'normal' }
-  });
-}
-
-describe('RemoteControlComponent releasing DataService registrations', () => {
-  let fixture: ComponentFixture<RemoteControlComponent>;
-  let component: RemoteControlComponent;
-  let dataSvc: FakeDataService;
-  let appRef: ApplicationRef;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+    canWrite.set(true);
+    answer$ = new Subject();
+    showScreen.mockReset().mockReturnValue(answer$);
+    displays$ = new BehaviorSubject([HELM, MAST]);
+    screens$ = new BehaviorSubject(SCREENS);
+    active$ = new BehaviorSubject<number | null>(0);
+    screens.mockReset().mockReturnValue(screens$);
+    TestBed.configureTestingModule({
       imports: [RemoteControlComponent],
-      providers: [{ provide: DataService, useClass: FakeDataService }]
-    }).compileComponents();
-
+      providers: [
+        { provide: RemoteDisplaysService, useValue: { displays$, screens, activeScreen: () => active$, showScreen } },
+        { provide: AuthenticationService, useValue: { canWrite } },
+        { provide: DashboardService, useValue: {} } // for the page header
+      ]
+    });
+    ensureTestIconsReady();
     fixture = TestBed.createComponent(RemoteControlComponent);
-    component = fixture.componentInstance;
-    dataSvc = TestBed.inject(DataService) as unknown as FakeDataService;
-    appRef = TestBed.inject(ApplicationRef);
-    fixture.detectChanges();
+    element = fixture.nativeElement;
+    await fixture.whenStable();
   });
 
-  it('releases the previous display\'s subscriptions when the selected display switches to another one', async () => {
-    pushDisplay(dataSvc, 'display-1', 'One');
-    pushDisplay(dataSvc, 'display-2', 'Two');
-    await appRef.whenStable();
-    fixture.detectChanges();
-
-    // display-1 sorts first alphabetically and is auto-selected; its two path
-    // registrations (screen list + active screen index) should now be live.
-    expect(dataSvc.unsubCalls).toEqual([]);
-
-    component['displayDashboards']('display-2');
-    await appRef.whenStable();
-    fixture.detectChanges();
-
-    // Exact equality (not just toContainEqual) so a regression that releases twice,
-    // or also releases display-2's brand-new registration, would be caught.
-    expect(dataSvc.unsubCalls).toEqual([
-      { path: 'self.displays.display-1', source: 'default' },
-      { path: 'self.displays.display-1.screenIndex', source: 'default' }
-    ]);
+  it('shows the dashboards of the first display, and marks the one it shows', () => {
+    expect(screens).toHaveBeenCalledExactlyOnceWith('helm');
+    expect(tiles().map(tile => tile.textContent?.trim())).toEqual(['Navigation', 'Engines']);
+    expect(shown()).toEqual(['Navigation']);
+    expect(element.querySelector('.settings-warning')).toBeNull();
   });
 
-  it('releases the selected display\'s subscriptions when the component is destroyed', async () => {
-    pushDisplay(dataSvc, 'display-1', 'One');
-    await appRef.whenStable();
-    fixture.detectChanges();
+  it('keeps the chosen display while it is there, then goes back to the first one', async () => {
+    const mast = [...element.querySelectorAll<HTMLButtonElement>('mat-nav-list button')].find(button => button.textContent?.includes('Mast'));
+    mast?.click();
+    await fixture.whenStable();
+    expect(screens).toHaveBeenLastCalledWith('mast');
 
-    expect(dataSvc.unsubCalls).toEqual([]);
+    displays$.next([{ displayId: 'bow', displayName: 'Bow' }, HELM, MAST]);
+    await fixture.whenStable();
+    expect(screens).toHaveBeenLastCalledWith('mast');
 
-    fixture.destroy();
+    displays$.next([HELM]);
+    await fixture.whenStable();
+    expect(screens).toHaveBeenLastCalledWith('helm');
+  });
 
-    expect(dataSvc.unsubCalls).toEqual([
-      { path: 'self.displays.display-1', source: 'default' },
-      { path: 'self.displays.display-1.screenIndex', source: 'default' }
-    ]);
+  it('asks for the dashboard touched and marks it at once, then follows the display', async () => {
+    tiles()[1].click();
+    await fixture.whenStable();
+    expect(showScreen).toHaveBeenCalledExactlyOnceWith('helm', 1);
+    expect(shown()).toEqual(['Engines']);
+
+    active$.next(0);
+    await fixture.whenStable();
+    expect(shown()).toEqual(['Navigation']);
+  });
+
+  it('marks again what the display shows when the server refuses', async () => {
+    tiles()[1].click();
+    await fixture.whenStable();
+    expect(shown()).toEqual(['Engines']);
+
+    answer$.next(false);
+    await fixture.whenStable();
+
+    expect(shown()).toEqual(['Navigation']);
+  });
+
+  it('keeps a later choice when an earlier one is refused', async () => {
+    active$.next(null);
+    const first = new Subject<boolean>();
+    showScreen.mockReturnValueOnce(first);
+    tiles()[0].click();
+    await fixture.whenStable();
+    tiles()[1].click();
+    await fixture.whenStable();
+
+    first.next(false);
+    await fixture.whenStable();
+
+    expect(shown()).toEqual(['Engines']);
+  });
+
+  it('D16 says which access it needs, in place of the displays, for a session that may not change data', async () => {
+    canWrite.set(false);
+    await fixture.whenStable();
+
+    expect(element.querySelector('.settings-warning')?.textContent).toContain('Read/Write');
+    expect(element.querySelector('mat-nav-list')).toBeNull();
+    expect(tiles()).toEqual([]);
   });
 });
