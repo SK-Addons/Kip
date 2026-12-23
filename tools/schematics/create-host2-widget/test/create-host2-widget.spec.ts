@@ -67,6 +67,10 @@ describe('create-host2-widget schematic', () => {
     await expect(run()).rejects.toThrow('Widget already exists: widget-alpha');
   });
 
+  it.each([['3d-view', 'must start with a letter'], ['group', 'already in widget-registry.ts']])('refuses the name %s', async (name, message) => {
+    await expect(run({ name })).rejects.toThrow(message);
+  });
+
   it('skips registration when registerWidget is No', async () => {
     const tree = await run({ name: 'gamma', title: 'Gamma', registerWidget: 'No' });
     expect(read(tree, REGISTRY)).toBe(registrySource);

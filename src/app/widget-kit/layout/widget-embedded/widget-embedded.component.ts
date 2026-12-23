@@ -1,16 +1,13 @@
-import { Component, inject, Type, ViewChild, ViewContainerRef, Input, computed, effect, ComponentRef, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, ViewChild, ViewContainerRef, Input, computed, effect, ComponentRef, OnInit, OnDestroy } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
-import { IWidget, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
+import { IWidget } from '../../../core/interfaces/widgets-interface';
 import { WidgetDataDirective } from '../../../core/widget/widget-data.directive';
 import { WidgetRuntimeDirective } from '../../../core/widget/widget-runtime.directive';
 import { unitColorVar } from '../../../core/theme/theme-colors.util';
 import { WidgetService } from '../../../core/widget/widget.service';
 import { ThemeService, ITheme } from '../../../core/theme/theme.service';
 import { Signal } from '@angular/core';
-
-// Base shape expected from view components
-interface WidgetViewComponentBase { defaultConfig?: IWidgetSvcConfig }
 
 @Component({
   selector: 'widget-embedded',
@@ -86,8 +83,7 @@ export class WidgetEmbeddedComponent implements OnInit, OnDestroy {
   protected theme = toSignal(this.themeService.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
   /** Colour of the unit symbols in the widget: the dim shade of the widget colour. */
   protected readonly unitColor = computed(() => unitColorVar(this._runtime?.options()?.color));
-  private childRef: ComponentRef<WidgetViewComponentBase> | null = null;
-  private compType: Type<WidgetViewComponentBase> | undefined;
+  private childRef: ComponentRef<unknown> | null = null;
   private _destroyed = false;
 
   constructor() {
@@ -111,9 +107,8 @@ export class WidgetEmbeddedComponent implements OnInit, OnDestroy {
   }
 
   private async loadAndCreateChild(type: string): Promise<void> {
-    const resolvedCompType = await this._widgetService.getComponentType(type) as Type<WidgetViewComponentBase> | undefined;
-    if (this._destroyed || !resolvedCompType) return; // host torn down while the chunk loaded
-    this.compType = resolvedCompType;
+    const component = await this._widgetService.getComponentType(type);
+    if (this._destroyed || !component) return; // host torn down while the chunk loaded
 
     // Initialize runtime
     this._runtime?.initialize?.(undefined, this.widgetProperties.config);
@@ -122,8 +117,8 @@ export class WidgetEmbeddedComponent implements OnInit, OnDestroy {
     // Initial diff-based streams wiring (registrations occur when child calls observe)
     this._streams?.applyDataConfigDiff?.(merged);
 
-    if (this.outlet && this.compType) {
-      this.childRef = this.outlet.createComponent(this.compType);
+    if (this.outlet) {
+      this.childRef = this.outlet.createComponent(component);
       this.childRef.setInput('id', this.widgetProperties.uuid);
       this.childRef.setInput('type', this.widgetProperties.type);
       // Pass current theme value; ongoing updates handled by effect in ctor.

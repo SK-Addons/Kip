@@ -34,8 +34,6 @@ export class WidgetTanksComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-
-
   /**
    * Display order, names and KIP palette colour for the Signal K tank types; unknown types sort
    * last under their own name, in the contrast colour.

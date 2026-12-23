@@ -36,10 +36,6 @@ export class WidgetService {
   /** Loaded components, one promise per selector, so repeated and concurrent lookups share one `import()`. */
   private readonly _componentTypePromise = new Map<string, Promise<Type<unknown> | undefined>>();
 
-  get kipWidgets(): readonly WidgetDefinition[] {
-    return this._definitions;
-  }
-
   get categories(): readonly string[] {
     return WIDGET_CATEGORIES;
   }

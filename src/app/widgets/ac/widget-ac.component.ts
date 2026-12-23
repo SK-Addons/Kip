@@ -35,8 +35,6 @@ export class WidgetAcComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-
-
   /** Below this a source counts as having no supply. */
   private static readonly OFF_VOLTS = 50;
   private static readonly LINES: AcLine[] = ['line1', 'line2', 'line3'];

@@ -46,8 +46,6 @@ export class WidgetEngineComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-
-
   /** Readings whose Signal K metadata (display name, display range, zones) the widget uses. */
   private static readonly META_KEYS = new Set(['revolutions', 'oilPressure', 'temperature', 'coolantTemperature', 'alternatorVoltage', 'fuel.rate', 'engineLoad']);
   /** Live readings `applyValue` uses: their staleness counts for the widget. */

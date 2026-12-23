@@ -1,4 +1,4 @@
-import { Component, inject, Type, ViewChild, ViewContainerRef, effect, ComponentRef, OnDestroy, OnInit, untracked, ElementRef, input, inputBinding, computed, Signal } from '@angular/core';
+import { Component, inject, ViewChild, ViewContainerRef, effect, ComponentRef, OnDestroy, OnInit, untracked, ElementRef, input, inputBinding, computed, Signal } from '@angular/core';
 import { WidgetStaleOverlayComponent } from '../widget-stale-overlay/widget-stale-overlay.component';
 import { OuterStaleGroup, StaleGroup } from '../../../widget-kit/stale/stale-group';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -75,7 +75,6 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   /** Colour of the unit symbols in the widget: the dim shade of the widget colour. */
   protected readonly unitColor = computed(() => unitColorVar(this.runtime?.options()?.color));
   private childRef: ComponentRef<unknown> | null = null;
-  private compType: Type<unknown> | undefined;
   private _hasInitialized = false;
   private _destroyed = false;
   private historyOpen = false;
@@ -108,9 +107,8 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
    * render, so it guards against the host being destroyed mid-load and explicitly renders the child.
    */
   private async loadAndCreateChild(type: string): Promise<void> {
-    const resolvedCompType = await this.widgetService.getComponentType(type) as Type<unknown> | undefined;
-    if (this._destroyed || !resolvedCompType) return; // host was torn down while the chunk loaded
-    this.compType = resolvedCompType;
+    const component = await this.widgetService.getComponentType(type);
+    if (this._destroyed || !component) return; // host was torn down while the chunk loaded
 
     const defaultCfg = this.widgetService.getDefaultConfig(type);
 
@@ -121,8 +119,8 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     // Initial diff-based streams wiring (registrations occur when child calls observe)
     this.streams?.applyDataConfigDiff?.(merged);
 
-    if (this.outlet && this.compType) {
-      this.childRef = this.outlet.createComponent(this.compType, {
+    if (this.outlet) {
+      this.childRef = this.outlet.createComponent(component, {
         bindings: [
           inputBinding('id', () => this.widgetProperties().uuid),
           inputBinding('type', () => this.widgetProperties().type),

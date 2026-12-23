@@ -15,7 +15,6 @@ import type { ITheme } from '../../core/theme/theme.service';
 import { TState } from '../../core/interfaces/signalk-interfaces';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { SolarChargerSnapshot, SolarOptionConfig, SolarWidgetConfig } from './widget.solar-charger.types';
-import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
 import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { sameItems } from '../../widget-kit/devices/device-discovery';
 
@@ -26,12 +25,6 @@ import { sameItems } from '../../widget-kit/devices/device-discovery';
   imports: [NgTemplateOutlet, WidgetLayoutComponent]
 })
 export class WidgetSolarChargerComponent {
-  private static readonly SOLAR_DESCRIPTOR = getElectricalWidgetFamilyDescriptor('widget-solar-charger');
-  private static readonly SELF_ROOT_PATH = (() => {
-    const root = WidgetSolarChargerComponent.SOLAR_DESCRIPTOR?.selfRootPath;
-    if (!root) throw new Error('[WidgetSolarChargerComponent] Descriptor missing or selfRootPath not set; check widget registration.');
-    return root;
-  })();
   /** Live readings applyChargerValue reads (after normalizeSolarMetricKey): their staleness counts for the widget. */
   private static readonly READING_KEYS: ReadonlySet<string> = new Set([
     'voltage', 'current', 'power', 'temperature', 'chargingMode', 'controllerMode', 'panelVoltage', 'panelCurrent',

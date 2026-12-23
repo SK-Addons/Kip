@@ -14,6 +14,7 @@ function createHost2Widget(options) {
     const skip = options.registerWidget === 'No';
     const category = skip ? 'Core' : options.registerWidget;
 
+    if (!/^[a-z]/i.test(options.name)) throw new Error('The name must start with a letter: it names the widget in the code');
     const nameDashed = strings.dasherize(options.name);
     const selector = `widget-${nameDashed}`;
     const className = `Widget${strings.classify(options.name)}Component`;

@@ -22,6 +22,7 @@ import type { IWidgetSvcConfig } from '../../../core/interfaces/widgets-interfac
 import cloneDeep from 'lodash-es/cloneDeep';
 import { Router } from '@angular/router';
 import { WidgetHost2Component } from '../../widget-host/widget-host2/widget-host2.component';
+import { groupWidget } from '../../widget-host/group-widget/group-widget.definition';
 import { GroupWidgetComponent } from '../../widget-host/group-widget/group-widget.component';
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
 import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, GroupGridEngine, syncGroupCellHeight } from '../../../core/dashboard/gridstack.util';
@@ -575,7 +576,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    const isGroup = widget.selector === 'group-widget';
+    const isGroup = widget.selector === groupWidget.selector;
     const config = await this.getNewWidgetConfig(widget, isGroup);
     if (!config) {
       this.toast.show(`The "${widget.name}" widget could not be loaded. Please try again.`, 0, false, 'problem');
@@ -609,7 +610,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       minW: widget.minWidth,
       minH: widget.minHeight,
       id,
-      component: isGroup ? 'group-widget' : 'widget-host2',
+      component: isGroup ? groupWidget.selector : 'widget-host2',
       props: { widgetProperties: { type: widget.selector, uuid: id, config } },
       ...(isGroup && { subGridOpts: { children: [] } })
     };
