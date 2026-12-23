@@ -24,8 +24,7 @@ describe('app.routes split-shell integration', () => {
   let config: IFakeConfigService;
 
   beforeEach(async () => {
-    // The pages, with test pages in place of the dashboards, under a test session shell.
-    const pages: Route[] = (routes[0].children ?? []).map((route) => {
+    const testRoutes: Route[] = routes.map((route) => {
       if (route.path === 'dashboard/:id') {
         return { ...route, component: TestRouteTargetComponent };
       }
@@ -45,7 +44,7 @@ describe('app.routes split-shell integration', () => {
     await TestBed.configureTestingModule({
       imports: [TestRouterHostComponent],
       providers: [
-        provideRouter([{ ...routes[0], component: TestRouterHostComponent, children: pages }]),
+        provideRouter(testRoutes),
         { provide: ConfigService, useValue: config }
       ]
     }).compileComponents();

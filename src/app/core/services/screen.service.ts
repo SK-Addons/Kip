@@ -2,7 +2,6 @@ import { effect, inject, OnDestroy, Service, signal, untracked } from '@angular/
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import screenfull from 'screenfull';
 import { ScreenWakeLock } from '../utils/screen-wake-lock.util';
-import { DEFAULT_SETTINGS } from '../config/config-settings';
 import { AppLifecycleService } from './app-lifecycle.service';
 import { UserActivationService } from './user-activation.service';
 
@@ -39,6 +38,7 @@ export function isInstalledApp(win: Pick<Window, 'matchMedia' | 'navigator'> = w
  * it comes back.
  *
  * The service outlives the user's session: the session hands it the wake lock setting (`setWakeLockDisabled()`).
+ * Until then, it keeps the screen on only in fullscreen.
  */
 @Service()
 export class ScreenService implements OnDestroy {
@@ -50,7 +50,8 @@ export class ScreenService implements OnDestroy {
   public readonly autoWakeLock = signal<boolean>(false);
   private readonly embedded = isEmbeddedInIframe();
   private installed = false;
-  private readonly wakeLockDisabled = signal<boolean>(DEFAULT_SETTINGS.wakeLockDisabled);
+  /** The user's setting, unknown until the session hands it. */
+  private readonly wakeLockDisabled = signal<boolean | null>(null);
   private readonly wakeLock = new ScreenWakeLock(() => this.onWakeLockLost());
   private readonly fullscreenChangeHandler = () => {
     this.fullscreenStatus.set(screenfull.isFullscreen);
@@ -82,7 +83,7 @@ export class ScreenService implements OnDestroy {
     effect(() => {
       const disabled = this.wakeLockDisabled();
       untracked(() => {
-        this.autoWakeLock.set(!disabled && !this.embedded && (this.installed || !screenfull.isEnabled));
+        this.autoWakeLock.set(disabled === false && !this.embedded && (this.installed || !screenfull.isEnabled));
         void this.syncWakeLock();
       });
     });

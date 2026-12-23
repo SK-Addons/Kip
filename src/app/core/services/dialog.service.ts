@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { Observable, Subject, map, merge, take } from 'rxjs';
+import { Observable, Subject, map, merge, of, take } from 'rxjs';
 import { DialogComponentData, DialogConfirmationData, DialogNameData, DialogDashboardPageEditorData } from '../interfaces/dialog-data';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { DialogFrameComponent } from '../../kip-ui/shared/dialog-frame/dialog-frame.component';
@@ -15,6 +15,7 @@ import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent }
 import { SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/session/sign-in-dialog/sign-in-dialog.component';
 import { DeviceAccessDialogComponent, IDeviceAccessDialogData } from '../../kip-ui/session/device-access-dialog/device-access-dialog.component';
 import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/dialog-choice/dialog-choice.component';
+import { firstStartPrompt, IFirstStartSituation } from '../../kip-ui/session/first-start-prompt';
 import type { WidgetDescription } from './widget.service';
 
 /** A widget chosen in the widget list. The list stays open until `closeList()`. */
@@ -153,6 +154,27 @@ export class DialogService {
       maxWidth: '90vw',
       maxHeight: '95dvh'
     }).afterClosed().pipe(map(sent => sent === true));
+  }
+
+  /**
+   * At startup, asks a user or device that has no configuration on the server yet what to start from, over the
+   * startup spinner: upgrade an older KIP configuration, or keep this browser's dashboards. Nothing to choose:
+   * no question.
+   *
+   * @param situation What KIP found.
+   * @returns True to upgrade or keep, false to start fresh (also when there was nothing to ask).
+   * @example const keep = await firstValueFrom(dialogs.openFirstStartDialog({ olderConfig, browserConfig, device }));
+   */
+  public openFirstStartDialog(situation: IFirstStartSituation): Observable<boolean> {
+    const question = firstStartPrompt(situation);
+    if (!question) return of(false);
+    return this.dialog.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
+      data: question,
+      width: '520px',
+      maxWidth: '90vw',
+      disableClose: true,
+      ...STARTUP_DIALOG_PLACE
+    }).afterClosed().pipe(map(answer => answer === true));
   }
 
   /**

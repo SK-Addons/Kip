@@ -32,6 +32,26 @@ describe('DialogService', () => {
     expect(titleDialog()).toBe(expected);
   });
 
+  describe('the first start question', () => {
+    it('asks nothing, and starts fresh, when there is nothing to choose', async () => {
+      const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
+      let keep: boolean | undefined;
+
+      service.openFirstStartDialog({ olderConfig: false, browserConfig: false, device: false }).subscribe(answer => keep = answer);
+
+      expect(keep).toBe(false);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('asks over the startup spinner, without a way to close it unanswered', () => {
+      const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => new Subject() } as unknown as MatDialogRef<unknown>);
+
+      service.openFirstStartDialog({ olderConfig: true, browserConfig: false, device: false }).subscribe();
+
+      expect(open.mock.calls[0][1]).toMatchObject({ disableClose: true, backdropClass: 'cdk-overlay-transparent-backdrop' });
+    });
+  });
+
   describe('the widget list', () => {
     const text = { name: 'Text', selector: 'widget-text' } as WidgetDescription;
     let afterClosed: Subject<unknown>;
