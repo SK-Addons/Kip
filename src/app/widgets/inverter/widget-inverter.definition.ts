@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-inverter.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-inverter.config';
 
 export const inverterWidget: WidgetDefinition = {
   selector: 'widget-inverter',
@@ -12,5 +12,6 @@ export const inverterWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Gauge',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-inverter.component').then(m => m.WidgetInverterComponent),
 };

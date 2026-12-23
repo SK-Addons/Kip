@@ -7,6 +7,7 @@ import { ITheme } from '../../core/theme/theme.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { balancedLines, FIT_FONT_WEIGHT } from '../../core/utils/widget-text.util';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
+import { SYSTEM_TIME_ZONE } from './system-time-zone';
 
 @Component({
   selector: 'widget-datetime',
@@ -26,7 +27,7 @@ export class WidgetDatetimeComponent {
 
   protected displayName = computed(() => this.runtime.options()?.displayName ?? 'Time Label');
   protected dateFormat = computed(() => this.runtime.options()?.dateFormat ?? 'dd/MM/yyyy HH:mm:ss');
-  protected dateTimezone = computed(() => this.runtime.options()?.dateTimezone ?? 'System Timezone -');
+  protected dateTimezone = computed(() => this.runtime.options()?.dateTimezone ?? SYSTEM_TIME_ZONE);
   /** Timezone for formatDate: the configured zone's abbreviation or GMT offset ('' for the system zone). */
   private readonly timeZoneGMT = computed(() => this.getGMTOffset(this.dateTimezone()));
   /** Name of the widget's colour. */
@@ -73,7 +74,7 @@ export class WidgetDatetimeComponent {
 
   private getGMTOffset(timeZone: string): string {
     try {
-      if (timeZone === 'System Timezone -') return '';
+      if (timeZone === SYSTEM_TIME_ZONE) return '';
       const formatter = new Intl.DateTimeFormat('en-US', {
         timeZone,
         timeZoneName: 'short'

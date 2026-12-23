@@ -281,24 +281,17 @@ export class DialogService {
    *
    * @param config The config to edit.
    * @param title Title of the dialog, 'Widget Options' by default.
-   * @param options What the widget declares that the user can set. Without them, the dialog of the widgets that do not
-   * declare their options yet opens.
+   * @param options What the widget declares that the user can set.
    * @returns The dialog; it closes with the new config when the user saves.
    * @example
    * const dialog = await this.dialog.openWidgetOptions(config, undefined, definition.options);
    */
-  public async openWidgetOptions(config: IWidgetSvcConfig, title?: string, options?: WidgetOptions): Promise<MatDialogRef<unknown, IWidgetSvcConfig>> {
-    const size = { minWidth: '50vw', maxWidth: '90vw', closeOnNavigation: true };
-    if (options) {
-      const { WidgetOptionsDialogComponent } = await import('../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component');
-      return this.open<WidgetOptionsDialogComponent, WidgetOptionsDialogData, IWidgetSvcConfig>(WidgetOptionsDialogComponent, {
-        ...size, data: { config, options, title: title ?? 'Widget Options' }
-      });
-    }
-    const { RootModalWidgetConfigComponent } = await import('../../widget-config/root-modal-widget-config/root-modal-widget-config.component');
-    const dialogRef = this.open<InstanceType<typeof RootModalWidgetConfigComponent>, IWidgetSvcConfig, IWidgetSvcConfig>(RootModalWidgetConfigComponent, { ...size, data: config });
-    if (title) dialogRef.componentInstance.titleDialog.set(title);
-    return dialogRef;
+  public async openWidgetOptions(config: IWidgetSvcConfig, title?: string, options: WidgetOptions = []): Promise<MatDialogRef<unknown, IWidgetSvcConfig>> {
+    const { WidgetOptionsDialogComponent, loadOwnControls } = await import('../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component');
+    await loadOwnControls(options);
+    return this.open<WidgetOptionsDialogComponent, WidgetOptionsDialogData, IWidgetSvcConfig>(WidgetOptionsDialogComponent, {
+      minWidth: '50vw', maxWidth: '90vw', closeOnNavigation: true, data: { config, options, title: title ?? 'Widget Options' }
+    });
   }
 
   /**

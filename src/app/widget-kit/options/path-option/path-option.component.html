@@ -22,7 +22,7 @@
         }
       </mat-label>
       <input matInput type="text" placeholder="Type to use autocomplete or select from list"
-        [formField]="field().path" [matAutocomplete]="pathList" />
+        [formField]="field().path" [matAutocomplete]="pathList" (input)="narrowed.set(true); picked.set(false)" />
       @if (spec().pathRequired === false) {
         <mat-hint>Leave blank to disable this path.</mat-hint>
       }
@@ -34,7 +34,7 @@
       @if (field().path().errors()[0]; as error) {
         <mat-error>{{ error.message }}</mat-error>
       }
-      <mat-autocomplete #pathList="matAutocomplete">
+      <mat-autocomplete #pathList="matAutocomplete" (optionSelected)="narrowed.set(true); picked.set(true)">
         @for (option of matchingPaths(); track option.path) {
           <mat-option [value]="option.path">
             @if (option.meta) {

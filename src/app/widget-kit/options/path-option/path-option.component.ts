@@ -8,15 +8,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { isEqual } from 'lodash-es';
-import { debounce, filter, merge, skip, tap, timer } from 'rxjs';
+import { filter, merge, skip } from 'rxjs';
 import { DataService } from '../../../core/data/data.service';
 import { ISkBaseUnit, UnitsService } from '../../../core/data/units.service';
 import type { PathSettings, PathSpec } from '../../../core/widget/widget-options';
 import { NumberFieldDirective } from '../number-field/number-field.directive';
+import { chosenPath } from './chosen-path';
 import { choosePath, hasUnitChoice, type PathChoice, sourcesOf, suitablePaths } from './path-rules';
 
-/** How long the user stops typing before the path counts as chosen: a path can be the start of a longer one. */
-const TYPING_MS = 350;
 const UNITLESS: ISkBaseUnit = { unit: 'unitless', properties: { display: '(null)', quantity: 'Unitless', quantityDisplay: '(null)', description: '' } };
 
 /**
@@ -58,7 +57,9 @@ export class PathOptionComponent {
   protected readonly unitFilter = linkedSignal(() => this.configuredFilter());
 
   /** Whether the text of the field narrows the list. Not at first: a saved path would be the only one to choose. */
-  private readonly narrowed = signal(false);
+  protected readonly narrowed = signal(false);
+  /** Whether the path comes from the list, and not from the keyboard. */
+  protected readonly picked = signal(false);
   protected readonly matchingPaths = computed(() => {
     const text = this.narrowed() ? (this.signalKPath() ?? '').toLowerCase() : '';
     const unit = this.unitFilter()?.unit;
@@ -70,11 +71,9 @@ export class PathOptionComponent {
   protected readonly unitGroups = computed(() => this.unitField()().disabled() ? [] : this.units.getConversionsForPath(this.signalKPath() ?? '').conversions);
 
   constructor() {
-    const pathTyped = toObservable(this.signalKPath)
-      .pipe(skip(1), tap(() => this.narrowed.set(true)), debounce(path => timer(path ? TYPING_MS : 0)));
     // Another option of the item can make a path suit that did not: it then takes its source.
     const needsChanged = toObservable(this.needs).pipe(skip(1), filter(() => !this.path().source));
-    merge(pathTyped, needsChanged).pipe(takeUntilDestroyed()).subscribe(() => this.settle());
+    merge(chosenPath(this.signalKPath, this.picked), needsChanged).pipe(takeUntilDestroyed()).subscribe(() => this.settle());
   }
 
   protected clear(): void {

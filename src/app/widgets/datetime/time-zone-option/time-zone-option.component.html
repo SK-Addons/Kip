@@ -1,0 +1,17 @@
+<mat-form-field class="full-width">
+  <mat-label>Adjust Value to Time Zone</mat-label>
+  <input matInput type="text" placeholder="Type to use autocomplete" [formField]="field()" [matAutocomplete]="zones" (input)="narrowed.set(true)" />
+  @if (field()().value()) {
+    <button mat-icon-button type="button" matIconSuffix aria-label="Clear" (click)="clear()">
+      <mat-icon>close</mat-icon>
+    </button>
+  }
+  <mat-autocomplete #zones="matAutocomplete">
+    @for (zone of matching(); track zone.label) {
+      <mat-option [value]="zone.label">{{ zone.offset }} - {{ zone.label }}</mat-option>
+    }
+  </mat-autocomplete>
+  @if (field()().errors()[0]; as error) {
+    <mat-error>{{ error.message }}</mat-error>
+  }
+</mat-form-field>

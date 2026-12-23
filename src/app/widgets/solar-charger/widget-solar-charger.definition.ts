@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-solar-charger.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-solar-charger.config';
 
 export const solarChargerWidget: WidgetDefinition = {
   selector: 'widget-solar-charger',
@@ -12,5 +12,6 @@ export const solarChargerWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Gauge',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-solar-charger.component').then(m => m.WidgetSolarChargerComponent),
 };

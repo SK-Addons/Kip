@@ -1,4 +1,5 @@
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   supportAutomaticHistoricalSeries: false,
@@ -153,3 +154,9 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
     modes: null // Default modes for V1
   },
 };
+
+export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+  { kind: 'own', key: 'autopilot', wide: true, load: () => import('./autopilot-option/autopilot-option.component').then(m => m.AUTOPILOT) },
+  { kind: 'toggle', key: 'autopilot.headingDirectionTrue', label: 'Display True Heading', wide: true },
+  { kind: 'toggle', key: 'autopilot.invertRudder', label: 'Invert Rudder Angle Indicator', wide: true }
+];

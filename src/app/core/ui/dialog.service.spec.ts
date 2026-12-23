@@ -1,4 +1,4 @@
-import { createEnvironmentInjector, EnvironmentInjector, signal } from '@angular/core';
+import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { firstValueFrom, of, Subject } from 'rxjs';
@@ -22,16 +22,12 @@ describe('DialogService', () => {
     expect(service).toBeTruthy();
   });
 
-  it.each([
-    [undefined, 'Widget Options'],
-    ['Container Options', 'Container Options']
-  ])('opens the options of a widget with the title %s', async (title, expected) => {
-    const titleDialog = signal('Widget Options');
-    vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ componentInstance: { titleDialog }, afterClosed: () => of(undefined) } as unknown as MatDialogRef<unknown>);
+  it('opens the options of a widget with the title given', async () => {
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(undefined) } as unknown as MatDialogRef<unknown>);
 
-    await service.openWidgetOptions({ displayName: 'Engines' }, title);
+    await service.openWidgetOptions({ displayName: 'Engines' }, 'Container Options');
 
-    expect(titleDialog()).toBe(expected);
+    expect(open.mock.calls[0][1]?.data).toMatchObject({ title: 'Container Options', options: [] });
   });
 
   it('opens the options that a widget declares, with its config', async () => {

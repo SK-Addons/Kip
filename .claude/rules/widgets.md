@@ -25,7 +25,7 @@ To create a widget: skill `kip-widget-creation`.
   - A lost connection is shown once, on the dashboard.
 - No REST call in a widget: use a `core/` API client (e.g. `AutopilotApiClientService`).
 - One source per path, from the config (`default` or a specific source); an update carries no source and a widget never arbitrates between sources. Why: `docs/architecture.md`, Widgets, Sources.
-- A complete `DEFAULT_CONFIG`, in the widget's `.config.ts`, declares every config key the widget uses. `OPTIONS`, beside it, lists what the user can set. A widget without `OPTIONS` opens the dialog of `widget-config/`, which only shows controls for the keys that exist in the config.
+- A complete `DEFAULT_CONFIG`, in the widget's `.config.ts`, declares every config key the widget uses. `OPTIONS`, beside it, lists what the user can set.
 
 ## Behaviour
 

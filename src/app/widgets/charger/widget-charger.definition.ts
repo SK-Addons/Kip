@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-charger.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-charger.config';
 
 export const chargerWidget: WidgetDefinition = {
   selector: 'widget-charger',
@@ -12,5 +12,6 @@ export const chargerWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Gauge',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-charger.component').then(m => m.WidgetChargerComponent),
 };

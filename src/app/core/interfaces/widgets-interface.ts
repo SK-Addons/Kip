@@ -345,9 +345,6 @@ export interface IWidgetSvcConfig {
   /** Used by historical data Widget: Set the data conversion format. */
   convertUnitTo?: string | null;
 
-  /** Used to select a group for the convertUnitTo conversion. */
-  convertUnitToGroup?: string;
-
   /** Datachart widget Dataset option: Path for the dataset */
   datachartPath?: string | null,
   /** Datachart widget Dataset option: Source for the dataset */
@@ -375,17 +372,17 @@ export interface IWidgetSvcConfig {
   /** Display chart y scale */
   showYScale?: boolean;
   /** Chart y scale suggested minimum. Scale will extend beyond this number automatically if values are below */
-  yScaleSuggestedMin?: number;
+  yScaleSuggestedMin?: number | null;
   /** Chart y scale suggested maximum. Scale will extend beyond this number automatically if values are above */
-  yScaleSuggestedMax?: number;
+  yScaleSuggestedMax?: number | null;
   /** Chart y scale suggested minimum is zero */
   startScaleAtZero?: boolean;
   /** Limit chart value axis (y) scale to min and max value */
   enableMinMaxScaleLimit?: boolean;
   /** Chart y scale minimum */
-  yScaleMin?: number;
+  yScaleMin?: number | null;
   /** Chart y scale maximum */
-  yScaleMax?: number;
+  yScaleMax?: number | null;
   /** Inverse Chart Y axis */
   inverseYAxis?: boolean;
   /** Chart data flow direction. True = vertical (top to bottom), False = horizontal (left to right) */

@@ -16,7 +16,7 @@ import { ToastService } from '../../core/ui/toast.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { FALLBACK_ICON_URL, isStationaryNavState, resolveIconKey, resolveOwnShipIconDataUrl, resolveThemedIconDataUrl, VESSEL_ICON_KEYS, VesselIconKey } from './ais-icon-registry';
+import { FALLBACK_ICON_URL, isStationaryNavState, resolveIconKey, resolveOwnShipIconDataUrl, resolveThemedIconDataUrl, VESSEL_ICON_KEYS, VesselIconKey, vesselTypeLabel } from './ais-icon-registry';
 import { COLLISION_RISK_HIGH_THRESHOLD, COLLISION_RISK_LOW_THRESHOLD } from './ais-svg-icon.util';
 
 type ViewMode = 'north-up' | 'course-up';
@@ -603,21 +603,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     return this.filterState().vesselTypes.has(key);
   }
 
-  protected formatVesselTypeLabel(key: VesselIconKey): string {
-    const shortKey = key.replace('vessel/', '');
-    switch (shortKey) {
-      case 'pleasurecraft':
-        return 'Pleasure Craft';
-      case 'highspeed':
-        return 'High Speed';
-      case 'sar':
-        return 'SAR';
-      case 'law':
-        return 'Law Enforcement';
-      default:
-        return `${shortKey.charAt(0).toUpperCase()}${shortKey.slice(1)}`;
-    }
-  }
+  protected readonly formatVesselTypeLabel = vesselTypeLabel;
 
   private syncFiltersFromConfig(cfg: IWidgetSvcConfig): void {
     const filters = cfg.ais?.filters;

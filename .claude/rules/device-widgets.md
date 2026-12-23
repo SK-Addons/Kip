@@ -9,9 +9,6 @@ paths:
   - "src/app/widgets/engine/**"
   - "src/app/widgets/tanks/**"
   - "src/app/widget-kit/devices/**"
-  - "src/app/widget-config/electrical-family-setup/**"
-  - "src/app/widget-config/bms-bank-setup/**"
-  - "src/app/widget-config/solar-charger-setup/**"
   - "src/app/core/contracts/electrical-*.ts"
 ---
 
@@ -21,7 +18,7 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## Shared framework first
 
-- Before writing family-specific code, look for the shared piece: config contracts (`widgets-interface.ts`, `core/contracts/electrical-*`), the family descriptor, the shared device setup UI, and the helpers in `widget-kit/devices/` (formatting, Signal K metadata, colours, layout styles).
+- Before writing family-specific code, look for the shared piece: config contracts (`widgets-interface.ts`, `core/contracts/electrical-*`), the family descriptor, the shared device picker (`kind: 'devices'`), and the helpers in `widget-kit/devices/` (formatting, Signal K metadata, colours, layout styles).
 - When two families need the same behaviour, move it into the shared framework instead of copying it.
 - Shared code must not erase family-specific parsing, rendering or tests. No shared "renderer" that draws every family.
 
@@ -55,7 +52,7 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## Setup UI
 
-- Device pickers use the shared discovery, list each device once by id (no sources), save `{ id }` and compare selections by id.
+- Device pickers are options of kind `devices`: they use the shared discovery, list each device once by id (no sources), save `{ id }` and compare selections by id.
 
 ## Tests
 

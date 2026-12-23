@@ -1,17 +1,20 @@
+import type { Type } from '@angular/core';
+import type { SchemaPathTree } from '@angular/forms/signals';
 import type { IPathArray, IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
 
 /**
- * The keys of a widget's config that hold a value of type `V`, one level deep: `color`, `gauge.showPitch`. Any key when
+ * The keys of a widget's config that hold a value of type `V`, up to three names long: `color`, `gauge.showPitch`. Any key when
  * the config type is not known, or only the `id` of an item.
  */
-export type OptionKey<C extends object, V> = [Exclude<keyof C, 'id'>] extends [never] ? string : {
-  [K in keyof C & string]-?:
-    NonNullable<C[K]> extends V ? K
-    : NonNullable<C[K]> extends readonly unknown[] ? never
-    : NonNullable<C[K]> extends object ? `${K}.${KeyOfType<NonNullable<C[K]>, V>}`
+export type OptionKey<C extends object, V> = [Exclude<keyof C, 'id'>] extends [never] ? string : KeyOfType<C, V, [1, 1]>;
+/** `Deeper` has one element per level that can still be opened. */
+type KeyOfType<T, V, Deeper extends unknown[]> = {
+  [K in keyof T & string]-?:
+    NonNullable<T[K]> extends V ? K
+    : NonNullable<T[K]> extends readonly unknown[] ? never
+    : NonNullable<T[K]> extends object ? Deeper extends [unknown, ...infer Rest] ? `${K}.${KeyOfType<NonNullable<T[K]>, V, Rest>}` : never
     : never
-}[keyof C & string];
-type KeyOfType<T, V> = { [K in keyof T & string]-?: NonNullable<T[K]> extends V ? K : never }[keyof T & string];
+}[keyof T & string];
 
 interface OptionBase<C extends object, V> {
   /** The config key the option sets. It must have a value in the widget's `DEFAULT_CONFIG`. */
@@ -43,7 +46,11 @@ export interface NumberOption<C extends object = object> extends OptionBase<C, n
   placeholder?: string;
   min?: number;
   max?: number;
+  /** The limit when it depends on another option, instead of `max`. */
+  maxFor?(config: C): number;
   required?: boolean;
+  /** A short explanation under the field. */
+  hint?: string;
 }
 
 /** On or off. */
@@ -64,6 +71,48 @@ export interface ColorOption<C extends object = object> extends OptionBase<C, st
   kind: 'color';
 }
 
+/** The display unit of the widget's values. */
+export interface UnitOption<C extends object = object> extends OptionBase<C, string> {
+  kind: 'unit';
+  /** Only the units of this group, such as `Length`. */
+  group?: string;
+}
+
+/** Devices found under a Signal K root, by their ids. */
+export interface DevicesOption<C extends object = object> extends OptionBase<C, readonly (string | { id: string })[]> {
+  kind: 'devices';
+  /** The path of the family, such as `electrical.batteries`. */
+  root: string;
+  /** How many parts of the path make the id: two for a tank, `fuel.0`. One by default. */
+  idParts?: number;
+  /** The config holds the ids themselves, instead of an object with the `id` of each device. */
+  asIds?: boolean;
+  /** A short explanation under the field. */
+  hint?: string;
+}
+
+/** What a widget gives for an option with a control of its own. */
+export interface OwnControl {
+  /** Its component. Its input `field` is the field of the form at the option's key. */
+  control: Type<unknown>;
+  /**
+   * What the form checks at the option's key, and of the config when the control sets more. Called in the form's schema, in an
+   * injection context. The widget gives `field` the type of its value, such as `SchemaPath<string>`.
+   */
+  rules?(field: never, config: SchemaPathTree<IWidgetSvcConfig>): void;
+}
+
+/**
+ * An option that no other kind can set. The control is a component in the widget's folder, loaded when the dialog opens.
+ * What it needs of the rest of the config is in `OPTIONS_FORM` (`widget-kit/options/`).
+ */
+export interface OwnOption<C extends object = object> extends Omit<OptionBase<C, unknown>, 'key' | 'label'> {
+  kind: 'own';
+  /** The config key the option sets, of any type. */
+  key: string;
+  load(): Promise<OwnControl>;
+}
+
 /** What the user sets on a path. */
 export type PathSettings = Pick<IWidgetPath, 'path' | 'source' | 'sampleTime' | 'convertUnitTo'>;
 /** What the widget says of a path: which ones suit it, and what can be set. */
@@ -75,7 +124,8 @@ export const NEW_PATH: PathSettings = { path: null, source: 'default', sampleTim
 
 /** An option of a widget: one kind per control of `widget-kit/options/`. */
 export type WidgetOption<C extends object = object> =
-  TextOption<C> | NumberOption<C> | ToggleOption<C> | SelectOption<C> | ColorOption<C>;
+  TextOption<C> | NumberOption<C> | ToggleOption<C> | SelectOption<C> | ColorOption<C>
+  | UnitOption<C> | DevicesOption<C> | OwnOption<C>;
 
 /** A short explanation between options. */
 export interface OptionHint {
@@ -87,14 +137,7 @@ export interface OptionHint {
 export interface OptionGroup<C extends object = object> {
   kind: 'group';
   label: string;
-  options: readonly (WidgetOption<C> | OptionHint)[];
-}
-
-/** Options with a tab of their own. */
-export interface OptionTab<C extends object = object> {
-  kind: 'tab';
-  label: string;
-  options: readonly (WidgetOption<C> | OptionHint)[];
+  options: readonly (WidgetOption<C> | OptionHint | ListOption<C>)[];
 }
 
 /** An item of a list: KIP gives each one its id, which also names its path for `WidgetDataDirective.observe()`. */
@@ -112,7 +155,7 @@ export interface ItemPathOption<I extends ListItem = ListItem> {
 
 /**
  * Items that the user adds, orders and deletes, such as the controls of a panel. Each item is one object of the config,
- * with its options and at most one path. The list has its own tab.
+ * with its options and at most one path. The list has its own tab, unless it is declared in one.
  */
 export interface ListOption<C extends object = object, I extends ListItem = ListItem> {
   kind: 'list';
@@ -125,6 +168,13 @@ export interface ListOption<C extends object = object, I extends ListItem = List
   options: readonly (WidgetOption<I> | ItemPathOption<I>)[];
   /** A new item, before the user sets it. */
   newItem: Omit<I, 'id'>;
+}
+
+/** Options with a tab of their own. */
+export interface OptionTab<C extends object = object> {
+  kind: 'tab';
+  label: string;
+  options: readonly (WidgetOption<C> | OptionHint | OptionGroup<C> | ListOption<C>)[];
 }
 
 /**
@@ -161,14 +211,17 @@ export function valueAt<T>(root: object, key: string): T {
  * @example flatOptions(OPTIONS).map(option => option.key)
  */
 export function flatOptions(options: WidgetOptions): WidgetOption[] {
-  return options
-    .flatMap((item): readonly (WidgetOption | OptionHint | ListOption)[] => item.kind === 'group' || item.kind === 'tab' ? item.options : [item])
-    .filter((item): item is WidgetOption => item.kind !== 'hint' && item.kind !== 'list');
+  return opened(options).filter((item): item is WidgetOption => item.kind !== 'hint' && item.kind !== 'list');
 }
 
-/** The lists of items of a widget. */
+/** The lists of items of a widget, in a tab or not. */
 export function listOptions(options: WidgetOptions): ListOption[] {
-  return options.filter((item): item is ListOption => item.kind === 'list');
+  return opened(options).filter((item): item is ListOption => item.kind === 'list');
+}
+
+/** The options without the groups and tabs around them. */
+function opened(options: WidgetOptions): (WidgetOption | OptionHint | ListOption)[] {
+  return options.flatMap(item => item.kind === 'group' || item.kind === 'tab' ? opened(item.options) : [item]);
 }
 
 /**

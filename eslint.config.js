@@ -19,10 +19,12 @@ const NO_DATA_SERVICE = ["(^|/)core/data/data\\.service$", "A widget reads its d
 const SPECS = ["**/*.spec.ts"];
 // The controls of the options dialog list the paths and sources that DataService knows.
 const OPTION_CONTROLS = ["src/app/widget-kit/options/**/*.ts"];
-const KIT_ONLY = [folders("widgets|widget-config|kip-ui"), "widget-kit/ only imports from core/ and widget-kit/."];
+// Those that a widget brings are in a folder of the widget named `*-option`.
+const OWN_OPTION_CONTROLS = ["src/app/widgets/*/*-option/*.ts"];
+const KIT_ONLY = [folders("widgets|kip-ui"), "widget-kit/ only imports from core/ and widget-kit/."];
 /** The same import rules for a folder's code and specs; the code also may not import DataService. */
 const widgetCode = (files, ...patterns) => [
-  { files, ignores: [...SPECS, ...OPTION_CONTROLS], rules: forbidImports(...patterns, NO_DATA_SERVICE) },
+  { files, ignores: [...SPECS, ...OPTION_CONTROLS, ...OWN_OPTION_CONTROLS], rules: forbidImports(...patterns, NO_DATA_SERVICE) },
   { files: files.map(glob => glob.replace(/\.ts$/, ".spec.ts")), rules: forbidImports(...patterns) },
 ];
 
@@ -67,16 +69,16 @@ module.exports = tseslint.config(
     files: ["src/app/core/**/*.ts"],
     // These services open a part of the KIP interface.
     ignores: ["ui/dialog", "ui/toast", "notifications/notification-overlay", "dashboard/widget-edit"].map(name => `src/app/core/${name}.service*.ts`),
-    rules: forbidImports([folders("widget-kit|widgets|widget-config|kip-ui"), "core/ only imports from core/."]),
+    rules: forbidImports([folders("widget-kit|widgets|kip-ui"), "core/ only imports from core/."]),
   },
   ...widgetCode(["src/app/widget-kit/**/*.ts"], KIT_ONLY),
   { files: OPTION_CONTROLS, rules: forbidImports(KIT_ONLY) },
   ...widgetCode(["src/app/widgets/*/*.ts"],
-    [folders("widget-config|kip-ui"), "A widget only imports from core/ and widget-kit/."],
+    [folders("kip-ui"), "A widget only imports from core/ and widget-kit/."],
     ["^\\.\\./(?!\\.\\./)", OWN_WIDGET_ONLY],
   ),
   ...widgetCode(["src/app/widgets/*/*/*.ts"],
-    [folders("widget-config|kip-ui"), "A widget only imports from core/ and widget-kit/."],
+    [folders("kip-ui"), "A widget only imports from core/ and widget-kit/."],
     ["^\\.\\./\\.\\./(?!\\.\\./)", OWN_WIDGET_ONLY],
   ),
   // Loaded at startup, unlike the components: they stay light. Replaces the rule above for these files.
@@ -85,17 +87,13 @@ module.exports = tseslint.config(
     rules: forbidImports(
       ["^(?!\\.\\.?/)", "A definition or a config is loaded at startup: it imports no library."],
       ["\\.component$", "A definition or a config is loaded at startup: only `load` imports the component, with import()."],
-      [folders("widget-config|kip-ui"), "A widget only imports from core/ and widget-kit/."],
+      [folders("kip-ui"), "A widget only imports from core/ and widget-kit/."],
       ["^\\.\\./(?!\\.\\./)", OWN_WIDGET_ONLY],
     ),
   },
   {
     files: ["src/app/widgets/widget-registry.ts"],
     rules: forbidImports(["^(?!.*(\\.definition|/widget-definition)$)", "The registry only imports widget definitions."]),
-  },
-  {
-    files: ["src/app/widget-config/**/*.ts"],
-    rules: forbidImports([folders("kip-ui"), "widget-config/ does not import from kip-ui/."]),
   },
   {
     files: ["**/*.html"],

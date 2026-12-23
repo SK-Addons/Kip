@@ -1,4 +1,5 @@
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   displayName: 'Chart Label',
@@ -23,9 +24,55 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   startScaleAtZero: false,
   verticalChart: false,
   showYScale: false,
-  yScaleSuggestedMin: undefined,
-  yScaleSuggestedMax: undefined,
+  yScaleSuggestedMin: null,
+  yScaleSuggestedMax: null,
   enableMinMaxScaleLimit: false,
-  yScaleMin: undefined,
-  yScaleMax: undefined,
+  yScaleMin: null,
+  yScaleMax: null,
 };
+
+export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display' },
+  { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
+  { kind: 'color', key: 'color', label: 'Color', wide: true },
+  {
+    kind: 'group', label: 'Series', options: [
+      { kind: 'number', key: 'numDecimal', label: 'Value Decimal Places', min: 0, max: 5, required: true },
+      { kind: 'toggle', key: 'showDataPoints', label: 'Display Data Points' },
+      { kind: 'toggle', key: 'showAverageData', label: 'Display Moving Average' },
+      { kind: 'toggle', key: 'trackAgainstAverage', label: 'Track Against Moving Average', enabledWhen: config => config.showAverageData === true },
+      { kind: 'toggle', key: 'verticalChart', label: 'Vertical Data Graph' }
+    ]
+  },
+  {
+    kind: 'group', label: 'Data Scale', options: [
+      { kind: 'number', key: 'yScaleSuggestedMin', label: 'Suggested Min', enabledWhen: config => !config.enableMinMaxScaleLimit },
+      { kind: 'number', key: 'yScaleSuggestedMax', label: 'Suggested Max', enabledWhen: config => !config.enableMinMaxScaleLimit },
+      { kind: 'toggle', key: 'enableMinMaxScaleLimit', label: 'Fixed Scale', remark: '(The scale is automatic otherwise)', wide: true },
+      { kind: 'number', key: 'yScaleMin', label: 'Min', required: true, enabledWhen: config => config.enableMinMaxScaleLimit === true },
+      { kind: 'number', key: 'yScaleMax', label: 'Max', required: true, enabledWhen: config => config.enableMinMaxScaleLimit === true },
+      { kind: 'toggle', key: 'showYScale', label: 'Show Scale Ticks' },
+      { kind: 'toggle', key: 'inverseYAxis', label: 'Inverse Scale' }
+    ]
+  },
+  { kind: 'group', label: 'Time Scale', options: [{ kind: 'toggle', key: 'showTimeScale', label: 'Show Scale Ticks' }] },
+  {
+    kind: 'group', label: 'Dataset', options: [
+      { kind: 'toggle', key: 'showDatasetMaximumValueLine', label: 'Show Maximum Line' },
+      { kind: 'toggle', key: 'showDatasetAverageValueLine', label: 'Show Average Line' },
+      { kind: 'toggle', key: 'showDatasetMinimumValueLine', label: 'Show Minimum Line' }
+    ]
+  },
+  {
+    kind: 'tab', label: 'Dataset', options: [
+      { kind: 'own', key: 'datachartPath', wide: true, load: () => import('./dataset-option/dataset-option.component').then(m => m.DATASET) },
+      { kind: 'hint', text: 'Time scale and duration set how much history the chart shows (the chart window). Data is sampled to keep roughly 120 points across the window; very short windows may show fewer points for performance.' },
+      {
+        kind: 'select', key: 'timeScale', label: 'Time Scale',
+        choices: [{ value: 'day', label: 'Days' }, { value: 'hour', label: 'Hours' }, { value: 'minute', label: 'Minutes' }, { value: 'second', label: 'Seconds' }]
+      },
+      { kind: 'number', key: 'period', label: 'Duration', min: 1, maxFor: config => config.timeScale === 'day' ? 365 : 60, required: true },
+      { kind: 'hint', text: 'When the time scale is minutes or longer, the Data Chart can be pre-filled with historical data. See Help, History API.' }
+    ]
+  }
+];

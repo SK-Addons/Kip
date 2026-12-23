@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-ais-radar.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-ais-radar.config';
 
 export const aisRadarWidget: WidgetDefinition = {
   selector: 'widget-ais-radar',
@@ -13,5 +13,6 @@ export const aisRadarWidget: WidgetDefinition = {
   category: 'Component',
   //anyOfPlugins: ['signalk-ais-target-prioritizer'],
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-ais-radar.component').then(m => m.WidgetAisRadarComponent),
 };

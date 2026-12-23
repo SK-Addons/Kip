@@ -28,6 +28,10 @@ describe('WIDGET_REGISTRY', () => {
     expect(missing).toEqual([]);
   });
 
+  it.each(WIDGET_REGISTRY.filter(widget => !widget.options))('$selector declares no options, and has nothing to set', widget => {
+    expect(Object.keys(widget.defaultConfig).filter(key => key !== 'filterSelfPaths')).toEqual([]);
+  });
+
   it.each(WIDGET_REGISTRY)('$selector can be added at its default size', widget => {
     expect(widget.defaultWidth).toBeGreaterThanOrEqual(widget.minWidth);
     expect(widget.defaultHeight).toBeGreaterThanOrEqual(widget.minHeight);
