@@ -3,11 +3,9 @@ import type { ComponentType } from '@angular/cdk/portal';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog, MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
 import { Observable, Subject, firstValueFrom, map, merge, of, take } from 'rxjs';
-import { DialogComponentData, DialogConfirmationData, DialogNameData, DialogDashboardPageEditorData } from '../interfaces/dialog-data';
+import { DialogComponentData, DialogDashboardPageEditorData } from '../interfaces/dialog-data';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { DialogFrameComponent } from '../../kip-ui/shared/dialog-frame/dialog-frame.component';
-import { DialogConfirmationComponent } from '../../kip-ui/shared/dialog-confirmation/dialog-confirmation.component';
-import { DialogNameComponent } from '../../kip-ui/shared/dialog-name/dialog-name.component';
 import { RootModalWidgetConfigComponent } from '../../widget-config/root-modal-widget-config/root-modal-widget-config.component';
 import { IWidgetListPayload, WidgetsListComponent } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
 import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
@@ -265,27 +263,6 @@ export class DialogService {
    */
   public openChoiceDialog(data: IDialogChoiceData): Observable<boolean> {
     return this.openChoice(data, false).afterClosed().pipe(map(answer => answer === true));
-  }
-
-  public openConfirmationDialog(data: DialogConfirmationData): Observable<boolean> {
-    return this.open<DialogConfirmationComponent, DialogConfirmationData, boolean>(DialogConfirmationComponent,
-      {
-        data: data,
-        minWidth: "35vw",
-        minHeight: "25vh",
-      }
-    ).afterClosed().pipe(map(answer => answer === true));
-  }
-
-  public openNameDialog(data: DialogNameData): MatDialogRef<DialogNameComponent> {
-    return this.open(DialogNameComponent,
-      {
-        data: data,
-        minWidth: "20vw",
-        minHeight: "20vh",
-        disableClose: false,
-      }
-    );
   }
 
   public openDashboardPageEditorDialog(data: DialogDashboardPageEditorData): MatDialogRef<DialogDashboardPageEditorComponent> {

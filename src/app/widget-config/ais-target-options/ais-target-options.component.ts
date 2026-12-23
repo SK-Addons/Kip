@@ -2,7 +2,7 @@ import { Component, OnInit, inject, input } from '@angular/core';
 import { FormGroupDirective, ReactiveFormsModule, UntypedFormBuilder, UntypedFormControl, UntypedFormGroup } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDividerModule } from '@angular/material/divider';
-import { VesselIconKey, VESSEL_ICON_KEYS } from '../../core/utils/ais-icon-registry';
+import { VesselIconKey, VESSEL_ICON_KEYS } from '../../widgets/ais-radar/ais-icon-registry';
 
 @Component({
   selector: 'ais-target-options',
