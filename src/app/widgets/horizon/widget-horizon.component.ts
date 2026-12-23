@@ -1,6 +1,5 @@
 import { Component, ElementRef, OnDestroy, WritableSignal, afterRenderEffect, computed, effect, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
-import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IPathUpdate } from '../../core/data/data.service';
 import { ITheme } from '../../core/theme/theme.service';
@@ -111,7 +110,7 @@ function buildView(showPitch: boolean, showRoll: boolean): IView {
 const CENTRE_TRANSFORM = `translate(${DIAL_CX} ${DIAL_CY})`;
 const BOAT_TRANSFORM = `${CENTRE_TRANSFORM} scale(${BOAT_SCALE})`;
 /** Path key of each axis. */
-const PATH_KEYS: Record<Axis, string> = { pitch: 'gaugePitchPath', roll: 'gaugeRollPath' };
+const PATH_KEYS = { pitch: 'gaugePitchPath', roll: 'gaugeRollPath' } as const;
 
 /** One reading with the samples of the recent range of motion. */
 interface ISample { time: number; value: number; }
@@ -141,11 +140,10 @@ export class WidgetHorizonComponent implements OnDestroy {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly config = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
-  private readonly paths = computed(() => (this.config().paths as Record<string, IWidgetPath> | undefined) ?? {});
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
+  private readonly paths = computed(() => this.config().paths);
 
   protected readonly scales = SCALES;
   protected readonly boatTransform = BOAT_TRANSFORM;

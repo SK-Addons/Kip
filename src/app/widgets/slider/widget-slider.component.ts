@@ -3,8 +3,7 @@ import { Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime } from 'rxjs/operators';
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
-import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { ITheme } from '../../core/theme/theme.service';
 import { controlColors } from '../../widget-kit/controls/control-colors';
@@ -27,16 +26,12 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-  protected readonly runtime = inject(WidgetRuntimeDirective); // public for template access
   private readonly streams = inject(WidgetDataDirective);
   private readonly signalkRequestsService = inject(SignalkRequestsService);
   private readonly track = viewChild.required<ElementRef<HTMLElement>>('track');
 
-  protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
-  private readonly gaugePathConfig = computed<IWidgetPath | undefined>(() => {
-    const paths = this.cfg().paths as Record<string, IWidgetPath> | undefined;
-    return paths?.gaugePath;
-  });
+  protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
+  private readonly gaugePathConfig = computed(() => this.cfg().paths?.gaugePath);
   protected readonly displayNameSafe = computed(() => this.cfg().displayName ?? 'Slider Label');
   private readonly displayScale = computed(() => ({
     lower: this.cfg().displayScale?.lower ?? 0,

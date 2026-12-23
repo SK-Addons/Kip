@@ -1,7 +1,6 @@
 import { Component, inject, effect, signal, untracked, input, computed } from '@angular/core';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/theme/theme.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
@@ -19,15 +18,13 @@ export class WidgetPositionComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  // Directives/services
-  protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);
 
   // Value state
   protected readonly latPos = signal('');
   protected readonly longPos = signal('');
-  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
-  private readonly positionPaths = computed<Record<string, IWidgetPath>>(() => (this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined) ?? {});
+  private readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
+  private readonly positionPaths = computed(() => this.normalizedConfig().paths);
 
   protected readonly displayName = computed(() => this.normalizedConfig().displayName || 'Position');
   /** Name of the widget's colour. */
@@ -38,7 +35,7 @@ export class WidgetPositionComponent {
   constructor() {
     // Observe longitude path
     effect(() => {
-      const pathCfg = this.positionPaths()['longPath'];
+      const pathCfg = this.positionPaths().longPath;
       if (!pathCfg?.path) return;
       untracked(() => this.streams.observe('longPath', pkt => {
         const val = pkt?.data?.value as number | null;
@@ -50,7 +47,7 @@ export class WidgetPositionComponent {
 
     // Observe latitude path
     effect(() => {
-      const pathCfg = this.positionPaths()['latPath'];
+      const pathCfg = this.positionPaths().latPath;
       if (!pathCfg?.path) return;
       untracked(() => this.streams.observe('latPath', pkt => {
         const val = pkt?.data?.value as number | null;

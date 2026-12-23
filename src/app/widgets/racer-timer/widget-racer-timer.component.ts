@@ -9,9 +9,8 @@ import {
   signal,
   untracked
 } from '@angular/core';
-import {WidgetRuntimeDirective} from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import {WidgetDataDirective} from '../../core/widget/widget-data.directive';
-import type {IPathArray, IWidgetSvcConfig} from '../../core/interfaces/widgets-interface';
 import {ITheme} from '../../core/theme/theme.service';
 import {SignalkRequestsService} from '../../core/signalk/signalk-requests.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
@@ -35,8 +34,6 @@ export class WidgetRacerTimerComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  // Injected directives/services
-  protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly sound = inject(SoundService);
   private readonly streams = inject(WidgetDataDirective);
   private readonly signalk = inject(SignalkRequestsService);
@@ -47,7 +44,7 @@ export class WidgetRacerTimerComponent {
   private readonly tts = signal<number | null>(null);
   /** Distance to the start line, used for OCS. */
   private readonly dtsValue = signal<number | null>(null);
-  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
+  private readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.normalizedConfig().color ?? 'contrast');
   private readonly palette = computed(() => controlColors(this.colorRole(), this.theme()));
@@ -82,7 +79,7 @@ export class WidgetRacerTimerComponent {
     // Stream: TTS
     effect(() => {
       const cfg = this.normalizedConfig();
-      const paths = cfg.paths as IPathArray | undefined;
+      const paths = cfg.paths;
       const path = paths?.['ttsPath']?.path;
       if (!path) return;
       untracked(() => this.streams.observe('ttsPath', pkt => {
@@ -97,7 +94,7 @@ export class WidgetRacerTimerComponent {
     // Stream: start time
     effect(() => {
       const cfg = this.normalizedConfig();
-      const paths = cfg.paths as IPathArray | undefined;
+      const paths = cfg.paths;
       const path = paths?.['startTimePath']?.path;
       if (!path) return;
       untracked(() => this.streams.observe('startTimePath', pkt => {
@@ -117,7 +114,7 @@ export class WidgetRacerTimerComponent {
     // Stream: distance to start line
     effect(() => {
       const cfg = this.normalizedConfig();
-      const paths = cfg.paths as IPathArray | undefined;
+      const paths = cfg.paths;
       const path = paths?.['dtsPath']?.path;
       if (!path) return;
       untracked(() => this.streams.observe('dtsPath', pkt => {
@@ -168,7 +165,7 @@ export class WidgetRacerTimerComponent {
   private shouldBeep(lastVal: number | null, current: number | null): boolean {
     if (current == null) return false;
     if (this.startAtTime() === 'HH:MM:SS') return false;
-    if (!this.runtime.options()?.playBeeps) return false;
+    if (!this.normalizedConfig().playBeeps) return false;
     if (current === 0 && lastVal !== 0) return true;
     if (current < 10 && current >= 0) return true;
     if (current < 60 && current % 10 === 0) return true;
@@ -190,6 +187,6 @@ export class WidgetRacerTimerComponent {
   }
 
   private beep(frequency = 440, duration = 100) {
-    if (this.runtime.options()?.playBeeps) this.sound.beep(frequency, duration);
+    if (this.normalizedConfig().playBeeps) this.sound.beep(frequency, duration);
   }
 }

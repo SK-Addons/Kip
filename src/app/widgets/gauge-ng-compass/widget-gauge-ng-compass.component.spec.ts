@@ -6,7 +6,7 @@ import { DEFAULT_CONFIG } from './widget-gauge-ng-compass.config';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { WidgetConfig } from '../../core/widget/widget-config';
 import type { IPathUpdate } from '../../core/data/data.service';
 import { States, type TState } from '../../core/interfaces/signalk-interfaces';
 
@@ -21,7 +21,7 @@ const THEME = {
   zoneEmergency: '#0000ff'
 };
 
-function configWith(overrides: Partial<IWidgetSvcConfig> = {}): IWidgetSvcConfig {
+function configWith(overrides: Partial<WidgetConfig> = {}): WidgetConfig {
   const base = DEFAULT_CONFIG;
   const paths = base.paths as Record<string, object>;
   return {
@@ -29,15 +29,15 @@ function configWith(overrides: Partial<IWidgetSvcConfig> = {}): IWidgetSvcConfig
     paths: { gaugePath: { ...paths['gaugePath'], path: 'self.navigation.headingTrue' } },
     gauge: { ...base.gauge, showValueBox: true },
     ...overrides
-  } as IWidgetSvcConfig;
+  } as WidgetConfig;
 }
 
 describe('WidgetGaugeNgCompassComponent', () => {
   let fixture: ComponentFixture<WidgetGaugeNgCompassComponent>;
-  let options: ReturnType<typeof signal<IWidgetSvcConfig>>;
+  let options: ReturnType<typeof signal<WidgetConfig>>;
   let send: (value: number, state: TState) => void;
 
-  function render(config: IWidgetSvcConfig): void {
+  function render(config: WidgetConfig): void {
     options = signal(config);
     TestBed.configureTestingModule({
       imports: [WidgetGaugeNgCompassComponent],

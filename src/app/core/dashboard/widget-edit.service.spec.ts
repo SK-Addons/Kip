@@ -5,7 +5,7 @@ import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardService } from './dashboard.service';
 import { DragStateService } from './drag-state.service';
-import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from '../widget/widget-config';
 import { ToastService } from '../ui/toast.service';
 import { DialogService } from '../ui/dialog.service';
 import type { WidgetOptions } from '../widget/widget-options';
@@ -20,10 +20,10 @@ describe('WidgetEditService', () => {
   const options: WidgetOptions = [{ kind: 'text', key: 'displayName', label: 'Widget Label' }];
   const openSheet = vi.fn();
   const showToast = vi.fn();
-  const openDialog = vi.fn<(config: IWidgetSvcConfig) => Promise<unknown>>();
+  const openDialog = vi.fn<(config: WidgetConfig) => Promise<unknown>>();
   const closeDialog = vi.fn();
   let dismissed: Subject<string | undefined>;
-  let closed: Subject<IWidgetSvcConfig | undefined>;
+  let closed: Subject<WidgetConfig | undefined>;
   let service: WidgetEditService;
   const open = () => service.openMenu(document.createElement('div'), 'widget-1');
 
@@ -136,7 +136,7 @@ describe('WidgetEditService', () => {
   });
 
   describe('options', () => {
-    const config: IWidgetSvcConfig = { displayName: 'Depth', paths: {} };
+    const config: WidgetConfig = { displayName: 'Depth', paths: {} };
     const save = vi.fn();
 
     it('gives the saved config to the widget', async () => {

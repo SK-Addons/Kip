@@ -3,9 +3,9 @@
  * (no ticks, no needle). Zones under the bar; bar and value take the zone colour.
  */
 import { Component, effect, signal, inject, input, untracked, computed } from '@angular/core';
-import type { IDataHighlight, IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { IDataHighlight } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/theme/theme.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { getColors, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
@@ -28,8 +28,6 @@ export class WidgetSimpleLinearComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  // Inject directives/services
-  protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);
   private readonly unitsService = inject(UnitsService);
 
@@ -38,14 +36,11 @@ export class WidgetSimpleLinearComponent {
   protected readonly shouldRenderGauge = computed(() => this.value() !== undefined);
   private readonly currentState = signal<string>(States.Normal);
 
-  protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
+  protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
   protected readonly displayName = computed(() => this.cfg().displayName ?? 'Gauge Label');
   protected readonly min = computed(() => this.cfg().displayScale?.lower ?? 0);
   protected readonly max = computed(() => this.cfg().displayScale?.upper ?? 15);
-  private readonly gaugePathConfig = computed<IWidgetPath | undefined>(() => {
-    const paths = this.cfg().paths as Record<string, IWidgetPath> | undefined;
-    return paths?.gaugePath;
-  });
+  private readonly gaugePathConfig = computed(() => this.cfg().paths?.gaugePath);
 
   /** Unit symbol, or its first letter with 'First Letter Only' ('°C' -> 'C'; '%' stays '%'). */
   protected readonly unit = computed(() => {

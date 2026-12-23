@@ -1,9 +1,10 @@
-import { Component, computed, inject, input } from '@angular/core';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { Component, computed, input } from '@angular/core';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { ITheme } from '../../core/theme/theme.service';
 import { getColors } from '../../core/theme/theme-colors.util';
 import { wrapCandidates } from '../../core/utils/widget-text.util';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
+import { DEFAULT_CONFIG } from './widget-label.config';
 
 @Component({
   selector: 'widget-label',
@@ -18,15 +19,15 @@ export class WidgetLabelComponent {
   public theme = input.required<ITheme>();
 
   // Runtime directive
-  protected readonly runtime = inject(WidgetRuntimeDirective);
+  protected readonly config = widgetConfig(DEFAULT_CONFIG);
 
   // Text and colours follow the configuration and the theme as they change.
-  protected readonly text = computed(() => this.runtime.options()?.displayName || '');
-  protected readonly fgColor = computed(() => getColors(this.runtime.options()?.color ?? 'contrast', this.theme()).color);
-  protected readonly bgColor = computed(() => getColors(this.runtime.options()?.bgColor ?? 'grey', this.theme()).color);
-  protected readonly showBackground = computed(() => !this.runtime.options()?.noBgColor);
+  protected readonly text = computed(() => this.config().displayName || '');
+  protected readonly fgColor = computed(() => getColors(this.config().color ?? 'contrast', this.theme()).color);
+  protected readonly bgColor = computed(() => getColors(this.config().bgColor ?? 'grey', this.theme()).color);
+  protected readonly showBackground = computed(() => !this.config().noBgColor);
 
-  protected readonly wordWrap = computed(() => !!this.runtime.options()?.wordWrap);
+  protected readonly wordWrap = computed(() => !!this.config().wordWrap);
 
   /**
    * Line arrangements for widget-fit-text: one line, or with Word wrap, the words spread over

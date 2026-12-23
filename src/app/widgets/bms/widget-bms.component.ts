@@ -2,8 +2,8 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { BmsBankConfig, BmsBankConnectionMode, BmsWidgetConfig, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { BmsBankConnectionMode } from '../../core/interfaces/widgets-interface';
+import { widgetConfig } from '../../core/widget/widget-config';
 import type { IPathUpdate } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
@@ -14,6 +14,7 @@ import { formatTemperature } from '../../widget-kit/devices/electrical-format';
 import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { ITheme } from '../../core/theme/theme.service';
 import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
+import { DEFAULT_CONFIG, type BmsConfig, type BmsBankConfig } from './widget-bms.config';
 
 @Component({
   selector: 'widget-bms',
@@ -35,7 +36,7 @@ export class WidgetBmsComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
 
@@ -62,8 +63,8 @@ export class WidgetBmsComponent {
     return banks.map(bank => this.buildBankSummary(bank, map));
   });
 
-  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'contrast');
-  protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
+  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
+  protected readonly ignoreZones = computed(() => this.config().ignoreZones ?? false);
   protected readonly displayLabel = computed(() => {
     const banks = this.bankSummaries();
     if (banks.length === 1) {
@@ -89,7 +90,7 @@ export class WidgetBmsComponent {
   /** Steps of the 10-segment charge bar; a segment is lit while its step is below the item's litSegments. */
   protected readonly segmentSteps = SEGMENT_STEPS;
 
-  protected readonly layout = computed(() => this.runtime.options()?.bmsLayout === 'rings' ? 'rings' : 'rows');
+  protected readonly layout = computed(() => this.config().bmsLayout === 'rings' ? 'rings' : 'rows');
 
   /** One entry per bank, then per battery not in a bank. */
   protected readonly modernItems = computed<ModernBatteryItem[]>(() => {
@@ -120,24 +121,23 @@ export class WidgetBmsComponent {
 
   constructor() {
     effect(() => {
-      const cfg = this.runtime.options();
-      if (!cfg) return;
+      const cfg = this.config();
         untracked(() => this.applyConfig(cfg));
     });
 
     effect(() => {
-      if (!this.runtime.options()) return;
+      this.config();
       untracked(() => this.observeBatteries());
     });
   }
 
-  private applyConfig(cfg: IWidgetSvcConfig): void {
+  private applyConfig(cfg: BmsConfig): void {
     const bmsCfg = this.resolveBmsConfig(cfg);
     this.trackedBatteryDeviceIds.set(trackedDeviceIds(bmsCfg.trackedDevices));
     this.banks.set(bmsCfg.banks);
   }
 
-  private resolveBmsConfig(cfg: IWidgetSvcConfig): BmsWidgetConfig {
+  private resolveBmsConfig(cfg: BmsConfig): Pick<BmsConfig['bms'], 'trackedDevices' | 'banks'> {
     const bms = cfg.bms;
     const trackedDevices = normalizeTrackedDevices(bms?.trackedDevices);
     const groupBanks = this.normalizeBanksFromGroups(bms?.groups);
@@ -145,7 +145,6 @@ export class WidgetBmsComponent {
 
     return {
       trackedDevices,
-      groups: groupBanks,
       banks: groupBanks.length > 0 ? groupBanks : legacyBanks
     };
   }

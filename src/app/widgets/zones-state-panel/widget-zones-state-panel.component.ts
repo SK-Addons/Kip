@@ -3,10 +3,10 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { isEqual } from 'lodash-es';
 import { type INotification, NotificationsService } from '../../core/notifications/notifications.service';
 import type { ITheme } from '../../core/theme/theme.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import type { ZonesStatePanelConfig } from './widget-zones-state-panel.config';
 import { type ZoneRow, ZoneStateRowComponent } from './zone-state-row/zone-state-row.component';
+import { DEFAULT_CONFIG } from './widget-zones-state-panel.config';
 
 @Component({
   selector: 'widget-zones-state-panel',
@@ -19,10 +19,9 @@ export class WidgetZonesStatePanelComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  protected readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
   private readonly notifications = toSignal<INotification[]>(inject(NotificationsService).observeNotifications());
 
-  private readonly config = computed(() => this.runtime?.options() as ZonesStatePanelConfig | undefined);
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.config()?.color ?? 'contrast');
   protected readonly displayName = computed(() => this.config()?.displayName ?? '');

@@ -1,7 +1,30 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export interface IAutopilotConfig {
+  /** Set rudder angle inversion */
+  invertRudder: boolean;
+  /** Set bearing direction type is Magnetic or True */
+  courseDirectionTrue: boolean,
+  /** Set heading direction type is Magnetic or True */
+  headingDirectionTrue: boolean,
+  /** Set API version of the autopilot. v1 only supports Signal K autopilot plugin (also known as Raymarine autopilot) */
+  apiVersion: "v1" | "v2" | null,
+  /** The autopilot provider supports multiple autopilot
+   * operating simultaneously. Set the autopilot instance ID to control
+   * ('_default', 'pypilot-1', 'pypilot-2', 'raymarine-1', etc.). Use
+   * default to control the primary instance selected by the provider -
+   * see API for details.
+   *
+   * V2 only property. In V1 mode, this property is ignored */
+  instanceId: string | null,
+  /** Set autopilot plugin ID  ('pypilot-autopilot-provider', 'autopilot', etc.). autopilot is the v1 Signal K autopilot plugin ID. */
+  pluginId: string | null,
+  /** Set autopilot supported operational modes. This is defined by each autopilot plugin */
+  modes: string[] | string | null,
+}
+
+export const DEFAULT_CONFIG = {
   supportAutomaticHistoricalSeries: false,
   filterSelfPaths: true,
   paths: {
@@ -144,7 +167,7 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
       sampleTime: 500
     }
   },
-  autopilot : { // Will be set during API detection in widget Options
+  autopilot: { // Will be set during API detection in widget Options
     invertRudder: true,
     headingDirectionTrue: false,
     courseDirectionTrue: false,
@@ -152,10 +175,12 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
     instanceId: null,
     pluginId: null,
     modes: null // Default modes for V1
-  },
-};
+  } as IAutopilotConfig,
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type AutopilotConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<AutopilotConfig> = [
   { kind: 'own', key: 'autopilot', wide: true, load: () => import('./autopilot-option/autopilot-option.component').then(m => m.AUTOPILOT) },
   { kind: 'toggle', key: 'autopilot.headingDirectionTrue', label: 'Display True Heading', wide: true },
   { kind: 'toggle', key: 'autopilot.invertRudder', label: 'Invert Rudder Angle Indicator', wide: true }

@@ -36,7 +36,7 @@ import { Signal } from '@angular/core';
  * {
  *   uuid: string;              // unique stable id for this embedded instance
  *   type: string;              // widget type key (must be registered in WidgetService)
- *   config: IWidgetSvcConfig;  // complete runtime config (already merged if you need defaults)
+ *   config: WidgetConfig;  // complete runtime config (already merged if you need defaults)
  * }
  *
  * IMPORTANT:

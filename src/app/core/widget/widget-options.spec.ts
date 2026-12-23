@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { type ListItem, type ListOption, type PathSettings, withListPaths } from './widget-options';
 
 interface Control extends ListItem {
   numeric: boolean;
   path: PathSettings;
 }
-interface PanelConfig extends IWidgetSvcConfig {
-  controls: Control[];
-}
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- as `ConfigOf` gives it
+type PanelConfig = { controls: Control[] };
 
 const CONTROLS: ListOption<PanelConfig, Control> = {
   kind: 'list', key: 'controls', label: 'Controls', itemLabel: 'control',
@@ -22,7 +20,7 @@ describe('withListPaths', () => {
     const config: PanelConfig = { controls: [{ id: 'pump', numeric: true, path }] };
 
     expect(withListPaths(config, [CONTROLS]).paths).toEqual({ pump: expect.objectContaining({ ...path, pathType: 'number', supportsPut: true }) });
-    expect(config.paths).toBeUndefined();
+    expect(config).not.toHaveProperty('paths');
   });
 
   it('leaves the config of a widget without a list as it is', () => {

@@ -1,13 +1,12 @@
 import { Component, effect, signal, computed, inject, input, untracked, OnDestroy } from '@angular/core';
 import { SvgRacesteerComponent } from './svg-racesteer/svg-racesteer.component';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { IWidgetSvcConfig, IPathArray } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/theme/theme.service';
 import { UnitsService } from '../../core/data/units.service';
 import { interval, Subscription } from 'rxjs';
 import { normalizeAngle } from '../../core/utils/angle.util';
-import { DEFAULT_CONFIG } from './widget-racesteer.config';
+import { DEFAULT_CONFIG, type RacesteerConfig } from './widget-racesteer.config';
 
 interface IWindDirSample { timestamp: number; windDirection: number; }
 
@@ -15,6 +14,8 @@ interface IWindDirSample { timestamp: number; windDirection: number; }
 function roundOrNull(angle: number | null): number | null {
   return angle == null ? null : Math.round(angle);
 }
+
+type PathKey = keyof RacesteerConfig['paths'];
 
 @Component({
   selector: 'widget-racesteer',
@@ -27,8 +28,6 @@ export class WidgetRacesteerComponent implements OnDestroy {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  // Injected directives
-  protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);
   private readonly unitsService = inject(UnitsService);
 
@@ -59,7 +58,7 @@ export class WidgetRacesteerComponent implements OnDestroy {
   protected readonly trueWindMinHistoric = signal<number | undefined>(undefined);
   protected readonly trueWindMidHistoric = signal<number | undefined>(undefined);
   protected readonly trueWindMaxHistoric = signal<number | undefined>(undefined);
-  protected readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
+  protected readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
   protected readonly driftEnabledValue = computed<boolean>(() => this.normalizedConfig().driftEnable ?? false);
   protected readonly waypointEnabledValue = computed<boolean>(() => this.normalizedConfig().waypointEnable ?? false);
   protected readonly twsEnabledValue = computed<boolean>(() => this.normalizedConfig().twsEnable ?? true);
@@ -71,7 +70,7 @@ export class WidgetRacesteerComponent implements OnDestroy {
 
   private readonly sectorWindowSeconds = computed(() => this.normalizedConfig().windSectorWindowSeconds ?? 5);
 
-  private readonly paths = computed(() => this.normalizedConfig().paths as IPathArray | undefined);
+  private readonly paths = computed(() => this.normalizedConfig().paths);
   /**
    * True wind as an angle to the bow, where its marker is drawn; null without data. `angleTrueWater` and
    * `angleTrueGround` already are one. Other paths are compass directions: it is what is left after the heading.
@@ -104,7 +103,7 @@ export class WidgetRacesteerComponent implements OnDestroy {
       this.hasHeading.set(v != null);
       if (v == null) this.clearWindHistory();
       else this.currentHeading.set(v);
-    }, this.normalizedConfig);
+    });
     this.bind('drift', cfg => !!cfg.driftEnable, v => this.driftFlow.set(v));
     this.bind('set', cfg => !!cfg.driftEnable, v => this.driftSet.set(roundOrNull(v)));
     this.bind('nextWaypointBearing', cfg => !!cfg.waypointEnable,
@@ -147,25 +146,22 @@ export class WidgetRacesteerComponent implements OnDestroy {
   /**
    * Observes a path while its config has one and `enabled` holds, passing each value (null when the
    * path sends none) to `onValue`.
-   *
-   * @param config Config signal read: the widget options (nothing until set), or the normalized config.
    */
   private bind(
-    key: string,
-    enabled: (cfg: IWidgetSvcConfig) => boolean,
-    onValue: (value: number | null) => void,
-    config: () => IWidgetSvcConfig | undefined = this.runtime.options
+    key: PathKey,
+    enabled: (cfg: RacesteerConfig) => boolean,
+    onValue: (value: number | null) => void
   ): void {
     effect(() => {
-      const cfg = config();
-      if (!cfg || !enabled(cfg)) return;
-      const path = (cfg.paths as IPathArray | undefined)?.[key]?.path;
+      const cfg = this.normalizedConfig();
+      if (!enabled(cfg)) return;
+      const path = cfg.paths?.[key]?.path;
       if (!path) return;
       untracked(() => this.streams.observe(key, pkt => onValue((pkt?.data?.value as number | null) ?? null)));
     });
   }
 
-  private symbol(key: string): string {
+  private symbol(key: PathKey): string {
     return this.unitsService.getSymbol(this.paths()?.[key]?.convertUnitTo);
   }
 

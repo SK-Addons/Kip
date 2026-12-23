@@ -1,6 +1,6 @@
 import type { Type } from '@angular/core';
-import type { SchemaPathTree } from '@angular/forms/signals';
-import type { IPathArray, IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { IPathArray, IWidgetPath } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from './widget-config';
 
 /**
  * The keys of a widget's config that hold a value of type `V`, up to three names long: `color`, `gauge.showPitch`. Any key when
@@ -31,8 +31,14 @@ interface OptionBase<C extends object, V> {
   shownWhen?(config: C): boolean;
 }
 
+/** What the options with a field have. */
+interface FieldOption<C extends object, V> extends OptionBase<C, V> {
+  /** A short explanation under the field. */
+  hint?: string;
+}
+
 /** A line of text. */
-export interface TextOption<C extends object = object> extends OptionBase<C, string> {
+export interface TextOption<C extends object = object> extends FieldOption<C, string> {
   kind: 'text';
   placeholder?: string;
   required?: boolean;
@@ -41,7 +47,7 @@ export interface TextOption<C extends object = object> extends OptionBase<C, str
 }
 
 /** A number, within limits when it has some. */
-export interface NumberOption<C extends object = object> extends OptionBase<C, number> {
+export interface NumberOption<C extends object = object> extends FieldOption<C, number> {
   kind: 'number';
   placeholder?: string;
   min?: number;
@@ -49,8 +55,6 @@ export interface NumberOption<C extends object = object> extends OptionBase<C, n
   /** The limit when it depends on another option, instead of `max`. */
   maxFor?(config: C): number;
   required?: boolean;
-  /** A short explanation under the field. */
-  hint?: string;
 }
 
 /** On or off. */
@@ -61,25 +65,25 @@ export interface ToggleOption<C extends object = object> extends OptionBase<C, b
 }
 
 /** One value of a list. */
-export interface SelectOption<C extends object = object> extends OptionBase<C, string> {
+export interface SelectOption<C extends object = object> extends FieldOption<C, string> {
   kind: 'select';
   choices: readonly { value: string; label: string }[];
 }
 
 /** One of the theme's colours. */
-export interface ColorOption<C extends object = object> extends OptionBase<C, string> {
+export interface ColorOption<C extends object = object> extends FieldOption<C, string> {
   kind: 'color';
 }
 
 /** The display unit of the widget's values. */
-export interface UnitOption<C extends object = object> extends OptionBase<C, string> {
+export interface UnitOption<C extends object = object> extends FieldOption<C, string> {
   kind: 'unit';
   /** Only the units of this group, such as `Length`. */
   group?: string;
 }
 
 /** Devices found under a Signal K root, by their ids. */
-export interface DevicesOption<C extends object = object> extends OptionBase<C, readonly (string | { id: string })[]> {
+export interface DevicesOption<C extends object = object> extends FieldOption<C, readonly (string | { id: string })[]> {
   kind: 'devices';
   /** The path of the family, such as `electrical.batteries`. */
   root: string;
@@ -87,8 +91,6 @@ export interface DevicesOption<C extends object = object> extends OptionBase<C, 
   idParts?: number;
   /** The config holds the ids themselves, instead of an object with the `id` of each device. */
   asIds?: boolean;
-  /** A short explanation under the field. */
-  hint?: string;
 }
 
 /** What a widget gives for an option with a control of its own. */
@@ -97,9 +99,10 @@ export interface OwnControl {
   control: Type<unknown>;
   /**
    * What the form checks at the option's key, and of the config when the control sets more. Called in the form's schema, in an
-   * injection context. The widget gives `field` the type of its value, such as `SchemaPath<string>`.
+   * injection context. The widget gives `field` the type of its value, such as
+   * `SchemaPath<string>`, and `config` its own: `SchemaPathTree<EngineConfig>`.
    */
-  rules?(field: never, config: SchemaPathTree<IWidgetSvcConfig>): void;
+  rules?(field: never, config: never): void;
 }
 
 /**
@@ -183,7 +186,7 @@ export interface OptionTab<C extends object = object> {
  *
  * @template C The widget's config type: only its keys are accepted.
  * @example
- * export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+ * export const OPTIONS: WidgetOptions<WidgetConfig> = [
  *   { kind: 'text', key: 'displayName', label: 'Widget Label', wide: true },
  *   { kind: 'toggle', key: 'gauge.showPitch', label: 'Show Pitch' },
  *   { kind: 'toggle', key: 'gauge.invertPitch', label: 'Reverse Pitch Axis', enabledWhen: config => !!config.gauge?.showPitch }
@@ -233,7 +236,7 @@ function opened(options: WidgetOptions): (WidgetOption | OptionHint | ListOption
  * @returns The config; the same one when the widget has no list.
  * @example withListPaths(config, OPTIONS).paths // { [control.id]: { path: 'self.electrical.switches.bilge.state', … } }
  */
-export function withListPaths(config: IWidgetSvcConfig, options: WidgetOptions = []): IWidgetSvcConfig {
+export function withListPaths(config: WidgetConfig, options: WidgetOptions = []): WidgetConfig {
   const lists = listOptions(options);
   if (!lists.length) return config;
   const paths: IPathArray = { ...config.paths };

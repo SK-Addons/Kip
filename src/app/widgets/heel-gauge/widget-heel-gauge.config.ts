@@ -1,7 +1,7 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export const DEFAULT_CONFIG = {
   supportAutomaticHistoricalSeries: true,
   displayName: 'Heel',
   filterSelfPaths: true,
@@ -25,9 +25,11 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   numInt: 1,
   numDecimal: 0,
   color: 'contrast'
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type HeelGaugeConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<HeelGaugeConfig> = [
   { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
   { kind: 'toggle', key: 'gauge.sideLabel', label: 'Show Direction Label' },
   { kind: 'toggle', key: 'gauge.invertAngle', label: 'Reverse Angle' },

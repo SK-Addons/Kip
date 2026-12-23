@@ -6,7 +6,7 @@ import { DEFAULT_CONFIG } from './<%= selector %>.config';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 <% if (isNumber) { %>import { UnitsService } from '../../core/data/units.service';
-<% } %>import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+<% } %>import type { WidgetConfig } from '../../core/widget/widget-config';
 import type { IPathUpdate } from '../../core/data/data.service';
 import type { TState } from '../../core/interfaces/signalk-interfaces';
 
@@ -21,24 +21,22 @@ const THEME = {
   zoneEmergency: '#0000ff'
 };
 
-function configWith(path: string | null, overrides: Partial<IWidgetSvcConfig> = {}): IWidgetSvcConfig {
-  const base = DEFAULT_CONFIG;
-  const paths = base.paths as Record<string, object>;
+function configWith(path: string | null, overrides: Partial<WidgetConfig> = {}): WidgetConfig {
   return {
-    ...base,
+    ...DEFAULT_CONFIG,
     displayName: 'Test Widget',
-    paths: { signalKPath: { ...paths['signalKPath'], path } },
+    paths: { signalKPath: { ...DEFAULT_CONFIG.paths.signalKPath, path } },
     ...overrides
-  } as IWidgetSvcConfig;
+  };
 }
 
 describe('<%= className %>', () => {
   let fixture: ComponentFixture<<%= className %>>;
-  let options: ReturnType<typeof signal<IWidgetSvcConfig>>;
+  let options: ReturnType<typeof signal<WidgetConfig>>;
   let observedKeys: string[];
   let send: (value: unknown, state?: TState) => void;
 
-  function render(config: IWidgetSvcConfig): HTMLElement {
+  function render(config: WidgetConfig): HTMLElement {
     options = signal(config);
     TestBed.configureTestingModule({
       imports: [<%= className %>],

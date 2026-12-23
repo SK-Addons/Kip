@@ -1,14 +1,13 @@
 import { Component, OnDestroy, WritableSignal, inject, input, effect, untracked, signal, computed } from '@angular/core';
 import { Subscription, interval } from 'rxjs';
-import type { IPathArray, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { SvgWindsteerComponent } from './svg-windsteer/svg-windsteer.component';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IPathUpdate } from '../../core/data/data.service';
 import { ITheme } from '../../core/theme/theme.service';
 import { UnitsService } from '../../core/data/units.service';
 import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';
-import { DEFAULT_CONFIG } from './widget-windsteer.config';
+import { DEFAULT_CONFIG, type WindsteerConfig } from './widget-windsteer.config';
 
 @Component({
   selector: 'widget-wind-steer',
@@ -20,10 +19,9 @@ export class WidgetWindComponent implements OnDestroy {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  public readonly runtime = inject(WidgetRuntimeDirective); // accessed in template
   private readonly stream = inject(WidgetDataDirective);
   private readonly unitsService = inject(UnitsService);
-  protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
+  protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
   protected readonly compassModeEnabledValue = computed(() => this.cfg().compassModeEnabled ?? false);
   protected readonly courseOverGroundEnabledValue = computed(() => this.cfg().courseOverGroundEnable ?? false);
   protected readonly twsEnabledValue = computed(() => this.cfg().twsEnable ?? false);
@@ -63,7 +61,7 @@ export class WidgetWindComponent implements OnDestroy {
   protected waypointAngle = signal(0);
   protected depth = signal(0);
   protected speed = signal(0);
-  private readonly paths = computed(() => this.cfg().paths as IPathArray | undefined);
+  private readonly paths = computed(() => this.cfg().paths);
   private readonly trueWindPath = computed(() => this.paths()?.['trueWindAngle']?.path ?? '');
   protected readonly trueWindBowAngle = computed(() => trueWindToBow(this.trueWindPath(), this.trueWindAngle(), this.currentHeading()));
   /** A true wind given as a compass direction needs the heading too. */
@@ -104,7 +102,7 @@ export class WidgetWindComponent implements OnDestroy {
     });
   }
 
-  private symbol(key: string): string {
+  private symbol(key: keyof WindsteerConfig['paths']): string {
     return this.unitsService.getSymbol(this.paths()?.[key]?.convertUnitTo);
   }
 
@@ -193,8 +191,6 @@ export class WidgetWindComponent implements OnDestroy {
   };
 
   private registerStreams() {
-    const cfg = this.runtime.options();
-    if (!cfg) return;
     this.stream.observe('headingPath', this.onHeadingUpdate);
     this.stream.observe('courseOverGround', this.onCOGUpdate);
     this.stream.observe('drift', this.onDriftUpdate);

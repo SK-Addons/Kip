@@ -1,13 +1,13 @@
 import { Component, effect, inject, signal, input, computed, untracked } from '@angular/core';
 import { formatDate } from '@angular/common';
-import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { ITheme } from '../../core/theme/theme.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { balancedLines, FIT_FONT_WEIGHT } from '../../core/utils/widget-text.util';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
 import { SYSTEM_TIME_ZONE } from './system-time-zone';
+import { DEFAULT_CONFIG } from './widget-datetime.config';
 
 @Component({
   selector: 'widget-datetime',
@@ -20,18 +20,18 @@ export class WidgetDatetimeComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly streams = inject(WidgetDataDirective);
 
   protected dataValue = signal<string | null>(null);
 
-  protected displayName = computed(() => this.runtime.options()?.displayName ?? 'Time Label');
-  protected dateFormat = computed(() => this.runtime.options()?.dateFormat ?? 'dd/MM/yyyy HH:mm:ss');
-  protected dateTimezone = computed(() => this.runtime.options()?.dateTimezone ?? SYSTEM_TIME_ZONE);
+  protected displayName = computed(() => this.config().displayName ?? 'Time Label');
+  protected dateFormat = computed(() => this.config().dateFormat ?? 'dd/MM/yyyy HH:mm:ss');
+  protected dateTimezone = computed(() => this.config().dateTimezone ?? SYSTEM_TIME_ZONE);
   /** Timezone for formatDate: the configured zone's abbreviation or GMT offset ('' for the system zone). */
   private readonly timeZoneGMT = computed(() => this.getGMTOffset(this.dateTimezone()));
   /** Name of the widget's colour. */
-  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'contrast');
+  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
 
   /** The date / time in the configured format and timezone. */
   protected readonly valueText = computed(() => {
@@ -61,10 +61,9 @@ export class WidgetDatetimeComponent {
 
   constructor() {
     effect(() => {
-      const cfg = this.runtime.options();
-      if (!cfg) return;
+      const cfg = this.config();
       untracked(() => {
-        const pathCfg = (cfg.paths as Record<string, IWidgetPath> | undefined)?.['gaugePath'];
+        const pathCfg = cfg.paths?.gaugePath;
         if (!pathCfg?.path) return; // wait for path
         // Subscribe once per config change
         this.streams.observe('gaugePath', pkt => this.dataValue.set(pkt?.data?.value as string ?? null));

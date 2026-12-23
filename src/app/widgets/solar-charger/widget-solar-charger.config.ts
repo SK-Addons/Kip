@@ -1,19 +1,26 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export interface SolarOptionConfig {
+  arrayRatedPowerW: number | null;
+}
+
+export const DEFAULT_CONFIG = {
   paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.electrical.solar.*', 'Solar chargers') },
   color: 'contrast',
   ignoreZones: false,
-  solarLayout: 'flow',
+  solarLayout: 'flow' as 'flow' | 'arc',
   solarCharger: {
-    trackedDevices: [],
-    optionsById: {},
+    trackedDevices: [] as ElectricalTrackedDevice[],
+    optionsById: {} as Record<string, SolarOptionConfig>
   }
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type SolarChargerConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<SolarChargerConfig> = [
   {
     kind: 'select', key: 'solarLayout', label: 'Layout',
     choices: [{ value: 'flow', label: 'Flow' }, { value: 'arc', label: 'Arc' }]

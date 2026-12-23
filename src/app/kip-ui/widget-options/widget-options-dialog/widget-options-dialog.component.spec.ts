@@ -10,14 +10,14 @@ import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatTabGroupHarness } from '@angular/material/tabs/testing';
-import { cloneDeep, merge } from 'lodash-es';
+import { cloneDeep, get, merge } from 'lodash-es';
 import { EMPTY } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '../../../core/config/config.service';
 import { DataService } from '../../../core/data/data.service';
 import { PathDiscoveryService } from '../../../core/data/path-discovery.service';
 import { UnitsService } from '../../../core/data/units.service';
-import type { IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
+import type { WidgetConfig } from '../../../core/widget/widget-config';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { AutopilotApiClientService } from '../../../core/signalk/autopilot-api-client.service';
 import { ThemeService } from '../../../core/theme/theme.service';
@@ -62,13 +62,13 @@ const DEVICE_PATHS = ['self.electrical.batteries.house.voltage', 'self.electrica
 
 describe('WidgetOptionsDialogComponent', () => {
   const autopilotApi = { listDevices: vi.fn(), getInfo: vi.fn() };
-  const close = vi.fn<(config?: IWidgetSvcConfig) => void>();
+  const close = vi.fn<(config?: WidgetConfig) => void>();
   const disablePathValidation = signal(false);
   let fixture: ComponentFixture<WidgetOptionsDialogComponent>;
   let loader: HarnessLoader;
   let data: WidgetOptionsDialogData;
 
-  const open = async (widget: { DEFAULT_CONFIG: IWidgetSvcConfig; OPTIONS: WidgetOptions<never> }, saved: object = {}) => {
+  const open = async (widget: { DEFAULT_CONFIG: WidgetConfig; OPTIONS: WidgetOptions<never> }, saved: object = {}) => {
     data = { config: merge(cloneDeep(widget.DEFAULT_CONFIG), saved), options: widget.OPTIONS as WidgetOptions, title: 'Widget Options' };
     await loadOwnControls(data.options);
     fixture = TestBed.createComponent(WidgetOptionsDialogComponent);
@@ -185,7 +185,7 @@ describe('WidgetOptionsDialogComponent', () => {
 
       expect(await (await checkbox('Reverse Pitch Axis')).isDisabled()).toBe(true);
       expect(await (await checkbox('Reverse Heel Axis')).isDisabled()).toBe(false);
-      expect((await save())?.gauge).toMatchObject({ showPitch: false, invertPitch: true });
+      expect(get(await save(), 'gauge')).toMatchObject({ showPitch: false, invertPitch: true });
     });
 
     it('shows its groups and hints in the order declared', async () => {
@@ -196,6 +196,15 @@ describe('WidgetOptionsDialogComponent', () => {
         'Wind Guides', 'Compass Markers', 'The markers below need Advanced Compass Mode.', 'Corner Readouts'
       ]);
     });
+  });
+
+  it('explains any option with a field, under it', async () => {
+    const kinds = ['text', 'number', 'select', 'color', 'unit'] as const;
+    const options = kinds.map(kind => ({ kind, key: kind, label: kind, hint: `About ${kind}`, choices: [] }));
+    await open({ DEFAULT_CONFIG: { text: '', number: 1, select: '', color: 'blue', unit: 'm' }, OPTIONS: options });
+
+    const fields = await loader.getAllHarnesses(MatFormFieldHarness);
+    expect(await Promise.all(fields.map(field => field.getTextHints()))).toEqual(kinds.map(kind => [`About ${kind}`]));
   });
 
   describe('paths', () => {
@@ -245,7 +254,7 @@ describe('WidgetOptionsDialogComponent', () => {
       expect(await Promise.all((await source.getOptions()).map(option => option.getText()))).toEqual(['gps.1', 'gps.2']);
       await source.clickOptions({ text: 'gps.2' });
 
-      expect((await save())?.paths).toMatchObject({ numericPath: { source: 'gps.2', convertUnitTo: 'knots' } });
+      expect(get(await save(), 'paths')).toMatchObject({ numericPath: { source: 'gps.2', convertUnitTo: 'knots' } });
     });
 
     it('disables the source, sample time and unit of a path without data', async () => {
@@ -271,7 +280,7 @@ describe('WidgetOptionsDialogComponent', () => {
       disablePathValidation.set(true);
       await numericWith({ path: 'self.not.yet', source: 'default', convertUnitTo: 'm' });
 
-      expect((await save())?.paths).toMatchObject({ numericPath: { path: 'self.not.yet' } });
+      expect(get(await save(), 'paths')).toMatchObject({ numericPath: { path: 'self.not.yet' } });
     });
 
     it('offers every path when it opens on a saved one, then those that match what is typed', async () => {
@@ -315,7 +324,7 @@ describe('WidgetOptionsDialogComponent', () => {
 
     expect(await labels()).toContain('Progress Bar Start Position');
     expect(await labels()).not.toContain('Progress Bar Start Angle');
-    expect((await save())?.gauge).toMatchObject({ subType: 'measuring', scaleStart: 400 });
+    expect(get(await save(), 'gauge')).toMatchObject({ subType: 'measuring', scaleStart: 400 });
   });
 
   it('gives options a tab of their own', async () => {
@@ -326,7 +335,7 @@ describe('WidgetOptionsDialogComponent', () => {
     await size.open();
     await size.clickOptions({ text: '1/4' });
 
-    expect((await save())?.gauge?.radialSize).toBe('quarter');
+    expect(get(await save(), 'gauge.radialSize')).toBe('quarter');
   });
 
   describe('list of items', () => {
@@ -430,7 +439,7 @@ describe('WidgetOptionsDialogComponent', () => {
       await choose('Battery Members', 'start');
       await choose('Connection Mode', 'Series');
 
-      expect((await save())?.bms).toEqual({
+      expect(get(await save(), 'bms')).toEqual({
         trackedDevices: [{ id: 'house' }], banks: [],
         groups: [{ id: expect.any(String), name: 'New Bank', memberIds: ['start'], connectionMode: 'series' }]
       });
@@ -441,9 +450,9 @@ describe('WidgetOptionsDialogComponent', () => {
       await showTab(/BMS/);
 
       await choose('Battery Instances', 'house');
-      expect((await save())?.bms?.trackedDevices).toEqual([{ id: 'house' }, { id: 'spare' }]);
+      expect(get(await save(), 'bms.trackedDevices')).toEqual([{ id: 'house' }, { id: 'spare' }]);
       await choose('Battery Instances', 'spare');
-      expect((await save())?.bms?.trackedDevices).toEqual([{ id: 'house' }]);
+      expect(get(await save(), 'bms.trackedDevices')).toEqual([{ id: 'house' }]);
     });
 
     it('asks for the rating of the arrays that the widget shows', async () => {
@@ -458,7 +467,7 @@ describe('WidgetOptionsDialogComponent', () => {
       expect(await (await saveButton()).isDisabled()).toBe(true);
       await (await input('Array Rated Power (W)')).setValue('400');
 
-      expect((await save())?.solarCharger?.optionsById['roof']).toEqual({ arrayRatedPowerW: 400 });
+      expect(get(await save(), 'solarCharger.optionsById.roof')).toEqual({ arrayRatedPowerW: 400 });
     });
 
     it('does not hold the user back for the rating of an array that is not shown', async () => {
@@ -479,7 +488,7 @@ describe('WidgetOptionsDialogComponent', () => {
     await (await checkbox('Pleasure Craft')).check();
     await (await checkbox('All AtoN')).check();
 
-    expect((await save())?.ais?.filters).toMatchObject({ allAton: true, vesselTypes: ['vessel/pleasurecraft'] });
+    expect(get(await save(), 'ais.filters')).toMatchObject({ allAton: true, vesselTypes: ['vessel/pleasurecraft'] });
   });
 
   it('accepts only a known time zone', async () => {
@@ -499,7 +508,7 @@ describe('WidgetOptionsDialogComponent', () => {
       const saved = { apiVersion: 'v2', pluginId: 'pypilot', instanceId: '_default', modes: ['auto'] };
       await open(autopilot, { autopilot: saved, paths: free });
 
-      expect((await save())?.autopilot).toMatchObject(saved);
+      expect(get(await save(), 'autopilot')).toMatchObject(saved);
     });
 
     it('takes the API, the plugin and the modes of the autopilot chosen', async () => {
@@ -515,7 +524,7 @@ describe('WidgetOptionsDialogComponent', () => {
 
       await choose('Target Autopilot', '_Default');
 
-      expect((await save())?.autopilot).toMatchObject({ apiVersion: 'v2', pluginId: 'autopilot', instanceId: '_default', modes: ['auto', 'wind'] });
+      expect(get(await save(), 'autopilot')).toMatchObject({ apiVersion: 'v2', pluginId: 'autopilot', instanceId: '_default', modes: ['auto', 'wind'] });
     });
   });
 

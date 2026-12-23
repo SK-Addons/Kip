@@ -59,7 +59,7 @@ src/app/widgets/<name>/widget-<name>.component.scss
 src/app/widgets/<name>/widget-<name>.component.spec.ts (unless --no-add-spec)
 ```
 
-The definition describes the widget and loads its component on first use. The config is a complete `DEFAULT_CONFIG` with one path key, `signalKPath`, and the `OPTIONS` that the user can set: label, colour, and those of the reading. The component follows `.claude/rules/widgets.md`: the stream observed from a config effect inside `untracked()`; `widget-layout` for the title and the space under it, and `widget-fit-text` for the reading; the widget's colour given by name to `widget-layout`, and `resolveZoneAwareColor` for the reading with zones. Number readings use `formatFixed`, a `numDecimal` option, and show the path's unit after the value.
+The definition describes the widget and loads its component on first use. The config is a complete `DEFAULT_CONFIG` with one path key, `signalKPath`, which also gives the config its type, and the `OPTIONS` that the user can set: label, colour, and those of the reading. The component follows `.claude/rules/widgets.md`: the stream observed from a config effect inside `untracked()`; `widget-layout` for the title and the space under it, and `widget-fit-text` for the reading; the widget's colour given by name to `widget-layout`, and `resolveZoneAwareColor` for the reading with zones. Number readings use `formatFixed`, a `numDecimal` option, and show the path's unit after the value.
 
 The spec renders the widget with fake runtime and stream directives and checks the placeholder, that no stream is observed without a path, the displayed value and, with zones, the zone colour and `ignoreZones`.
 

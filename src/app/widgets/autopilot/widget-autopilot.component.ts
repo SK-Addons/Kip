@@ -24,7 +24,7 @@
  */
 import { Component, OnInit, OnDestroy, inject, signal, untracked, DestroyRef, computed, input, effect } from '@angular/core';
 import { TitleCasePipe } from '@angular/common';
-import { IWidget, IWidgetSvcConfig, IPathArray } from '../../core/interfaces/widgets-interface';
+import { IWidget } from '../../core/interfaces/widgets-interface';
 import { SvgAutopilotComponent } from './svg-autopilot/svg-autopilot.component';
 import { SignalkRequestsService, skRequest } from '../../core/signalk/signalk-requests.service';
 import { isEqual } from 'lodash-es';
@@ -33,7 +33,7 @@ import { IV1CommandDefinition, V1CommandsMap, TApMode } from './autopilot.interf
 import { AutopilotApiClientService, steeringModes } from '../../core/signalk/autopilot-api-client.service';
 import type { ISkHttpResult } from '../../core/interfaces/signalk-http.interfaces';
 import { ITheme } from '../../core/theme/theme.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { WidgetEmbeddedComponent } from '../../widget-kit/layout/widget-embedded/widget-embedded.component';
 import { DEFAULT_CONFIG } from './widget-autopilot.config';
@@ -120,7 +120,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   public theme = input.required<ITheme>();
 
   // Exposed for template access (displayName)
-  protected readonly runtime = inject(WidgetRuntimeDirective);
+  protected readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly streams = inject(WidgetDataDirective);
 
   private readonly _requests = inject(SignalkRequestsService);
@@ -171,9 +171,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     }
     return (this.apKind() === 'wind' ? this.autopilotTargetWindHeading() : this.autopilotTargetHeading()) ?? null;
   });
-  protected readonly autopilotConfig = computed<NonNullable<IWidgetSvcConfig['autopilot']>>(
-    () => this.runtime.options()?.autopilot ?? (DEFAULT_CONFIG.autopilot as NonNullable<IWidgetSvcConfig['autopilot']>)
-  );
+  protected readonly autopilotConfig = computed(() => this.config().autopilot);
   protected readonly autopilotApiVersion = computed(() => this.autopilotConfig().apiVersion);
   protected readonly targetPilotHeadingTrue = computed<boolean>(() => this.autopilotConfig().courseDirectionTrue ?? false);
   protected readonly headingDirectionTrue = computed<boolean>(() => this.autopilotConfig().headingDirectionTrue ?? false);
@@ -194,7 +192,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     const state = this.apState();
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const engaged = this.apEngaged();
-    const apiVersion = this.runtime.options()?.autopilot?.apiVersion;
+    const apiVersion = this.config().autopilot?.apiVersion;
 
     if (!apiVersion) return true;
 
@@ -209,7 +207,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   });
   protected readonly apBtnDisabled = computed(() => {
     const engaged = this.apEngaged();
-    const apiVersion = this.runtime.options()?.autopilot?.apiVersion;
+    const apiVersion = this.config().autopilot?.apiVersion;
 
     if (apiVersion === "v1") {
       return this.apKind() === 'standby';
@@ -248,7 +246,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     const mode = this.apMode();
     // Tracked: the provider's modes arrive after start and replace the saved list.
     this.providerModes();
-    const apiVersion = this.runtime.options()?.autopilot?.apiVersion;
+    const apiVersion = this.config().autopilot?.apiVersion;
     let menuItems: MenuItem[] = [];
 
     untracked(() => {
@@ -420,8 +418,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
 
   constructor() {
     effect(() => {
-      const cfg = this.runtime.options();
-      if (!cfg) return;
+      this.config();
       untracked(() => {
         // Clear any error or message overlays
         this.isPersistentError = false;
@@ -507,7 +504,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     if (fromProvider && fromProvider.length > 0) {
       return fromProvider;
     }
-    const modes = this.runtime.options()?.autopilot?.modes;
+    const modes = this.config().autopilot?.modes;
 
     if (Array.isArray(modes)) {
       return modes;
@@ -566,9 +563,9 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
 
   private startV1Subscriptions(): void {
     // For V1, we use this single legacy path
-    const cfg = this.runtime.options();
+    const cfg = this.config();
     if (cfg?.paths) {
-      const paths = cfg.paths as IPathArray | undefined;
+      const paths = cfg.paths;
       if (paths?.['autopilotMode']) {
         paths['autopilotMode'].path = API_PATHS.V1_MODE_PATH;
       }
@@ -598,12 +595,12 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
         if (newValue.data.value === null) {
           this.rudder.set(null);
         } else {
-          this.rudder.set(this.runtime.options()?.autopilot?.invertRudder ? -newValue.data.value : newValue.data.value);
+          this.rudder.set(this.config().autopilot?.invertRudder ? -newValue.data.value : newValue.data.value);
         }
       }
     );
 
-    if (this.runtime.options()?.autopilot?.headingDirectionTrue) {
+    if (this.config().autopilot?.headingDirectionTrue) {
       this.streams.observe('headingTrue', newValue => this.heading.set(newValue.data.value != null ? newValue.data.value : 0));
     } else {
       this.streams.observe('headingMag', newValue => this.heading.set(newValue.data.value != null ? newValue.data.value : 0));
@@ -621,7 +618,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   }
 
   protected async buildAndSendCommand(cmd: string): Promise<void> {
-    const isV2 = this.runtime.options()?.autopilot?.apiVersion === 'v2';
+    const isV2 = this.config().autopilot?.apiVersion === 'v2';
     const cmdAction = COMMANDS[cmd];
     if (!isV2 && typeof cmdAction === 'undefined') {
       alert('Unknown Autopilot command: ' + cmd);
@@ -653,7 +650,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   }
 
   private async routeCommand(cmd: string, cmdAction: IV1CommandDefinition | undefined): Promise<void> {
-    const apiVersion = this.runtime.options()?.autopilot?.apiVersion;
+    const apiVersion = this.config().autopilot?.apiVersion;
     if (apiVersion === 'v2') {
       await this.sendV2Command(cmd);
     } else if (apiVersion === 'v1' && cmdAction) {
@@ -718,7 +715,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   }
 
   private async performTackOrGybe(operation: 'tack' | 'gybe', direction: 'port' | 'starboard'): Promise<void> {
-    if (this.runtime.options()?.autopilot?.apiVersion === 'v2') {
+    if (this.config().autopilot?.apiVersion === 'v2') {
       const request = operation === 'tack'
         ? this.autopilot.tack(this.instanceId, direction)
         : this.autopilot.gybe(this.instanceId, direction);
@@ -733,7 +730,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
 
   // V2 Absolute Target Method (class only - no UI yet)
   protected setAbsoluteTarget(heading: number): void {
-    if (this.runtime.options()?.autopilot?.apiVersion === 'v2') {
+    if (this.config().autopilot?.apiVersion === 'v2') {
       this.runV2('target', this.autopilot.setTarget(this.instanceId, heading));
     } else {
       console.error('[Autopilot Widget] Absolute target only available in V2 API');
@@ -742,7 +739,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
 
   // V2 Dodge Method (class only - no UI yet)
   protected async toggleDodge(): Promise<void> {
-    if (this.runtime.options()?.autopilot?.apiVersion === 'v2') {
+    if (this.config().autopilot?.apiVersion === 'v2') {
       const active = this.dodgeModeActive();
       const request = active ? this.autopilot.stopDodge(this.instanceId) : this.autopilot.startDodge(this.instanceId);
       if (await this.runV2('dodge', request)) {
@@ -882,7 +879,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
 
   private parseMenuItems(menuItems: MenuItem[], mode: string | null): MenuItem[] {
     // Set enabled/disabled state for each mode menu item based
-    const apiVersion = this.runtime.options()?.autopilot?.apiVersion;
+    const apiVersion = this.config().autopilot?.apiVersion;
     const parsedMenuItems = menuItems.map(item => {
       if (item.isCancel) return { ...item, current: false, disabled: false };
 

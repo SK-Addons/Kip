@@ -1,7 +1,7 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export const DEFAULT_CONFIG = {
   supportAutomaticHistoricalSeries: true,
   displayName: 'Pitch & Heel',
   filterSelfPaths: true,
@@ -35,15 +35,17 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
     type: 'horizon',
     showPitch: true,
     showRoll: true,
-    readoutPosition: 'bottom',
+    readoutPosition: 'bottom' as 'bottom' | 'left' | 'right',
     sideLabel: true,
     invertPitch: false,
     invertRoll: false
   },
   color: 'contrast'
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type HorizonConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<HorizonConfig> = [
   { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
   {
     kind: 'select', key: 'gauge.readoutPosition', label: 'Values position',

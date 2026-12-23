@@ -1,13 +1,13 @@
 import { Directive, computed, signal } from '@angular/core';
 import { cloneDeep, merge } from 'lodash-es';
-import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from './widget-config';
 
 /**
  * A path the widget declares not configurable (`isPathConfigurable: false`) belongs to the code:
  * its default replaces whatever a saved config holds, so a changed root or sample time in the code
  * reaches widgets saved before.
  */
-function withFixedPaths(merged: IWidgetSvcConfig, base: IWidgetSvcConfig): IWidgetSvcConfig {
+function withFixedPaths(merged: WidgetConfig, base: WidgetConfig): WidgetConfig {
   const defaults = base.paths;
   if (!defaults || !merged.paths) return merged;
   for (const [key, path] of Object.entries(defaults)) {
@@ -26,15 +26,15 @@ function withFixedPaths(merged: IWidgetSvcConfig, base: IWidgetSvcConfig): IWidg
  */
 export class WidgetRuntimeDirective {
   // Default config input (the `defaultConfig` of the widget's definition)
-  protected defaultConfig = signal<IWidgetSvcConfig | undefined>(undefined);
+  protected defaultConfig = signal<WidgetConfig | undefined>(undefined);
 
   // Internal runtime config
-  private _runtimeConfig = signal<IWidgetSvcConfig | undefined>(undefined);
+  private _runtimeConfig = signal<WidgetConfig | undefined>(undefined);
   /**
    * Merged runtime options (default + user). Returns identical object instance when
    * neither underlying reference changed, enabling efficient consumers.
    */
-  public options = computed<IWidgetSvcConfig | undefined>(() => {
+  public options = computed<WidgetConfig | undefined>(() => {
     const base = this.defaultConfig();
     const user = this._runtimeConfig();
     return base && user
@@ -43,12 +43,12 @@ export class WidgetRuntimeDirective {
   });
 
   /** Set (replace) the user runtime portion of the configuration. */
-  public setRuntimeConfig(cfg: IWidgetSvcConfig | undefined): void {
+  public setRuntimeConfig(cfg: WidgetConfig | undefined): void {
     this._runtimeConfig.set(cfg);
   }
 
   /** Seed both default and saved configs (called once by Host2 before child creation). */
-  public initialize(defaultCfg: IWidgetSvcConfig | undefined, savedCfg: IWidgetSvcConfig | undefined): void {
+  public initialize(defaultCfg: WidgetConfig | undefined, savedCfg: WidgetConfig | undefined): void {
     if (defaultCfg) this.defaultConfig.set(defaultCfg);
     if (savedCfg) this._runtimeConfig.set(savedCfg);
   }

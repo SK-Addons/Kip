@@ -5,14 +5,14 @@
  *  - Zones from the path's Signal K metadata (highlights + state colors)
  */
 import { Component, effect, input, inject, untracked, computed, signal } from '@angular/core';
-import type { IWidgetPath, IWidgetSvcConfig, IDataHighlight } from '../../core/interfaces/widgets-interface';
+import type { IDataHighlight } from '../../core/interfaces/widgets-interface';
 import { adjustLinearScaleAndMajorTicks, IScale } from '../../core/utils/data-scales.util';
 import { getHighlights } from '../../core/utils/zones-highlight.util';
 import { getColors, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
 import { ITheme } from '../../core/theme/theme.service';
@@ -32,8 +32,6 @@ export class WidgetGaugeNgLinearComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  // Inject directives/services
-  private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);
   private readonly unitsService = inject(UnitsService);
 
@@ -43,11 +41,8 @@ export class WidgetGaugeNgLinearComponent {
   protected shouldRenderGauge = computed(() => this.value() !== undefined);
   private currentState = signal<string>(States.Normal);
 
-  protected normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
-  private gaugePathConfig = computed<IWidgetPath | undefined>(() => {
-    const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;
-    return paths?.gaugePath;
-  });
+  protected readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
+  private gaugePathConfig = computed(() => this.normalizedConfig().paths?.gaugePath);
   private lower = computed(() => this.normalizedConfig().displayScale?.lower ?? 0);
   private upper = computed(() => this.normalizedConfig().displayScale?.upper ?? 100);
 

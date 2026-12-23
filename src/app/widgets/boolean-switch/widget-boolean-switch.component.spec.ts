@@ -5,14 +5,14 @@ import { type PathUpdateCallback, WidgetDataDirective } from '../../core/widget/
 import type { IPathUpdate } from '../../core/data/data.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { WidgetConfig } from '../../core/widget/widget-config';
 import type { ITheme } from '../../core/theme/theme.service';
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
 import { WidgetBooleanSwitchComponent } from './widget-boolean-switch.component';
 import { DEFAULT_CONFIG, type SwitchPanelConfig } from './widget-boolean-switch.config';
 
 describe('WidgetBooleanSwitchComponent', () => {
-  const create = (config: Partial<IWidgetSvcConfig>) => {
+  const create = (config: Partial<WidgetConfig>) => {
     const putRequest = vi.fn();
     const callbacks = new Map<string, PathUpdateCallback>();
     const options = signal({

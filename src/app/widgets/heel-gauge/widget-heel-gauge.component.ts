@@ -1,8 +1,7 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, effect, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
-import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { getColors } from '../../core/theme/theme-colors.util';
 import { ITheme } from '../../core/theme/theme.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { gaugeTweenMs, interpolateValue, stopTween, tweenTo } from '../../core/utils/widget-tween.util';
 import { formatFixed } from '../../core/utils/number-format.util';
@@ -90,8 +89,6 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  // Runtime + data directives (injected)
-  protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);
 
   protected readonly cx = CX;
@@ -114,25 +111,22 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
     const v = this.angleDeg();
     if (v == null) return '';
     const side = v > 0 ? 'Stbd' : v < 0 ? 'Port' : 'Level';
-    return this.runtime.options()?.gauge?.sideLabel ? side : '';
+    return this.normalizedConfig().gauge?.sideLabel ? side : '';
   });
   protected readonly displayValue = computed(() => {
     const v = this.angleDeg();
     if (v == null) return '--';
-    const cfg = this.runtime.options();
+    const cfg = this.normalizedConfig();
     return formatFixed(Math.abs(v), cfg?.numInt ?? 1, cfg?.numDecimal ?? 1);
   });
 
-  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
-  private readonly anglePathConfig = computed<IWidgetPath | undefined>(() => {
-    const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;
-    return paths?.angle;
-  });
+  private readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
+  private readonly anglePathConfig = computed(() => this.normalizedConfig().paths?.angle);
 
   /** Needles and value: the widget colour. */
   protected readonly color = computed(() => {
     const theme = this.theme();
-    const cfg = this.runtime.options();
+    const cfg = this.normalizedConfig();
     return theme && cfg ? getColors(cfg.color || 'contrast', theme).color : '';
   });
 
@@ -142,8 +136,8 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
   protected readonly animationMs = computed(() => gaugeTweenMs(this.anglePathConfig()?.sampleTime));
 
   // Display name signal (fallback to Heel)
-  protected readonly displayName = computed(() => this.runtime.options()?.displayName || 'Heel');
-  protected readonly colorRole = computed(() => this.runtime.options()?.color || 'contrast');
+  protected readonly displayName = computed(() => this.normalizedConfig().displayName || 'Heel');
+  protected readonly colorRole = computed(() => this.normalizedConfig().color || 'contrast');
 
   constructor() {
     // Observe angle path when config present

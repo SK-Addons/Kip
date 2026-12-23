@@ -6,11 +6,11 @@ import { datasetsForWidget, WidgetDatasetOrchestratorService } from './widget-da
 import { Dashboard, DashboardService } from '../dashboard/dashboard.service';
 import { WidgetService } from '../widget/widget.service';
 import { ConfigService, TConfigStatus } from '../config/config.service';
-import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from '../widget/widget-config';
 
-const widget = (uuid: string, type: string, config: Partial<IWidgetSvcConfig> = {}, children?: NgGridStackWidget[]): NgGridStackWidget => ({
+const widget = (uuid: string, type: string, config: Partial<WidgetConfig> = {}, children?: NgGridStackWidget[]): NgGridStackWidget => ({
   id: uuid,
-  props: { widgetProperties: { uuid, type, config: config as IWidgetSvcConfig } },
+  props: { widgetProperties: { uuid, type, config: config as WidgetConfig } },
   ...(children ? { subGridOpts: { children } } : {})
 });
 const chart = (uuid: string, path = 'self.navigation.speedOverGround') => widget(uuid, 'widget-data-chart', { datachartPath: path });
@@ -19,15 +19,15 @@ describe('datasetsForWidget', () => {
   it('gives a Data Chart its dataset, with the default source and a label that restarts it on a unit change', () => {
     expect(datasetsForWidget('c', 'widget-data-chart', {
       datachartPath: ' self.navigation.speedOverGround ', datachartSource: '', timeScale: 'minute', period: 10, convertUnitTo: 'knots'
-    } as IWidgetSvcConfig)).toEqual([{
+    } as WidgetConfig)).toEqual([{
       uuid: 'c', path: 'self.navigation.speedOverGround', pathSource: 'default', timeScaleFormat: 'minute', period: 10,
       label: 'self.navigation.speedOverGround|knots||minute|10'
     }]);
-    expect(datasetsForWidget('c', 'widget-data-chart', {} as IWidgetSvcConfig)).toEqual([]);
+    expect(datasetsForWidget('c', 'widget-data-chart', {} as WidgetConfig)).toEqual([]);
   });
 
   it('gives a Numeric its mini-chart dataset only while the mini-chart is shown', () => {
-    const cfg = { paths: { numericPath: { path: 'self.environment.depth.belowKeel', source: 'nmea.1' } } } as unknown as IWidgetSvcConfig;
+    const cfg = { paths: { numericPath: { path: 'self.environment.depth.belowKeel', source: 'nmea.1' } } } as unknown as WidgetConfig;
 
     expect(datasetsForWidget('n', 'widget-numeric', cfg)).toEqual([]);
     expect(datasetsForWidget('n', 'widget-numeric', { ...cfg, showMiniChart: true })).toEqual([expect.objectContaining({
@@ -36,7 +36,7 @@ describe('datasetsForWidget', () => {
   });
 
   it('gives Wind Trends its direction and speed datasets over its time scale', () => {
-    const datasets = datasetsForWidget('w', 'widget-windtrends-chart', { timeScale: 'Last 5 Minutes' } as IWidgetSvcConfig);
+    const datasets = datasetsForWidget('w', 'widget-windtrends-chart', { timeScale: 'Last 5 Minutes' } as WidgetConfig);
 
     expect(datasets.map(({ uuid, path, timeScaleFormat }) => ({ uuid, path, timeScaleFormat }))).toEqual([
       { uuid: 'w-twd', path: 'self.environment.wind.directionTrue', timeScaleFormat: 'Last 5 Minutes' },
@@ -45,7 +45,7 @@ describe('datasetsForWidget', () => {
   });
 
   it('gives other widgets none', () => {
-    expect(datasetsForWidget('g', 'widget-gauge-ng-radial', {} as IWidgetSvcConfig)).toEqual([]);
+    expect(datasetsForWidget('g', 'widget-gauge-ng-radial', {} as WidgetConfig)).toEqual([]);
   });
 });
 

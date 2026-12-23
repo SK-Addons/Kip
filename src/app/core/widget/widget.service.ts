@@ -1,7 +1,7 @@
 import { inject, Injectable, Type } from '@angular/core';
 import { PluginConfigClientService } from '../plugin/plugin-config-client.service';
 import { AuthenticationService } from '../session/authentication.service';
-import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from './widget-config';
 import { withListPaths } from './widget-options';
 import { WIDGET_CATEGORIES, WIDGET_DEFINITIONS, type WidgetDefinition } from './widget-definition';
 
@@ -72,7 +72,7 @@ export class WidgetService {
    * @returns Its `defaultConfig`, not to be changed; undefined when the type is unknown.
    * @example const defaults = widgetService.getDefaultConfig('widget-numeric');
    */
-  public getDefaultConfig(selector: string): IWidgetSvcConfig | undefined {
+  public getDefaultConfig(selector: string): WidgetConfig | undefined {
     return this.getDefinition(selector)?.defaultConfig;
   }
 
@@ -89,7 +89,7 @@ export class WidgetService {
    * @returns The config to follow, not to save.
    * @example this.streams.applyDataConfigDiff(widgetService.withListPaths('widget-boolean-switch', config));
    */
-  public withListPaths(selector: string, config: IWidgetSvcConfig): IWidgetSvcConfig {
+  public withListPaths(selector: string, config: WidgetConfig): WidgetConfig {
     return withListPaths(config, this.getDefinition(selector)?.options);
   }
 

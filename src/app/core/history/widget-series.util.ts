@@ -1,6 +1,7 @@
 import { getElectricalWidgetFamilyDescriptor } from '../contracts/electrical-widget-family.contract';
 import type { IKipConcreteSeriesDefinition, IKipSeriesDefinition, IKipTemplateSeriesDefinition, TElectricalFamilyKey } from '../contracts/kip-series-contract';
-import type { IWidget, IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { IWidget, IWidgetPath } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from '../widget/widget-config';
 import { normalizeTrackedDevices } from '../utils/tracked-devices.util';
 import { isWildcardPath } from '../utils/wildcard-path.util';
 import { datasetsForWidget } from './widget-dataset-orchestrator.service';
@@ -35,10 +36,10 @@ const CHART_SERIES: Record<string, readonly string[]> = {
  * @returns The series; empty when there is nothing to record.
  * @example const series = seriesForWidget(widget, widgetService.getDefaultConfig(widget.type));
  */
-export function seriesForWidget(widget: IWidget | null | undefined, defaults?: IWidgetSvcConfig): IKipSeriesDefinition[] {
+export function seriesForWidget(widget: IWidget | null | undefined, defaults?: WidgetConfig): IKipSeriesDefinition[] {
   if (!widget?.type || !widget.uuid) return [];
   const { uuid, type } = widget;
-  const cfg = { ...defaults, ...widget.config, paths: widget.config?.paths ?? defaults?.paths } as IWidgetSvcConfig;
+  const cfg = { ...defaults, ...widget.config, paths: widget.config?.paths ?? defaults?.paths } as WidgetConfig;
   if (cfg.supportAutomaticHistoricalSeries === false) return [];
 
   const chartSeries = CHART_SERIES[type];
@@ -63,7 +64,7 @@ function ownedBy(uuid: string, type: string) {
 }
 
 /** What the series of a widget that is no chart share. */
-function automatic(uuid: string, type: string, cfg: IWidgetSvcConfig) {
+function automatic(uuid: string, type: string, cfg: WidgetConfig) {
   return {
     ...ownedBy(uuid, type),
     timeScale: textOrNull(cfg.timeScale),
@@ -72,7 +73,7 @@ function automatic(uuid: string, type: string, cfg: IWidgetSvcConfig) {
   };
 }
 
-function electricalSeries(uuid: string, type: string, cfg: IWidgetSvcConfig): IKipTemplateSeriesDefinition[] | null {
+function electricalSeries(uuid: string, type: string, cfg: WidgetConfig): IKipTemplateSeriesDefinition[] | null {
   const family = getElectricalWidgetFamilyDescriptor(type);
   if (!family?.templateExpansionMode) return null;
 
@@ -94,7 +95,7 @@ function electricalSeries(uuid: string, type: string, cfg: IWidgetSvcConfig): IK
   }];
 }
 
-function numericSeries(uuid: string, type: string, cfg: IWidgetSvcConfig): IKipConcreteSeriesDefinition[] {
+function numericSeries(uuid: string, type: string, cfg: WidgetConfig): IKipConcreteSeriesDefinition[] {
   const series = new Map<string, IKipConcreteSeriesDefinition>();
   for (const pathConfig of Object.values(cfg.paths ?? {}) as IWidgetPath[]) {
     const path = textOrNull(pathConfig.path);

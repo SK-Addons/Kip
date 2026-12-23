@@ -1,8 +1,7 @@
 import { Component, effect, signal, input, inject, untracked, computed } from '@angular/core';
-import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { GaugeSteelComponent } from './gauge-steel/gauge-steel.component';
 import { ISkZone } from '../../core/interfaces/signalk-interfaces';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { ITheme } from '../../core/theme/theme.service';
 import { DEFAULT_CONFIG } from './widget-gauge-steel.config';
@@ -19,17 +18,12 @@ export class WidgetSteelGaugeComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  // Inject host directives
-  protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);
 
   // Reactive state
   protected readonly dataValue = signal<number>(0);
-  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
-  private readonly gaugePathConfig = computed<IWidgetPath | undefined>(() => {
-    const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;
-    return paths?.gaugePath;
-  });
+  protected readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
+  private readonly gaugePathConfig = computed(() => this.normalizedConfig().paths?.gaugePath);
   protected readonly displayName = computed(() => this.normalizedConfig().displayName || 'Gauge Label');
   protected readonly gaugeUnits = computed(() => this.gaugePathConfig()?.convertUnitTo ?? '');
   protected readonly zones = computed<ISkZone[]>(() =>

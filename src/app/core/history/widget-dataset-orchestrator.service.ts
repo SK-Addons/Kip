@@ -2,7 +2,8 @@ import { inject, linkedSignal, Signal, Service } from '@angular/core';
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
 import type { IDatasetServiceDatasetConfig } from './dataset-stream.service';
 import type { TimeScaleFormat } from './time-scale.util';
-import type { IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { IWidgetPath } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from '../widget/widget-config';
 import { ConfigService } from '../config/config.service';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { widgetsOf } from '../dashboard/dashboard-widgets.util';
@@ -41,7 +42,7 @@ const sourceOf = (value: unknown): string => text(value) || 'default';
  * @returns The datasets, none for other widgets.
  * @example const [chart] = datasetsForWidget('w-1', 'widget-data-chart', { datachartPath: 'self.navigation.speedOverGround', timeScale: 'minute', period: 10 });
  */
-export function datasetsForWidget(uuid: string, type: string, cfg: IWidgetSvcConfig): TDatasetSpec[] {
+export function datasetsForWidget(uuid: string, type: string, cfg: WidgetConfig): TDatasetSpec[] {
   switch (type) {
     case 'widget-data-chart': {
       const path = text(cfg.datachartPath);
@@ -107,7 +108,7 @@ export class WidgetDatasetOrchestratorService {
       if (status !== 'ready') return [];
       const wanted = widgetsOf(nodes)
         .filter(widget => widget.type && widget.uuid)
-        .flatMap(widget => datasetsForWidget(widget.uuid, widget.type, widget.config ?? {} as IWidgetSvcConfig));
+        .flatMap(widget => datasetsForWidget(widget.uuid, widget.type, widget.config ?? {} as WidgetConfig));
       return [...new Map(wanted.map(dataset => [dataset.uuid, dataset])).values()];
     },
     // Moving a widget, or a change of another one, wants the same datasets: nothing to follow.

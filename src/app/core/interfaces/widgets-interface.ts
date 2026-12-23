@@ -1,16 +1,13 @@
 import type { TValidSkUnits } from '../data/units.service';
-import type { TScaleType } from './signalk-interfaces';
+import type { WidgetConfig } from '../widget/widget-config';
 import type { IElectricalCardModeConfig } from '../contracts/electrical-topology-card.contract';
 
 /**
- * Ownership: Normalized widget app config interfaces.
+ * What the widgets and KIP share: a widget on a dashboard, its paths, its devices. The options of one widget are in its
+ * folder, and what KIP reads of a config is `WidgetConfig` (`core/widget/widget-config.ts`).
  *
- * Keep widget-configuration form and runtime-normalized config object types centralized here
- * to simplify widget creation and maintenance.
- *
- * Do not move shared app/plugin boundary contracts here; keep those in `core/contracts`.
+ * Contracts shared by the app and the plugin are in `core/contracts`.
  */
-
 
 /**
  * Allowed path types for Signal K data paths.
@@ -34,7 +31,7 @@ export interface IWidget {
    /** The Widget's type. Value are defined in widget-list.service */
   type: string;
    /** The Widget's configuration Object */
-  config: IWidgetSvcConfig;
+  config: WidgetConfig;
 }
 
 /**
@@ -50,13 +47,6 @@ export type IPathArray = Record<
 >;
 
 export type BmsBankConnectionMode = 'parallel' | 'series';
-
-export interface BmsBankConfig {
-  id: string;
-  name: string;
-  batteryIds: string[];
-  connectionMode: BmsBankConnectionMode;
-}
 
 export interface ElectricalGroupConfig {
   id: string;
@@ -87,381 +77,6 @@ export interface ElectricalFamilyConfig<TOptions = Record<string, never>> {
   cardMode?: ElectricalCardModeConfig;
 }
 
-/** Device selection for the engine and tank widgets: empty shows everything discovered. */
-export interface DeviceSelectionConfig {
-  trackedDevices?: ElectricalTrackedDevice[];
-}
-
-/** Engine widget layouts: dial (rev arc + readings), columns, compact strip, classic dial cluster. */
-export type EngineLayout = 'dial' | 'columns' | 'compact' | 'classic';
-/** Tank widget layouts: vertical tank columns or horizontal rows. */
-export type TankLayout = 'columns' | 'rows';
-/** AC widget layouts: a row per source, cards side by side, or a compact strip. */
-export type AcLayout = 'rows' | 'cards' | 'compact';
-/** Inverter widget layouts: battery -> power -> AC out flow, or compact rows. */
-export type InverterLayout = 'flow' | 'rows';
-
-export interface BmsWidgetConfig {
-  trackedDevices?: ElectricalTrackedDevice[];
-  groups?: ElectricalGroupConfig[];
-  banks: BmsBankConfig[];
-}
-
-export interface SolarOptionConfig {
-  arrayRatedPowerW: number | null;
-}
-
-/**
- * Defines all possible Widget configuration properties.
- *
- * @export
- * @interface IWidgetSvcConfig
- *
- */
-export interface IWidgetSvcConfig {
-  /** The common display name for display. NOTE: This property can be overwritten by metadata. */
-  displayName?: string;
-  /** The short display name for display (AWS, DPT, SOG, etc.). NOTE: This property can be overwritten by metadata. */
-  shortName?: string;
-  /** The long display name for display. NOTE: This property can be overwritten by metadata. */
-  longName?: string;
-  /** Display widget displayName */
-  showLabel?: boolean;
-  /** Center displayName across the widget instead of starting it at the left */
-  centerLabel?: boolean;
-  //timeout?: number;     // NOT IMPLEMENTED:tells the consumer how long it should consider the value valid
-  /** This object provides information regarding the recommended type and extent of the scale used for displaying values. NOTE: This property can be overwritten by metadata. */
-  displayScale?: {
-    /** The lower bound of the scale. This is the minimum value that can be represented on the display. NOTE: This property can be overwritten by metadata. */
-    lower?: number;
-    /** The upper bound of the scale. This is the maximum value that can be represented on the display. NOTE: This property can be overwritten by metadata. */
-    upper?: number;
-    /** The type of scale to use. This can be 'linear', 'logarithmic', 'squareRoot', 'power' or null if no scale is used (KIP only support linear for now). NOTE: This property can be overwritten by metadata. */
-    type: TScaleType;
-    /** If scale type is 'power', the power value to use of the display scale */
-    power?: number;
-  }
-
-  /** Radar widget configuration */
-  ais?: IAISRadarConfig;
-
-  /** BMS widget configuration */
-  bms?: BmsWidgetConfig;
-
-  /** Solar charger widget configuration */
-  solarCharger?: ElectricalFamilyConfig<SolarOptionConfig>;
-
-  /** Charger widget configuration */
-  charger?: ElectricalFamilyConfig;
-
-  /** Inverter widget configuration */
-  inverter?: ElectricalFamilyConfig;
-
-  /** Alternator widget configuration */
-  alternator?: ElectricalFamilyConfig;
-
-  /** AC widget configuration */
-  ac?: ElectricalFamilyConfig;
-  /** AC widget layout */
-  acLayout?: AcLayout;
-  /** Inverter widget layout */
-  inverterLayout?: InverterLayout;
-  /** Inverter widget: rated output in W; the output bar fills against it. Empty = automatic. */
-  inverterRatedPowerW?: number | null;
-  /** Inverter widget: AC-coupled PV rated output in W; the AC PV bar fills against it. Empty = automatic. */
-  inverterPvRatedPowerW?: number | null;
-  /** Inverter widget: show the AC PV bar (AC-coupled PV). Off by default. */
-  inverterShowAcPv?: boolean;
-
-  /** Engine widget: which engines to show (propulsion ids) */
-  engine?: DeviceSelectionConfig;
-  /** Engine widget layout */
-  engineLayout?: EngineLayout;
-  /** Engine widget: top of the tachometer scale, in rpm */
-  engineMaxRpm?: number;
-  /** Engine widget, classic dials: show the value arc on the tachometer and small dials */
-  engineShowBar?: boolean;
-  /** Engine widget, classic dials: show a needle on the tachometer and small dials */
-  engineShowNeedle?: boolean;
-  /** Engine widget, classic dials: needle shape for the whole set */
-  engineNeedleStyle?: 'cursor' | 'floating' | 'pointer';
-
-  /** Tank widget: which tanks to show (ids as "<type>.<id>", e.g. "fuel.0") */
-  tank?: DeviceSelectionConfig;
-  /** Tank widget layout */
-  tankLayout?: TankLayout;
-
-  /** Color from KIP selection tool to use as main display color */
-  color?: string;
-  /** Color from KIP selection tool to use as background color */
-  bgColor?: string;
-  /** Static Label: wrap the text onto several lines, between words, inside the tile. Off: one line. */
-  wordWrap?: boolean;
-  /** Don't apply any background color */
-  noBgColor?: boolean;
-
-  /** Used by multiple Widget: number of fixed decimal places to display */
-  numDecimal?: number;
-  /** Used by multiple Widget: number of fixed Integer places to display */
-  numInt?: number;
-  /** Slider: show in the knob the position as a percentage of the scale, the value itself, or nothing */
-  sliderValueDisplay?: 'percent' | 'value' | 'none';
-  /** Display the mini chart or not flag */
-  showMiniChart?: boolean;
-
-  /** The widget's paths by key, the one it observes them by. The paths of a list the user fills are in its items (`ListOption`). */
-  paths?: IPathArray;
-  /** Set to True to limit all Widget's data paths selection of the configuration UI Paths panel to Self. ie. the user's vessel. Value of True will prevent listing of all Signal K known paths that come from buoy, towers, other vessels, etc. Else all Signal K know data will be listed for selection. Should be set to True unless you need non-self data paths such as monitoring remote vessels, etc. */
-  filterSelfPaths?: boolean;
-  /**
-   * Controls automatic historical series generation (KIP plugin series data capture and storage) for this widget.
-   *
-   * - When set to `false`, Dashboard history sync excludes this widget from automatic path-based series generation.
-   * - When `true` or `undefined`, Dashboard history sync includes eligible numeric paths from this widget.
-   *
-   * @example
-   * ```typescript
-   * const cfg: IWidgetSvcConfig = {
-   *   supportAutomaticHistoricalSeries: false,
-   *   paths: {
-   *     numericPath: {
-   *       description: 'Speed',
-   *       path: 'navigation.speedOverGround',
-   *       source: null,
-   *       pathType: 'number',
-   *       isPathConfigurable: true,
-   *       sampleTime: 1000
-   *     }
-   *   }
-   * };
-   * ```
-   */
-  supportAutomaticHistoricalSeries?: boolean;
-
-  /** Gauge type widget property bag */
-  gauge?: {
-    /** Optional. Gauge component type */
-    type: string;
-    /** Optional. Gauge subType or layout preset options */
-    subType?: string;
-    /** Optional. Should gauge ticks be enabled */
-    enableTicks?: boolean;
-    /** Optional. Should gauge show a progress bar */
-    enableProgressbar?: boolean;
-    /** Optional. Should gauge show a needle indicator */
-    enableNeedle?: boolean;
-    /** Optional. Used by ngRadial to pick the needle indicator style */
-    needleStyle?: 'cursor' | 'floating' | 'pointer';
-    /** Optional. Units formatting rule name */
-    unitLabelFormat?: string;
-    /** Optional. Used ny ngGauge when in compass mode */
-    compassUseNumbers?: boolean;
-    /** Optional. Used ny ngGauge to show/hide value box */
-    showValueBox?: boolean;
-    /** Optional. Used by GaugeSteel to set face style */
-    backgroundColor?: string;
-    /** Optional. Used by GaugeSteel to set face style */
-    faceColor?: string;
-    /** Optional. Angle (1-360) the progress bar should start. 360 is same as 0 degrees */
-    scaleStart?: number;
-    /** Optional. Used by GaugeSteel to set radial faceplate size */
-    radialSize?: string;
-    /** Optional. GaugeSteel digital or bar */
-    digitalMeter?: boolean;
-    /** Optional. Width of gauge highlights */
-    highlightsWidth?: number;
-    /** Optional. Used by ngRadial to set bar start position */
-    barStartPosition?: "left" | "right" | "middle";
-    /** Optional. Invert the pitch path data */
-    invertPitch?: boolean;
-    /** Optional. Invert the roll path data */
-    invertRoll?: boolean;
-    /** Optional. Used by Pitch & Heel to show the pitch arcs, side view boat and reading (shown when not set) */
-    showPitch?: boolean;
-    /** Optional. Used by Pitch & Heel to show the roll arc, stern view boat and reading (shown when not set) */
-    showRoll?: boolean;
-    /** Optional. Used by Pitch & Heel to place the readings under the boat, or left or right of the dial (bottom when not set) */
-    readoutPosition?: 'bottom' | 'left' | 'right';
-    /** Optional. Invert the angle path data */
-    invertAngle?: boolean;
-    /** Optional. Show the side label on the gauge (Heel gauge; Pitch & Heel, shown when not set) */
-    sideLabel?: boolean;
-  }
-  /** Used by numeric data Widget: Display minimum registered value since started */
-  showMin?: boolean;
-  /** Used by numeric data Widget: Display maximum registered value since started */
-  showMax?: boolean;
-
-  /** Used by Widgets that support zones: Indicates if SK metadata zones should be applied or not */
-  ignoreZones?: boolean;
-  /** Battery monitor layout: rows (default) or state-of-charge rings. */
-  bmsLayout?: 'rows' | 'rings';
-  /** Charger layout: rows (default) or cards. */
-  chargerLayout?: 'rows' | 'cards';
-  /** Solar charger layout: flow (default) or arc. */
-  solarLayout?: 'flow' | 'arc';
-  /** Option for widget that supports Signal K PUT command */
-  putEnable?: boolean;
-
-  /** Used by date Widget: configurable display format of the date/time value */
-  dateFormat?: string;
-  /** Used by date Widget: Time zone value to apply to the data/time value */
-  dateTimezone?: string;
-
-  /** Used by wind Widget: when true the compass dial rotates in relation to the vessel heading and all widget data is adjusted accordingly. If false the compass dial remains fixed and data is not adjusted */
-  compassModeEnabled?: boolean;
-  /** Used by wind Widget: enable/disable wind sector UI feature */
-  windSectorEnable?: boolean;
-  /** Used by wind Widget: duration to track wind shift in the sector UI feature */
-  windSectorWindowSeconds?: number;
-  /** Used by wind Widget: enable/disable layline UI feature */
-  laylineEnable?: boolean;
-  /** Used by wind Widget: upwind layline angle of the vessel applied to the UI feature */
-  laylineAngle?: number;
-  /** Used by wind Widget: enable/disable Waypoint UI feature */
-  waypointEnable?: boolean;
-  /** Used by wind Widget: enable/disable COG UI feature */
-  courseOverGroundEnable?: boolean;
-  /** Used by wind Widget: enable/disable current UI feature */
-  driftEnable?: boolean;
-  /** Used by wind Widget: enable/disable Apparent Wind Speed UI feature */
-  awsEnable?: boolean;
-  /** Used by wind Widget: enable/disable True Wind Speed UI feature */
-  twsEnable?: boolean;
-  /** Wind Steer: show the depth readout (bottom-left corner) */
-  depthEnable?: boolean;
-  /** Wind Steer: show the boat speed readout, STW or SOG (bottom-right corner). Racesteer: top-right corner */
-  speedEnable?: boolean;
-  /** Racesteer: show the Tack / Gybe readout (bottom-left corner) */
-  tackEnable?: boolean;
-  /** Racesteer: show the waypoint VMG readout (bottom-right corner, needs Next Waypoint) */
-  waypointVmgEnable?: boolean;
-  /** Used by wind Widget: enable/disable True Wind Angle UI indicator feature */
-  twaEnable?: boolean;
-
-  /** Used by autopilot Widget to configure autopilot settings */
-  autopilot?: IAutopilotConfig,
-
-  /** Used by historical data Widget: Set the data conversion format. */
-  convertUnitTo?: string | null;
-
-  /** Datachart widget Dataset option: Path for the dataset */
-  datachartPath?: string | null,
-  /** Datachart widget Dataset option: Source for the dataset */
-  datachartSource?: string | null,
-  /** Specifies which average data points property the chart dataset will be built with. Values can be: avg, sma */
-  datasetAverageArray?: string;
-  /** Display chart dataset as data points */
-  showDataPoints?: boolean;
-  /** Used by datachart & windtrend chart Widget to set datapoint configuration */
-  timeScale?: string;
-  /** Used by datachart & windtrend chart Widget to set period configuration */
-  period?: number;
-  /** Specifies if the chart should track against the average dataset instead of the value (default setting) */
-  trackAgainstAverage?: boolean;
-  /** Shows the average line of the chart */
-  showAverageData?: boolean;
-  /** Display chart dataset minimum value line */
-  showDatasetMinimumValueLine?: boolean;
-  /** Display chart dataset maximum value line */
-  showDatasetMaximumValueLine?: boolean;
-  /** Display chart dataset average value line */
-  showDatasetAverageValueLine?: boolean;
-  /** Display chart time (x axis) scale */
-  showTimeScale?: boolean;
-  /** Display chart y scale */
-  showYScale?: boolean;
-  /** Chart y scale suggested minimum. Scale will extend beyond this number automatically if values are below */
-  yScaleSuggestedMin?: number | null;
-  /** Chart y scale suggested maximum. Scale will extend beyond this number automatically if values are above */
-  yScaleSuggestedMax?: number | null;
-  /** Chart y scale suggested minimum is zero */
-  startScaleAtZero?: boolean;
-  /** Limit chart value axis (y) scale to min and max value */
-  enableMinMaxScaleLimit?: boolean;
-  /** Chart y scale minimum */
-  yScaleMin?: number | null;
-  /** Chart y scale maximum */
-  yScaleMax?: number | null;
-  /** Inverse Chart Y axis */
-  inverseYAxis?: boolean;
-  /** Chart data flow direction. True = vertical (top to bottom), False = horizontal (left to right) */
-  verticalChart?: boolean;
-  /** Chart scale minimum value */
-  minValue?: number;
-  /** Chart scale maximum value */
-  maxValue?: number;
-
- /** Used by IFrame widget: URL lo load in the iframe */
-  widgetUrl?: string;
-  /** Used by IFrame widget: allow input on iframe or not */
-  allowInput?: boolean;
-
-  /** Use by racetimer widget */
-  timerLength?: number;
-  /** If true, play beeps when the racer-timer-widget counts to through the minutes, 10s and each of the last 10s. */
-  playBeeps?: boolean;
-}
-
-export interface IAISRadarConfig {
-  /** Optional filter settings for AIS targets. */
-  filters?: IAISRadarFilterConfig;
-  /** Radar orientation: follow vessel course or keep north at the top. */
-  viewMode: 'course-up' | 'north-up';
-  /** List of selectable radar ranges in nautical miles. */
-  rangeRings: number[];
-  /** Zero-based index into rangeRings that selects the active range. */
-  rangeIndex: string;
-  /** Enable/disable drawing AIS motion vectors. */
-  showCogVectors: boolean;
-  /** COG projection vector duration in minutes. */
-  cogVectorsMinutes: number;
-  /** Show targets that are marked as lost. */
-  showLostTargets: boolean;
-  /** Show targets that are not yet confirmed. */
-  showUnconfirmedTargets: boolean;
-  /** Show own ship icon */
-  showSelf: boolean;
-}
-
-export interface IAISRadarFilterConfig {
-  /** Hide targets that are anchored or moored. */
-  anchoredMoored?: boolean;
-  /** Hide targets that have no collision risk. */
-  noCollisionRisk?: boolean;
-  /** Hide all AtoN targets. */
-  allAton?: boolean;
-  /** Hide all targets except SAR. */
-  allButSar?: boolean;
-  /** Hide all vessel targets. */
-  allVessels?: boolean;
-  /** Hide vessel targets matching the given vessel type keys. */
-  vesselTypes?: string[];
-}
-
-export interface IAutopilotConfig {
-  /** Set rudder angle inversion */
-  invertRudder: boolean;
-  /** Set bearing direction type is Magnetic or True */
-  courseDirectionTrue: boolean,
-  /** Set heading direction type is Magnetic or True */
-  headingDirectionTrue: boolean,
-  /** Set API version of the autopilot. v1 only supports Signal K autopilot plugin (also known as Raymarine autopilot) */
-  apiVersion: "v1" | "v2" | null,
-  /** The autopilot provider supports multiple autopilot
-   * operating simultaneously. Set the autopilot instance ID to control
-   * ('_default', 'pypilot-1', 'pypilot-2', 'raymarine-1', etc.). Use
-   * default to control the primary instance selected by the provider -
-   * see API for details.
-   *
-   * V2 only property. In V1 mode, this property is ignored */
-  instanceId: string | null,
-  /** Set autopilot plugin ID  ('pypilot-autopilot-provider', 'autopilot', etc.). autopilot is the v1 Signal K autopilot plugin ID. */
-  pluginId: string | null,
-  /** Set autopilot supported operational modes. This is defined by each autopilot plugin */
-  modes: string[] | string | null,
-}
-
 /**
  * IDataHighlight interface
  *
@@ -486,7 +101,7 @@ export interface IDataHighlight {
  * @example
  * ```typescript
  * // As part of a widget config object:
- * const widgetConfig: IWidgetSvcConfig = {
+ * const widgetConfig: WidgetConfig = {
  *   paths: {
  *     main: {
  *       description: 'Apparent Wind Angle',

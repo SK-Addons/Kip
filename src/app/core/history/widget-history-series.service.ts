@@ -7,7 +7,8 @@ import {
   type IKipSeriesDefinition,
   type IKipTemplateSeriesDefinition
 } from '../contracts/kip-series-contract';
-import type { IWidget, IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { IWidget } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from '../widget/widget-config';
 import { DashboardHistorySeriesSyncService } from './dashboard-history-series-sync.service';
 import { HistoryApiClientService, withHistorySource } from './history-api-client.service';
 import { historyPoints, type IHistoryPoint } from './history-points.util';
@@ -143,7 +144,7 @@ function hasHistoryToShow(widget: IWidget, series: IKipSeriesDefinition[]): bool
   return enabled.some(({ path }) => numericPaths.has((path ?? '').trim()));
 }
 
-function numericPathsOf(paths: IWidgetSvcConfig['paths'] | undefined): ReadonlySet<string> {
+function numericPathsOf(paths: WidgetConfig['paths'] | undefined): ReadonlySet<string> {
   return new Set(
     Object.values(paths ?? {})
       .filter(pathConfig => pathConfig?.pathType === 'number')

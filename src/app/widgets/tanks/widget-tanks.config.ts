@@ -1,17 +1,23 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+/** Tank widget layouts: vertical tank columns or horizontal rows. */
+export type TankLayout = 'columns' | 'rows';
+
+export const DEFAULT_CONFIG = {
   paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.tanks.*', 'Tanks') },
   ignoreZones: false,
-  tankLayout: 'columns',
+  tankLayout: 'columns' as TankLayout,
   tank: {
-    trackedDevices: []
+    trackedDevices: [] as ElectricalTrackedDevice[]
   }
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type TanksConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<TanksConfig> = [
   {
     kind: 'select', key: 'tankLayout', label: 'Layout',
     choices: [{ value: 'columns', label: 'Columns' }, { value: 'rows', label: 'Rows' }]

@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { WidgetConfig } from '../../core/widget/widget-config';
 import type { ITheme } from '../../core/theme/theme.service';
 import { DashboardService } from '../../core/dashboard/dashboard.service';
 import { ShortcutsService } from '../../core/input/shortcuts.service';
@@ -13,7 +13,7 @@ import { WidgetIframeComponent } from './widget-iframe.component';
 
 describe('WidgetIframeComponent', () => {
   let fixture: ComponentFixture<WidgetIframeComponent>;
-  const options = signal<IWidgetSvcConfig | undefined>(undefined);
+  const options = signal<WidgetConfig | undefined>(undefined);
   const iframe = (): HTMLIFrameElement => fixture.nativeElement.querySelector('iframe');
 
   beforeEach(async () => {

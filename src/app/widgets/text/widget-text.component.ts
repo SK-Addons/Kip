@@ -1,6 +1,5 @@
 import { Component, effect, inject, signal, input, untracked, computed } from '@angular/core';
-import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IPathUpdate } from '../../core/data/data.service';
 import { ITheme } from '../../core/theme/theme.service';
@@ -19,13 +18,9 @@ export class WidgetTextComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-  private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly stream = inject(WidgetDataDirective);
-  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
-  private readonly stringPathConfig = computed<IWidgetPath | undefined>(() => {
-    const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;
-    return paths?.stringPath;
-  });
+  private readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
+  private readonly stringPathConfig = computed(() => this.normalizedConfig().paths?.stringPath);
 
   private readonly dataValue = signal<string | null>(null);
   private streamRegistered = false;

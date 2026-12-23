@@ -8,7 +8,8 @@ import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { UnitsService } from '../data/units.service';
 import { IDataStreamLoss } from '../signalk/connection-state-machine.service';
 import { createEnvironmentInjector, EnvironmentInjector, signal } from '@angular/core';
-import { IWidgetSvcConfig, IWidgetPath } from '../interfaces/widgets-interface';
+import { IWidgetPath } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from './widget-config';
 import { IMeta, IPathValueData } from '../interfaces/app-interfaces';
 
 const fakeDataStreamLost = signal<IDataStreamLoss>({ lost: false, since: null });
@@ -56,7 +57,7 @@ function makeCfg(opts: {
     convertUnitTo?: string | null;
     source?: string | null;
     suppressBootstrapNull?: boolean;
-} = {}): IWidgetSvcConfig {
+} = {}): WidgetConfig {
     const key = opts.key ?? 'p';
     const paths: Record<string, IWidgetPath> = {
         [key]: {

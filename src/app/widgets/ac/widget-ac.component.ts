@@ -1,10 +1,9 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import type { IPathUpdate } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
-import { AcLayout } from '../../core/interfaces/widgets-interface';
 import { TState } from '../../core/interfaces/signalk-interfaces';
 import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
@@ -17,6 +16,7 @@ import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
 import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { AcLine, AcLineSnapshot, AcLineView, AcSnapshot, AcView } from './widget-ac.types';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
+import { DEFAULT_CONFIG, type AcLayout } from './widget-ac.config';
 
 /**
  * AC sources (Signal K `electrical.ac.<id>`: shore power, generator, inverter output) as rows,
@@ -42,7 +42,7 @@ export class WidgetAcComponent {
   /** The cards' 270° arc (open at the bottom), measured as 100 so dash lengths are percentages. */
   protected readonly arcPath = 'M 21.7 78.3 A 40 40 0 1 1 78.3 78.3';
 
-  private readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
   /** Signal K metadata of the AC paths, as their updates deliver it. */
@@ -63,12 +63,12 @@ export class WidgetAcComponent {
     return tracked.length ? tracked : this.discoveredIds();
   });
   protected readonly layout = computed<AcLayout>(() => {
-    const layout = this.runtime.options()?.acLayout;
+    const layout = this.config().acLayout;
     return layout === 'cards' || layout === 'compact' ? layout : 'rows';
   });
-  protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
+  protected readonly ignoreZones = computed(() => this.config().ignoreZones ?? false);
   /** Name of the widget's colour. */
-  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'blue');
+  protected readonly colorRole = computed(() => this.config().color ?? 'blue');
   /** Widget colour (readings, bars) and its dim tone (units), from the KIP palette. */
   protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
 
@@ -94,13 +94,12 @@ export class WidgetAcComponent {
 
   constructor() {
     effect(() => {
-      const cfg = this.runtime.options();
-      if (!cfg) return;
+      const cfg = this.config();
       untracked(() => this.trackedIds.set(trackedDeviceIds(cfg.ac?.trackedDevices)));
     });
 
     effect(() => {
-      if (!this.runtime.options()) return;
+      this.config();
       untracked(() => this.observeSources());
     });
   }

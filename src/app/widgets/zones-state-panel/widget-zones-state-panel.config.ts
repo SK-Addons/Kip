@@ -1,4 +1,4 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import { type ListItem, type ListOption, NEW_PATH, type PathSettings, type WidgetOptions } from '../../core/widget/widget-options';
 
 /** A row of the panel. */
@@ -8,17 +8,15 @@ export interface ZoneControl extends ListItem {
   path: PathSettings;
 }
 
-export interface ZonesStatePanelConfig extends IWidgetSvcConfig {
-  controls: ZoneControl[];
-}
-
-export const DEFAULT_CONFIG: ZonesStatePanelConfig = {
+export const DEFAULT_CONFIG = {
   displayName: 'Zones State Panel Label',
   showLabel: true,
   filterSelfPaths: true,
   color: 'contrast',
-  controls: []
-};
+  controls: [] as ZoneControl[]
+} satisfies WidgetConfig;
+
+export type ZonesStatePanelConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 const CONTROLS: ListOption<ZonesStatePanelConfig, ZoneControl> = {
   kind: 'list', key: 'controls', label: 'Controls', itemLabel: 'control',

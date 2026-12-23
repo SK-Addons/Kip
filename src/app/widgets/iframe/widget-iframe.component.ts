@@ -1,8 +1,9 @@
 import { Component, effect, inject, signal, input } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { ITheme } from '../../core/theme/theme.service';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
+import { DEFAULT_CONFIG } from './widget-iframe.config';
 
 @Component({
   selector: 'widget-iframe',
@@ -17,7 +18,7 @@ export class WidgetIframeComponent {
   public theme = input.required<ITheme>();
 
   // Runtime directive (config merge done by container)
-  protected readonly runtime = inject(WidgetRuntimeDirective);
+  protected readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly _sanitizer = inject(DomSanitizer);
 
   protected widgetUrl = signal<SafeResourceUrl | null>(null);
@@ -25,7 +26,7 @@ export class WidgetIframeComponent {
   constructor() {
     // Effect to resolve URL when config changes
     effect(() => {
-      const url = this.runtime.options()?.widgetUrl;
+      const url = this.config().widgetUrl;
       this.widgetUrl.set(this.resolveUrl(url));
     });
   }

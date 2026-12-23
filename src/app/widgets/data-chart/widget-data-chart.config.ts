@@ -1,13 +1,13 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export const DEFAULT_CONFIG = {
   displayName: 'Chart Label',
   color: 'contrast',
   filterSelfPaths: true,
-  datachartPath: null,
-  datachartSource: null,
-  convertUnitTo: null,
+  datachartPath: null as string | null,
+  datachartSource: null as string | null,
+  convertUnitTo: null as string | null,
   timeScale: 'minute', // second | minute | hour
   period: 10,
   numDecimal: 1,
@@ -24,14 +24,16 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   startScaleAtZero: false,
   verticalChart: false,
   showYScale: false,
-  yScaleSuggestedMin: null,
-  yScaleSuggestedMax: null,
+  yScaleSuggestedMin: null as number | null,
+  yScaleSuggestedMax: null as number | null,
   enableMinMaxScaleLimit: false,
-  yScaleMin: null,
-  yScaleMax: null,
-};
+  yScaleMin: null as number | null,
+  yScaleMax: null as number | null,
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type DataChartConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<DataChartConfig> = [
   { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display' },
   { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
   { kind: 'color', key: 'color', label: 'Color', wide: true },

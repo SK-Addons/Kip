@@ -14,7 +14,7 @@ To create a widget: skill `kip-widget-creation`.
 
 ## Contract
 
-- Every widget is a Host2 widget: the host gives it config through `WidgetRuntimeDirective` (`runtime.options()`). No widget base class. `WidgetHost2Component` and `GroupWidgetComponent` extend gridstack's `BaseWidget`; that is expected.
+- Every widget is a Host2 widget: its component reads its config with `widgetConfig(DEFAULT_CONFIG)`, which gives it the saved values with the defaults, typed. No widget base class. `WidgetHost2Component` and `GroupWidgetComponent` extend gridstack's `BaseWidget`; that is expected.
 - Data comes from `WidgetDataDirective` for every configured path, exact or wildcard (`self.propulsion.*` for discovery when paths are not known ahead): `observe(key, (update, path) => …)`. Each update carries the value, zone state, staleness (`update.staleness`) and Signal K metadata (`update.meta`; `metaOf(key)` gives it as a signal, for zones in a `computed()`), so a widget does not call `DataService`. A domain service only when one owns the data (AIS, notifications, timers); a chart reads its dataset with `observeDataset()` on the same directive, so its staleness counts too.
 - Stale data (how it works: `docs/architecture.md`, Stale data; its look: `docs/widget-styling.md`, Stale data):
   - All of a widget's data stale: the host shows it on the card. A widget with one path has nothing to do.
@@ -25,12 +25,12 @@ To create a widget: skill `kip-widget-creation`.
   - A lost connection is shown once, on the dashboard.
 - No REST call in a widget: use a `core/` API client (e.g. `AutopilotApiClientService`).
 - One source per path, from the config (`default` or a specific source); an update carries no source and a widget never arbitrates between sources. Why: `docs/architecture.md`, Widgets, Sources.
-- A complete `DEFAULT_CONFIG`, in the widget's `.config.ts`, declares every config key the widget uses. `OPTIONS`, beside it, lists what the user can set.
+- A complete `DEFAULT_CONFIG`, in the widget's `.config.ts`, declares every config key the widget uses, and gives the config its type (`ConfigOf`): no interface to write. A value that can be empty or that is one of a few words says so there (`null as number | null`). `OPTIONS`, beside it, lists what the user can set.
+- `WidgetConfig` (`core/widget/widget-config.ts`) holds only the keys that code outside the widgets reads. Never add a key of one widget to it.
 
 ## Behaviour
 
 - Explicit paths by default. A wildcard only discovers paths that are not known ahead; turn what it finds into a stable state of the widget (same devices, same order).
-- Guard `runtime.options()` and optional path keys before using them.
 - Observe streams from effects that react to config, inside `untracked()`, never from lifecycle hooks. Keep the wiring in one place in the component.
 - Transient UI state in signals; never mutate the merged config object.
 - Edit mode belongs to the host: `WidgetHost2Component` makes the widget `inert`, so no touch, click or key reaches it. Do not add overlays or edit mode checks to a widget. Read `DashboardService.isEditMode` only to show other content in edit mode.

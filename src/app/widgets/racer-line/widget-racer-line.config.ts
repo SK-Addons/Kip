@@ -1,7 +1,7 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export const DEFAULT_CONFIG = {
   supportAutomaticHistoricalSeries: false,
   displayName: 'DTS',
   filterSelfPaths: true,
@@ -98,9 +98,11 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
       sampleTime: 500
     },
   }
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type RacerLineConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<RacerLineConfig> = [
   { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
   { kind: 'number', key: 'numDecimal', label: 'Decimal Places', min: 0, max: 5, required: true },
   { kind: 'unit', key: 'convertUnitTo', label: 'Display Units', group: 'Length' },

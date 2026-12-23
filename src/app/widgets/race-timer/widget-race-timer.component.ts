@@ -3,11 +3,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { TimersService } from '../../core/data/timers.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { ITheme } from '../../core/theme/theme.service';
 import { readingWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { SoundService } from '../../core/platform/sound.service';
+import { DEFAULT_CONFIG } from './widget-race-timer.config';
 
 @Component({
   selector: 'widget-racetimer',
@@ -21,7 +22,7 @@ export class WidgetRaceTimerComponent {
   public theme = input.required<ITheme>();
 
   // Host2 runtime (for config + timers not path-driven)
-  protected readonly runtime = inject(WidgetRuntimeDirective);
+  protected readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly sound = inject(SoundService);
   private readonly timers = inject(TimersService);
   private readonly destroyRef = inject(DestroyRef);
@@ -51,15 +52,14 @@ export class WidgetRaceTimerComponent {
     const text = `${Math.floor(v / 60)}:${('0' + Math.floor(v % 60)).slice(-2)}`;
     return value < 0 ? `-${text}` : text;
   });
-  protected readonly accentColor = computed(() => controlColors(this.runtime.options()?.color, this.theme()).color);
+  protected readonly accentColor = computed(() => controlColors(this.config().color, this.theme()).color);
   protected readonly isWarn = computed(() => this.zoneState() === States.Warn);
   protected readonly isAlarm = computed(() => this.zoneState() === States.Alarm);
 
   constructor() {
     // Timer subscription effect
     effect(() => {
-      const cfg = this.runtime.options();
-      if (!cfg) return;
+      const cfg = this.config();
       // ensure timer instance exists
       this.ensureTimer(cfg.timerLength ?? -300);
     });
@@ -90,7 +90,7 @@ export class WidgetRaceTimerComponent {
   public resetTimer() {
     this.timers.deleteTimer(this.timeName);
     this.timerRunning.set(false);
-    const cfg = this.runtime.options();
+    const cfg = this.config();
     this.ensureTimer(cfg?.timerLength ?? -300);
   }
 
@@ -122,6 +122,6 @@ export class WidgetRaceTimerComponent {
   }
 
   protected beep(frequency = 440, duration = 100) {
-    if (this.runtime.options()?.playBeeps) this.sound.beep(frequency, duration);
+    if (this.config().playBeeps) this.sound.beep(frequency, duration);
   }
 }

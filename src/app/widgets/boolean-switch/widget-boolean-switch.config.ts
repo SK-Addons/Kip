@@ -1,4 +1,4 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import { type ListItem, type ListOption, NEW_PATH, type PathSettings, type WidgetOptions } from '../../core/widget/widget-options';
 
 /** A control of the panel. */
@@ -11,18 +11,16 @@ export interface SwitchControl extends ListItem {
   path: PathSettings;
 }
 
-export interface SwitchPanelConfig extends IWidgetSvcConfig {
-  controls: SwitchControl[];
-}
-
-export const DEFAULT_CONFIG: SwitchPanelConfig = {
+export const DEFAULT_CONFIG = {
   displayName: 'Switch Panel Label',
   showLabel: true,
   filterSelfPaths: true,
   color: 'contrast',
   putEnable: true,
-  controls: []
-};
+  controls: [] as SwitchControl[]
+} satisfies WidgetConfig;
+
+export type SwitchPanelConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 const CONTROLS: ListOption<SwitchPanelConfig, SwitchControl> = {
   kind: 'list', key: 'controls', label: 'Controls', itemLabel: 'control',

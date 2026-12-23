@@ -1,7 +1,7 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export const DEFAULT_CONFIG = {
   supportAutomaticHistoricalSeries: false,
   filterSelfPaths: true,
   paths: {
@@ -157,12 +157,14 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   depthEnable: true,
   speedEnable: true,
   twaEnable: true
-};
+} satisfies WidgetConfig;
+
+export type WindsteerConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 /** The markers that turn with the compass card. */
-const inCompassMode = (config: IWidgetSvcConfig): boolean => config.compassModeEnabled === true;
+const inCompassMode = (config: WindsteerConfig): boolean => config.compassModeEnabled === true;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export const OPTIONS: WidgetOptions<WindsteerConfig> = [
   {
     kind: 'group', label: 'Wind Guides', options: [
       { kind: 'toggle', key: 'laylineEnable', label: 'Close-hauled Lines' },

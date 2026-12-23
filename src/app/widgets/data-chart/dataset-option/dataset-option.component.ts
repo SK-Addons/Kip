@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, type OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { disabled, FormField, type FieldTree, required, type SchemaPath, type SchemaPathTree, validate } from '@angular/forms/signals';
+import { disabled, FormField, type FieldTree, required, type SchemaPathTree, validate } from '@angular/forms/signals';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatIconButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
@@ -11,6 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
 import type { OwnControl, PathSpec } from '../../../core/widget/widget-options';
+import type { DataChartConfig } from '../widget-data-chart.config';
 import { OPTIONS_FORM } from '../../../widget-kit/options/option-kinds';
 import { chosenPath } from '../../../widget-kit/options/path-option/chosen-path';
 import { isSuitable, sourcesOf, suitablePaths, UNKNOWN_PATH } from '../../../widget-kit/options/path-option/path-rules';
@@ -72,15 +73,15 @@ export class DatasetOptionComponent implements OnInit {
 
 export const DATASET: OwnControl = {
   control: DatasetOptionComponent,
-  rules: (path: SchemaPathTree<string | null>, config) => {
+  rules: (path: SchemaPathTree<string | null>, config: SchemaPathTree<DataChartConfig>) => {
     const data = inject(DataService);
     validate(path, ({ value, valueOf }) => {
       if (!value()) return { kind: 'required', message: 'Path is required. Please enter a valid Signal K path.' };
-      return isSuitable(data, value() as string, CHARTED, valueOf(config.filterSelfPaths as SchemaPath<boolean>)) ? undefined : UNKNOWN_PATH;
+      return isSuitable(data, value() as string, CHARTED, valueOf(config.filterSelfPaths)) ? undefined : UNKNOWN_PATH;
     });
-    required(config.datachartSource as SchemaPath<string | null>, { message: 'Source is required.' });
-    required(config.convertUnitTo as SchemaPath<string | null>, { message: 'Display Format is required.' });
-    for (const setting of [config.datachartSource, config.convertUnitTo] as SchemaPath<string | null>[]) {
+    required(config.datachartSource, { message: 'Source is required.' });
+    required(config.convertUnitTo, { message: 'Display Format is required.' });
+    for (const setting of [config.datachartSource, config.convertUnitTo]) {
       disabled(setting, { when: ({ stateOf }) => stateOf(path).invalid() });
     }
   }

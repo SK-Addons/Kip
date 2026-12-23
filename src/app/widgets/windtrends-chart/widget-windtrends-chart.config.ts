@@ -1,13 +1,15 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export const DEFAULT_CONFIG = {
   filterSelfPaths: true,
   color: 'contrast',
   timeScale: 'Last 30 Minutes'
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type WindtrendsChartConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<WindtrendsChartConfig> = [
   { kind: 'color', key: 'color', label: 'Color', wide: true },
   {
     kind: 'select', key: 'timeScale', label: 'Scale Span', wide: true,

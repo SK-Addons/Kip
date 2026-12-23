@@ -3,11 +3,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { applyEach, FormField, type FieldTree, min, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import type { IWidgetSvcConfig, SolarOptionConfig } from '../../../core/interfaces/widgets-interface';
 import { trackedDeviceIds } from '../../../core/utils/tracked-devices.util';
 import type { OwnControl } from '../../../core/widget/widget-options';
 import { discoveredDevices } from '../../../widget-kit/options/devices-option/discovered-devices';
 import { NumberFieldDirective } from '../../../widget-kit/options/number-field/number-field.directive';
+import type { SolarChargerConfig, SolarOptionConfig } from '../widget-solar-charger.config';
 import { OPTIONS_FORM } from '../../../widget-kit/options/option-kinds';
 
 type Ratings = Record<string, SolarOptionConfig>;
@@ -27,7 +27,7 @@ export class ArrayRatingsOptionComponent {
 
   /** The chargers chosen, or all those known. */
   private readonly ids = computed(() => {
-    const chosen = trackedDeviceIds(this.options.form().value().solarCharger?.trackedDevices);
+    const chosen = trackedDeviceIds((this.options.form().value() as SolarChargerConfig).solarCharger.trackedDevices);
     return chosen.length ? chosen : [...new Set([...Object.keys(this.field()().value()), ...this.discovered()])].sort();
   });
   protected readonly ratings = computed(() => {
@@ -52,10 +52,10 @@ export class ArrayRatingsOptionComponent {
 
 export const ARRAY_RATINGS: OwnControl = {
   control: ArrayRatingsOptionComponent,
-  rules: (field: SchemaPath<Ratings>, config) => applyEach(field, charger =>
+  rules: (field: SchemaPath<Ratings>, config: SchemaPathTree<SolarChargerConfig>) => applyEach(field, charger =>
     min((charger as unknown as SchemaPathTree<SolarOptionConfig>).arrayRatedPowerW, ({ valueOf, pathKeys }) => {
       // The user cannot correct the rating of a charger that is not shown.
-      const chosen = trackedDeviceIds(valueOf(config.solarCharger as SchemaPath<IWidgetSvcConfig['solarCharger']>)?.trackedDevices);
+      const chosen = trackedDeviceIds(valueOf(config.solarCharger).trackedDevices);
       return !chosen.length || chosen.includes(pathKeys().at(-2) as string) ? 0 : undefined;
     }, { message: 'Enter a number of at least 0.' }))
 };
