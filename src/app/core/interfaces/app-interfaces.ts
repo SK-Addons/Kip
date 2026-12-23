@@ -5,7 +5,14 @@
  * For external data interfaces, such as Signal K, see signalk-interfaces file.
  *********************************************************************************/
 
+import type { PathValue } from '@signalk/server-api';
 import { ISkMetadata, TState } from "./signalk-interfaces";
+
+/** A notification as it arrives, with the vessel it is about. */
+export interface INotificationDelta extends PathValue {
+  /** The Signal K context, such as `vessels.urn:mrn:imo:mmsi:123456789`. */
+  context: string;
+}
 
 /**
  * An App data structure that represents the values (ie. sensor data)

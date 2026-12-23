@@ -182,20 +182,6 @@
                   Show Max recorded value
                 </mat-checkbox>
               }
-              @if (($safeNavigationMigration(widgetConfig?.nextDashboard) !== undefined)) {
-                <mat-form-field [class.options-grid-span2]="!widgetConfig.numInt">
-                  <mat-label>Next Dashboard after start</mat-label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="99"
-                    matInput
-                    placeholder="Enter or select number..."
-                    name="nextDashboard"
-                    formControlName="nextDashboard"
-                  />
-                </mat-form-field>
-              }
               @if (($safeNavigationMigration(widgetConfig?.convertUnitTo) !== undefined)) {
                 <mat-form-field class="fields">
                   <mat-label>Display Units</mat-label>
