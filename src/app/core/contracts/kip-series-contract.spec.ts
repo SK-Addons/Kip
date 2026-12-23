@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IKipConcreteSeriesDefinition, IKipSeriesDefinition, IKipTemplateSeriesDefinition, isKipConcreteSeriesDefinition, isKipSeriesEnabled, isKipTemplateSeriesDefinition, } from './kip-series-contract';
+import { historyPath, IKipConcreteSeriesDefinition, IKipSeriesDefinition, IKipTemplateSeriesDefinition, isKipConcreteSeriesDefinition, isKipSeriesEnabled, isKipTemplateSeriesDefinition, } from './kip-series-contract';
 
 describe('kip-series-contract guards', () => {
     const concreteSeries: IKipConcreteSeriesDefinition = {
@@ -107,4 +107,18 @@ describe('kip-series-contract guards', () => {
         expect(value.expansionMode ?? null).toBeNull();
         expect(value.allowedIds ?? null).toBeNull();
     });
+});
+
+describe('historyPath', () => {
+  it.each(['navigation.speedOverGround', 'self.navigation.speedOverGround', ' vessels.self.navigation.speedOverGround '])('gives the path without its prefix: %s', path => {
+    expect(historyPath(path)).toBe('navigation.speedOverGround');
+  });
+
+  it('removes the prefix only where the path starts', () => {
+    expect(historyPath('selfie.self.value')).toBe('selfie.self.value');
+  });
+
+  it.each([undefined, null, 12])('gives an empty path for what is not a text: %s', value => {
+    expect(historyPath(value)).toBe('');
+  });
 });

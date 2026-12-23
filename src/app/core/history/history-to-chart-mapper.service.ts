@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { circularMean, circularMinMax, normalizeAngle, type TAngleDomain } from './angle-statistics.util';
+import { circularMean, circularMinMax, normalizeRadians, type TAngleDomain } from './angle-statistics.util';
 import { IHistoryValuesResponse } from './history-api-client.service';
 
 /**
@@ -95,8 +95,8 @@ export class HistoryToChartMapperService {
       let avgValue = avgIndex >= 0 ? (row[avgIndex] as number | null) : null;
 
       if (shouldNormalizeAngle) {
-        smaValue = Number.isFinite(smaValue) ? normalizeAngle(smaValue as number, options.domain) : null;
-        avgValue = Number.isFinite(avgValue) ? normalizeAngle(avgValue as number, options.domain) : null;
+        smaValue = Number.isFinite(smaValue) ? normalizeRadians(smaValue as number, options.domain) : null;
+        avgValue = Number.isFinite(avgValue) ? normalizeRadians(avgValue as number, options.domain) : null;
       } else {
         smaValue = Number.isFinite(smaValue) ? (smaValue as number) : null;
         avgValue = Number.isFinite(avgValue) ? (avgValue as number) : null;
@@ -135,9 +135,9 @@ export class HistoryToChartMapperService {
 
       if (shouldNormalizeAngle && angleValues.length > 0) {
         const { min, max } = circularMinMax(angleValues);
-        datasetAverage = normalizeAngle(circularMean(angleValues), options.domain);
-        datasetMinimum = normalizeAngle(min, options.domain);
-        datasetMaximum = normalizeAngle(max, options.domain);
+        datasetAverage = normalizeRadians(circularMean(angleValues), options.domain);
+        datasetMinimum = normalizeRadians(min, options.domain);
+        datasetMaximum = normalizeRadians(max, options.domain);
       } else if (!shouldNormalizeAngle && scalarCount > 0) {
         datasetAverage = scalarSum / scalarCount;
         datasetMinimum = scalarMin;

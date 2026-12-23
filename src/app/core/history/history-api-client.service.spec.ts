@@ -5,7 +5,7 @@ import { BehaviorSubject } from 'rxjs';
 import { SignalKConnectionService, IEndpointStatus } from '../signalk/signalk-connection.service';
 import { ConfigService } from '../config/config.service';
 import { fakeConfigService } from '../../../test-helpers/config.test-helper';
-import { HistoryApiClientService, historyPath, withHistorySource } from './history-api-client.service';
+import { HistoryApiClientService, withHistorySource } from './history-api-client.service';
 
 class SignalKConnectionServiceStub {
   public serverServiceEndpoint$ = new BehaviorSubject<IEndpointStatus>({
@@ -478,16 +478,6 @@ describe('HistoryApiClientService', () => {
 
     const response = await promise;
     expect(response).toBeTruthy();
-  });
-});
-
-describe('historyPath', () => {
-  it.each(['navigation.speedOverGround', 'self.navigation.speedOverGround', ' vessels.self.navigation.speedOverGround '])('gives the path without its prefix: %s', path => {
-    expect(historyPath(path)).toBe('navigation.speedOverGround');
-  });
-
-  it('removes the prefix only where the path starts', () => {
-    expect(historyPath('selfie.self.value')).toBe('selfie.self.value');
   });
 });
 

@@ -9,9 +9,9 @@ const TWO_PI = 2 * Math.PI;
  * @param rad An angle in radians.
  * @param domain `signed` gives [-π, π); any other gives [0, 2π).
  * @returns The same angle, in that range.
- * @example normalizeAngle(-Math.PI / 2, 'direction') // 3π/2
+ * @example normalizeRadians(-Math.PI / 2, 'direction') // 3π/2
  */
-export function normalizeAngle(rad: number, domain: TAngleDomain): number {
+export function normalizeRadians(rad: number, domain: TAngleDomain): number {
   return domain === 'signed' ? modulo(rad + Math.PI, TWO_PI) - Math.PI : modulo(rad, TWO_PI);
 }
 

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { IHistoryQueryParams, IHistoryValuesResponse, ISeriesDefinition, THistoryMethod } from './history-series.service';
+import { historyPath } from './kip-series-contract';
 
 export interface ISqliteHistoryStorageConfig {
   engine: 'node:sqlite';
@@ -1036,7 +1037,7 @@ export class SqliteHistoryStorageService {
         const expression = pipeIndex >= 0 ? raw.slice(0, pipeIndex) : raw;
         const sourceRef = pipeIndex >= 0 ? raw.slice(pipeIndex + 1).trim() : '';
         const [pathToken, maybeMethod, maybePeriod] = expression.split(':');
-        const path = this.normalizePathIdentifier(pathToken);
+        const path = historyPath(pathToken);
         const method = this.parseMethod(maybeMethod);
         const parsedPeriod = maybePeriod !== undefined ? Number(maybePeriod) : undefined;
         return {
@@ -1055,23 +1056,6 @@ export class SqliteHistoryStorageService {
       return normalized;
     }
     return undefined;
-  }
-
-  private normalizePathIdentifier(path: string): string {
-    const trimmed = String(path).trim();
-    if (!trimmed) {
-      return '';
-    }
-
-    if (trimmed.startsWith('vessels.self.')) {
-      return trimmed.slice('vessels.self.'.length);
-    }
-
-    if (trimmed.startsWith('self.')) {
-      return trimmed.slice('self.'.length);
-    }
-
-    return trimmed;
   }
 
   private resolveRange(nowMs: number, from?: string, to?: string, duration?: string | number): { fromMs: number; toMs: number } {

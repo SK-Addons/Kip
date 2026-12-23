@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { circularMean, circularMinMax, normalizeAngle } from './angle-statistics.util';
+import { circularMean, circularMinMax, normalizeRadians } from './angle-statistics.util';
 
 const rad = (degrees: number): number => degrees * Math.PI / 180;
 
-describe('normalizeAngle', () => {
+describe('normalizeRadians', () => {
   it.each([
     [-90, 'direction', 270],
     [370, 'direction', 10],
@@ -12,7 +12,7 @@ describe('normalizeAngle', () => {
     [180, 'signed', -180],
     [-190, 'signed', 170]
   ] as const)('%s° as %s is %s°', (angle, domain, expected) => {
-    expect(normalizeAngle(rad(angle), domain)).toBeCloseTo(rad(expected));
+    expect(normalizeRadians(rad(angle), domain)).toBeCloseTo(rad(expected));
   });
 });
 

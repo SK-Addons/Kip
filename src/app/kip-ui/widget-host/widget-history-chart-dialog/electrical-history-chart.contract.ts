@@ -1,4 +1,4 @@
-import type { ElectricalWidgetSelector } from '../../../core/contracts/electrical-widget-family.contract';
+import { isElectricalWidgetSelector, type ElectricalWidgetSelector } from '../../../core/contracts/electrical-widget-family.contract';
 
 export type TDualAxisWidgetType = ElectricalWidgetSelector;
 export type TDualAxisMetric = 'soc' | 'current' | 'panelPower' | 'voltage' | 'frequency';
@@ -315,10 +315,6 @@ export const ELECTRICAL_DUAL_AXIS_WIDGET_META: Readonly<Record<TDualAxisWidgetTy
   }
 };
 
-export function isDualAxisWidgetType(value: string | null | undefined): value is TDualAxisWidgetType {
-  return !!value && value in ELECTRICAL_DUAL_AXIS_WIDGET_META;
-}
-
 export function getElectricalWidgetChartMeta(widgetType: TDualAxisWidgetType): IDualAxisWidgetChartMeta {
   return ELECTRICAL_DUAL_AXIS_WIDGET_META[widgetType];
 }
@@ -354,7 +350,7 @@ export function resolveDualAxisWidgetTypeFromDatasets(
   widgetTypeRaw: string | null | undefined,
   axisIds: readonly (string | null | undefined)[]
 ): TDualAxisWidgetType | null {
-  if (!isDualAxisWidgetType(widgetTypeRaw)) {
+  if (!isElectricalWidgetSelector(widgetTypeRaw)) {
     return null;
   }
 

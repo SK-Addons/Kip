@@ -8,7 +8,7 @@ export interface IElectricalWidgetFamilyDescriptor {
   selfRootPath: `self.electrical.${TElectricalFamilyKey}`;
   displayTitle: string;
   templateExpansionMode: TElectricalExpansionMode | null;
-  /** The metrics KIP keeps history for, as the end of their path; one that ends like another comes first. */
+  /** The metrics whose history KIP shows, as the end of their path; one that ends like another comes first. */
   historyMetricSuffixes: readonly string[];
 }
 
@@ -81,16 +81,4 @@ export function getElectricalWidgetFamilyDescriptor(selector: string | null | un
   }
 
   return ELECTRICAL_WIDGET_FAMILY_DESCRIPTORS[selector];
-}
-
-/**
- * The metrics KIP keeps history for in an electrical family.
- *
- * @param mode The expansion mode of the family's template series.
- * @returns The end of each metric's path.
- * @example historyMetricSuffixes('solar-tree') // ['.panelPower', '.current']
- */
-export function historyMetricSuffixes(mode: TElectricalExpansionMode): readonly string[] {
-  return Object.values(ELECTRICAL_WIDGET_FAMILY_DESCRIPTORS)
-    .find(descriptor => descriptor.templateExpansionMode === mode)?.historyMetricSuffixes ?? [];
 }

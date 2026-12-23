@@ -6,8 +6,8 @@ import { Subscription } from 'rxjs';
 import { UnitsService } from '../../core/data/units.service';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { ITheme } from '../../core/display/app-service';
-import { IDatasetServiceDatasetConfig, TimeScaleFormat } from '../../core/history/dataset-stream.service';
-import { timeScaleMs } from '../../core/history/time-scale.util';
+import { IDatasetServiceDatasetConfig } from '../../core/history/dataset-stream.service';
+import { timeScaleMs, type TimeScaleFormat } from '../../core/history/time-scale.util';
 
 import { Chart, ChartConfiguration, ChartData, ChartArea, Scale } from 'chart.js';
 import 'chartjs-adapter-date-fns';

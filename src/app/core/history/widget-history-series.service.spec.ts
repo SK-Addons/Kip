@@ -1,7 +1,7 @@
 import type { Mock } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { historyMetricSuffixes } from '../contracts/electrical-widget-family.contract';
+import { ELECTRICAL_WIDGET_FAMILY_DESCRIPTORS } from '../contracts/electrical-widget-family.contract';
 import type { IKipSeriesDefinition, IKipTemplateSeriesDefinition } from '../contracts/kip-series-contract';
 import type { IWidget } from '../interfaces/widgets-interface';
 import { DashboardHistorySeriesSyncService } from './dashboard-history-series-sync.service';
@@ -160,16 +160,16 @@ describe('WidgetHistorySeriesService', () => {
     });
 
     it.each([
-      ['solar-tree', 'solar', ['panelPower', 'current'], 'voltage'],
-      ['charger-tree', 'chargers', ['voltage', 'current'], 'temperature'],
-      ['inverter-tree', 'inverters', ['voltage', 'current'], 'frequency'],
-      ['alternator-tree', 'alternators', ['voltage', 'current'], 'frequency'],
-      ['ac-tree', 'ac', ['line1.voltage', 'line2.current', 'line3.frequency'], 'line1.power']
-    ] as const)('keeps only the metrics of the family: %s', async (expansionMode, familyKey, metrics, other) => {
+      ['widget-solar-charger', 'solar-tree', 'solar', ['panelPower', 'current'], 'voltage'],
+      ['widget-charger', 'charger-tree', 'chargers', ['voltage', 'current'], 'temperature'],
+      ['widget-inverter', 'inverter-tree', 'inverters', ['voltage', 'current'], 'frequency'],
+      ['widget-alternator', 'alternator-tree', 'alternators', ['voltage', 'current'], 'frequency'],
+      ['widget-ac', 'ac-tree', 'ac', ['line1.voltage', 'line2.current', 'line3.frequency'], 'line1.power']
+    ] as const)('keeps only the metrics of the family: %s', async (ownerWidgetSelector, expansionMode, familyKey, metrics, other) => {
       const root = `electrical.${familyKey}.main`;
       getPaths.mockResolvedValue([...metrics, other].map(metric => `${root}.${metric}`));
 
-      expect(await pathsOf(template({ expansionMode, familyKey, path: `self.electrical.${familyKey}.*`, allowedIds: ['main'] })))
+      expect(await pathsOf(template({ ownerWidgetSelector, expansionMode, familyKey, path: `self.electrical.${familyKey}.*`, allowedIds: ['main'] })))
         .toEqual(metrics.map(metric => `${root}.${metric}`));
     });
 
@@ -228,7 +228,7 @@ describe('WidgetHistorySeriesService', () => {
   });
 
   it('has the metric of an electrical family that ends like another one first', () => {
-    const suffixes = historyMetricSuffixes('bms-battery-tree');
+    const suffixes = ELECTRICAL_WIDGET_FAMILY_DESCRIPTORS['widget-bms'].historyMetricSuffixes;
     expect(suffixes.indexOf('.capacity.stateOfCharge')).toBeLessThan(suffixes.indexOf('.stateOfCharge'));
   });
 });

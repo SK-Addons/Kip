@@ -19,7 +19,7 @@ import {
 import { AppService, ITheme } from '../../../core/display/app-service';
 import { UnitsService } from '../../../core/data/units.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
-import { historyPath } from '../../../core/history/history-api-client.service';
+import { historyPath } from '../../../core/contracts/kip-series-contract';
 import { THistoryPeriod, WidgetHistorySeriesService } from '../../../core/history/widget-history-series.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -185,13 +185,8 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
   }
 
   private async buildDatasetForSeries(series: IKipSeriesDefinition, index: number): Promise<HistoryChartDataset | null> {
-    const rawPath = series.path;
-    if (!rawPath) {
-      return null;
-    }
-
-    const dualAxisSeries = this.describeDualAxisSeries(rawPath);
-    const convertUnitTo = this.resolveConvertUnitTo(rawPath);
+    const dualAxisSeries = this.describeDualAxisSeries(series.path);
+    const convertUnitTo = this.resolveConvertUnitTo(series.path);
     const datapoints = await this.widgetHistory.valuesOf(series, this.selectedPeriod());
     if (!datapoints.length) {
       return null;
@@ -215,7 +210,7 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
     const sourceLabel = series.source ? ` (${series.source})` : '';
 
     return {
-      label: `${historyPath(rawPath)}${sourceLabel}`,
+      label: `${historyPath(series.path)}${sourceLabel}`,
       data: chartPoints,
       borderColor: color,
       backgroundColor: color,
@@ -229,7 +224,7 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
   }
 
   private describeDualAxisSeries(path: string | null | undefined): IDualAxisSeriesDescriptor | null {
-    const normalizedPath = historyPath(path ?? '');
+    const normalizedPath = historyPath(path);
     if (!normalizedPath.length) {
       return null;
     }

@@ -1,10 +1,11 @@
 import { effect, inject, OnDestroy, signal, untracked, Service } from '@angular/core';
 import { BehaviorSubject, Subscription, Observable, ReplaySubject, withLatestFrom, concat, skip, from, filter, merge, shareReplay, take, tap, timer } from 'rxjs';
+import { historyPath } from '../contracts/kip-series-contract';
 import { DataService, IPathUpdate } from '../data/data.service';
-import { circularMean, circularMinMax, normalizeAngle, type TAngleDomain } from './angle-statistics.util';
-import { HistoryApiClientService, IHistoryValuesResponse, IHistoryValuesQueryParams, historyPath, withHistorySource } from './history-api-client.service';
+import { circularMean, circularMinMax, normalizeRadians, type TAngleDomain } from './angle-statistics.util';
+import { HistoryApiClientService, IHistoryValuesResponse, IHistoryValuesQueryParams, withHistorySource } from './history-api-client.service';
 import { HistoryToChartMapperService } from './history-to-chart-mapper.service';
-import { timeScaleMs } from './time-scale.util';
+import { timeScaleMs, type TimeScaleFormat } from './time-scale.util';
 import { sameSpec, TDatasetSpec, WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 
 
@@ -21,8 +22,6 @@ export interface IDatasetServiceDatapoint {
     lastMaximum?: number;
   }
 }
-
-export type TimeScaleFormat = "day" | "hour" | "minute" | "second" | "Last Minute" | "Last 5 Minutes" | "Last 30 Minutes";
 
 export interface IDatasetServiceDatasetConfig {
   uuid: string;
@@ -55,8 +54,6 @@ interface IDatasetServiceObserverRegistration {
   datasetUuid: string;
   rxjsSubject: ReplaySubject<IDatasetServiceDatapoint>;
 }
-
-// How to interpret angular (radian) data
 
 @Service({ autoProvided: false })
 export class DatasetStreamService implements OnDestroy {
@@ -507,7 +504,7 @@ export class DatasetStreamService implements OnDestroy {
    * @return {*}  {IDatasetServiceDatapoint} A new historicalData object. Note: push() the object to the historicalData to
    * @memberof DatasetStreamService
    */
-  private updateDataset(ds: IDatasetServiceDataSource, unit: string, domain: TAngleDomain = 'scalar'): IDatasetServiceDatapoint {
+  private updateDataset(ds: IDatasetServiceDataSource, unit: string, domain: TAngleDomain): IDatasetServiceDatapoint {
     let avgCalc: number | undefined;
     let smaCalc: number | undefined;
     let minCalc: number | undefined;
@@ -520,17 +517,10 @@ export class DatasetStreamService implements OnDestroy {
       smaCalc = circularMean(window);
       const { min, max } = circularMinMax(ds.historicalData);
 
-      // Normalize outputs to requested domain
-      if (domain !== 'scalar') {
-        avgCalc = normalizeAngle(avgCalc, domain);
-        smaCalc = normalizeAngle(smaCalc, domain);
-        minCalc = normalizeAngle(min, domain);
-        maxCalc = normalizeAngle(max, domain);
-      } else {
-        // Fallback: treat as scalar (shouldn't happen for unit==='rad')
-        minCalc = min;
-        maxCalc = max;
-      }
+      avgCalc = normalizeRadians(avgCalc, domain);
+      smaCalc = normalizeRadians(smaCalc, domain);
+      minCalc = normalizeRadians(min, domain);
+      maxCalc = normalizeRadians(max, domain);
     } else {
       // Arithmetic statistics for scalars
       avgCalc = calculateAverage(ds.historicalData);
@@ -543,7 +533,7 @@ export class DatasetStreamService implements OnDestroy {
       timestamp: Date.now(),
       data: {
         value: unit === 'rad'
-          ? normalizeAngle(ds.historicalData[ds.historicalData.length - 1], domain)
+          ? normalizeRadians(ds.historicalData[ds.historicalData.length - 1], domain)
           : ds.historicalData[ds.historicalData.length - 1],
         sma: smaCalc,
         lastAverage: avgCalc,

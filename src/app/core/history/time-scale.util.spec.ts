@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TimeScaleFormat } from './dataset-stream.service';
-import { timeScaleMs } from './time-scale.util';
+import { timeScaleMs, type TimeScaleFormat } from './time-scale.util';
 
 describe('timeScaleMs', () => {
   it.each([

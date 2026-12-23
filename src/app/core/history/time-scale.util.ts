@@ -1,4 +1,5 @@
-import type { TimeScaleFormat } from './dataset-stream.service';
+/** The time scale of a chart: a unit, counted by its period, or a fixed span. */
+export type TimeScaleFormat = 'day' | 'hour' | 'minute' | 'second' | 'Last Minute' | 'Last 5 Minutes' | 'Last 30 Minutes';
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;

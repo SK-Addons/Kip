@@ -1,9 +1,7 @@
 import { inject, Service } from '@angular/core';
+import { getElectricalWidgetFamilyDescriptor } from '../contracts/electrical-widget-family.contract';
 import {
-  getElectricalWidgetFamilyDescriptor,
-  historyMetricSuffixes
-} from '../contracts/electrical-widget-family.contract';
-import {
+  historyPath,
   isKipSeriesEnabled,
   isKipTemplateSeriesDefinition,
   type IKipSeriesDefinition,
@@ -11,7 +9,7 @@ import {
 } from '../contracts/kip-series-contract';
 import type { IWidget, IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { DashboardHistorySeriesSyncService } from './dashboard-history-series-sync.service';
-import { HistoryApiClientService, historyPath, withHistorySource } from './history-api-client.service';
+import { HistoryApiClientService, withHistorySource } from './history-api-client.service';
 import { HistoryToChartMapperService, type IHistoryChartDatapoint } from './history-to-chart-mapper.service';
 import { KipSeriesApiClientService } from './kip-series-api-client.service';
 
@@ -61,7 +59,7 @@ export class WidgetHistorySeriesService {
    * @example const series = await widgetHistory.concreteSeries(template, 'PT1H');
    */
   public async concreteSeries(series: IKipSeriesDefinition, period: THistoryPeriod): Promise<IKipSeriesDefinition[]> {
-    const path = historyPath(series.path ?? '');
+    const path = historyPath(series.path);
     if (!isKipTemplateSeriesDefinition(series) && !path.endsWith('.*')) {
       return [series];
     }
@@ -97,7 +95,7 @@ export class WidgetHistorySeriesService {
    * @example const points = await widgetHistory.valuesOf(series, 'PT1H');
    */
   public async valuesOf(series: IKipSeriesDefinition, period: THistoryPeriod): Promise<IHistoryChartDatapoint[]> {
-    const path = historyPath(series.path ?? '');
+    const path = historyPath(series.path);
     if (!path) {
       return [];
     }
@@ -125,7 +123,7 @@ export class WidgetHistorySeriesService {
 
     const prefixes = templates.map(template => `${withoutWildcard(historyPath(template.path))}.`);
     return pluginSeries.filter(candidate => {
-      const path = historyPath(candidate.path ?? '');
+      const path = historyPath(candidate.path);
       return candidate.ownerWidgetUuid === widgetUuid
         && isKipSeriesEnabled(candidate)
         && prefixes.some(prefix => path.startsWith(prefix));
@@ -166,7 +164,7 @@ function matchingPaths(series: IKipSeriesDefinition, prefix: string, availablePa
 
 /** Whether what follows the family's root (`house.current`) is a metric of the template, on a device it allows. */
 function matchesTemplate(deviceAndMetric: string, template: IKipTemplateSeriesDefinition): boolean {
-  const metric = historyMetricSuffixes(template.expansionMode).find(suffix => deviceAndMetric.endsWith(suffix));
+  const metric = getElectricalWidgetFamilyDescriptor(template.ownerWidgetSelector)?.historyMetricSuffixes.find(suffix => deviceAndMetric.endsWith(suffix));
   if (!metric) {
     return false;
   }

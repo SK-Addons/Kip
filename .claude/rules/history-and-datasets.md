@@ -21,7 +21,7 @@ Series reconciliation
 
 History reads
 - Only through `HistoryApiClientService`. It sends `provider=kip` when the KIP plugin is a registered provider, otherwise no `provider` (server default). Never set the server's default provider.
-- A path goes without its `self.` prefix, through `historyPath()`.
+- A path goes without its `self.` prefix, through `historyPath()` (`kip-series-contract.ts`, shared with the plugin).
 - A widget's specific source goes as `|sourceRef` through `withHistorySource()`; `default` sends none.
 
 History mapping
