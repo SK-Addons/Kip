@@ -47,6 +47,8 @@ describe('WidgetEngineComponent', () => {
         case 'l/h': return v * 3600000;
         case 'g/h': return v * 3600000 / 3.785411784;
         case 'rpm': return v * 60;
+        case 'Hours': return v / 3600;
+        case 'percent': return v * 100;
         default: return v;
       }
     },
@@ -63,8 +65,8 @@ describe('WidgetEngineComponent', () => {
     path,
     update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS, meta: null }
   });
-  const alarm = (path: string, state: string): INotification =>
-    ({ path, value: { state, method: [], message: '', timestamp: '2026-01-01T00:00:00Z' } }) as unknown as INotification;
+  const alarm = (path: string, state: string, context = 'self'): INotification =>
+    ({ context, path, value: { state, method: [], message: '', timestamp: '2026-01-01T00:00:00Z' } }) as unknown as INotification;
   const portFull = [
     update('self.propulsion.port.revolutions', 2150 / 60),
     update('self.propulsion.port.oilPressure', 380000),
@@ -160,6 +162,8 @@ describe('WidgetEngineComponent', () => {
       alarm('notifications.propulsion.port.lowOilPressure', 'alarm'),
       alarm('notifications.propulsion.port.preheatIndicator', 'alert'),
       alarm('notifications.propulsion.port.overTemperature', 'normal'),
+      // Another vessel's engine lights nothing here.
+      alarm('notifications.propulsion.port.lowCoolantLevel', 'alarm', 'vessels.urn:mrn:imo:mmsi:123456789'),
     ];
     // Oil is shown as a dial, so its alarm shows there; check engine has no reading, so it gets a lamp.
     await create(portFull, alarms);
