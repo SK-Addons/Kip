@@ -201,7 +201,7 @@ export class WidgetEngineComponent {
   public static activeAlarms(list: INotification[]): Record<string, EngineAlarm[]> {
     const out: Record<string, EngineAlarm[]> = {};
     for (const n of list) {
-      if (!n.path?.startsWith(WidgetEngineComponent.ALARM_PREFIX)) continue;
+      if (n.context !== 'self' || !n.path?.startsWith(WidgetEngineComponent.ALARM_PREFIX)) continue;
       const match = /^notifications\.propulsion\.([^.]+)\.([^.]+)$/.exec(n.path);
       if (!match) continue;
       const [, id, name] = match;
@@ -366,10 +366,12 @@ export class WidgetEngineComponent {
     // Revs. Scale: the Signal K display range for revolutions, else the widget's maximum setting;
     // the dial ends exactly there, and the zones are drawn against the same maximum.
     const rpmPath = enginePath(e.id, 'revolutions');
-    const rpm = e.revolutions != null ? e.revolutions * 60 : null;
+    const rpm = e.revolutions != null ? this.units.convertToUnit('rpm', e.revolutions) : null;
     const rpmRange = this.meta.scaleRange(rpmPath, 'rpm');
     const rpmMax = rpmRange && rpmRange.max > 0 ? rpmRange.max : this.maxRpm();
     const rpmColor = resolveZoneAwareColor(e.revolutionsState, widget.color, theme, ignoreZones);
+
+    const hours = e.runTime != null ? this.units.convertToUnit('Hours', e.runTime) : null;
 
     return {
       id: e.id,
@@ -385,7 +387,7 @@ export class WidgetEngineComponent {
       rpmDial: layout === 'classic' || layout === 'dial' ? this.rpmDial(e.id, rpmMax, theme, ignoreZones, revision) : NO_RPM_DIAL,
       // The revs zones as bands on the revs bar (columns and compact).
       rpmBands: layout === 'columns' || layout === 'compact' ? this.meta.zoneBands(rpmPath, rpmMax, theme, ignoreZones, 'rpm') : NO_BANDS,
-      hoursText: layout === 'classic' && e.runTime != null ? `${formatNumber(e.runTime / 3600, 1)} ${this.units.getSymbol('Hours')}` : '',
+      hoursText: layout === 'classic' && hours != null ? `${formatNumber(hours, 1)} ${this.units.getSymbol('Hours')}` : '',
       readings,
       lamps,
     };
@@ -463,11 +465,13 @@ export class WidgetEngineComponent {
         return { text: formatNumber(v, 1), unit: this.units.getSymbol(unit), value: v, unitKey: unit, range };
       }
       case 'load': {
-        const v = raw * 100;
+        const v = convert('percent');
+        if (v == null) return null;
         return { text: formatNumber(v, 0), unit: this.units.getSymbol('percent'), value: v, unitKey: 'percent', range: null };
       }
       case 'hours': {
-        const v = raw / 3600;
+        const v = convert('Hours');
+        if (v == null) return null;
         return { text: formatNumber(v, 0), unit: this.units.getSymbol('Hours'), value: v, unitKey: '', range: null };
       }
     }

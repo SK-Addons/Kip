@@ -267,8 +267,9 @@ What happens to a running KIP. Applies to every participant unless said.
 - **E9 Update from KIP 3 or KIP 4.** KIP starts and finds their configuration: it always asks, **Upgrade** or
   **Start fresh**, during the startup. The question has no close button. An accepted upgrade shows its progress, then
   the upgraded dashboards. Start fresh gives a new configuration, as a first start does. The original stays: in the
-  older KIP's file on the server, else as a copy beside the new one when starting fresh. A read-only account is not
-  asked. [ok]
+  older KIP's file on the server, else as a copy beside the new one when starting fresh. [ok]
+  - Read-only account or device: KIP says it cannot save the upgrade and to ask the administrator, and asks for the visit:
+    **Use a converted copy** or **Start fresh**. Nothing is saved, so it asks again at each start. [ok]
   - KIP 4 signed in (config on the server): sign-in dialog once (KIP no longer stores the password), then
     the question; the KIP 4 config is upgraded into the KIP 5 file. [ok]
   - KIP 4 local (config in the browser): the question, then the browser config is upgraded in place; no sign-in dialog in
@@ -388,8 +389,8 @@ configuration is saved is not its subject: the Configuration page shows that (#1
 
 ## 8. Decisions
 
-- **D1 Read-only account.** Once signed in, KIP loads the account's own configuration from the server;
-  if there is none, the template, else the default configuration. KIP never saves it on the server.
+- **D1 Read-only account.** Once signed in, KIP loads the account's own configuration from the server,
+  one of an older KIP included (E9); if there is none, the template, else the default configuration. KIP never saves it on the server.
 - **D2 Default configuration template.** The Global configuration `defaultConfigTemplate`, managed by the
   admin by hand, read by KIP wherever Global is readable. Starting configuration for a first start
   without a configuration, a read-only account or device without one, a browser without an account, and

@@ -3,6 +3,7 @@
  */
 import { OnDestroy, effect, inject, untracked, Service } from '@angular/core';
 import type { PathValue } from '@signalk/server-api';
+import { SignalKSubscriptionService } from '../signalk/signalk-subscription.service';
 import { BehaviorSubject, map, Observable, Subscription } from 'rxjs';
 import { ConfigService } from '../config/config.service';
 import { ISoundLoop, SoundService, TSoundName } from '../display/sound.service';
@@ -11,7 +12,7 @@ import { DefaultNotificationConfig } from '../../../default-config/config.blank.
 import { DataService } from '../data/data.service';
 import { isEqual } from 'lodash-es';
 import { ISkMetadata, ISignalKNotification, States, Methods } from '../interfaces/signalk-interfaces';
-import { IMeta } from '../interfaces/app-interfaces';
+import { IMeta, INotificationDelta } from '../interfaces/app-interfaces';
 
 /** The looping sound of each alarm track. Track 1000 is silence. */
 const alarmTrack: Record<number, TSoundName> = {
@@ -32,6 +33,8 @@ const stateToMuteKey: Record<States, SoundMuteKey> = {
 };
 
 export interface INotification {
+  /** The vessel it is about: `self` for this one, else its Signal K context. Two vessels may have the same path. */
+  context: string;
   path: string;
   value?: ISignalKNotification;
   meta?: ISkMetadata;
@@ -93,6 +96,19 @@ export class NotificationsService implements OnDestroy {
       const config = this.settings.notificationConfig();
       untracked(() => { if (config !== this._notificationConfig) this.applyConfig(config); });
     });
+    const { subscription } = inject(SignalKSubscriptionService);
+    effect(() => {
+      if (subscription() === 'self') untracked(() => this.forgetOtherVessels());
+    });
+  }
+
+  /** Other vessels are no longer received: nothing would clear their notifications. */
+  private forgetOtherVessels(): void {
+    const own = this._notifications.filter(item => item.context === 'self');
+    if (own.length === this._notifications.length) return;
+    this._notifications = own;
+    this.updateNotificationsState();
+    this.emitNotifications();
   }
 
   private applyConfig(config: INotificationConfig): void {
@@ -115,7 +131,7 @@ export class NotificationsService implements OnDestroy {
 
   private startNotificationStream() {
     this._notificationDataStreamSubscription = this.data.getNotificationMsgObservable()
-      .subscribe((msg: PathValue) => this.processNotificationDeltaMsg(msg));
+      .subscribe(msg => this.processNotificationDeltaMsg(msg));
 
     this._notificationMetaStreamSubscription = this.data.getNotificationMetaObservable()
       .subscribe((meta: IMeta) => this.processNotificationDeltaMeta(meta));
@@ -142,7 +158,7 @@ export class NotificationsService implements OnDestroy {
   }
 
   /**
-   * Stream of all known notification entries keyed by Signal K path.
+   * Stream of all known notification entries, one per vessel and Signal K path.
    *
    * Notes:
    * - The array may contain entries with only `meta` (no `value`) when a notification was deleted
@@ -153,35 +169,20 @@ export class NotificationsService implements OnDestroy {
     return this._notifications$.asObservable();
   }
 
-  private addValue(path: string, value: ISignalKNotification) {
-    this._notifications.push({ path, value });
+  private indexOf({ context, path }: { context: string; path: string }): number {
+    return this._notifications.findIndex(item => item.context === context && item.path === path);
+  }
+
+  /** Sets the value of a notification; without one, it is cleared and its entry stays, for its meta. */
+  private setValue({ context, path }: INotificationDelta, value: ISignalKNotification | undefined): void {
+    const idx = this.indexOf({ context, path });
+    if (idx >= 0) {
+      this._notifications[idx] = { ...this._notifications[idx], value };
+    } else {
+      this._notifications.push({ context, path, value });
+    }
     this.updateNotificationsState();
     this.emitNotifications();
-  }
-
-  private updateValue(path: string, value: ISignalKNotification) {
-    const idx = this._notifications.findIndex(item => item.path == path);
-    if (idx >= 0) {
-      const prev = this._notifications[idx];
-      this._notifications[idx] = { ...prev, value: { ...value } };
-      this.updateNotificationsState();
-      this.emitNotifications();
-    } else {
-      console.log("[Notification Service] Update path not found for: " + path);
-    }
-  }
-
-  private deleteValue(path: string): void {
-    const idx = this._notifications.findIndex(n => n.path == path);
-    if (idx >= 0) {
-      const prev = this._notifications[idx];
-      // Keep the notification entry (and any meta) but remove its live value.
-      this._notifications[idx] = { ...prev, value: undefined };
-      this.updateNotificationsState();
-      this.emitNotifications();
-    } else {
-      console.log("[Notification Service] Notification to delete not found for: " + path);
-    }
   }
 
   private updateNotificationsState() {
@@ -220,33 +221,24 @@ export class NotificationsService implements OnDestroy {
     }
   }
 
-  private processNotificationDeltaMsg(delta: PathValue) {
+  private processNotificationDeltaMsg(delta: INotificationDelta) {
     if (delta.path.startsWith("notifications.security")) return;
 
+    const existing = this._notifications[this.indexOf(delta)] as INotification | undefined;
     if (delta.value === null) {
-      this.deleteValue(delta.path);
+      if (existing?.value) this.setValue(delta, undefined);
       return;
     }
     if (!isNotificationValue(delta.value)) return;
-
-    const value = delta.value;
-    const existing = this._notifications.find(i => i.path == delta.path);
-    if (existing) {
-      if (!existing.value || hasChanged(existing.value, value)) {
-        this.updateValue(delta.path, value);
-      }
-    } else {
-      this.addValue(delta.path, value);
-    }
+    if (!existing?.value || hasChanged(existing.value, delta.value)) this.setValue(delta, delta.value);
   }
 
-  private processNotificationDeltaMeta(metaDelta: IMeta) {
-    const idx = this._notifications.findIndex(i => i.path == metaDelta.path);
+  private processNotificationDeltaMeta({ context, path, meta }: IMeta) {
+    const idx = this.indexOf({ context, path });
     if (idx >= 0) {
-      const prev = this._notifications[idx];
-      this._notifications[idx] = { ...prev, meta: metaDelta.meta };
+      this._notifications[idx] = { ...this._notifications[idx], meta };
     } else {
-      this._notifications.push({ path: metaDelta.path, meta: metaDelta.meta });
+      this._notifications.push({ context, path, meta });
     }
     this.emitNotifications();
   }

@@ -15,7 +15,7 @@ import { DeviceAccessDialogComponent, IDeviceAccessDialogData } from '../../kip-
 import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/dialog-choice/dialog-choice.component';
 import { firstStartPrompt, IFirstStartSituation } from '../../kip-ui/session/first-start-prompt';
 import { startFreshPrompt } from '../../kip-ui/session/start-fresh-prompt';
-import { upgradePrompt } from '../../kip-ui/session/upgrade-prompt';
+import { readOnlyUpgradePrompt, upgradePrompt } from '../../kip-ui/session/upgrade-prompt';
 import type { WidgetDescription } from '../dashboard/widget.service';
 
 /** A widget chosen in the widget list. The list stays open until `closeList()`. */
@@ -173,6 +173,16 @@ export class DialogService {
    */
   public openUpgradeDialog(place: 'server' | 'browser', originalStays: boolean): MatDialogRef<DialogChoiceComponent, boolean> {
     return this.openChoice(upgradePrompt(place, originalStays), true);
+  }
+
+  /**
+   * At startup, asks someone with read-only access what to do about the configuration of an older KIP.
+   *
+   * @returns The dialog; it closes with true to use a converted copy, false to start fresh.
+   * @example const convert = await firstValueFrom(dialogs.openReadOnlyUpgradeDialog().afterClosed());
+   */
+  public openReadOnlyUpgradeDialog(): MatDialogRef<DialogChoiceComponent, boolean> {
+    return this.openChoice(readOnlyUpgradePrompt(), true);
   }
 
   /**

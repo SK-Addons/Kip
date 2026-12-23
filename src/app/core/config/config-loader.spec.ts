@@ -88,6 +88,13 @@ describe('config loader', () => {
   });
 
   describe('C3/C7 D1/D8 read-only access', () => {
+    it('E9 finds the configuration an older KIP left, before the template', async () => {
+      const older = { app: { configVersion: 12 }, dashboards: [], theme: null };
+      files({ 'user/11/default': ok(older), 'global/13/defaultConfigTemplate': ok(template) });
+
+      expect(await loadReadOnly(api())).toEqual({ kind: 'loaded', document: older, previousFile: true });
+    });
+
     it('reads its own configuration, else the template, else the blank one', async () => {
       files({ 'user/13/default': ok(mine) });
       expect(await loadReadOnly(api())).toEqual({ kind: 'loaded', document: mine });

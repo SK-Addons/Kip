@@ -21,6 +21,7 @@ describe('MenuNotificationsComponent', () => {
   const toast = { show: vi.fn() };
 
   const alarm = (value: Partial<ISignalKNotification>): INotification => ({
+    context: 'self',
     path: 'notifications.propulsion.port.temperature',
     value: {
       state: States.Alarm, method: ['visual', 'sound'], message: 'Engine hot', timestamp: '2026-12-20T10:00:00.000Z',

@@ -1,7 +1,7 @@
 import { DestroyRef, inject, OnDestroy, Service } from '@angular/core';
 import type { PathValue } from '@signalk/server-api';
 import { Observable, BehaviorSubject, ReplaySubject, Subject, map, combineLatest, interval, Subscription, filter, skip } from 'rxjs';
-import { ISkPathData, IPathValueData, IPathMetaData, IMeta, IPathUpdateEvent } from "../interfaces/app-interfaces";
+import { ISkPathData, IPathValueData, IPathMetaData, IMeta, IPathUpdateEvent, INotificationDelta } from "../interfaces/app-interfaces";
 import { ISkMetadata, ISignalKNotification, States, TState } from '../interfaces/signalk-interfaces'
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { ConnectionStateMachine } from '../signalk/connection-state-machine.service';
@@ -183,7 +183,7 @@ export class DataService implements OnDestroy {
   private readonly _skDataEmitIntervalMs = 200;
 
   // Notifications
-  private _skNotificationMsg$ = new Subject<PathValue>();
+  private _skNotificationMsg$ = new Subject<INotificationDelta>();
   private _skNotificationMeta$ = new Subject<IMeta>();
   private _pathUpdates$ = new Subject<IPathUpdateEvent>();
   private readonly _pathsRemoved$ = new Subject<readonly string[]>();
@@ -233,7 +233,7 @@ export class DataService implements OnDestroy {
     this.delta.subscribeNotificationsUpdates().pipe(takeUntilDestroyed(this._destroyRef)).subscribe(msg => {
       // Another vessel's notification says nothing of this vessel's paths.
       if (msg.context === this._selfUrn) this.applyNotificationState(msg);
-      this._skNotificationMsg$.next(msg);
+      this._skNotificationMsg$.next({ ...msg, context: this.appContext(msg.context) });
     });
 
     // Observer of vessel Self URN updates
@@ -698,7 +698,7 @@ export class DataService implements OnDestroy {
 
   private setMeta(meta: IMeta): void {
     if (meta.path.startsWith("notifications.")) {
-      this._skNotificationMeta$.next(meta);
+      this._skNotificationMeta$.next({ ...meta, context: this.appContext(meta.context) });
     } else {
       const metaPath = this.setPathContext(meta.context, meta.path);
       const pendingState = this._pendingPathStates.get(metaPath);
@@ -830,8 +830,12 @@ export class DataService implements OnDestroy {
   }
 
   private setPathContext(context: string, path: string): string {
-    const finalPath = context !== this._selfUrn ? `${context}.${path}` : `${SELFROOTDEF}.${path}`;
-    return finalPath;
+    return `${this.appContext(context)}.${path}`;
+  }
+
+  /** The context as the app knows it: `self` for this vessel. */
+  private appContext(context: string): string {
+    return context === this._selfUrn ? SELFROOTDEF : context;
   }
 
   /**
@@ -916,7 +920,8 @@ export class DataService implements OnDestroy {
     return this._skData.get(path)?.meta?.units || null;
   }
 
-  public getNotificationMsgObservable(): Observable<PathValue> {
+  /** The notifications of every vessel, with `self` as the context of this one. */
+  public getNotificationMsgObservable(): Observable<INotificationDelta> {
     return this._skNotificationMsg$.asObservable();
   }
 

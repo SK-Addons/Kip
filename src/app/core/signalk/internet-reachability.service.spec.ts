@@ -13,6 +13,7 @@ describe('InternetReachabilityService', () => {
         resumed$ = new Subject<IAppResume>();
         TestBed.configureTestingModule({
             providers: [
+                InternetReachabilityService,
                 { provide: AppLifecycleService, useValue: { resumed$ } },
                 {
                     provide: ConnectionStateMachine,
@@ -22,8 +23,9 @@ describe('InternetReachabilityService', () => {
                 },
             ],
         });
-        service = TestBed.inject(InternetReachabilityService);
     });
+
+    const start = (): void => { service = TestBed.inject(InternetReachabilityService); };
 
     afterEach(() => {
         service.ngOnDestroy();
@@ -31,14 +33,10 @@ describe('InternetReachabilityService', () => {
         vi.restoreAllMocks();
     });
 
-    it('should be created', () => {
-        expect(service).toBeTruthy();
-    });
-
     it('marks internet as available after successful probe', async () => {
         vi.spyOn(window, 'fetch').mockReturnValue(Promise.resolve({ status: 204 } as Response));
 
-        service.start();
+        start();
         await Promise.resolve();
         await Promise.resolve();
 
@@ -50,7 +48,7 @@ describe('InternetReachabilityService', () => {
     it('treats opaque probe response as reachable', async () => {
         vi.spyOn(window, 'fetch').mockReturnValue(Promise.resolve({ type: 'opaque', status: 0 } as Response));
 
-        service.start();
+        start();
         await Promise.resolve();
         await Promise.resolve();
 
@@ -66,7 +64,7 @@ describe('InternetReachabilityService', () => {
                 .mockReturnValueOnce(Promise.reject(new Error('offline')))
                 .mockReturnValueOnce(Promise.resolve({ status: 204 } as Response));
 
-            service.start();
+            start();
             await Promise.resolve();
             await Promise.resolve();
 
@@ -83,25 +81,21 @@ describe('InternetReachabilityService', () => {
         }
     });
 
-    it('start is idempotent', async () => {
-        const fetchSpy = vi.spyOn(window, 'fetch').mockReturnValue(Promise.resolve({ status: 204 } as Response));
+    it.each(['before', 'after'])('stops checking when its page closes %s the answer', async when => {
+        vi.useFakeTimers();
+        const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue({ status: 204 } as Response);
+        start();
+        if (when === 'after') await vi.advanceTimersByTimeAsync(0);
+        service.ngOnDestroy();
 
-        service.start();
-        await Promise.resolve();
-        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(200_000);
 
-        const callCountAfterFirstStart = fetchSpy.mock.calls.length;
-
-        service.start();
-        await Promise.resolve();
-        await Promise.resolve();
-
-        expect(fetchSpy.mock.calls.length).toBe(callCountAfterFirstStart);
+        expect(fetchSpy).toHaveBeenCalledOnce();
     });
 
     it('checks again when KIP comes back', async () => {
         const fetchSpy = vi.spyOn(window, 'fetch').mockReturnValue(Promise.resolve({ status: 204 } as Response));
-        service.start();
+        start();
         await Promise.resolve();
         await Promise.resolve();
 

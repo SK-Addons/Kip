@@ -1,5 +1,5 @@
 <div class="notif-list">
-  @for (menuItem of menuNotifications(); track menuItem.path) {
+  @for (menuItem of menuNotifications(); track menuItem.context + menuItem.path) {
     @let state = menuItem.value?.state ?? 'normal';
     <div [class]="'notif-card state-' + state">
       <div class="notif-head">

@@ -1,12 +1,16 @@
-import { computed, DestroyRef, inject, Injectable, OnDestroy, signal } from '@angular/core';
+import { computed, DestroyRef, inject, OnDestroy, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent, merge } from 'rxjs';
 import { AppLifecycleService } from '../display/app-lifecycle.service';
 import { ConnectionStateMachine } from './connection-state-machine.service';
 
-@Injectable({
-  providedIn: 'root'
-})
+/**
+ * Checks whether this display reaches the internet, for as long as the page that shows it is open: that page provides
+ * the service, which starts checking with it and stops with it.
+ *
+ * @example @Component({ providers: [InternetReachabilityService] })
+ */
+@Service({ autoProvided: false })
 export class InternetReachabilityService implements OnDestroy {
   private readonly connectionStateMachine = inject(ConnectionStateMachine);
   private readonly lifecycle = inject(AppLifecycleService);
@@ -17,7 +21,7 @@ export class InternetReachabilityService implements OnDestroy {
   private readonly healthyRecheckMs = 60000;
   private readonly retryIntervalsMs = [5000, 30000, 60000];
 
-  private started = false;
+  private destroyed = false;
   private retryAttempt = 0;
   private checkTimer: ReturnType<typeof setTimeout> | null = null;
   private lastConnectionState: string | null = null;
@@ -27,13 +31,7 @@ export class InternetReachabilityService implements OnDestroy {
 
   readonly internetAvailable = computed(() => this.isReachable() === true);
 
-  public start(): void {
-    if (this.started) {
-      return;
-    }
-
-    this.started = true;
-
+  constructor() {
     merge(
       fromEvent(window, 'online'),
       fromEvent(window, 'offline')
@@ -57,11 +55,7 @@ export class InternetReachabilityService implements OnDestroy {
     this.recheckNow();
   }
 
-  public recheckNow(): void {
-    if (!this.started) {
-      return;
-    }
-
+  private recheckNow(): void {
     this.clearTimer();
 
     if (!this.isChecking()) {
@@ -123,6 +117,8 @@ export class InternetReachabilityService implements OnDestroy {
 
   private scheduleNext(delayMs: number): void {
     this.clearTimer();
+    // The check under way ended after the page closed.
+    if (this.destroyed) return;
     this.checkTimer = setTimeout(() => {
       this.checkTimer = null;
       void this.runProbe();
@@ -137,6 +133,7 @@ export class InternetReachabilityService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.clearTimer();
   }
 }

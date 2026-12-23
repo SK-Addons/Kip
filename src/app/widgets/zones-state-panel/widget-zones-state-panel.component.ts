@@ -85,7 +85,7 @@ export class WidgetZonesStatePanelComponent {
 
     const notifByPath = new Map<string, INotification>();
     for (const n of notifs) {
-      if (n?.path) notifByPath.set(n.path, n);
+      if (n?.path && n.context === 'self') notifByPath.set(n.path, n);
     }
 
     // The update callback returns the SAME list reference when nothing changed, so the signal

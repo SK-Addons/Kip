@@ -18,6 +18,7 @@ import { SettingsSessionComponent } from './session/session.component';
  */
 @Component({
   selector: 'settings-signalk',
+  providers: [InternetReachabilityService],
   templateUrl: './signalk.component.html',
   styleUrls: ['./signalk.component.scss'],
   imports: [MatIcon, MatSlideToggle, SettingsSessionComponent]

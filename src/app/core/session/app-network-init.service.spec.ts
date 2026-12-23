@@ -10,7 +10,6 @@ import { AuthenticationService } from './authentication.service';
 import { SsoSignInService } from './sso-sign-in.service';
 import { StartupProblem, StartupRetryService } from './startup-retry.service';
 import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from '../signalk/connection-state-machine.service';
-import { InternetReachabilityService } from '../signalk/internet-reachability.service';
 import type { TConfigStatus } from '../config/config.service';
 import { DialogService } from '../ui/dialog.service';
 import { computed, signal } from '@angular/core';
@@ -71,10 +70,6 @@ describe('AppNetworkInitService', () => {
         loadForSession: vi.fn().mockResolvedValue({ kind: 'loaded', document: {} })
     };
 
-    const mockInternetReachability = {
-        start: vi.fn()
-    };
-
     const mockDatasetService = {
         waitUntilReady: vi.fn().mockResolvedValue(undefined)
     };
@@ -131,7 +126,6 @@ describe('AppNetworkInitService', () => {
                 { provide: AuthenticationService, useValue: mockAuth },
             { provide: SsoSignInService, useValue: mockSso },
                 { provide: ConnectionStateMachine, useValue: mockConnectionStateMachine },
-                { provide: InternetReachabilityService, useValue: mockInternetReachability },
                 { provide: DialogService, useValue: mockDialogs },
                 { provide: StartupRetryService, useValue: retry }
             ]
@@ -568,12 +562,15 @@ describe('AppNetworkInitService', () => {
             expect(save).not.toHaveBeenCalled();
         });
 
-        it('asks nothing to a read-only user, who can save nothing', async () => {
+        it('asks a read-only user too', async () => {
             startWith('user', 'readonly');
+            mockConfig.loadForSession.mockResolvedValueOnce(older);
+            const show = vi.fn().mockResolvedValue(true);
+            olderFound.mockResolvedValueOnce(show);
 
             expect(await start()).toBe('start');
 
-            expect(olderFound).not.toHaveBeenCalled();
+            expect(show).toHaveBeenCalledOnce();
         });
     });
 
