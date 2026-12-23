@@ -11,7 +11,7 @@ How KIP's main parts fit together and why the rules in `CLAUDE.md` and `.claude/
 | `core/` | The foundation: one folder per subject (services, directives, guards), contracts, interfaces, utilities | `core/` |
 | `widget-kit/` | The pieces a widget is built from: components, SCSS partials and helpers | `core/`, `widget-kit/` |
 | `widgets/` | One folder per widget | `core/`, `widget-kit/` |
-| `widget-config/` | The controls of the widget options dialog | all but `kip-ui/` |
+| `widget-config/` | The options dialog of the widgets that do not declare their options | all but `kip-ui/` |
 | `kip-ui/` | KIP's own interface: dashboard, widget host, menus, pages, dialogs | everything |
 
 A widget author works in `widgets/` and takes from `widget-kit/` and `core/`. A widget never imports another widget, so one can be added, changed or removed without touching the rest.
@@ -19,7 +19,7 @@ A widget author works in `widgets/` and takes from `widget-kit/` and `core/`. A 
 Where a new component goes:
 
 1. KIP uses it around the widgets or in its own screens: `kip-ui/`.
-2. A widget puts it in its template, and others could too: `widget-kit/`, in the folder of its subject (`layout`, `gauges`, `charts`, `controls`, `devices`, `racing`, `embedded-page`).
+2. A widget puts it in its template, and others could too: `widget-kit/`, in the folder of its subject (`layout`, `gauges`, `charts`, `controls`, `devices`, `racing`, `embedded-page`, `options`).
 3. It only makes sense in one widget: a subfolder of that widget, such as `widgets/windsteer/svg-windsteer/`.
 
 A piece of the kit is easiest to reuse when it takes its values and colours as inputs and knows neither Signal K paths nor the widget's config. `bar-gauge` is the model.
@@ -34,7 +34,9 @@ A widget's folder is its name without `widget-` (`widgets/numeric/`). Its files,
 
 A widget describes itself. In its folder, `widget-<name>.definition.ts` holds its name, description, icon, category, sizes, plugins and how to load its component, and `widget-<name>.config.ts` its default config. `widgets/widget-registry.ts` lists the definitions, group included, and `main.ts` gives the list to `WidgetService` (`WIDGET_DEFINITIONS`), so the service names no widget. The registry also imports the group's definition, from `kip-ui/`: the dashboard grid creates the group itself. The definitions and default configs are part of the first download; each component is a chunk of its own, loaded when the widget is first shown. So a definition or a config never imports the component.
 
-ESLint checks the imports (`eslint.config.js`). Widget and kit code may not import `DataService`: a widget reads its paths, exact or wildcard, through `WidgetDataDirective`, and each update carries the value, zone state, staleness and metadata. One kind of link goes from `core/` to the folders above it:
+A widget also declares what the user can set: `OPTIONS`, in its `.config.ts`, a list of plain objects (`WidgetOptions` in `core/widget/widget-options.ts`), given to KIP by the definition. `WidgetOptionsDialogComponent` (`kip-ui/widget-options/`) builds the dialog from it, loaded when it first opens, on a signal form over the whole config: the control of each kind of option is in `widget-kit/options/`, with its rules, listed in `option-kinds.ts`. The widget says what can be set, KIP how it looks. The paths need no declaration: each one with `isPathConfigurable` has its card in the Paths tab (`path-option/`). A widget whose definition has no `options` still opens the dialog of `widget-config/`.
+
+ESLint checks the imports (`eslint.config.js`). Widget and kit code may not import `DataService`, except the options controls, which list its paths and sources: a widget reads its paths, exact or wildcard, through `WidgetDataDirective`, and each update carries the value, zone state, staleness and metadata. One kind of link goes from `core/` to the folders above it:
 - `DialogService`, `ToastService`, `NotificationOverlayService` and `WidgetEditService` open a part of the interface.
 
 ## One server: the one that serves KIP

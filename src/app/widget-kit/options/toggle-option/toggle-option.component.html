@@ -1,0 +1,6 @@
+<mat-checkbox [formField]="field()">
+  {{ option().label }}
+  @if (option().remark; as remark) {
+    <i>{{ remark }}</i>
+  }
+</mat-checkbox>

@@ -1,4 +1,5 @@
 import { AbstractControl } from '@angular/forms';
+import type { Field } from '@angular/forms/signals';
 import { ErrorStateMatcher } from '@angular/material/core';
 
 /**
@@ -16,5 +17,10 @@ export class InvalidErrorStateMatcher implements ErrorStateMatcher {
    */
   isErrorState(control: AbstractControl | null): boolean {
     return !!control?.invalid;
+  }
+
+  /** The same for a field of a signal form. */
+  isSignalErrorState(field: Field<unknown> | null): boolean {
+    return !!field?.().invalid();
   }
 }

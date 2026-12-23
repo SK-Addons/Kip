@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-numeric.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-numeric.config';
 
 export const numericWidget: WidgetDefinition = {
   selector: 'widget-numeric',
@@ -12,5 +12,6 @@ export const numericWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Core',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-numeric.component').then(m => m.WidgetNumericComponent),
 };

@@ -146,7 +146,7 @@ describe('GroupWidgetComponent', () => {
   });
 
   it('gives its edited options to a copy', () => {
-    widgetEdit.openOptions.mockImplementation((_config, save) => save({ displayName: 'Engines', color: 'green' }));
+    widgetEdit.openOptions.mockImplementation(async (_type, _config, save) => save({ displayName: 'Engines', color: 'green' }));
 
     component.openOptions();
 
@@ -155,7 +155,7 @@ describe('GroupWidgetComponent', () => {
   });
 
   it('restores the saved title and colour when the edit is canceled', () => {
-    widgetEdit.openOptions.mockImplementation((_config, save) => save({ displayName: 'Engines', color: 'green' }));
+    widgetEdit.openOptions.mockImplementation(async (_type, _config, save) => save({ displayName: 'Engines', color: 'green' }));
     const { runtime } = component as unknown as { runtime: { options: () => { displayName: string } } };
     const titleColor = () => fixture.nativeElement.querySelector('widget-title').style.color;
     component.openOptions();
@@ -175,7 +175,7 @@ describe('GroupWidgetComponent', () => {
 
   describe('its grid', () => {
     const saveOptions = (options: { showLabel: boolean; displayName?: string }) => {
-      widgetEdit.openOptions.mockImplementation((_config, save) => save({ displayName: 'Batteries', color: 'blue', ...options }));
+      widgetEdit.openOptions.mockImplementation(async (_type, _config, save) => save({ displayName: 'Batteries', color: 'blue', ...options }));
       component.openOptions();
       fixture.detectChanges();
     };

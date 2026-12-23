@@ -1,0 +1,110 @@
+<mat-card appearance="filled" class="form-card">
+  <mat-card-content>
+    <div class="flex-container">
+      <div class="flex-field-100">
+        <span class="path-title" [class.invalid]="field()().invalid()">
+          @if (field()().invalid()) {
+            <mat-icon class="path-title-icon" aria-hidden="true">error</mat-icon>
+          }
+          {{ path().description }}
+        </span>
+      </div>
+      @if (path().pathType === 'number' && path().showPathSkUnitsFilter) {
+        <div class="flex-field-fixed">
+          <mat-form-field class="filter-path">
+            <mat-label>Filter</mat-label>
+            <mat-icon matIconPrefix aria-hidden="true">{{ unitFilter() ? 'filter_alt_off' : 'filter_alt' }}</mat-icon>
+            <mat-select panelWidth="" [value]="unitFilter()" (valueChange)="filterBy($event ?? null)">
+              <mat-option>All</mat-option>
+              @for (item of unitFilters; track item.unit) {
+                <mat-option [value]="item">{{ item.properties.quantity }}: {{ item.properties.display }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+      }
+      <div class="flex-field-to-100">
+        <mat-form-field class="full-width">
+          <mat-label>
+            Signal K Path
+            @if (path().pathRequired === false) {
+              <span class="optional-label">(optional)</span>
+            }
+          </mat-label>
+          <input matInput type="text" placeholder="Type to use autocomplete or select from list"
+            [formField]="field().path" [matAutocomplete]="pathList" />
+          @if (path().pathRequired === false) {
+            <mat-hint>Leave blank to disable this path.</mat-hint>
+          }
+          @if (path().path) {
+            <button mat-icon-button type="button" matIconSuffix aria-label="Clear" (click)="clear()">
+              <mat-icon>close</mat-icon>
+            </button>
+          }
+          @if (field().path().errors()[0]; as error) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
+          <mat-autocomplete #pathList="matAutocomplete">
+            @for (option of matchingPaths(); track option.path) {
+              <mat-option [value]="option.path">
+                @if (option.meta) {
+                  <span>{{ option.path }}</span>
+                  <br>
+                  <small class="path-option-description">{{ option.meta.description }}</small>
+                } @else {
+                  {{ option.path }}
+                }
+              </mat-option>
+            }
+          </mat-autocomplete>
+        </mat-form-field>
+      </div>
+
+      <div class="path-properties">
+        <div class="source-field">
+          <mat-form-field class="full-width">
+            <mat-label>Data Source</mat-label>
+            <mat-select placeholder="Select source" [formField]="field().source">
+              @for (source of sources(); track source) {
+                <mat-option [value]="source">{{ source }}</mat-option>
+              }
+            </mat-select>
+            @if (field().source().errors()[0]; as error) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
+          </mat-form-field>
+        </div>
+        @if (!path().zonesOnlyPaths) {
+          <div class="sample-time-field">
+            <mat-form-field class="full-width">
+              <mat-label>Sample Time</mat-label>
+              <input matInput type="number" kipNumberField placeholder="Sample time in milliseconds" [formField]="field().sampleTime" />
+              @if (field().sampleTime().errors()[0]; as error) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
+            </mat-form-field>
+          </div>
+          <div class="unit-field">
+            @if (hasUnitChoice()) {
+              <mat-form-field class="full-width">
+                <mat-label>Display Format</mat-label>
+                <mat-select placeholder="Select unit" [formField]="unitField()">
+                  @for (group of unitGroups(); track group.group) {
+                    <mat-optgroup [label]="group.group">
+                      @for (unit of group.units; track unit.measure) {
+                        <mat-option [value]="unit.measure">{{ unit.description }}</mat-option>
+                      }
+                    </mat-optgroup>
+                  }
+                </mat-select>
+                @if (unitField()().errors()[0]; as error) {
+                  <mat-error>{{ error.message }}</mat-error>
+                }
+              </mat-form-field>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </mat-card-content>
+</mat-card>

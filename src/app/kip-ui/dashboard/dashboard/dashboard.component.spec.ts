@@ -95,7 +95,7 @@ describe('DashboardComponent', () => {
         };
         // The user presses OK without changing anything.
         const mockWidgetEdit = {
-            openOptions: vi.fn((config: IWidgetSvcConfig, save: (saved: IWidgetSvcConfig) => void) => save(config))
+            openOptions: vi.fn((_type: string, config: IWidgetSvcConfig, save: (saved: IWidgetSvcConfig) => void) => save(config))
         };
         const mockDragState = {
             isDragging: signal(false)
@@ -205,7 +205,7 @@ describe('DashboardComponent', () => {
         beforeEach(() => mockDashboardService.isEditMode.set(true));
 
         it('should close once the options of the chosen widget are open over it', async () => {
-            const openOptions = vi.mocked(TestBed.inject(WidgetEditService).openOptions).mockImplementation(() => undefined);
+            const openOptions = vi.mocked(TestBed.inject(WidgetEditService).openOptions).mockResolvedValue();
 
             const closeList = choose({ name: 'Numeric', selector: 'widget-numeric', minWidth: 1, minHeight: 2, defaultConfig: { displayName: 'Default' } });
 
@@ -292,18 +292,18 @@ describe('DashboardComponent', () => {
         beforeEach(() => mockDashboardService.isEditMode.set(true));
 
         it('should open its options on its defaults, then add it with the options saved', async () => {
-            vi.mocked(TestBed.inject(WidgetEditService).openOptions).mockImplementation((config, save) => save({ ...config!, displayName: 'Speed' }));
+            vi.mocked(TestBed.inject(WidgetEditService).openOptions).mockImplementation(async (_type, config, save) => save({ ...config!, displayName: 'Speed' }));
 
             await add(numeric);
 
-            expect(TestBed.inject(WidgetEditService).openOptions).toHaveBeenCalledWith({ displayName: 'Default' }, expect.any(Function), undefined);
+            expect(TestBed.inject(WidgetEditService).openOptions).toHaveBeenCalledWith(expect.any(String), { displayName: 'Default' }, expect.any(Function), undefined);
             const added = gridMock.grid.addWidget.mock.lastCall?.[0];
             expect(added).toMatchObject({ component: 'widget-host2', props: { widgetProperties: { type: 'widget-numeric', config: { displayName: 'Speed' } } } });
             expect(added.props.widgetProperties.uuid).toBe(added.id);
         });
 
         it('should add nothing when its options are canceled', async () => {
-            vi.mocked(TestBed.inject(WidgetEditService).openOptions).mockImplementation(() => undefined);
+            vi.mocked(TestBed.inject(WidgetEditService).openOptions).mockResolvedValue();
 
             await add(numeric);
 
@@ -323,7 +323,7 @@ describe('DashboardComponent', () => {
             await add(group);
 
             expect(TestBed.inject(WidgetEditService).openOptions).toHaveBeenCalledWith(
-                expect.objectContaining({ displayName: 'Group', color: 'contrast' }), expect.any(Function), 'Container Options');
+                'group-widget', expect.objectContaining({ displayName: 'Group', color: 'contrast' }), expect.any(Function), 'Container Options');
             expect(gridMock.grid.addWidget.mock.lastCall?.[0]).toMatchObject({ component: 'group-widget', subGridOpts: { children: [] } });
         });
     });

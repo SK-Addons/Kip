@@ -52,7 +52,7 @@ export class WidgetService {
     const existing = this._componentTypePromise.get(selector);
     if (existing) return existing;
 
-    const load = this.definitionOf(selector)?.load;
+    const load = this.getDefinition(selector)?.load;
     if (!load) return Promise.resolve(undefined);
 
     const promise = load().catch((error: unknown) => {
@@ -72,10 +72,11 @@ export class WidgetService {
    * @example const defaults = widgetService.getDefaultConfig('widget-numeric');
    */
   public getDefaultConfig(selector: string): IWidgetSvcConfig | undefined {
-    return this.definitionOf(selector)?.defaultConfig;
+    return this.getDefinition(selector)?.defaultConfig;
   }
 
-  private definitionOf(selector: string): WidgetDefinition | undefined {
+  /** The definition of a widget type; undefined when it is unknown. */
+  public getDefinition(selector: string): WidgetDefinition | undefined {
     return this._definitions.find(widget => widget.selector === selector);
   }
 

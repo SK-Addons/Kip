@@ -4,7 +4,7 @@ import { UntypedFormGroup, FormsModule, ReactiveFormsModule } from '@angular/for
 import { MatIconButton } from '@angular/material/button';
 import { MatOption } from '@angular/material/core';
 import { MatSelect, MatSelectTrigger } from '@angular/material/select';
-import { ColorOptionComponent } from '../color-option/color-option.component';
+import { ColorLabelComponent } from '../../widget-kit/options/color-label/color-label.component';
 import { MatInput } from '@angular/material/input';
 import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -20,7 +20,7 @@ export interface IDeleteEventObj {
     selector: 'boolean-control-config',
     templateUrl: './boolean-control-config.component.html',
   styleUrls: ['./boolean-control-config.component.scss'],
-    imports: [FormsModule, ReactiveFormsModule, MatCard, MatCardContent, MatFormField, MatLabel, MatError, MatInput, MatSelect, MatSelectTrigger, MatOption, ColorOptionComponent, MatIconButton, MatCheckboxModule, MatIconModule]
+    imports: [FormsModule, ReactiveFormsModule, MatCard, MatCardContent, MatFormField, MatLabel, MatError, MatInput, MatSelect, MatSelectTrigger, MatOption, ColorLabelComponent, MatIconButton, MatCheckboxModule, MatIconModule]
 })
 export class BooleanControlConfigComponent implements OnInit {
   private themeService = inject(ThemeService);

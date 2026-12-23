@@ -212,7 +212,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
 
   /** Opens the group's options in edit mode, and applies them when the user saves. */
   public openOptions(): void {
-    this._widgetEdit.openOptions(this.runtime.options(), saved => {
+    void this._widgetEdit.openOptions(this.widgetProperties().type, this.runtime.options(), saved => {
       this.runtime.setRuntimeConfig(this.makeRoomForTitle(saved) ? saved : { ...saved, showLabel: false });
       this.syncConfigToWidget();
       this.fitGridToGroup();

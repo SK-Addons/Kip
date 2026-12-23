@@ -1,4 +1,5 @@
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   supportAutomaticHistoricalSeries: false,
@@ -157,3 +158,35 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   speedEnable: true,
   twaEnable: true
 };
+
+/** The markers that turn with the compass card. */
+const inCompassMode = (config: IWidgetSvcConfig): boolean => config.compassModeEnabled === true;
+
+export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+  {
+    kind: 'group', label: 'Wind Guides', options: [
+      { kind: 'toggle', key: 'laylineEnable', label: 'Close-hauled Lines' },
+      { kind: 'number', key: 'laylineAngle', label: 'Optimal Close-hauled Angle', placeholder: 'Select angle...', min: 10, max: 90 },
+      { kind: 'toggle', key: 'windSectorEnable', label: 'Wind Sectors' },
+      { kind: 'number', key: 'windSectorWindowSeconds', label: 'Sector Duration (sec)', placeholder: 'Select or enter duration...', min: 1, max: 90 },
+      { kind: 'toggle', key: 'twaEnable', label: 'True Wind Angle Indicator', wide: true }
+    ]
+  },
+  {
+    kind: 'group', label: 'Compass Markers', options: [
+      { kind: 'toggle', key: 'compassModeEnabled', label: 'Enable Advanced Compass Mode', wide: true },
+      { kind: 'hint', text: 'The markers below need Advanced Compass Mode.' },
+      { kind: 'toggle', key: 'courseOverGroundEnable', label: 'Course Over Ground', enabledWhen: inCompassMode },
+      { kind: 'toggle', key: 'waypointEnable', label: 'Next Waypoint', enabledWhen: inCompassMode },
+      { kind: 'toggle', key: 'driftEnable', label: 'Drift', enabledWhen: inCompassMode, wide: true }
+    ]
+  },
+  {
+    kind: 'group', label: 'Corner Readouts', options: [
+      { kind: 'toggle', key: 'awsEnable', label: 'Apparent Wind Speed (top left)' },
+      { kind: 'toggle', key: 'twsEnable', label: 'True Wind Speed (top right)' },
+      { kind: 'toggle', key: 'speedEnable', label: 'Boat Speed (bottom left)' },
+      { kind: 'toggle', key: 'depthEnable', label: 'Depth (bottom right)' }
+    ]
+  }
+];
