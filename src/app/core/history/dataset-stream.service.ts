@@ -1,8 +1,11 @@
 import { effect, inject, OnDestroy, signal, untracked, Service } from '@angular/core';
 import { BehaviorSubject, Subscription, Observable, ReplaySubject, withLatestFrom, concat, skip, from, filter, merge, shareReplay, take, tap, timer } from 'rxjs';
+import { historyPath } from '../contracts/kip-series-contract';
 import { DataService, IPathUpdate } from '../data/data.service';
+import { circularMean, circularMinMax, normalizeRadians, type TAngleDomain } from './angle-statistics.util';
 import { HistoryApiClientService, IHistoryValuesResponse, IHistoryValuesQueryParams, withHistorySource } from './history-api-client.service';
 import { HistoryToChartMapperService } from './history-to-chart-mapper.service';
+import { timeScaleMs, type TimeScaleFormat } from './time-scale.util';
 import { sameSpec, TDatasetSpec, WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 
 
@@ -19,8 +22,6 @@ export interface IDatasetServiceDatapoint {
     lastMaximum?: number;
   }
 }
-
-export type TimeScaleFormat = "day" | "hour" | "minute" | "second" | "Last Minute" | "Last 5 Minutes" | "Last 30 Minutes";
 
 export interface IDatasetServiceDatasetConfig {
   uuid: string;
@@ -53,9 +54,6 @@ interface IDatasetServiceObserverRegistration {
   datasetUuid: string;
   rxjsSubject: ReplaySubject<IDatasetServiceDatapoint>;
 }
-
-// How to interpret angular (radian) data
-type AngleDomain = 'scalar' | 'direction' | 'signed';
 
 @Service({ autoProvided: false })
 export class DatasetStreamService implements OnDestroy {
@@ -155,7 +153,7 @@ export class DatasetStreamService implements OnDestroy {
     const smoothingPeriodFactor = 0.25;
     const targetPointsPerWindow = 120;
     const minSampleTimeMs = 100;
-    const windowMs = resolveWindowMs(dsConf.timeScaleFormat, dsConf.period);
+    const windowMs = timeScaleMs(dsConf.timeScaleFormat, dsConf.period);
 
     // Target a consistent datapoint density across time windows.
     // For very small windows, enforce a minimum sampling interval for performance.
@@ -186,27 +184,6 @@ export class DatasetStreamService implements OnDestroy {
     }
 
     return newDataSourceConfiguration;
-
-    function resolveWindowMs(timeScaleFormat: TimeScaleFormat, period: number): number {
-      switch (timeScaleFormat) {
-        case 'Last Minute':
-          return 60_000;
-        case 'Last 5 Minutes':
-          return 5 * 60_000;
-        case 'Last 30 Minutes':
-          return 30 * 60_000;
-        case 'day':
-          return Math.max(0, period) * 24 * 60 * 60_000;
-        case 'hour':
-          return Math.max(0, period) * 60 * 60_000;
-        case 'minute':
-          return Math.max(0, period) * 60_000;
-        case 'second':
-          return Math.max(0, period) * 1_000;
-        default:
-          return 0;
-      }
-    }
   }
 
   /**
@@ -323,7 +300,7 @@ export class DatasetStreamService implements OnDestroy {
    * @param {IDatasetServiceDatasetConfig} configuration The dataset config.
    * @param {number} historyResolutionSeconds The resolution in seconds (minimum 1).
    * @param {string} unit The path's base unit.
-   * @param {AngleDomain} angleDomain The angle domain interpretation.
+   * @param {TAngleDomain} angleDomain The angle domain interpretation.
    * @return {Promise<void>}
    */
   private async seedHistoryData(
@@ -331,33 +308,21 @@ export class DatasetStreamService implements OnDestroy {
     configuration: IDatasetServiceDatasetConfig,
     historyResolutionSeconds: number,
     unit: string,
-    angleDomain: AngleDomain
+    angleDomain: TAngleDomain
   ): Promise<void> {
     try {
       // Build history request path with aggregations
-      const historyPath = this.buildHistoryPathString(
+      const paths = this.buildHistoryPathString(
         configuration.path,
         configuration.pathSource,
         dataSource.smoothingPeriod
       );
 
       // Compute time range based on dataset config
-      const windowMs = (() => {
-        switch (configuration.timeScaleFormat) {
-          case 'Last Minute': return 60_000;
-          case 'Last 5 Minutes': return 5 * 60_000;
-          case 'Last 30 Minutes': return 30 * 60_000;
-          case 'day': return Math.max(0, configuration.period) * 24 * 60 * 60_000;
-          case 'hour': return Math.max(0, configuration.period) * 60 * 60_000;
-          case 'minute': return Math.max(0, configuration.period) * 60_000;
-          case 'second': return Math.max(0, configuration.period) * 1_000;
-          default: return 0;
-        }
-      })();
-
+      const windowMs = timeScaleMs(configuration.timeScaleFormat, configuration.period);
       const now = new Date();
       const query: IHistoryValuesQueryParams = {
-        paths: historyPath,
+        paths,
         from: new Date(now.getTime() - windowMs).toISOString(),
         resolution: historyResolutionSeconds
       };
@@ -539,7 +504,7 @@ export class DatasetStreamService implements OnDestroy {
    * @return {*}  {IDatasetServiceDatapoint} A new historicalData object. Note: push() the object to the historicalData to
    * @memberof DatasetStreamService
    */
-  private updateDataset(ds: IDatasetServiceDataSource, unit: string, domain: AngleDomain = 'scalar'): IDatasetServiceDatapoint {
+  private updateDataset(ds: IDatasetServiceDataSource, unit: string, domain: TAngleDomain): IDatasetServiceDatapoint {
     let avgCalc: number | undefined;
     let smaCalc: number | undefined;
     let minCalc: number | undefined;
@@ -547,27 +512,15 @@ export class DatasetStreamService implements OnDestroy {
 
     if (unit === "rad") {
       // Circular statistics for angles
-      avgCalc = this.circularMeanRad(ds.historicalData);
+      avgCalc = circularMean(ds.historicalData);
       const window = ds.historicalData.slice(-ds.smoothingPeriod);
-      smaCalc = this.circularMeanRad(window);
-      const { min, max } = this.circularMinMaxRad(ds.historicalData);
+      smaCalc = circularMean(window);
+      const { min, max } = circularMinMax(ds.historicalData);
 
-      // Normalize outputs to requested domain
-      if (domain === 'direction') {
-        avgCalc = this.normalizeToDirection(avgCalc);
-        smaCalc = this.normalizeToDirection(smaCalc);
-        minCalc = this.normalizeToDirection(min);
-        maxCalc = this.normalizeToDirection(max);
-      } else if (domain === 'signed') {
-        avgCalc = this.normalizeToSigned(avgCalc);
-        smaCalc = this.normalizeToSigned(smaCalc);
-        minCalc = this.normalizeToSigned(min);
-        maxCalc = this.normalizeToSigned(max);
-      } else {
-        // Fallback: treat as scalar (shouldn't happen for unit==='rad')
-        minCalc = min;
-        maxCalc = max;
-      }
+      avgCalc = normalizeRadians(avgCalc, domain);
+      smaCalc = normalizeRadians(smaCalc, domain);
+      minCalc = normalizeRadians(min, domain);
+      maxCalc = normalizeRadians(max, domain);
     } else {
       // Arithmetic statistics for scalars
       avgCalc = calculateAverage(ds.historicalData);
@@ -580,9 +533,7 @@ export class DatasetStreamService implements OnDestroy {
       timestamp: Date.now(),
       data: {
         value: unit === 'rad'
-          ? (domain === 'signed'
-            ? this.normalizeToSigned(ds.historicalData[ds.historicalData.length - 1])
-            : this.normalizeToDirection(ds.historicalData[ds.historicalData.length - 1]))
+          ? normalizeRadians(ds.historicalData[ds.historicalData.length - 1], domain)
           : ds.historicalData[ds.historicalData.length - 1],
         sma: smaCalc,
         lastAverage: avgCalc,
@@ -609,58 +560,16 @@ export class DatasetStreamService implements OnDestroy {
     }
   }
 
-  // Windowed circular mean (for SMA)
-  private circularMeanRad(anglesRad: number[]): number {
-    if (anglesRad.length === 0) return 0;
-    const sumSin = anglesRad.reduce((sum, a) => sum + Math.sin(a), 0);
-    const sumCos = anglesRad.reduce((sum, a) => sum + Math.cos(a), 0);
-    return Math.atan2(sumSin / anglesRad.length, sumCos / anglesRad.length);
-  }
-
-  // Circular min/max: returns the smallest arc containing all points
-  private circularMinMaxRad(anglesRad: number[]): { min: number, max: number } {
-    if (anglesRad.length === 0) return { min: 0, max: 0 };
-    const degAngles = anglesRad.map(a => ((a * 180 / Math.PI) + 360) % 360).sort((a, b) => a - b);
-    let maxGap = 0;
-    let minIdx = 0;
-    for (let i = 0; i < degAngles.length; i++) {
-      const next = (i + 1) % degAngles.length;
-      const gap = (degAngles[next] - degAngles[i] + 360) % 360;
-      if (gap > maxGap) {
-        maxGap = gap;
-        minIdx = next;
-      }
-    }
-    // Convert back to radians
-    const min = degAngles[minIdx] * Math.PI / 180;
-    const max = degAngles[(minIdx - 1 + degAngles.length) % degAngles.length] * Math.PI / 180;
-    return { min, max };
-  }
-
   // Domain resolution helpers
-  private resolveAngleDomain(path: string, unit: string): AngleDomain {
+  private resolveAngleDomain(path: string, unit: string): TAngleDomain {
     if (unit !== 'rad') return 'scalar';
-    const incoming = this.normalizePathKey(path);
+    const incoming = historyPath(path);
     for (const candidate of this.signedAnglePaths) {
-      if (incoming === this.normalizePathKey(candidate)) {
+      if (incoming === historyPath(candidate)) {
         return 'signed';
       }
     }
     return 'direction';
-  }
-
-  // Angle normalization helpers
-  private normalizePathKey(path: string): string {
-    return path.replace(/^vessels\.self\./, '').replace(/^self\./, '');
-  }
-  private mod(a: number, n: number): number { return ((a % n) + n) % n; }
-  private normalizeToDirection(rad: number): number {
-    const twoPi = 2 * Math.PI;
-    return this.mod(rad, twoPi); // [0, 2π)
-  }
-  private normalizeToSigned(rad: number): number {
-    const twoPi = 2 * Math.PI;
-    return this.mod(rad + Math.PI, twoPi) - Math.PI; // (-π, π]
   }
 
   /**
@@ -685,8 +594,7 @@ export class DatasetStreamService implements OnDestroy {
    * @returns {string} The formatted path string with aggregations (e.g., 'navigation.speedThroughWater:sma:5,navigation.speedThroughWater:avg,navigation.speedThroughWater:min,navigation.speedThroughWater:max')
    */
   private buildHistoryPathString(path: string, source: string, smoothingPeriod: number): string {
-    // Normalize path: remove 'self.' or 'vessels.self.' prefix for History API
-    const normalizedPath = path.replace(/^(vessels\.)?self\./, '');
+    const normalizedPath = historyPath(path);
 
     // Request aggregations: sma, avg, min, max
     const aggregations = [
@@ -705,13 +613,13 @@ export class DatasetStreamService implements OnDestroy {
    * @private
    * @param {IHistoryValuesResponse} response The History API response.
    * @param {string} unit The base unit type (for angle interpretation).
-   * @param {AngleDomain} domain The angle domain (scalar, direction, or signed).
+   * @param {TAngleDomain} domain The angle domain (scalar, direction, or signed).
    * @returns {IDatasetServiceDatapoint[]} Array of datapoints with preserved timestamps.
    */
   private convertHistoryToDatapoints(
     response: IHistoryValuesResponse,
     unit: string,
-    domain: AngleDomain
+    domain: TAngleDomain
   ): IDatasetServiceDatapoint[] {
     return this.historyChartAdapter.mapValuesToChartDatapoints(response, {
       unit,

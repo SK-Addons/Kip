@@ -15,12 +15,11 @@ import { DialogService } from '../../../core/ui/dialog.service';
 import { Dashboard, DashboardService } from '../../../core/dashboard/dashboard.service';
 import { WidgetService } from '../../../core/dashboard/widget.service';
 import { AppService } from '../../../core/display/app-service';
-import { DashboardHistorySeriesSyncService } from '../../../core/history/dashboard-history-series-sync.service';
+import { WidgetHistorySeriesService } from '../../../core/history/widget-history-series.service';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { ConfigService } from '../../../core/config/config.service';
 import { fakeConfigService } from '../../../../test-helpers/config.test-helper';
 import { UnitsService } from '../../../core/data/units.service';
-import { KipSeriesApiClientService } from '../../../core/history/kip-series-api-client.service';
 import { IWidget } from '../../../core/interfaces/widgets-interface';
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
 
@@ -68,11 +67,8 @@ describe('WidgetHost2Component', () => {
         openWidgetOptions: Mock;
         openWidgetHistoryDialog: Mock;
     };
-    let historySyncMock: {
-        resolveSeriesForWidget: Mock;
-    };
-    let kipSeriesMock: {
-        getSeriesDefinitions: Mock;
+    let widgetHistoryMock: {
+        seriesOf: Mock;
     };
     let bottomSheetMock: {
         open: Mock;
@@ -88,8 +84,8 @@ describe('WidgetHost2Component', () => {
             openWidgetOptions: vi.fn().mockReturnValue({ afterClosed: () => of(null) }),
             openWidgetHistoryDialog: vi.fn().mockReturnValue({ afterClosed: () => of(null) })
         };
-        historySyncMock = {
-            resolveSeriesForWidget: vi.fn().mockReturnValue([
+        widgetHistoryMock = {
+            seriesOf: vi.fn().mockResolvedValue([
                 {
                     seriesId: 'widget-1:auto:navigation-speedthroughwater:default',
                     datasetUuid: 'widget-1:navigation-speedthroughwater:default',
@@ -103,9 +99,6 @@ describe('WidgetHost2Component', () => {
                     enabled: true
                 }
             ])
-        };
-        kipSeriesMock = {
-            getSeriesDefinitions: vi.fn().mockResolvedValue([])
         };
         widgetServiceMock = {
             getComponentType: vi.fn().mockReturnValue(undefined)
@@ -145,8 +138,7 @@ describe('WidgetHost2Component', () => {
                         isDragging: signal(false)
                     }
                 },
-                { provide: DashboardHistorySeriesSyncService, useValue: historySyncMock },
-                { provide: KipSeriesApiClientService, useValue: kipSeriesMock }
+                { provide: WidgetHistorySeriesService, useValue: widgetHistoryMock }
             ]
         }).compileComponents();
 
@@ -248,7 +240,7 @@ describe('WidgetHost2Component', () => {
         component.openWidgetHistoryDialog(event);
         await Promise.resolve();
 
-        expect(historySyncMock.resolveSeriesForWidget).toHaveBeenCalledWith(testWidget);
+        expect(widgetHistoryMock.seriesOf).toHaveBeenCalledWith(testWidget);
         expect(dialogServiceMock.openWidgetHistoryDialog).toHaveBeenCalledTimes(1);
         expect(dialogServiceMock.openWidgetHistoryDialog).toHaveBeenCalledWith(expect.objectContaining({
             title: 'STW',
@@ -263,7 +255,7 @@ describe('WidgetHost2Component', () => {
         component.openWidgetHistoryDialog(event);
         await Promise.resolve();
 
-        expect(historySyncMock.resolveSeriesForWidget).not.toHaveBeenCalled();
+        expect(widgetHistoryMock.seriesOf).not.toHaveBeenCalled();
         expect(dialogServiceMock.openWidgetHistoryDialog).not.toHaveBeenCalled();
     });
 
@@ -311,135 +303,21 @@ describe('WidgetHost2Component', () => {
         }));
         await Promise.resolve();
 
-        expect(historySyncMock.resolveSeriesForWidget).toHaveBeenCalledWith(testWidget);
+        expect(widgetHistoryMock.seriesOf).toHaveBeenCalledWith(testWidget);
         expect(dialogServiceMock.openWidgetHistoryDialog).toHaveBeenCalledTimes(1);
     });
 
-    it('does not open history dialog when widget has no numeric paths', async () => {
-        dashboard.isEditMode.set(false);
-        testWidget.config.paths = {
-            textPath: {
-                description: 'State',
-                path: 'navigation.state',
-                source: null,
-                pathType: 'string',
-                isPathConfigurable: true,
-                sampleTime: 1000
-            }
+    it('does not open the history dialog for a widget without history series, and can try again', async () => {
+        widgetHistoryMock.seriesOf.mockResolvedValueOnce([]);
+        const open = async () => {
+            component.openWidgetHistoryDialog(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+            await Promise.resolve();
         };
 
-        component.openWidgetHistoryDialog(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-        await Promise.resolve();
-
+        await open();
         expect(dialogServiceMock.openWidgetHistoryDialog).not.toHaveBeenCalled();
-    });
 
-    it('does not open history dialog when supportAutomaticHistoricalSeries is false', async () => {
-        dashboard.isEditMode.set(false);
-        testWidget.config.supportAutomaticHistoricalSeries = false;
-
-        component.openWidgetHistoryDialog(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-        await Promise.resolve();
-
-        expect(dialogServiceMock.openWidgetHistoryDialog).not.toHaveBeenCalled();
-    });
-
-    it('does not open history dialog when resolved series is inactive', async () => {
-        dashboard.isEditMode.set(false);
-        historySyncMock.resolveSeriesForWidget.mockReturnValue([
-            {
-                seriesId: 'widget-1:auto:navigation-speedthroughwater:default',
-                datasetUuid: 'widget-1:navigation-speedthroughwater:default',
-                ownerWidgetUuid: 'widget-1',
-                ownerWidgetSelector: 'widget-numeric',
-                path: 'navigation.speedThroughWater',
-                source: 'default',
-                sampleTime: 1000,
-                enabled: false
-            }
-        ]);
-
-        component.openWidgetHistoryDialog(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-        await Promise.resolve();
-
-        expect(dialogServiceMock.openWidgetHistoryDialog).not.toHaveBeenCalled();
-    });
-
-    it('opens history dialog for widget-bms using effective plugin-expanded series', async () => {
-        dashboard.isEditMode.set(false);
-        testWidget.type = 'widget-bms';
-        testWidget.config = {
-            displayName: 'BMS',
-        };
-
-        historySyncMock.resolveSeriesForWidget.mockReturnValue([
-            {
-                seriesId: 'widget-1:bms-template',
-                datasetUuid: 'widget-1:bms-template',
-                ownerWidgetUuid: 'widget-1',
-                ownerWidgetSelector: 'widget-bms',
-                path: 'self.electrical.batteries.*',
-                expansionMode: 'bms-battery-tree',
-                enabled: true
-            }
-        ]);
-
-        kipSeriesMock.getSeriesDefinitions.mockResolvedValue([
-            {
-                seriesId: 'widget-1:bms:bank-1:stateOfCharge:default',
-                datasetUuid: 'widget-1:bms:bank-1:stateOfCharge:default',
-                ownerWidgetUuid: 'widget-1',
-                ownerWidgetSelector: 'widget-bms',
-                path: 'electrical.batteries.bank-1.stateOfCharge',
-                enabled: true
-            }
-        ]);
-
-        component.openWidgetHistoryDialog(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-        await Promise.resolve();
-        await Promise.resolve();
-
-        expect(dialogServiceMock.openWidgetHistoryDialog).toHaveBeenCalledTimes(1);
-    });
-
-    it('opens history dialog for widget-solar-charger using effective plugin-expanded series', async () => {
-        dashboard.isEditMode.set(false);
-        testWidget.type = 'widget-solar-charger';
-        testWidget.config = {
-            displayName: 'Solar Charger',
-            solarCharger: {
-                trackedDevices: [],
-                optionsById: {}
-            }
-        } as IWidget['config'];
-
-        historySyncMock.resolveSeriesForWidget.mockReturnValue([
-            {
-                seriesId: 'widget-1:solar-template',
-                datasetUuid: 'widget-1:solar-template',
-                ownerWidgetUuid: 'widget-1',
-                ownerWidgetSelector: 'widget-solar-charger',
-                path: 'self.electrical.solar.*',
-                expansionMode: 'solar-tree',
-                enabled: true
-            }
-        ]);
-
-        kipSeriesMock.getSeriesDefinitions.mockResolvedValue([
-            {
-                seriesId: 'widget-1:solar:charger-1:current:default',
-                datasetUuid: 'widget-1:solar:charger-1:current:default',
-                ownerWidgetUuid: 'widget-1',
-                ownerWidgetSelector: 'widget-solar-charger',
-                path: 'electrical.solar.charger-1.current',
-                enabled: true
-            }
-        ]);
-
-        component.openWidgetHistoryDialog(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-        await Promise.resolve();
-        await Promise.resolve();
-
+        await open();
         expect(dialogServiceMock.openWidgetHistoryDialog).toHaveBeenCalledTimes(1);
     });
 

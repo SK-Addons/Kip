@@ -6,8 +6,7 @@ import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { WidgetHistoryChartDialogComponent } from './widget-history-chart-dialog.component';
 import { AppService } from '../../../core/display/app-service';
-import { HistoryApiClientService } from '../../../core/history/history-api-client.service';
-import { HistoryToChartMapperService } from '../../../core/history/history-to-chart-mapper.service';
+import { WidgetHistorySeriesService } from '../../../core/history/widget-history-series.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
 import { UnitsService } from '../../../core/data/units.service';
 import { IWidget } from '../../../core/interfaces/widgets-interface';
@@ -16,14 +15,9 @@ import { IKipSeriesDefinition } from '../../../core/history/kip-series-api-clien
 describe('WidgetHistoryChartDialogComponent', () => {
   let fixture: ComponentFixture<WidgetHistoryChartDialogComponent>;
   let component: WidgetHistoryChartDialogComponent;
-  let historyApiClientMock: {
-    getPaths: Mock;
-    getValues: Mock;
-  };
-  let historyMapperMock: {
-    mapValuesToChartDatapoints: Mock;
-  };
+  let valuesOfMock: Mock;
   let convertToUnitMock: Mock;
+  let concreteSeriesMock: Mock;
   const canWrite = signal(true);
 
   const theme = {
@@ -68,29 +62,12 @@ describe('WidgetHistoryChartDialogComponent', () => {
   } as IWidget;
 
   beforeEach(async () => {
-    historyApiClientMock = {
-      getPaths: vi.fn().mockResolvedValue([]),
-      getValues: vi.fn().mockImplementation(({ paths }: {
-        paths: string;
-      }) => Promise.resolve({
-        data: [{}],
-        requestedPath: paths
-      }))
-    };
-
-    historyMapperMock = {
-      mapValuesToChartDatapoints: vi.fn().mockImplementation((response: {
-        requestedPath?: string;
-      }) => {
-        if (response.requestedPath?.includes('stateOfCharge')) {
-          return [{ timestamp: 1000, data: { value: 0.62 } }];
-        }
-
-        return [{ timestamp: 1000, data: { value: 14.5 } }];
-      })
-    };
+    valuesOfMock = vi.fn().mockImplementation(({ path }: IKipSeriesDefinition) =>
+      Promise.resolve([{ timestamp: 1000, data: { value: path.includes('stateOfCharge') ? 0.62 : 14.5 } }]));
 
     convertToUnitMock = vi.fn().mockImplementation((_unit: string, value: number) => value);
+
+    concreteSeriesMock = vi.fn().mockImplementation((series: IKipSeriesDefinition) => Promise.resolve([series]));
 
     await TestBed.configureTestingModule({
       imports: [WidgetHistoryChartDialogComponent],
@@ -109,9 +86,8 @@ describe('WidgetHistoryChartDialogComponent', () => {
             cssThemeColorRoles$: of(theme)
           }
         },
-        { provide: HistoryApiClientService, useValue: historyApiClientMock },
+        { provide: WidgetHistorySeriesService, useValue: { concreteSeries: concreteSeriesMock, valuesOf: valuesOfMock } },
         { provide: AuthenticationService, useValue: { canWrite } },
-        { provide: HistoryToChartMapperService, useValue: historyMapperMock },
         {
           provide: UnitsService,
           useValue: {
@@ -127,7 +103,7 @@ describe('WidgetHistoryChartDialogComponent', () => {
 
   it.each([true, false])('D16 explains an empty chart by the rights when the session may not change data (can write: %s)', async writes => {
     canWrite.set(writes);
-    historyMapperMock.mapValuesToChartDatapoints.mockReturnValue([]);
+    valuesOfMock.mockResolvedValue([]);
     fixture = TestBed.createComponent(WidgetHistoryChartDialogComponent);
     const message = (): string => {
       fixture.detectChanges();
@@ -263,21 +239,6 @@ describe('WidgetHistoryChartDialogComponent', () => {
     expect(current2?.borderDash).toEqual([6, 4]);
   });
 
-  it('asks the History API for the series source, and for no source on default', async () => {
-    const buildDatasetForSeries = (component as unknown as {
-      buildDatasetForSeries: (series: IKipSeriesDefinition, index: number) => Promise<unknown>;
-    }).buildDatasetForSeries.bind(component);
-
-    await buildDatasetForSeries({ ...seriesDefinitions[1], source: 'can0.115' }, 0);
-    await buildDatasetForSeries({ ...seriesDefinitions[1], source: 'default' }, 1);
-
-    const paths = historyApiClientMock.getValues.mock.calls.map(call => (call[0] as { paths: string }).paths);
-    expect(paths).toEqual([
-      'electrical.batteries.battery-1.current:avg|can0.115',
-      'electrical.batteries.battery-1.current:avg'
-    ]);
-  });
-
   it('builds dual y-axes for BMS charts and colors axis titles by metric', () => {
     (component as unknown as {
       pendingDatasets: {
@@ -305,22 +266,8 @@ describe('WidgetHistoryChartDialogComponent', () => {
   });
 
   it('classifies solar panelPower/current on dual axes, converts power W to kW, and keeps first-entity lines solid', async () => {
-    historyApiClientMock.getValues.mockImplementation(({ paths }: {
-      paths: string;
-    }) => Promise.resolve({
-      data: [{}],
-      requestedPath: paths
-    }));
-
-    historyMapperMock.mapValuesToChartDatapoints.mockImplementation((response: {
-      requestedPath?: string;
-    }) => {
-      if (response.requestedPath?.includes('panelPower')) {
-        return [{ timestamp: 1000, data: { value: 8200 } }];
-      }
-
-      return [{ timestamp: 1000, data: { value: 12.5 } }];
-    });
+    valuesOfMock.mockImplementation(({ path }: IKipSeriesDefinition) =>
+      Promise.resolve([{ timestamp: 1000, data: { value: path.includes('panelPower') ? 8200 : 12.5 } }]));
 
     const panelPowerSeries: IKipSeriesDefinition = {
       seriesId: 'widget-solar-1:solar:charger-1:panelPower:default',
@@ -461,307 +408,34 @@ describe('WidgetHistoryChartDialogComponent', () => {
     }).title?.color).toBe(theme.green);
   });
 
-  it('expands solar wildcard template paths into concrete history requests', async () => {
-    (component as unknown as {
-      data: {
-        title: string;
-        widget: IWidget;
-        seriesDefinitions: IKipSeriesDefinition[];
-      };
-    }).data = {
-      title: 'Solar History',
-      widget: {
-        uuid: 'widget-solar-1',
-        type: 'widget-solar-charger',
-        config: {
-          displayName: 'Solar Charger'
-        }
-      } as IWidget,
-      seriesDefinitions: [
-        {
-          seriesId: 'widget-solar-1:solar-template',
-          datasetUuid: 'widget-solar-1:solar-template',
-          ownerWidgetUuid: 'widget-solar-1',
-          ownerWidgetSelector: 'widget-solar-charger',
-          path: 'self.electrical.solar.*',
-          expansionMode: 'solar-tree',
-          familyKey: 'solar',
-          allowedIds: ['charger-1'],
-          enabled: true
-        }
-      ]
-    };
+  it('reads the concrete series of each template, by device then by metric order', async () => {
+    const solar = (device: string, metric: string): IKipSeriesDefinition => ({
+      ...seriesDefinitions[0],
+      path: `electrical.solar.${device}.${metric}`
+    });
+    concreteSeriesMock.mockResolvedValueOnce([
+      solar('charger-2', 'current'),
+      solar('charger-1', 'current'),
+      solar('charger-2', 'panelPower'),
+      solar('charger-1', 'panelPower')
+    ]).mockResolvedValueOnce([]);
 
-    historyApiClientMock.getPaths.mockResolvedValue([
-      'electrical.solar.charger-1.current',
+    await component.loadHistoryDatasets();
+
+    expect(concreteSeriesMock).toHaveBeenCalledWith(seriesDefinitions[0], 'PT1H');
+    expect(valuesOfMock.mock.calls.map(call => (call[0] as IKipSeriesDefinition).path)).toEqual([
       'electrical.solar.charger-1.panelPower',
-      'electrical.solar.charger-1.voltage',
-      'electrical.solar.charger-2.current',
-      'electrical.solar.charger-2.panelPower'
+      'electrical.solar.charger-1.current',
+      'electrical.solar.charger-2.panelPower',
+      'electrical.solar.charger-2.current'
     ]);
-
-    await component.loadHistoryDatasets();
-
-    const calls = historyApiClientMock.getValues.mock.calls.map(c => (c[0] as { paths: string }).paths);
-    const panelPowerIdx = calls.findIndex((p: string) => p.includes('panelPower'));
-    const currentIdx = calls.findIndex((p: string) => p.includes('.current'));
-
-    expect(panelPowerIdx).toBeGreaterThanOrEqual(0);
-    expect(currentIdx).toBeGreaterThanOrEqual(0);
-    // panelPower is primary metric (index 0) so its request must precede current
-    expect(panelPowerIdx).toBeLessThan(currentIdx);
-
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.solar.charger-1.current:avg'
-    }));
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.solar.charger-1.panelPower:avg'
-    }));
-    expect(historyApiClientMock.getValues).not.toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.solar.charger-2.current:avg'
-    }));
-    expect(historyApiClientMock.getValues).not.toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.solar.charger-2.panelPower:avg'
-    }));
-    expect(historyApiClientMock.getValues).not.toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.solar.*:avg'
-    }));
   });
 
-  it('expands BMS wildcard template paths for all configured allowedIds, including dotted IDs', async () => {
-    (component as unknown as {
-      data: {
-        title: string;
-        widget: IWidget;
-        seriesDefinitions: IKipSeriesDefinition[];
-      };
-    }).data = {
-      title: 'Battery History',
-      widget,
-      seriesDefinitions: [
-        {
-          seriesId: 'widget-bms-1:batteries-template',
-          datasetUuid: 'widget-bms-1:batteries-template',
-          ownerWidgetUuid: 'widget-bms-1',
-          ownerWidgetSelector: 'widget-bms',
-          path: 'self.electrical.batteries.*',
-          expansionMode: 'bms-battery-tree',
-          familyKey: 'batteries',
-          allowedIds: ['bank.1', 'bank.2'],
-          enabled: true
-        }
-      ]
-    };
+  it('reads the series and their values again for the period chosen', async () => {
+    (component as unknown as { setPeriod: (period: string) => void }).setPeriod('PT8H');
 
-    historyApiClientMock.getPaths.mockResolvedValue([
-      'electrical.batteries.bank.1.current',
-      'electrical.batteries.bank.1.capacity.stateOfCharge',
-      'electrical.batteries.bank.2.current',
-      'electrical.batteries.bank.2.capacity.stateOfCharge',
-      'electrical.batteries.bank.3.current'
-    ]);
-
-    await component.loadHistoryDatasets();
-
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.batteries.bank.1.current:avg'
-    }));
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.batteries.bank.1.capacity.stateOfCharge:avg'
-    }));
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.batteries.bank.2.current:avg'
-    }));
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.batteries.bank.2.capacity.stateOfCharge:avg'
-    }));
-    expect(historyApiClientMock.getValues).not.toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.batteries.bank.3.current:avg'
-    }));
-  });
-
-  it('expands charger wildcard template paths using contract metric suffixes', async () => {
-    (component as unknown as {
-      data: {
-        title: string;
-        widget: IWidget;
-        seriesDefinitions: IKipSeriesDefinition[];
-      };
-    }).data = {
-      title: 'Charger History',
-      widget: {
-        uuid: 'widget-charger-1',
-        type: 'widget-charger',
-        config: {
-          displayName: 'Charger'
-        }
-      } as IWidget,
-      seriesDefinitions: [
-        {
-          seriesId: 'widget-charger-1:charger-template',
-          datasetUuid: 'widget-charger-1:charger-template',
-          ownerWidgetUuid: 'widget-charger-1',
-          ownerWidgetSelector: 'widget-charger',
-          path: 'self.electrical.chargers.*',
-          expansionMode: 'charger-tree',
-          familyKey: 'chargers',
-          allowedIds: ['main'],
-          enabled: true
-        }
-      ]
-    };
-
-    historyApiClientMock.getPaths.mockResolvedValue([
-      'electrical.chargers.main.voltage',
-      'electrical.chargers.main.current',
-      'electrical.chargers.main.temperature',
-      'electrical.chargers.aux.voltage',
-    ]);
-
-    await component.loadHistoryDatasets();
-
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.chargers.main.voltage:avg'
-    }));
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.chargers.main.current:avg'
-    }));
-    expect(historyApiClientMock.getValues).not.toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.chargers.main.temperature:avg'
-    }));
-    expect(historyApiClientMock.getValues).not.toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.chargers.aux.voltage:avg'
-    }));
-  });
-
-  it('expands inverter and alternator wildcard template paths using voltage/current metric suffixes', async () => {
-    (component as unknown as {
-      data: {
-        title: string;
-        widget: IWidget;
-        seriesDefinitions: IKipSeriesDefinition[];
-      };
-    }).data = {
-      title: 'Source-Aware History',
-      widget: {
-        uuid: 'widget-inverter-1',
-        type: 'widget-inverter',
-        config: {
-          displayName: 'Inverter'
-        }
-      } as IWidget,
-      seriesDefinitions: [
-        {
-          seriesId: 'widget-inverter-1:inverter-template',
-          datasetUuid: 'widget-inverter-1:inverter-template',
-          ownerWidgetUuid: 'widget-inverter-1',
-          ownerWidgetSelector: 'widget-inverter',
-          path: 'self.electrical.inverters.*',
-          expansionMode: 'inverter-tree',
-          familyKey: 'inverters',
-          allowedIds: ['inv-1'],
-          enabled: true
-        },
-        {
-          seriesId: 'widget-alternator-1:alternator-template',
-          datasetUuid: 'widget-alternator-1:alternator-template',
-          ownerWidgetUuid: 'widget-alternator-1',
-          ownerWidgetSelector: 'widget-alternator',
-          path: 'self.electrical.alternators.*',
-          expansionMode: 'alternator-tree',
-          familyKey: 'alternators',
-          allowedIds: ['alt-1'],
-          enabled: true
-        }
-      ]
-    };
-
-    historyApiClientMock.getPaths.mockResolvedValue([
-      'electrical.inverters.inv-1.voltage',
-      'electrical.inverters.inv-1.current',
-      'electrical.inverters.inv-1.frequency',
-      'electrical.alternators.alt-1.voltage',
-      'electrical.alternators.alt-1.current',
-      'electrical.alternators.alt-1.frequency'
-    ]);
-
-    await component.loadHistoryDatasets();
-
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.inverters.inv-1.voltage:avg'
-    }));
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.inverters.inv-1.current:avg'
-    }));
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.alternators.alt-1.voltage:avg'
-    }));
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.alternators.alt-1.current:avg'
-    }));
-    expect(historyApiClientMock.getValues).not.toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.inverters.inv-1.frequency:avg'
-    }));
-    expect(historyApiClientMock.getValues).not.toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.alternators.alt-1.frequency:avg'
-    }));
-  });
-
-  it('expands AC wildcard template paths including line voltage/current/frequency metrics', async () => {
-    (component as unknown as {
-      data: {
-        title: string;
-        widget: IWidget;
-        seriesDefinitions: IKipSeriesDefinition[];
-      };
-    }).data = {
-      title: 'AC History',
-      widget: {
-        uuid: 'widget-ac-1',
-        type: 'widget-ac',
-        config: {
-          displayName: 'AC'
-        }
-      } as IWidget,
-      seriesDefinitions: [
-        {
-          seriesId: 'widget-ac-1:ac-template',
-          datasetUuid: 'widget-ac-1:ac-template',
-          ownerWidgetUuid: 'widget-ac-1',
-          ownerWidgetSelector: 'widget-ac',
-          path: 'self.electrical.ac.*',
-          expansionMode: 'ac-tree',
-          familyKey: 'ac',
-          allowedIds: ['shore'],
-          enabled: true
-        }
-      ]
-    };
-
-    historyApiClientMock.getPaths.mockResolvedValue([
-      'electrical.ac.shore.line1.voltage',
-      'electrical.ac.shore.line1.current',
-      'electrical.ac.shore.line1.frequency',
-      'electrical.ac.shore.line2.voltage',
-      'electrical.ac.shore.line2.current',
-      'electrical.ac.shore.line2.frequency',
-      'electrical.ac.generator.line1.voltage'
-    ]);
-
-    await component.loadHistoryDatasets();
-
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.ac.shore.line1.voltage:avg'
-    }));
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.ac.shore.line1.current:avg'
-    }));
-    expect(historyApiClientMock.getValues).toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.ac.shore.line1.frequency:avg'
-    }));
-    expect(historyApiClientMock.getValues).not.toHaveBeenCalledWith(expect.objectContaining({
-      paths: 'electrical.ac.generator.line1.voltage:avg'
-    }));
+    await vi.waitFor(() => expect(valuesOfMock).toHaveBeenCalledWith(seriesDefinitions[1], 'PT8H'));
+    expect(concreteSeriesMock).toHaveBeenCalledWith(seriesDefinitions[0], 'PT8H');
   });
 
   it('builds AC scales with frequency on the left axis', () => {

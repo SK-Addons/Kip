@@ -1,7 +1,8 @@
 import { TestBed, inject } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
-import { DatasetStreamService, IDatasetServiceDatasetConfig, TimeScaleFormat } from './dataset-stream.service';
+import { DatasetStreamService, IDatasetServiceDatasetConfig } from './dataset-stream.service';
+import type { TimeScaleFormat } from './time-scale.util';
 import { TDatasetSpec, WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 import { DataService, FRESH_STALENESS, IPathUpdate } from '../data/data.service';
 import { HistoryApiClientService } from './history-api-client.service';

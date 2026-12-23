@@ -1,6 +1,7 @@
 import { inject, linkedSignal, Signal, Service } from '@angular/core';
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
-import type { IDatasetServiceDatasetConfig, TimeScaleFormat } from './dataset-stream.service';
+import type { IDatasetServiceDatasetConfig } from './dataset-stream.service';
+import type { TimeScaleFormat } from './time-scale.util';
 import type { IWidget, IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { ConfigService } from '../config/config.service';
 import { DashboardService } from '../dashboard/dashboard.service';

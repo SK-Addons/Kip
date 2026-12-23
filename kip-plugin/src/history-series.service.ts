@@ -1,4 +1,5 @@
 import {
+  historyPath,
   IElectricalTrackedDeviceRef,
   normalizeTrackedDeviceRefs,
   IElectricalTemplateSeriesDefinition,
@@ -283,7 +284,7 @@ export class HistorySeriesService {
    * const count = service.recordFromSignalKSample({ path: 'navigation.speedOverGround', value: 6.2, timestamp: new Date().toISOString() });
    */
   public recordFromSignalKSample(sample: { path?: unknown; value?: unknown; timestamp?: unknown; context?: unknown; source?: unknown; $source?: unknown }): number {
-    const path = this.normalizePathIdentifier(typeof sample.path === 'string' ? sample.path : '');
+    const path = historyPath(sample.path);
     if (!path) {
       return 0;
     }
@@ -352,7 +353,7 @@ export class HistorySeriesService {
     const samples: { path: string; value: number }[] = [];
 
     const addNumeric = (samplePath: string, sampleValue: unknown): void => {
-      const normalizedPath = this.normalizePathIdentifier(samplePath);
+      const normalizedPath = historyPath(samplePath);
       if (!normalizedPath) {
         return;
       }
@@ -525,7 +526,7 @@ export class HistorySeriesService {
       throw new Error('ownerWidgetUuid is required');
     }
 
-    const path = this.normalizePathIdentifier(input.path || '');
+    const path = historyPath(input.path);
     if (!path) {
       throw new Error('path is required');
     }
@@ -658,23 +659,6 @@ export class HistorySeriesService {
     if (scale === 'day') return Math.max(0, period) * 24 * 60 * 60_000;
 
     return 24 * 60 * 60_000;
-  }
-
-  private normalizePathIdentifier(path: string): string {
-    const trimmed = String(path).trim();
-    if (!trimmed) {
-      return '';
-    }
-
-    if (trimmed.startsWith('vessels.self.')) {
-      return trimmed.slice('vessels.self.'.length);
-    }
-
-    if (trimmed.startsWith('self.')) {
-      return trimmed.slice('self.'.length);
-    }
-
-    return trimmed;
   }
 
   private resolveTimestamp(timestamp: unknown): number {

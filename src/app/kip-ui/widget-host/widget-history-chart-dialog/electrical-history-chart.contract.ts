@@ -1,6 +1,6 @@
-import type { TElectricalExpansionMode } from '../../../core/contracts/kip-series-contract';
+import { isElectricalWidgetSelector, type ElectricalWidgetSelector } from '../../../core/contracts/electrical-widget-family.contract';
 
-export type TDualAxisWidgetType = 'widget-bms' | 'widget-solar-charger' | 'widget-charger' | 'widget-inverter' | 'widget-alternator' | 'widget-ac';
+export type TDualAxisWidgetType = ElectricalWidgetSelector;
 export type TDualAxisMetric = 'soc' | 'current' | 'panelPower' | 'voltage' | 'frequency';
 export type TDualAxisAxisId = 'ySoc' | 'yCurrent' | 'yPower' | 'yVoltage' | 'yFrequency';
 export type TChartAxisPosition = 'left' | 'right';
@@ -21,7 +21,6 @@ export interface IDualAxisPathRule {
 export interface IDualAxisMetricConfig {
   metric: TDualAxisMetric;
   axisId: TDualAxisAxisId;
-  pathSuffixes: readonly string[];
   transform: (value: number) => number;
 }
 
@@ -36,7 +35,6 @@ export interface IDualAxisAxisConfig {
 }
 
 export interface IDualAxisWidgetChartMeta {
-  expansionMode: TElectricalExpansionMode;
   metricOrder: TDualAxisMetric[];
   pathRules: IDualAxisPathRule[];
   metrics: Partial<Record<TDualAxisMetric, IDualAxisMetricConfig>>;
@@ -45,19 +43,16 @@ export interface IDualAxisWidgetChartMeta {
 
 export const ELECTRICAL_DUAL_AXIS_WIDGET_META: Readonly<Record<TDualAxisWidgetType, IDualAxisWidgetChartMeta>> = {
   'widget-bms': {
-    expansionMode: 'bms-battery-tree',
     metricOrder: ['soc', 'current'],
     metrics: {
       soc: {
         metric: 'soc',
         axisId: 'ySoc',
-        pathSuffixes: ['.capacity.stateOfCharge', '.stateOfCharge'],
         transform: value => value * 100
       },
       current: {
         metric: 'current',
         axisId: 'yCurrent',
-        pathSuffixes: ['.current'],
         transform: value => value
       }
     },
@@ -92,19 +87,16 @@ export const ELECTRICAL_DUAL_AXIS_WIDGET_META: Readonly<Record<TDualAxisWidgetTy
     ]
   },
   'widget-solar-charger': {
-    expansionMode: 'solar-tree',
     metricOrder: ['panelPower', 'current'],
     metrics: {
       panelPower: {
         metric: 'panelPower',
         axisId: 'yPower',
-        pathSuffixes: ['.panelPower'],
         transform: value => value / 1000
       },
       current: {
         metric: 'current',
         axisId: 'yCurrent',
-        pathSuffixes: ['.current'],
         transform: value => value
       }
     },
@@ -137,19 +129,16 @@ export const ELECTRICAL_DUAL_AXIS_WIDGET_META: Readonly<Record<TDualAxisWidgetTy
     ]
   },
   'widget-charger': {
-    expansionMode: 'charger-tree',
     metricOrder: ['voltage', 'current'],
     metrics: {
       voltage: {
         metric: 'voltage',
         axisId: 'yVoltage',
-        pathSuffixes: ['.voltage'],
         transform: value => value
       },
       current: {
         metric: 'current',
         axisId: 'yCurrent',
-        pathSuffixes: ['.current'],
         transform: value => value
       }
     },
@@ -182,19 +171,16 @@ export const ELECTRICAL_DUAL_AXIS_WIDGET_META: Readonly<Record<TDualAxisWidgetTy
     ]
   },
   'widget-inverter': {
-    expansionMode: 'inverter-tree',
     metricOrder: ['voltage', 'current'],
     metrics: {
       voltage: {
         metric: 'voltage',
         axisId: 'yVoltage',
-        pathSuffixes: ['.voltage'],
         transform: value => value
       },
       current: {
         metric: 'current',
         axisId: 'yCurrent',
-        pathSuffixes: ['.current'],
         transform: value => value
       }
     },
@@ -227,19 +213,16 @@ export const ELECTRICAL_DUAL_AXIS_WIDGET_META: Readonly<Record<TDualAxisWidgetTy
     ]
   },
   'widget-alternator': {
-    expansionMode: 'alternator-tree',
     metricOrder: ['voltage', 'current'],
     metrics: {
       voltage: {
         metric: 'voltage',
         axisId: 'yVoltage',
-        pathSuffixes: ['.voltage'],
         transform: value => value
       },
       current: {
         metric: 'current',
         axisId: 'yCurrent',
-        pathSuffixes: ['.current'],
         transform: value => value
       }
     },
@@ -272,25 +255,21 @@ export const ELECTRICAL_DUAL_AXIS_WIDGET_META: Readonly<Record<TDualAxisWidgetTy
     ]
   },
   'widget-ac': {
-    expansionMode: 'ac-tree',
     metricOrder: ['voltage', 'current', 'frequency'],
     metrics: {
       voltage: {
         metric: 'voltage',
         axisId: 'yVoltage',
-        pathSuffixes: ['.line1.voltage', '.line2.voltage', '.line3.voltage'],
         transform: value => value
       },
       current: {
         metric: 'current',
         axisId: 'yCurrent',
-        pathSuffixes: ['.line1.current', '.line2.current', '.line3.current'],
         transform: value => value
       },
       frequency: {
         metric: 'frequency',
         axisId: 'yFrequency',
-        pathSuffixes: ['.line1.frequency', '.line2.frequency', '.line3.frequency'],
         transform: value => value
       }
     },
@@ -336,42 +315,8 @@ export const ELECTRICAL_DUAL_AXIS_WIDGET_META: Readonly<Record<TDualAxisWidgetTy
   }
 };
 
-const ELECTRICAL_EXPANSION_MODE_TO_WIDGET: Readonly<Record<TElectricalExpansionMode, TDualAxisWidgetType>> = {
-  'bms-battery-tree': 'widget-bms',
-  'solar-tree': 'widget-solar-charger',
-  'charger-tree': 'widget-charger',
-  'inverter-tree': 'widget-inverter',
-  'alternator-tree': 'widget-alternator',
-  'ac-tree': 'widget-ac'
-};
-
-export function isDualAxisWidgetType(value: string | null | undefined): value is TDualAxisWidgetType {
-  return !!value && value in ELECTRICAL_DUAL_AXIS_WIDGET_META;
-}
-
 export function getElectricalWidgetChartMeta(widgetType: TDualAxisWidgetType): IDualAxisWidgetChartMeta {
   return ELECTRICAL_DUAL_AXIS_WIDGET_META[widgetType];
-}
-
-export function getTemplateMetricSuffixesForExpansionMode(expansionMode: TElectricalExpansionMode): string[] {
-  const widgetType = ELECTRICAL_EXPANSION_MODE_TO_WIDGET[expansionMode];
-  const widgetMeta = ELECTRICAL_DUAL_AXIS_WIDGET_META[widgetType];
-  const orderedSuffixes: string[] = [];
-
-  widgetMeta.metricOrder.forEach(metric => {
-    const metricMeta = widgetMeta.metrics[metric];
-    if (!metricMeta) {
-      return;
-    }
-
-    metricMeta.pathSuffixes.forEach(suffix => {
-      if (!orderedSuffixes.includes(suffix)) {
-        orderedSuffixes.push(suffix);
-      }
-    });
-  });
-
-  return orderedSuffixes;
 }
 
 export function transformDualAxisMetricValue(descriptor: IDualAxisSeriesDescriptor, value: number): number {
@@ -405,7 +350,7 @@ export function resolveDualAxisWidgetTypeFromDatasets(
   widgetTypeRaw: string | null | undefined,
   axisIds: readonly (string | null | undefined)[]
 ): TDualAxisWidgetType | null {
-  if (!isDualAxisWidgetType(widgetTypeRaw)) {
+  if (!isElectricalWidgetSelector(widgetTypeRaw)) {
     return null;
   }
 

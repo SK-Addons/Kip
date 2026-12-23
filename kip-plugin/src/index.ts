@@ -4,7 +4,7 @@ import * as openapi from './openApi.json';
 import { HistorySeriesService, IHistoryQueryParams, IHistoryValuesResponse, ISeriesDefinition, THistoryMethod, isKipConcreteSeriesDefinition, isKipElectricalTemplateSeriesDefinition, isKipSeriesEnabled, isKipTemplateSeriesDefinition } from './history-series.service';
 import { SqliteHistoryStorageService } from './sqlite-history-storage.service';
 import { HistoryApi, ValuesRequest, ValuesResponse, PathsRequest, PathsResponse, ContextsRequest, ContextsResponse } from '@signalk/server-api/history';
-import { IElectricalTrackedDeviceRef, normalizeTrackedDeviceRefs, TElectricalFamilyKey } from './kip-series-contract';
+import { historyPath, IElectricalTrackedDeviceRef, normalizeTrackedDeviceRefs, TElectricalFamilyKey } from './kip-series-contract';
 import { AisStatusService } from './ais-status.service';
 
 type TSqliteModule = { DatabaseSync?: unknown; Database?: unknown } | null;
@@ -686,23 +686,6 @@ const start = (server: ServerAPI): Plugin => {
     return 'avg';
   }
 
-  function normalizeHistoryPath(path: unknown): string {
-    const trimmed = typeof path === 'string' ? path.trim() : '';
-    if (!trimmed) {
-      return '';
-    }
-
-    if (trimmed.startsWith('vessels.self.')) {
-      return trimmed.slice('vessels.self.'.length);
-    }
-
-    if (trimmed.startsWith('self.')) {
-      return trimmed.slice('self.'.length);
-    }
-
-    return trimmed;
-  }
-
   function buildPathsFromPathSpecs(pathSpecs: unknown): string {
     if (!Array.isArray(pathSpecs)) {
       return '';
@@ -711,7 +694,7 @@ const start = (server: ServerAPI): Plugin => {
     const specs = pathSpecs as IHistoryApiPathSpecLike[];
     const encoded = specs
       .map(spec => {
-        const path = normalizeHistoryPath(spec.path);
+        const path = historyPath(spec.path);
         if (!path) {
           return '';
         }

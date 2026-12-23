@@ -38,6 +38,17 @@ export function normalizeTrackedDeviceRefs(values: readonly IElectricalTrackedDe
   return Array.from(ids).sort((left, right) => left.localeCompare(right)).map(id => ({ id }));
 }
 
+/**
+ * A path of the user's vessel as the History API names it, without `self.` or `vessels.self.`.
+ *
+ * @param path A path, with or without its prefix, as received.
+ * @returns The path without the prefix; empty when it is not a text.
+ * @example historyPath('self.navigation.speedOverGround') // 'navigation.speedOverGround'
+ */
+export function historyPath(path: unknown): string {
+  return typeof path === 'string' ? path.trim().replace(/^(vessels\.)?self\./, '') : '';
+}
+
 interface IKipSeriesDefinitionBase {
   seriesId: string;
   datasetUuid: string;
