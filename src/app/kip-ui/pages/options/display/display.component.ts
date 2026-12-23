@@ -4,7 +4,7 @@ import { ToastService } from '../../../../core/ui/toast.service';
 import { ConfigService } from '../../../../core/config/config.service';
 import { MIN_NIGHT_MODE_BRIGHTNESS } from '../../../../core/config/config-settings';
 import { DerivedDataService, type TSunDataState } from '../../../../core/plugin/derived-data.service';
-import type { ISignalkPlugin } from '../../../../core/interfaces/signalk-plugin-config.interfaces';
+import type { ISignalkPlugin } from '../../../../core/plugin/plugin-config-client.service';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSliderModule } from '@angular/material/slider';
