@@ -47,10 +47,7 @@ To create a widget: skill `kip-widget-creation`.
 - Measure text with the `widget-text.util.ts` helpers, not by reading layout from the DOM (`getBoundingClientRect`, `offsetWidth`, `getComputedTextLength`) on each update.
 - Nothing runs per frame when nothing changes: render on data changes, animate only through `widget-tween.util.ts`, and bound any list that grows with incoming data (targets, tracks, samples).
 - Colours come from theme roles through the shared colour helpers (base, dim and zone-aware variants); no hex values. Zone colours map to alarm/warn/normal roles and respect `ignoreZones` when the widget supports it.
-- Unit symbols after a main reading share one style, defined in `styles.scss`: `.kip-degree` for `°` (raised), `.kip-unit` for all others (baseline), both in the dim shade of the widget colour; zones colour the value, never the symbol. Put the symbol inside the value's element. Never set a symbol's size or colour in a widget.
-  - Separate SVG `<text>` symbols: `SvgValueLayout`. Width calculations: `unitWidthEm()`.
-  - A widget, or a part of one, with its own colour sets `--kip-unit-color`.
-  - Units inside small detail lines ("12.3 A · 160 W") stay plain text.
+- The unit after a main reading takes the shared style, `.kip-unit` or `.kip-degree`, never a size or colour of the widget's own. How: `docs/widget-styling.md`, Units.
 
 ## Registration and tests
 

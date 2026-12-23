@@ -31,7 +31,7 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | Rows or cards of devices | `devices/_electrical-modern.scss` |
 | A panel of controls, its buttons | `controls/_control-panel.scss`, `controls/_panel-button.scss` |
 | A racing tile | `racing/_racing-tile.scss` |
-| The unit after a value | `.kip-unit`, or `.kip-degree` for `°` |
+| The unit after a value | `.kip-unit`, or `.kip-degree` for `°`: see Units |
 | A moving needle, bar or value | `core/utils/widget-tween.util.ts` |
 | A stale reading among fresh ones (greyed, with a marker) | `[kipStale]` and `kipStaleGroup` in `stale/`: see Stale data |
 
@@ -58,6 +58,15 @@ These are in `src/app/widget-kit/`, except the paths that start with `core/`. Wh
 - In SCSS, the same tones are `--kip-<name>-color`, `--kip-<name>-dim-color` and `--kip-<name>-dimmer-color`. `contrast` is the neutral one: white on dark themes, black on light. `paletteColorVar(color, shade)` gives the variable for a colour name; `getColors(color, theme)` gives the values, for a canvas or a D3 drawing.
 - Zone states: `resolveZoneAwareColor()`, which also handles `ignoreZones`. Zones colour the value; titles and unit symbols keep the widget colour.
 - Tile background: `--kip-widget-card-background-color`. Group background: `--kip-group-background-color`. Unfilled part of a bar or ring: `--mat-sys-background`.
+
+## Units
+
+The unit after a main reading has one style, in `src/styles.scss`: `.kip-degree` for `°` (raised), `.kip-unit` for all others (on the baseline).
+
+- Put the symbol inside the value's element: its size follows the value's.
+- It takes the dim shade of the widget's colour. Zones colour the value, never the symbol. A widget, or a part of one, with its own colour sets `--kip-unit-color`.
+- A symbol in its own SVG `<text>`: `SvgValueLayout`. The width of a symbol, in a calculation: `unitWidthEm()`.
+- Units inside small detail lines ("12.3 A · 160 W") stay plain text.
 
 ## Spacing and text size
 
@@ -106,7 +115,7 @@ What a stale reading looks like is decided once, in `src/styles-common/_stale-da
 - D3 does the maths and the motion, not the structure. Use it through the shared helpers: `dial-geometry.ts` for arcs, ticks and pointers, `widget-tween.util.ts` for animation. If a shape is missing there, add it there.
 - Import the D3 module you need (`d3-shape`, `d3-interpolate`), never the whole `d3` package.
 - An animated attribute is written by the tween only: do not also bind it in the template, and do not animate it with CSS or `requestAnimationFrame`.
-- Place a value and its unit with `SvgValueLayout`; shrink a long label with `fitSvgText`.
+- Shrink a long label with `fitSvgText`.
 - Colour with CSS classes and theme variables, not colours pasted from a drawing tool.
 
 AIS Radar and Alternator create their elements with D3 selections. AIS Radar needs it because its targets come and go; do not take either as a model for a gauge.

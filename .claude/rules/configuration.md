@@ -12,9 +12,7 @@ paths:
 
 - `ConfigService`, a SignalStore, holds the active configuration: `settings.<key>()`, `dashboards()`, `access()`, `status()`, `currentDocument()`. Its methods are the only way to change it. Each applies the change at once, then hands it to the writer.
 - `config-settings.ts`: the settings (`IKipSettings`), their defaults (`DEFAULT_SETTINGS`), their checks (`RULES`) and where each is saved (`settingPath()`).
-- `config-dashboards.ts`: pure functions that turn a dashboard change into the new list and its JSON Patch.
 - `ConfigWriterService` and `config-targets.ts`: save where `access()` says (the server's `applicationData`, this browser, or memory only), one request at a time, with retries and conflict handling.
-- `config-loader.ts`: reads the configuration for the session; `startingConfig()` and `blankConfig()` give a new one.
 - `LocalConfigService`: this display's own settings (`kipUUID`, the sign-in choice, remote sources), kept in its browser, outside the engine.
 
 ## Working with it
@@ -27,6 +25,5 @@ paths:
 - An edit stays in the grid until Save, which is one `saveLayout()`. Cancel reloads the dashboard from the store.
 - Replacing the whole configuration goes through `replaceDocument()`: access check, document check (a configuration KIP cannot use is refused, `whyUnusable()`), save, load, then the app opens the first dashboard. A configuration change never reloads KIP.
 - A conflict drops what waits to be saved. `ConfigService` reads the configuration again and tells the user; nothing is replayed.
-- Datasets are not in the configuration: they are derived from the widgets, never saved.
 - `StorageService` handles only the other named configurations (Configuration page, upgrade), never the active one.
 - Tests: pure functions in `config-*.spec.ts`; consumers use `fakeConfigService()` and `loadDashboards()` from `src/test-helpers/config.test-helper.ts`.

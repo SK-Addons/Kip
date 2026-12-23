@@ -5,44 +5,58 @@ paths:
 
 # End-to-end tests
 
-`e2e/` runs KIP against a real Signal K server with Playwright. It checks what unit tests cannot: what the server really does with sign-in, cookies, `loginStatus`, device access requests and rights. It covers the scenarios in `src/app/core/session/session-scenarios.md`.
+Playwright drives KIP in Chromium against real Signal K servers, in Docker. These tests check what unit tests cannot: what the server really does with sign-in, cookies, device access, rights and saves.
+
+| Where | What |
+| --- | --- |
+| `e2e/tests/` | The tests, `*.e2e.ts`, one folder per domain |
+| `e2e/support/` | `bench.ts`: the addresses and accounts of the servers. `kip.ts`: what a test does in KIP. `signalk-admin.ts`: what an administrator does in Signal K |
+| `e2e/bench/docker-compose.yml` | The bench: the Docker servers. Its comments say what each one is |
+| `e2e/playwright.config.ts`, `global-setup.ts`, `global-teardown.ts` | Start the bench, run the tests, remove the bench |
 
 ## Run
 
-- Needs only Node, Docker and Playwright's Chromium (`npx playwright install chromium`, once per machine).
-- `npm run test:e2e` builds KIP and the plugin, starts the bench, runs the tests, then removes the bench.
-- Skip the build when `public/` and `plugin/` are current: `npx playwright test --config e2e/playwright.config.ts`. Add a file name or `-g "<test name>"` to run part of the suite.
-- A failed test keeps a trace: `npx playwright show-trace e2e/test-results/<test>/trace.zip`.
-- Run it by hand and before a release. It is not part of CI.
+You never start a server yourself: each run creates the bench from nothing, waits until it answers, and removes it at the end.
 
-## The bench
+1. Docker runs: `docker info` answers. If not, ask the user to start it.
+2. Chromium is installed, once per machine: `npx playwright install chromium`.
+3. Run:
+   - everything, after a build of KIP and the plugin: `npm run test:e2e`
+   - without the build: `npx playwright test --config e2e/playwright.config.ts`. The bench serves `public/` and `plugin/` as they are: after a change of the code, run `npm run build:all` first, or you test the old build.
+   - a part: add a file name (`sign-in`) or `-g "<test name>"` to that command.
 
-- `e2e/bench/docker-compose.yml` is a Compose project of its own (`kip-e2e`). It holds one Signal K (pinned image) per server mode, each serving this repository's build (`public/`, `plugin/`, `package.json`, read-only):
-  - `signalk` (port 3300): security on, no anonymous read, device access requests accepted (M2−). The default for tests.
-  - `signalk-anonymous-read` (port 3301): the same, with anonymous read (M2+). A test file picks it with `test.use({ baseURL: bench.servers.anonymousRead })`, and `SignalKAdmin.signIn(bench.servers.anonymousRead)`.
-  - `signalk-security-off` (port 3304): the server's security is off (M1), `bench.servers.securityOff`. It starts without the image's startup script, which turns security on.
-  - `signalk-sso` (port 3302) and `signalk-sso-auto` (port 3303): no anonymous read, sign-in through an OIDC provider, without and with automatic SSO sign-in (`bench.servers.sso`, `bench.servers.ssoAuto`).
-  - `authelia` (port 9192, `e2e/bench/authelia/`): the OIDC provider, over HTTPS with a self-signed certificate (SSO tests use `ignoreHTTPSErrors`). Accounts `sso-crew` (group `sk-rw`, so Read/Write on Signal K) and `sso-guest` (Read only), password `kip-e2e`. `signInAtProvider()` fills its sign-in form. Each SSO server reaches it at the same `https://127.0.0.1:9192` address as the browser, through a small relay container. Its keys, certificate and secrets are for this bench only.
-- At each start, a server copies `e2e/bench/signalk-config/` (common to every mode), then its mode's folder in `e2e/bench/modes/` (its `security.json`):
-  - accounts `admin`, `skipper` (Read/Write), `guest` (Read only) and `crew` (Read/Write, only for tests that change a user's configuration), all with the password `kip-e2e`. A test that changes a user's rights adds a user of its own (`SignalKAdmin.addUser()`);
-  - boat data flowing, as on a boat: the server's own sample NMEA 0183 log (`samples/plaka.log`), replayed in a loop. Values change all the time: never test an exact value.
-- `e2e/global-setup.ts` recreates the bench for each run; `e2e/global-teardown.ts` removes it with its volumes. Tests share one server, so they run one at a time.
-- The bench reads nothing from the machine and changes nothing outside its own project: no path to a home folder, no host name, no other container, no developer's own Signal K.
-- Machine-specific changes go only in `e2e/.env`, which is git-ignored. `e2e/.env.example` lists the variables (port, Signal K image, keep the bench running after the tests). Docker's own variables apply as usual, for example `DOCKER_CONTEXT`.
-- Another server mode gets its own folder in `modes/` when it needs its own files, its own service in the Compose file (from the `x-signalk` base) and its own entry in `bench.servers`. Do not change an existing mode: its tests rely on it.
+The tests share the servers, so they run one at a time. They are not part of CI: run them by hand and before a release.
 
-## Writing tests
+## When a test fails
 
-- Tests are filed by domain, one file per scenario family, named `*.e2e.ts` (the `.spec.ts` suffix belongs to Vitest):
-  - `e2e/tests/session/`: who is signed in, sign-in and sign-out, device access, SSO, the rights KIP shows and follows.
-  - `e2e/tests/storage/`: where the configuration is read and saved, and what happens to a save. These tests name the ids of `session-scenarios.md` until the configuration engine has scenarios of its own.
-  - `e2e/tests/dashboards/`: dashboards and their edit (Cancel, Save, widget menu, options, moves, the chartplotter's width), the history series of their widgets, and replacing the whole configuration. They seed a configuration in the browser on the security-off server, and read the series from KIP's reconcile requests to the plugin.
-  - A test that touches both is split in two, one per folder.
-- A test's name starts with the scenario ids it covers (`D12 E7 …`). When a scenario changes, its end-to-end test changes in the same commit.
-- Click buttons by `data-action` (`action(page, 'sign-in')`), never by label. Find form fields by `formcontrolname`. Outside the session UI, controls have no `data-action`: use roles and names (`getByRole('tab', { name: 'Units' })`), knowing such a test changes with the label.
-- What an administrator does in the Admin UI (approve, deny, revoke, change rights) goes through Signal K's REST API: `e2e/support/signalk-admin.ts`. `restartSignalK()` restarts the server; `context.setOffline()` cuts the browser's connection.
-- A sign-in in another tab of the same browser (the Admin UI): `signInInAnotherTab()`. KIP sees it when its tab comes back: `returnToKip()` plays the browser's visibility events, since headless tabs are always visible.
-- A sign-in or an approved device at the startup sign-in opens the first dashboard. Wrap the cause in `opensDashboard()` before looking at the page: it waits until KIP shows a dashboard, after the first start's answer too. Inside KIP (Switch user, Sign in, a device approved), the page stays the same: check it with `countLoads()`, since nothing reloads.
-- Each test starts in a new browser context: no cookie, no `localStorage`, a new `kipUUID`. Do not rely on another test's state on the server. Use the accounts as they are, and a test's own device id.
-- Embedded apps (Freeboard-SK in the chart plotter) make their own requests: a test about KIP's requests counts only the page's main frame.
-- Wait for what the user would see (`expect(...).toHaveText`, `waitForURL`), never for a fixed time. A long press holds the pointer for the press's duration: that is a gesture, not a wait.
+- See what the browser did: `npx playwright show-trace e2e/test-results/<test>/trace.zip`.
+- See what the servers did: keep the bench after the run with `KIP_E2E_KEEP_BENCH=1` before the command, then:
+  - `docker compose -f e2e/bench/docker-compose.yml ps`: the servers and their ports
+  - `docker compose -f e2e/bench/docker-compose.yml logs signalk`: the log of one server
+  - `http://localhost:3300/admin`: its Admin UI
+  - `docker compose -f e2e/bench/docker-compose.yml down -v`: removes the bench. Always do it when you are done.
+- A port is taken, or another Signal K image is needed: set it in `e2e/.env` (git-ignored; `e2e/.env.example` lists the variables). Then add `--env-file e2e/.env` to the `docker compose` commands above.
+- Touch only the containers of the `kip-e2e` project. The others on the machine are the user's.
+
+## Choose a server and an account
+
+- A test uses the server without anonymous read, unless its file picks another of `bench.servers`: `test.use({ baseURL: bench.servers.anonymousRead })`, and the same address for `SignalKAdmin.signIn()`. An SSO test also needs `ignoreHTTPSErrors: true`.
+- The accounts are in `bench.users` and `bench.ssoUsers`. Use them as they are. A test that changes a user's configuration signs in as `crew`; one that changes a user's rights adds its own user (`SignalKAdmin.addUser()`).
+- Do not change an existing server: its tests rely on it. A new server mode is a new service in `docker-compose.yml`, with its folder in `e2e/bench/modes/` if it needs its own files, and an entry in `bench.servers`.
+- The bench depends on nothing of the machine: no path to a home folder, no host name, no other container.
+
+## Write a test
+
+- One file per scenario family, in the folder of its domain. A test that touches two domains is split in two.
+  - `session/`: who is signed in, sign-in and sign-out, device access, SSO, the rights KIP shows and follows.
+  - `storage/`: where the configuration is read and saved, and what happens to a save.
+  - `dashboards/`: dashboards and their edit, the history series of their widgets, replacing the whole configuration. These tests put a configuration in the browser, on the server without security.
+- A session or storage test starts its name with the ids it covers in `src/app/core/session/session-scenarios.md` (`D12 E7 …`), and changes in the same commit as the scenario.
+- Click buttons by `data-action` (`action(page, 'sign-in')`), never by label. Find form fields by `formcontrolname`. Outside the session UI, controls have no `data-action`: use roles and names (`getByRole('tab', { name: 'Units' })`).
+- What an administrator does goes through `SignalKAdmin`, not the Admin UI. `restartSignalK()` restarts a server; `context.setOffline()` cuts the browser's connection.
+- Another tab of the same browser: `signInInAnotherTab()`, then `returnToKip()`, because a headless tab is always visible and KIP checks the session when its tab comes back.
+- A sign-in or an approved device at startup opens the first dashboard: wrap its cause in `opensDashboard()` before you look at the page. Inside KIP, nothing reloads: check it with `countLoads()`.
+- Each test starts in a new browser context (no cookie, no `localStorage`, a new `kipUUID`), but the server keeps what earlier tests did: do not rely on it.
+- The boat data changes all the time: never test an exact value.
+- Embedded apps (Freeboard-SK) make their own requests: a test about KIP's requests counts only those of the page's main frame.
+- Wait for what the user would see (`expect(...).toHaveText`, `waitForURL`), never for a fixed time. A long press holds the pointer for its duration: that is a gesture, not a wait.
