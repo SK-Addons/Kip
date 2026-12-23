@@ -98,6 +98,19 @@ describe('ApplicationDataApiClientService', () => {
     await write;
   });
 
+  it('gives what does not exist as not found, logged as an answer that says whose folder was read', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    const reading = client.read('user', 13, 'default');
+
+    http.expectOne(`${BASE}user/kip/13/default`).flush('', { status: 404, statusText: 'Not Found' });
+
+    expect(await reading).toMatchObject({ ok: false, error: { reason: 'not-found', statusCode: 404 } });
+    expect(warn).not.toHaveBeenCalled();
+    expect(debug).toHaveBeenCalledWith(expect.stringContaining('nothing there for user:skipper'));
+    vi.restoreAllMocks();
+  });
+
   it('drops the writes still waiting when the identity changes', async () => {
     const sent = client.patch('user', 13, [{ op: 'add', path: '/a', value: 1 }]);
     const waiting = client.patch('user', 13, [{ op: 'add', path: '/b', value: 2 }]);
