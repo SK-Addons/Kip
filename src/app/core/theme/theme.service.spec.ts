@@ -1,14 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AppService } from './app-service';
+import { ThemeService } from './theme.service';
 import { ConfigService } from '../config/config.service';
 
-describe('AppService', () => {
-  let service: AppService;
+describe('ThemeService', () => {
+  let service: ThemeService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
-    service = TestBed.inject(AppService);
+    service = TestBed.inject(ThemeService);
   });
 
   it('should be created', () => {

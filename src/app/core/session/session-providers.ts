@@ -6,7 +6,7 @@ import { ConfigService } from '../config/config.service';
 import { SettingsSyncService } from '../config/settings-sync.service';
 import { ConfigurationUpgradeService } from '../config/upgrade/configuration-upgrade.service';
 import { AisProcessingService } from '../data/ais-processing.service';
-import { AppService } from '../display/app-service';
+import { ThemeService } from '../theme/theme.service';
 import { ApplicationDataApiClientService } from '../config/application-data-api-client.service';
 import { DashboardHistorySeriesSyncService } from '../history/dashboard-history-series-sync.service';
 import { DashboardService } from '../dashboard/dashboard.service';
@@ -43,7 +43,7 @@ import { SessionStartService } from './session-start.service';
  */
 export const SESSION_SERVICES = [
   AisProcessingService,
-  AppService,
+  ThemeService,
   ApplicationDataApiClientService,
   ConfigService,
   ConfigurationUpgradeService,

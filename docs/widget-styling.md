@@ -47,7 +47,7 @@ These are in `src/app/widget-kit/`, except the paths that start with `core/`. Wh
 ```
 
 - `widget-layout` adds the padding, shows the title and gives its content the space left. The content is any HTML: the first element fills the space that the others leave. `widgetHeaderEnd` puts an element at the right of the title.
-- The size of the title is the user's choice in Options > Display: fixed (small, medium, large), or 10% of the tile. `AppService` puts a class on the body, `widget-title/_title-tokens.scss` turns it into `--kip-title-size`, and `widget-title` reads it. A widget never sets, reads or assumes this size.
+- The size of the title is the user's choice in Options > Display: fixed (small, medium, large), or 10% of the tile. `ThemeService` puts a class on the body, `widget-title/_title-tokens.scss` turns it into `--kip-title-size`, and `widget-title` reads it. A widget never sets, reads or assumes this size.
 - The fixed sizes follow the shorter side of the window, so they suit a phone and a large screen without detecting the device. A title never shrinks to fit: a long one ends with an ellipsis.
 - In the content, `100cqw` and `100cqh` are the space under the title, not the tile.
 - `color` is the name of the widget's colour. The title gets its dim shade, the content inherits the full one; a widget with zones gives its value its own colour.
@@ -76,7 +76,7 @@ The unit after a main reading has one style, in `src/styles.scss`: `.kip-degree`
 
 ## Light, dark and night
 
-`AppService` switches the theme and the night mode for the whole app. A widget has no night code of its own:
+`ThemeService` switches the theme and the night mode for the whole app. A widget has no night code of its own:
 
 - Dimmed night mode is a filter over the whole app: nothing to do.
 - Red night mode and the light theme change the colour variables: a widget that uses them, or the `theme` input, follows.

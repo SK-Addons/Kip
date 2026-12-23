@@ -1,4 +1,4 @@
-import { ITheme } from "../display/app-service";
+import { ITheme } from "./theme.service";
 import { States, TState } from '../interfaces/signalk-interfaces';
 
 /** Colour names a widget can be set to. */

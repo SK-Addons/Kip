@@ -1,11 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router } from '@angular/router';
-import { AppService } from '../../../core/display/app-service';
+import { ThemeService } from '../../../core/theme/theme.service';
 import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { ConfigService } from '../../../core/config/config.service';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
-import { ScreenService } from '../../../core/display/screen.service';
+import { ScreenService } from '../../../core/platform/screen.service';
 import { MenuActionsComponent } from './menu-actions.component';
 import { loadDashboards } from '../../../../test-helpers/config.test-helper';
 
@@ -57,7 +57,7 @@ describe('MenuActionsComponent', () => {
 
   it.each<[string, () => unknown, () => void]>([
     ['fullscreen', () => vi.spyOn(TestBed.inject(ScreenService), 'toggleFullScreen').mockImplementation(() => undefined), () => TestBed.inject(ScreenService).fullscreenSupported.set(true)],
-    ['mode_night', () => vi.spyOn(TestBed.inject(AppService), 'toggleNightMode').mockImplementation(() => undefined), () => TestBed.inject(ConfigService).setSettings({ autoNightMode: false })]
+    ['mode_night', () => vi.spyOn(TestBed.inject(ThemeService), 'toggleNightMode').mockImplementation(() => undefined), () => TestBed.inject(ConfigService).setSettings({ autoNightMode: false })]
   ])('asks for its action with the %s button, and closes the side bar', (icon, spyOnAction, arrange) => {
     const action = spyOnAction();
     const sidebars = TestBed.inject(SidebarsService);

@@ -10,12 +10,12 @@ import type { NgCompInputs, NgGridStackWidget } from 'gridstack/dist/angular';
 import { BaseWidget } from 'gridstack/dist/angular';
 import { WidgetDataDirective } from '../../../core/widget/widget-data.directive';
 import { WidgetRuntimeDirective } from '../../../core/widget/widget-runtime.directive';
-import { unitColorVar } from '../../../core/utils/theme-colors.util';
+import { unitColorVar } from '../../../core/theme/theme-colors.util';
 import { DialogService } from '../../../core/ui/dialog.service';
 import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import { WidgetService } from '../../../core/dashboard/widget.service';
-import { AppService, ITheme } from '../../../core/display/app-service';
+import { ThemeService, ITheme } from '../../../core/theme/theme.service';
 import { WidgetHistorySeriesService } from '../../../core/history/widget-history-series.service';
 import { getElectricalWidgetFamilyDescriptor } from '../../../core/contracts/electrical-widget-family.contract';
 import cloneDeep from 'lodash-es/cloneDeep';
@@ -66,7 +66,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private readonly streams = inject(WidgetDataDirective, { optional: true });
   private readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
   private readonly widgetService = inject(WidgetService);
-  private readonly app = inject(AppService);
+  private readonly themeService = inject(ThemeService);
   private readonly widgetHistory = inject(WidgetHistorySeriesService);
 
   private readonly settings = inject(ConfigService).settings;
@@ -76,7 +76,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     return staleness?.level === 'all' ? staleness : null;
   });
 
-  protected theme = toSignal(this.app.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
+  protected theme = toSignal(this.themeService.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
   /** Colour of the unit symbols in the widget: the dim shade of the widget colour. */
   protected readonly unitColor = computed(() => unitColorVar(this.runtime?.options()?.color));
   private childRef: ComponentRef<WidgetViewComponentBase> | null = null;

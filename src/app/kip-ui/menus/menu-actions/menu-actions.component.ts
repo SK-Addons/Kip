@@ -2,9 +2,9 @@ import { Component, ElementRef, inject, computed, viewChild, viewChildren } from
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { DashboardService } from '../../../core/dashboard/dashboard.service';
-import { AppService } from '../../../core/display/app-service';
+import { ThemeService } from '../../../core/theme/theme.service';
 import { LargeIconTile, TileLargeIconComponent } from '../../shared/tile-large-icon/tile-large-icon.component';
-import { ScreenService } from '../../../core/display/screen.service';
+import { ScreenService } from '../../../core/platform/screen.service';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
 import { ConfigService } from '../../../core/config/config.service';
 import { Router } from '@angular/router';
@@ -31,7 +31,7 @@ export class MenuActionsComponent {
   private readonly _router = inject(Router);
   protected readonly screen = inject(ScreenService);
   protected dashboard = inject(DashboardService);
-  protected app = inject(AppService);
+  protected themeService = inject(ThemeService);
   private readonly _tileContainer = viewChild.required<ElementRef<HTMLElement>>('tileContainer');
   private readonly _tiles = viewChildren<unknown, ElementRef<HTMLElement>>('tile', { read: ElementRef });
   protected readonly isAutoNightMode = inject(ConfigService).settings.autoNightMode;
@@ -76,7 +76,7 @@ export class MenuActionsComponent {
         this.dashboard.setEditMode(true);
         break;
       case 'nightMode':
-        this.app.toggleNightMode();
+        this.themeService.toggleNightMode();
         break;
       default:
         break;

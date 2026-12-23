@@ -6,7 +6,7 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
 import { IWidgetSvcConfig, TankLayout } from '../../core/interfaces/widgets-interface';
 import { TState } from '../../core/interfaces/signalk-interfaces';
-import { resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
+import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { IControlColors, controlColors } from '../../widget-kit/controls/control-colors';
 import { clamp01, formatNumber } from '../../widget-kit/devices/electrical-format';
@@ -16,7 +16,7 @@ import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widg
 import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { shownValue, withStaleness } from '../../widget-kit/stale/stale-reading';
-import type { ITheme } from '../../core/display/app-service';
+import type { ITheme } from '../../core/theme/theme.service';
 import type { TankSnapshot, TankView } from './widget-tanks.types';
 
 /**

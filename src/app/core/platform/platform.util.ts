@@ -1,3 +1,8 @@
+import packageInfo from '../../../../package.json';
+
+/** The version of KIP that runs. */
+export const KIP_VERSION: string = packageInfo.version;
+
 /** What a browser says of itself: `navigator`. */
 export type TPlatformInfo = Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'>;
 

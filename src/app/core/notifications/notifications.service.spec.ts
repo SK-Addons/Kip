@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { INotification, NotificationsService } from './notifications.service';
-import { SoundService } from '../display/sound.service';
+import { SoundService } from '../platform/sound.service';
 import { DataService } from '../data/data.service';
 import { SignalKSubscriptionService, type TSignalKSubscription } from '../signalk/signalk-subscription.service';
 

@@ -3,7 +3,7 @@ import { MatButton } from '@angular/material/button';
 import { ConfigService } from '../../core/config/config.service';
 import { DashboardService } from '../../core/dashboard/dashboard.service';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { ITheme } from '../../core/display/app-service';
+import { ITheme } from '../../core/theme/theme.service';
 import { RouterLink } from '@angular/router';
 import { ToastService } from '../../core/ui/toast.service';
 

@@ -1,5 +1,5 @@
 import { Component, OnInit, input, inject } from '@angular/core';
-import { AppService } from '../../core/display/app-service';
+import { ThemeService } from '../../core/theme/theme.service';
 import { MatCardModule } from '@angular/material/card';
 import { MatOptionModule } from '@angular/material/core';
 import { MatSelectModule } from '@angular/material/select';
@@ -18,7 +18,7 @@ import { MatRadioChange, MatRadioModule } from '@angular/material/radio';
   imports: [MatCardModule, MatFormFieldModule, MatCheckboxModule, MatSelectModule, MatOptionModule, MatLabel, MatInputModule, MatRadioModule, ReactiveFormsModule, ColorOptionComponent]
 })
 export class DisplayChartOptionsComponent implements OnInit {
-  private app = inject(AppService);
+  private themeService = inject(ThemeService);
 
   readonly displayName = input.required<UntypedFormControl>();
   readonly showLabel = input.required<UntypedFormControl>();
@@ -49,7 +49,7 @@ export class DisplayChartOptionsComponent implements OnInit {
   protected colors: readonly { label: string; value: string }[] = [];
 
   ngOnInit(): void {
-    this.colors = this.app.configurableThemeColors;
+    this.colors = this.themeService.configurableThemeColors;
     if (this.showAverageData() && !this.showAverageData()?.value) {
       this.trackAgainstAverage().disable();
     }

@@ -2,7 +2,7 @@ import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, in
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../../core/history/dataset-stream.service';
 import { IDatasetServiceDatasetConfig } from '../../../core/history/dataset-stream.service';
 import { Subscription } from 'rxjs';
-import { ITheme } from '../../../core/display/app-service';
+import { ITheme } from '../../../core/theme/theme.service';
 import { UnitsService } from '../../../core/data/units.service';
 
 import { Chart, ChartConfiguration, ChartData, ScriptableContext, TimeUnit } from 'chart.js';

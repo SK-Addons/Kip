@@ -1,6 +1,6 @@
 import { UnitsService } from '../../../core/data/units.service';
 import { Component, OnChanges, SimpleChanges, OnInit, OnDestroy, input, inject, ElementRef, viewChild } from '@angular/core';
-import type { ITheme } from '../../../core/display/app-service';
+import type { ITheme } from '../../../core/theme/theme.service';
 import { ISkZone, States } from '../../../core/interfaces/signalk-interfaces';
 import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 

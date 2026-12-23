@@ -13,11 +13,11 @@ import {WidgetDataDirective} from '../../core/widget/widget-data.directive';
 import type {IWidgetPath, IWidgetSvcConfig} from '../../core/interfaces/widgets-interface';
 import {SignalkRequestsService} from '../../core/signalk/signalk-requests.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {ITheme} from '../../core/display/app-service';
+import {ITheme} from '../../core/theme/theme.service';
 import { readingWidthEm, textWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatClock, RACER_ERROR_LABEL } from '../../widget-kit/racing/racing';
-import { SoundService } from '../../core/display/sound.service';
+import { SoundService } from '../../core/platform/sound.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { UnitsService } from '../../core/data/units.service';
 

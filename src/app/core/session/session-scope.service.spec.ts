@@ -9,7 +9,7 @@ import { fakeAuthSignals, sessionOf } from '../../../test-helpers/session.test-h
 import { ConfigService } from '../config/config.service';
 import { LocalConfigService } from '../config/local-config.service';
 import type { ISession, TSessionKind } from '../interfaces/signalk-auth.interfaces';
-import { AppLifecycleService } from '../display/app-lifecycle.service';
+import { AppLifecycleService } from '../platform/app-lifecycle.service';
 import { AuthenticationService } from './authentication.service';
 import { AppComponent } from '../../app.component';
 import { splitShellGuard } from '../dashboard/split-shell.guard';
@@ -17,7 +17,7 @@ import { AppNetworkInitService, TSignInOutcome } from './app-network-init.servic
 import { ConnectionStateMachine } from '../signalk/connection-state-machine.service';
 import { DataService } from '../data/data.service';
 import { DialogService } from '../ui/dialog.service';
-import { ScreenService } from '../display/screen.service';
+import { ScreenService } from '../platform/screen.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { SignInService } from './sign-in.service';
 import { SESSION_PROVIDERS, SESSION_SERVICES } from './session-providers';

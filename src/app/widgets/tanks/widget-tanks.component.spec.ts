@@ -8,7 +8,7 @@ import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { UnitsService } from '../../core/data/units.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
-import type { ITheme } from '../../core/display/app-service';
+import type { ITheme } from '../../core/theme/theme.service';
 import type { TankView } from './widget-tanks.types';
 
 describe('WidgetTanksComponent', () => {

@@ -1,7 +1,7 @@
 import { computed, DestroyRef, inject, OnDestroy, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent, merge } from 'rxjs';
-import { AppLifecycleService } from '../display/app-lifecycle.service';
+import { AppLifecycleService } from '../platform/app-lifecycle.service';
 import { ConnectionStateMachine } from './connection-state-machine.service';
 
 /**

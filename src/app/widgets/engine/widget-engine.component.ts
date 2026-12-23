@@ -8,7 +8,7 @@ import { UnitsService } from '../../core/data/units.service';
 import { NotificationsService, INotification } from '../../core/notifications/notifications.service';
 import { EngineLayout, IDataHighlight, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ISkZone, States, TState } from '../../core/interfaces/signalk-interfaces';
-import { resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
+import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { getHighlights } from '../../core/utils/zones-highlight.util';
 import { adjustLinearScaleAndMajorTicks } from '../../core/utils/data-scales.util';
@@ -23,7 +23,7 @@ import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directiv
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { shownValue, withStaleness } from '../../widget-kit/stale/stale-reading';
 import { ENGINE_ICONS, EngineIconKind, EngineIconPart } from './engine-icons';
-import type { ITheme } from '../../core/display/app-service';
+import type { ITheme } from '../../core/theme/theme.service';
 import type {
   EngineAlarm, EngineDialScale, EngineLamp, EngineReadingKind, EngineReadingView, EngineRpmDial, EngineSnapshot, EngineView
 } from './widget-engine.types';

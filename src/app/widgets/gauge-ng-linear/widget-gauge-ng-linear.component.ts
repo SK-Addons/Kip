@@ -8,14 +8,14 @@ import { Component, effect, input, inject, untracked, computed, signal } from '@
 import type { IWidgetPath, IWidgetSvcConfig, IDataHighlight } from '../../core/interfaces/widgets-interface';
 import { adjustLinearScaleAndMajorTicks, IScale } from '../../core/utils/data-scales.util';
 import { getHighlights } from '../../core/utils/zones-highlight.util';
-import { getColors, resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
+import { getColors, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
-import { ITheme } from '../../core/display/app-service';
+import { ITheme } from '../../core/theme/theme.service';
 import { BarGaugeComponent } from '../../widget-kit/gauges/bar-gauge/bar-gauge.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 

@@ -12,14 +12,14 @@ import {
 import {WidgetRuntimeDirective} from '../../core/widget/widget-runtime.directive';
 import {WidgetDataDirective} from '../../core/widget/widget-data.directive';
 import type {IPathArray, IWidgetSvcConfig} from '../../core/interfaces/widgets-interface';
-import {ITheme} from '../../core/display/app-service';
+import {ITheme} from '../../core/theme/theme.service';
 import {SignalkRequestsService} from '../../core/signalk/signalk-requests.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import { readingWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatClock, RACER_ERROR_LABEL } from '../../widget-kit/racing/racing';
-import { SoundService } from '../../core/display/sound.service';
+import { SoundService } from '../../core/platform/sound.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 
 @Component({

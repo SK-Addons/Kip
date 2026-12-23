@@ -112,7 +112,7 @@ Gestures, keys and buttons often ask for the same action. Each part answers one 
 | --- | --- | --- |
 | Input | What did the user do? | `GestureDirective`, `EmbeddedPageDirective` over a page in an iframe, the browser's key, click and close request events |
 | Binding | What does it mean here? | templates for gestures and buttons, the table in `ShortcutsService` for keys and close requests, `EmbeddedPageDirective` for swipes over a page in an iframe |
-| Action | Is it allowed now, and what changes? | the service that owns the state: `SidebarsService`, `DashboardService`, `AppService`, `ScreenService` |
+| Action | Is it allowed now, and what changes? | the service that owns the state: `SidebarsService`, `DashboardService`, `ThemeService`, `ScreenService` |
 | Display | What is shown? | components, from the signals of the services |
 
 - Where a rule goes: if it holds whatever asks for the action, it is in the action ("the dashboard does not change in edit mode"). If not, it is in the binding.

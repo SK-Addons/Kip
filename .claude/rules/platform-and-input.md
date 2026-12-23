@@ -1,12 +1,12 @@
 ---
 paths:
-  - "src/app/core/display/**"
+  - "src/app/core/platform/**"
   - "src/app/core/input/**"
   - "src/app/core/ui/sidebars*"
   - "src/app/widget-kit/embedded-page/**"
 ---
 
-# Display and input rules
+# Platform and input rules
 
 - Each browser feature has one owner; go through it instead of calling the browser:
   - page shown or hidden: `AppLifecycleService`

@@ -21,7 +21,7 @@
         </button>
       }
     } @if (!isAutoNightMode()) {
-      @if (!app.isNightMode()) {
+      @if (!themeService.isNightMode()) {
         <button
           mat-flat-button
           class="action-button"

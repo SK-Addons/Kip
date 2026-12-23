@@ -5,7 +5,7 @@ import { SvgWindsteerComponent } from './svg-windsteer/svg-windsteer.component';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IPathUpdate } from '../../core/data/data.service';
-import { ITheme } from '../../core/display/app-service';
+import { ITheme } from '../../core/theme/theme.service';
 import { UnitsService } from '../../core/data/units.service';
 import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';
 

@@ -3,8 +3,8 @@ import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widget
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IPathUpdate } from '../../core/data/data.service';
-import { ITheme } from '../../core/display/app-service';<% if (zonesSupport) { %>
-import { paletteColorVar, resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
+import { ITheme } from '../../core/theme/theme.service';<% if (zonesSupport) { %>
+import { paletteColorVar, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';<% } %><% if (isNumber) { %>
 import { UnitsService } from '../../core/data/units.service';
 import { formatFixed } from '../../core/utils/number-format.util';<% } %>

@@ -1,5 +1,5 @@
 import { Component, OnInit, input, output, inject } from '@angular/core';
-import { AppService } from '../../core/display/app-service';
+import { ThemeService } from '../../core/theme/theme.service';
 import { UntypedFormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatIconButton } from '@angular/material/button';
 import { MatOption } from '@angular/material/core';
@@ -23,7 +23,7 @@ export interface IDeleteEventObj {
     imports: [FormsModule, ReactiveFormsModule, MatCard, MatCardContent, MatFormField, MatLabel, MatError, MatInput, MatSelect, MatSelectTrigger, MatOption, ColorOptionComponent, MatIconButton, MatCheckboxModule, MatIconModule]
 })
 export class BooleanControlConfigComponent implements OnInit {
-  private app = inject(AppService);
+  private themeService = inject(ThemeService);
   readonly ctrlFormGroup = input.required<UntypedFormGroup>();
   readonly controlIndex = input.required<number>();
   readonly arrayLength = input.required<number>();
@@ -33,7 +33,7 @@ export class BooleanControlConfigComponent implements OnInit {
   protected colors: readonly { label: string; value: string }[] = [];
 
   ngOnInit(): void {
-    this.colors = this.app.configurableThemeColors;
+    this.colors = this.themeService.configurableThemeColors;
   }
 
   public deleteControl() {

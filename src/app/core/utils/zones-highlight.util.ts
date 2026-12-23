@@ -1,7 +1,7 @@
 import { ISkZone } from "../interfaces/signalk-interfaces";
 import { IDataHighlight } from "../interfaces/widgets-interface";
-import { ITheme } from "../display/app-service";
-import { resolveZoneAwareColor } from './theme-colors.util';
+import { ITheme } from "../theme/theme.service";
+import { resolveZoneAwareColor } from '../theme/theme-colors.util';
 import { UnitsService } from "../data/units.service";
 
 /**

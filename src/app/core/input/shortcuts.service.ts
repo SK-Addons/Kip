@@ -1,9 +1,9 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { computed, DestroyRef, effect, inject, Service, signal } from '@angular/core';
-import { AppService } from '../display/app-service';
+import { ThemeService } from '../theme/theme.service';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { SidebarsService } from '../ui/sidebars.service';
-import { ScreenService } from '../display/screen.service';
+import { ScreenService } from '../platform/screen.service';
 
 /** A key that asks for an action, always with Ctrl. */
 interface Shortcut {
@@ -48,7 +48,7 @@ const TEXT_FIELDS = 'textarea, [contenteditable], input:not([type=range], [type=
 export class ShortcutsService {
   private readonly sidebars = inject(SidebarsService);
   private readonly dashboard = inject(DashboardService);
-  private readonly app = inject(AppService);
+  private readonly themeService = inject(ThemeService);
   private readonly screen = inject(ScreenService);
   private readonly overlays = inject(OverlayContainer);
 
@@ -59,7 +59,7 @@ export class ShortcutsService {
     { key: 'arrowdown', scope: 'dashboard', run: () => this.dashboard.navigateToPreviousDashboard() },
     { key: 'e', shift: true, scope: 'dashboard', run: () => this.runFromMenu(() => this.dashboard.setEditMode(true)) },
     { key: 'f', shift: true, scope: 'anywhere', run: () => this.runFromMenu(() => this.screen.toggleFullScreen()) },
-    { key: 'n', shift: true, scope: 'anywhere', run: () => this.runFromMenu(() => this.app.toggleNightMode()) }
+    { key: 'n', shift: true, scope: 'anywhere', run: () => this.runFromMenu(() => this.themeService.toggleNightMode()) }
   ];
 
   constructor() {

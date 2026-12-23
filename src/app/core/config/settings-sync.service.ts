@@ -1,6 +1,6 @@
 import { effect, inject, Service, untracked } from '@angular/core';
-import { ScreenService } from '../display/screen.service';
-import { SoundService } from '../display/sound.service';
+import { ScreenService } from '../platform/screen.service';
+import { SoundService } from '../platform/sound.service';
 import { ConfigService } from './config.service';
 
 /**

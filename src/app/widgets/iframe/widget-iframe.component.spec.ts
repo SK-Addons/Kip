@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import type { ITheme } from '../../core/display/app-service';
+import type { ITheme } from '../../core/theme/theme.service';
 import { DashboardService } from '../../core/dashboard/dashboard.service';
 import { ShortcutsService } from '../../core/input/shortcuts.service';
 import { SidebarsService } from '../../core/ui/sidebars.service';

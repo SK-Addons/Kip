@@ -1,6 +1,6 @@
 import { Component, OnDestroy, computed, input, output, signal } from '@angular/core';
 import type { IDynamicControl } from '../../../core/interfaces/widgets-interface';
-import type { ITheme } from '../../../core/display/app-service';
+import type { ITheme } from '../../../core/theme/theme.service';
 import { createSwipeGuard } from '../../../core/input/pointer-swipe-guard.util';
 import { controlColors } from '../control-colors';
 

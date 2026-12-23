@@ -35,7 +35,10 @@ import {
   Title,
   Tooltip,
 } from 'chart.js';
+import { browserName, KIP_VERSION, osName } from './app/core/platform/platform.util';
 import { registerChartPlugins } from './app/widget-kit/charts/chart-plugins';
+
+console.log(`[KIP] Version ${KIP_VERSION}, ${browserName(navigator)}, ${osName(navigator)}`);
 
 if (environment.production) {
   enableProdMode();

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRaceTimerComponent } from './widget-race-timer.component';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { TimersService } from '../../core/data/timers.service';
-import type { ITheme } from '../../core/display/app-service';
+import type { ITheme } from '../../core/theme/theme.service';
 
 const themeMock = {
   contrast: '#fff', dim: '#ccc', dimmer: '#999', color: '#fff',

@@ -5,13 +5,13 @@ import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSour
 import { Subscription } from 'rxjs';
 import { UnitsService } from '../../core/data/units.service';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { ITheme } from '../../core/display/app-service';
+import { ITheme } from '../../core/theme/theme.service';
 import { IDatasetServiceDatasetConfig } from '../../core/history/dataset-stream.service';
 import { timeScaleMs, type TimeScaleFormat } from '../../core/history/time-scale.util';
 
 import { Chart, ChartConfiguration, ChartData, ChartArea, Scale } from 'chart.js';
 import 'chartjs-adapter-date-fns';
-import { getColors } from '../../core/utils/theme-colors.util';
+import { getColors } from '../../core/theme/theme-colors.util';
 import { WidgetTitleComponent } from '../../widget-kit/layout/widget-title/widget-title.component';
 import { textWidthEm } from '../../core/utils/widget-text.util';
 import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';

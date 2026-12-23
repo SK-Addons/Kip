@@ -4,7 +4,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { TileLargeIconComponent } from '../../shared/tile-large-icon/tile-large-icon.component';
 import { MatDividerModule } from "@angular/material/divider";
-import { AppService } from '../../../core/display/app-service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
 import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { DashboardsEditorComponent } from "../../dashboard/dashboards-editor/dashboards-editor.component";
@@ -20,7 +19,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 export class SettingsComponent {
   private readonly _router = inject(Router);
   private readonly _dashboard = inject(DashboardService);
-  protected readonly app = inject(AppService);
   /** Remote Control is only for a session that may change data: without it, the page has nothing to offer (D16). */
   protected readonly canWrite = inject(AuthenticationService).canWrite;
   private readonly _responsive = inject(BreakpointObserver);

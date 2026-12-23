@@ -1,7 +1,7 @@
 import { inject, Injectable, OnDestroy, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { AppLifecycleService } from '../display/app-lifecycle.service';
+import { AppLifecycleService } from '../platform/app-lifecycle.service';
 
 /**
  * Connection state enumeration

@@ -5,7 +5,7 @@ import { Component, ElementRef, effect, inject, input, viewChild, untracked } fr
 import { SafePipe } from "./safe.pipe";
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { AppService, ITheme } from '../../core/display/app-service';
+import { ThemeService, ITheme } from '../../core/theme/theme.service';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
 
 interface FreeboardCommandMessage {
@@ -33,7 +33,7 @@ export class WidgetFreeboardskComponent {
 
   private readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
   private readonly settings = inject(ConfigService).settings;
-  private readonly app = inject(AppService);
+  private readonly themeService = inject(ThemeService);
   private readonly auth = inject(AuthenticationService);
   private readonly connection = inject(SignalKConnectionService);
 
@@ -55,7 +55,7 @@ export class WidgetFreeboardskComponent {
     });
 
     effect(() => {
-      const nightModeEnabled = this.app.isNightMode();
+      const nightModeEnabled = this.themeService.isNightMode();
 
       untracked(() => {
         if (!this.iframeLoaded) return;

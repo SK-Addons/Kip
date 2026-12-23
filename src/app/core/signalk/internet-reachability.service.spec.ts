@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { EMPTY, Subject } from 'rxjs';
-import { AppLifecycleService, IAppResume } from '../display/app-lifecycle.service';
+import { AppLifecycleService, IAppResume } from '../platform/app-lifecycle.service';
 import { ConnectionStateMachine } from './connection-state-machine.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 

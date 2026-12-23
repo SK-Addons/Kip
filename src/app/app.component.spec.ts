@@ -5,7 +5,7 @@ import { activationPromptMessage, AppComponent } from './app.component';
 import { AppNetworkInitService } from './core/session/app-network-init.service';
 import { provideRouter } from '@angular/router';
 import { ConnectionStateMachine } from './core/signalk/connection-state-machine.service';
-import { SoundService } from './core/display/sound.service';
+import { SoundService } from './core/platform/sound.service';
 import { ToastService } from './core/ui/toast.service';
 import { SessionScopeService } from './core/session/session-scope.service';
 
