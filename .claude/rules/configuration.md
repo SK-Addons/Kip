@@ -27,7 +27,7 @@ paths:
 - A dashboard is addressed by its id, never by an index kept from earlier. One call is one request, which first tests the id at its position: a file changed elsewhere fails the test instead of being overwritten.
 - State is replaced, never changed in place: new arrays and objects. Consumers compare references.
 - An edit stays in the grid until Save, which is one `saveLayout()`. Cancel reloads the dashboard from the store.
-- Replacing the whole configuration goes through `replaceDocument()`: access check, document check, save, load, then the app opens the first dashboard. A configuration change never reloads KIP.
+- Replacing the whole configuration goes through `replaceDocument()`: access check, document check (a configuration KIP cannot use is refused, `whyUnusable()`), save, load, then the app opens the first dashboard. A configuration change never reloads KIP.
 - A conflict drops what waits to be saved. `ConfigService` reads the configuration again and tells the user; nothing is replayed.
 - Toasts: a change refused or lost is a `problem`; a change KIP still keeps or retries is an `issue`; a user action that is done gets a `confirmation`, from the UI that started it.
 - Datasets are not in the configuration: they are derived from the widgets, never saved.

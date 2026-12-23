@@ -323,6 +323,35 @@ then opens the first dashboard. "Continue without signing in" stays offered wher
 - **L-D1** KIP follows without asking and stays on its page; from a dashboard, it opens the new user's first
   one. The startup sign-in, when it shows, gives way to them. [ok]
 
+**KIP cannot get what it needs to start** (at startup, or while a session is replaced). KIP opens nothing until it
+has the user's configuration: on an empty dashboard, nothing would be saved. It shows no toast.
+
+- **R1** The server does not answer, or fails to read or save the configuration: the startup screen says so, and
+  KIP tries again after 3, 5 then 10 seconds. A first start's question is not asked again, and KIP looks again
+  before it saves again: dashboards made meanwhile on another display stay. [ok]
+- **R2** Still nothing: a message says what failed and to check the Signal K server and the connection, with Try
+  again. Behind it, KIP checks every 30 seconds, and at once when KIP comes back to the screen or the device to its
+  network. It goes on by itself as soon as it can. One sound when the message shows, one when KIP goes on: the
+  checks are silent. [ok]
+- **R3** The connection drops while another user takes over: as R1 and R2, then where that change leads. [ok]
+- **R4** KIP cannot use the configuration: it comes from a newer version of KIP, from one that is too old, or it is
+  something else. KIP says why and asks: Start fresh or Cancel. A missing or invalid setting is not a reason: it takes
+  its default. [ok]
+  - Start fresh: a new configuration (the admin's template, else KIP's blank one) takes its place. A copy of the old one
+    stays beside it, named `default-copy-<date and time>`: saved together with the new one, or not at all.
+  - Cancel at startup: nothing changes, and KIP goes back to the sign-in, also with automatic SSO. Where nobody else can sign in (a device, a
+    server without security), a message stays, with Try again.
+  - Someone is signed in and another user signs in, in KIP: KIP asks before it changes the session. Cancel leaves the
+    user who was there signed in, on the same page. Start fresh leads where that change leads, without asking again.
+    With SSO, or a sign-in in another tab, the session has already changed: as at startup.
+  - A read-only user has nothing to replace: KIP says so, and shows a new configuration for the visit.
+  - KIP refuses to restore or upload such a configuration, the copy included, and does not offer to keep one found in
+    this browser.
+  - Another display with a newer KIP takes the configuration over while this one runs: KIP writes nothing more in it
+    once it finds out, and says so.
+
+When the server itself is off, the browser cannot load KIP: it shows its own error page.
+
 In every case the page is not reloaded, except to go to the SSO provider. While a session is replaced, KIP
 shows its background, then the startup spinner if it takes long. If the change fails, KIP reloads the page.
 

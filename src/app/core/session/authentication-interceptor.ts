@@ -19,7 +19,8 @@ export class AuthenticationInterceptor implements HttpInterceptor {
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler) {
     const token = this.auth.deviceTokenToSend();
-    if (!token || !this.isToServer(req.url)) {
+    // A request that already leaves the cookie out says itself whom it is for (`SignInCheckService`).
+    if (!token || req.credentials === 'omit' || !this.isToServer(req.url)) {
       return next.handle(req);
     }
     return next.handle(req.clone({ headers: req.headers.set('authorization', `JWT ${token}`), credentials: 'omit' }));

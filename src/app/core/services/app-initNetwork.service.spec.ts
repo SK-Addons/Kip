@@ -8,10 +8,11 @@ import { AppNetworkInitService, TSessionStartOutcome } from './app-initNetwork.s
 import { SignalKConnectionService } from './signalk-connection.service';
 import { AuthenticationService } from '../session/authentication.service';
 import { SsoSignInService } from '../session/sso-sign-in.service';
+import { StartupProblem, StartupRetryService } from '../session/startup-retry.service';
 import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './connection-state-machine.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DialogService } from './dialog.service';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import type { TSessionKind, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
 import { fakeAuthSignals, sessionOf } from '../../../test-helpers/session.test-helper';
 
@@ -55,7 +56,6 @@ describe('AppNetworkInitService', () => {
         state$,
         status$,
         currentState: ConnectionState.Disconnected,
-        getHttpRetryWindowMs: vi.fn().mockReturnValue(4321),
         isHTTPConnected: vi.fn().mockReturnValue(false),
         enableWebSocketMode: vi.fn(),
         stopWebSocket: vi.fn(),
@@ -64,7 +64,7 @@ describe('AppNetworkInitService', () => {
 
     /** The configuration ConfigService finds for the session: here, one that loads. */
     const mockConfig = {
-        access: () => configAccessFor(session()),
+        access: computed(() => configAccessFor(session())),
         loadForSession: vi.fn().mockResolvedValue({ kind: 'loaded', document: {} })
     };
 
@@ -76,7 +76,23 @@ describe('AppNetworkInitService', () => {
         waitUntilReady: vi.fn().mockResolvedValue(undefined)
     };
     /** The session's first start: here, it gives a configuration at once. */
-    const firstStart = vi.fn().mockResolvedValue(true);
+    const firstStart = vi.fn().mockResolvedValue(async () => true);
+    const startFresh = vi.fn();
+
+    /** Tries again at once, and keeps what failed: the waits and the message have their own spec. */
+    let problems: string[];
+    const retry = {
+        untilDone: vi.fn(async (step: () => Promise<unknown>): Promise<unknown> => {
+            for (;;) {
+                try {
+                    return await step();
+                } catch (error) {
+                    if (!(error instanceof StartupProblem)) throw error;
+                    problems.push(error.told);
+                }
+            }
+        })
+    };
 
     let fonts: PropertyDescriptor | undefined;
 
@@ -86,6 +102,7 @@ describe('AppNetworkInitService', () => {
 
     beforeEach(() => {
         startWith('open'); // no sign-in involved, unless a test sets one
+        problems = [];
         mockConfig.loadForSession.mockClear();
         mockAuth.logout.mockClear();
         state$.next(ConnectionState.Disconnected);
@@ -94,9 +111,9 @@ describe('AppNetworkInitService', () => {
         mockConnection.initializeConnection.mockReset().mockResolvedValue(undefined);
         mockDatasetService.waitUntilReady.mockClear();
         firstStart.mockClear();
+        startFresh.mockReset();
         fonts = Object.getOwnPropertyDescriptor(document, 'fonts');
         Object.defineProperty(document, 'fonts', { configurable: true, value: { load: vi.fn().mockResolvedValue([]) } });
-        mockConnectionStateMachine.getHttpRetryWindowMs.mockClear();
         mockConnectionStateMachine.isHTTPConnected.mockClear();
         mockConnectionStateMachine.enableWebSocketMode.mockClear();
         mockConnectionStateMachine.startWebSocketConnection.mockClear();
@@ -109,7 +126,8 @@ describe('AppNetworkInitService', () => {
             { provide: SsoSignInService, useValue: mockSso },
                 { provide: ConnectionStateMachine, useValue: mockConnectionStateMachine },
                 { provide: InternetReachabilityService, useValue: mockInternetReachability },
-                { provide: DialogService, useValue: mockDialogs }
+                { provide: DialogService, useValue: mockDialogs },
+                { provide: StartupRetryService, useValue: retry }
             ]
         });
         service = TestBed.inject(AppNetworkInitService);
@@ -131,7 +149,7 @@ describe('AppNetworkInitService', () => {
     const start = async (): Promise<TSessionStartOutcome | 'leaving'> => {
         await service.initNetworkServices();
         if (service.needsSignIn() && await service.signIn() === 'leaving') return 'leaving';
-        return service.startSession({ config: mockConfig, firstStart, datasets: mockDatasetService });
+        return service.startSession({ config: mockConfig, firstStart, startFresh, datasets: mockDatasetService });
     };
 
     it('should be created', () => {
@@ -175,20 +193,6 @@ describe('AppNetworkInitService', () => {
 
             expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(2);
             expect(mockDialogs.openSignInDialog).toHaveBeenLastCalledWith(true, expect.stringContaining('cookies'));
-        });
-
-        it('connects first when KIP started before the server and a user signs in later', async () => {
-            startWith('open');
-            mockConnection.initializeConnection.mockRejectedValueOnce(new Error('no answer'));
-            mockConnectionStateMachine.currentState = ConnectionState.PermanentFailure;
-            await start();
-            mockConfig.loadForSession.mockClear();
-            mockConnection.initializeConnection.mockClear();
-
-            await service.startSession({ config: mockConfig, firstStart, datasets: mockDatasetService });
-
-            expect(mockConnection.initializeConnection).toHaveBeenCalledOnce();
-            expect(mockConfig.loadForSession).toHaveBeenCalledOnce();
         });
 
         it('asks again when the sign-in closes without an answer', async () => {
@@ -259,6 +263,17 @@ describe('AppNetworkInitService', () => {
           expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true, undefined);
         });
 
+        it('R4 does not send back to the provider a user for whom nothing opens: they choose', async () => {
+          startWithSso('user', true);
+          storeConnection(true);
+          mockDialogs.openSignInDialog.mockImplementationOnce(() => of('continue'));
+
+          expect(await service.signIn(undefined, mockAuth.identity())).toBe('done');
+
+          expect(mockSso.autoSignIn).not.toHaveBeenCalled();
+          expect(mockDialogs.openSignInDialog).toHaveBeenCalled();
+        });
+
         it.each(['exhausted', 'framed'] as const)('E11 shows the sign-in dialog when automatic SSO is refused (%s)', async outcome => {
           storeConnection(true);
           startWithSso('signed-out', true);
@@ -318,28 +333,47 @@ describe('AppNetworkInitService', () => {
             startWith('user');
             mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'missing', legacyUpgradeAvailable: true });
             let firstStartDone = false;
-            firstStart.mockImplementationOnce(async () => { firstStartDone = true; return true; });
+            firstStart.mockResolvedValueOnce(async () => { firstStartDone = true; return true; });
             mockDatasetService.waitUntilReady.mockImplementationOnce(async () => expect(firstStartDone).toBe(true));
 
             expect(await start()).toBe('start');
 
             expect(firstStart).toHaveBeenCalledExactlyOnceWith(true);
-            let status: unknown;
-            service.bootstrapStatus$.subscribe(value => status = value).unsubscribe();
-            expect(status).toBe('ready'); // the session opens on the configuration the first start gave
         });
 
-        it('starts degraded when the first configuration could not be saved', async () => {
-            storeConnection(true);
+        it('R1 tries again to save the first configuration, without asking its question again', async () => {
             startWith('user');
-            mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'missing', legacyUpgradeAvailable: false });
-            firstStart.mockResolvedValueOnce(false);
+            const missing = { kind: 'missing', legacyUpgradeAvailable: false };
+            mockConfig.loadForSession.mockResolvedValueOnce(missing).mockResolvedValueOnce(missing);
+            const save = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+            firstStart.mockResolvedValueOnce(save);
 
             expect(await start()).toBe('start');
 
-            let status: unknown;
-            service.bootstrapStatus$.subscribe(value => status = value).unsubscribe();
-            expect(status).toBe('degraded');
+            expect(save).toHaveBeenCalledTimes(2);
+            expect(firstStart).toHaveBeenCalledTimes(1);
+            expect(problems).toEqual([expect.stringContaining('could not save')]);
+        });
+
+        it('R1 keeps the dashboards made on another display while the first configuration could not be saved', async () => {
+            startWith('user');
+            mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'missing', legacyUpgradeAvailable: false }); // then 'loaded'
+            const save = vi.fn().mockResolvedValue(false);
+            firstStart.mockResolvedValueOnce(save);
+
+            expect(await start()).toBe('start');
+
+            expect(save).toHaveBeenCalledOnce();
+        });
+
+        it('E4 follows an access lost while the first configuration could not be saved', async () => {
+            startWith('user');
+            mockConfig.loadForSession
+                .mockResolvedValueOnce({ kind: 'missing', legacyUpgradeAvailable: false })
+                .mockResolvedValueOnce({ kind: 'error', status: 401 });
+            firstStart.mockResolvedValueOnce(vi.fn().mockResolvedValue(false));
+
+            expect(await start()).toBe('refused');
         });
 
         it('C1/C8 D10 starts without sign-in when the server security is off, with the configuration in the browser', async () => {
@@ -431,84 +465,100 @@ describe('AppNetworkInitService', () => {
 
     });
 
-    it('should use connection retry window when no timeout is provided', async () => {
-        mockConnectionStateMachine.currentState = ConnectionState.HTTPConnected;
-
-        const result = await (service as unknown as {
-            waitForHttpRetryCompletion: (timeoutMs?: number) => Promise<ConnectionState | null>;
-        }).waitForHttpRetryCompletion();
-
-        expect(mockConnectionStateMachine.getHttpRetryWindowMs).toHaveBeenCalledWith(2000, 10000);
-        expect(result).toBe(ConnectionState.HTTPConnected);
-    });
-
-    it('should skip connection retry window lookup when explicit timeout is provided', async () => {
-        mockConnectionStateMachine.currentState = ConnectionState.PermanentFailure;
-
-        const result = await (service as unknown as {
-            waitForHttpRetryCompletion: (timeoutMs?: number) => Promise<ConnectionState | null>;
-        }).waitForHttpRetryCompletion(100);
-
-        expect(mockConnectionStateMachine.getHttpRetryWindowMs).not.toHaveBeenCalled();
-        expect(result).toBe(ConnectionState.PermanentFailure);
-    });
-
     it('shows the startup steps under the spinner until the app starts', async () => {
         const statusLine = document.createElement('p');
         statusLine.id = 'loader-status';
         document.body.appendChild(statusLine);
         let shownWhileConnecting = '';
         mockConnection.initializeConnection.mockImplementationOnce(async () => {
-            status$.next(status('HTTP connection failed. Retrying (1/3)...'));
             shownWhileConnecting = statusLine.textContent ?? '';
         });
 
         await start();
-        status$.next(status('Signal K server discovered'));
 
-        expect(shownWhileConnecting).toBe('HTTP connection failed. Retrying (1/3)...');
+        expect(shownWhileConnecting).toBe('Connecting to the Signal K server...');
         expect(statusLine.textContent).toBe('Loading history...');
+        expect(service.startupStep()).toBe('Loading history...');
         statusLine.remove();
     });
 
-    describe('when the first connection attempt fails', () => {
-        const bootstrapStatus = () => {
-            let last = '';
-            service.bootstrapStatus$.subscribe(value => last = value).unsubscribe();
-            return last;
-        };
-        /** The first attempt fails as a request that gets no answer: no HTTP status. */
-        const failFirstAttempt = () => {
+    describe('R1 when the server or the connection fails: the step is tried again, and KIP opens nothing meanwhile', () => {
+        it('the server does not answer', async () => {
             mockConnection.initializeConnection.mockRejectedValueOnce(new Error('TimeoutError: Timeout has occurred'));
-            mockConnectionStateMachine.currentState = ConnectionState.HTTPRetrying;
-        };
 
-        it('waits for the last retry before it gives up and goes on degraded', async () => {
-            failFirstAttempt();
+            expect(await start()).toBe('start');
 
-            let outcome: TSessionStartOutcome | 'leaving' | undefined;
-            const startup = start().then(value => outcome = value);
-            await new Promise(resolve => setTimeout(resolve)); // let the failed attempt run its course
-            expect(outcome).toBeUndefined();
-
-            state$.next(ConnectionState.PermanentFailure);
-            await startup;
-
-            expect(outcome).toBe('start');
-            expect(mockConfig.loadForSession).not.toHaveBeenCalled();
-            expect(bootstrapStatus()).toBe('degraded');
+            expect(problems).toEqual(['Cannot reach the Signal K server.']);
+            expect(mockConnection.initializeConnection).toHaveBeenCalledTimes(2);
         });
 
-        it('goes on with the startup when a retry connects', async () => {
-            failFirstAttempt();
+        it('the server answers, but not who is signed in', async () => {
+            startWith('user');
+            mockAuth.refreshLoginStatus.mockResolvedValueOnce(sessionOf('unknown'));
 
-            const startup = start();
-            await new Promise(resolve => setTimeout(resolve)); // let the failed attempt run its course
-            mockConnectionStateMachine.isHTTPConnected.mockReturnValue(true);
-            state$.next(ConnectionState.HTTPConnected);
-            expect(await startup).toBe('start');
-            expect(mockDatasetService.waitUntilReady).toHaveBeenCalled();
-            expect(bootstrapStatus()).toBe('ready');
+            expect(await start()).toBe('start');
+
+            expect(problems).toEqual(['Cannot reach the Signal K server.']);
+        });
+
+        it.each([
+            [500, 'The Signal K server could not read your configuration.'],
+            [undefined, 'Cannot reach the Signal K server.']
+        ])('the configuration cannot be read (%s)', async (status, told) => {
+            startWith('user');
+            mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'error', status });
+
+            expect(await start()).toBe('start');
+
+            expect(problems).toEqual([told]);
+            expect(mockConfig.loadForSession).toHaveBeenCalledTimes(2);
+            expect(mockConnectionStateMachine.startWebSocketConnection).toHaveBeenCalledOnce();
+        });
+
+        it('opens nothing for someone who is gone meanwhile', async () => {
+            startWith('user');
+            retry.untilDone.mockResolvedValueOnce(null);
+
+            expect(await service.startSession({ config: mockConfig, firstStart, startFresh, datasets: mockDatasetService })).toBe('start');
+
+            expect(mockConnectionStateMachine.startWebSocketConnection).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('R4 a configuration KIP cannot use', () => {
+        const unusable = { kind: 'unusable', why: 'Your configuration comes from a newer, unsupported version of KIP.', document: {} };
+        const start = () => service.startSession({ config: mockConfig, firstStart, startFresh, datasets: mockDatasetService });
+
+        beforeEach(() => {
+            startWith('user');
+            mockConfig.loadForSession.mockResolvedValueOnce(unusable);
+        });
+
+        it('starts on the fresh configuration, once it is saved', async () => {
+            const save = vi.fn().mockResolvedValue(true);
+            startFresh.mockResolvedValueOnce(save);
+
+            expect(await start()).toBe('start');
+
+            expect(startFresh).toHaveBeenCalledExactlyOnceWith(unusable);
+            expect(save).toHaveBeenCalledOnce();
+            expect(mockConnectionStateMachine.startWebSocketConnection).toHaveBeenCalledOnce();
+        });
+
+        it('opens nothing when the user cancels', async () => {
+            startFresh.mockResolvedValueOnce('canceled');
+
+            expect(await start()).toBe('canceled');
+
+            expect(mockConnectionStateMachine.startWebSocketConnection).not.toHaveBeenCalled();
+        });
+
+        it('reads it again when asked to', async () => {
+            startFresh.mockResolvedValueOnce('again');
+
+            expect(await start()).toBe('start');
+
+            expect(mockConfig.loadForSession).toHaveBeenCalledTimes(2);
         });
     });
 });

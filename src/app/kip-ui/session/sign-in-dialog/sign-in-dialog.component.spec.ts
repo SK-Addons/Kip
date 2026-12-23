@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { SignInDialogComponent } from './sign-in-dialog.component';
+import { SignInCheckService, type TCheckedSignIn } from '../../../core/session/sign-in-check.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
 import type { ISession } from '../../../core/interfaces/signalk-auth.interfaces';
 import type { ISkHttpError } from '../../../core/interfaces/signalk-http.interfaces';
@@ -15,7 +16,9 @@ describe('SignInDialogComponent', () => {
     session,
     login: vi.fn<(user: string, password: string) => Promise<ISkHttpError | null>>()
   };
-  const dialogRef = { close: vi.fn() };
+  let state = MatDialogState.OPEN;
+  const dialogRef = { close: vi.fn(), getState: () => state };
+  const signInCheck = { signIn: vi.fn<(user: string, password: string, wanted: () => boolean) => Promise<TCheckedSignIn>>() };
 
   const element = (): HTMLElement => fixture.nativeElement;
   /** Buttons are found by what they do (`data-action`), not by their label, so labels can change freely. */
@@ -32,11 +35,15 @@ describe('SignInDialogComponent', () => {
   const open = (startup: boolean, kind: ISession['kind'] = 'signed-out', overrides: Partial<ISession> = {}, notice?: string): void => {
     session.set(sessionOf(kind, overrides));
     auth.login.mockReset();
+    // Without anything to ask, it is the sign-in alone.
+    signInCheck.signIn.mockReset().mockImplementation(async (user, password) => await auth.login(user, password) ?? 'signed-in');
+    state = MatDialogState.OPEN;
     dialogRef.close.mockClear();
     TestBed.configureTestingModule({
       imports: [SignInDialogComponent],
       providers: [
         { provide: AuthenticationService, useValue: auth },
+        { provide: SignInCheckService, useValue: signInCheck },
         { provide: MatDialogRef, useValue: dialogRef },
         { provide: MAT_DIALOG_DATA, useValue: { startup, notice } }
       ]
@@ -88,6 +95,41 @@ describe('SignInDialogComponent', () => {
 
     expect(element().querySelector('[role="alert"]')?.textContent).toContain('Cannot reach the Signal K server.');
     expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
+  describe('R4 a user whose configuration KIP cannot use', () => {
+    const signInAs = async (startup: boolean): Promise<void> => {
+      open(startup);
+      signInCheck.signIn.mockResolvedValue('canceled');
+      auth.login.mockResolvedValue(null);
+      fill('crew', 'secret');
+      fixture.detectChanges();
+      action('sign-in')?.click();
+      await fixture.whenStable();
+    };
+
+    it('closes as if nothing happened when they cancel: whoever is signed in stays', async () => {
+      await signInAs(false);
+
+      expect(dialogRef.close).toHaveBeenCalledExactlyOnceWith(undefined);
+    });
+
+    it('tells the check when the user closes the dialog meanwhile', async () => {
+      await signInAs(false);
+      const [, , wanted] = signInCheck.signIn.mock.calls[0];
+      expect(wanted()).toBe(true);
+
+      state = MatDialogState.CLOSING;
+
+      expect(wanted()).toBe(false);
+    });
+
+    it('checks nothing before the sign-in at startup, where nobody can be put back', async () => {
+      await signInAs(true);
+
+      expect(signInCheck.signIn).not.toHaveBeenCalled();
+      expect(dialogRef.close).toHaveBeenCalledWith('signed-in');
+    });
   });
 
   it('C4 at startup, offers to continue without signing in on a server that lets anyone read', () => {

@@ -4,6 +4,9 @@ import { bench } from './bench';
 type TAccessAnswer = 'approved' | 'denied';
 type TPermission = 'readonly' | 'readwrite' | 'admin';
 
+/** What KIP keeps for a user or device. */
+const CONFIGURATIONS = '/signalk/v1/applicationData/user/kip/13';
+
 interface IPendingAccessRequest {
   accessIdentifier: string;
 }
@@ -17,7 +20,7 @@ interface IPendingAccessRequest {
  * await admin.dispose();
  */
 export class SignalKAdmin {
-  private constructor(private readonly api: APIRequestContext) {}
+  private constructor(private readonly api: APIRequestContext, private readonly server: string) {}
 
   /**
    * Signs in as the bench's admin.
@@ -28,7 +31,7 @@ export class SignalKAdmin {
     const api = await request.newContext({ baseURL: server });
     const answer = await api.post('/signalk/v1/auth/login', { data: { username: bench.users.admin, password: bench.password } });
     expect(answer.ok(), 'admin sign-in on the bench').toBe(true);
-    return new SignalKAdmin(api);
+    return new SignalKAdmin(api, server);
   }
 
   /**
@@ -110,9 +113,48 @@ export class SignalKAdmin {
     expect(sent.ok(), `delete user ${username}`).toBe(true);
   }
 
+  /**
+   * Saves a user's KIP configuration, as another KIP would.
+   *
+   * @param username The user, able to write.
+   * @param configuration The configuration.
+   */
+  public async saveConfiguration(username: string, configuration: unknown): Promise<void> {
+    await this.asUser(username, async api => {
+      const sent = await api.post(`${CONFIGURATIONS}/default`, { data: configuration });
+      expect(sent.ok(), `save the configuration of ${username}`).toBe(true);
+    });
+  }
+
+  /**
+   * Reads all that KIP keeps for a user on the server.
+   *
+   * @param username The user.
+   * @returns The configurations, by name.
+   */
+  public async configurationsOf(username: string): Promise<Record<string, { app: { configVersion: number } }>> {
+    return this.asUser(username, async api => {
+      const answer = await api.get(CONFIGURATIONS);
+      expect(answer.ok(), `read the configurations of ${username}`).toBe(true);
+      return await answer.json() as Record<string, { app: { configVersion: number } }>;
+    });
+  }
+
   /** Ends the admin's session. */
   public async dispose(): Promise<void> {
     await this.api.dispose();
+  }
+
+  /** The `user` folder is the one of whoever asks: it takes the user's own session. */
+  private async asUser<T>(username: string, act: (api: APIRequestContext) => Promise<T>): Promise<T> {
+    const api = await request.newContext({ baseURL: this.server });
+    try {
+      const answer = await api.post('/signalk/v1/auth/login', { data: { username, password: bench.password } });
+      expect(answer.ok(), `sign-in of ${username} on the bench`).toBe(true);
+      return await act(api);
+    } finally {
+      await api.dispose();
+    }
   }
 
   private async pendingAccessRequests(): Promise<string[]> {

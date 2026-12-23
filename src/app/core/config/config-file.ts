@@ -24,6 +24,27 @@ export const READ_ONLY_SAVE_MESSAGE = 'Read-only access cannot save a configurat
 export const NOT_A_CONFIGURATION_MESSAGE = 'This is not a KIP configuration: it needs its settings (app, with configVersion) and dashboards.';
 
 /**
+ * Why KIP cannot use a configuration it read. A missing or invalid setting is not a reason: it takes its default.
+ *
+ * @param value The configuration read.
+ * @returns The reason, in one sentence for the user; null when KIP can use it, or upgrade it.
+ * @example const why = whyUnusable(document); if (why) tell(why);
+ */
+export function whyUnusable(value: unknown): string | null {
+  const config = value as Partial<IConfig> | null;
+  const isObject = (part: unknown): boolean => !!part && typeof part === 'object' && !Array.isArray(part);
+  if (!config || !isObject(config) || (Object.keys(config).length > 0 && !config.app && !config.theme && !Array.isArray(config.dashboards))
+    || (Array.isArray(config.dashboards) && !config.dashboards.every(isObject))) {
+    return 'Your saved configuration is not a KIP configuration.';
+  }
+  const version = config.app?.configVersion;
+  if (typeof version !== 'number' || version === LATEST_CONFIG_VERSION || isAutoUpgradable(version)) return null;
+  return version > LATEST_CONFIG_VERSION
+    ? 'Your configuration comes from a newer, unsupported version of KIP.'
+    : 'Your configuration comes from a version of KIP that is too old.';
+}
+
+/**
  * Whether a value is a whole KIP configuration: its settings with their version, and its dashboards.
  *
  * @param value The value read or uploaded.

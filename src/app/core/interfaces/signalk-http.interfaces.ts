@@ -62,6 +62,11 @@ export interface ISkHttpRequestOptions<T> {
   timeout?: number;
   /** Optional type guard run on the response body; a refused body gives a `bad-response` failure. */
   validate?: (body: unknown) => body is T;
+  /**
+   * Sends the request as someone else than this browser's session: with this token, or as nobody (null). The session
+   * cookie is neither sent nor replaced by the answer.
+   */
+  as?: string | null;
   /** For a read whose data may not exist: what a 404 then means. It is logged as an answer, not as a failure. */
   absent?: string;
 }

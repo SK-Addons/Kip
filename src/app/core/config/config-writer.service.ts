@@ -190,15 +190,16 @@ export class ConfigWriterService {
    * configuration prepared for its user would replace the one of whoever is there now, on the server or in this browser.
    *
    * @param config The new configuration.
+   * @param replaced What it takes the place of, to keep a copy of.
    * @returns The outcome.
    * @example const result = await writer.replace(demoConfig);
    */
-  public replace(config: IConfig): Promise<ISkHttpResult<unknown>> {
+  public replace(config: IConfig, replaced?: unknown): Promise<ISkHttpResult<unknown>> {
     this.discard();
     if (this.sessionOver()) {
       return Promise.resolve({ ok: false, error: { reason: 'cancelled', message: 'The session is over' } });
     }
-    return this.targets[this.access().storage].replace(config);
+    return this.targets[this.access().storage].replace(config, replaced);
   }
 
   /** Whether this writer's session is over, or about to be: someone else took over, or nobody is there any more. */

@@ -8,6 +8,8 @@ import { withStartingDashboard } from './config-dashboards';
 
 /** Name of the Global configuration the admin manages as everyone's starting configuration. */
 export const DEFAULT_CONFIG_TEMPLATE_NAME = 'defaultConfigTemplate';
+/** Longest wait for the user's configuration: a server that takes the request and never answers must not hold KIP. */
+const READ_TIMEOUT_MS = 30_000;
 /** Longest wait for the default configuration template: startup must not hang on it. */
 const TEMPLATE_TIMEOUT_MS = 5000;
 /** The file of KIP versions before 3, read only to offer the upgrade of its configuration. */
@@ -17,11 +19,14 @@ const LEGACY_FILE_VERSION = 9;
  * What loading the configuration found:
  * - `loaded`: a configuration, maybe of an older version (then it waits for its upgrade);
  * - `missing`: none yet on the server, a first start (`legacyUpgradeAvailable`: an older KIP's one can be upgraded);
+ * - `unusable`: KIP cannot use what it read (`why`: the reason, for the user). Nothing was changed in it;
+ *   `document` is what it read, to keep a copy of.
  * - `error`: it could not be read (`status`: the HTTP status, 0 without an answer).
  */
 export type TConfigLoad =
   | { kind: 'loaded'; document: IConfig }
   | { kind: 'missing'; legacyUpgradeAvailable: boolean }
+  | { kind: 'unusable'; why: string; document: unknown }
   | { kind: 'error'; status: number | undefined };
 
 type TClient = Pick<ApplicationDataApiClientService, 'read' | 'waitUntilReady'>;
@@ -29,7 +34,7 @@ type TClient = Pick<ApplicationDataApiClientService, 'read' | 'waitUntilReady'>;
 /** The user's or device's own configuration: `null` when it has none (404). */
 async function readOwn(client: TClient): Promise<TConfigLoad | null> {
   if (!await client.waitUntilReady()) return { kind: 'error', status: undefined };
-  const own = await client.read<IConfig>('user', CONFIG_FILE_VERSION, SHARED_CONFIG_NAME);
+  const own = await client.read<IConfig>('user', CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, READ_TIMEOUT_MS);
   if (own.ok) return { kind: 'loaded', document: own.data };
   return own.error.statusCode === 404 ? null : failed(own.error);
 }
@@ -84,11 +89,11 @@ export async function loadFromServer(client: TClient): Promise<TConfigLoad> {
   const own = await readOwn(client);
   if (own) return own;
 
-  const previous = await client.read<IConfig>('user', PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME);
+  const previous = await client.read<IConfig>('user', PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, READ_TIMEOUT_MS);
   if (previous.ok && isAutoUpgradable(previous.data?.app?.configVersion)) return { kind: 'loaded', document: previous.data };
   // Only a missing file means a first start: an older configuration that cannot be read now must not be lost.
   if (!previous.ok && previous.error.statusCode !== 404) return failed(previous.error);
-  const legacy = await client.read<IConfig>('user', LEGACY_FILE_VERSION, SHARED_CONFIG_NAME);
+  const legacy = await client.read<IConfig>('user', LEGACY_FILE_VERSION, SHARED_CONFIG_NAME, READ_TIMEOUT_MS);
   return { kind: 'missing', legacyUpgradeAvailable: legacy.ok && legacy.data?.app?.configVersion === 10 };
 }
 

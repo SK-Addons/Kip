@@ -131,10 +131,15 @@ bootstrapApplication(AppComponent, {
     provideAppInitializer(async () => {
       const appNetInitSvc = inject(AppNetworkInitService);
       const sessionScope = inject(SessionScopeService);
-      await appNetInitSvc.initNetworkServices();
-      // The page leaves for the SSO provider: hold Angular's start, so nothing reads or writes a configuration on a
-      // page that is going away.
-      if (await sessionScope.start() === 'leaving') await new Promise<never>(() => undefined);
+      try {
+        await appNetInitSvc.initNetworkServices();
+        if (await sessionScope.start() !== 'leaving') return;
+      } catch (error) {
+        appNetInitSvc.startupFailed(error);
+      }
+      // The page leaves for the SSO provider, or nothing can open: hold Angular's start, so nothing reads or writes a
+      // configuration.
+      await new Promise<never>(() => undefined);
     }),
     // Ensure overlays (dialogs/bottom sheets) close on route navigation,
     // including standard routerLink clicks from overlay content.

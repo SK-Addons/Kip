@@ -11,12 +11,10 @@ export enum ConnectionState {
   HTTPDiscovering = 'HTTPDiscovering',
   HTTPConnected = 'HTTPConnected',
   HTTPError = 'HTTPError',
-  HTTPRetrying = 'HTTPRetrying',
   WebSocketConnecting = 'WebSocketConnecting',
   Connected = 'Connected',
   WebSocketError = 'WebSocketError',
-  WebSocketRetrying = 'WebSocketRetrying',
-  PermanentFailure = 'PermanentFailure'
+  WebSocketRetrying = 'WebSocketRetrying'
 }
 
 /**
@@ -52,19 +50,16 @@ const DATA_STREAM_LOSS_STATES: ReadonlySet<ConnectionState> = new Set([
   ConnectionState.Disconnected,
   ConnectionState.HTTPDiscovering,
   ConnectionState.HTTPError,
-  ConnectionState.HTTPRetrying,
   ConnectionState.WebSocketError,
-  ConnectionState.WebSocketRetrying,
-  ConnectionState.PermanentFailure
+  ConnectionState.WebSocketRetrying
 ]);
 
 /**
  * Connection configuration interface
  */
 export interface IConnectionConfig {
-  httpRetryCount: number;
   webSocketRetryCount: number;
-  retryIntervals: number[];
+  webSocketRetryDelayMs: number;
   notificationDebounceMs: number;
 }
 
@@ -73,9 +68,8 @@ export interface IConnectionConfig {
 })
 export class ConnectionStateMachine implements OnDestroy {
   private readonly config: IConnectionConfig = {
-    httpRetryCount: 3,
     webSocketRetryCount: 5,
-    retryIntervals: [2000, 3000, 5000], // Exponential backoff: 2s, 3s, 5s
+    webSocketRetryDelayMs: 3000,
     notificationDebounceMs: 0
   };
 
@@ -84,13 +78,9 @@ export class ConnectionStateMachine implements OnDestroy {
   private _status$ = new BehaviorSubject<IConnectionStatus>(this.createStatus(ConnectionState.Disconnected, 'Not connected'));
 
   // Retry tracking
-  private _httpRetryCount = 0;
   private _webSocketRetryCount = 0;
   private _retryTimeout: NodeJS.Timeout | null = null;
   private _notificationTimeout: NodeJS.Timeout | null = null;
-
-  // Retry callback for HTTP requests
-  private _httpRetryCallback: (() => void) | null = null;
 
   // Retry callback for WebSocket requests
   private _webSocketRetryCallback: (() => void) | null = null;
@@ -166,13 +156,6 @@ export class ConnectionStateMachine implements OnDestroy {
   }
 
   /**
-   * Set the HTTP retry callback function
-   */
-  public setHTTPRetryCallback(callback: () => void): void {
-    this._httpRetryCallback = callback;
-  }
-
-  /**
    * Set the WebSocket retry callback function
    */
   public setWebSocketRetryCallback(callback: () => void): void {
@@ -195,7 +178,6 @@ export class ConnectionStateMachine implements OnDestroy {
    */
   public startHTTPDiscovery(reason = 'Connection request'): void {
     console.log(`[ConnectionStateMachine] Starting HTTP discovery: ${reason}`);
-    this._httpRetryCount = 0;
     this.setState(ConnectionState.HTTPDiscovering, 'Discovering Signal K server...');
   }
 
@@ -204,7 +186,6 @@ export class ConnectionStateMachine implements OnDestroy {
    */
   public onHTTPDiscoverySuccess(): void {
     console.log('[ConnectionStateMachine] HTTP discovery successful');
-    this._httpRetryCount = 0;
     this.setState(ConnectionState.HTTPConnected, 'Signal K server discovered');
 
     // Only proceed to WebSocket if not in initialization mode
@@ -214,28 +195,11 @@ export class ConnectionStateMachine implements OnDestroy {
   }
 
   /**
-   * HTTP discovery failed
+   * HTTP discovery failed. The startup, which asked for it, tries again.
    */
   public onHTTPDiscoveryError(error: string): void {
     console.log(`[ConnectionStateMachine] HTTP discovery failed: ${error}`);
-
-    if (this._httpRetryCount < this.config.httpRetryCount) {
-      this._httpRetryCount++;
-      this.setState(
-        ConnectionState.HTTPRetrying,
-        `HTTP connection failed. Retrying (${this._httpRetryCount}/${this.config.httpRetryCount})...`,
-        this._httpRetryCount,
-        this.config.httpRetryCount
-      );
-      this.scheduleHTTPRetry();
-    } else {
-      this.setState(
-        ConnectionState.PermanentFailure,
-        `HTTP connection failed after ${this.config.httpRetryCount} attempts. Check server URL.`,
-        this.config.httpRetryCount,
-        this.config.httpRetryCount
-      );
-    }
+    this.setState(ConnectionState.HTTPError, 'Cannot reach the Signal K server');
   }
 
   /**
@@ -305,7 +269,6 @@ export class ConnectionStateMachine implements OnDestroy {
     console.log(`[ConnectionStateMachine] Shutting down all connections: ${reason}`);
     this.clearRetryTimer();
     this.clearNotificationTimeout();
-    this._httpRetryCount = 0;
     this._webSocketRetryCount = 0;
     // Set to disconnected state to trigger cleanup in dependent services
     this.setState(ConnectionState.Disconnected, 'Application restarting...');
@@ -326,25 +289,6 @@ export class ConnectionStateMachine implements OnDestroy {
    */
   public isFullyConnected(): boolean {
     return this.currentState === ConnectionState.Connected;
-  }
-
-  /**
-   * Computes the total HTTP retry window: the delays between the retries, plus the time each retry may take.
-   *
-   * @param {number} graceMs Additional buffer added to the computed retry delay window.
-   * @param {number} attemptTimeoutMs Longest time one retry may take before it fails.
-   * @returns {number} Total retry window in milliseconds.
-   *
-   * @example
-   * const waitMs = this.connectionStateMachine.getHttpRetryWindowMs(2000, HTTP_DISCOVERY_TIMEOUT_MS);
-   */
-  public getHttpRetryWindowMs(graceMs = 0, attemptTimeoutMs = 0): number {
-    const totalRetryDelayMs = Array.from({ length: this.config.httpRetryCount }, (_, index) => {
-      const intervalIndex = Math.min(index, this.config.retryIntervals.length - 1);
-      return this.config.retryIntervals[intervalIndex];
-    }).reduce((sum, interval) => sum + interval, 0);
-
-    return totalRetryDelayMs + this.config.httpRetryCount * attemptTimeoutMs + graceMs;
   }
 
   /**
@@ -407,41 +351,19 @@ export class ConnectionStateMachine implements OnDestroy {
         return 2; // Connected
       case ConnectionState.HTTPError:
       case ConnectionState.WebSocketError:
-      case ConnectionState.HTTPRetrying:
       case ConnectionState.WebSocketRetrying:
         return 3; // Error/Retrying
       case ConnectionState.HTTPConnected:
         return 2; // Connected (HTTP level)
-      case ConnectionState.PermanentFailure:
-        return 5; // Permanent failure
       default:
         return 0;
     }
   }
 
-  private scheduleHTTPRetry(): void {
-    this.clearRetryTimer();
-    const retryIndex = Math.min(this._httpRetryCount - 1, this.config.retryIntervals.length - 1);
-    const delay = this.config.retryIntervals[retryIndex];
-
-    console.log(`[ConnectionStateMachine] Scheduling HTTP retry in ${delay}ms`);
-    this._retryTimeout = setTimeout(() => {
-      // Trigger the actual HTTP request via callback
-      // Don't change state here - let the HTTP result determine the new state
-      if (this._httpRetryCallback) {
-        console.log(`[ConnectionStateMachine] Executing HTTP retry ${this._httpRetryCount}/${this.config.httpRetryCount}`);
-        this._httpRetryCallback();
-      } else {
-        console.error('[ConnectionStateMachine] No HTTP retry callback set!');
-        this.setState(ConnectionState.Disconnected, 'HTTP retry callback not configured');
-      }
-    }, delay);
-  }
-
   private scheduleWebSocketRetry(): void {
     this.clearRetryTimer();
 
-    console.log(`[ConnectionStateMachine] Scheduling WebSocket retry in ${this.config.retryIntervals[1]}ms`);
+    console.log(`[ConnectionStateMachine] Scheduling WebSocket retry in ${this.config.webSocketRetryDelayMs}ms`);
     this._retryTimeout = setTimeout(() => {
       // Trigger WebSocket reconnection attempt via callback
       // Don't change state here - let the WebSocket result determine the new state
@@ -458,7 +380,7 @@ export class ConnectionStateMachine implements OnDestroy {
           this.config.webSocketRetryCount
         );
       }
-    }, this.config.retryIntervals[1]);
+    }, this.config.webSocketRetryDelayMs);
   }
 
   /**
@@ -501,7 +423,6 @@ export class ConnectionStateMachine implements OnDestroy {
   ngOnDestroy(): void {
     this.clearRetryTimer();
     this.clearNotificationTimeout();
-    this._httpRetryCallback = null;
     this._webSocketRetryCallback = null;
     this._currentState$?.complete();
     this._status$?.complete();

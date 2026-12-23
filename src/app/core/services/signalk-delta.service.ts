@@ -117,7 +117,6 @@ export class SignalKDeltaService implements OnDestroy {
             break;
           case ConnectionState.Disconnected:
           case ConnectionState.WebSocketError:
-          case ConnectionState.PermanentFailure:
             this.handleDisconnection();
             break;
         }

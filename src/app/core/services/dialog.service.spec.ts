@@ -1,7 +1,7 @@
 import { createEnvironmentInjector, EnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { of, Subject } from 'rxjs';
+import { firstValueFrom, of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { DialogService, IWidgetChoice } from './dialog.service';
 import type { DialogComponentData } from '../interfaces/dialog-data';
@@ -66,6 +66,19 @@ describe('DialogService', () => {
 
       expect(open.mock.calls[0][1]).toMatchObject({ disableClose: true, backdropClass: 'cdk-overlay-transparent-backdrop' });
     });
+  });
+
+  it('R4 asks to start fresh or cancel, says why and where a copy stays, and needs an answer', async () => {
+    const answered = firstValueFrom(service.openStartFreshDialog('It is too old.', 'browser').afterClosed());
+    TestBed.tick();
+    const dialog = document.querySelector('mat-dialog-container')!;
+    expect(dialog.textContent).toContain('It is too old. Do you want to start fresh?');
+    expect(dialog.textContent).toContain('in this browser');
+    expect(dialog.querySelector('[data-action="close"]')).toBeNull();
+
+    dialog.querySelector<HTMLButtonElement>('[data-action="secondary"]')!.click();
+
+    expect(await answered).toBe(false);
   });
 
   describe('the widget list', () => {

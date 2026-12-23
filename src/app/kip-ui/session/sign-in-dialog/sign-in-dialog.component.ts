@@ -1,13 +1,14 @@
 import { Component, ElementRef, Injector, afterNextRender, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogRef, MatDialogState, MatDialogTitle } from '@angular/material/dialog';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { AuthenticationService } from '../../../core/session/authentication.service';
+import { SignInCheckService } from '../../../core/session/sign-in-check.service';
 import { ssoProviderName } from '../../../core/session/sso-sign-in.util';
 import type { ISkHttpError } from '../../../core/interfaces/signalk-http.interfaces';
 
@@ -46,6 +47,7 @@ export type TSignInDialogResult = 'signed-in' | 'sso' | 'continue' | 'request-de
 })
 export class SignInDialogComponent {
   private readonly auth = inject(AuthenticationService);
+  private readonly signInCheck = inject(SignInCheckService);
   private readonly dialogRef = inject<MatDialogRef<SignInDialogComponent, TSignInDialogResult>>(MatDialogRef);
   protected readonly data = inject<ISignInDialogData>(MAT_DIALOG_DATA);
   private readonly injector = inject(Injector);
@@ -80,13 +82,16 @@ export class SignInDialogComponent {
     this.signingIn.set(true);
     this.error.set(null);
     const { username, password } = this.form.getRawValue();
-    const failure = await this.auth.login(username, password);
+    // Someone else is signed in: a new user whose configuration KIP cannot use may still change nothing (R4).
+    const outcome = this.data.startup
+      ? await this.auth.login(username, password) ?? 'signed-in'
+      : await this.signInCheck.signIn(username, password, () => this.dialogRef.getState() === MatDialogState.OPEN);
     this.signingIn.set(false);
-    if (failure) {
-      this.error.set(this.messageFor(failure));
+    if (typeof outcome === 'object') {
+      this.error.set(this.messageFor(outcome));
       return;
     }
-    this.dialogRef.close('signed-in');
+    this.dialogRef.close(outcome === 'signed-in' ? outcome : undefined);
   }
 
   protected useSignalKAccount(): void {

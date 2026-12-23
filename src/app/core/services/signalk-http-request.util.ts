@@ -99,7 +99,13 @@ export async function skHttpRequest<T>(
 
   try {
     const response = await firstValueFrom(
-      http.request<T>(method, url, { body: options.body, params: options.params, timeout: options.timeout, observe: 'response' })
+      http.request<T>(method, url, {
+        body: options.body,
+        params: options.params,
+        timeout: options.timeout,
+        ...(options.as !== undefined && { credentials: 'omit' as const, headers: options.as ? { authorization: `JWT ${options.as}` } : {} }),
+        observe: 'response'
+      })
     );
     const body: unknown = response.body;
     if (options.validate && !options.validate(body)) {

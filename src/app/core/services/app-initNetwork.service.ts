@@ -1,19 +1,25 @@
 import { inject, Service, signal } from '@angular/core';
-import { HTTP_DISCOVERY_TIMEOUT_MS, SignalKConnectionService } from "./signalk-connection.service";
+import { SignalKConnectionService } from "./signalk-connection.service";
 import { AuthenticationService, needsSignInPage } from '../session/authentication.service';
+import type { TConfigLoad } from '../config/config-loader';
 import type { ConfigService } from '../config/config.service';
+import { StartupProblem, StartupRetryService } from '../session/startup-retry.service';
 import { SsoSignInService } from '../session/sso-sign-in.service';
 import { ssoProviderName } from '../session/sso-sign-in.util';
 import { LocalConfigService } from '../config/local-config.service';
-import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { DialogService } from './dialog.service';
-import { ConnectionState, ConnectionStateMachine } from './connection-state-machine.service';
+import { ConnectionStateMachine } from './connection-state-machine.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 import type { DatasetStreamService } from './dataset-stream.service';
 
 /** Id of the status line under the startup spinner, in index.html. */
 const LOADER_STATUS_ID = 'loader-status';
-export type TBootstrapStatus = 'starting' | 'ready' | 'degraded';
+
+/** What failed, told to the user when a step of the startup does not succeed. */
+const UNREACHABLE = 'Cannot reach the Signal K server.';
+const CONFIGURATION_NOT_READ = 'The Signal K server could not read your configuration.';
+const CONFIGURATION_NOT_SAVED = 'The Signal K server could not save your new configuration.';
 
 /** Told when the server took the sign-in, but does not know this browser afterwards. */
 const SIGN_IN_NOT_KEPT_NOTICE = 'The server accepted the sign-in, but this browser did not keep it. Check that cookies are allowed for this address, then try again.';
@@ -27,19 +33,33 @@ const DEVICE_ACCESS_ENDED_NOTICE = 'This display\'s device access was removed or
 /** How the sign-in ended: someone is signed in or continues without, or the page is leaving for the SSO provider. */
 export type TSignInOutcome = 'done' | 'leaving';
 
-/** How the session's start ended. 'refused': the server refused the configuration to this user or device (401). */
-export type TSessionStartOutcome = 'start' | 'refused';
+/**
+ * How the session's start ended. 'refused': the server refused the configuration to this user or device (401).
+ * 'canceled': KIP cannot use their configuration, and they chose not to start fresh.
+ */
+export type TSessionStartOutcome = 'start' | 'refused' | 'canceled';
+
+/** What reading the configuration gave. 'refused': the server refused it (401). */
+type TConfigurationRead = Exclude<TConfigLoad, { kind: 'error' }> | 'refused';
 
 /** What the session's start needs from the session: its configuration, its first start and its datasets. */
 export interface ISessionStartParts {
-  config: Pick<InstanceType<typeof ConfigService>, 'loadForSession'>;
+  config: Pick<InstanceType<typeof ConfigService>, 'loadForSession' | 'access'>;
   /**
    * Gives a user or device that has no configuration on the server yet its first one.
    *
    * @param olderConfig An older KIP configuration is on the server.
-   * @returns False when the configuration it gives could not be saved.
+   * @returns How to save the configuration it gives: false when it could not be. It can be tried again.
    */
-  firstStart(olderConfig: boolean): Promise<boolean>;
+  firstStart(olderConfig: boolean): Promise<() => Promise<boolean>>;
+  /**
+   * Asks what to do about a configuration KIP cannot use.
+   *
+   * @param found What was read, and why KIP cannot use it.
+   * @returns How to start fresh in its place, which can be tried again; 'canceled' to change nothing; 'again' to read it
+   *   again, where nobody else can sign in.
+   */
+  startFresh(found: Extract<TConfigLoad, { kind: 'unusable' }>): Promise<(() => Promise<boolean>) | 'canceled' | 'again'>;
   datasets: Pick<DatasetStreamService, 'waitUntilReady'>;
 }
 
@@ -50,6 +70,9 @@ export interface ISessionStartParts {
  * - The sign-in (`signIn()`), when `needsSignIn()` or when a session has ended.
  * - The session's part (`startSession()`, through `SessionStartService`): loads the user's configuration, runs
  *   the first start of a user or device that has none, loads the datasets, then opens the live data stream.
+ *
+ * A step the server or the connection makes fail is tried until it succeeds (`StartupRetryService`): KIP never shows a
+ * session without its configuration, where nothing would be saved.
  */
 @Service()
 export class AppNetworkInitService {
@@ -60,93 +83,127 @@ export class AppNetworkInitService {
   private readonly connectionStateMachine = inject(ConnectionStateMachine);
   private readonly internetReachability = inject(InternetReachabilityService);
   private readonly dialogs = inject(DialogService);
-  /** Why the app's part of the startup failed: the session's part reports it. */
-  private appFailure: unknown = null;
-  private readonly _bootstrapStatus$ = new BehaviorSubject<TBootstrapStatus>('starting');
+  private readonly retry = inject(StartupRetryService);
   private readonly _startupStep = signal('');
   /** The step under way, for the startup spinner once Angular runs. */
   public readonly startupStep = this._startupStep.asReadonly();
 
   /**
-   * Runs the app's part of the startup, before Angular creates the app: connects and checks the session. A failure
-   * is kept for the session's part, which reports it.
+   * Runs the app's part of the startup, before Angular creates the app: connects and checks the session.
    *
+   * @returns Settles once the server answers, however long it takes.
    * @example await appNetworkInit.initNetworkServices();
    */
   public async initNetworkServices(): Promise<void> {
-    // The spinner shows the connection steps until the app starts.
-    const connectionSteps = this.connectionStateMachine.status$.subscribe(status => this.showStartupStep(status.message));
     this.preloadFonts();
     this.internetReachability.start();
-    try {
-      // The session check needs only the page's address: it runs while the server is discovered.
-      const sessionCheck = this.auth.refreshLoginStatus();
-      await this.connectToServer();
+    await this.retry.untilDone(() => this.connect(), step => this.showStartupStep(step));
+  }
 
-      this.showStartupStep('Checking sign-in...');
-      if ((await sessionCheck).kind === 'user') this.sso.resetAutoAttempts();
+  private async connect(): Promise<void> {
+    this.showStartupStep('Connecting to the Signal K server...');
+    // The session check needs only the page's address: it runs while the server is discovered.
+    const sessionCheck = this.auth.refreshLoginStatus();
+    try {
+      await this.connection.initializeConnection();
     } catch (error) {
-      this.appFailure = error;
-    } finally {
-      connectionSteps.unsubscribe();
+      throw new StartupProblem(UNREACHABLE, error);
     }
+    this.showStartupStep('Checking sign-in...');
+    const { kind } = await sessionCheck;
+    if (kind === 'unknown') throw new StartupProblem(UNREACHABLE);
+    if (kind === 'user') this.sso.resetAutoAttempts();
   }
 
   /**
    * Whether KIP must ask to sign in before a session starts: nobody is signed in, and the server requires it or this
-   * display expects a user. Not when the server could not be reached: there is nothing to sign in to.
+   * display expects a user.
    *
    * @returns True to call `signIn()`.
    * @example if (appNetworkInit.needsSignIn()) await appNetworkInit.signIn();
    */
   public needsSignIn(): boolean {
-    return this.appFailure === null && needsSignInPage(this.auth.session(), this.localConfig.signInExpected());
+    return needsSignInPage(this.auth.session(), this.localConfig.signInExpected());
   }
 
   /**
    * Runs the session's part of the startup: loads the session's configuration (where it is read follows the
    * session), gives a user or device without one its first configuration, loads the datasets so the widgets find
-   * their data, then opens the live data stream. A startup that failed goes on degraded: KIP shows the session
-   * without the user's configuration, until the page is reloaded.
+   * their data, then opens the live data stream.
    *
    * @param session The session's configuration, first start and datasets.
-   * @returns 'refused' when the server refused the configuration: nothing is open. Else 'start'.
+   * @returns 'refused' or 'canceled' when nothing opens for this user or device. Else 'start', also when someone
+   *   else took over meanwhile: the caller compares the identity.
    *
    * @example const outcome = await appNetworkInit.startSession({ config, firstStart, datasets });
    */
   public async startSession(session: ISessionStartParts): Promise<TSessionStartOutcome> {
-    const connectionSteps = this.connectionStateMachine.status$.subscribe(status => this.showStartupStep(status.message));
-    let degraded = false;
-    try {
-      const failure = this.appFailure;
-      this.appFailure = null; // told once: a later session has its own start
-      if (failure) throw failure;
-      // KIP may have started before the server: another session connects first.
-      if (!this.connectionStateMachine.isHTTPConnected()) await this.connectToServer();
-      this.showStartupStep('Loading configuration...');
-      const found = await session.config.loadForSession();
-      if (found.kind === 'error') {
-        if (found.status !== 401) throw new Error(`[AppInit Network Service] The configuration could not be read (HTTP ${found.status ?? 0})`);
-        console.warn('[AppInit Network Service] The server refused the configuration to this user or device.');
-        return 'refused';
-      }
-      if (found.kind === 'missing') {
-        this.showStartupStep('Preparing the configuration...');
-        if (!await session.firstStart(found.legacyUpgradeAvailable)) throw new Error('[AppInit Network Service] The first configuration could not be saved');
-      }
-
-      // Datasets after authentication, so History API calls are authenticated, and before any widget is created.
-      this.showStartupStep('Loading history...');
-      await session.datasets.waitUntilReady();
-    } catch (error) {
-      degraded = true;
-      console.warn('[AppInit Network Service] Startup continuing in degraded mode to allow UI feedback.', error);
-      this._bootstrapStatus$.next('degraded');
-    } finally {
-      connectionSteps.unsubscribe();
+    const identity = this.auth.identity();
+    const show = (step: string): void => this.showStartupStep(step);
+    const read = (): Promise<TConfigurationRead> => this.readConfiguration(session);
+    let found: TConfigurationRead | 'saved' | null = await this.retry.untilDone(read, show, identity);
+    while (found !== 'saved') {
+      if (!found) return 'start';
+      if (found === 'refused') return 'refused';
+      if (found.kind === 'loaded') break;
+      show('');
+      const next: Awaited<ReturnType<ISessionStartParts['startFresh']>> = found.kind === 'missing'
+        ? await session.firstStart(found.legacyUpgradeAvailable)
+        : await session.startFresh(found);
+      if (next === 'canceled') return 'canceled';
+      found = await this.retry.untilDone(next === 'again' ? read : this.savingFirst(next, found.kind, session), show, identity);
     }
-    this.finishStartup(degraded);
+
+    // Datasets after authentication, so History API calls are authenticated, and before any widget is created.
+    show('Loading history...');
+    await session.datasets.waitUntilReady();
+    this.connectionStateMachine.enableWebSocketMode();
+    this.connectionStateMachine.startWebSocketConnection();
     return 'start';
+  }
+
+  private async readConfiguration(session: ISessionStartParts): Promise<TConfigurationRead> {
+    this.showStartupStep('Loading configuration...');
+    const found = await session.config.loadForSession();
+    if (found.kind !== 'error') return found;
+    if (found.status === 401) {
+      console.warn('[AppInit Network Service] The server refused the configuration to this user or device.');
+      return 'refused';
+    }
+    throw new StartupProblem(found.status ? CONFIGURATION_NOT_READ : UNREACHABLE, `HTTP ${found.status ?? 'none'}`);
+  }
+
+  /**
+   * The step that saves the configuration a session starts from. A new try looks again first: meanwhile, the same user
+   * may have started on another display, whose dashboards must stay, or have lost their access.
+   *
+   * @returns The step. It gives 'saved', or what it found instead of what the save was for.
+   */
+  private savingFirst(save: () => Promise<boolean>, was: 'missing' | 'unusable', session: ISessionStartParts): () => Promise<TConfigurationRead | 'saved'> {
+    const storage = session.config.access().storage;
+    let tried = false;
+    return async () => {
+      if (tried) {
+        await this.auth.refreshLoginStatus();
+        const now = await this.readConfiguration(session);
+        if (now === 'refused' || now.kind !== was || session.config.access().storage !== storage) return now;
+      }
+      tried = true;
+      this.showStartupStep('Preparing the configuration...');
+      if (await save()) return 'saved';
+      throw new StartupProblem(CONFIGURATION_NOT_SAVED);
+    };
+  }
+
+  /**
+   * Tells that the startup stopped on an error KIP did not expect, instead of a spinner that never ends.
+   *
+   * @param error The error.
+   * @example try { await start(); } catch (error) { appNetworkInit.startupFailed(error); }
+   */
+  public startupFailed(error: unknown): void {
+    console.error('[AppInit Network Service] KIP could not start', error);
+    this.showStartupStep('KIP could not start: an unexpected error happened. Reload the page to try again.');
   }
 
   /**
@@ -157,84 +214,6 @@ export class AppNetworkInitService {
    */
   public endSession(): void {
     this.connectionStateMachine.stopWebSocket();
-  }
-
-  /** Marks startup done (or degraded), then opens the WebSocket. */
-  private finishStartup(startupDegraded: boolean): void {
-    if (!startupDegraded) {
-      this._bootstrapStatus$.next('ready');
-    }
-    console.log("[AppInit Network Service] Initialization completed");
-    // Enable WebSocket functionality now that initialization is complete
-    this.connectionStateMachine.enableWebSocketMode();
-
-    // Start WebSocket connection if HTTP discovery was successful
-    if (this.connectionStateMachine.isHTTPConnected()) {
-      console.log("[AppInit Network Service] Starting WebSocket connection after initialization");
-      this.connectionStateMachine.startWebSocketConnection();
-    }
-  }
-
-  /**
-   * Emits the APP_INITIALIZER bootstrap lifecycle status.
-   *
-   * @returns {Observable<TBootstrapStatus>} Stream of bootstrap status values.
-   *
-   * @example
-   * this.appNetworkInit.bootstrapStatus$
-   *   .subscribe(status => console.log('Bootstrap status', status));
-   */
-  public get bootstrapStatus$(): Observable<TBootstrapStatus> {
-    return this._bootstrapStatus$.asObservable();
-  }
-
-  /**
-   * Connects to the Signal K server that serves KIP. The state machine retries any failed discovery, a request that
-   * gets no answer included: startup waits for its last attempt, and goes on as usual when one of them connects.
-   */
-  private async connectToServer(): Promise<void> {
-    try {
-      await this.connection.initializeConnection();
-    } catch (error) {
-      console.warn('[AppInit Network Service] Connection failed. Waiting for the HTTP retries.', error);
-      const finalState = await this.waitForHttpRetryCompletion();
-      if (finalState === ConnectionState.HTTPConnected || this.connectionStateMachine.isHTTPConnected()) {
-        console.log('[AppInit Network Service] Connection recovered during the HTTP retries.');
-        return;
-      }
-      throw new Error('[AppInit Network Service] Signal K server unreachable after HTTP retries', { cause: error });
-    }
-  }
-
-  private async waitForHttpRetryCompletion(timeoutMs?: number): Promise<ConnectionState | null> {
-    // Each retry can take as long as its request timeout, on top of the delays between them.
-    const effectiveTimeoutMs = timeoutMs ?? this.connectionStateMachine.getHttpRetryWindowMs(2000, HTTP_DISCOVERY_TIMEOUT_MS);
-    const terminalStates = new Set<ConnectionState>([
-      ConnectionState.HTTPConnected,
-      ConnectionState.PermanentFailure,
-    ]);
-
-    const current = this.connectionStateMachine.currentState;
-    if (terminalStates.has(current)) {
-      return current;
-    }
-
-    return new Promise<ConnectionState | null>((resolve) => {
-      const timeoutId = window.setTimeout(() => {
-        subscription.unsubscribe();
-        resolve(null);
-      }, effectiveTimeoutMs);
-
-      const subscription = this.connectionStateMachine.state$.subscribe((state: ConnectionState) => {
-        if (!terminalStates.has(state)) {
-          return;
-        }
-
-        clearTimeout(timeoutId);
-        subscription.unsubscribe();
-        resolve(state);
-      });
-    });
   }
 
   /**
@@ -250,7 +229,8 @@ export class AppNetworkInitService {
   public async signIn(notice?: string, refused: string | null = null): Promise<TSignInOutcome> {
     const sso = this.auth.session().sso;
     // Automatic SSO (D14): only for someone who chose to sign in on this display, not after a Sign out.
-    if (sso.enabled && sso.autoLogin && this.localConfig.signInExpected() && this.sso.autoSignIn(sso) === 'redirected') {
+    // Nor for one who is still signed in, but for whom nothing opens: the provider would only bring them back.
+    if (!refused && sso.enabled && sso.autoLogin && this.localConfig.signInExpected() && this.sso.autoSignIn(sso) === 'redirected') {
       this.showStartupStep(`Signing in with ${ssoProviderName(sso)}...`);
       return 'leaving';
     }

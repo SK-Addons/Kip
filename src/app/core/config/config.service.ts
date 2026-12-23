@@ -7,7 +7,7 @@ import type { IAppConfig, IConfig } from '../interfaces/app-settings.interfaces'
 import { ApplicationDataApiClientService, type IJsonPatchOperation } from '../services/application-data-api-client.service';
 import { ToastService } from '../services/toast.service';
 import type { Dashboard } from '../services/dashboard.service';
-import { isKipConfiguration, LATEST_CONFIG_VERSION, NOT_A_CONFIGURATION_MESSAGE, READ_ONLY_SAVE_MESSAGE } from './config-file';
+import { isKipConfiguration, LATEST_CONFIG_VERSION, NOT_A_CONFIGURATION_MESSAGE, READ_ONLY_SAVE_MESSAGE, whyUnusable } from './config-file';
 import type { TConfigStorage } from './config-access';
 import { blankConfig, loadFromBrowser, loadFromServer, loadReadOnly, startingConfig, TConfigLoad } from './config-loader';
 import { DemoAppConfig, DemoDashboardsConfig, DemoThemeConfig } from '../../../default-config/config.demo.const';
@@ -139,10 +139,12 @@ export const ConfigService = signalStore(
      * save is told too, and the configuration shown stays.
      *
      * @param document The new configuration.
+     * @param quiet A failed save is not told: the caller tries again.
+     * @param replaced What it takes the place of, to keep a copy of.
      * @returns True once it is saved and shown.
      * @example await config.replaceDocument(restored);
      */
-    const replaceDocument = async (document: IConfig): Promise<boolean> => {
+    const replaceDocument = async (document: IConfig, quiet = false, replaced?: unknown): Promise<boolean> => {
       if (!store.access().canReplace) {
         tell(READ_ONLY_SAVE_MESSAGE);
         return false;
@@ -151,10 +153,16 @@ export const ConfigService = signalStore(
         tell(NOT_A_CONFIGURATION_MESSAGE);
         return false;
       }
-      const result = await store._writer.replace(document);
+      // Such as the copy kept of one: saved, it would stop KIP at its next start (R4).
+      const unusable = whyUnusable(document);
+      if (unusable) {
+        tell(unusable);
+        return false;
+      }
+      const result = await store._writer.replace(document, replaced);
       if (!result.ok) {
         // The session is over: its user is gone, and the next one asked for nothing.
-        if (result.error.reason !== 'cancelled') tell(`Configuration not saved: ${result.error.message}`);
+        if (!quiet && result.error.reason !== 'cancelled') tell(`Configuration not saved: ${result.error.message}`);
         return false;
       }
       load(document);
@@ -169,14 +177,17 @@ export const ConfigService = signalStore(
        * Reads the configuration where the session's access says, and takes it: the user's or device's on the
        * server, a read-only one with its fallbacks, or this browser's. It can be called again for another session.
        *
-       * @returns What was found; on `missing` or `error` the store keeps waiting.
+       * @returns What was found; on anything but `loaded` the store keeps waiting.
        * @example const found = await config.loadForSession(); if (found.kind === 'missing') askFirstStartQuestions();
        */
       async loadForSession(): Promise<TConfigLoad> {
         patchState(store, { status: 'loading' });
         store._writer.setActive(false);
         const found = await loaders[store.access().storage]();
-        if (found.kind === 'loaded') load(found.document);
+        if (found.kind !== 'loaded') return found;
+        const why = whyUnusable(found.document);
+        if (why) return { kind: 'unusable', why, document: found.document };
+        load(found.document);
         return found;
       },
 
@@ -209,12 +220,23 @@ export const ConfigService = signalStore(
        * Starts again from the starting configuration: on the server, the admin's template when there is one, else
        * KIP's blank configuration; in this browser, the blank one.
        *
+       * @param quiet A failed save is not told: the caller tries again.
+       * @param replaced What it takes the place of, to keep a copy of.
        * @returns True once it is saved and shown.
        * @example await config.resetConfiguration();
        */
-      async resetConfiguration(): Promise<boolean> {
+      async resetConfiguration(quiet = false, replaced?: unknown): Promise<boolean> {
         // This browser does not read the admin's template: it starts from KIP's blank configuration (C1).
-        return replaceDocument(store.access().storage === 'browser' ? blankConfig() : await startingConfig(store._client));
+        return replaceDocument(store.access().storage === 'browser' ? blankConfig() : await startingConfig(store._client), quiet, replaced);
+      },
+
+      /**
+       * Shows the starting configuration without saving it: a read-only session whose own cannot be used.
+       *
+       * @example await config.visitFresh();
+       */
+      async visitFresh(): Promise<void> {
+        load(await startingConfig(store._client));
       },
 
       /**
@@ -317,6 +339,12 @@ export const ConfigService = signalStore(
           void store.loadForSession().then(found => {
             if (found.kind === 'loaded') {
               store._toast.show(CONFLICT_MESSAGE, 0, false, 'issue');
+              return;
+            }
+            if (found.kind === 'unusable') {
+              // Nothing more is written into it (R4): the start of the next session asks what to do.
+              patchState(store, { status: before });
+              store._toast.show(`${found.why} It changed on another device: your changes here are no longer saved. Reload KIP.`, 0, false, 'problem');
               return;
             }
             // Not read: KIP keeps what it shows and saves again; the next change meets the conflict again if it lasts.

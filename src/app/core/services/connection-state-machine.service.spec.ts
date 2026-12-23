@@ -28,22 +28,6 @@ describe('ConnectionStateMachine', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should calculate HTTP retry window from retry intervals', () => {
-    const retryWindowMs = service.getHttpRetryWindowMs();
-
-    expect(retryWindowMs).toBe(10000);
-  });
-
-  it('should add grace period to HTTP retry window', () => {
-    const retryWindowMs = service.getHttpRetryWindowMs(2000);
-
-    expect(retryWindowMs).toBe(12000);
-  });
-
-  it('adds the time each retry may take to the HTTP retry window', () => {
-    expect(service.getHttpRetryWindowMs(2000, 10000)).toBe(42000);
-  });
-
   describe('when KIP comes back', () => {
     it('leaves a WebSocket retry under way to its own timer', () => {
       service.enableWebSocketMode();

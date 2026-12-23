@@ -24,7 +24,7 @@ export interface IEndpointStatus {
 }
 
 /** Longest time (ms) a Signal K discovery request may take before it fails. */
-export const HTTP_DISCOVERY_TIMEOUT_MS = 10000;
+const HTTP_DISCOVERY_TIMEOUT_MS = 10000;
 
 @Injectable({
   providedIn: 'root'
@@ -32,15 +32,6 @@ export const HTTP_DISCOVERY_TIMEOUT_MS = 10000;
 export class SignalKConnectionService {
   private readonly TIMEOUT_DURATION = HTTP_DISCOVERY_TIMEOUT_MS;
   private connectionStateMachine = inject(ConnectionStateMachine);
-
-  constructor() {
-    // Register HTTP retry callback with the ConnectionStateMachine
-    this.connectionStateMachine.setHTTPRetryCallback(() => {
-      console.log(`[SignalKConnectionService] Retrying connection to ${this.serverUrl}`);
-      // A failure is told to the state machine, which decides on the next retry.
-      this.performHTTPDiscovery().catch(() => undefined);
-    });
-  }
 
   public serverServiceEndpoint$: BehaviorSubject<IEndpointStatus> = new BehaviorSubject<IEndpointStatus>({
     operation: 0,
@@ -73,9 +64,9 @@ export class SignalKConnectionService {
 
   /**
    * Connects to the Signal K server that serves KIP ({@link serverUrl}): retrieves the server's
-   * endpoint information and starts the HTTP discovery process.
+   * endpoint information. One attempt: the startup tries again.
    *
-   * @return {Promise<void>} - A promise that resolves when the operation is complete.
+   * @return {Promise<void>} - Settles once the server is known; rejects when it is not.
    *
    * @example
    * await connection.initializeConnection();
@@ -93,7 +84,7 @@ export class SignalKConnectionService {
   }
 
   /**
-   * Runs the HTTP discovery and publishes its result, without changing the ConnectionStateMachine retry count.
+   * Runs the HTTP discovery and publishes its result.
    */
   private async performHTTPDiscovery(): Promise<void> {
     try {

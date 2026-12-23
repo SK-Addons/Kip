@@ -2,7 +2,9 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { IConfigAccess } from '../config/config-access';
 import { ConfigService } from '../config/config.service';
+import type { ISession } from '../interfaces/signalk-auth.interfaces';
 import { SettingsSyncService } from '../config/settings-sync.service';
 import { ConfigurationUpgradeService } from '../config-upgrade/configuration-upgrade.service';
 import { AppNetworkInitService, ISessionStartParts, TSessionStartOutcome } from '../services/app-initNetwork.service';
@@ -11,6 +13,8 @@ import { DatasetStreamService } from '../services/dataset-stream.service';
 import { DialogService } from '../services/dialog.service';
 import { SignalKDeltaService } from '../services/signalk-delta.service';
 import { AuthenticationService } from './authentication.service';
+import { SignInCheckService } from './sign-in-check.service';
+import { StartupRetryService } from './startup-retry.service';
 import { SessionStartService } from './session-start.service';
 
 describe('SessionStartService', () => {
@@ -21,7 +25,15 @@ describe('SessionStartService', () => {
   const endSession = vi.fn();
   const isDeviceSession = signal(false);
   const identity = signal('user:skipper');
-  const config = { loadForSession: vi.fn(), resetConfiguration: vi.fn(), replaceDocument: vi.fn() };
+  const kind = signal<ISession['kind']>('user');
+  const session = () => ({ kind: kind() });
+  const access = signal<Pick<IConfigAccess, 'storage' | 'canReplace'>>({ storage: 'server', canReplace: true });
+  const config = { loadForSession: vi.fn(), resetConfiguration: vi.fn(), replaceDocument: vi.fn(), visitFresh: vi.fn(), access };
+  const signInCheck = { takeAgreement: vi.fn<(identity: string) => boolean>() };
+  const openStartFreshDialog = vi.fn();
+  const openUnsupportedConfigurationDialog = vi.fn();
+  /** The dialogs are only passed on: the answers are given here. */
+  const answer = vi.fn<() => Promise<boolean>>();
   const datasets = { waitUntilReady: vi.fn() };
 
   const startWith = (outcome: TSessionStartOutcome): SessionStartService => {
@@ -44,8 +56,10 @@ describe('SessionStartService', () => {
         { provide: DatasetStreamService, useValue: datasets },
         { provide: SignalKDeltaService, useValue: {} },
         { provide: DataService, useValue: {} },
-        { provide: AuthenticationService, useValue: { isDeviceSession, identity } },
-        { provide: DialogService, useValue: { openFirstStartDialog } },
+        { provide: AuthenticationService, useValue: { isDeviceSession, identity, session } },
+        { provide: DialogService, useValue: { openFirstStartDialog, openStartFreshDialog, openUnsupportedConfigurationDialog } },
+        { provide: StartupRetryService, useValue: { answer } },
+        { provide: SignInCheckService, useValue: signInCheck },
         { provide: ConfigurationUpgradeService, useValue: { runUpgrade } },
         { provide: SettingsSyncService, useFactory: () => { settingsSynced(); return {}; } }
       ]
@@ -98,7 +112,7 @@ describe('SessionStartService', () => {
       }
       openFirstStartDialog.mockReturnValue(of(answer));
       startSession.mockImplementation(async parts => {
-        saved = await parts.firstStart(olderConfig);
+        saved = await (await parts.firstStart(olderConfig))();
         return 'start';
       });
       await TestBed.inject(SessionStartService).start();
@@ -129,7 +143,7 @@ describe('SessionStartService', () => {
     it('C2/C6 keeps the dashboards of this browser when asked', async () => {
       await firstStart(false, true, true);
 
-      expect(config.replaceDocument).toHaveBeenCalledWith(expect.objectContaining({ dashboards: [{ id: 'kept', configuration: [] }] }));
+      expect(config.replaceDocument).toHaveBeenCalledWith(expect.objectContaining({ dashboards: [{ id: 'kept', configuration: [] }] }), true);
       expect(config.resetConfiguration).not.toHaveBeenCalled();
     });
 
@@ -145,7 +159,7 @@ describe('SessionStartService', () => {
       const answer = new Subject<boolean>();
       openFirstStartDialog.mockReturnValue(answer);
       startSession.mockImplementation(async parts => {
-        saved = await parts.firstStart(true);
+        saved = await (await parts.firstStart(true))();
         return 'start';
       });
       const started = TestBed.inject(SessionStartService).start();
@@ -165,6 +179,97 @@ describe('SessionStartService', () => {
       await firstStart(false, false);
 
       expect(saved).toBe(false);
+    });
+  });
+
+  describe('R4 a configuration KIP cannot use', () => {
+    const document = { app: { configVersion: 99 } };
+    const why = 'Your configuration comes from a newer, unsupported version of KIP.';
+    /** What the service chose. */
+    let next: Awaited<ReturnType<ISessionStartParts['startFresh']>>;
+
+    const startFresh = async (): Promise<void> => {
+      startSession.mockImplementation(async parts => {
+        next = await parts.startFresh({ kind: 'unusable', why, document });
+        return 'start';
+      });
+      await TestBed.inject(SessionStartService).start();
+    };
+    const save = () => typeof next === 'function' ? next() : Promise.reject(new Error(`nothing to save: ${next}`));
+
+    beforeEach(() => {
+      kind.set('user');
+      access.set({ storage: 'server', canReplace: true });
+      answer.mockReset();
+      signInCheck.takeAgreement.mockReset().mockReturnValue(false);
+      openStartFreshDialog.mockReset();
+      openUnsupportedConfigurationDialog.mockReset();
+      config.visitFresh.mockReset().mockResolvedValue(undefined);
+    });
+
+    it('starts fresh when the user chooses to, and hands over the old one to keep a copy', async () => {
+      answer.mockResolvedValue(true);
+
+      await startFresh();
+      expect(openStartFreshDialog).toHaveBeenCalledWith(why, 'server', true);
+      expect(config.resetConfiguration).not.toHaveBeenCalled();
+
+      expect(await save()).toBe(true);
+      expect(config.resetConfiguration).toHaveBeenCalledWith(true, document);
+    });
+
+    it.each(['user', 'anonymous'] as const)('changes nothing when they cancel (%s)', async who => {
+      kind.set(who);
+      answer.mockResolvedValue(false);
+
+      await startFresh();
+
+      expect(next).toBe('canceled');
+      expect(config.resetConfiguration).not.toHaveBeenCalled();
+    });
+
+    it('does not ask again who agreed at the sign-in', async () => {
+      signInCheck.takeAgreement.mockReturnValue(true);
+
+      await startFresh();
+      await save();
+
+      expect(signInCheck.takeAgreement).toHaveBeenCalledWith('user:skipper');
+      expect(openStartFreshDialog).not.toHaveBeenCalled();
+      expect(config.resetConfiguration).toHaveBeenCalledWith(true, document);
+    });
+
+    it.each(['device', 'open'] as const)('offers to try again after Cancel when nobody else can sign in (%s)', async who => {
+      kind.set(who);
+      answer.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+      await startFresh();
+
+      expect(openUnsupportedConfigurationDialog).toHaveBeenCalledWith(expect.arrayContaining([why]), 'Try again');
+      expect(next).toBe('again');
+    });
+
+    it('asks nothing more once someone else took over while the question waited', async () => {
+      kind.set('device');
+      answer.mockImplementationOnce(async () => { identity.set('user:crew'); return false; });
+
+      await startFresh();
+      identity.set('user:skipper');
+
+      expect(openUnsupportedConfigurationDialog).not.toHaveBeenCalled();
+      expect(next).toBe('canceled');
+    });
+
+    it('tells a read-only user, who has nothing to replace, and shows a fresh one for the visit', async () => {
+      access.set({ storage: 'server-read-only', canReplace: false });
+      answer.mockResolvedValue(true);
+
+      await startFresh();
+      expect(await save()).toBe(true);
+
+      expect(openUnsupportedConfigurationDialog).toHaveBeenCalledWith(expect.arrayContaining([why]), 'OK');
+      expect(config.visitFresh).toHaveBeenCalledOnce();
+      expect(config.resetConfiguration).not.toHaveBeenCalled();
     });
   });
 });
