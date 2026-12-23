@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, afterEach, vi } from 'vitest';
+import { beforeEach, describe, expect, it, afterEach } from 'vitest';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { PluginConfigClientService } from './plugin-config-client.service';
@@ -43,184 +43,67 @@ describe('PluginConfigClientService', () => {
         expect(await failing).toBeNull();
     });
 
-    it('enables several plugins, and gives those that failed', async () => {
-        const setEnabled = vi.spyOn(service, 'setPluginEnabled')
-            .mockImplementation(async id => ({ ok: id !== 'tracks' }) as Awaited<ReturnType<PluginConfigClientService['setPluginEnabled']>>);
+    const PLUGINS = 'http://localhost:3000/plugins';
+    const autopilot = { id: 'autopilot', name: 'Autopilot', data: { configuration: { vendor: 'raymarine', mode: 'auto' }, enabled: false, enableLogging: true } };
+    const answered = () => new Promise(resolve => setTimeout(resolve));
 
-        expect(await service.enablePlugins(['freeboard-sk', 'tracks'])).toEqual(['tracks']);
-        expect(setEnabled.mock.calls).toEqual([['freeboard-sk', true], ['tracks', true]]);
-    });
+    describe('getPlugin', () => {
+        it('gives the plugin with its options', async () => {
+            const promise = service.getPlugin('autopilot');
+            httpMock.expectOne(PLUGINS).flush([{ id: 'tracks', data: {} }, autopilot]);
 
-    it('should list plugins and normalize state', async () => {
-        const promise = service.listPlugins();
-
-        const req = httpMock.expectOne('http://localhost:3000/plugins');
-        expect(req.request.method).toBe('GET');
-        req.flush([
-            {
-                id: 'autopilot',
-                name: 'Autopilot',
-                packageName: 'autopilot',
-                keywords: ['nav'],
-                version: '1.0.0',
-                description: 'Autopilot plugin',
-                schema: { type: 'object' },
-                data: {
-                    configuration: { provider: 'raymarine' },
-                    enabled: true,
-                    enableLogging: false,
-                    enableDebug: false
-                }
-            }
-        ]);
-
-        const result = await promise;
-        expect(result.ok).toBe(true);
-        if (!result.ok) {
-            return;
-        }
-        expect(result.data.length).toBe(1);
-        expect(result.data[0].id).toBe('autopilot');
-        expect(result.data[0].state.enabled).toBe(true);
-        expect(result.capabilities.listSupported).toBe(true);
-    });
-
-    it('should fallback to /plugins list when /plugins/{id} returns 404', async () => {
-        const promise = service.getPlugin('autopilot');
-
-        const detailReq = httpMock.expectOne('http://localhost:3000/plugins/autopilot');
-        expect(detailReq.request.method).toBe('GET');
-        detailReq.flush({}, { status: 404, statusText: 'Not Found' });
-
-        await Promise.resolve();
-
-        const listReq = httpMock.expectOne('http://localhost:3000/plugins');
-        expect(listReq.request.method).toBe('GET');
-        listReq.flush([
-            {
-                id: 'autopilot',
-                name: 'Autopilot',
-                packageName: 'autopilot',
-                keywords: [],
-                version: '1.0.0',
-                description: 'Autopilot plugin',
-                schema: null,
-                data: {
-                    configuration: {},
-                    enabled: true,
-                    enableLogging: false,
-                    enableDebug: false
-                }
-            }
-        ]);
-
-        const result = await promise;
-        expect(result.ok).toBe(true);
-        expect(result.capabilities.detailSupported).toBe(false);
-        expect(result.capabilities.detailFallbackToList).toBe(true);
-    });
-
-    it('should preserve unknown keys when saving partial config', async () => {
-        const promise = service.savePluginConfig('autopilot', {
-            configuration: { mode: 'wind' }
+            expect(await promise).toMatchObject({
+                ok: true,
+                data: { id: 'autopilot', state: { configuration: { vendor: 'raymarine', mode: 'auto' }, enabled: false, enableLogging: true, enableDebug: false } }
+            });
         });
 
-        const detailReq = httpMock.expectOne('http://localhost:3000/plugins/autopilot');
-        detailReq.flush({}, { status: 404, statusText: 'Not Found' });
+        it('tells a plugin the server does not have from a server that fails', async () => {
+            const missing = service.getPlugin('autopilot');
+            httpMock.expectOne(PLUGINS).flush([]);
+            expect(await missing).toMatchObject({ ok: false, error: { reason: 'not-found' } });
 
-        await Promise.resolve();
-
-        const listReq = httpMock.expectOne('http://localhost:3000/plugins');
-        listReq.flush([
-            {
-                id: 'autopilot',
-                name: 'Autopilot',
-                packageName: 'autopilot',
-                keywords: [],
-                version: '1.0.0',
-                description: 'Autopilot plugin',
-                schema: null,
-                data: {
-                    configuration: { vendor: 'raymarine', mode: 'auto' },
-                    enabled: true,
-                    enableLogging: false,
-                    enableDebug: false
-                }
-            }
-        ]);
-
-        await new Promise(resolve => setTimeout(resolve, 0));
-
-        const saveReq = httpMock.expectOne('http://localhost:3000/plugins/autopilot/config');
-        expect(saveReq.request.method).toBe('POST');
-        expect(saveReq.request.body.configuration.vendor).toBe('raymarine');
-        expect(saveReq.request.body.configuration.mode).toBe('wind');
-        saveReq.flush({ ok: true });
-
-        const result = await promise;
-        expect(result.ok).toBe(true);
+            const failing = service.getPlugin('autopilot');
+            httpMock.expectOne(PLUGINS).flush(null, { status: 401, statusText: 'Unauthorized' });
+            expect(await failing).toMatchObject({ ok: false, error: { reason: 'unauthorized' } });
+        });
     });
 
-    it('should validate dependency as config-mismatch when required keys differ', async () => {
-        const promise = service.validateDependency({
-            pluginId: 'autopilot',
-            requiredConfig: { provider: 'pypilot' }
+    describe('savePluginConfig', () => {
+        it('keeps the options the request does not give', async () => {
+            const promise = service.savePluginConfig('autopilot', { configuration: { mode: 'wind' } });
+            httpMock.expectOne(PLUGINS).flush([autopilot]);
+            await answered();
+
+            const save = httpMock.expectOne(`${PLUGINS}/autopilot/config`);
+            expect(save.request.method).toBe('POST');
+            expect(save.request.body).toEqual({ configuration: { vendor: 'raymarine', mode: 'wind' }, enabled: false, enableLogging: true, enableDebug: false });
+            save.flush('"Saved"');
+            expect((await promise).ok).toBe(true);
         });
 
-        const detailReq = httpMock.expectOne('http://localhost:3000/plugins/autopilot');
-        detailReq.flush({}, { status: 404, statusText: 'Not Found' });
+        it.each([
+            ['the list fails', null, { status: 500, statusText: 'Server Error' }],
+            ['the server could not read them', [{ id: 'autopilot', data: null }], {}]
+        ])('saves nothing over options KIP could not read: %s', async (_case, body, status) => {
+            const promise = service.savePluginConfig('autopilot', { enabled: true });
+            httpMock.expectOne(PLUGINS).flush(body, status);
 
-        await Promise.resolve();
-
-        const listReq = httpMock.expectOne('http://localhost:3000/plugins');
-        listReq.flush([
-            {
-                id: 'autopilot',
-                name: 'Autopilot',
-                packageName: 'autopilot',
-                keywords: [],
-                version: '1.0.0',
-                description: 'Autopilot plugin',
-                schema: null,
-                data: {
-                    configuration: { provider: 'raymarine' },
-                    enabled: true,
-                    enableLogging: false,
-                    enableDebug: false
-                }
-            }
-        ]);
-
-        const result = await promise;
-        expect(result.ok).toBe(true);
-        if (!result.ok) {
-            return;
-        }
-        expect(result.data.status).toBe('config-mismatch');
-        expect(result.data.missingKeys).toEqual(['provider']);
+            expect((await promise).ok).toBe(false);
+            httpMock.expectNone(`${PLUGINS}/autopilot/config`);
+        });
     });
 
-    it('should normalize schema and flag unsupported keywords', () => {
-        const normalized = service.normalizePluginSchema({
-            type: 'object',
-            properties: {
-                mode: {
-                    type: 'string',
-                    enum: ['auto', 'wind']
-                },
-                advanced: {
-                    type: 'object',
-                    oneOf: [{ type: 'object' }]
-                }
-            },
-            required: ['mode']
-        });
+    it('enables several plugins with the configuration they have, and gives those that failed', async () => {
+        const promise = service.enablePlugins(['autopilot', 'tracks', 'gone']);
+        httpMock.expectOne(PLUGINS).flush([autopilot, { id: 'tracks', data: {} }]);
+        await answered();
 
-        expect(normalized.hasSchema).toBe(true);
-        expect(normalized.fields.length).toBe(2);
-        const modeField = normalized.fields.find(field => field.key === 'mode');
-        expect(modeField?.required).toBe(true);
-        const advancedField = normalized.fields.find(field => field.key === 'advanced');
-        expect(advancedField?.unsupportedKeywords).toContain('oneOf');
+        const save = httpMock.expectOne(`${PLUGINS}/autopilot/config`);
+        expect(save.request.body).toMatchObject({ configuration: autopilot.data.configuration, enabled: true });
+        save.flush('"Saved"');
+        httpMock.expectOne(`${PLUGINS}/tracks/config`).flush(null, { status: 500, statusText: 'Server Error' });
+
+        expect(await promise).toEqual(['tracks', 'gone']);
     });
 });

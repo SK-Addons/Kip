@@ -203,12 +203,6 @@ import { WidgetRuntimeDirective } from './app/core/widget/widget-runtime.directi
 import { WidgetDataDirective } from './app/core/widget/widget-data.directive';
 import { ENVIRONMENT_INITIALIZER, signal, inject as diInject, provideZonelessChangeDetection } from '@angular/core';
 import type { IWidgetSvcConfig } from './app/core/interfaces/widgets-interface';
-import type {
-  IPluginApiCapabilities,
-  IPluginApiResult,
-  IPluginConfigSaveResult,
-  ISignalkPlugin,
-} from './app/core/interfaces/signalk-plugin-config.interfaces';
 // Global provider setup (HttpClient, RouterTestingModule, animation & material stubs, etc.)
 import { TestBed } from '@angular/core/testing';
 import type { Provider } from '@angular/core';
@@ -305,14 +299,7 @@ class ConnectionStateMachineStub {
 }
 
 class PluginConfigClientServiceStub implements Partial<PluginConfigClientService> {
-  private readonly stubCapabilities: IPluginApiCapabilities = {
-    listSupported: true,
-    detailSupported: true,
-    saveConfigSupported: true,
-    detailFallbackToList: false,
-  };
-
-  async getPlugin(pluginId: string): Promise<IPluginApiResult<ISignalkPlugin>> {
+  async getPlugin(pluginId: string): ReturnType<PluginConfigClientService['getPlugin']> {
     return {
       ok: false,
       error: {
@@ -320,31 +307,6 @@ class PluginConfigClientServiceStub implements Partial<PluginConfigClientService
         statusCode: 404,
         message: `Plugin not found: ${pluginId}`,
       },
-      capabilities: this.stubCapabilities,
-    };
-  }
-
-  async listPlugins(): Promise<IPluginApiResult<ISignalkPlugin[]>> {
-    return {
-      ok: true,
-      data: [],
-      capabilities: this.stubCapabilities,
-    };
-  }
-
-  async setPluginEnabled(pluginId: string, enabled: boolean): Promise<IPluginApiResult<IPluginConfigSaveResult>> {
-    return {
-      ok: true,
-      data: {
-        pluginId,
-        state: {
-          configuration: {},
-          enabled,
-          enableDebug: false,
-          enableLogging: false,
-        },
-      },
-      capabilities: this.stubCapabilities,
     };
   }
 }

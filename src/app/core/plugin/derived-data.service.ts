@@ -1,7 +1,6 @@
 import { inject, Service } from '@angular/core';
-import type { IPluginApiFailure, ISignalkPlugin } from '../interfaces/signalk-plugin-config.interfaces';
 import { AuthenticationService } from '../session/authentication.service';
-import { PluginConfigClientService } from './plugin-config-client.service';
+import { PluginConfigClientService, type ISignalkPlugin } from './plugin-config-client.service';
 
 const DERIVED_DATA_PLUGIN_ID = 'derived-data';
 
@@ -45,7 +44,7 @@ export class DerivedDataService {
 
     const result = await this.plugins.getPlugin(DERIVED_DATA_PLUGIN_ID);
     if (!result.ok) {
-      const { error } = result as IPluginApiFailure;
+      const { error } = result;
       return error.reason === 'not-found' ? { status: 'missing' } : { status: 'failed', message: error.message };
     }
 
@@ -68,7 +67,7 @@ export class DerivedDataService {
       configuration: withOptionOn(configuration, findSunOption(configuration)?.path ?? ['sun']),
       enabled: true
     });
-    return result.ok ? null : (result as IPluginApiFailure).error.message;
+    return result.ok ? null : result.error.message;
   }
 }
 

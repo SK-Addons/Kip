@@ -1,13 +1,12 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ISignalkPlugin } from '../interfaces/signalk-plugin-config.interfaces';
 import { AuthenticationService } from '../session/authentication.service';
 import { DerivedDataService } from './derived-data.service';
-import { PluginConfigClientService } from './plugin-config-client.service';
+import { PluginConfigClientService, type ISignalkPlugin } from './plugin-config-client.service';
 
 const plugin = (enabled: boolean, configuration: Record<string, unknown>): ISignalkPlugin =>
-  ({ id: 'derived-data', state: { enabled, configuration, enableLogging: false, enableDebug: false } }) as unknown as ISignalkPlugin;
+  ({ id: 'derived-data', state: { enabled, configuration, enableLogging: false, enableDebug: false } });
 
 describe('DerivedDataService', () => {
   const isAdmin = signal(true);
@@ -54,7 +53,7 @@ describe('DerivedDataService', () => {
       plugins.getPlugin.mockResolvedValueOnce({ ok: false, error: { reason: 'not-found', message: 'Not found' } });
       expect(await service.checkSun()).toEqual({ status: 'missing' });
 
-      plugins.getPlugin.mockResolvedValueOnce({ ok: false, error: { reason: 'network-failure', message: 'Network error' } });
+      plugins.getPlugin.mockResolvedValueOnce({ ok: false, error: { reason: 'network', message: 'Network error' } });
       expect(await service.checkSun()).toEqual({ status: 'failed', message: 'Network error' });
     });
   });
