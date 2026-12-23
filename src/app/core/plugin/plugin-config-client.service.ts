@@ -356,6 +356,18 @@ export class PluginConfigClientService {
   }
 
   /**
+   * Enables several plugins, each with the configuration it has.
+   *
+   * @param pluginIds The plugins to enable.
+   * @returns Those that could not be enabled; empty when all are.
+   * @example const failed = await pluginConfig.enablePlugins(['tracks', 'freeboard-sk']);
+   */
+  public async enablePlugins(pluginIds: readonly string[]): Promise<string[]> {
+    const results = await Promise.all(pluginIds.map(id => this.setPluginEnabled(id, true)));
+    return pluginIds.filter((_id, index) => !results[index].ok);
+  }
+
+  /**
    * Validates that a plugin dependency requirement is satisfied.
    *
    * Purpose:

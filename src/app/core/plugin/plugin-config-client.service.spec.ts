@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, afterEach } from 'vitest';
+import { beforeEach, describe, expect, it, afterEach, vi } from 'vitest';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { PluginConfigClientService } from './plugin-config-client.service';
@@ -41,6 +41,14 @@ describe('PluginConfigClientService', () => {
         const failing = service.getPluginStates();
         httpMock.expectOne('http://localhost:3000/signalk/v2/features').flush('down', { status: 502, statusText: 'Bad Gateway' });
         expect(await failing).toBeNull();
+    });
+
+    it('enables several plugins, and gives those that failed', async () => {
+        const setEnabled = vi.spyOn(service, 'setPluginEnabled')
+            .mockImplementation(async id => ({ ok: id !== 'tracks' }) as Awaited<ReturnType<PluginConfigClientService['setPluginEnabled']>>);
+
+        expect(await service.enablePlugins(['freeboard-sk', 'tracks'])).toEqual(['tracks']);
+        expect(setEnabled.mock.calls).toEqual([['freeboard-sk', true], ['tracks', true]]);
     });
 
     it('should list plugins and normalize state', async () => {

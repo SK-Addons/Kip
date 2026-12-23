@@ -15,6 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { WidgetDescription, WidgetService } from '../../../core/dashboard/widget.service';
+import { blockingPlugins } from '../../../core/dashboard/widget-plugins.util';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import type { IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import cloneDeep from 'lodash-es/cloneDeep';
@@ -493,18 +494,14 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   private async tryAddWidgetWithDependencyChecks(grid: GridStack, widget: WidgetDescription, x: number, y: number): Promise<void> {
     const needsPlugins = (widget.requiredPlugins?.length ?? 0) + (widget.anyOfPlugins?.length ?? 0) > 0;
     const states = needsPlugins ? await this._pluginConfig.getPluginStates() : null;
-    const disabledRequiredPlugins = this.getDisabledRequiredPlugins(widget.requiredPlugins ?? [], states);
-    if (disabledRequiredPlugins.length > 0) {
-      this.promptEnableRequiredPlugins(grid, widget, x, y, disabledRequiredPlugins);
+    const blocking = blockingPlugins(widget, states);
+    if (blocking.required.length > 0) {
+      this.promptEnableRequiredPlugins(grid, widget, x, y, blocking.required);
       return;
     }
 
-    const anyOfState = this.getAnyOfPluginActivationState(widget.anyOfPlugins ?? [], states);
-    const hasAnyOfPluginsInstalled = anyOfState.installed.length > 0;
-    const hasAnyOfPluginsEnabled = anyOfState.enabled.length > 0;
-
-    if (hasAnyOfPluginsInstalled && !hasAnyOfPluginsEnabled) {
-      this.notifyAnyOfPluginsRequireManualActivation(widget, anyOfState.installed);
+    if (blocking.anyOf.length > 0) {
+      this.notifyAnyOfPluginsRequireManualActivation(widget, blocking.anyOf);
       return;
     }
 
@@ -518,18 +515,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     if (grid.engine && this.dashboard.isEditMode()) return true;
     this.toast.show('The widget was not added: its place is no longer there. Add it again in edit mode.', 0, false, 'issue');
     return false;
-  }
-
-  private getDisabledRequiredPlugins(requiredPlugins: string[], states: Map<string, boolean> | null): string[] {
-    return [...new Set(requiredPlugins)].filter(pluginId => states?.get(pluginId) !== true);
-  }
-
-  private getAnyOfPluginActivationState(anyOfPlugins: string[], states: Map<string, boolean> | null): { installed: string[]; enabled: string[] } {
-    const uniqueAnyOfPlugins = [...new Set(anyOfPlugins)];
-    return {
-      installed: uniqueAnyOfPlugins.filter(pluginId => states?.has(pluginId)),
-      enabled: uniqueAnyOfPlugins.filter(pluginId => states?.get(pluginId) === true)
-    };
   }
 
   private notifyAnyOfPluginsRequireManualActivation(widget: WidgetDescription, installedAnyOfPlugins: string[]): void {
@@ -560,18 +545,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   private async enableRequiredPluginsAndAddWidget(grid: GridStack, widget: WidgetDescription, x: number, y: number, pluginIds: string[]): Promise<void> {
-    const uniquePluginIds = [...new Set(pluginIds)];
-    const enableResults = await Promise.all(
-      uniquePluginIds.map(async pluginId => ({
-        pluginId,
-        result: await this._pluginConfig.setPluginEnabled(pluginId, true)
-      }))
-    );
-
-    const failedPlugins = enableResults
-      .filter(entry => !entry.result.ok)
-      .map(entry => entry.pluginId);
-
+    const failedPlugins = await this._pluginConfig.enablePlugins(pluginIds);
     if (failedPlugins.length > 0) {
       this.toast.show(
         `Failed to enable required plugin${failedPlugins.length > 1 ? 's' : ''}: ${failedPlugins.join(', ')}.`,
@@ -583,7 +557,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     }
 
     this.toast.show(
-      `Enabled required plugin${uniquePluginIds.length > 1 ? 's' : ''}: ${uniquePluginIds.join(', ')}.`,
+      `Enabled required plugin${pluginIds.length > 1 ? 's' : ''}: ${pluginIds.join(', ')}.`,
       3000,
       true,
       'confirmation'
