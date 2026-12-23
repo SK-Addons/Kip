@@ -71,7 +71,6 @@ export class RemoteDashboardsService {
     map(id => `self.displays.${id}.activeScreen`),
     switchMap(path => this.data.subscribePath(path, 'default').pipe(finalize(() => this.data.unsubscribePath(path, 'default'))))
   ));
-  private previousIsRemoteControl = false;
 
   constructor() {
     // Clear all remote paths on service initialization
@@ -84,56 +83,28 @@ export class RemoteDashboardsService {
       .pipe(pairwise(), takeUntilDestroyed())
       .subscribe(([previousId]) => this.clearDisplayOnRemote(previousId));
 
-    // Share dashboards configuration when Remote Control is toggled, or when the display name or id changes
+    // While Remote Control is on, the server knows this display's name and dashboards...
+    let shared = false;
     effect(() => {
-      const isRemoteControl = this.isRemoteControl();
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const displayName = this.displayName();
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const id = this.kipId();
-
+      const screens = this.isRemoteControl() ? this.getScreensPayload(this.dashboard.dashboards()) : null;
+      if (!screens && !shared) return;
+      shared = !!screens;
       untracked(() => {
-        if (!isRemoteControl && !this.previousIsRemoteControl) return;
-        this.previousIsRemoteControl = !!isRemoteControl;
-        let screensPayload: IScreensPayload | null = null;
-        if (!isRemoteControl) {
-          // Clear displayName and screens on the server
-          screensPayload = null;
-          this.clearActiveDashboardOnServer();
-        } else {
-          screensPayload = this.getScreensPayload(this.dashboard.dashboards());
-          const activeDashboard = this.dashboard.activeDashboard()
-          if (activeDashboard !== null) {
-            this.setActiveDashboardOnRemote(this.kipId(), this.dashboard.activeDashboard())
-          }
-        }
-
-        this.shareScreens(screensPayload);
+        // Turned off: the active dashboard goes too.
+        if (!screens) this.setActiveDashboardOnRemote(id, null);
+        this.setScreensOnRemote(id, screens);
+        console.log(`[Remote Dashboards] ${screens ? 'Sent the dashboards to' : 'Cleared the dashboards on'} the server.`);
       });
     });
 
-    // Push dashboard configuration to remote
+    // ...and the one it shows.
     effect(() => {
-      const dashboards = this.dashboard.dashboards();
-
-      untracked(() => {
-        if (!this.isRemoteControl()) return;
-        const screensPayload = this.getScreensPayload(dashboards);
-        this.shareScreens(screensPayload);
-      });
-    });
-
-    // Push active dashboard to remote
-    effect(() => {
+      const id = this.kipId();
       const activeIdx = this.dashboard.activeDashboard();
-
-      untracked(() => {
-        if (!this.isRemoteControl()) return;
-        if (activeIdx === null) return;
-
-        this.setActiveDashboardOnRemote(this.kipId(), activeIdx)
-        console.log(`[Remote Dashboards] Sent new dashboard highlight index ${activeIdx} to server.`);
-      });
+      if (!this.isRemoteControl() || activeIdx === null) return;
+      untracked(() => this.setActiveDashboardOnRemote(id, activeIdx));
+      console.log(`[Remote Dashboards] Sent new dashboard highlight index ${activeIdx} to server.`);
     });
 
     // Change active dashboard based on remote updates
@@ -162,21 +133,11 @@ export class RemoteDashboardsService {
     this.requestActiveScreen(kipId, null);
   }
 
-  private clearActiveDashboardOnServer() {
-    this.setActiveDashboardOnRemote(this.kipId(), null)
-    console.log('[Remote Dashboards] Disabled: Cleared active dashboard on server');
-  }
-
   private getScreensPayload(dashboards: Dashboard[]): IScreensPayload {
     const displayName = this.displayName() ?? 'Unknown Display Name';
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const dashboardListItems: DashboardListItem[] = dashboards.map(({ configuration, ...rest }) => rest);
     return { displayName: displayName, screens: dashboardListItems };
-  }
-
-  private shareScreens(screens: IScreensPayload | null): void {
-    this.setScreensOnRemote(this.kipId(), screens)
-    console.log('[Remote Dashboards] Sending dashboard configurations to server.');
   }
 
   /**
