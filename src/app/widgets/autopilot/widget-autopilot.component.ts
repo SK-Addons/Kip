@@ -29,7 +29,7 @@ import { SvgAutopilotComponent } from './svg-autopilot/svg-autopilot.component';
 import { SignalkRequestsService, skRequest } from '../../core/signalk/signalk-requests.service';
 import { isEqual } from 'lodash-es';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { IV1CommandDefinition, V1CommandsMap, TApMode } from '../../core/interfaces/signalk-autopilot-interfaces';
+import { IV1CommandDefinition, V1CommandsMap, TApMode } from './autopilot.interfaces';
 import { AutopilotApiClientService, steeringModes } from '../../core/signalk/autopilot-api-client.service';
 import type { ISkHttpResult } from '../../core/interfaces/signalk-http.interfaces';
 import { ITheme } from '../../core/display/app-service';

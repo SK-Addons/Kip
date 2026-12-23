@@ -7,9 +7,9 @@ import type { IDataHighlight, IWidgetPath, IWidgetSvcConfig } from '../../core/i
 import { ITheme } from '../../core/display/app-service';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { getColors, resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
-import { getHighlights } from '../../core/utils/zones-highlight.utils';
+import { getHighlights } from '../../core/utils/zones-highlight.util';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { UnitsService } from '../../core/data/units.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';

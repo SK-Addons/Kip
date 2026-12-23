@@ -7,7 +7,7 @@ import { ConfigService } from '../config/config.service';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ISession } from '../interfaces/signalk-auth.interfaces';
 import { SettingsSyncService } from '../config/settings-sync.service';
-import { AppNetworkInitService, ISessionStartParts, TSessionStartOutcome } from './app-initNetwork.service';
+import { AppNetworkInitService, ISessionStartParts, TSessionStartOutcome } from './app-network-init.service';
 import { DataService } from '../data/data.service';
 import { DatasetStreamService } from '../history/dataset-stream.service';
 import { DialogService } from '../ui/dialog.service';

@@ -5,7 +5,7 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IPathUpdate } from '../../core/data/data.service';
 import { ITheme } from '../../core/display/app-service';
 import { formatFixed } from '../../core/utils/number-format.util';
-import { paletteColorVar } from '../../core/utils/themeColors.utils';
+import { paletteColorVar } from '../../core/utils/theme-colors.util';
 import { gaugeTweenMs, interpolateValue, stopTween, tweenTo } from '../../core/utils/widget-tween.util';
 import { DIAL_CX, DIAL_CY, range, ringArc, rotate } from '../../widget-kit/gauges/dial-geometry';
 import { ARC_SCALE, IArcScale, buildArcScale } from '../../widget-kit/gauges/arc-scale';

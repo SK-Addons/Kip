@@ -4,7 +4,7 @@ import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directi
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IPathUpdate } from '../../core/data/data.service';
 import { ITheme } from '../../core/display/app-service';<% if (zonesSupport) { %>
-import { paletteColorVar, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { paletteColorVar, resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';<% } %><% if (isNumber) { %>
 import { UnitsService } from '../../core/data/units.service';
 import { formatFixed } from '../../core/utils/number-format.util';<% } %>

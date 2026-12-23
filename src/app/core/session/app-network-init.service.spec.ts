@@ -4,7 +4,7 @@ import { BehaviorSubject, Subject, of } from 'rxjs';
 
 import { LocalConfigService } from '../config/local-config.service';
 import { configAccessFor } from '../config/config-access';
-import { AppNetworkInitService, TSessionStartOutcome } from './app-initNetwork.service';
+import { AppNetworkInitService, TSessionStartOutcome } from './app-network-init.service';
 import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { AuthenticationService } from './authentication.service';
 import { SsoSignInService } from './sso-sign-in.service';

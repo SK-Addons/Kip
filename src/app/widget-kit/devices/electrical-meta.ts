@@ -1,7 +1,7 @@
 import type { UnitsService } from '../../core/data/units.service';
 import type { ITheme } from '../../core/display/app-service';
 import type { ISkZone, TState } from '../../core/interfaces/signalk-interfaces';
-import { getHighlights } from '../../core/utils/zones-highlight.utils';
+import { getHighlights } from '../../core/utils/zones-highlight.util';
 import { type ElectricalBand, positiveOrNull, titleCase } from './electrical-format';
 import type { PathMetaLookup } from './path-meta-store';
 

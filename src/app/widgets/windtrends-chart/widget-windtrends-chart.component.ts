@@ -11,7 +11,7 @@ import { timeScaleMs, type TimeScaleFormat } from '../../core/history/time-scale
 
 import { Chart, ChartConfiguration, ChartData, ChartArea, Scale } from 'chart.js';
 import 'chartjs-adapter-date-fns';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { getColors } from '../../core/utils/theme-colors.util';
 import { WidgetTitleComponent } from '../../widget-kit/layout/widget-title/widget-title.component';
 import { textWidthEm } from '../../core/utils/widget-text.util';
 import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { unitColorVar } from './themeColors.utils';
+import { unitColorVar } from './theme-colors.util';
 
 describe('unitColorVar', () => {
   it('points to the dim shade of a palette colour, null for anything else', () => {

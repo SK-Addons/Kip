@@ -2,7 +2,7 @@ import { Component, ElementRef, input, viewChild, effect, computed, untracked, s
 import { interpolateAngle, normalizeAngle } from '../../../core/utils/angle.util';
 import { interpolateValue, stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
 import { rotate } from '../../../widget-kit/gauges/dial-geometry';
-import { TApMode } from '../../../core/interfaces/signalk-autopilot-interfaces';
+import { TApMode } from '../autopilot.interfaces';
 
 /** Tween name: one tween per animated element. */
 const TWEEN = 'autopilot';

@@ -189,7 +189,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MatBottomSheetRef, MAT_BOTTOM_SHEET_DATA } from '@angular/material/bottom-sheet';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { AppNetworkInitService } from './app/core/session/app-initNetwork.service';
+import { AppNetworkInitService } from './app/core/session/app-network-init.service';
 import { AuthenticationService } from './app/core/session/authentication.service';
 import { ActivatedRoute } from '@angular/router';
 import { BehaviorSubject, Subject } from 'rxjs';

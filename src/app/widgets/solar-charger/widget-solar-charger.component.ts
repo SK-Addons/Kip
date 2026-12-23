@@ -4,7 +4,7 @@ import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';

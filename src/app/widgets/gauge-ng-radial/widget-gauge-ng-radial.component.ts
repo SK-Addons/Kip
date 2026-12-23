@@ -1,9 +1,9 @@
 import { Component, effect, inject, input, untracked, computed, signal } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig, IDataHighlight } from '../../core/interfaces/widgets-interface';
-import { adjustLinearScaleAndMajorTicks, IScale } from '../../core/utils/dataScales.util';
+import { adjustLinearScaleAndMajorTicks, IScale } from '../../core/utils/data-scales.util';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { getHighlights } from '../../core/utils/zones-highlight.utils';
-import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { getHighlights } from '../../core/utils/zones-highlight.util';
+import { getColors, resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';

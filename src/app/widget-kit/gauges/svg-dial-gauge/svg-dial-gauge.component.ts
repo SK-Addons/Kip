@@ -3,7 +3,7 @@ import { IDataHighlight } from '../../../core/interfaces/widgets-interface';
 import { DIAL_CX, DIAL_CY, R_BEZEL, R_FACE, R_TICK, polar, ringArc, taper, ticks } from '../dial-geometry';
 import { interpolateValue, stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
 import { SvgValueLayout, fitSvgText } from '../../../core/utils/widget-text.util';
-import { formatTicks } from '../../../core/utils/dataScales.util';
+import { formatTicks } from '../../../core/utils/data-scales.util';
 
 export type DialGaugeMode = 'measuring' | 'capacity';
 export type DialNeedleStyle = 'cursor' | 'floating' | 'pointer';
