@@ -14,6 +14,9 @@
             "baseHref": "/@mxtommy/kip/",
             "externalDependencies": ["marked-katex-extension"],
             "aot": true,
+            "loader": {
+              ".svg": "text"
+            },
             "outputPath": {
               "base": "public",
               "browser": ""
@@ -70,6 +73,7 @@
               "sourceMap": true
             },
             "test": {
+              "externalDependencies": ["marked-katex-extension", "node:*"],
               "optimization": false,
               "sourceMap": true,
               "polyfills": [

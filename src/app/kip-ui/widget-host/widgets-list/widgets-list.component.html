@@ -15,7 +15,7 @@
   <div>
     @for (widgetType of filteredWidgetsList(); track widgetType.selector) {
       <widget-list-card [class.dependency-missing]="!widgetType.isDependencyValid"
-        [svgIcon]="widgetType.icon"
+        [svgIcon]="widgetType.selector"
         [iconSize]="48"
         [name]="widgetType.name"
         [description]="widgetType.description"

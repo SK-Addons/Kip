@@ -10,7 +10,7 @@ paths:
 
 # Widget rules (Host2)
 
-To create a widget: skill `kip-widget-creation`.
+To create a widget: skill `kip-widget-creation`. To add a piece to the kit: skill `kip-widget-kit-piece`.
 
 ## Contract
 
@@ -51,7 +51,9 @@ To create a widget: skill `kip-widget-creation`.
 
 ## Registration and tests
 
-- The widget's `.definition.ts` describes it (name, description, icon of `src/assets/svg/icons.svg`, category, sizes, plugins, loader). Adding a widget changes nothing else but `widgets/widget-registry.ts`: its import and its entry.
+- The widget's `.definition.ts` describes it (name, description, icon, category, sizes, plugins, loader). Adding a widget changes nothing else but `widgets/widget-registry.ts`: its import and its entry.
+- Its icon is `widget-<name>.icon.svg`, in its folder: a `viewBox`, `currentColor`, and `var(--mat-sys-primary)` for the accent. `src/assets/svg/icons.svg` is for KIP's own screens and the dashboards.
 - `.definition.ts` and `.config.ts` are loaded at startup: they never import the component, nor a heavy library.
 - A selector never changes: saved dashboards hold it.
+- `widget-registry.spec.ts` checks every registered widget: its selector, its icon, its options and that it shows with its default config. A new widget has nothing to add there.
 - Tests go past "it creates": cover path/config handling and at least one domain behaviour.

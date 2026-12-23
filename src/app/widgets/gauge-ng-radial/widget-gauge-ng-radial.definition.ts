@@ -1,11 +1,12 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
 import { DEFAULT_CONFIG, OPTIONS } from './widget-gauge-ng-radial.config';
+import icon from './widget-gauge-ng-radial.icon.svg';
 
 export const gaugeNgRadialWidget: WidgetDefinition = {
   selector: 'widget-gauge-ng-radial',
   name: 'Radial',
   description: 'A radial gauge with configurable capacity and measurement dials plus zone highlighting.',
-  icon: 'radialGauge',
+  icon,
   minWidth: 1,
   minHeight: 2,
   defaultWidth: 4,

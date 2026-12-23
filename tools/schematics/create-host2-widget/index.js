@@ -35,7 +35,6 @@ function createHost2Widget(options) {
       definitionName,
       category,
       description: options.description || 'TODO: Describe the widget for the Add Widget dialog.',
-      icon: options.icon || 'placeholder-icon',
       sq: singleQuoted,
       zonesSupport: !!options.zonesSupport,
       todoBlock: options.todoBlock !== false,

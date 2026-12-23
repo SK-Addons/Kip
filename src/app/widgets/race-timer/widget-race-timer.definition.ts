@@ -1,11 +1,12 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
 import { DEFAULT_CONFIG, OPTIONS } from './widget-race-timer.config';
+import icon from './widget-race-timer.icon.svg';
 
 export const raceTimerWidget: WidgetDefinition = {
   selector: 'widget-racetimer',
   name: 'Countdown Timer',
   description: 'A simple race start countdown timer that can be started, paused, synced, reset, and configured for duration.',
-  icon: 'racetimerWidget',
+  icon,
   minWidth: 4,
   minHeight: 4,
   defaultWidth: 6,

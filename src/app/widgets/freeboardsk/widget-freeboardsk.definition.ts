@@ -1,11 +1,12 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
 import { DEFAULT_CONFIG } from './widget-freeboardsk.config';
+import icon from './widget-freeboardsk.icon.svg';
 
 export const freeboardskWidget: WidgetDefinition = {
   selector: 'widget-freeboardsk',
   name: 'Freeboard-SK',
   description: 'Adds the Freeboard-SK chart plotter as a widget with automatic sign-in to your dashboard.',
-  icon: 'freeboardWidget',
+  icon,
   minWidth: 6,
   minHeight: 8,
   defaultWidth: 6,

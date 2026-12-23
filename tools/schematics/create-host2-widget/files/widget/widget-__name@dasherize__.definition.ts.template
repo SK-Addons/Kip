@@ -1,11 +1,12 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
 import { DEFAULT_CONFIG, OPTIONS } from './<%= selector %>.config';
+import icon from './<%= selector %>.icon.svg';
 
 export const <%= definitionName %>: WidgetDefinition = {
   selector: '<%= selector %>',
   name: <%= sq(title) %>,
   description: <%= sq(description) %>,
-  icon: <%= sq(icon) %>,
+  icon,
   category: '<%= category %>',
   minWidth: 1,
   minHeight: 1,
