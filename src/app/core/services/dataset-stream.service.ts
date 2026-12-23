@@ -1,4 +1,4 @@
-import { Injectable, effect, inject, OnDestroy, signal, untracked } from '@angular/core';
+import { effect, inject, OnDestroy, signal, untracked, Service } from '@angular/core';
 import { BehaviorSubject, Subscription, Observable, ReplaySubject, withLatestFrom, concat, skip, from, filter, merge, shareReplay, take, tap, timer } from 'rxjs';
 import { DataService, IPathUpdate } from './data.service';
 import { HistoryApiClientService, IHistoryValuesResponse, IHistoryValuesQueryParams, withHistorySource } from './history-api-client.service';
@@ -57,9 +57,7 @@ interface IDatasetServiceObserverRegistration {
 // How to interpret angular (radian) data
 type AngleDomain = 'scalar' | 'direction' | 'signed';
 
-@Injectable({
-  providedIn: 'root'
-})
+@Service({ autoProvided: false })
 export class DatasetStreamService implements OnDestroy {
   private readonly data = inject(DataService);
   private readonly orchestrator = inject(WidgetDatasetOrchestratorService);

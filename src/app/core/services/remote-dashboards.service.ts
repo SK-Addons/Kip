@@ -1,4 +1,4 @@
-import { effect, inject, Injectable, untracked } from '@angular/core';
+import { effect, inject, untracked, Service } from '@angular/core';
 import { ConfigService } from '../config/config.service';
 import { LocalConfigService } from '../config/local-config.service';
 import { DashboardService, Dashboard } from './dashboard.service';
@@ -49,9 +49,7 @@ interface IRemoteScreenCommand {
   screenIdx: number | null;
 }
 
-@Injectable({
-  providedIn: 'root'
-})
+@Service({ autoProvided: false })
 export class RemoteDashboardsService {
   private readonly COMMAND_SET_DISPLAY_PATH = 'self.kip.remote.setDisplay';
   private readonly COMMAND_SET_SCREEN_INDEX_PATH = 'self.kip.remote.setScreenIndex';

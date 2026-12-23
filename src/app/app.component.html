@@ -1,1 +1,3 @@
-<kip-session-shell />
+@if (sessionInjector(); as injector) {
+  <ng-container [ngComponentOutlet]="sessionShell" [ngComponentOutletInjector]="injector" />
+}

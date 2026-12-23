@@ -1,8 +1,10 @@
+import { EnvironmentInjector, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Router, UrlSegment, UrlTree } from '@angular/router';
 import { ConfigService } from '../config/config.service';
 import { fakeConfigService, IFakeConfigService } from '../../../test-helpers/config.test-helper';
+import { SessionScopeService } from '../session/session-scope.service';
 import { splitShellGuard } from './split-shell.guard';
 
 describe('splitShellGuard', () => {
@@ -25,6 +27,7 @@ describe('splitShellGuard', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: ConfigService, useValue: config },
+                { provide: SessionScopeService, useFactory: () => { const session = inject(EnvironmentInjector); return { injector: () => session }; } },
                 { provide: Router, useValue: router }
             ]
         });

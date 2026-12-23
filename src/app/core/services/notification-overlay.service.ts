@@ -1,4 +1,4 @@
-import { Injectable, inject, Injector, OnDestroy } from '@angular/core';
+import { inject, Injector, OnDestroy, Service } from '@angular/core';
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { NotificationBadgeComponent } from '../../kip-ui/menus/notification-badge/notification-badge.component';
@@ -16,7 +16,7 @@ import { NotificationBadgeComponent } from '../../kip-ui/menus/notification-badg
  * - The service implements `OnDestroy` to guarantee disposal of the overlay
  *   if the service is torn down (important for tests and app teardown).
  */
-@Injectable({ providedIn: 'root' })
+@Service({ autoProvided: false })
 export class NotificationOverlayService implements OnDestroy {
   private overlayRef: OverlayRef | null = null;
   private readonly overlay = inject(Overlay);

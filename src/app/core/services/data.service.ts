@@ -1,4 +1,4 @@
-import { DestroyRef, inject, Injectable, OnDestroy } from '@angular/core';
+import { DestroyRef, inject, OnDestroy, Service } from '@angular/core';
 import type { PathValue } from '@signalk/server-api';
 import { Observable, BehaviorSubject, ReplaySubject, Subject, map, combineLatest, interval, Subscription, filter, skip } from 'rxjs';
 import { ISkPathData, IPathValueData, IPathMetaData, IMeta, IPathUpdateEvent } from "../interfaces/app-interfaces";
@@ -166,9 +166,7 @@ export interface IPathUpdateWithPath {
   update: IPathUpdate;
 }
 
-@Injectable({
-  providedIn: 'root'
-})
+@Service({ autoProvided: false })
 export class DataService implements OnDestroy {
   private delta = inject(SignalKDeltaService);
   private readonly _destroyRef = inject(DestroyRef);

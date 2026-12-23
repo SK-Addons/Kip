@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, inject, signal, Service } from '@angular/core';
 import { Subject, interval, merge, throttleTime } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DataService, IPathUpdateWithPath } from './data.service';
@@ -133,9 +133,7 @@ const AIS_CONTEXT_PREFIXES: { prefix: string; type: AisTargetType }[] = [
 
 const SELF_NAV_PREFIX = 'self.navigation.*';
 
-@Injectable({
-  providedIn: 'root'
-})
+@Service({ autoProvided: false })
 export class AisProcessingService {
   private readonly data = inject(DataService);
   private readonly destroyRef = inject(DestroyRef);

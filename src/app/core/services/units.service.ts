@@ -1,5 +1,5 @@
 import { DataService } from './data.service';
-import { Injectable, inject } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import Qty from 'js-quantities';
 
 import { ConfigService } from '../config/config.service';
@@ -98,8 +98,7 @@ export interface ISkUnitProperties {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type UnitConverter = (v: any) => any;
 
-@Injectable()
-
+@Service({ autoProvided: false })
 export class UnitsService {
   private data = inject(DataService);
 

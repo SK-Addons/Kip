@@ -55,7 +55,7 @@ function mayPassLater({ reason, statusCode }: ISkHttpError): boolean {
  *
  * @example writer.queue([{ key: 'nightModeBrightness', value: 0.3, identity: auth.identity() }]);
  */
-@Service()
+@Service({ autoProvided: false })
 export class ConfigWriterService {
   private readonly auth = inject(AuthenticationService);
   private readonly client = inject(ApplicationDataApiClientService);

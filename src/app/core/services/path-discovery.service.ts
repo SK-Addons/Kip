@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, OnDestroy, inject } from '@angular/core';
+import { DestroyRef, OnDestroy, inject, Service } from '@angular/core';
 import { EMPTY, Observable, Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DataService } from './data.service';
@@ -60,9 +60,7 @@ interface PathDiscoveryRegistration {
   changes$: Subject<PathChange>;
 }
 
-@Injectable({
-  providedIn: 'root'
-})
+@Service({ autoProvided: false })
 export class PathDiscoveryService implements OnDestroy {
   private readonly data = inject(DataService);
   private readonly destroyRef = inject(DestroyRef);

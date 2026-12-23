@@ -1,4 +1,4 @@
-import { Injectable, OnDestroy } from '@angular/core';
+import { OnDestroy, Service } from '@angular/core';
 
 import { BehaviorSubject, Observable } from 'rxjs';
 
@@ -11,9 +11,7 @@ interface IKipTimer {
 
 type IKipTimers = Record<string, IKipTimer>;
 
-@Injectable({
-  providedIn: 'root'
-})
+@Service({ autoProvided: false })
 export class TimersService implements OnDestroy {
 
   kipTimers: IKipTimers = {};

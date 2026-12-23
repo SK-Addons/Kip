@@ -1,7 +1,7 @@
 /**
  * This Service handles app notifications sent by the Signal K server.
  */
-import { Injectable, OnDestroy, effect, inject, untracked } from '@angular/core';
+import { OnDestroy, effect, inject, untracked, Service } from '@angular/core';
 import type { PathValue } from '@signalk/server-api';
 import { BehaviorSubject, map, Observable, Subscription } from 'rxjs';
 import { ConfigService } from '../config/config.service';
@@ -55,7 +55,7 @@ interface ISeverityLevel {
 }
 type IAlarmSeverities = Record<string, ISeverityLevel>;
 
-@Injectable({ providedIn: 'root' })
+@Service({ autoProvided: false })
 export class NotificationsService implements OnDestroy {
   private readonly settings = inject(ConfigService).settings;
   private readonly sound = inject(SoundService);

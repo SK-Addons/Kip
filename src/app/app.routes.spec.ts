@@ -1,9 +1,10 @@
-import { Component } from '@angular/core';
+import { Component, EnvironmentInjector, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Router, Route, RouterOutlet, provideRouter } from '@angular/router';
 import { routes } from './app.routes';
 import { ConfigService } from './core/config/config.service';
+import { SessionScopeService } from './core/session/session-scope.service';
 import { fakeConfigService, IFakeConfigService } from '../test-helpers/config.test-helper';
 
 @Component({
@@ -45,7 +46,8 @@ describe('app.routes split-shell integration', () => {
       imports: [TestRouterHostComponent],
       providers: [
         provideRouter(testRoutes),
-        { provide: ConfigService, useValue: config }
+        { provide: ConfigService, useValue: config },
+        { provide: SessionScopeService, useFactory: () => { const session = inject(EnvironmentInjector); return { injector: () => session }; } }
       ]
     }).compileComponents();
 

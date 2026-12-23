@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { inject, signal, Service } from '@angular/core';
 import { cloneDeep } from 'lodash-es';
 import { StorageService, Config } from '../services/storage.service';
 import { ConfigService } from '../config/config.service';
@@ -37,7 +37,7 @@ export const LOCAL_V12_BACKUP_KEY = 'configBackupV12';
  * Shared configurations go from the previous file to the current one, which leaves the originals for the older
  * KIP. The rest of the app only knows the current version.
  */
-@Injectable({ providedIn: 'root' })
+@Service({ autoProvided: false })
 export class ConfigurationUpgradeService {
   private _storage = inject(StorageService);
   private readonly _config = inject(ConfigService);

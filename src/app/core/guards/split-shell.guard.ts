@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Route, UrlSegment, Router, UrlTree } from '@angular/router';
 import { ConfigService } from '../config/config.service';
+import { SessionScopeService } from '../session/session-scope.service';
 
 /**
  * Guard transparently redirects between standard dashboard route and split view route
@@ -8,7 +9,8 @@ import { ConfigService } from '../config/config.service';
  */
 export const splitShellGuard: CanMatchFn = (route: Route, segments: UrlSegment[]): boolean | UrlTree => {
   const router = inject(Router);
-  const enabled = inject(ConfigService).settings.splitShellEnabled();
+  // Guards run in the app's injector: the user's settings are in the session's.
+  const enabled = inject(SessionScopeService).injector()?.get(ConfigService).settings.splitShellEnabled() ?? false;
   const url = '/' + segments.map(s => s.path).join('/');
   const defaultTarget = enabled ? 'chartplotter' : 'dashboard';
 

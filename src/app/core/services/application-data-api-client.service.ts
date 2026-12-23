@@ -39,7 +39,7 @@ export interface IJsonPatchOperation {
  *   const result = await client.patch('user', 13, [{ op: 'add', path: '/default/app/autoNightMode', value: true }]);
  *   if (!result.ok && result.error.reason === 'unauthorized') { tellReadOnly(); }
  */
-@Service()
+@Service({ autoProvided: false })
 export class ApplicationDataApiClientService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthenticationService);
