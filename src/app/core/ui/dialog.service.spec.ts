@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { DialogService, IWidgetChoice } from './dialog.service';
 import type { DialogComponentData } from '../interfaces/dialog-data';
 import type { WidgetDefinition } from '../widget/widget-definition';
+import type { WidgetOptions } from '../widget/widget-options';
+import { WidgetOptionsDialogComponent } from '../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component';
 import type { IWidgetListPayload } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
 
 describe('DialogService', () => {
@@ -23,13 +25,24 @@ describe('DialogService', () => {
   it.each([
     [undefined, 'Widget Options'],
     ['Container Options', 'Container Options']
-  ])('opens the options of a widget with the title %s', (title, expected) => {
+  ])('opens the options of a widget with the title %s', async (title, expected) => {
     const titleDialog = signal('Widget Options');
     vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ componentInstance: { titleDialog }, afterClosed: () => of(undefined) } as unknown as MatDialogRef<unknown>);
 
-    service.openWidgetOptions({ displayName: 'Engines' }, title);
+    await service.openWidgetOptions({ displayName: 'Engines' }, title);
 
     expect(titleDialog()).toBe(expected);
+  });
+
+  it('opens the options that a widget declares, with its config', async () => {
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(undefined) } as unknown as MatDialogRef<unknown>);
+    const config = { displayName: 'Depth' };
+    const options: WidgetOptions = [{ kind: 'text', key: 'displayName', label: 'Widget Label' }];
+
+    await service.openWidgetOptions(config, undefined, options);
+
+    expect(open.mock.calls[0][0]).toBe(WidgetOptionsDialogComponent);
+    expect(open.mock.calls[0][1]?.data).toEqual({ config, options, title: 'Widget Options' });
   });
 
   it('opens a dialog of a widget with the component and the panel class the widget gives', () => {

@@ -6,7 +6,6 @@ import { Observable, Subject, firstValueFrom, map, merge, of, take } from 'rxjs'
 import { DialogComponentData, DialogDashboardPageEditorData } from '../interfaces/dialog-data';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { DialogFrameComponent } from '../../kip-ui/shared/dialog-frame/dialog-frame.component';
-import { RootModalWidgetConfigComponent } from '../../widget-config/root-modal-widget-config/root-modal-widget-config.component';
 import { IWidgetListPayload, WidgetsListComponent } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
 import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
 import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component';
@@ -17,6 +16,8 @@ import { firstStartPrompt, IFirstStartSituation } from '../../kip-ui/session/fir
 import { startFreshPrompt } from '../../kip-ui/session/start-fresh-prompt';
 import { readOnlyUpgradePrompt, upgradePrompt } from '../../kip-ui/session/upgrade-prompt';
 import type { WidgetDefinition } from '../widget/widget-definition';
+import type { WidgetOptions } from '../widget/widget-options';
+import type { WidgetOptionsDialogComponent, WidgetOptionsDialogData } from '../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component';
 
 /** A widget chosen in the widget list. The list stays open until `closeList()`. */
 export interface IWidgetChoice {
@@ -276,23 +277,26 @@ export class DialogService {
   }
 
   /**
-   * Opens the options dialog of a widget.
+   * Opens the options dialog of a widget. Its code is loaded on first use: only editing needs it.
    *
    * @param config The config to edit.
    * @param title Title of the dialog, 'Widget Options' by default.
+   * @param options What the widget declares that the user can set. Without them, the dialog of the widgets that do not
+   * declare their options yet opens.
    * @returns The dialog; it closes with the new config when the user saves.
    * @example
-   * const dialog = this.dialog.openWidgetOptions(config, 'Container Options');
+   * const dialog = await this.dialog.openWidgetOptions(config, undefined, definition.options);
    */
-  public openWidgetOptions(config: IWidgetSvcConfig, title?: string): MatDialogRef<RootModalWidgetConfigComponent> {
-    const dialogRef = this.open(RootModalWidgetConfigComponent,
-      {
-        data: config,
-        minWidth: "50vw",
-        maxWidth: "90vw",
-        closeOnNavigation: true,
-      }
-    );
+  public async openWidgetOptions(config: IWidgetSvcConfig, title?: string, options?: WidgetOptions): Promise<MatDialogRef<unknown, IWidgetSvcConfig>> {
+    const size = { minWidth: '50vw', maxWidth: '90vw', closeOnNavigation: true };
+    if (options) {
+      const { WidgetOptionsDialogComponent } = await import('../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component');
+      return this.open<WidgetOptionsDialogComponent, WidgetOptionsDialogData, IWidgetSvcConfig>(WidgetOptionsDialogComponent, {
+        ...size, data: { config, options, title: title ?? 'Widget Options' }
+      });
+    }
+    const { RootModalWidgetConfigComponent } = await import('../../widget-config/root-modal-widget-config/root-modal-widget-config.component');
+    const dialogRef = this.open<InstanceType<typeof RootModalWidgetConfigComponent>, IWidgetSvcConfig, IWidgetSvcConfig>(RootModalWidgetConfigComponent, { ...size, data: config });
     if (title) dialogRef.componentInstance.titleDialog.set(title);
     return dialogRef;
   }

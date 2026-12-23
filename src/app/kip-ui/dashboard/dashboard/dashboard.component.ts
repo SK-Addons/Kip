@@ -585,7 +585,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     // Loading the widget's code can take a moment: meanwhile, the edit can end and the group can be deleted.
     if (!this.isStillEditable(grid)) return;
 
-    this._widgetEdit.openOptions(config, saved => {
+    await this._widgetEdit.openOptions(widget.selector, config, saved => {
       if (!this.isStillEditable(grid)) return;
       const place = this.findWidgetPlace(grid, widget, x, y);
       if (place) {

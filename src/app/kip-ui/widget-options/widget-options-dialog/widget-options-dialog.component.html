@@ -1,0 +1,54 @@
+<form novalidate (submit)="save($event)">
+  <h6 mat-dialog-title>{{ dialog.title }}</h6>
+  <mat-dialog-content class="content">
+    <mat-tab-group class="tabs">
+      <mat-tab label="Display">
+        <div class="display">
+          <div class="widget-options-grid">
+            @for (row of rows; track $index) {
+              @switch (row.kind) {
+                @case ('heading') {
+                  <h3 class="options-section-title options-grid-span2">{{ row.text }}</h3>
+                }
+                @case ('hint') {
+                  <p class="options-section-hint options-grid-span2">{{ row.text }}</p>
+                }
+                @case ('option') {
+                  <widget-option [option]="row.option" [field]="row.field" />
+                }
+              }
+            }
+          </div>
+        </div>
+      </mat-tab>
+      @if (pathFields.length) {
+        <mat-tab label="Paths">
+          <ng-template mat-tab-label>
+            <span class="tab-label" [class.invalid]="pathsInvalid()">
+              @if (pathsInvalid()) {
+                <mat-icon class="tab-label-icon" aria-hidden="true">error</mat-icon>
+              }
+              Paths
+              @if (pathsInvalid()) {
+                <span class="cdk-visually-hidden">(has errors)</span>
+              }
+            </span>
+          </ng-template>
+          <div class="paths">
+            @for (path of pathFields; track path.key) {
+              <path-option [field]="path.field" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
+            }
+            @if (ownPathsField) {
+              <mat-checkbox [formField]="ownPathsField">Restrict to own vessel</mat-checkbox>
+            }
+          </div>
+        </mat-tab>
+      }
+    </mat-tab-group>
+  </mat-dialog-content>
+  <mat-divider />
+  <mat-dialog-actions>
+    <button type="button" mat-dialog-close mat-flat-button>Cancel</button>
+    <button type="submit" mat-flat-button [disabled]="form().invalid()">Save</button>
+  </mat-dialog-actions>
+</form>

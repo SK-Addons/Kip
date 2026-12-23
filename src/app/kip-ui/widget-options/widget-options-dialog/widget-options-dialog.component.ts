@@ -1,0 +1,119 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormField, form, type FieldTree } from '@angular/forms/signals';
+import { ErrorStateMatcher } from '@angular/material/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTabsModule } from '@angular/material/tabs';
+import { ConfigService } from '../../../core/config/config.service';
+import { DataService } from '../../../core/data/data.service';
+import { UnitsService } from '../../../core/data/units.service';
+import type { IPathArray, IWidgetPath, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
+import { normalizeDeviceSelections } from '../../../core/utils/tracked-devices.util';
+import { flatOptions, type OptionHint, type WidgetOption, type WidgetOptions } from '../../../core/widget/widget-options';
+import { InvalidErrorStateMatcher } from '../../../widget-kit/options/invalid-error-state-matcher';
+import { PathOptionComponent } from '../../../widget-kit/options/path-option/path-option.component';
+import { type PathChoice, openPath, pathRules } from '../../../widget-kit/options/path-option/path-rules';
+import { fieldOf, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
+import { WidgetOptionComponent } from '../../../widget-kit/options/widget-option/widget-option.component';
+
+export interface WidgetOptionsDialogData {
+  /** The config to edit, with a value for every option. */
+  config: IWidgetSvcConfig;
+  /** What the widget lets the user set. */
+  options: WidgetOptions;
+  title: string;
+}
+
+/** The config as the form edits it: its paths by key. */
+type DialogConfig = Omit<IWidgetSvcConfig, 'paths'> & { paths: IPathArray };
+
+/** A line of the Display tab: a heading, a hint, or an option with its field. */
+type DisplayRow = { kind: 'heading'; text: string } | OptionHint | { kind: 'option'; option: WidgetOption; field: FieldTree<unknown> };
+
+/**
+ * The options dialog of a widget, built from what the widget declares (`WidgetOptions`) and from its paths. It closes
+ * with the new config when the user saves. It knows no widget: a new option needs nothing here.
+ */
+@Component({
+  selector: 'widget-options-dialog',
+  templateUrl: './widget-options-dialog.component.html',
+  styleUrl: './widget-options-dialog.component.scss',
+  imports: [
+    FormField, MatButtonModule, MatCheckboxModule, MatDialogModule, MatDividerModule, MatIconModule, MatTabsModule,
+    PathOptionComponent, WidgetOptionComponent
+  ],
+  providers: [{ provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher }]
+})
+export class WidgetOptionsDialogComponent {
+  protected readonly dialog = inject<WidgetOptionsDialogData>(MAT_DIALOG_DATA);
+  private readonly dialogRef = inject<MatDialogRef<WidgetOptionsDialogComponent, IWidgetSvcConfig>>(MatDialogRef);
+  private readonly data = inject(DataService);
+  private readonly units = inject(UnitsService);
+  private readonly settings = inject(ConfigService);
+
+  /** The paths the user can configure; the others belong to the widget's code. */
+  private readonly pathKeys = Object.entries(this.dialog.config.paths ?? {})
+    .filter(([, path]) => path.isPathConfigurable !== false)
+    .map(([key]) => key);
+
+  private readonly config = signal(this.dialog.config as DialogConfig);
+  protected readonly pathChoice = computed<PathChoice>(() => ({
+    ownOnly: this.config().filterSelfPaths ?? false,
+    publishedOnly: !this.settings.disablePathValidation()
+  }), { equal: (a, b) => a.ownOnly === b.ownOnly && a.publishedOnly === b.publishedOnly });
+
+  protected readonly form = form(this.config, config => {
+    widgetOptionRules(config, flatOptions(this.dialog.options));
+    for (const key of this.pathKeys) pathRules(config.paths[key], this.pathChoice, this.data);
+  });
+
+  protected readonly rows: DisplayRow[] = this.dialog.options.flatMap(item => item.kind === 'group'
+    ? [{ kind: 'heading' as const, text: item.label }, ...item.options.map(option => this.rowOf(option))]
+    : [this.rowOf(item)]);
+  protected readonly pathFields = this.pathKeys.map(key => ({ key, field: this.form.paths[key] as FieldTree<IWidgetPath> }));
+  protected readonly ownPathsField = this.form.filterSelfPaths as FieldTree<boolean> | undefined;
+  protected readonly pathsInvalid = computed(() => this.pathFields.some(({ field }) => field().invalid()));
+
+  constructor() {
+    for (const { field } of this.pathFields) {
+      field().value.update(path => openPath(path, this.pathChoice(), this.data));
+    }
+  }
+
+  private rowOf(item: WidgetOption | OptionHint): DisplayRow {
+    return item.kind === 'hint' ? item : { kind: 'option', option: item, field: fieldOf(this.form, item) };
+  }
+
+  /** The label and the scale of the widget follow the metadata of the path just chosen. */
+  protected useMetadataOf(path: IWidgetPath): void {
+    const meta = this.data.getPathMeta(path.path ?? '');
+    if (!meta) return;
+    this.config.update(config => {
+      const next = { ...config };
+      if (meta.displayName && config.displayName !== undefined) next.displayName = meta.displayName;
+      if (meta.displayScale && config.displayScale) {
+        const { lower, upper, type, power } = meta.displayScale;
+        const inUnit = (value: number): number => this.units.convertToUnit(path.convertUnitTo ?? '', value) as number;
+        next.displayScale = {
+          ...config.displayScale,
+          ...(lower != null && { lower: inUnit(lower) }),
+          ...(upper != null && { upper: inUnit(upper) }),
+          ...(type != null && { type }),
+          ...(power != null && { power })
+        };
+      }
+      return next;
+    });
+  }
+
+  protected save(event: Event): void {
+    event.preventDefault();
+    if (this.form().invalid()) return;
+    const config = structuredClone(this.config()) as IWidgetSvcConfig;
+    normalizeDeviceSelections(config);
+    this.dialogRef.close(config);
+  }
+}

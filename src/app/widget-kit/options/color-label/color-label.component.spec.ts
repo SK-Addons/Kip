@@ -1,13 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ColorOptionComponent } from './color-option.component';
+import { ColorLabelComponent } from './color-label.component';
 
-describe('ColorOptionComponent', () => {
-  let fixture: ComponentFixture<ColorOptionComponent>;
+describe('ColorLabelComponent', () => {
+  let fixture: ComponentFixture<ColorLabelComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [ColorOptionComponent] }).compileComponents();
-    fixture = TestBed.createComponent(ColorOptionComponent);
+    await TestBed.configureTestingModule({ imports: [ColorLabelComponent] }).compileComponents();
+    fixture = TestBed.createComponent(ColorLabelComponent);
   });
 
   it('shows the theme colour label with a swatch painted from the theme variable', () => {

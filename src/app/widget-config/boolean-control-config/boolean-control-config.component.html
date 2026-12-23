@@ -39,9 +39,9 @@
               formControlName="color"
               name="color"
               required>
-              <mat-select-trigger><color-option [value]="ctrlFormGroup().value.color" /></mat-select-trigger>
+              <mat-select-trigger><color-label [value]="ctrlFormGroup().value.color" /></mat-select-trigger>
               @for(color of colors; track $index) {
-                <mat-option value='{{color.value}}'><color-option [value]="color.value" /></mat-option>
+                <mat-option value='{{color.value}}'><color-label [value]="color.value" /></mat-option>
               }
             </mat-select>
             <mat-error>Color is required.</mat-error>

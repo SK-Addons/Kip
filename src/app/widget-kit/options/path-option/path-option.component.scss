@@ -1,0 +1,51 @@
+:host {
+  display: block;
+}
+
+// What the path is for: the group heading of its card (`.options-section-title`'s role). A path with an error is
+// marked as its tab is: an error icon, and the title in the error role, so the user finds the card, then the field
+// Material shows in error.
+.path-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+  color: var(--mat-sys-primary);
+
+  &.invalid {
+    color: var(--mat-sys-error);
+  }
+}
+
+.path-title-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+// An autocomplete option: the path, and under it its description as supporting text, in the outline grey of KIP's
+// descriptions.
+.path-option-description {
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+  color: var(--mat-sys-outline);
+}
+
+.path-properties {
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: space-between;
+  align-items: center;
+  align-content: flex-start;
+  gap: 10px;
+}
+
+.source-field,
+.unit-field {
+  flex: 3 1;
+}
+
+.sample-time-field {
+  flex: 1 3;
+}

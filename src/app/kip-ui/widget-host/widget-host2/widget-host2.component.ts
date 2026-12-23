@@ -227,7 +227,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
    * config the widget runs with, its type's defaults included: a config saved before a key existed has every field.
    */
   public openOptions(): void {
-    this.widgetEdit.openOptions(this.runtime?.options() ?? this.widgetProperties().config, saved => this.applyRuntimeConfig(saved));
+    void this.widgetEdit.openOptions(this.widgetProperties().type, this.runtime?.options() ?? this.widgetProperties().config, saved => this.applyRuntimeConfig(saved));
   }
 
   /** Opens the widget's menu in edit mode. */

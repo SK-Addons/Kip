@@ -5,7 +5,9 @@ import { WidgetHostBottomSheetComponent, WidgetMenuData } from '../../kip-ui/wid
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { cancelPendingWidgetMove } from './gridstack.util';
 import { DashboardService } from './dashboard.service';
+import { ToastService } from '../ui/toast.service';
 import { DialogService } from '../ui/dialog.service';
+import { WidgetService } from '../widget/widget.service';
 import { DragStateService } from './drag-state.service';
 
 /**
@@ -18,6 +20,8 @@ export class WidgetEditService {
   private readonly _dialog = inject(DialogService);
   private readonly _dashboard = inject(DashboardService);
   private readonly _drag = inject(DragStateService);
+  private readonly _widgets = inject(WidgetService);
+  private readonly _toast = inject(ToastService);
   private _isOpen = false;
 
   /**
@@ -51,23 +55,35 @@ export class WidgetEditService {
   /**
    * Opens the options dialog on a copy of the config: a canceled dialog changes nothing.
    *
+   * @param type The widget's type, e.g. `widget-numeric`: it says what can be set.
    * @param config The widget's current config.
    * @param save Gets the new config, only when the user saves.
    * @param title Title of the dialog, when it is not the one of a widget.
+   * @returns Settles once the dialog is open, or cannot be.
    * @example
-   * this.widgetEdit.openOptions(this.runtime.options(), saved => this.applyRuntimeConfig(saved));
+   * this.widgetEdit.openOptions(this.widgetProperties().type, this.runtime.options(), saved => this.applyRuntimeConfig(saved));
    */
-  public openOptions(config: IWidgetSvcConfig | undefined, save: (config: IWidgetSvcConfig) => void, title?: string): void {
+  public async openOptions(type: string, config: IWidgetSvcConfig | undefined, save: (config: IWidgetSvcConfig) => void, title?: string): Promise<void> {
     if (!config || !this._dashboard.isEditMode() || this._isOpen) return;
 
-    const dialog = this._dialog.openWidgetOptions(cloneDeep(config), title);
     this._isOpen = true;
-    dialog.afterClosed().subscribe((saved?: IWidgetSvcConfig) => {
+    let dialog: Awaited<ReturnType<DialogService['openWidgetOptions']>>;
+    try {
+      dialog = await this._dialog.openWidgetOptions(cloneDeep(config), title, this._widgets.getDefinition(type)?.options);
+    } catch (error) {
+      this._isOpen = false;
+      console.error('[WidgetEditService] Failed to load the options dialog', error);
+      this._toast.show('The options could not be loaded. Please try again.', 0, false, 'problem');
+      return;
+    }
+    dialog.afterClosed().subscribe(saved => {
       this._isOpen = false;
       if (!saved) return;
       save(saved);
       this._dashboard.draftChanged.update(count => count + 1);
     });
+    // The edit may have ended while the dialog was loading.
+    if (!this._dashboard.isEditMode()) dialog.close();
   }
 
   private run(action: string | undefined, uuid: string): void {

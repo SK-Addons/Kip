@@ -1,0 +1,8 @@
+<mat-form-field class="full-width">
+  <mat-label>{{ option().label }}</mat-label>
+  <mat-select [formField]="field()">
+    @for (choice of option().choices; track choice.value) {
+      <mat-option [value]="choice.value">{{ choice.label }}</mat-option>
+    }
+  </mat-select>
+</mat-form-field>

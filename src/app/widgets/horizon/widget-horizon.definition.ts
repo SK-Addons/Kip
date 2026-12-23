@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-horizon.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-horizon.config';
 
 export const horizonWidget: WidgetDefinition = {
   selector: 'widget-horizon',
@@ -12,5 +12,6 @@ export const horizonWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Gauge',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-horizon.component').then(m => m.WidgetHorizonComponent),
 };

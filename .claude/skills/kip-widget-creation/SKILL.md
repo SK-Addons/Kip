@@ -21,7 +21,7 @@ Run `npm run generate:widget`. The flags are in `docs/widget-schematic.md`; do n
 - **Config:** every path, unit (`convertUnitTo`), sample time and option in `DEFAULT_CONFIG` (`.config.ts`).
 - **Definition:** name, description, icon ID, category, sizes and plugins in `.definition.ts`, and the widget in `widgets/widget-registry.ts`.
 - **Icon:** a new one goes in `src/assets/svg/icons.svg`.
-- **Options, if any:** their controls in `src/app/widget-config/`, with the existing validators and path config conventions.
+- **Options, if any:** `OPTIONS` in `.config.ts` and `options: OPTIONS` in the definition. The kinds of options are in `core/widget/widget-options.ts`; model: `widgets/horizon/`.
 - **History, if supported:** a series exists for the widget's path (`GET /plugins/kip/series`), and the history dialog shows the right series, in a stable order.
 - **Zones, if shown:** the zone state sets the theme's colour roles, and `ignoreZones` turns it off.
 - **Help, for a widget users can add:** the widget lists in `README.md` and `src/assets/help-docs/dashboards.md`; a help page when it needs one, listed in `src/assets/help-docs/menu.json`.

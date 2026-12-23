@@ -1,5 +1,6 @@
 import { InjectionToken, Type } from '@angular/core';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { WidgetOptions } from './widget-options';
 
 export const WIDGET_CATEGORIES = ['Core', 'Gauge', 'Component', 'Racing'] as const;
 export type TWidgetCategories = typeof WIDGET_CATEGORIES[number];
@@ -47,6 +48,8 @@ export interface WidgetDefinition {
   anyOfPlugins?: string[];
   /** Every config key of the widget, with its value when added. A saved config takes the keys it lacks from here. */
   defaultConfig: IWidgetSvcConfig;
+  /** What the user can set, for the options dialog. */
+  options?: WidgetOptions;
   /** Loads the widget's component, in a chunk of its own. Absent for the group, which the dashboard grid creates. */
   load?: () => Promise<Type<unknown>>;
 }

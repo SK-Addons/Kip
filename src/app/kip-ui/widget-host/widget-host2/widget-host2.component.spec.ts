@@ -75,6 +75,7 @@ describe('WidgetHost2Component', () => {
     let widgetServiceMock: {
         getComponentType: Mock;
         getDefaultConfig: Mock;
+        getDefinition: Mock;
     };
     let testWidget: IWidget;
 
@@ -102,7 +103,8 @@ describe('WidgetHost2Component', () => {
         };
         widgetServiceMock = {
             getComponentType: vi.fn().mockReturnValue(undefined),
-            getDefaultConfig: vi.fn().mockReturnValue({})
+            getDefaultConfig: vi.fn().mockReturnValue({}),
+            getDefinition: vi.fn()
         };
 
         await TestBed.configureTestingModule({
@@ -209,25 +211,28 @@ describe('WidgetHost2Component', () => {
             expect(givesClick(1500)).toBe(true);
         });
 
-        it('opens the options or the menu in edit mode, without a click on what they open', () => {
+        it('opens the options or the menu in edit mode, without a click on what they open', async () => {
             dashboard.isEditMode.set(true);
             fixture.detectChanges();
 
             expect([givesClick(), givesClick()]).toEqual([true, false]);
             expect(dialogServiceMock.openWidgetOptions).toHaveBeenCalledTimes(1);
 
-            vi.advanceTimersByTime(1000);
+            // The dialog, closed at once here, opens and closes in between.
+            await vi.advanceTimersByTimeAsync(1000);
             expect(givesClick(1500)).toBe(false);
             expect(bottomSheetMock.open).toHaveBeenCalledTimes(1);
         });
     });
 
-    it('opens the options and the widget menu from gestures on the card in edit mode', () => {
+    it('opens the options and the widget menu from gestures on the card in edit mode', async () => {
         dashboard.isEditMode.set(true);
         fixture.detectChanges();
         const card = fixture.debugElement.query(By.css('.widget-card'));
 
         card.triggerEventHandler('doubletap');
+        // The dialog, closed at once here, opens and closes in between.
+        await fixture.whenStable();
         card.triggerEventHandler('press');
 
         expect(dialogServiceMock.openWidgetOptions).toHaveBeenCalledTimes(1);
@@ -275,13 +280,13 @@ describe('WidgetHost2Component', () => {
     it('opens the options on the config the widget runs with, its defaults included', () => {
         dashboard.isEditMode.set(true);
         const widgetEdit = TestBed.inject(WidgetEditService);
-        const open = vi.spyOn(widgetEdit, 'openOptions').mockImplementation(() => undefined);
+        const open = vi.spyOn(widgetEdit, 'openOptions').mockResolvedValue();
         const runtime = (component as unknown as { runtime: { options: () => unknown } }).runtime;
         vi.spyOn(runtime, 'options').mockReturnValue({ displayName: 'Merged', timeScale: 'minute' });
 
         component.openOptions();
 
-        expect(open).toHaveBeenCalledWith({ displayName: 'Merged', timeScale: 'minute' }, expect.any(Function));
+        expect(open).toHaveBeenCalledWith('widget-numeric', { displayName: 'Merged', timeScale: 'minute' }, expect.any(Function));
     });
 
     it('ignores options dialog open request when dashboard is locked', () => {

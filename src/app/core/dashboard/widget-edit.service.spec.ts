@@ -6,7 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardService } from './dashboard.service';
 import { DragStateService } from './drag-state.service';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import { ToastService } from '../ui/toast.service';
 import { DialogService } from '../ui/dialog.service';
+import type { WidgetOptions } from '../widget/widget-options';
+import { WidgetService } from '../widget/widget.service';
 import { WidgetEditService } from './widget-edit.service';
 
 describe('WidgetEditService', () => {
@@ -14,8 +17,11 @@ describe('WidgetEditService', () => {
   const isEditMode = signal(true);
   const isDragging = signal(false);
   const widgetClipboard = signal<object | null>(null);
+  const options: WidgetOptions = [{ kind: 'text', key: 'displayName', label: 'Widget Label' }];
   const openSheet = vi.fn();
-  const openDialog = vi.fn<(config: IWidgetSvcConfig) => unknown>();
+  const showToast = vi.fn();
+  const openDialog = vi.fn<(config: IWidgetSvcConfig) => Promise<unknown>>();
+  const closeDialog = vi.fn();
   let dismissed: Subject<string | undefined>;
   let closed: Subject<IWidgetSvcConfig | undefined>;
   let service: WidgetEditService;
@@ -28,13 +34,15 @@ describe('WidgetEditService', () => {
     widgetClipboard.set(null);
     dismissed = new Subject();
     closed = new Subject();
-    openDialog.mockReturnValue({ afterClosed: () => closed });
+    openDialog.mockResolvedValue({ afterClosed: () => closed, close: closeDialog });
     openSheet.mockReturnValue({ afterDismissed: () => dismissed });
     TestBed.configureTestingModule({
       providers: [
         { provide: DashboardService, useValue: { ...actions, isEditMode, widgetClipboard, draftChanged: signal(0) } },
         { provide: DragStateService, useValue: { isDragging } },
         { provide: DialogService, useValue: { openWidgetOptions: openDialog } },
+        { provide: WidgetService, useValue: { getDefinition: (type: string) => type === 'widget-numeric' ? { options } : undefined } },
+        { provide: ToastService, useValue: { show: showToast } },
         { provide: MatBottomSheet, useValue: { open: openSheet } }
       ]
     });
@@ -131,9 +139,9 @@ describe('WidgetEditService', () => {
     const config: IWidgetSvcConfig = { displayName: 'Depth', paths: {} };
     const save = vi.fn();
 
-    it('gives the saved config to the widget', () => {
-      service.openOptions(config, save, 'Container Options');
-      expect(openDialog).toHaveBeenCalledExactlyOnceWith(config, 'Container Options');
+    it('gives the saved config to the widget', async () => {
+      await service.openOptions('widget-numeric', config, save, 'Container Options');
+      expect(openDialog).toHaveBeenCalledExactlyOnceWith(config, 'Container Options', options);
 
       closed.next({ displayName: 'Keel' });
 
@@ -142,9 +150,9 @@ describe('WidgetEditService', () => {
       expect(TestBed.inject(DashboardService).draftChanged()).toBe(1);
     });
 
-    it('leaves the widget as it was when the dialog is canceled, whatever was changed in it', () => {
+    it('leaves the widget as it was when the dialog is canceled, whatever was changed in it', async () => {
       const original = structuredClone(config);
-      service.openOptions(config, save);
+      await service.openOptions('widget-numeric', config, save);
       const edited = openDialog.mock.lastCall![0];
       edited.displayName = 'Keel';
       (edited.paths as Record<string, unknown>)['added'] = {};
@@ -155,38 +163,56 @@ describe('WidgetEditService', () => {
       expect(config).toEqual(original);
     });
 
-    it('do not open on a locked dashboard', () => {
+    it('do not open on a locked dashboard', async () => {
       isEditMode.set(false);
 
-      service.openOptions(config, save);
+      await service.openOptions('widget-numeric', config, save);
 
       expect(openDialog).not.toHaveBeenCalled();
     });
 
-    it('open once, until they close', () => {
-      service.openOptions(config, save);
-      service.openOptions(config, save);
-      expect(openDialog).toHaveBeenCalledTimes(1);
+    it('close at once when the edit ended while they loaded', async () => {
+      const opening = service.openOptions('widget-numeric', config, save);
+      isEditMode.set(false);
+      await opening;
 
-      closed.next(undefined);
-      service.openOptions(config, save);
+      expect(closeDialog).toHaveBeenCalledTimes(1);
+    });
+
+    it('say so when they cannot be loaded, and can be opened again', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      openDialog.mockRejectedValueOnce(new Error('offline'));
+      await service.openOptions('widget-numeric', config, save);
+      expect(showToast).toHaveBeenCalledTimes(1);
+
+      await service.openOptions('widget-numeric', config, save);
       expect(openDialog).toHaveBeenCalledTimes(2);
     });
 
-    it('are never open together with the menu', () => {
-      service.openOptions(config, save);
+    it('open once, until they close', async () => {
+      await service.openOptions('widget-numeric', config, save);
+      await service.openOptions('widget-numeric', config, save);
+      expect(openDialog).toHaveBeenCalledTimes(1);
+
+      closed.next(undefined);
+      await service.openOptions('widget-numeric', config, save);
+      expect(openDialog).toHaveBeenCalledTimes(2);
+    });
+
+    it('are never open together with the menu', async () => {
+      await service.openOptions('widget-numeric', config, save);
       open();
       expect(openSheet).not.toHaveBeenCalled();
 
       closed.next(undefined);
       open();
-      service.openOptions(config, save);
+      await service.openOptions('widget-numeric', config, save);
       expect(openSheet).toHaveBeenCalledTimes(1);
       expect(openDialog).toHaveBeenCalledTimes(1);
     });
 
-    it('can open for the widget that the menu of a group has just added', () => {
-      actions.fillGroup.mockImplementationOnce(() => service.openOptions(config, save));
+    it('can open for the widget that the menu of a group has just added', async () => {
+      actions.fillGroup.mockImplementationOnce(() => service.openOptions('widget-numeric', config, save));
       service.openMenu(document.createElement('div'), 'group-1', { x: 120, y: 80 });
 
       dismissed.next('add');

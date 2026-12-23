@@ -25,11 +25,11 @@ import { AisTargetOptionsComponent } from '../ais-target-options/ais-target-opti
 import { SolarChargerSetupComponent } from '../solar-charger-setup/solar-charger-setup.component';
 import { ElectricalFamilySetupComponent } from '../electrical-family-setup/electrical-family-setup.component';
 import { MatTabsModule } from '@angular/material/tabs';
-import { ColorOptionComponent } from '../color-option/color-option.component';
+import { ColorLabelComponent } from '../../widget-kit/options/color-label/color-label.component';
 import { normalizeDeviceSelections } from '../../core/utils/tracked-devices.util';
 import { MatIconModule } from '@angular/material/icon';
 import { ErrorStateMatcher } from '@angular/material/core';
-import { InvalidErrorStateMatcher } from './invalid-error-state-matcher';
+import { InvalidErrorStateMatcher } from '../../widget-kit/options/invalid-error-state-matcher';
 
 @Component({
   selector: 'modal-widget-config',
@@ -37,7 +37,7 @@ import { InvalidErrorStateMatcher } from './invalid-error-state-matcher';
   styleUrls: ['./root-modal-widget-config.component.scss'],
   // Errors show at once: see InvalidErrorStateMatcher.
   providers: [{ provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher }],
-  imports: [FormsModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatTabsModule, MatCheckboxModule, MatSelectModule, MatDividerModule, MatButtonModule, MatIconModule, DisplayDatetimeComponent, DisplayChartOptionsComponent, DatasetChartOptionsComponent, BooleanMultiControlOptionsComponent, PathsOptionsComponent, SelectAutopilotComponent, AisTargetOptionsComponent, BmsBankSetupComponent, SolarChargerSetupComponent, ElectricalFamilySetupComponent, ColorOptionComponent]
+  imports: [FormsModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatTabsModule, MatCheckboxModule, MatSelectModule, MatDividerModule, MatButtonModule, MatIconModule, DisplayDatetimeComponent, DisplayChartOptionsComponent, DatasetChartOptionsComponent, BooleanMultiControlOptionsComponent, PathsOptionsComponent, SelectAutopilotComponent, AisTargetOptionsComponent, BmsBankSetupComponent, SolarChargerSetupComponent, ElectricalFamilySetupComponent, ColorLabelComponent]
 })
 export class RootModalWidgetConfigComponent implements OnInit {
   // Property name constants to avoid magic strings
