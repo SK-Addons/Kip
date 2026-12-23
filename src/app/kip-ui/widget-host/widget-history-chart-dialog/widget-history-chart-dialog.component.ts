@@ -6,23 +6,21 @@ import { Chart, ChartConfiguration, ChartDataset, Color, LegendItem } from 'char
 import 'chartjs-adapter-date-fns';
 import { IPathArray, IWidget, IWidgetPath } from '../../../core/interfaces/widgets-interface';
 import { IKipSeriesDefinition } from '../../../core/history/kip-series-api-client.service';
-import { isKipTemplateSeriesDefinition, type IKipTemplateSeriesDefinition } from '../../../core/contracts/kip-series-contract';
 import {
   describeElectricalDualAxisSeries,
   getAxisConfigsForWidget,
   getElectricalWidgetChartMeta,
-  getTemplateMetricSuffixesForExpansionMode,
   IDualAxisSeriesDescriptor,
   resolveDualAxisWidgetTypeFromDatasets,
   TDualAxisMetric,
   TDualAxisWidgetType,
   transformDualAxisMetricValue
 } from './electrical-history-chart.contract';
-import { HistoryToChartMapperService } from '../../../core/history/history-to-chart-mapper.service';
 import { AppService, ITheme } from '../../../core/display/app-service';
 import { UnitsService } from '../../../core/data/units.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
-import { HistoryApiClientService, withHistorySource } from '../../../core/history/history-api-client.service';
+import { historyPath } from '../../../core/history/history-api-client.service';
+import { THistoryPeriod, WidgetHistorySeriesService } from '../../../core/history/widget-history-series.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { FormsModule} from '@angular/forms';
@@ -49,8 +47,7 @@ export interface IWidgetHistoryChartDialogData {
   styleUrl: './widget-history-chart-dialog.component.scss',
 })
 export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit, OnDestroy {
-  private readonly historyApiClient = inject(HistoryApiClientService);
-  private readonly historyMapper = inject(HistoryToChartMapperService);
+  private readonly widgetHistory = inject(WidgetHistorySeriesService);
   private readonly app = inject(AppService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly units = inject(UnitsService);
@@ -73,7 +70,7 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
     source: () => this.datasetCount(),
     computation: (count, previous) => (previous?.value ?? false) || count > 0
   });
-  protected selectedPeriod = model<string>('PT1H');
+  protected selectedPeriod = model<THistoryPeriod>('PT1H');
   protected readonly hasNoData = computed<boolean>(() => !this.loading() && !this.error() && this.datasetCount() === 0);
   private chart: Chart<'line'> | null = null;
   private viewReady = false;
@@ -193,63 +190,32 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
       return null;
     }
 
-    const duration = this.resolveDuration(series);
-    const resolutionSeconds = this.resolveResolutionSeconds(duration);
-
-    const requestCandidates = this.buildHistoryRequestCandidates(rawPath, series.context, series.source);
     const dualAxisSeries = this.describeDualAxisSeries(rawPath);
-    let chartPoints: ChartPoint[] = [];
-    let labelPath = this.normalizeHistoryPath(rawPath);
     const convertUnitTo = this.resolveConvertUnitTo(rawPath);
-
-    for (const candidate of requestCandidates) {
-      const response = await this.historyApiClient.getValues({
-        paths: candidate.paths,
-        context: candidate.context,
-        duration,
-        resolution: resolutionSeconds
-      });
-
-      if (!response?.data?.length) {
-        continue;
-      }
-
-      const datapoints = this.historyMapper.mapValuesToChartDatapoints(response, {
-        unit: 'number',
-        domain: 'scalar'
-      });
-
-      // Apply conversion based on dual-axis metric metadata first, then optional widget-level override.
-      chartPoints = datapoints.map(point => {
-        let y = point.data.value as number;
-        if (typeof y === 'number' && Number.isFinite(y)) {
-          if (dualAxisSeries) {
-            y = transformDualAxisMetricValue(dualAxisSeries, y);
-          } else if (convertUnitTo) {
-            const converted = this.units.convertToUnit(convertUnitTo, y);
-            y = converted ?? y;
-          }
-        }
-        return { x: point.timestamp, y };
-      });
-
-      if (chartPoints.length) {
-        labelPath = candidate.labelPath;
-        break;
-      }
-    }
-
-    if (!chartPoints.length) {
+    const datapoints = await this.widgetHistory.valuesOf(series, this.selectedPeriod());
+    if (!datapoints.length) {
       return null;
     }
 
+    // Apply conversion based on dual-axis metric metadata first, then optional widget-level override.
+    const chartPoints = datapoints.map(point => {
+      let y = point.data.value as number;
+      if (typeof y === 'number' && Number.isFinite(y)) {
+        if (dualAxisSeries) {
+          y = transformDualAxisMetricValue(dualAxisSeries, y);
+        } else if (convertUnitTo) {
+          y = this.units.convertToUnit(convertUnitTo, y) ?? y;
+        }
+      }
+      return { x: point.timestamp, y };
+    });
 
     const color = this.resolveSeriesColor(index, dualAxisSeries);
 
     const sourceLabel = series.source ? ` (${series.source})` : '';
 
     return {
-      label: `${labelPath}${sourceLabel}`,
+      label: `${historyPath(rawPath)}${sourceLabel}`,
       data: chartPoints,
       borderColor: color,
       backgroundColor: color,
@@ -263,7 +229,7 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
   }
 
   private describeDualAxisSeries(path: string | null | undefined): IDualAxisSeriesDescriptor | null {
-    const normalizedPath = this.normalizeHistoryPath(path ?? '');
+    const normalizedPath = historyPath(path ?? '');
     if (!normalizedPath.length) {
       return null;
     }
@@ -347,24 +313,11 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
     return palette[safeIndex % palette.length];
   }
 
-  private buildHistoryRequestCandidates(rawPath: string, context: string | null | undefined, source: string | null | undefined): { paths: string; context: string | undefined; labelPath: string }[] {
-    const normalizedPath = this.normalizeHistoryPath(rawPath);
-    const contextCandidate = this.resolveHistoryContext(rawPath, context);
-    const pathVariants = [normalizedPath].filter(path => path.length > 0);
-    const requests: { paths: string; context: string | undefined; labelPath: string }[] = [];
-
-    pathVariants.forEach(path => {
-      requests.push({ paths: withHistorySource(`${path}:avg`, source), context: contextCandidate, labelPath: this.normalizeHistoryPath(path) });
-    });
-
-    return requests;
-  }
-
   private async resolveQueryableSeriesDefinitions(): Promise<IKipSeriesDefinition[]> {
     const expandedSeries: IKipSeriesDefinition[] = [];
 
     for (const series of this.data.seriesDefinitions) {
-      const concreteSeries = await this.expandTemplateSeries(series);
+      const concreteSeries = await this.widgetHistory.concreteSeries(series, this.selectedPeriod());
       expandedSeries.push(...concreteSeries);
     }
 
@@ -398,120 +351,6 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
       const orderB = getElectricalWidgetChartMeta(descB.widgetType).metricOrder.indexOf(descB.metric);
       return orderA - orderB;
     });
-  }
-
-  private async expandTemplateSeries(series: IKipSeriesDefinition): Promise<IKipSeriesDefinition[]> {
-    const normalizedPath = this.normalizeHistoryPath(series.path ?? '');
-    const isWildcardPath = normalizedPath.endsWith('.*');
-
-    if (!isKipTemplateSeriesDefinition(series) && !isWildcardPath) {
-      return [series];
-    }
-
-    const prefix = normalizedPath.replace(/\.\*$/, '');
-    if (!prefix.length) {
-      return [series];
-    }
-
-    const duration = this.resolveDuration(series);
-    const availablePaths = await this.historyApiClient.getPaths({ duration });
-    if (!availablePaths?.length) {
-      return [series];
-    }
-
-    const matchedPaths = this.findConcreteTemplatePaths(series, prefix, availablePaths);
-    if (matchedPaths.length === 0) {
-      return [series];
-    }
-
-    return matchedPaths.map((path, index) => ({
-      ...series,
-      seriesId: `${series.seriesId}:resolved:${index}`,
-      datasetUuid: `${series.datasetUuid}:resolved:${index}`,
-      path,
-      expansionMode: null,
-      familyKey: null,
-      allowedIds: null,
-      trackedDevices: undefined
-    }));
-  }
-
-  private findConcreteTemplatePaths(series: IKipSeriesDefinition, prefix: string, availablePaths: string[]): string[] {
-    const normalized = Array.from(new Set(availablePaths
-      .map(path => this.normalizeHistoryPath(path))
-      .filter(path => path.startsWith(`${prefix}.`))));
-
-    if (normalized.length === 0) {
-      return [];
-    }
-
-    if (!isKipTemplateSeriesDefinition(series)) {
-      return normalized;
-    }
-
-    const filteredByMetric = normalized.filter(path => this.matchesTemplateMetric(path, prefix, series));
-    return filteredByMetric.filter(path => this.matchesTemplateAllowedIds(path, prefix, series));
-  }
-
-  private matchesTemplateMetric(path: string, prefix: string, series: IKipTemplateSeriesDefinition): boolean {
-    const suffix = path.slice(prefix.length + 1);
-    const metricSuffixes = getTemplateMetricSuffixesForExpansionMode(series.expansionMode);
-    return metricSuffixes.some(candidate => suffix.endsWith(candidate));
-  }
-
-  private matchesTemplateAllowedIds(path: string, prefix: string, series: IKipTemplateSeriesDefinition): boolean {
-    const allowedGeneric = Array.isArray(series.allowedIds)
-      ? series.allowedIds.map(id => String(id).trim()).filter(id => id.length > 0)
-      : [];
-
-    if (allowedGeneric.length === 0) {
-      return true;
-    }
-
-    const entityId = this.extractEntityId(path, prefix, series);
-    return !!entityId && allowedGeneric.includes(entityId);
-  }
-
-  private extractEntityId(path: string, prefix: string, series: IKipTemplateSeriesDefinition): string | null {
-    const suffix = path.slice(prefix.length + 1);
-    if (!suffix.length) {
-      return null;
-    }
-
-    const metricSuffixes = getTemplateMetricSuffixesForExpansionMode(series.expansionMode);
-    const metricSuffix = metricSuffixes.find(candidate => suffix.endsWith(candidate));
-    if (!metricSuffix) {
-      return null;
-    }
-
-    const entityId = suffix.slice(0, -metricSuffix.length).replace(/\.$/, '').trim();
-    if (!entityId.length) {
-      return null;
-    }
-
-    return entityId;
-  }
-
-  private normalizeHistoryPath(path: string): string {
-    const trimmed = path.trim();
-    if (!trimmed.length) {
-      return '';
-    }
-
-    return trimmed.replace(/^(vessels\.)?self\./, '');
-  }
-
-  private resolveHistoryContext(rawPath: string, context: string | null | undefined): string | undefined {
-    const explicitContext = this.normalizeContext(context);
-    if (explicitContext) {
-      return explicitContext;
-    }
-
-    if (/^(vessels\.)?self\./.test(rawPath)) {
-      return 'vessels.self';
-    }
-
-    return undefined;
   }
 
   private tryRenderChart(): void {
@@ -747,73 +586,9 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
     );
   }
 
-  protected setPeriod(period: string): void {
+  protected setPeriod(period: THistoryPeriod): void {
     this.selectedPeriod.set(period);
     void this.loadHistoryDatasets();
-  }
-
-  private resolveDuration(series: IKipSeriesDefinition): string {
-    if (series.timeScale && series.period && Number.isFinite(series.period)) {
-      return this.durationFromScaleAndPeriod(series.timeScale, series.period);
-    }
-
-    return this.selectedPeriod();
-  }
-
-  private durationFromScaleAndPeriod(scaleRaw: string, periodRaw: number): string {
-    const period = Math.max(1, Math.round(periodRaw));
-    const scale = scaleRaw.trim().toLowerCase();
-
-    const parsed = scale.match(/^last\s+(\d+)\s+([a-z]+)/i);
-    if (parsed) {
-      const parsedPeriod = Number(parsed[1]);
-      const parsedScale = parsed[2];
-      if (Number.isFinite(parsedPeriod) && parsedPeriod > 0) {
-        return this.durationFromToken(parsedScale, parsedPeriod);
-      }
-    }
-
-    return this.durationFromToken(scale, period);
-  }
-
-  private durationFromToken(tokenRaw: string, value: number): string {
-    const token = tokenRaw.toLowerCase();
-    if (token.startsWith('second')) return `PT${value}S`;
-    if (token.startsWith('minute')) return `PT${value}M`;
-    if (token.startsWith('hour')) return `PT${value}H`;
-    if (token.startsWith('day')) return `P${value}D`;
-    if (token.startsWith('week')) return `P${value * 7}D`;
-    if (token.startsWith('month')) return `P${value}M`;
-    return 'PT24H';
-  }
-
-  private resolveResolutionSeconds(duration: string): number {
-    const durationSeconds = this.parseDurationToSeconds(duration);
-    if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
-      return 1;
-    }
-
-    return Math.max(1, Math.round(durationSeconds / 120));
-  }
-
-  private parseDurationToSeconds(duration: string): number {
-    const durationRegex = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i;
-    const match = durationRegex.exec(duration.trim());
-    if (!match) {
-      return NaN;
-    }
-
-    const days = Number(match[1] ?? 0);
-    const hours = Number(match[2] ?? 0);
-    const minutes = Number(match[3] ?? 0);
-    const seconds = Number(match[4] ?? 0);
-
-    return days * 86400 + hours * 3600 + minutes * 60 + seconds;
-  }
-
-  private normalizeContext(context: string | null | undefined): string | undefined {
-    const trimmed = typeof context === 'string' ? context.trim() : '';
-    return trimmed.length ? trimmed : undefined;
   }
 
   /**

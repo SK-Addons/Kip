@@ -52,6 +52,17 @@ export const KIP_HISTORY_PROVIDER_ID = 'kip';
 const HISTORY_SOURCE_REF_MIN_SERVER = '2.29.0';
 
 /**
+ * A path of the user's vessel as the History API names it, without `self.` or `vessels.self.`.
+ *
+ * @param path A path, with or without its prefix.
+ * @returns The path without the prefix.
+ * @example historyPath('self.navigation.speedOverGround') // 'navigation.speedOverGround'
+ */
+export function historyPath(path: string): string {
+  return path.trim().replace(/^(vessels\.)?self\./, '');
+}
+
+/**
  * Adds a Signal K source to one History API path expression (`path[:method[:param]]|sourceRef`).
  *
  * KIP's source keys are Signal K `$source` values, which is what the History API takes as `sourceRef`.

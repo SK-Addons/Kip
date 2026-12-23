@@ -5,7 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
 import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/input/gesture.directive';
 import { TwoFingerTapDirective } from '../../../core/input/two-finger-tap.directive';
-import { IWidget, IWidgetPath, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
+import { IWidget, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import type { NgCompInputs, NgGridStackWidget } from 'gridstack/dist/angular';
 import { BaseWidget } from 'gridstack/dist/angular';
 import { WidgetDataDirective } from '../../../core/widget/widget-data.directive';
@@ -16,9 +16,7 @@ import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import { WidgetService } from '../../../core/dashboard/widget.service';
 import { AppService, ITheme } from '../../../core/display/app-service';
-import { DashboardHistorySeriesSyncService } from '../../../core/history/dashboard-history-series-sync.service';
-import { IKipSeriesDefinition, KipSeriesApiClientService } from '../../../core/history/kip-series-api-client.service';
-import { isKipSeriesEnabled, isKipTemplateSeriesDefinition } from '../../../core/contracts/kip-series-contract';
+import { WidgetHistorySeriesService } from '../../../core/history/widget-history-series.service';
 import { getElectricalWidgetFamilyDescriptor } from '../../../core/contracts/electrical-widget-family.contract';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { ConfigService } from '../../../core/config/config.service';
@@ -69,8 +67,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
   private readonly widgetService = inject(WidgetService);
   private readonly app = inject(AppService);
-  private readonly historySync = inject(DashboardHistorySeriesSyncService);
-  private readonly kipSeries = inject(KipSeriesApiClientService);
+  private readonly widgetHistory = inject(WidgetHistorySeriesService);
 
   private readonly settings = inject(ConfigService).settings;
   /** The widget's staleness when all its data is stale: the card greys its content and shows the stale marker and message. */
@@ -306,8 +303,8 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     this.historyOpen = true;
 
     try {
-      const seriesDefinitions = await this.resolveEffectiveSeriesDefinitions();
-      if (!this.isHistoryDialogEligible(this.widgetProperties(), seriesDefinitions)) {
+      const seriesDefinitions = await this.widgetHistory.seriesOf(this.widgetProperties());
+      if (!seriesDefinitions.length) {
         this.historyOpen = false;
         return;
       }
@@ -334,107 +331,6 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
         error
       });
     }
-  }
-
-  private async resolveEffectiveSeriesDefinitions(): Promise<IKipSeriesDefinition[]> {
-    const resolved = this.historySync.resolveSeriesForWidget(this.widgetProperties());
-    const hasTemplateSeries = resolved.some(isKipTemplateSeriesDefinition);
-
-    if (!hasTemplateSeries) {
-      return resolved;
-    }
-
-    const effective = await this.kipSeries.getSeriesDefinitions();
-    if (!effective) {
-      return resolved;
-    }
-
-    const widgetUuid = this.widgetProperties().uuid;
-    if (!widgetUuid) {
-      return resolved;
-    }
-
-    const templatePathPrefixes = new Set(
-      resolved
-        .filter(isKipTemplateSeriesDefinition)
-        .map(series => {
-          const path = (series.path ?? '').trim();
-          const basePath = path.endsWith('.*') ? path.slice(0, -2) : path;
-          if (!basePath.length) {
-            return null;
-          }
-
-          return basePath.startsWith('self.') ? basePath.slice('self.'.length) : basePath;
-        })
-        .filter((path): path is string => !!path)
-    );
-
-    if (templatePathPrefixes.size === 0) {
-      return resolved;
-    }
-
-    return effective.filter(series => {
-      if (series.ownerWidgetUuid !== widgetUuid || !isKipSeriesEnabled(series)) {
-        return false;
-      }
-
-      const path = (series.path ?? '').trim();
-      if (!path.length) {
-        return false;
-      }
-
-      const normalizedPath = path.startsWith('self.') ? path.slice('self.'.length) : path;
-      return Array.from(templatePathPrefixes).some(prefix => normalizedPath.startsWith(`${prefix}.`));
-    });
-  }
-
-  private isHistoryDialogEligible(widget: IWidget | null | undefined, seriesDefinitions: { path?: string | null; enabled?: boolean; expansionMode?: string | null }[]): boolean {
-    if (!widget?.config || widget.config.supportAutomaticHistoricalSeries === false) {
-      return false;
-    }
-
-    const familyDescriptor = getElectricalWidgetFamilyDescriptor(widget.type);
-    if (seriesDefinitions.some(series => typeof series.expansionMode === 'string' || series.enabled === true) &&
-      !!familyDescriptor?.templateExpansionMode) {
-      return seriesDefinitions.some(series => series.enabled === true);
-    }
-
-    const numericPaths = this.extractNumericPaths(widget.config.paths);
-    if (!numericPaths.length) {
-      return false;
-    }
-
-    return seriesDefinitions.some(series => {
-      const path = typeof series.path === 'string' ? series.path.trim() : '';
-      const hasMatchingNumericPath = numericPaths.includes(path);
-      if (!hasMatchingNumericPath) {
-        return false;
-      }
-
-      return series.enabled === true;
-    });
-  }
-
-  private extractNumericPaths(paths: IWidgetSvcConfig['paths'] | undefined): string[] {
-    if (!paths) {
-      return [];
-    }
-
-    const entries: IWidgetPath[] = Array.isArray(paths) ? paths : Object.values(paths);
-    const uniquePaths = new Set<string>();
-
-    entries.forEach(pathCfg => {
-      if (pathCfg?.pathType !== 'number') {
-        return;
-      }
-
-      const path = typeof pathCfg.path === 'string' ? pathCfg.path.trim() : '';
-      if (path.length) {
-        uniquePaths.add(path);
-      }
-    });
-
-    return [...uniquePaths];
   }
 }
 

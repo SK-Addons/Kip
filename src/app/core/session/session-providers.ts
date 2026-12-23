@@ -29,6 +29,7 @@ import { StorageService } from '../config/storage.service';
 import { TimersService } from '../data/timers.service';
 import { UnitsService } from '../data/units.service';
 import { WidgetDatasetOrchestratorService } from '../history/widget-dataset-orchestrator.service';
+import { WidgetHistorySeriesService } from '../history/widget-history-series.service';
 import { WidgetEditService } from '../dashboard/widget-edit.service';
 import { SessionStartService } from './session-start.service';
 
@@ -69,7 +70,8 @@ export const SESSION_SERVICES = [
   TimersService,
   UnitsService,
   WidgetDatasetOrchestratorService,
-  WidgetEditService
+  WidgetEditService,
+  WidgetHistorySeriesService
 ];
 
 /**

@@ -7,6 +7,7 @@ import { UnitsService } from '../../core/data/units.service';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { ITheme } from '../../core/display/app-service';
 import { IDatasetServiceDatasetConfig, TimeScaleFormat } from '../../core/history/dataset-stream.service';
+import { timeScaleMs } from '../../core/history/time-scale.util';
 
 import { Chart, ChartConfiguration, ChartData, ChartArea, Scale } from 'chart.js';
 import 'chartjs-adapter-date-fns';
@@ -901,16 +902,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   }
 
   private getWindowMs(fmt: TimeScaleFormat | undefined): number {
-    switch (fmt) {
-      case 'Last 30 Minutes':
-        return 30 * 60_000;
-      case 'Last 5 Minutes':
-        return 5 * 60_000;
-      case 'Last Minute':
-        return 60_000;
-      default:
-        return 60_000; // fallback 1 minute
-    }
+    return timeScaleMs(fmt, 0) || 60_000;
   }
 
   private lineGradientForAxis(ctx: CanvasRenderingContext2D, chart: Chart, axisKey: 'x' | 'xSpeed'): CanvasGradient | null {

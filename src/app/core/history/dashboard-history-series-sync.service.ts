@@ -5,15 +5,12 @@ import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { Dashboard, DashboardService } from '../dashboard/dashboard.service';
 import { IWidget, IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { IKipSeriesDefinition, KipSeriesApiClientService } from './kip-series-api-client.service';
-import { IElectricalTrackedDeviceRef, IKipConcreteSeriesDefinition, IKipTemplateSeriesDefinition } from '../contracts/kip-series-contract';
+import { IElectricalTrackedDeviceRef, IKipConcreteSeriesDefinition, IKipTemplateSeriesDefinition, TElectricalFamilyKey } from '../contracts/kip-series-contract';
 import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { ConfigService } from '../config/config.service';
 import { WidgetService } from '../dashboard/widget.service';
 import { AuthenticationService } from '../session/authentication.service';
-import {
-  ElectricalFamilyKey,
-  getElectricalWidgetFamilyDescriptor,
-} from '../contracts/electrical-widget-family.contract';
+import { getElectricalWidgetFamilyDescriptor } from '../contracts/electrical-widget-family.contract';
 import { deviceIdOf, normalizeTrackedDevices } from '../utils/tracked-devices.util';
 
 interface IBmsBankLike {
@@ -29,7 +26,7 @@ interface IFamilyConfigLike {
 
 type TFamilyConfigProperty = 'bms' | 'solarCharger' | 'charger' | 'inverter' | 'alternator' | 'ac';
 
-const FAMILY_CONFIG_PROPERTY: Record<ElectricalFamilyKey, TFamilyConfigProperty> = {
+const FAMILY_CONFIG_PROPERTY: Record<TElectricalFamilyKey, TFamilyConfigProperty> = {
   batteries: 'bms',
   solar: 'solarCharger',
   chargers: 'charger',
@@ -315,7 +312,7 @@ export class DashboardHistorySeriesSyncService {
     };
   }
 
-  private resolveElectricalAllowedIds(cfg: IWidgetSvcConfig | undefined, familyKey: ElectricalFamilyKey): string[] {
+  private resolveElectricalAllowedIds(cfg: IWidgetSvcConfig | undefined, familyKey: TElectricalFamilyKey): string[] {
     const familyCfg = this.resolveFamilyConfig(cfg, familyKey);
     if (!familyCfg) {
       return [];
@@ -348,7 +345,7 @@ export class DashboardHistorySeriesSyncService {
     return [...ids].sort((left, right) => left.localeCompare(right));
   }
 
-  private resolveFamilyConfig(cfg: IWidgetSvcConfig | undefined, familyKey: ElectricalFamilyKey): IFamilyConfigLike | null {
+  private resolveFamilyConfig(cfg: IWidgetSvcConfig | undefined, familyKey: TElectricalFamilyKey): IFamilyConfigLike | null {
     if (!cfg) {
       return null;
     }
@@ -364,7 +361,7 @@ export class DashboardHistorySeriesSyncService {
   }
 
   /** Devices by id: their data comes from the widget's one source (the template's), never per device. */
-  private resolveTrackedDevices(cfg: IWidgetSvcConfig | undefined, familyKey: ElectricalFamilyKey): IElectricalTrackedDeviceRef[] {
+  private resolveTrackedDevices(cfg: IWidgetSvcConfig | undefined, familyKey: TElectricalFamilyKey): IElectricalTrackedDeviceRef[] {
     return normalizeTrackedDevices(this.resolveFamilyConfig(cfg, familyKey)?.trackedDevices);
   }
 
