@@ -89,11 +89,13 @@ export interface AisIconRenderInput extends AisIconInput {
 }
 
 const rawSvgCache = new Map<IconKey, string>();
-const pendingFetch = new Map<IconKey, Promise<string>>();
-const rawDataUrlCache = new Map<IconKey, string>();
-const themedSvgCache = new Map<string, string>();
+const pendingFetch = new Map<IconKey, Promise<string | null>>();
+/** When an icon whose download failed may be downloaded again. */
+const retryAt = new Map<IconKey, number>();
+const RETRY_DELAY_MS = 30_000;
 const themedDataUrlCache = new Map<string, string>();
-const FALLBACK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#12f802" stroke="#fb05eb" stroke-width="1.4"/></svg>';
+/** Shown while an icon cannot be downloaded. */
+export const FALLBACK_ICON_URL = svgToDataUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#12f802" stroke="#fb05eb" stroke-width="1.4"/></svg>');
 
 const AtoN_URLS: Record<AtonIconKey, string> = {
   'aton/other': 'assets/svg/AtoN/other/aton.svg',
@@ -227,77 +229,62 @@ const AIS_SHIP_TYPE_ICON_RANGES: { min: number; max: number; key: IconKey }[] = 
 /**
  * Resolve the icon SVG, apply AIS target theming (state + collision risk), and return a data URL.
  *
- * Use for `<img>`/`<image href>` sources (e.g., AIS radar) where a data URL is required.
+ * @returns The data URL, or null when the icon could not be downloaded: show `FALLBACK_ICON_URL` and ask again later.
  */
-export async function resolveThemedIconDataUrl(input: AisIconRenderInput): Promise<string> {
+export async function resolveThemedIconDataUrl(input: AisIconRenderInput): Promise<string | null> {
   const theme = buildAisIconTheme(buildAisIconThemeInput(input));
   return getThemedDataUrl(resolveIconKey(input), theme);
 }
 
 /**
  * Resolve the ownship icon as a raw (unthemed) SVG data URL.
+ * Null when it could not be downloaded, as for `resolveThemedIconDataUrl()`.
  * The ais_self icon is intentionally not themed so it always renders with its baked-in styling.
  */
-export async function resolveOwnShipIconDataUrl(): Promise<string> {
-  return getIconDataUrl('vessel/self');
+export async function resolveOwnShipIconDataUrl(): Promise<string | null> {
+  const svg = await getIconSvg('vessel/self');
+  return svg && svgToDataUrl(svg);
 }
 
-/** The raw SVG of an icon. A failed download gives the fallback icon. */
-async function getIconSvg(key: IconKey): Promise<string> {
+/** The raw SVG of an icon, or null when its download failed: the next call tries again, after a while. */
+async function getIconSvg(key: IconKey): Promise<string | null> {
   const cached = rawSvgCache.get(key);
   if (cached) return cached;
 
   const pending = pendingFetch.get(key);
   if (pending) return pending;
 
+  if (Date.now() < (retryAt.get(key) ?? 0)) return null;
+
   const url = ICON_URLS[key];
   const request = fetch(url)
     .then(response => {
-      if (response.ok) return response.text();
-      return FALLBACK_SVG;
-    })
-    .catch(error => {
-      console.warn('[ais-icon-registry] Icon fetch error, using fallback.', { key, url, error });
-      return FALLBACK_SVG;
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.text();
     })
     .then(svg => {
       rawSvgCache.set(key, svg);
-      pendingFetch.delete(key);
       return svg;
-    });
+    })
+    .catch(error => {
+      console.warn('[ais-icon-registry] Icon fetch error, using fallback.', { key, url, error });
+      retryAt.set(key, Date.now() + RETRY_DELAY_MS);
+      return null;
+    })
+    .finally(() => pendingFetch.delete(key));
 
   pendingFetch.set(key, request);
   return request;
 }
 
-async function getIconDataUrl(key: IconKey): Promise<string> {
-  const cached = rawDataUrlCache.get(key);
-  if (cached) return cached;
-
-  const svg = await getIconSvg(key);
-  const dataUrl = svgToDataUrl(svg);
-  rawDataUrlCache.set(key, dataUrl);
-  return dataUrl;
-}
-
-async function getThemedSvg(key: IconKey, theme: AisIconTheme): Promise<string> {
-  const cacheKey = buildThemedCacheKey(key, theme);
-  const cached = themedSvgCache.get(cacheKey);
-  if (cached) return cached;
-
-  const svg = await getIconSvg(key);
-  const themedSvg = applyAisIconTheme(svg, theme);
-  themedSvgCache.set(cacheKey, themedSvg);
-  return themedSvg;
-}
-
-async function getThemedDataUrl(key: IconKey, theme: AisIconTheme): Promise<string> {
+async function getThemedDataUrl(key: IconKey, theme: AisIconTheme): Promise<string | null> {
   const cacheKey = buildThemedCacheKey(key, theme);
   const cached = themedDataUrlCache.get(cacheKey);
   if (cached) return cached;
 
-  const themedSvg = await getThemedSvg(key, theme);
-  const dataUrl = svgToDataUrl(themedSvg);
+  const svg = await getIconSvg(key);
+  if (!svg) return null;
+  const dataUrl = svgToDataUrl(applyAisIconTheme(svg, theme));
   themedDataUrlCache.set(cacheKey, dataUrl);
   return dataUrl;
 }

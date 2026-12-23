@@ -164,10 +164,11 @@ export class DashboardService {
 
   /**
    * Deletes a dashboard; the datasets of its widgets stop with it. The last dashboard is replaced by an empty one.
+   * The active dashboard stays the same one, unless it is the one deleted.
    * @param id The dashboard.
    */
   public delete(id: string): void {
-    this._config.removeDashboard(id);
+    this.keepActive(() => this._config.removeDashboard(id));
   }
 
   /**
@@ -196,8 +197,13 @@ export class DashboardService {
   public move(from: number, to: number): void {
     const moved = this.dashboards()[from];
     if (!moved) return;
+    this.keepActive(() => this._config.moveDashboard(moved.id, to));
+  }
+
+  /** Makes a change that moves dashboards in the list, and follows the active one to its new position. */
+  private keepActive(change: () => void): void {
     const active = this.dashboards()[this.activeDashboard() ?? -1]?.id;
-    this._config.moveDashboard(moved.id, to);
+    change();
     const index = this.dashboards().findIndex(dashboard => dashboard.id === active);
     if (index >= 0) this.activeDashboard.set(index);
   }

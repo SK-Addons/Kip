@@ -5,7 +5,7 @@ import { ConfigService } from '../config/config.service';
 import { fakeConfigService } from '../../../test-helpers/config.test-helper';
 import { DataService } from './data.service';
 
-describe('UnitsService.getSymbol', () => {
+describe('UnitsService', () => {
   const service = (): UnitsService => {
     TestBed.configureTestingModule({
       providers: [
@@ -29,6 +29,10 @@ describe('UnitsService.getSymbol', () => {
     const units = service();
     expect(units.getSymbol('kph')).toBe('kph');
     expect(units.getSymbol('kPa')).toBe('kPa');
+  });
+
+  it('converts metres per joule to kilometres per joule', () => {
+    expect(service().convertToUnit('km/J', 1500)).toBeCloseTo(1.5);
   });
 
   it('returns no unit for unitless measures and empty input', () => {

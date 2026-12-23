@@ -93,6 +93,15 @@ describe('DashboardService', () => {
     expect(service.activeDashboard()).toBe(1);
   });
 
+  it('keeps the same dashboard active when one before it is deleted', () => {
+    loadDashboards(['a', 'b', 'c', 'd'].map(id => ({ id, configuration: [] })));
+    service.activeDashboard.set(2);
+
+    service.delete('a');
+    TestBed.tick();
+    expect(service.dashboards()[service.activeDashboard()!].id).toBe('c');
+  });
+
   it('keeps its own copy of the widgets of a copied group', () => {
     const child: NgGridStackWidget = {
       id: 'child', x: 2, y: 3, w: 4, h: 5,

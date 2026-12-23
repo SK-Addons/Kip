@@ -22,7 +22,7 @@ const ACCESS_REQUEST_PATH = '/signalk/v1/access/requests';
 /** How often KIP asks whether a device access request was answered. */
 const ACCESS_REQUEST_POLL_MS = 2000;
 /** How the device access request names KIP in the Admin UI. */
-const DEVICE_ACCESS_DESCRIPTION = 'KIP Instrument MDF';
+const DEVICE_ACCESS_DESCRIPTION = 'KIP Instrument MFD';
 
 /**
  * Whether a Signal K access level may change data and save: Read/Write and Admin.

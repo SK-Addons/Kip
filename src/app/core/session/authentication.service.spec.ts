@@ -298,7 +298,7 @@ describe('AuthenticationService', () => {
         create();
         const outcome = service.requestDeviceAccess('kip-uuid');
         const post = httpMock.expectOne(REQUESTS_URL);
-        expect(post.request.body).toEqual({ clientId: 'kip-uuid', description: 'KIP Instrument MDF' });
+        expect(post.request.body).toEqual({ clientId: 'kip-uuid', description: 'KIP Instrument MFD' });
         post.flush({ state: 'PENDING', href: '/signalk/v1/requests/r-1' }, { status: 202, statusText: 'Accepted' });
         return outcome;
       };
@@ -371,7 +371,7 @@ describe('AuthenticationService', () => {
 
         void service.requestDeviceAccess('kip-new');
         await vi.advanceTimersByTimeAsync(0);
-        expect(httpMock.expectOne(REQUESTS_URL).request.body).toEqual({ clientId: 'kip-new', description: 'KIP Instrument MDF' });
+        expect(httpMock.expectOne(REQUESTS_URL).request.body).toEqual({ clientId: 'kip-new', description: 'KIP Instrument MFD' });
         httpMock.expectNone(POLL_URL);
         service.cancelDeviceAccessRequest();
       });

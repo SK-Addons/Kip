@@ -15,7 +15,7 @@ import { ToastService } from '../../core/ui/toast.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { resolveIconKey, resolveOwnShipIconDataUrl, resolveThemedIconDataUrl, VESSEL_ICON_KEYS, VesselIconKey } from './ais-icon-registry';
+import { FALLBACK_ICON_URL, resolveIconKey, resolveOwnShipIconDataUrl, resolveThemedIconDataUrl, VESSEL_ICON_KEYS, VesselIconKey } from './ais-icon-registry';
 import { COLLISION_RISK_HIGH_THRESHOLD, COLLISION_RISK_LOW_THRESHOLD } from './ais-svg-icon.util';
 
 type ViewMode = 'north-up' | 'course-up';
@@ -277,7 +277,9 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   private loadOwnShipIcon(): void {
     this.ngZone.runOutsideAngular(() => {
       void resolveOwnShipIconDataUrl().then(href => {
-        this.ownShipIconHref = href;
+        const shown = href ?? FALLBACK_ICON_URL;
+        if (shown === this.ownShipIconHref) return;
+        this.ownShipIconHref = shown;
         this.scheduleRenderDebounced();
       });
     });
@@ -550,6 +552,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
 
     centerSelection.exit().remove();
 
+    if (this.ownShipIconHref === FALLBACK_ICON_URL) this.loadOwnShipIcon();
     const ownShipSelection = this.ownShipLayer!
       .selectAll<SVGGElement, { size: number }>('g.radar-ownship')
       .data(showSelf ? [{ size: this.resolveOwnShipBaseSize(scale) }] : []);
@@ -1182,7 +1185,11 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       }).then(href => {
         const current = this.iconCache.get(track.id);
         if (!current || current.signature !== signature) return;
-        current.icon = { href, scale };
+        // Not downloaded: a later render asks again.
+        if (!href) current.signature = '';
+        const shown = href ?? FALLBACK_ICON_URL;
+        if (shown === current.icon.href) return;
+        current.icon = { href: shown, scale };
         this.scheduleRenderDebounced();
       });
     });
