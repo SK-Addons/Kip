@@ -13,7 +13,7 @@ import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialogConfig } from '@angular/material/d
 import { MAT_BOTTOM_SHEET_DEFAULT_OPTIONS } from '@angular/material/bottom-sheet';
 import { BrowserModule, DomSanitizer, bootstrapApplication } from '@angular/platform-browser';
 import { MatIconRegistry } from '@angular/material/icon';
-import { AppNetworkInitService } from './app/core/session/app-initNetwork.service';
+import { AppNetworkInitService } from './app/core/session/app-network-init.service';
 import { ConnectionStateMachine } from './app/core/signalk/connection-state-machine.service';
 import { AuthenticationInterceptor } from './app/core/session/authentication-interceptor';
 import { HTTP_INTERCEPTORS, withInterceptorsFromDi, provideHttpClient } from '@angular/common/http';

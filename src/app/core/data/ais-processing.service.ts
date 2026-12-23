@@ -2,6 +2,7 @@ import { DestroyRef, inject, signal, Service } from '@angular/core';
 import { Subject, interval, merge, throttleTime } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DataService, IPathUpdateWithPath } from './data.service';
+import { normalizeAngle } from '../utils/angle.util';
 
 const AIS_DEBUG = false;
 const THROTTLE_MS = 250;
@@ -166,7 +167,7 @@ export class AisProcessingService {
     const y = Math.sin(dLon) * Math.cos(phi2);
     const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLon);
     const bearing = Math.atan2(y, x) * 180 / Math.PI;
-    return this.wrapDegrees(bearing);
+    return normalizeAngle(bearing);
   }
 
   constructor() {
@@ -669,11 +670,6 @@ export class AisProcessingService {
     if (value === null || value === undefined) return undefined;
     const str = String(value).trim();
     return str.length ? str : undefined;
-  }
-
-  private wrapDegrees(angle: number): number {
-    const normalized = angle % 360;
-    return normalized < 0 ? normalized + 360 : normalized;
   }
 
   private buildBaseTarget(

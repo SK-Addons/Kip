@@ -2,7 +2,8 @@ import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, ViewEncapsulat
 import { select, type Selection } from 'd3-selection';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/display/app-service';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';
+import { getColors } from '../../core/utils/theme-colors.util';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { IKipResizeEvent, KipResizeObserverDirective } from '../../core/utils/kip-resize-observer.directive';
 import { MatButtonModule } from '@angular/material/button';
@@ -15,7 +16,7 @@ import { ToastService } from '../../core/ui/toast.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { FALLBACK_ICON_URL, resolveIconKey, resolveOwnShipIconDataUrl, resolveThemedIconDataUrl, VESSEL_ICON_KEYS, VesselIconKey } from './ais-icon-registry';
+import { FALLBACK_ICON_URL, isStationaryNavState, resolveIconKey, resolveOwnShipIconDataUrl, resolveThemedIconDataUrl, VESSEL_ICON_KEYS, VesselIconKey } from './ais-icon-registry';
 import { COLLISION_RISK_HIGH_THRESHOLD, COLLISION_RISK_LOW_THRESHOLD } from './ais-svg-icon.util';
 
 type ViewMode = 'north-up' | 'course-up';
@@ -367,7 +368,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       ? (ownCog ?? ownHeading ?? 0)
       : 0;
     const rotationSettled = this.viewRotationSmoothed !== null
-      && Math.abs(this.shortestAngleDelta(this.viewRotationSmoothed, targetRotation)) <= WidgetAisRadarComponent.ROTATION_SETTLE_DEADBAND_DEG;
+      && Math.abs(angleTurn(this.viewRotationSmoothed, targetRotation)) <= WidgetAisRadarComponent.ROTATION_SETTLE_DEADBAND_DEG;
 
     const filtersKey = this.buildFilterStateSignature(this.filterState());
     // Own-ship POSITION affects target bearings and so belongs in the data
@@ -401,15 +402,15 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       ? (hasOrientation ? this.smoothRotation(targetRotation) : 0)
       : 0;
     const remainingRotation = viewMode === 'course-up'
-      ? Math.abs(this.shortestAngleDelta(viewRotation, targetRotation))
+      ? Math.abs(angleTurn(viewRotation, targetRotation))
       : 0;
     this.lastViewRotation = viewRotation;
 
     // Cheap per-frame updates: rotate the target group + keep own-ship oriented.
     this.svg.attr('viewBox', `${-width / 2} ${-height / 2} ${width} ${height}`);
     this.root.attr('transform', `scale(${scale})`);
-    this.rotationGroup.attr('transform', `rotate(${this.wrapDegrees(-viewRotation)})`);
-    const ownShipRotation = this.wrapDegrees((ownCog ?? ownHeading ?? 0) - viewRotation);
+    this.rotationGroup.attr('transform', `rotate(${normalizeAngle(-viewRotation)})`);
+    const ownShipRotation = normalizeAngle((ownCog ?? ownHeading ?? 0) - viewRotation);
     // Rings/labels/own-ship icon only change with data (size/range/theme/showSelf),
     // never with rotation — so rebuild them only on a data change and just
     // re-orient the own-ship icon (O(1)) on pure-rotation frames.
@@ -765,11 +766,11 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       if (cached.distanceNm > maxRangeNm) continue;
 
       const { href: iconHref, scale: iconScale } = this.resolveIconCached(track);
-      const angle = this.wrapDegrees(cached.bearing - viewRotation);
+      const angle = normalizeAngle(cached.bearing - viewRotation);
       const { x, y } = this.polarToCartesian(angle, cached.distanceNm, rangeNm, radius);
       const heading = track.type === 'aton' || track.type === 'basestation'
         ? 0
-        : this.wrapDegrees((cached.trackHeading ?? cached.trackCog ?? 0) - viewRotation);
+        : normalizeAngle((cached.trackHeading ?? cached.trackCog ?? 0) - viewRotation);
       const className = this.buildClassName({
         id: track.id,
         status: track.ais.status,
@@ -815,9 +816,9 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
 
     for (const target of targets) {
       if (!this.isVesselLike(target.raw)) continue;
-      if (this.isStationaryNavState(target.raw.navState)) continue;
+      if (isStationaryNavState(target.raw.navState)) continue;
       if (motionEnabled && typeof target.sog === 'number' && typeof target.cog === 'number') {
-        const motionAngle = this.wrapDegrees(target.cog - viewRotation);
+        const motionAngle = normalizeAngle(target.cog - viewRotation);
         const tip = this.offsetPoint(target.x, target.y, motionAngle, tipOffset);
         const distanceNm = (target.sog * durationSeconds) / 1852;
         const vectorLength = Math.max(0, (distanceNm / rangeNm) * radius - tipOffset);
@@ -877,7 +878,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     ].join('|');
 
     if (!this.ownShipVectorCache || this.ownShipVectorCache.key !== cacheKey) {
-      const baseAngle = this.wrapDegrees(ownCog);
+      const baseAngle = normalizeAngle(ownCog);
       const tip = this.offsetPoint(0, 0, baseAngle, tipOffset);
       const end = this.offsetPoint(tip.x, tip.y, baseAngle, vectorLength);
       this.ownShipVectorCache = {
@@ -1061,7 +1062,6 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     this.dialog.openWidgetDialog({
       title: this.buildTargetTitle(targetSnapshot),
       iconHref: iconHref ?? undefined,
-      component: 'ais-target',
       componentType: DialogAisTargetComponent,
       payload: { target: targetSnapshot }
     }, 'ais-dialog-panel').subscribe();
@@ -1267,13 +1267,13 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       return false;
     }
 
-    if (filters.anchoredMoored && this.isVesselLike(track) && this.isStationaryNavState(track.navState)) {
+    if (filters.anchoredMoored && this.isVesselLike(track) && isStationaryNavState(track.navState)) {
       return true;
     }
 
     if (filters.noCollisionRisk && this.isVesselLike(track)) {
       if (track.ais.status !== 'confirmed') return true;
-      if (this.isStationaryNavState(track.navState)) return true;
+      if (isStationaryNavState(track.navState)) return true;
       if (this.isNoCollisionRisk(track)) return true;
     }
 
@@ -1344,27 +1344,6 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     };
   }
 
-  private wrapDegrees(angle: number): number {
-    const normalized = angle % 360;
-    return normalized < 0 ? normalized + 360 : normalized;
-  }
-
-  private isStationaryNavState(value: string | number | null | undefined): boolean {
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value === 1 || value === 5;
-    }
-    if (typeof value !== 'string') return false;
-    const normalized = value.trim().toLowerCase().replace(/\s+/g, ' ');
-    if (!normalized.length) return false;
-    const numeric = Number(normalized);
-    if (Number.isFinite(numeric)) return numeric === 1 || numeric === 5;
-    return normalized.includes('moored') || normalized.includes('anchored') || normalized.includes('at anchor');
-  }
-
-  private shortestAngleDelta(from: number, to: number): number {
-    return ((to - from + 540) % 360) - 180;
-  }
-
   private buildTrackSignature(track: AisTrack): string {
     const position = track.position ?? {};
     return [
@@ -1401,15 +1380,15 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   private smoothRotation(targetRotation: number): number {
     const now = performance.now();
     if (this.viewRotationSmoothed === null || this.lastRotationAt === null) {
-      this.viewRotationSmoothed = this.wrapDegrees(targetRotation);
+      this.viewRotationSmoothed = normalizeAngle(targetRotation);
       this.lastRotationAt = now;
       return this.viewRotationSmoothed;
     }
 
     const dt = Math.min(250, Math.max(0, now - this.lastRotationAt));
     const alpha = Math.min(1, dt / 200);
-    const delta = this.shortestAngleDelta(this.viewRotationSmoothed, targetRotation);
-    this.viewRotationSmoothed = this.wrapDegrees(this.viewRotationSmoothed + delta * alpha);
+    const delta = angleTurn(this.viewRotationSmoothed, targetRotation);
+    this.viewRotationSmoothed = normalizeAngle(this.viewRotationSmoothed + delta * alpha);
     this.lastRotationAt = now;
     return this.viewRotationSmoothed;
   }

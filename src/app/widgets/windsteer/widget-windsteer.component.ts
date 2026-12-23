@@ -7,7 +7,7 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IPathUpdate } from '../../core/data/data.service';
 import { ITheme } from '../../core/display/app-service';
 import { UnitsService } from '../../core/data/units.service';
-import { angleTurn, normalizeAngle } from '../../core/utils/widget-tween.util';
+import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';
 
 @Component({
   selector: 'widget-wind-steer',

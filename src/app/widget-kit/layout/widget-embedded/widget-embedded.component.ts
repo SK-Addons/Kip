@@ -4,7 +4,7 @@ import { MatCardModule } from '@angular/material/card';
 import { IWidget, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import { WidgetDataDirective } from '../../../core/widget/widget-data.directive';
 import { WidgetRuntimeDirective } from '../../../core/widget/widget-runtime.directive';
-import { unitColorVar } from '../../../core/utils/themeColors.utils';
+import { unitColorVar } from '../../../core/utils/theme-colors.util';
 import { WidgetService } from '../../../core/dashboard/widget.service';
 import { AppService, ITheme } from '../../../core/display/app-service';
 import { Signal } from '@angular/core';

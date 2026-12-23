@@ -5,7 +5,7 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { UnitsService } from '../../core/data/units.service';
-import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
 import { NgTemplateOutlet } from '@angular/common';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';

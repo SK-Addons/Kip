@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import type { TSessionKind } from '../interfaces/signalk-auth.interfaces';
 import { LocalConfigService } from '../config/local-config.service';
 import { AppLifecycleService } from '../display/app-lifecycle.service';
-import { AppNetworkInitService, TSignInOutcome } from './app-initNetwork.service';
+import { AppNetworkInitService, TSignInOutcome } from './app-network-init.service';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { DialogService } from '../ui/dialog.service';
 import { ToastService } from '../ui/toast.service';

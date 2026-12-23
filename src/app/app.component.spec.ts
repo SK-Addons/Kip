@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Injector, signal } from '@angular/core';
 import { activationPromptMessage, AppComponent } from './app.component';
-import { AppNetworkInitService } from './core/session/app-initNetwork.service';
+import { AppNetworkInitService } from './core/session/app-network-init.service';
 import { provideRouter } from '@angular/router';
 import { ConnectionStateMachine } from './core/signalk/connection-state-machine.service';
 import { SoundService } from './core/display/sound.service';

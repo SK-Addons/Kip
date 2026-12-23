@@ -409,7 +409,14 @@ function resolveTargetKind(type?: string): AisIconTargetKind {
   }
 }
 
-function isStationaryNavState(value: string | number | null | undefined): boolean {
+/**
+ * Whether a vessel says it is anchored or moored.
+ *
+ * @param value Its navigation state: the AIS code (1 or 5) or its text.
+ * @returns True when it does.
+ * @example isStationaryNavState('At anchor') // true
+ */
+export function isStationaryNavState(value: string | number | null | undefined): boolean {
   const code = normalizeNavStateCode(value);
   if (code !== undefined) return code === 1 || code === 5;
 

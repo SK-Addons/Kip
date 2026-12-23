@@ -23,22 +23,6 @@ export const WIDGET_TWEEN_MAX_FPS = 30;
 // A few ms of slack so frame timing jitter doesn't skip one frame too many (30 fps dropping to 20).
 const MIN_FRAME_MS = 1000 / WIDGET_TWEEN_MAX_FPS - 4;
 
-/** Normalizes an angle in degrees to 0-360. */
-export function normalizeAngle(deg: number): number {
-  return ((deg % 360) + 360) % 360;
-}
-
-/** Signed shortest turn in degrees from one angle to another, -180 to 180 (350° -> 10° is +20). */
-export function angleTurn(from: number, to: number): number {
-  return ((to - from + 540) % 360) - 180;
-}
-
-/** Interpolates two angles in degrees the short way round (350° -> 10° turns +20°). Results stay in 0-360. */
-export function interpolateAngle(from: number, to: number): (t: number) => number {
-  const delta = angleTurn(from, to);
-  return t => normalizeAngle(from + delta * t);
-}
-
 /** Interpolates two numbers. */
 export function interpolateValue(from: number, to: number): (t: number) => number {
   return interpolateNumber(from, to);
@@ -50,7 +34,7 @@ export function interpolateValue(from: number, to: number): (t: number) => numbe
  *
  * @param element Element that owns the tween (any element of the widget).
  * @param name Tween name. A new tween with the same name on the same element replaces the running one.
- * @param interpolate Value at t (0 to 1), e.g. from interpolateAngle() or interpolateValue().
+ * @param interpolate Value at t (0 to 1), e.g. from interpolateAngle() (`angle.util.ts`) or interpolateValue().
  * @param durationMs Animation length in milliseconds.
  * @param render Writes the value to the DOM.
  * @param ease Easing function, linear by default to follow continuous data smoothly.

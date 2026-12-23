@@ -6,7 +6,7 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IPathUpdate } from '../../core/data/data.service';
 import { DatasetStreamService } from '../../core/history/dataset-stream.service';
 import { ITheme } from '../../core/display/app-service';
-import { paletteColorVar, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { paletteColorVar, resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { UnitsService } from '../../core/data/units.service';
 import { fontsVersion, readingPattern, textWidthEm } from '../../core/utils/widget-text.util';

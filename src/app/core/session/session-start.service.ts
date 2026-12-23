@@ -4,7 +4,7 @@ import { keptBrowserConfig } from '../config/config-targets';
 import type { TConfigLoad } from '../config/config-loader';
 import { ConfigService } from '../config/config.service';
 import { SettingsSyncService } from '../config/settings-sync.service';
-import { AppNetworkInitService, TOlderConfig, TSessionStartOutcome } from './app-initNetwork.service';
+import { AppNetworkInitService, TOlderConfig, TSessionStartOutcome } from './app-network-init.service';
 import { DataService } from '../data/data.service';
 import { DatasetStreamService } from '../history/dataset-stream.service';
 import { DialogService } from '../ui/dialog.service';

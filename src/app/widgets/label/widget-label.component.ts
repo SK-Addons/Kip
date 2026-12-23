@@ -2,7 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/display/app-service';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { getColors } from '../../core/utils/theme-colors.util';
 import { wrapCandidates } from '../../core/utils/widget-text.util';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
 

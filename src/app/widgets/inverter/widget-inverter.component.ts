@@ -6,7 +6,7 @@ import type { IPathUpdate } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
 import { InverterLayout, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
-import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
+import { resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import type { ITheme } from '../../core/display/app-service';

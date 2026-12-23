@@ -10,7 +10,7 @@ import type { NgCompInputs, NgGridStackWidget } from 'gridstack/dist/angular';
 import { BaseWidget } from 'gridstack/dist/angular';
 import { WidgetDataDirective } from '../../../core/widget/widget-data.directive';
 import { WidgetRuntimeDirective } from '../../../core/widget/widget-runtime.directive';
-import { unitColorVar } from '../../../core/utils/themeColors.utils';
+import { unitColorVar } from '../../../core/utils/theme-colors.util';
 import { DialogService } from '../../../core/ui/dialog.service';
 import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';

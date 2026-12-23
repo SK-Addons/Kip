@@ -567,44 +567,10 @@ export class UnitsService {
     'ratio': function(v) { return v },
 // Position Degrees lat/lon
     'pdeg': function(v) { return v; }, // Signal K uses degrees for lat/lon
-    'latitudeMin': function(v) {
-        let degree = Math.trunc(v);
-        let s = 'N';
-        if (v < 0) { s = 'S'; degree = degree * -1 }
-        let r = (v % 1) * 60; // decimal part of input, * 60 to get minutes
-        if (s == 'S') { r = r * -1 }
-        return degree + '° ' + r.toFixed(2).padStart(5, '0') + '\' ' + s;
-      },
-    'latitudeSec': function(v) {
-      let degree = Math.trunc(v);
-      let s = 'N';
-      if (v < 0) { s = 'S'; degree = degree * -1 }
-      let r = (v % 1) * 60; // decimal part of input, * 60 to get minutes
-      if (s == 'S') { r = r * -1 }
-      const minutes = Math.trunc(r);
-      const seconds = (r % 1) * 60;
-
-      return degree + '° ' + minutes + '\' ' + seconds.toFixed(2).padStart(5, '0') + '" ' + s;
-    },
-    'longitudeMin': function(v) {
-      let degree = Math.trunc(v);
-      let s = 'E';
-      if (v < 0) { s = 'W'; degree = degree * -1 }
-      let r = (v % 1) * 60; // decimal part of input, * 60 to get minutes
-      if (s == 'W') { r = r * -1 }
-      return degree + '° ' + r.toFixed(2).padStart(5, '0') + '\' ' + s;
-    },
-    'longitudeSec': function(v) {
-      let degree = Math.trunc(v);
-      let s = 'E';
-      if (v < 0) { s = 'W'; degree = degree * -1 }
-      let r = (v % 1) * 60; // decimal part of input, * 60 to get minutes
-      if (s == 'W') { r = r * -1 }
-      const minutes = Math.trunc(r);
-      const seconds = (r % 1) * 60;
-
-      return degree + '° ' + minutes + '\' ' + seconds.toFixed(2).padStart(5, '0') + '" ' + s;
-    },
+    'latitudeMin': v => degreesMinutes(v, 'N', 'S'),
+    'latitudeSec': v => degreesMinutesSeconds(v, 'N', 'S'),
+    'longitudeMin': v => degreesMinutes(v, 'E', 'W'),
+    'longitudeSec': v => degreesMinutesSeconds(v, 'E', 'W'),
   }
 
   /**
@@ -709,4 +675,19 @@ export class UnitsService {
       return { base: UNITLESS, conversions: this._conversionList };
     }
   }
+}
+
+/** A latitude or longitude as `45° 30.50' N`. */
+function degreesMinutes(value: number, positive: string, negative: string): string {
+  const degrees = Math.abs(value);
+  const minutes = (degrees % 1) * 60;
+  return `${Math.trunc(degrees)}° ${minutes.toFixed(2).padStart(5, '0')}' ${value < 0 ? negative : positive}`;
+}
+
+/** A latitude or longitude as `45° 30' 30.00" N`. */
+function degreesMinutesSeconds(value: number, positive: string, negative: string): string {
+  const degrees = Math.abs(value);
+  const minutes = (degrees % 1) * 60;
+  const seconds = (minutes % 1) * 60;
+  return `${Math.trunc(degrees)}° ${Math.trunc(minutes)}' ${seconds.toFixed(2).padStart(5, '0')}" ${value < 0 ? negative : positive}`;
 }

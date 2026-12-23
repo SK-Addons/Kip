@@ -13,7 +13,7 @@ import { AppLifecycleService } from '../display/app-lifecycle.service';
 import { AuthenticationService } from './authentication.service';
 import { AppComponent } from '../../app.component';
 import { splitShellGuard } from '../dashboard/split-shell.guard';
-import { AppNetworkInitService, TSignInOutcome } from './app-initNetwork.service';
+import { AppNetworkInitService, TSignInOutcome } from './app-network-init.service';
 import { ConnectionStateMachine } from '../signalk/connection-state-machine.service';
 import { DataService } from '../data/data.service';
 import { DialogService } from '../ui/dialog.service';

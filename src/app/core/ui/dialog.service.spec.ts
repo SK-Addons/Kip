@@ -36,7 +36,7 @@ describe('DialogService', () => {
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(false) } as unknown as MatDialogRef<unknown>);
     class WidgetDialog {}
 
-    service.openWidgetDialog({ title: 'Target', component: 'ais-target', componentType: WidgetDialog }, 'ais-dialog-panel').subscribe();
+    service.openWidgetDialog({ title: 'Target', componentType: WidgetDialog }, 'ais-dialog-panel').subscribe();
 
     expect(open.mock.calls[0][1]).toMatchObject({ panelClass: 'ais-dialog-panel', data: { componentType: WidgetDialog } });
   });

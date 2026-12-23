@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { WidgetTitleComponent } from '../widget-title/widget-title.component';
-import { paletteColorVar } from '../../../core/utils/themeColors.utils';
+import { paletteColorVar } from '../../../core/utils/theme-colors.util';
 
 /**
  * The layout of a widget with a title on top: the standard padding, the title, and the content in the space

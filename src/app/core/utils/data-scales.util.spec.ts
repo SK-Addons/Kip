@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adjustLinearScaleAndMajorTicks, formatTicks } from './dataScales.util';
+import { adjustLinearScaleAndMajorTicks, formatTicks } from './data-scales.util';
 
 describe('adjustLinearScaleAndMajorTicks', () => {
   it('keeps the user min and max as the scale ends', () => {

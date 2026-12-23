@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, input, untracked, viewChild } from '@angular/core';
 import { IDataHighlight } from '../../../core/interfaces/widgets-interface';
-import { formatTicks } from '../../../core/utils/dataScales.util';
+import { formatTicks } from '../../../core/utils/data-scales.util';
 import { interpolateValue, stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
 import { fontsVersion, unitWidthEm } from '../../../core/utils/widget-text.util';
 

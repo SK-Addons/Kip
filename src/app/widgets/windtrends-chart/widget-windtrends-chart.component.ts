@@ -11,10 +11,10 @@ import { timeScaleMs, type TimeScaleFormat } from '../../core/history/time-scale
 
 import { Chart, ChartConfiguration, ChartData, ChartArea, Scale } from 'chart.js';
 import 'chartjs-adapter-date-fns';
-import { getColors } from '../../core/utils/themeColors.utils';
+import { getColors } from '../../core/utils/theme-colors.util';
 import { WidgetTitleComponent } from '../../widget-kit/layout/widget-title/widget-title.component';
 import { textWidthEm } from '../../core/utils/widget-text.util';
-import { normalizeAngle } from '../../core/utils/widget-tween.util';
+import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';
 
 interface IDataSetRow {
   x: number,
@@ -655,7 +655,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     let prev = from;
     return degrees.map(val => {
       if (val == null) return null;
-      const x = prev == null ? val : prev + ((((val - prev) % 360) + 540) % 360 - 180);
+      const x = prev == null ? val : prev + angleTurn(prev, val);
       prev = x;
       return x;
     });
@@ -711,8 +711,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
 
   // Minimal absolute angular distance in degrees [0, 180]
   private angularDiff(a: number, b: number): number {
-    const d = ((a - b + 540) % 360) - 180; // [-180, 180)
-    return Math.abs(d);
+    return Math.abs(angleTurn(b, a));
   }
 
   // More flexible: choose from provided mantissas (ascending) for a nice step
