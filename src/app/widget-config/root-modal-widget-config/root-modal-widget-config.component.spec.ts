@@ -60,7 +60,6 @@ describe('ModalWidgetComponent', () => {
     expect(shows(undefined)).toBe(false);
     expect(shows({ devices: fixed })).toBe(false);
     expect(shows({ devices: fixed, acPvPower: { ...fixed, isPathConfigurable: true } })).toBe(true);
-    expect(shows([])).toBe(true); // a path list: paths are added from another tab
   });
 
   it('rejects a tachometer maximum below 1000 rpm', () => {

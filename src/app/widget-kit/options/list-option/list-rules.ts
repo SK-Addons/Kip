@@ -1,0 +1,43 @@
+import { applyEach, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
+import type { DataService } from '../../../core/data/data.service';
+import { type ListItem, type ListOption, type PathSettings, valueAt, type WidgetOption } from '../../../core/widget/widget-options';
+import { widgetOptionRules } from '../option-kinds';
+import { openPath, type PathChoice, pathRules } from '../path-option/path-rules';
+
+/**
+ * The rules of a list: those of the options and of the path of each item. To call in the form's schema.
+ *
+ * @param list The list in the schema.
+ * @param option The list as the widget declares it.
+ * @param choice Which paths the user may choose now.
+ * @param data The live data.
+ * @example listRules(config.controls, CONTROLS, () => choice(), data)
+ */
+export function listRules(list: SchemaPath<ListItem[]>, option: ListOption, choice: () => PathChoice, data: DataService): void {
+  applyEach(list, item => {
+    widgetOptionRules(item, option.options.filter((entry): entry is WidgetOption => entry.kind !== 'path'));
+    for (const entry of option.options) {
+      if (entry.kind !== 'path') continue;
+      const path = valueAt<SchemaPathTree<PathSettings>>(item, entry.key);
+      pathRules(path, valueOf => entry.spec(valueOf(item as SchemaPath<ListItem>)), choice, data);
+    }
+  });
+}
+
+/**
+ * Saved items, ready to edit: the settings of their paths are checked against the live data (`openPath`).
+ *
+ * @param items The saved items.
+ * @param option The list as the widget declares it.
+ * @param choice Which paths the user may choose.
+ * @param data The live data.
+ * @returns The items to edit.
+ * @example field().value.update(items => openItems(items, CONTROLS, choice, data))
+ */
+export function openItems(items: ListItem[], option: ListOption, choice: PathChoice, data: DataService): ListItem[] {
+  const paths = option.options.filter(entry => entry.kind === 'path');
+  return items.map(item => ({
+    ...item,
+    ...Object.fromEntries(paths.map(({ key, spec }) => [key, openPath(valueAt<PathSettings>(item, key), spec(item), choice, data)]))
+  }));
+}

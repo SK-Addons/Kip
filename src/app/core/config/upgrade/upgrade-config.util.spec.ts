@@ -56,4 +56,38 @@ describe('upgradeConfig', () => {
 
     expect(widgets[0]['props']['widgetProperties']['config']['gauge']).toEqual({ type: 'ngLinear', enableNeedle: true });
   });
+
+  it('puts the path of each control of a panel in the control, in a group too', () => {
+    const panel = (type: string, config: object) => ({ id: type, w: 1, h: 1, selector: 'widget-host2', input: { widgetProperties: { uuid: type, type, config } } });
+    const path = (pathID: string, value: string | null) => ({ pathID, path: value, source: 'n2k.1', sampleTime: '500', pathType: 'boolean', supportsPut: true });
+    const config = {
+      app: { configVersion: 12 }, theme: {},
+      dashboards: [{ id: 'd', configuration: [
+        panel('widget-boolean-switch', {
+          displayName: 'Cabin', zonesOnlyPaths: false,
+          multiChildCtrls: [
+            { ctrlLabel: 'Pump', type: '2', pathID: 'b', color: 'blue', isNumeric: true, value: null },
+            { ctrlLabel: 'Light', type: '3', pathID: 'a', color: 'green', isNumeric: false }
+          ],
+          paths: [path('a', 'self.light.state'), path('b', 'self.pump.state')]
+        }),
+        { id: 'group', component: 'group-widget', subGridOpts: { children: [
+          panel('widget-zones-state-panel', { zonesOnlyPaths: true, multiChildCtrls: [{ ctrlLabel: 'Oil', type: '4', pathID: 'z', color: 'blue' }], paths: [path('z', 'self.oil')] })
+        ] } }
+      ] }]
+    } as unknown as IConfig;
+
+    const { widgets } = upgraded(config);
+
+    expect(widgets[0]['props']['widgetProperties']['config']).toEqual({
+      displayName: 'Cabin',
+      controls: [
+        { id: 'b', label: 'Pump', type: 'push', color: 'blue', numeric: true, path: { path: 'self.pump.state', source: 'n2k.1', sampleTime: 500 } },
+        { id: 'a', label: 'Light', type: 'indicator', color: 'green', numeric: false, path: { path: 'self.light.state', source: 'n2k.1', sampleTime: 500 } }
+      ]
+    });
+    expect(widgets[1]['subGridOpts']['children'][0]['props']['widgetProperties']['config']).toEqual({
+      controls: [{ id: 'z', label: 'Oil', color: 'blue', path: { path: 'self.oil', source: 'n2k.1', sampleTime: 500 } }]
+    });
+  });
 });

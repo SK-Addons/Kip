@@ -1,8 +1,10 @@
+import type { IPathArray, IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
+
 /**
  * The keys of a widget's config that hold a value of type `V`, one level deep: `color`, `gauge.showPitch`. Any key when
- * the config type is not known.
+ * the config type is not known, or only the `id` of an item.
  */
-export type OptionKey<C extends object, V> = [keyof C] extends [never] ? string : {
+export type OptionKey<C extends object, V> = [Exclude<keyof C, 'id'>] extends [never] ? string : {
   [K in keyof C & string]-?:
     NonNullable<C[K]> extends V ? K
     : NonNullable<C[K]> extends readonly unknown[] ? never
@@ -25,6 +27,7 @@ interface OptionBase<C extends object, V> {
 export interface TextOption<C extends object = object> extends OptionBase<C, string> {
   kind: 'text';
   placeholder?: string;
+  required?: boolean;
 }
 
 /** A number, within limits when it has some. */
@@ -54,6 +57,15 @@ export interface ColorOption<C extends object = object> extends OptionBase<C, st
   kind: 'color';
 }
 
+/** What the user sets on a path. */
+export type PathSettings = Pick<IWidgetPath, 'path' | 'source' | 'sampleTime' | 'convertUnitTo'>;
+/** What the widget says of a path: which ones suit it, and what can be set. */
+export type PathSpec = Pick<IWidgetPath,
+  'pathType' | 'supportsPut' | 'zonesOnlyPaths' | 'pathRequired' | 'pathSkUnitsFilter' | 'showPathSkUnitsFilter' | 'showConvertUnitTo'>;
+
+/** The path of a new item, before the user chooses one. */
+export const NEW_PATH: PathSettings = { path: null, source: 'default', sampleTime: 500 };
+
 /** An option of a widget: one kind per control of `widget-kit/options/`. */
 export type WidgetOption<C extends object = object> =
   TextOption<C> | NumberOption<C> | ToggleOption<C> | SelectOption<C> | ColorOption<C>;
@@ -71,6 +83,36 @@ export interface OptionGroup<C extends object = object> {
   options: readonly (WidgetOption<C> | OptionHint)[];
 }
 
+/** An item of a list: KIP gives each one its id, which also names its path for `WidgetDataDirective.observe()`. */
+export interface ListItem {
+  id: string;
+}
+
+/** The path of an item, with its settings, all in the item. */
+export interface ItemPathOption<I extends ListItem = ListItem> {
+  kind: 'path';
+  key: OptionKey<I, PathSettings>;
+  /** What suits the item as it is now: it can depend on the item's other options. */
+  spec(item: I): PathSpec;
+}
+
+/**
+ * Items that the user adds, orders and deletes, such as the controls of a panel. Each item is one object of the config,
+ * with its options and at most one path. The list has its own tab.
+ */
+export interface ListOption<C extends object = object, I extends ListItem = ListItem> {
+  kind: 'list';
+  /** The config key of the list. */
+  key: OptionKey<C, readonly I[]>;
+  /** The name of the tab. */
+  label: string;
+  /** What an item is called, for the names of the buttons: "Add control". */
+  itemLabel: string;
+  options: readonly (WidgetOption<I> | ItemPathOption<I>)[];
+  /** A new item, before the user sets it. */
+  newItem: Omit<I, 'id'>;
+}
+
 /**
  * What the user can set on a widget, in the order of the dialog. The widget says what can be set; KIP builds the dialog
  * and decides how it looks. The paths are not listed: every path of the config with `isPathConfigurable` has its place.
@@ -83,10 +125,22 @@ export interface OptionGroup<C extends object = object> {
  *   { kind: 'toggle', key: 'gauge.invertPitch', label: 'Reverse Pitch Axis', enabledWhen: config => !!config.gauge?.showPitch }
  * ];
  */
-export type WidgetOptions<C extends object = object> = readonly (WidgetOption<C> | OptionGroup<C>)[];
+export type WidgetOptions<C extends object = object> = readonly (WidgetOption<C> | OptionGroup<C> | ListOption<C>)[];
 
 /**
- * The options of a widget in one list, groups opened.
+ * What the key of an option names, in a config, a form or its schema.
+ *
+ * @param root The config, form or schema.
+ * @param key The key, such as `gauge.showPitch`.
+ * @returns What is there. The caller knows its type.
+ * @example valueAt<boolean>(config, 'gauge.showPitch')
+ */
+export function valueAt<T>(root: object, key: string): T {
+  return key.split('.').reduce<unknown>((part, name) => (part as Record<string, unknown>)[name], root) as T;
+}
+
+/**
+ * The options of a widget in one list, groups opened. Its lists of items are apart: `listOptions()`.
  *
  * @param options The widget's options.
  * @returns Its options, without headings and hints.
@@ -94,6 +148,34 @@ export type WidgetOptions<C extends object = object> = readonly (WidgetOption<C>
  */
 export function flatOptions(options: WidgetOptions): WidgetOption[] {
   return options
-    .flatMap(item => item.kind === 'group' ? item.options : [item])
-    .filter((item): item is WidgetOption => item.kind !== 'hint');
+    .flatMap((item): readonly (WidgetOption | OptionHint | ListOption)[] => item.kind === 'group' ? item.options : [item])
+    .filter((item): item is WidgetOption => item.kind !== 'hint' && item.kind !== 'list');
+}
+
+/** The lists of items of a widget. */
+export function listOptions(options: WidgetOptions): ListOption[] {
+  return options.filter((item): item is ListOption => item.kind === 'list');
+}
+
+/**
+ * A config whose `paths` also hold those of its lists, each under the id of its item, for what follows a widget's paths:
+ * live data and history. Not to be saved.
+ *
+ * @param config The widget's config.
+ * @param options The widget's options.
+ * @returns The config; the same one when the widget has no list.
+ * @example withListPaths(config, OPTIONS).paths // { [control.id]: { path: 'self.electrical.switches.bilge.state', … } }
+ */
+export function withListPaths(config: IWidgetSvcConfig, options: WidgetOptions = []): IWidgetSvcConfig {
+  const lists = listOptions(options);
+  if (!lists.length) return config;
+  const paths: IPathArray = { ...config.paths };
+  for (const list of lists) {
+    const pathOption = list.options.find(option => option.kind === 'path');
+    if (!pathOption) continue;
+    for (const item of valueAt<ListItem[] | undefined>(config, list.key) ?? []) {
+      paths[item.id] = { description: null, isPathConfigurable: true, ...pathOption.spec(item), ...valueAt<PathSettings>(item, pathOption.key) };
+    }
+  }
+  return { ...config, paths };
 }

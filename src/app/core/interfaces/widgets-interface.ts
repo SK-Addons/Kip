@@ -209,8 +209,8 @@ export interface IWidgetSvcConfig {
   /** Display the mini chart or not flag */
   showMiniChart?: boolean;
 
-  /** The widget's path configuration property used for Observable setup. This property can be either contain an object with one key:string per path with it's value as a IWidgetPath object, or an Array of IWidgetPaths. Array is used by multi-control widgets where key:strings Objects are not appropriate. The Key:string Object should be used for typical widgets. */
-  paths?: IPathArray | IWidgetPath[];
+  /** The widget's paths by key, the one it observes them by. The paths of a list the user fills are in its items (`ListOption`). */
+  paths?: IPathArray;
   /** Set to True to limit all Widget's data paths selection of the configuration UI Paths panel to Self. ie. the user's vessel. Value of True will prevent listing of all Signal K known paths that come from buoy, towers, other vessels, etc. Else all Signal K know data will be listed for selection. Should be set to True unless you need non-self data paths such as monitoring remote vessels, etc. */
   filterSelfPaths?: boolean;
   /**
@@ -237,9 +237,6 @@ export interface IWidgetSvcConfig {
    * ```
    */
   supportAutomaticHistoricalSeries?: boolean;
-
-  /** Array of sub/child component setting */
-  multiChildCtrls?: IDynamicControl[];
 
   /** Gauge type widget property bag */
   gauge?: {
@@ -303,8 +300,6 @@ export interface IWidgetSvcConfig {
   chargerLayout?: 'rows' | 'cards';
   /** Solar charger layout: flow (default) or arc. */
   solarLayout?: 'flow' | 'arc';
-  /** Used by Widgets that support zones: If true, only paths that have at least one zones array item defined in SK metadata will be listed for selection */
-  zonesOnlyPaths?: boolean;
   /** Option for widget that supports Signal K PUT command */
   putEnable?: boolean;
 
@@ -471,33 +466,6 @@ export interface IAutopilotConfig {
 }
 
 /**
- * A configuration object that defines a sub/child component
- *
- * @export
- * @interface IDynamicControl
- */
-export interface IDynamicControl {
-  /** Display label of the control */
-  ctrlLabel: string;
-  /** The type of control: 1 = toggle, 2 = button, 3 = light */
-  type: string;
-  /** A unique UUID to match against the path key name to link the control/path */
-  pathID: string;
-  /** The value of the control */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  value?: any;
-
-  /** Optional notification state when this control is driven by Signal K notifications. */
-  notificationState?: string;
-  /** Optional notification message when this control is driven by Signal K notifications. */
-  notificationMessage?: string;
-  /** The color of the control */
-  color: string;
-  /** If the control should use numeric path instead of boolean */
-  isNumeric: boolean;
-}
-
-/**
  * IDataHighlight interface
  *
  * This interface represents a highlight zone on a gauge. Each highlight zone is
@@ -633,8 +601,6 @@ export interface IWidgetPath {
    * first non-null datapoint.
    */
   suppressBootstrapNull?: boolean;
-  /** Used as a reference ID when path is an Array and array index is not appropriate. */
-  pathID?: string | null | '';
   /**
    * Optional: Indicates if the path control must have a path value or not.
    * - If true: The control is valid if the path is either a valid (non-empty) path or empty (null or '').

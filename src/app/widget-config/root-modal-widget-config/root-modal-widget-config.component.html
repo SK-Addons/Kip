@@ -889,32 +889,6 @@
           <ais-target-options formGroupName="ais" />
         </mat-tab>
       }
-      <!-- Boolean Multi Child Control Config Panel -->
-      @if (($safeNavigationMigration(widgetConfig?.multiChildCtrls) !== undefined)) {
-        <mat-tab label="Controls">
-          <ng-template mat-tab-label>
-            <span class="tab-label" [class.invalid]="!formMaster.controls.multiChildCtrls.valid">
-              @if (!formMaster.controls.multiChildCtrls.valid) {
-                <mat-icon class="tab-label-icon" aria-hidden="true">error</mat-icon>
-              }
-              Controls
-              @if (!formMaster.controls.multiChildCtrls.valid) {
-                <span class="cdk-visually-hidden">(has errors)</span>
-              }
-            </span>
-          </ng-template>
-          <div class="tab-content">
-            <boolean-multicontrol-options
-              [multiCtrlArray]="multiChildCtrlsToControl"
-              [zonesOnlyPaths]="widgetConfig?.zonesOnlyPaths ?? false"
-              (addPath)="addPathGroup($event)"
-              (updatePath)="updatePath($event)"
-              (delPath)="deletePath($event)"
-            >
-            </boolean-multicontrol-options>
-          </div>
-        </mat-tab>
-      }
       <!-- Paths stuff -->
       @if (hasConfigurablePaths) {
         <mat-tab label="Paths">
@@ -932,11 +906,7 @@
           <div class="tab-content">
             <paths-options
               formGroupName="paths"
-              [isArray]="isPathArray"
               [filterSelfPaths]="filterSelfPathsToControl"
-              [addPathEvent]="addPathEvent"
-              [delPathEvent]="delPathEvent"
-              [updatePathEvent]="updatePathEvent"
             >
             </paths-options>
           </div>

@@ -1,11 +1,11 @@
-import { Component, effect, inject, input, signal, untracked, computed } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
 import { ITheme } from '../../core/theme/theme.service';
-import { IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { BooleanControlComponent } from '../../widget-kit/controls/boolean-control/boolean-control.component';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import type { SwitchControl, SwitchPanelConfig } from './widget-boolean-switch.config';
 
 @Component({
   selector: 'widget-boolean-switch',
@@ -25,62 +25,39 @@ export class WidgetBooleanSwitchComponent {
   // Services / directives
   private readonly signalkRequestsService = inject(SignalkRequestsService);
 
-  // Reactive state
-  public switchControls = signal<IDynamicControl[]>([]);
+  private readonly config = computed(() => this.runtime?.options() as SwitchPanelConfig | undefined);
+  /** The reading of each control that has one, by its id. */
+  private readonly readings = signal<ReadonlyMap<string, boolean | null>>(new Map());
+  protected readonly controls = computed(() =>
+    (this.config()?.controls ?? []).map(control => ({ ...control, value: this.readings().get(control.id) })));
   /** Name of the widget's colour. */
-  protected readonly colorRole = computed(() => this.runtime?.options()?.color ?? 'contrast');
-  protected readonly displayName = computed(() => this.runtime?.options()?.displayName ?? '');
-  protected readonly showTitle = computed(() => this.runtime?.options()?.showLabel !== false);
+  protected readonly colorRole = computed(() => this.config()?.color ?? 'contrast');
+  protected readonly displayName = computed(() => this.config()?.displayName ?? '');
+  protected readonly showTitle = computed(() => this.config()?.showLabel !== false);
 
   constructor() {
-    // Effect: rebuild controls & register streams when config changes
     effect(() => {
-      const cfg = this.runtime?.options();
-      if (!cfg) return;
-      const controls = (cfg.multiChildCtrls || []).map(c => ({ ...c, isNumeric: c.isNumeric ?? false }));
+      const controls = this.config()?.controls ?? [];
       untracked(() => {
-        this.switchControls.set(controls);
-        // Register path observers for each control (idempotent via directive)
-        const streams = this.streams;
-        if (!streams) return;
-        controls.forEach(ctrl => {
-          const pathsArr = cfg.paths as IWidgetPath[] | undefined;
-          if (!pathsArr?.length) return;
-          const idx = pathsArr.findIndex(p => p.pathID === ctrl.pathID);
-          if (idx < 0) return; // no matching path entry
-          const pathEntry = pathsArr[idx];
-          if (!pathEntry?.path) return; // guard empty path
-          // NOTE: WidgetDataDirective.observe expects the logical key of cfg.paths.
-          // Since cfg.paths is an array here, keys are '0', '1', ... Use the index as string.
-          streams.observe(String(idx), pkt => {
-            // packet shape: pkt.data.value
-            const val = pkt?.data?.value;
-            const nextVal = ctrl.isNumeric
-              ? (val === 0 || val === 1 ? Boolean(val) : val === null ? null : ctrl.value)
-              : val;
-
-            this.switchControls.update(list => {
-              const i = list.findIndex(c => c.pathID === ctrl.pathID);
-              if (i === -1 || list[i].value === nextVal) return list;
-              const updated = { ...list[i], value: nextVal };
-              return [...list.slice(0, i), updated, ...list.slice(i + 1)];
-            });
-          });
-        });
+        this.readings.set(new Map());
+        for (const control of controls) this.follow(control);
       });
     });
   }
 
-  public toggle(ctrl: IDynamicControl): void {
-    const cfg = this.runtime?.options();
-    if (!cfg?.putEnable) return;
-    const paths = cfg.paths as IWidgetPath[] | undefined;
-    if (!paths) return;
-    const i = paths.findIndex(p => p.pathID === ctrl.pathID);
-    if (i < 0) return;
-    const targetPath = paths[i].path;
-    if (!targetPath) return;
-    const value = ctrl.isNumeric ? (ctrl.value ? 1 : 0) : ctrl.value;
-    this.signalkRequestsService.putRequest(targetPath, value, this.id(), `Toggle Widget ${cfg.displayName || 'Switch Panel'}`);
+  private follow({ id, numeric }: SwitchControl): void {
+    this.streams?.observe(id, ({ data: { value } }) => {
+      // A numeric path that holds neither 1 nor 0 says nothing: the last reading stays.
+      if (numeric && value != null && value !== 0 && value !== 1) return;
+      // A path known only by its metadata has an undefined value: no reading either.
+      const reading = value == null ? null : Boolean(value);
+      if (this.readings().get(id) !== reading) this.readings.update(readings => new Map(readings).set(id, reading));
+    });
+  }
+
+  protected operate({ numeric, path }: SwitchControl, value: boolean): void {
+    if (!this.config()?.putEnable || !path.path) return;
+    const command = numeric ? Number(value) : value;
+    this.signalkRequestsService.putRequest(path.path, command, this.id(), `Toggle Widget ${this.displayName() || 'Switch Panel'}`);
   }
 }

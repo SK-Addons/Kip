@@ -73,7 +73,7 @@ When a notification shows where it comes from on the boat (for example *Engine R
   #### Quick setup
   1. In Signal K **Data Browser**, enable **Meta Data** and add **zones** (and optional **methods/messages**) for the paths you care about.
   2. In KIP, add a **Zones State Panel** widget to a systems dashboard.
-  3. Configure each panel/control with the paths you want to monitor.
+  3. In its options, open the **Controls** tab and add a control for each path you want to monitor.
   4. Optionally hide the widget label (useful for compact “status strip” dashboards).
 
   > **Tip:** If you want the Zones State Panel to be your primary “status board”, consider leaving the **visual** method off for non-critical zones to keep the Notifications menu focused on the items you truly need to acknowledge.

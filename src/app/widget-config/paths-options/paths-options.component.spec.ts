@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FormGroupDirective, UntypedFormArray, UntypedFormControl, UntypedFormGroup } from '@angular/forms';
+import { FormGroupDirective, UntypedFormControl, UntypedFormGroup } from '@angular/forms';
 import { PathsOptionsComponent } from './paths-options.component';
 
 describe('PathsOptionsComponent', () => {
@@ -17,8 +17,7 @@ describe('PathsOptionsComponent', () => {
             // Build a minimal root form with required controls the component expects
             const root = new UntypedFormGroup({
               // Top-level group name we will reference via formGroupName input
-              paths: new UntypedFormArray([]),
-              multiChildCtrls: new UntypedFormControl([])
+              paths: new UntypedFormGroup({})
             });
             return { control: root } as Partial<FormGroupDirective> as FormGroupDirective;
           }
@@ -32,7 +31,6 @@ describe('PathsOptionsComponent', () => {
     // Provide required inputs
     const set = fixture.componentRef.setInput.bind(fixture.componentRef) as (k: string, v: unknown) => void;
     set('formGroupName', 'paths');
-    set('isArray', true);
     set('filterSelfPaths', new UntypedFormControl(false));
     fixture.detectChanges();
   });

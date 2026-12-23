@@ -1,8 +1,17 @@
 import { Component, OnDestroy, computed, input, output, signal } from '@angular/core';
-import type { IDynamicControl } from '../../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../../core/theme/theme.service';
 import { createSwipeGuard } from '../../../core/input/pointer-swipe-guard.util';
 import { controlColors } from '../control-colors';
+
+/** A control as it is shown: what the user set, and its reading. */
+export interface BooleanControl {
+  label: string;
+  type: 'toggle' | 'push' | 'indicator';
+  /** Name of its theme colour. */
+  color: string;
+  /** On or off; null or undefined without a reading. */
+  value?: boolean | null;
+}
 
 /** Momentary buttons re-send "pressed" at this interval while held. */
 const MOMENTARY_REPEAT_MS = 100;
@@ -20,10 +29,10 @@ const SWIPE_THRESHOLD = 30;
   styleUrl: './boolean-control.component.scss',
 })
 export class BooleanControlComponent implements OnDestroy {
-  public readonly control = input.required<IDynamicControl>();
+  public readonly control = input.required<BooleanControl>();
   public readonly theme = input<ITheme | null>(null);
-  /** Emits the control with its requested value (toggle / button). */
-  public readonly toggleClick = output<IDynamicControl>();
+  /** The value the user asks for (toggle, push). */
+  public readonly toggleClick = output<boolean>();
 
   protected readonly pressed = signal(false);
   private readonly swipeGuard = createSwipeGuard({ threshold: SWIPE_THRESHOLD });
@@ -106,7 +115,7 @@ export class BooleanControlComponent implements OnDestroy {
   }
 
   private emit(value: boolean): void {
-    this.toggleClick.emit({ ...this.control(), value });
+    this.toggleClick.emit(value);
   }
 
   private clearRepeat(): void {

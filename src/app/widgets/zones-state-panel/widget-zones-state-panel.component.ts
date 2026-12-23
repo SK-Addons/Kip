@@ -1,11 +1,12 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { ITheme } from '../../core/theme/theme.service';
-import { IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { ZoneStateRowComponent } from './zone-state-row/zone-state-row.component';
-import { INotification, NotificationsService } from '../../core/notifications/notifications.service';
+import { Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { isEqual } from 'lodash-es';
+import { type INotification, NotificationsService } from '../../core/notifications/notifications.service';
+import type { ITheme } from '../../core/theme/theme.service';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import type { ZonesStatePanelConfig } from './widget-zones-state-panel.config';
+import { type ZoneRow, ZoneStateRowComponent } from './zone-state-row/zone-state-row.component';
 
 @Component({
   selector: 'widget-zones-state-panel',
@@ -19,88 +20,25 @@ export class WidgetZonesStatePanelComponent {
   public theme = input.required<ITheme>();
 
   protected readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
-  private readonly notificationsService = inject(NotificationsService);
+  private readonly notifications = toSignal<INotification[]>(inject(NotificationsService).observeNotifications());
 
-  // Reactive state
-  protected notifications = toSignal<INotification[]>(this.notificationsService.observeNotifications());
-  public zonesControls = signal<IDynamicControl[]>([]);
+  private readonly config = computed(() => this.runtime?.options() as ZonesStatePanelConfig | undefined);
   /** Name of the widget's colour. */
-  protected readonly colorRole = computed(() => this.runtime?.options()?.color ?? 'contrast');
-  protected readonly displayName = computed(() => this.runtime?.options()?.displayName ?? '');
-  protected readonly showTitle = computed(() => this.runtime?.options()?.showLabel !== false);
-  private pathIdToNotificationPath = new Map<string, string>();
+  protected readonly colorRole = computed(() => this.config()?.color ?? 'contrast');
+  protected readonly displayName = computed(() => this.config()?.displayName ?? '');
+  protected readonly showTitle = computed(() => this.config()?.showLabel !== false);
 
-  constructor() {
-    // Effect: rebuild controls and paths when config changes
-    effect(() => {
-      const cfg = this.runtime?.options();
-      if (!cfg) return;
-      untracked(() => {
-        const controls = (cfg.multiChildCtrls || []).map(c => ({ ...c, isNumeric: c.isNumeric ?? false }));
-        this.zonesControls.set(controls);
-
-        const pathsArr = cfg.paths as IWidgetPath[] | undefined;
-        if (!pathsArr?.length) return;
-
-        this.pathIdToNotificationPath.clear();
-        for (const p of pathsArr) {
-          if (!p?.pathID || !p?.path) continue;
-
-          // Widget configs store the path under the vessel context (e.g. `self....`).
-          // Notification deltas from Signal K use the notification base path (e.g. `notifications....`).
-          // Normalize so controls can match incoming notification paths.
-          const normalizedPath = p.path.replace(/^self(\.|$)/, 'notifications$1');
-          this.pathIdToNotificationPath.set(p.pathID, normalizedPath);
-        }
-
-        // Config changed: re-apply the current notification snapshot so controls update
-        // immediately (no need to wait for the next notification delta).
-        this.applyNotificationsSnapshot(this.notifications());
-      });
-    });
-
-    // Effect: update controls from notifications as they change
-    effect(() => {
-      const notifs = this.notifications();
-
-      untracked(() => this.applyNotificationsSnapshot(notifs));
-    });
-  }
-
-  private applyNotificationsSnapshot(notifs: INotification[] | undefined): void {
-    if (!this.pathIdToNotificationPath.size || !notifs?.length) return;
-
-    const notifByPath = new Map<string, INotification>();
-    for (const n of notifs) {
-      if (n?.path && n.context === 'self') notifByPath.set(n.path, n);
-    }
-
-    // The update callback returns the SAME list reference when nothing changed, so the signal
-    // (and therefore change detection) only fires when a control's state/message actually changes.
-    this.zonesControls.update(list => {
-      let nextList: IDynamicControl[] | null = null;
-
-      for (let i = 0; i < list.length; i++) {
-        const ctrl = list[i];
-        const notificationPath = this.pathIdToNotificationPath.get(ctrl.pathID);
-        const notification = notificationPath ? notifByPath.get(notificationPath) : undefined;
-        if (!notification) continue;
-
-        const state = notification.value?.['state'] as string | undefined;
-        const message = notification.value?.['message'] as string | undefined;
-
-        if (ctrl.notificationState === state && ctrl.notificationMessage === message) continue;
-
-        if (!nextList) nextList = [...list];
-        nextList[i] = {
-          ...ctrl,
-          notificationState: state,
-          notificationMessage: message,
-        };
-      }
-
-      return nextList ?? list;
-    });
-  }
-
+  /** The latest notification of each path of the user's own vessel. One that is gone leaves its last state. */
+  private readonly latest = linkedSignal<INotification[] | undefined, ReadonlyMap<string, INotification['value']>>({
+    source: this.notifications,
+    computation: (notifications, previous) => new Map([
+      ...previous?.value ?? [],
+      ...(notifications ?? []).filter(({ context }) => context === 'self').map(({ path, value }) => [path, value] as const)
+    ])
+  });
+  protected readonly rows = computed<(ZoneRow & { id: string })[]>(() => (this.config()?.controls ?? []).map(({ id, label, color, path }) => {
+    // The config names the path in the vessel (`self.…`), a notification under `notifications.…`.
+    const value = path.path ? this.latest().get(path.path.replace(/^self(\.|$)/, 'notifications$1')) : undefined;
+    return { id, label, color, state: value?.state, message: value?.message };
+  }), { equal: isEqual });
 }

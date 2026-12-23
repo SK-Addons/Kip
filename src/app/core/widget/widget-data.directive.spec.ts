@@ -62,7 +62,6 @@ function makeCfg(opts: {
         [key]: {
             description: 'Test path',
             path: opts.path ?? 'navigation.test',
-            pathID: 'id-1',
             source: (opts.source ?? null),
             pathType: opts.pathType ?? 'string',
             suppressBootstrapNull: opts.suppressBootstrapNull ?? false,
@@ -79,8 +78,7 @@ function makeCfg(opts: {
         filterSelfPaths: true,
         paths,
         color: 'contrast',
-        putEnable: false,
-        multiChildCtrls: []
+        putEnable: false
     };
 }
 
@@ -987,8 +985,8 @@ describe('WidgetDataDirective releases everything when a widget goes (real DataS
             directive.applyDataConfigDiff({
                 ...makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }),
                 paths: {
-                    devices: { ...makeCfg({ path: 'self.propulsion.*' }).paths!['p' as never] as object, path: 'self.propulsion.*', pathID: 'devices', sampleTime: 500 } as never,
-                    speed: { ...makeCfg({ path: 'self.navigation.speedOverGround' }).paths!['p' as never] as object, path: 'self.navigation.speedOverGround', pathID: 'speed' } as never,
+                    devices: { ...makeCfg({ path: 'self.propulsion.*' }).paths!['p' as never] as object, path: 'self.propulsion.*', sampleTime: 500 } as never,
+                    speed: { ...makeCfg({ path: 'self.navigation.speedOverGround' }).paths!['p' as never] as object, path: 'self.navigation.speedOverGround' } as never,
                 }
             });
             directive.observe('devices', () => undefined);

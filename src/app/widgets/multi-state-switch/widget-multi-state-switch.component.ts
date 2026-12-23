@@ -138,9 +138,7 @@ export class WidgetMultiStateSwitchComponent {
   }
 
   private getControlPath(cfg?: IWidgetSvcConfig): string | null {
-    const paths = cfg?.paths;
-    if (!paths || Array.isArray(paths)) return null;
-    return paths.controlPath?.path ?? null;
+    return cfg?.paths?.['controlPath']?.path ?? null;
   }
 
   private matches(option: ISkPossibleValue, current: unknown): boolean {

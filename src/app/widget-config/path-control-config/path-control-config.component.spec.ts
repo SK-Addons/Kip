@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { UntypedFormControl, UntypedFormGroup } from '@angular/forms';
 import { BehaviorSubject } from 'rxjs';
-import { IDynamicControl } from '../../core/interfaces/widgets-interface';
 
 import { PathControlConfigComponent } from './path-control-config.component';
 import { SignalKConnectionService } from '../../core/signalk/signalk-connection.service';
@@ -66,7 +65,6 @@ describe('PathControlConfigComponent', () => {
       pathRequired: new UntypedFormControl(true)
     });
     fixture.componentRef.setInput('pathFormGroup', pathForm);
-    fixture.componentRef.setInput('multiCTRLArray', [] as IDynamicControl[]);
     fixture.componentRef.setInput('filterSelfPaths', false);
     fixture.detectChanges();
   });
@@ -94,7 +92,6 @@ describe('PathControlConfigComponent', () => {
 
     const filterFixture = TestBed.createComponent(PathControlConfigComponent);
     filterFixture.componentRef.setInput('pathFormGroup', filterPathForm);
-    filterFixture.componentRef.setInput('multiCTRLArray', [] as IDynamicControl[]);
     filterFixture.componentRef.setInput('filterSelfPaths', false);
 
     expect(() => filterFixture.detectChanges()).not.toThrow();

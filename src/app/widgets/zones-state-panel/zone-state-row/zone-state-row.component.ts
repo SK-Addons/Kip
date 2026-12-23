@@ -1,7 +1,16 @@
 import { Component, computed, input } from '@angular/core';
-import type { IDynamicControl } from '../../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../../core/theme/theme.service';
 import { controlColors } from '../../../widget-kit/controls/control-colors';
+
+/** A row as it is shown: what the user set, and the notification of its path. */
+export interface ZoneRow {
+  label: string;
+  /** Name of its theme colour. */
+  color: string;
+  /** Undefined before any notification. */
+  state?: string;
+  message?: string;
+}
 
 /**
  * One zones panel row: path label with the notification message underneath (two
@@ -14,13 +23,13 @@ import { controlColors } from '../../../widget-kit/controls/control-colors';
   styleUrl: './zone-state-row.component.scss',
 })
 export class ZoneStateRowComponent {
-  public readonly control = input.required<IDynamicControl>();
+  public readonly control = input.required<ZoneRow>();
   public readonly theme = input<ITheme | null>(null);
 
   /** The control's colour: its label is drawn in it, as in KIP. */
   protected readonly colors = computed(() => controlColors(this.control().color, this.theme()));
 
-  protected readonly state = computed(() => (this.control().notificationState ?? '').toLowerCase());
+  protected readonly state = computed(() => (this.control().state ?? '').toLowerCase());
 
   /** State shown on the right: the Signal K state name, or '--' before any notification. */
   protected readonly label = computed(() => {
@@ -30,7 +39,7 @@ export class ZoneStateRowComponent {
 
   protected readonly ariaLabel = computed(() => {
     const c = this.control();
-    const msg = c.notificationMessage ? `, ${c.notificationMessage}` : '';
-    return `${c.ctrlLabel}: ${this.label()}${msg}`;
+    const msg = c.message ? `, ${c.message}` : '';
+    return `${c.label}: ${this.label()}${msg}`;
   });
 }

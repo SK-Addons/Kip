@@ -1,7 +1,9 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormField, form, type FieldTree } from '@angular/forms/signals';
+import { FormField, form, type FieldTree, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
@@ -12,8 +14,10 @@ import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
 import type { IPathArray, IWidgetPath, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import { normalizeDeviceSelections } from '../../../core/utils/tracked-devices.util';
-import { flatOptions, type OptionHint, type WidgetOption, type WidgetOptions } from '../../../core/widget/widget-options';
+import { flatOptions, type ListItem, listOptions, type OptionHint, type PathSettings, valueAt, type WidgetOption, type WidgetOptions } from '../../../core/widget/widget-options';
 import { InvalidErrorStateMatcher } from '../../../widget-kit/options/invalid-error-state-matcher';
+import { ListOptionComponent } from '../../../widget-kit/options/list-option/list-option.component';
+import { listRules, openItems } from '../../../widget-kit/options/list-option/list-rules';
 import { PathOptionComponent } from '../../../widget-kit/options/path-option/path-option.component';
 import { type PathChoice, openPath, pathRules } from '../../../widget-kit/options/path-option/path-rules';
 import { fieldOf, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
@@ -42,7 +46,7 @@ type DisplayRow = { kind: 'heading'; text: string } | OptionHint | { kind: 'opti
   templateUrl: './widget-options-dialog.component.html',
   styleUrl: './widget-options-dialog.component.scss',
   imports: [
-    FormField, MatButtonModule, MatCheckboxModule, MatDialogModule, MatDividerModule, MatIconModule, MatTabsModule,
+    FormField, ListOptionComponent, MatButtonModule, MatCardModule, MatCheckboxModule, MatDialogModule, MatDividerModule, MatIconModule, MatTabsModule, NgTemplateOutlet,
     PathOptionComponent, WidgetOptionComponent
   ],
   providers: [{ provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher }]
@@ -67,19 +71,29 @@ export class WidgetOptionsDialogComponent {
 
   protected readonly form = form(this.config, config => {
     widgetOptionRules(config, flatOptions(this.dialog.options));
-    for (const key of this.pathKeys) pathRules(config.paths[key], this.pathChoice, this.data);
+    for (const key of this.pathKeys) {
+      const path = config.paths[key] as SchemaPathTree<IWidgetPath>;
+      pathRules(path as SchemaPathTree<PathSettings>, valueOf => valueOf(path as SchemaPath<IWidgetPath>), this.pathChoice, this.data);
+    }
+    for (const list of listOptions(this.dialog.options)) {
+      listRules(valueAt<SchemaPath<ListItem[]>>(config, list.key), list, this.pathChoice, this.data);
+    }
   });
 
-  protected readonly rows: DisplayRow[] = this.dialog.options.flatMap(item => item.kind === 'group'
+  protected readonly rows: DisplayRow[] = this.dialog.options.filter(item => item.kind !== 'list').flatMap(item => item.kind === 'group'
     ? [{ kind: 'heading' as const, text: item.label }, ...item.options.map(option => this.rowOf(option))]
     : [this.rowOf(item)]);
+  protected readonly lists = listOptions(this.dialog.options).map(option => ({ option, field: fieldOf(this.form, option) as FieldTree<ListItem[]> }));
   protected readonly pathFields = this.pathKeys.map(key => ({ key, field: this.form.paths[key] as FieldTree<IWidgetPath> }));
   protected readonly ownPathsField = this.form.filterSelfPaths as FieldTree<boolean> | undefined;
   protected readonly pathsInvalid = computed(() => this.pathFields.some(({ field }) => field().invalid()));
 
   constructor() {
     for (const { field } of this.pathFields) {
-      field().value.update(path => openPath(path, this.pathChoice(), this.data));
+      field().value.update(path => openPath(path, path, this.pathChoice(), this.data));
+    }
+    for (const { option, field } of this.lists) {
+      field().value.update(items => openItems(items, option, this.pathChoice(), this.data));
     }
   }
 
@@ -87,8 +101,13 @@ export class WidgetOptionsDialogComponent {
     return item.kind === 'hint' ? item : { kind: 'option', option: item, field: fieldOf(this.form, item) };
   }
 
+  /** The part of a path that `path-option` edits: the rest of it is the widget's. */
+  protected settingsOf(path: FieldTree<IWidgetPath>): FieldTree<PathSettings> {
+    return path as unknown as FieldTree<PathSettings>;
+  }
+
   /** The label and the scale of the widget follow the metadata of the path just chosen. */
-  protected useMetadataOf(path: IWidgetPath): void {
+  protected useMetadataOf(path: PathSettings): void {
     const meta = this.data.getPathMeta(path.path ?? '');
     if (!meta) return;
     this.config.update(config => {

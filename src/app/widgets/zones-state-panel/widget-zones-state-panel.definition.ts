@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-zones-state-panel.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-zones-state-panel.config';
 
 export const zonesStatePanelWidget: WidgetDefinition = {
   selector: 'widget-zones-state-panel',
@@ -12,5 +12,6 @@ export const zonesStatePanelWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Core',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-zones-state-panel.component').then(m => m.WidgetZonesStatePanelComponent),
 };
