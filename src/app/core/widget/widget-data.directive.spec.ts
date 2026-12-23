@@ -80,7 +80,6 @@ function makeCfg(opts: {
         paths,
         color: 'contrast',
         putEnable: false,
-        putMomentary: false,
         multiChildCtrls: []
     };
 }
@@ -108,7 +107,7 @@ describe('WidgetDataDirective', () => {
 
     it('subscribes and receives updates for a valid path', async () => {
         const cfg = makeCfg({ path: 'env.test', source: null, pathType: 'string', sampleTime: 50 });
-        directive.setDataConfig(cfg);
+        directive.applyDataConfigDiff(cfg);
 
         const received: unknown[] = [];
         directive.observe('p', update => {
@@ -126,7 +125,7 @@ describe('WidgetDataDirective', () => {
 
     it('resubscribes to DataService when source changes', async () => {
         const cfg1 = makeCfg({ path: 'env.switch', source: null, pathType: 'string', sampleTime: 50 });
-        directive.setDataConfig(cfg1);
+        directive.applyDataConfigDiff(cfg1);
 
         const hits: string[] = [];
         directive.observe('p', update => {
@@ -156,7 +155,7 @@ describe('WidgetDataDirective', () => {
 
     it('does not resubscribe within the default source cluster', () => {
         const cfg1 = makeCfg({ path: 'nav.x', source: undefined });
-        directive.setDataConfig(cfg1);
+        directive.applyDataConfigDiff(cfg1);
         directive.observe('p', () => { });
 
         const initialCalls = dataSvc.calls.length;
@@ -172,7 +171,7 @@ describe('WidgetDataDirective', () => {
 
     it('replaces observer when observe() is called with a new callback', async () => {
         const cfg = makeCfg({ path: 'env.obs', source: null });
-        directive.setDataConfig(cfg);
+        directive.applyDataConfigDiff(cfg);
 
         const hitsA: string[] = [];
         const hitsB: string[] = [];
@@ -198,7 +197,7 @@ describe('WidgetDataDirective', () => {
 
     it('cleans up subscription when path becomes empty and reports no data once', () => {
         const cfg1 = makeCfg({ path: 'env.clean', source: null });
-        directive.setDataConfig(cfg1);
+        directive.applyDataConfigDiff(cfg1);
 
         const received: unknown[] = [];
         directive.observe('p', u => received.push(u?.data?.value));
@@ -217,7 +216,7 @@ describe('WidgetDataDirective', () => {
 
     it('does nothing when observing the same signature twice', async () => {
         const cfg = makeCfg({ path: 'env.same', source: null, pathType: 'string', sampleTime: 50 });
-        directive.setDataConfig(cfg);
+        directive.applyDataConfigDiff(cfg);
 
         const hits: string[] = [];
         const cb = (u: IPathUpdate) => {
@@ -244,7 +243,7 @@ describe('WidgetDataDirective', () => {
 
     it('does not subscribe when observing empty path twice', () => {
         const cfg = makeCfg({ path: '' as string, source: null });
-        directive.setDataConfig(cfg);
+        directive.applyDataConfigDiff(cfg);
 
         const cb = () => { };
         directive.observe('p', cb);
@@ -257,7 +256,7 @@ describe('WidgetDataDirective', () => {
     it('rewires pipeline on signature change (convertUnitTo) while reusing base stream', () => {
         // Initial config: number path, no conversion
         const cfg1 = makeCfg({ path: 'env.rewire', source: null, pathType: 'number', sampleTime: 50 });
-        directive.setDataConfig(cfg1);
+        directive.applyDataConfigDiff(cfg1);
 
         const hits: number[] = [];
         directive.observe('p', u => hits.push(u?.data?.value as number));
@@ -285,7 +284,7 @@ describe('WidgetDataDirective', () => {
     it('suppresses leading bootstrap null values when configured', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.bootstrap', source: null, pathType: 'number', sampleTime: 50, suppressBootstrapNull: true });
-        directive.setDataConfig(cfg);
+        directive.applyDataConfigDiff(cfg);
 
         const hits: (number | null)[] = [];
         directive.observe('p', u => hits.push((u?.data?.value as number | null) ?? null));
@@ -302,7 +301,7 @@ describe('WidgetDataDirective', () => {
     it('still emits later null values after the first non-null when suppressBootstrapNull is enabled', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.bootstrap-reset', source: null, pathType: 'number', sampleTime: 30, suppressBootstrapNull: true });
-        directive.setDataConfig(cfg);
+        directive.applyDataConfigDiff(cfg);
 
         const hits: (number | null)[] = [];
         directive.observe('p', u => hits.push((u?.data?.value as number | null) ?? null));
@@ -323,7 +322,7 @@ describe('WidgetDataDirective', () => {
     it('lets a stale null through suppressBootstrapNull, so a path stale at startup is reported', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.stale-boot', source: null, pathType: 'number', sampleTime: 50, suppressBootstrapNull: true });
-        directive.setDataConfig(cfg);
+        directive.applyDataConfigDiff(cfg);
 
         const hits: IPathUpdate[] = [];
         directive.observe('p', u => hits.push(u));
@@ -338,7 +337,7 @@ describe('WidgetDataDirective', () => {
     it('keeps staleness through unit conversion, converting the last good value too', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.stale-units', source: null, pathType: 'number', sampleTime: 50, convertUnitTo: 'x10' });
-        directive.setDataConfig(cfg);
+        directive.applyDataConfigDiff(cfg);
 
         const hits: IPathUpdate[] = [];
         directive.observe('p', u => hits.push(u));
@@ -352,7 +351,7 @@ describe('WidgetDataDirective', () => {
 
     it('treats suppressBootstrapNull as part of the path signature', () => {
         const cfg1 = makeCfg({ path: 'env.sig', source: null, pathType: 'number', sampleTime: 50, suppressBootstrapNull: false });
-        directive.setDataConfig(cfg1);
+        directive.applyDataConfigDiff(cfg1);
         directive.observe('p', () => { });
 
         expect(dataSvc.calls.length).toBe(1);
@@ -366,7 +365,7 @@ describe('WidgetDataDirective', () => {
     it('applies sampleTime: emits initial immediately and latest per interval', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.sample', source: null, pathType: 'string', sampleTime: 50 });
-        directive.setDataConfig(cfg);
+        directive.applyDataConfigDiff(cfg);
 
         const hits: string[] = [];
         directive.observe('p', u => hits.push(String(u?.data?.value)));
@@ -388,7 +387,7 @@ describe('WidgetDataDirective', () => {
     it('applies convertUnitTo to numeric values (initial + sampled)', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.units', source: null, pathType: 'number', sampleTime: 50, convertUnitTo: 'x10' });
-        directive.setDataConfig(cfg);
+        directive.applyDataConfigDiff(cfg);
 
         const hits: number[] = [];
         directive.observe('p', u => hits.push(u?.data?.value as number));
@@ -406,7 +405,7 @@ describe('WidgetDataDirective', () => {
     it('supports observer-level min/max compounding with sampling', async () => {
         vi.useFakeTimers();
         const cfg = makeCfg({ path: 'env.stats', source: null, pathType: 'number', sampleTime: 40 });
-        directive.setDataConfig(cfg);
+        directive.applyDataConfigDiff(cfg);
 
         const stats = { min: Number.POSITIVE_INFINITY, max: Number.NEGATIVE_INFINITY, values: [] as number[] };
         directive.observe('p', u => {
@@ -449,7 +448,7 @@ describe('WidgetDataDirective', () => {
         vi.useFakeTimers();
         // Initial sampleTime: 100ms
         const cfg1 = makeCfg({ path: 'env.cadence', source: null, pathType: 'string', sampleTime: 100 });
-        directive.setDataConfig(cfg1);
+        directive.applyDataConfigDiff(cfg1);
 
         const hits: string[] = [];
         directive.observe('p', u => hits.push(String(u?.data?.value)));
@@ -496,7 +495,7 @@ describe('WidgetDataDirective', () => {
     });
 
     it('gives a path key\'s metadata as a signal, asked for before or after it arrives', () => {
-        directive.setDataConfig(makeCfg({ path: 'env.meta' }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'env.meta' }));
         const early = directive.metaOf('p');
         expect(early()).toBeNull();
         directive.observe('p', () => undefined);
@@ -509,7 +508,7 @@ describe('WidgetDataDirective', () => {
     });
 
     it('clears a path key\'s metadata once the path is removed', () => {
-        directive.setDataConfig(makeCfg({ path: 'env.meta2' }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'env.meta2' }));
         const meta = directive.metaOf('p');
         directive.observe('p', () => undefined);
         dataSvc.subjects.get('env.meta2|default')!.next({ data: { value: 'A', timestamp: new Date() }, state: 'normal', meta: { units: 'm' } } as IPathUpdate);
@@ -541,7 +540,7 @@ describe('WidgetDataDirective stale signal', () => {
         });
         directive = TestBed.inject(WidgetDataDirective);
         dataSvc = TestBed.inject(DataService) as unknown as FakeDataService;
-        directive.setDataConfig(makeCfg({ path: 'env.stale', pathType: 'number' }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'env.stale', pathType: 'number' }));
         directive.observe('p', () => undefined);
     });
 
@@ -601,7 +600,7 @@ describe('WidgetDataDirective releasing DataService registrations', () => {
             ...cfg.paths,
             p2: { ...(cfg.paths as Record<string, IWidgetPath>)['p1'], path: 'navigation.headingTrue', source: 'compass-1' }
         };
-        directive.setDataConfig(cfg);
+        directive.applyDataConfigDiff(cfg);
         directive.observe('p1', () => { });
         directive.observe('p2', () => { });
 
@@ -615,7 +614,7 @@ describe('WidgetDataDirective releasing DataService registrations', () => {
 
     it('releases the old path when a widget is reconfigured to point at a different path, and does not release the new one', () => {
         const cfgA = makeCfg({ path: 'navigation.speedOverGround', source: 'gps-1' });
-        directive.setDataConfig(cfgA);
+        directive.applyDataConfigDiff(cfgA);
         directive.observe('p', () => { });
         expect(dataSvc.unsubCalls).toEqual([]);
 
@@ -627,7 +626,7 @@ describe('WidgetDataDirective releasing DataService registrations', () => {
 
     it('does not release the registration when only the callback changes and the path stays the same', () => {
         const cfg = makeCfg({ path: 'navigation.speedOverGround', source: 'gps-1' });
-        directive.setDataConfig(cfg);
+        directive.applyDataConfigDiff(cfg);
         directive.observe('p', () => { });
         directive.observe('p', () => { }); // different callback, same path/source
 
@@ -637,7 +636,7 @@ describe('WidgetDataDirective releasing DataService registrations', () => {
 
     it('releases a path removed from the widget config via applyDataConfigDiff', () => {
         const cfgA = makeCfg({ key: 'p1', path: 'navigation.speedOverGround', source: 'gps-1' });
-        directive.setDataConfig(cfgA);
+        directive.applyDataConfigDiff(cfgA);
         directive.observe('p1', () => { });
 
         directive.applyDataConfigDiff(makeCfg({ key: 'p2', path: 'navigation.headingTrue', source: 'compass-1' }));
@@ -694,11 +693,11 @@ describe('WidgetDataDirective shared DataService registrations (real DataService
             timestamp: '2026-01-01T00:00:01.000Z', value: 5.1,
         });
 
-        directiveA.setDataConfig(cfg);
+        directiveA.applyDataConfigDiff(cfg);
         const hitsA: IPathUpdate[] = [];
         directiveA.observe('p', u => hitsA.push(u));
 
-        directiveB.setDataConfig(cfg);
+        directiveB.applyDataConfigDiff(cfg);
         const hitsB: IPathUpdate[] = [];
         directiveB.observe('p', u => hitsB.push(u));
 
@@ -755,7 +754,7 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('navigation.speedOverGround', 5));
-        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*', pathType: 'number', convertUnitTo: 'x10', sampleTime: 500 }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*', pathType: 'number', convertUnitTo: 'x10', sampleTime: 500 }));
 
         const hits: [string, unknown][] = [];
         directive.observe('p', (update, path) => hits.push([path, update.data.value]));
@@ -778,7 +777,7 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
 
     it('delivers the first update at once when no path was known, then samples', async () => {
         vi.useFakeTimers();
-        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
         const hits: unknown[] = [];
         directive.observe('p', update => hits.push(update.data.value));
         expect(hits).toEqual([]);
@@ -793,7 +792,7 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
     });
 
     it('tracks staleness per path found under the prefix, without waiting for the sample', () => {
-        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*' }));
         directive.observe('p', () => undefined);
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
@@ -808,7 +807,7 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
     it('delivers metadata changes as updates of the path', async () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
-        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*' }));
         const hits: [string, unknown, string | undefined][] = [];
         directive.observe('p', (update, path) => hits.push([path, update.data.value, update.meta?.displayName]));
 
@@ -821,7 +820,7 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
     it('swaps the callback of an unchanged wildcard without resubscribing, replaying each path\'s latest update', async () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
-        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*' }));
         const subscribeTree = vi.spyOn(TestBed.inject(DataService), 'subscribePathTreeWithMeta');
         const first: unknown[] = [];
         const second: unknown[] = [];
@@ -839,7 +838,7 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
     it('reports partial when some used paths are stale, all when every one is, with the last good reading', () => {
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
-        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*' }));
         directive.observe('p', () => undefined);
         expect(directive.staleness()).toEqual({ level: 'none', lastUpdate: null });
 
@@ -855,7 +854,7 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
     it('does not count a path the widget does not use', () => {
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
-        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*' }));
         // The widget shows the port engine only.
         directive.observe('p', (_update, path) => path.startsWith('self.propulsion.port.'));
 
@@ -869,7 +868,7 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
     it('decides again which paths count when the callback changes (a new device selection)', () => {
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', null, { staleSince: '2026-01-01T10:01:15.000Z', lastValue: 31 }));
-        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*' }));
         directive.observe('p', (_u, path) => path.startsWith('self.propulsion.port.'));
         expect(directive.staleness().level).toBe('none');
 
@@ -881,7 +880,7 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
     it('counts a new path only once the widget has said it uses it', async () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T10:01:15.000Z', lastValue: 30 }));
-        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
         directive.observe('p', (_u, path) => path.startsWith('self.propulsion.port.'));
         expect(directive.staleness().level).toBe('all');
 
@@ -895,7 +894,7 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
     it('gives a pending sample to the new callback when the callback is swapped', async () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
-        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
         const first: unknown[] = [];
         const second: unknown[] = [];
         directive.observe('p', update => first.push(update.data.value));
@@ -911,7 +910,7 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
     it('marks a path stale on arrival, before the sample delivers its value', async () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
-        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
         const values: unknown[] = [];
         directive.observe('p', update => values.push(update.data.value));
 
@@ -926,7 +925,7 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
     it('drops a pending sample when the directive is destroyed', async () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
-        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
         const values: unknown[] = [];
         directive.observe('p', update => values.push(update.data.value));
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 31)); // pending
@@ -940,7 +939,7 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
     it('stops the wildcard, its pending sample and its staleness when the path is removed', async () => {
         vi.useFakeTimers();
         const hits: string[] = [];
-        directive.setDataConfig(makeCfg({ path: 'self.propulsion.*' }));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*' }));
         directive.observe('p', (_update, path) => hits.push(path));
         dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T00:02:00.000Z', lastValue: 30 }));
         expect(directive.staleness().level).not.toBe('none');
@@ -985,7 +984,7 @@ describe('WidgetDataDirective releases everything when a widget goes (real DataS
         for (let i = 0; i < 100; i++) {
             const injector = createEnvironmentInjector([WidgetDataDirective], parent);
             const directive = injector.get(WidgetDataDirective);
-            directive.setDataConfig({
+            directive.applyDataConfigDiff({
                 ...makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }),
                 paths: {
                     devices: { ...makeCfg({ path: 'self.propulsion.*' }).paths!['p' as never] as object, path: 'self.propulsion.*', pathID: 'devices', sampleTime: 500 } as never,

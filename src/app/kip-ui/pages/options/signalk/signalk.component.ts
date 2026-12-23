@@ -64,7 +64,7 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
 
   ngOnInit(): void {
     // get Signal K connection status
-    this.signalKConnectionService.getServiceEndpointStatusAsO().pipe(
+    this.signalKConnectionService.serverServiceEndpoint$.pipe(
       takeUntilDestroyed(this.destroyRef)
     ).subscribe((status: IEndpointStatus) => {
       this.endpointServiceStatus = status;

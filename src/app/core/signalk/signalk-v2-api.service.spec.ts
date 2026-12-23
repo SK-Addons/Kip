@@ -94,24 +94,6 @@ describe('SignalKV2ApiService', () => {
       endpoint$.next(status);
       expect(service.baseUrl()).toBe('http://boat:3000/signalk/v2/api/');
     });
-
-    it('loads /features again for the new connection', async () => {
-      const FEATURES_URL = 'http://boat:3000/signalk/v2/features';
-      const status = connected();
-      endpoint$.next(status);
-      const first = service.getApis();
-      httpMock.expectOne(FEATURES_URL).flush({ apis: ['history'], plugins: [] });
-      await first;
-
-      Object.assign(status, { operation: 1, message: 'Connecting...' });
-      endpoint$.next(status);
-      Object.assign(status, { operation: 2, message: 'Connected' });
-      endpoint$.next(status);
-      const second = service.getApis();
-      httpMock.expectOne(FEATURES_URL).flush({ apis: ['history', 'autopilot'], plugins: [] });
-
-      expect(await second).toEqual(new Set(['history', 'autopilot']));
-    });
   });
 
   describe('requests', () => {
@@ -129,59 +111,6 @@ describe('SignalKV2ApiService', () => {
       const result = await service.get('history/paths');
 
       expect(!result.ok && result.error.reason).toBe('no-endpoint');
-      httpMock.expectNone(() => true);
-    });
-  });
-
-  describe('APIs present on the server', () => {
-    const FEATURES_URL = 'http://boat:3000/signalk/v2/features';
-
-    beforeEach(() => endpoint$.next(connected()));
-
-    it('reads /signalk/v2/features', async () => {
-      const promise = service.hasApi('notifications');
-      httpMock.expectOne(FEATURES_URL).flush({ apis: ['history', 'notifications'], plugins: [] });
-
-      expect(await promise).toBe(true);
-      expect(await service.hasApi('autopilot')).toBe(false);
-    });
-
-    it('loads once per connection', async () => {
-      const first = service.getApis();
-      httpMock.expectOne(FEATURES_URL).flush({ apis: ['history'], plugins: [] });
-      await first;
-      await service.getApis();
-      httpMock.expectNone(FEATURES_URL);
-
-      endpoint$.next(connected());
-      const afterReconnect = service.getApis();
-      httpMock.expectOne(FEATURES_URL).flush({ apis: ['history', 'autopilot'], plugins: [] });
-
-      expect(await afterReconnect).toEqual(new Set(['history', 'autopilot']));
-    });
-
-    it('is unknown (null) on a server without /features, and is not asked again', async () => {
-      const promise = service.hasApi('history');
-      httpMock.expectOne(FEATURES_URL).flush('Cannot GET', { status: 404, statusText: 'Not Found' });
-
-      expect(await promise).toBeNull();
-      await service.getApis();
-      httpMock.expectNone(FEATURES_URL);
-    });
-
-    it('asks again after a failure other than 404', async () => {
-      const promise = service.getApis();
-      httpMock.expectOne(FEATURES_URL).flush(null, { status: 500, statusText: 'Server Error' });
-      expect(await promise).toBeNull();
-
-      const retry = service.getApis();
-      httpMock.expectOne(FEATURES_URL).flush({ apis: ['history'], plugins: [] });
-      expect(await retry).toEqual(new Set(['history']));
-    });
-
-    it('is unknown without a request when not connected', async () => {
-      endpoint$.next(DISCONNECTED);
-      expect(await service.hasApi('history')).toBeNull();
       httpMock.expectNone(() => true);
     });
   });

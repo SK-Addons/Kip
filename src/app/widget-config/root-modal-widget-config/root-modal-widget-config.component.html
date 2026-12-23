@@ -16,7 +16,6 @@
             [showDatasetMinimumValueLine]="showDatasetMinimumValueLineToControl"
             [showDatasetMaximumValueLine]="showDatasetMaximumValueLineToControl"
             [showDatasetAverageValueLine]="showDatasetAverageValueLineToControl"
-            [showDatasetAngleAverageValueLine]="showDatasetAngleAverageValueLineToControl"
             [startScaleAtZero]="startScaleAtZeroToControl"
             [showLabel]="showLabelToControl"
             [showTimeScale]="showTimeScaleToControl"
@@ -997,36 +996,6 @@
       </mat-tab>
       }
       <!-- end Gauge stuff-->
-
-      <!-- PUT Requests -->
-      @if (($safeNavigationMigration(widgetConfig?.putEnable) !== undefined) &&
-        ($safeNavigationMigration(widgetConfig?.multiChildCtrls) === undefined)) {
-        <mat-tab label="Put Request">
-          <div class="tab-content">
-            <p>
-              <mat-checkbox formControlName="putEnable" name="putEnable">
-                Enable Put Requests
-              </mat-checkbox>
-            </p>
-            <p>
-              <mat-checkbox formControlName="putMomentary" name="putMomentary">
-                Momentary mode (instead of switching between on/off)
-              </mat-checkbox>
-            </p>
-            @if (formMaster.controls.putMomentary.value) {
-            <p>
-              <mat-checkbox
-                formControlName="putMomentaryValue"
-                name="putMomentaryValue"
-              >
-                Value to send on button push (checked = on, unchecked = off)
-              </mat-checkbox>
-            </p>
-            }
-          </div>
-        </mat-tab>
-      }
-      <!-- End PUT Requests-->
 
       <!-- Charts -->
       @if ($safeNavigationMigration(widgetConfig?.datachartPath) !== undefined) {

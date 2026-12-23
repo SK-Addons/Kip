@@ -15,7 +15,6 @@ class SignalKConnectionServiceStub {
     httpServiceUrl: null,
     WsServiceUrl: null
   });
-  public serverVersion$ = new BehaviorSubject<string | null>('2.38.0');
 }
 
 describe('HistoryApiClientService', () => {
@@ -70,12 +69,12 @@ describe('HistoryApiClientService', () => {
       WsServiceUrl: 'wss://kip.example/sk/signalk/v1/stream'
     });
 
-    const promise = service.getContexts();
+    const promise = service.getPaths();
     await answerProviders();
-    const req = httpMock.expectOne('https://kip.example/sk/signalk/v2/api/history/contexts');
-    req.flush(['vessels.self']);
+    const req = httpMock.expectOne('https://kip.example/sk/signalk/v2/api/history/paths');
+    req.flush(['navigation.speedOverGround']);
 
-    expect(await promise).toEqual(['vessels.self']);
+    expect(await promise).toEqual(['navigation.speedOverGround']);
   });
 
   describe('provider choice', () => {
@@ -108,25 +107,25 @@ describe('HistoryApiClientService', () => {
     it('reads from the server default, without asking for the providers, when this display chose it', async () => {
       config.setSettings({ historyProvider: 'default' });
       try {
-        const contexts = service.getContexts({ duration: 'PT1H' });
+        const paths = service.getPaths({ duration: 'PT1H' });
         await new Promise(resolve => setTimeout(resolve));
         httpMock.expectNone(request => request.url.endsWith('/history/_providers'));
-        const req = httpMock.expectOne(request => request.url.endsWith('/history/contexts'));
+        const req = httpMock.expectOne(request => request.url.endsWith('/history/paths'));
         expect(req.request.params.has('provider')).toBe(false);
-        req.flush(['vessels.self']);
-        await contexts;
+        req.flush(['navigation.speedOverGround']);
+        await paths;
       } finally {
         config.setSettings({ historyProvider: 'kip' });
       }
     });
 
     it('leaves the provider out when the KIP plugin is not registered (server default)', async () => {
-      const contexts = service.getContexts({ duration: 'PT1H' });
+      const paths = service.getPaths({ duration: 'PT1H' });
       await answerProviders({ 'signalk-to-influxdb2': { isDefault: true } });
-      const req = httpMock.expectOne(request => request.url.endsWith('/history/contexts'));
+      const req = httpMock.expectOne(request => request.url.endsWith('/history/paths'));
       expect(req.request.params.has('provider')).toBe(false);
-      req.flush(['vessels.self']);
-      await contexts;
+      req.flush(['navigation.speedOverGround']);
+      await paths;
     });
 
     it('leaves the provider out when the provider list cannot be read', async () => {
@@ -143,23 +142,17 @@ describe('HistoryApiClientService', () => {
 
     it('shares one provider lookup between reads started together', async () => {
       const first = service.getPaths({ duration: 'PT1H' });
-      const second = service.getContexts({ duration: 'PT1H' });
+      const second = service.getPaths({ duration: 'PT1H' });
       await answerProviders({ kip: { isDefault: true } });
-      httpMock.expectOne(request => request.url.endsWith('/history/paths')).flush([]);
-      httpMock.expectOne(request => request.url.endsWith('/history/contexts')).flush([]);
+      httpMock.match(request => request.url.endsWith('/history/paths')).forEach(request => request.flush([]));
       await Promise.all([first, second]);
     });
 
-    it.each([
-      ['2.29.0', 'navigation.speedOverGround:avg|can0.115'],
-      ['2.28.1', 'navigation.speedOverGround:avg'],
-      [null, 'navigation.speedOverGround:avg']
-    ])('on server %s, sends the source only where the server reads it', async (version, expectedPaths) => {
-      connectionStub.serverVersion$.next(version);
+    it('sends the source with the path', async () => {
       const values = service.getValues({ paths: 'navigation.speedOverGround:avg|can0.115', duration: 'PT1H' });
       await answerProviders({});
       const req = httpMock.expectOne(request => request.url.endsWith('/history/values'));
-      expect(req.request.params.get('paths')).toBe(expectedPaths);
+      expect(req.request.params.get('paths')).toBe('navigation.speedOverGround:avg|can0.115');
       req.flush({ context: 'vessels.self', range: { from: 'a', to: 'b' }, values: [], data: [] });
       await values;
     });
@@ -318,34 +311,6 @@ describe('HistoryApiClientService', () => {
     expect(response).toEqual(['navigation.speedThroughWater', 'environment.wind.speedTrue']);
   });
 
-  it('should pass from/to query to history contexts endpoint', async () => {
-    connectionStub.serverServiceEndpoint$.next({
-      operation: 2,
-      message: 'Connected',
-      serverDescription: 'Signal K',
-      httpServiceUrl: 'http://localhost:3000/signalk/v1/api/',
-      WsServiceUrl: 'ws://localhost:3000/signalk/v1/stream'
-    });
-
-    const promise = service.getContexts({
-      from: '2026-02-16T12:00:00.000Z',
-      to: '2026-02-16T12:01:00.000Z'
-    });
-    await answerProviders();
-
-    const req = httpMock.expectOne((request) =>
-      request.url === 'http://localhost:3000/signalk/v2/api/history/contexts'
-    );
-    expect(req.request.method).toBe('GET');
-    expect(req.request.params.get('from')).toBe('2026-02-16T12:00:00.000Z');
-    expect(req.request.params.get('to')).toBe('2026-02-16T12:01:00.000Z');
-
-    req.flush(['vessels.self', 'vessels.urn:mrn:signalk:uuid:example']);
-
-    const response = await promise;
-    expect(response).toEqual(['vessels.self', 'vessels.urn:mrn:signalk:uuid:example']);
-  });
-
   it('should pass numeric zero resolution when provided', async () => {
     connectionStub.serverServiceEndpoint$.next({
       operation: 2,
@@ -419,28 +384,6 @@ describe('HistoryApiClientService', () => {
 
     const req = httpMock.expectOne((request) =>
       request.url === 'http://localhost:3000/signalk/v2/api/history/paths'
-    );
-    expect(req.request.method).toBe('GET');
-    req.flush({ message: 'Server Error' }, { status: 500, statusText: 'Server Error' });
-
-    const response = await promise;
-    expect(response).toBeNull();
-  });
-
-  it('should return null when history contexts endpoint returns 500', async () => {
-    connectionStub.serverServiceEndpoint$.next({
-      operation: 2,
-      message: 'Connected',
-      serverDescription: 'Signal K',
-      httpServiceUrl: 'http://localhost:3000/signalk/v1/api/',
-      WsServiceUrl: 'ws://localhost:3000/signalk/v1/stream'
-    });
-
-    const promise = service.getContexts({ duration: 'PT10M' });
-    await answerProviders();
-
-    const req = httpMock.expectOne((request) =>
-      request.url === 'http://localhost:3000/signalk/v2/api/history/contexts'
     );
     expect(req.request.method).toBe('GET');
     req.flush({ message: 'Server Error' }, { status: 500, statusText: 'Server Error' });

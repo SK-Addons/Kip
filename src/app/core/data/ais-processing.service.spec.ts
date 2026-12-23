@@ -58,11 +58,9 @@ describe('AisProcessingService applyAisUpdate dispatch', () => {
    */
   function trackByContext(context: string): AisTrack | undefined {
     const internals = service as unknown as {
-      contextIndex: Map<string, string>;
       tracks: Map<string, AisTrack>;
     };
-    const id = internals.contextIndex.get(context);
-    return id ? internals.tracks.get(id) : undefined;
+    return internals.tracks.get(context);
   }
 
   beforeEach(() => {
@@ -219,8 +217,6 @@ describe('AisProcessingService target eviction (bounds unbounded growth)', () =>
   }
   const internals = () => service as unknown as {
     tracks: Map<string, unknown>;
-    contextIndex: Map<string, string>;
-    mmsiIndex: Map<string, Set<string>>;
     maxTargets: number;
     targetTtlMs: number;
     evictStaleTracks: (nowMs: number) => void;
@@ -242,14 +238,12 @@ describe('AisProcessingService target eviction (bounds unbounded growth)', () =>
   });
   afterEach(() => vi.useRealTimers());
 
-  it('caps the retained track set at maxTargets, evicting the oldest, and prunes the indexes', () => {
+  it('caps the retained track set at maxTargets, evicting the oldest', () => {
     internals().maxTargets = 5;
     for (let i = 0; i < 12; i++) {
       push(`vessels.urn:mrn:imo:mmsi:${100000000 + i}.navigation.position.latitude`, 10 + i * 0.001);
     }
     expect(internals().tracks.size).toBe(5);
-    // indexes must not leak entries for evicted tracks
-    expect(internals().contextIndex.size).toBe(5);
   });
 
   it('evicts tracks not updated within the TTL when the sweep runs', () => {

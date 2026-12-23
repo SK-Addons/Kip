@@ -319,7 +319,7 @@ export class SignalKDeltaService implements OnDestroy {
     if (message.self) {
       this._selfUrn = message.self;
       this._vesselSelfUrn$.next(message.self);
-      this.server.setServerInfo(message.name, message.version, message.roles ?? []);
+      console.log(`[Delta Service] Server Name: ${message.name ?? ''}, Version: ${message.version ?? ''}, Roles: ${JSON.stringify(message.roles ?? [])}`);
       return;
     }
 

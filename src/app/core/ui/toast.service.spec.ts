@@ -66,16 +66,8 @@ describe('ToastService', () => {
         expect(openArgs![0]).toBe(ToastSnackbarComponent);
         expect(openArgs![1].data.action).toBe('Enable Plugin');
         expect(openArgs![1].data.message).toBe('Plugin disabled');
+        expect(openArgs![1].data.severity).toBe('issue');
         expect(ref).toBeTruthy();
-    });
-
-    it('show updates lastSnack including action', () => {
-        service.show('Plugin disabled', 0, true, 'issue', 'Enable Plugin');
-
-        const lastSnack = service.lastSnack();
-        expect(lastSnack).toBeTruthy();
-        expect(lastSnack?.action).toBe('Enable Plugin');
-        expect(lastSnack?.severity).toBe('issue');
     });
 
     describe('pinned message', () => {

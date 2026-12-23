@@ -35,8 +35,8 @@ export interface AisTarget {
   position?: Position;
   lastPositionAt?: number; // timestamp of last position report
   lastUpdateAt: number; // timestamp of last update of any kind
+  /** The target's Signal K context. */
   id: string;
-  conflicted?: boolean;
 }
 
 interface AisVesselLike extends AisTarget {
@@ -68,8 +68,6 @@ interface AisVesselLike extends AisTarget {
   speedOverGround?: number;
   rateOfTurn?: number;
   specialManeuver?: string;
-  fromBow?: number;
-  fromCenter?: number;
   // Collision avoidance fields from SignalK AIS Target Prioritizer plugin
   closestApproach?: {
     distance?: number; // NM
@@ -138,9 +136,8 @@ export class AisProcessingService {
   private readonly data = inject(DataService);
   private readonly destroyRef = inject(DestroyRef);
 
+  /** The targets by context. */
   private readonly tracks = new Map<string, AisTrack>();
-  private readonly contextIndex = new Map<string, string>();
-  private readonly mmsiIndex = new Map<string, Set<string>>();
   private maxTargets = MAX_TARGETS;
   private targetTtlMs = TARGET_TTL_MS;
   private readonly targetsDirty$ = new Subject<void>();
@@ -307,7 +304,6 @@ export class AisProcessingService {
 
   private applyAisUpdate(update: AisUpdate): void {
     const track = this.resolveTrack(update);
-    if (!track) return;
 
     track.lastUpdateAt = update.timestampMs;
     if (update.path.startsWith('navigation.closestApproach.') && this.isVesselLike(track) && !track.closestApproach) {
@@ -316,7 +312,7 @@ export class AisProcessingService {
 
     switch (update.path) {
       case 'mmsi':
-        this.applyMmsi(track, update.value);
+        track.mmsi = this.toStringOrUndefined(update.value) ?? track.mmsi;
         break;
       case 'name':
         track.name = this.toStringOrUndefined(update.value);
@@ -447,16 +443,6 @@ export class AisProcessingService {
           track.ais.status = status;
         }
         break;
-      case 'sensors.ais.fromBow':
-        if (this.isVesselLike(track)) {
-          track.fromBow = this.toNumberOrUndefined(update.value);
-        }
-        break;
-      case 'sensors.ais.fromCenter':
-        if (this.isVesselLike(track)) {
-          track.fromCenter = this.toNumberOrUndefined(update.value);
-        }
-        break;
       case 'navigation.position.latitude':
         {
           const latitude = this.toNumberOrUndefined(update.value);
@@ -556,21 +542,12 @@ export class AisProcessingService {
     this.updateTargetsSignal();
   }
 
-  private resolveTrack(update: AisUpdate): AisTrack | null {
-    const existingId = this.contextIndex.get(update.context);
-    const timestampMs = update.timestampMs;
-    const existing = existingId ? this.tracks.get(existingId) : null;
-
-    if (existing) return existing;
-
-    const created = this.createTrack(update.context, update.type, timestampMs, undefined);
-    this.contextIndex.set(update.context, created.id);
-    return created;
+  private resolveTrack(update: AisUpdate): AisTrack {
+    return this.tracks.get(update.context) ?? this.createTrack(update.context, update.type, update.timestampMs);
   }
 
-  private createTrack(context: string, type: AisTargetType, timestampMs: number, mmsi?: string): AisTrack {
-    const id = this.buildTrackId(mmsi ?? context);
-    const base = this.buildBaseTarget(context, type, timestampMs, mmsi, id);
+  private createTrack(context: string, type: AisTargetType, timestampMs: number): AisTrack {
+    const base = this.buildBaseTarget(context, type, timestampMs);
     let track: AisTrack;
     switch (type) {
       case 'vessel':
@@ -588,51 +565,14 @@ export class AisProcessingService {
         break;
     }
 
-    this.tracks.set(track.id, track);
-    if (mmsi) this.addMmsiIndex(mmsi, track.id);
+    this.tracks.set(context, track);
     this.enforceTargetCap();
     this.updateTargetsSignal();
     return track;
   }
 
-  private buildTrackId(seed: string): string {
-    if (!this.tracks.has(seed)) return seed;
-    let idx = 1;
-    while (this.tracks.has(`${seed}-${idx}`)) {
-      idx += 1;
-    }
-    return `${seed}-${idx}`;
-  }
-
-  private applyMmsi(track: AisTrack, value: unknown): void {
-    const next = this.toStringOrUndefined(value);
-    if (!next) return;
-
-    const conflicts = this.getTracksByMmsi(next).filter(existing => existing.id !== track.id);
-    if (conflicts.length) {
-      this.markConflict(next);
-      if (AIS_DEBUG) {
-        console.error('[AIS] MMSI conflict', {
-          mmsi: next,
-          contexts: [track.context, ...conflicts.map(item => item.context)]
-        });
-      }
-    }
-
-    if (track.mmsi && track.mmsi !== next) {
-      this.removeMmsiIndex(track.mmsi, track.id);
-    }
-
-    track.mmsi = next;
-    this.addMmsiIndex(next, track.id);
-  }
-
   private removeTrack(track: AisTrack): void {
-    this.tracks.delete(track.id);
-    if (track.mmsi) this.removeMmsiIndex(track.mmsi, track.id);
-    for (const [context, id] of this.contextIndex.entries()) {
-      if (id === track.id) this.contextIndex.delete(context);
-    }
+    this.tracks.delete(track.context);
     // Bounding this service's own track map doesn't help unless DataService's
     // path-keyed caches are pruned too - otherwise every distinct context ever
     // seen (e.g. a never-repeating AIS MMSI) is retained there forever.
@@ -647,9 +587,7 @@ export class AisProcessingService {
   private removeTracksOf(paths: readonly string[]): void {
     const contexts = new Set(paths.map(path => this.matchAisContext(path)?.context));
     for (const context of contexts) {
-      if (!context) continue;
-      const id = this.contextIndex.get(context);
-      const track = id ? this.tracks.get(id) : undefined;
+      const track = context ? this.tracks.get(context) : undefined;
       if (track) this.removeTrack(track);
     }
   }
@@ -699,35 +637,6 @@ export class AisProcessingService {
     }
   }
 
-  private getTracksByMmsi(mmsi: string): AisTrack[] {
-    const ids = this.mmsiIndex.get(mmsi);
-    if (!ids) return [];
-    return Array.from(ids)
-      .map(id => this.tracks.get(id))
-      .filter((track): track is AisTrack => Boolean(track));
-  }
-
-  private addMmsiIndex(mmsi: string, id: string): void {
-    if (!this.mmsiIndex.has(mmsi)) {
-      this.mmsiIndex.set(mmsi, new Set());
-    }
-    this.mmsiIndex.get(mmsi)!.add(id);
-  }
-
-  private removeMmsiIndex(mmsi: string, id: string): void {
-    const set = this.mmsiIndex.get(mmsi);
-    if (!set) return;
-    set.delete(id);
-    if (!set.size) this.mmsiIndex.delete(mmsi);
-  }
-
-  private markConflict(mmsi: string): void {
-    const tracks = this.getTracksByMmsi(mmsi);
-    for (const track of tracks) {
-      track.conflicted = true;
-    }
-  }
-
   private normalizeAisClass(value: unknown): AisClass {
     const raw = typeof value === 'string' ? value.toUpperCase() : '';
     if (raw === 'A') return 'A';
@@ -768,20 +677,16 @@ export class AisProcessingService {
   private buildBaseTarget(
     context: string,
     type: AisTargetType,
-    timestampMs: number,
-    mmsi: string | undefined,
-    id: string
+    timestampMs: number
   ): AisTarget {
     return {
-      id,
+      id: context,
       context,
       type,
       ais: {
         class: undefined,
         status: 'unconfirmed'
       },
-      conflicted: false,
-      mmsi,
       position: undefined,
       lastUpdateAt: timestampMs,
       lastPositionAt: undefined

@@ -12,8 +12,7 @@
 import type { AlarmStatus, PathValue, Source, SourceRef, Timestamp } from '@signalk/server-api';
 
 // Metadata, Notification and Stream Subscription type restrictions.
-export const states = ["normal", "nominal", "alert", "warn", "alarm", "emergency"] as const;
-export type TState = typeof states[number];
+export type TState = `${States}`;
 
 export enum States {
   Normal = "normal",
@@ -24,15 +23,7 @@ export enum States {
   Emergency = "emergency"
 }
 
-export const types = ["linear", "logarithmic", "squareroot", "power"] as const;
-export type TScaleType = typeof types[number];
-
-export enum ScaleTypes {
-  Linear = "linear",
-  Logarithmic = "logarithmic",
-  Squareroot = "squareroot",
-  Power = "power"
-}
+export type TScaleType = "linear" | "logarithmic" | "squareroot" | "power";
 
 type methods = ["visual", "sound"];
 export type TMethod = methods[number];
@@ -40,23 +31,6 @@ export type TMethod = methods[number];
 export enum Methods {
   Visual = "visual",
   Sound = "sound"
-}
-
-type formats = ["delta", "full"];
-export type TFormat = formats[number];
-
-export enum Formats {
-  Delta = "delta",
-  Full = "full"
-}
-
-export const policies = ["instant", "ideal", "fixed"] as const;
-export type TPolicy = typeof policies[number];
-
-export enum Policies {
-  Instant = "instant",
-  Ideal = "ideal",
-  Fixed = "fixed"
 }
 
 /**

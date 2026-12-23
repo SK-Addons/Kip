@@ -27,14 +27,11 @@ describe('PathControlConfigComponent', () => {
       providers: [
         {
           // Real AuthenticationService/StorageService get pulled in via the DI HTTP interceptor and
-          // subscribe to these streams, so mirror the global connection stub (plus skServerVersion).
+          // subscribe to these streams, so mirror the global connection stub.
           provide: SignalKConnectionService,
           useValue: {
-            skServerVersion: '2.14.0',
             serverServiceEndpoint$: new BehaviorSubject({ operation: 0, httpServiceUrl: '', WsServiceUrl: '' }),
-            serverVersion$: new BehaviorSubject(null),
-            serverUrl: 'http://localhost',
-            getServiceEndpointStatusAsO(): unknown { return this.serverServiceEndpoint$.asObservable(); }
+            serverUrl: 'http://localhost'
           }
         },
         {

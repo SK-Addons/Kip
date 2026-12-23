@@ -1,21 +1,13 @@
-export interface SvgIconColors {
-  fill: string;
-  stroke: string;
-}
-
 export type AisIconTargetKind = 'moving' | 'fixed';
 export type AisIconTargetState = 'confirmed' | 'unconfirmed';
 export type AisIconCollisionRisk = 'none' | 'low' | 'high';
 
 export interface AisIconTheme {
   fill?: string;
-  stroke?: string;
-  strokeStyle?: string;
   auraColor?: string;
   auraOpacity?: number;
   fillOpacity?: number;
   strokeOpacity?: number;
-  strokeWidth?: number;
   sizePx: number;
 }
 
@@ -24,21 +16,17 @@ export interface AisIconThemeInput {
   targetState: AisIconTargetState;
   isStationary?: boolean;
   collisionRiskRating?: number;
-  baseSizePx?: number;
-  baseStrokeWidth?: number;
-  unconfirmedFill?: string;
-  unconfirmedOpacity?: number;
 }
 
-export const DEFAULT_SVG_ICON_COLORS: SvgIconColors = {
+const DEFAULT_SVG_ICON_COLORS = {
   fill: '#b1b1b1',
   stroke: '#50505f'
 };
 
 const DEFAULT_ICON_SIZE_PX = 24;
 const DEFAULT_STROKE_WIDTH = 1.6;
-const DEFAULT_UNCONFIRMED_FILL = '#e6e6e6';
-const DEFAULT_UNCONFIRMED_OPACITY = 0.15;
+const UNCONFIRMED_FILL = '#e6e6e6';
+const UNCONFIRMED_OPACITY = 0.15;
 const DEFAULT_FILL_OPACITY = 1;
 const DEFAULT_STROKE_OPACITY = 1;
 export const COLLISION_RISK_HIGH_THRESHOLD = 15000;
@@ -46,34 +34,18 @@ export const COLLISION_RISK_LOW_THRESHOLD = 25000;
 const AURA_OPACITY = 0.9;
 const AURA_SIZE_MULTIPLIER = 1.25;
 
-export function applySvgIconColors(svg: string, colors: SvgIconColors): string {
-  return svg
-    .replace(/--icon-fill:[^;]+/g, `--icon-fill:${colors.fill}`)
-    .replace(/--icon-stroke:[^;]+/g, `--icon-stroke:${colors.stroke}`);
-}
-
 export function buildAisIconTheme(input: AisIconThemeInput): AisIconTheme {
-  const baseSize = input.baseSizePx
-    ?? DEFAULT_ICON_SIZE_PX;
-  const unconfirmedFill = input.unconfirmedFill ?? DEFAULT_UNCONFIRMED_FILL;
-  const unconfirmedOpacity = input.unconfirmedOpacity ?? DEFAULT_UNCONFIRMED_OPACITY;
-
   const isConfirmed = input.targetState === 'confirmed';
   const collisionRisk = isConfirmed ? resolveCollisionRiskFactor(input.collisionRiskRating) : 'none';
-  const sizePx = baseSize;
 
   let fill: string | undefined;
-  let stroke: string | undefined;
   let fillOpacity: number | undefined;
   let strokeOpacity: number | undefined;
-  let strokeWidth: number | undefined;
-  let auraColor: string | undefined;
-  let auraOpacity: number | undefined;
 
   if (!isConfirmed) {
-    fill = unconfirmedFill;
-    fillOpacity = unconfirmedOpacity;
-    strokeOpacity = unconfirmedOpacity;
+    fill = UNCONFIRMED_FILL;
+    fillOpacity = UNCONFIRMED_OPACITY;
+    strokeOpacity = UNCONFIRMED_OPACITY;
   }
 
   if (isConfirmed && input.isStationary) {
@@ -81,21 +53,17 @@ export function buildAisIconTheme(input: AisIconThemeInput): AisIconTheme {
   }
 
   if (input.targetKind === 'moving' && collisionRisk !== 'none') {
-    auraColor = collisionRisk === 'high' ? 'red' : 'yellow';
-    auraOpacity = AURA_OPACITY;
     return {
       fill,
-      stroke,
-      auraColor,
-      auraOpacity,
+      auraColor: collisionRisk === 'high' ? 'red' : 'yellow',
+      auraOpacity: AURA_OPACITY,
       fillOpacity,
       strokeOpacity,
-      strokeWidth,
-      sizePx: Math.round(baseSize * AURA_SIZE_MULTIPLIER)
+      sizePx: Math.round(DEFAULT_ICON_SIZE_PX * AURA_SIZE_MULTIPLIER)
     };
   }
 
-  return { fill, stroke, auraColor, auraOpacity, fillOpacity, strokeOpacity, strokeWidth, sizePx };
+  return { fill, fillOpacity, strokeOpacity, sizePx: DEFAULT_ICON_SIZE_PX };
 }
 
 export function applyAisIconTheme(svg: string, theme: AisIconTheme): string {
@@ -110,48 +78,6 @@ export function svgToDataUrl(svg: string): string {
     .replace(/%0A/g, '')
     .replace(/%0D/g, '');
   return `data:image/svg+xml;charset=UTF-8,${encoded}`;
-}
-
-export function buildColoredSvgDataUrl(svg: string, colors: SvgIconColors): string {
-  return svgToDataUrl(applySvgIconColors(svg, colors));
-}
-
-export function buildThemedSvgDataUrl(svg: string, theme: AisIconTheme): string {
-  return svgToDataUrl(applyAisIconTheme(svg, theme));
-}
-
-/**
- * Build icon options for libraries like OpenLayers using a recolored SVG data URL.
- *
- * Color formats: any valid CSS color string (hex, rgb/rgba, hsl/hsla, hwb, lab/lch, color(), named).
- *
- * Usage:
- * ```ts
- * import buoySvg from '../../../assets/svg/marks/buoy-mark.svg?raw';
- * import { buildSvgIconOptions } from 'src/app/core/utils/ais-svg-icon.util';
- *
- * const options = buildSvgIconOptions(buoySvg, { fill: '#ffd200', stroke: '#111111' });
- * // new Icon(options)
- * ```
- */
-export function buildSvgIconOptions(svg: string, colors: SvgIconColors) {
-  return {
-    src: buildColoredSvgDataUrl(svg, colors),
-    anchor: [0.5, 0.5],
-    anchorXUnits: 'fraction',
-    anchorYUnits: 'fraction',
-    scale: 1
-  } as const;
-}
-
-export function buildThemedSvgIconOptions(svg: string, theme: AisIconTheme) {
-  return {
-    src: buildThemedSvgDataUrl(svg, theme),
-    anchor: [0.5, 0.5],
-    anchorXUnits: 'fraction',
-    anchorYUnits: 'fraction',
-    scale: 1
-  } as const;
 }
 
 function resolveCollisionRiskFactor(rating?: number): AisIconCollisionRisk {
@@ -177,15 +103,15 @@ function applySvgRootSize(svg: string, sizePx: number): string {
 }
 
 function resolveIconTokens(svg: string, theme: AisIconTheme) {
-  // Token precedence: theme override -> SVG token -> util default.
+  // Token precedence: theme override -> SVG token -> util default. A theme never changes the stroke, its style or its width.
   const existing = extractIconTokens(svg);
   return {
     fill: resolveToken(theme.fill, existing.fill, DEFAULT_SVG_ICON_COLORS.fill),
-    stroke: resolveToken(theme.stroke, existing.stroke, DEFAULT_SVG_ICON_COLORS.stroke),
-    strokeDasharray: resolveToken(theme.strokeStyle, existing.strokeStyle, 'solid'),
+    stroke: existing.stroke ?? DEFAULT_SVG_ICON_COLORS.stroke,
+    strokeDasharray: existing.strokeStyle ?? 'solid',
     auraColor: resolveToken(theme.auraColor, existing.auraColor, 'transparent'),
     auraOpacity: resolveToken(theme.auraOpacity, existing.auraOpacity, 0),
-    strokeWidth: resolveToken(theme.strokeWidth, existing.strokeWidth, DEFAULT_STROKE_WIDTH),
+    strokeWidth: existing.strokeWidth ?? DEFAULT_STROKE_WIDTH,
     fillOpacity: resolveToken(theme.fillOpacity, existing.fillOpacity, DEFAULT_FILL_OPACITY),
     strokeOpacity: resolveToken(theme.strokeOpacity, existing.strokeOpacity, DEFAULT_STROKE_OPACITY)
   };
@@ -221,9 +147,7 @@ function escapeRegExp(value: string): string {
 }
 
 function resolveToken<T>(override: T | undefined, existing: T | undefined, fallback: T): T {
-  if (override !== undefined) return override;
-  if (existing !== undefined) return existing;
-  return fallback;
+  return override ?? existing ?? fallback;
 }
 
 function buildSvgTokenStyle(tokens: {

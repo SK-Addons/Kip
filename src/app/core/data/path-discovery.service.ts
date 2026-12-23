@@ -32,12 +32,6 @@ export interface PathDiscoveryCriteria {
    * If not provided, no path prefix filtering is applied.
    */
   pathPrefixes?: string[];
-  /**
-   * Optional guard for path-only suffixes checked against the path part (after the context type segment).
-   * Ex: suffix '.mmsi' would match 'vessels.urn:mrn:imo:mmsi:123456789.identification.mmsi'.
-   * If not provided, no path suffix filtering is applied.
-   */
-  pathSuffixes?: string[];
 }
 
 interface CompiledPathDiscoveryCriteria extends PathDiscoveryCriteria {
@@ -49,8 +43,6 @@ interface CompiledPathDiscoveryCriteria extends PathDiscoveryCriteria {
     contextTypes: PathContextType[];
     /** Cached path prefix guards for fast startsWith checks. */
     prefixGuards: string[];
-    /** Cached path suffix guards for fast endsWith checks. */
-    suffixGuards: string[];
   };
 }
 
@@ -148,18 +140,6 @@ export class PathDiscoveryService implements OnDestroy {
     return this.registrations.get(token)?.matches ?? new Set<string>();
   }
 
-  /**
-   * Returns a simple list of currently known paths that match the criteria.
-    * @param {PathDiscoveryCriteria} criteria Matching criteria (glob patterns + optional guards).
-    * @returns Array of matching full paths.
-   * @throws Error if no criteria (patterns or guards) are provided.
-   */
-  public match(criteria: PathDiscoveryCriteria): readonly string[] {
-    this.assertHasCriteria(criteria);
-    const compiled = this.compileCriteria(criteria);
-    return Array.from(this.allPaths).filter(path => this.matchesCriteria(path, compiled));
-  }
-
   private applyPathUpdate(event: IPathUpdateEvent): void {
     const fullPath = event?.fullPath;
     if (!fullPath) return;
@@ -205,8 +185,7 @@ export class PathDiscoveryService implements OnDestroy {
       compiled: {
         patterns: patterns.map(pattern => this.globToRegex(pattern)),
         contextTypes: criteria.contextTypes ?? [],
-        prefixGuards: criteria.pathPrefixes ?? [],
-        suffixGuards: criteria.pathSuffixes ?? []
+        prefixGuards: criteria.pathPrefixes ?? []
       }
     };
   }
@@ -223,10 +202,6 @@ export class PathDiscoveryService implements OnDestroy {
     const pathPart = this.getPathPart(fullPath, contextType);
 
     if (compiled.prefixGuards.length && !compiled.prefixGuards.some(prefix => pathPart.startsWith(prefix))) {
-      return false;
-    }
-
-    if (compiled.suffixGuards.length && !this.matchesSuffix(pathPart, compiled.suffixGuards)) {
       return false;
     }
 
@@ -267,13 +242,6 @@ export class PathDiscoveryService implements OnDestroy {
     return new RegExp(regex);
   }
 
-  private matchesSuffix(pathPart: string, suffixes: string[]): boolean {
-    if (!suffixes.length) return true;
-    const lastDot = pathPart.lastIndexOf('.');
-    const suffixCandidate = lastDot === -1 ? `.${pathPart}` : pathPart.slice(lastDot);
-    return suffixes.some(suffix => pathPart.endsWith(suffix) || suffixCandidate === suffix);
-  }
-
   private createToken(id?: string): PathDiscoveryToken {
     const base = id ?? 'token';
     let token = `${base}-${Math.random().toString(36).slice(2, 10)}`;
@@ -287,9 +255,8 @@ export class PathDiscoveryService implements OnDestroy {
     const hasPatterns = Array.isArray(criteria.patterns) && criteria.patterns.length > 0;
     const hasContext = Array.isArray(criteria.contextTypes) && criteria.contextTypes.length > 0;
     const hasPrefix = Array.isArray(criteria.pathPrefixes) && criteria.pathPrefixes.length > 0;
-    const hasSuffix = Array.isArray(criteria.pathSuffixes) && criteria.pathSuffixes.length > 0;
 
-    if (!hasPatterns && !hasContext && !hasPrefix && !hasSuffix) {
+    if (!hasPatterns && !hasContext && !hasPrefix) {
       throw new Error('PathDiscoveryService.register requires at least one criteria (pattern or guard).');
     }
   }

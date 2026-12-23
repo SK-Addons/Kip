@@ -47,7 +47,6 @@ export class WidgetSteelGaugeComponent {
       backgroundColor: 'carbon',
       faceColor: 'anthracite',
       radialSize: 'full',
-      rotateFace: false,
       digitalMeter: false
     },
     numDecimal: 2,

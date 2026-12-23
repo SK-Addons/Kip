@@ -56,8 +56,7 @@ export class WidgetRacesteerComponent implements OnDestroy {
     twsEnable: true,
     speedEnable: true,
     tackEnable: true,
-    waypointVmgEnable: true,
-    sailSetupEnable: false
+    waypointVmgEnable: true
   };
 
   // Injected directives

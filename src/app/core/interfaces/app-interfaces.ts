@@ -97,11 +97,6 @@ export interface IPathUpdateEvent {
   meta?: ISkMetadata;
 }
 
-export interface IDefaultSource {
-  path: string;
-  source: string;
-}
-
 export interface IMeta {
   /** Optional SK context representing the root node emitting the value.
    * Empty context should assume the message is from Self. Other contexts

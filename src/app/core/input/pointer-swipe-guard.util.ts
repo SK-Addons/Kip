@@ -41,6 +41,15 @@ export function createSwipeGuard(options: SwipeGuardOptions = {}): SwipeGuard {
     capturePointerId = null;
   };
 
+  const releaseCapture = (event?: PointerEvent) => {
+    if (!captureTarget || capturePointerId === null || typeof captureTarget.releasePointerCapture !== 'function') return;
+    try {
+      if (!event || captureTarget.hasPointerCapture?.(capturePointerId)) captureTarget.releasePointerCapture(capturePointerId);
+    } catch {
+      // Ignore release errors
+    }
+  };
+
   return {
     onPointerDown(event: PointerEvent): void {
       isSwiping = false;
@@ -67,35 +76,13 @@ export function createSwipeGuard(options: SwipeGuardOptions = {}): SwipeGuard {
       return isSwiping;
     },
     onPointerUp(event?: PointerEvent): boolean {
-      if (captureTarget && capturePointerId !== null) {
-        const target = captureTarget;
-        if (typeof (target as Element).releasePointerCapture === 'function') {
-          try {
-            if (!event || (target as Element).hasPointerCapture?.(capturePointerId)) {
-              (target as Element).releasePointerCapture(capturePointerId);
-            }
-          } catch {
-            // Ignore release errors
-          }
-        }
-      }
+      releaseCapture(event);
       const shouldFire = isPressed && !isSwiping;
       reset();
       return shouldFire;
     },
     onPointerCancel(event?: PointerEvent): void {
-      if (captureTarget && capturePointerId !== null) {
-        const target = captureTarget;
-        if (typeof (target as Element).releasePointerCapture === 'function') {
-          try {
-            if (!event || (target as Element).hasPointerCapture?.(capturePointerId)) {
-              (target as Element).releasePointerCapture(capturePointerId);
-            }
-          } catch {
-            // Ignore release errors
-          }
-        }
-      }
+      releaseCapture(event);
       reset();
     }
   };

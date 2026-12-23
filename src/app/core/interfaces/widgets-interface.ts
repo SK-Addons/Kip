@@ -1,6 +1,5 @@
-import { ITheme } from '../display/app-service';
-import { TValidSkUnits } from '../data/units.service';
-import { TFormat, TPolicy, TScaleType } from './signalk-interfaces';
+import type { TValidSkUnits } from '../data/units.service';
+import type { TScaleType } from './signalk-interfaces';
 import type { IElectricalCardModeConfig } from '../contracts/electrical-topology-card.contract';
 
 /**
@@ -13,12 +12,6 @@ import type { IElectricalCardModeConfig } from '../contracts/electrical-topology
  */
 
 
-export enum ControlType {
-  toggle = 0,
-  push = 1,
-  indicator = 2,
-}
-
 /**
  * Allowed path types for Signal K data paths.
  * - 'number'
@@ -28,19 +21,6 @@ export enum ControlType {
  * - null
  */
 export type TWidgetPathType = 'number' | 'string' | 'boolean' | 'Date' | 'multiple' | null;
-
-/**
- * KIP Dynamic Widgets interface.
- *
- * @export
- * @interface DynamicWidget
- */
-export interface DynamicWidget {
-  widgetProperties: IWidget;
-  theme: ITheme;
-  defaultConfig: IWidgetSvcConfig;
-  unlockStatus?: boolean; // only used by Tutorial
-}
 
 /**
  * This interface defines possible Widget properties.
@@ -83,7 +63,6 @@ export interface ElectricalGroupConfig {
   name: string;
   memberIds?: string[];
   batteryIds?: string[];
-  chargerIds?: string[];
   connectionMode: BmsBankConnectionMode;
 }
 
@@ -126,22 +105,11 @@ export interface BmsWidgetConfig {
   trackedDevices?: ElectricalTrackedDevice[];
   groups?: ElectricalGroupConfig[];
   banks: BmsBankConfig[];
-  cardMode?: ElectricalCardModeConfig;
 }
 
 export interface SolarOptionConfig {
   arrayRatedPowerW: number | null;
 }
-
-export interface SolarWidgetConfig {
-  trackedDevices?: ElectricalTrackedDevice[];
-  groups?: ElectricalGroupConfig[];
-  optionsById?: Record<string, SolarOptionConfig>;
-  banks?: ElectricalGroupConfig[];
-  cardMode?: ElectricalCardModeConfig;
-}
-
-
 
 /**
  * Defines all possible Widget configuration properties.
@@ -227,8 +195,6 @@ export interface IWidgetSvcConfig {
   color?: string;
   /** Color from KIP selection tool to use as background color */
   bgColor?: string;
-  /** Don't apply any display color */
-  noColor?: boolean;
   /** Static Label: wrap the text onto several lines, between words, inside the tile. Off: one line. */
   wordWrap?: boolean;
   /** Don't apply any background color */
@@ -303,8 +269,6 @@ export interface IWidgetSvcConfig {
     scaleStart?: number;
     /** Optional. Used by GaugeSteel to set radial faceplate size */
     radialSize?: string;
-    /** Optional. Used by GaugeSteel to set faceplate rotation */
-    rotateFace?: boolean;
     /** Optional. GaugeSteel digital or bar */
     digitalMeter?: boolean;
     /** Optional. Width of gauge highlights */
@@ -343,10 +307,6 @@ export interface IWidgetSvcConfig {
   zonesOnlyPaths?: boolean;
   /** Option for widget that supports Signal K PUT command */
   putEnable?: boolean;
-  /** Option for widget that supports Signal K PUT command */
-  putMomentary?: boolean;
-  /** Option for widget that supports Signal K PUT command */
-  putMomentaryValue?: boolean;
 
   /** Used by date Widget: configurable display format of the date/time value */
   dateFormat?: string;
@@ -383,8 +343,6 @@ export interface IWidgetSvcConfig {
   waypointVmgEnable?: boolean;
   /** Used by wind Widget: enable/disable True Wind Angle UI indicator feature */
   twaEnable?: boolean;
-  /** Used by wind Widget: enable/disable sailSetup UI feature */
-  sailSetupEnable?: boolean;
 
   /** Used by autopilot Widget to configure autopilot settings */
   autopilot?: IAutopilotConfig,
@@ -417,10 +375,6 @@ export interface IWidgetSvcConfig {
   showDatasetMaximumValueLine?: boolean;
   /** Display chart dataset average value line */
   showDatasetAverageValueLine?: boolean;
-  /** Display chart dataset angle average value line */
-  showDatasetAngleAverageValueLine?: boolean;
-  /** Used by historical data Widget */
-  animateGraph?: boolean;
   /** Display chart time (x axis) scale */
   showTimeScale?: boolean;
   /** Display chart y scale */
@@ -683,14 +637,6 @@ export interface IWidgetPath {
   suppressBootstrapNull?: boolean;
   /** Used as a reference ID when path is an Array and array index is not appropriate. */
   pathID?: string | null | '';
-  /** NOT IMPLEMENTED - Signal K - smoothingPeriod=[milliseconds] becomes the transmission rate, e.g. every smoothingPeriod/1000 seconds. Default: 1000 */
-  smoothingPeriod?: number;
-  /** NOT IMPLEMENTED - Signal K - format=[delta|full] specifies delta or full format. Default: delta */
-  format?: TFormat;
-  /** NOT IMPLEMENTED - Signal K - policy=[instant|ideal|fixed]. Default: ideal */
-  policy?: TPolicy;
-  /** NOT IMPLEMENTED - Signal K - minPeriod=[milliseconds] becomes the fastest message transmission rate allowed, e.g. every minPeriod/1000 seconds. This is only relevant for policy='instant' to avoid swamping the client or network. */
-  minPeriod?: number;
   /**
    * Optional: Indicates if the path control must have a path value or not.
    * - If true: The control is valid if the path is either a valid (non-empty) path or empty (null or '').

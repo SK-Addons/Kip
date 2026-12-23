@@ -29,7 +29,7 @@ describe('ConfigService', () => {
       providers: [
         { provide: AuthenticationService, useValue: { identity, session } },
         { provide: ApplicationDataApiClientService, useValue: { read: vi.fn(), waitUntilReady: vi.fn() } },
-        { provide: ConfigWriterService, useValue: { ...writer, access, conflicts, pendingWrites: signal(0), lastError: signal(null) } },
+        { provide: ConfigWriterService, useValue: { ...writer, access, conflicts } },
         { provide: ToastService, useValue: { show: toastShow } }
       ]
     });

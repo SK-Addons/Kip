@@ -15,8 +15,8 @@ import { ToastService } from '../../core/ui/toast.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { resolveIconKey, resolveOwnShipIconDataUrl, resolveThemedIconDataUrl, VESSEL_ICON_KEYS, VesselIconKey } from '../../core/utils/ais-icon-registry';
-import { COLLISION_RISK_HIGH_THRESHOLD, COLLISION_RISK_LOW_THRESHOLD } from '../../core/utils/ais-svg-icon.util';
+import { resolveIconKey, resolveOwnShipIconDataUrl, resolveThemedIconDataUrl, VESSEL_ICON_KEYS, VesselIconKey } from './ais-icon-registry';
+import { COLLISION_RISK_HIGH_THRESHOLD, COLLISION_RISK_LOW_THRESHOLD } from './ais-svg-icon.util';
 
 type ViewMode = 'north-up' | 'course-up';
 type RadarFilterKey = 'anchoredMoored' | 'noCollisionRisk' | 'allAton' | 'allButSar' | 'allVessels';
@@ -1176,7 +1176,6 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
         type: track.type,
         navState: this.isVesselLike(track) ? track.navState : undefined,
         aisShipTypeId: this.isVesselLike(track) ? track.design?.aisShipType?.id : undefined,
-        atonVirtual: this.isAton(track) ? track.virtual : undefined,
         atonTypeId: this.isAton(track) ? track.typeId : undefined,
         status: iconStatus,
         collisionRiskRating: this.isVesselLike(track) ? track.closestApproach?.collisionRiskRating : undefined

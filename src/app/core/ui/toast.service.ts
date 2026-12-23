@@ -1,18 +1,10 @@
-import { Injectable, signal, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { SoundService } from '../display/sound.service';
 import { ToastSnackbarComponent, type ToastSeverity, type ToastSnackbarData } from '../../kip-ui/shared/toast-snackbar/toast-snackbar.component';
 
 /** Volume of the toast sound, from 0 to 1. */
 const TOAST_VOLUME = 0.3;
-
-export interface SnackItem {
-  message: string;
-  duration?: number;
-  silent?: boolean;
-  action?: string;
-  severity?: ToastSeverity;
-}
 
 @Injectable({ providedIn: 'root' })
 export class ToastService {
@@ -24,16 +16,13 @@ export class ToastService {
   /** The toast shown: one toast is shown at a time, and a new one replaces it. */
   private current: MatSnackBarRef<ToastSnackbarComponent> | null = null;
 
-  // last snack for diagnostics/other UI (not a queue)
-  public readonly lastSnack = signal<SnackItem | null>(null);
-
   /**
    * Display a Material snackbar (fire-and-forget) and return its reference.
    *
    * @param message Text to be displayed.
    * @param duration Display duration in milliseconds before automatic dismissal.
    * Duration value of 0 is indefinite or until user clicks the action button.
-   * Defaults to 10000 if no value is provided.
+   * Defaults to 1500 if no value is provided.
    * @param silent A boolean that defines if the notification should make no sound (an app sound, which the user can
    * mute). Defaults true.
    * @param severity Severity styling for the snackbar. Defaults to 'message'
@@ -57,10 +46,9 @@ export class ToastService {
     return this.display({ message, action, severity }, duration, silent);
   }
 
-  /** Opens a toast, keeps it as the last one, and plays the notification sound unless silent. */
+  /** Opens a toast, and plays the notification sound unless silent. */
   private display(data: ToastSnackbarData, duration: number, silent: boolean): MatSnackBarRef<ToastSnackbarComponent> {
     const ref = this.open(data, duration);
-    this.lastSnack.set({ message: data.message, duration, silent, action: data.action, severity: data.severity });
     if (!silent) this.sound.play('notification', TOAST_VOLUME);
     return ref;
   }

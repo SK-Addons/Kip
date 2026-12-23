@@ -14,8 +14,6 @@ import { MatFormField, MatLabel, MatPrefix, MatSuffix, MatError, MatHint } from 
 import { AsyncPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCard, MatCardContent } from '@angular/material/card';
-import { compare } from 'compare-versions';
-import { SignalKConnectionService } from '../../core/signalk/signalk-connection.service';
 import { IDynamicControl } from '../../core/interfaces/widgets-interface';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfigService } from '../../core/config/config.service';
@@ -55,7 +53,6 @@ export class PathControlConfigComponent implements OnInit, OnChanges {
   private readonly _data = inject(DataService);
   private readonly _units = inject(UnitsService);
   private readonly _config = inject(ConfigService);
-  private readonly _connection = inject(SignalKConnectionService);
   private readonly _destroyRef = inject(DestroyRef);
 
   readonly pathFormGroup = input.required<UntypedFormGroup>();
@@ -180,7 +177,7 @@ export class PathControlConfigComponent implements OnInit, OnChanges {
       if (isMultiCTRLTypeLight) {
         supportsPUT = false;
       } else {
-        supportsPUT = compare(this._connection.skServerVersion, '2.12.0', ">=") ? pathFormGroup.value.supportsPut : false;
+        supportsPUT = pathFormGroup.value.supportsPut;
       }
     }
 

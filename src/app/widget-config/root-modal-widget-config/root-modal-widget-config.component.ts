@@ -412,10 +412,6 @@ export class RootModalWidgetConfigComponent implements OnInit {
     return this.formMaster.get('showDatasetAverageValueLine') as UntypedFormControl;
   }
 
-  get showDatasetAngleAverageValueLineToControl(): UntypedFormControl {
-    return this.formMaster.get('showDatasetAngleAverageValueLine') as UntypedFormControl;
-  }
-
   get startScaleAtZeroToControl(): UntypedFormControl {
     return this.formMaster.get('startScaleAtZero') as UntypedFormControl;
   }

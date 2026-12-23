@@ -174,8 +174,7 @@ export class WidgetWindComponent implements OnDestroy {
     twsEnable: true,
     depthEnable: true,
     speedEnable: true,
-    twaEnable: true,
-    sailSetupEnable: false
+    twaEnable: true
   };
 
   public readonly runtime = inject(WidgetRuntimeDirective); // accessed in template

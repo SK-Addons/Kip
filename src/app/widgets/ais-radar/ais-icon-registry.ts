@@ -80,15 +80,12 @@ export interface AisIconInput {
   navState?: string | number;
   aisShipTypeId?: number;
   atonTypeId?: number;
-  atonVirtual?: boolean;
-  atonTypeName?: string;
 }
 
 export interface AisIconRenderInput extends AisIconInput {
   status?: 'confirmed' | 'unconfirmed' | 'lost';
   collisionRiskRating?: number;
   targetKind?: AisIconTargetKind;
-  themeOverrides?: Partial<AisIconThemeInput>;
 }
 
 const rawSvgCache = new Map<IconKey, string>();
@@ -228,37 +225,9 @@ const AIS_SHIP_TYPE_ICON_RANGES: { min: number; max: number; key: IconKey }[] = 
 ];
 
 /**
- * Resolve the icon key and return its raw SVG string. This function
- * integrates both resolveIconKey() and getIconSvg() in one step for convenience.
- *
- * @param input - Standard Signal K AIS fields used for icon selection.
- * @returns Raw SVG markup string.
- *
- * Example:
- * ```ts
- * const svg = resolveIconSvg({ type: 'vessel', aisShipTypeId: 70 });
- * ```
- */
-export async function resolveIconSvg(input: AisIconInput): Promise<string> {
-  return getIconSvg(resolveIconKey(input));
-}
-
-/**
- * Resolve the icon SVG and apply AIS target theming (state + collision risk), and return raw SVG markup.
- *
- * Use when you need raw SVG markup for inline rendering or further processing.
- * See also resolveThemedIconDataUrl and resolveThemedIconOptions for other output formats.
- */
-export async function resolveThemedIconSvg(input: AisIconRenderInput): Promise<string> {
-  const theme = buildAisIconTheme(buildAisIconThemeInput(input));
-  return getThemedSvg(resolveIconKey(input), theme);
-}
-
-/**
  * Resolve the icon SVG, apply AIS target theming (state + collision risk), and return a data URL.
  *
  * Use for `<img>`/`<image href>` sources (e.g., AIS radar) where a data URL is required.
- * See also resolveThemedIconSvg and resolveThemedIconOptions for other output formats.
  */
 export async function resolveThemedIconDataUrl(input: AisIconRenderInput): Promise<string> {
   const theme = buildAisIconTheme(buildAisIconThemeInput(input));
@@ -273,51 +242,8 @@ export async function resolveOwnShipIconDataUrl(): Promise<string> {
   return getIconDataUrl('vessel/self');
 }
 
-/**
- * Resolve the icon SVG, apply AIS target theming (state + collision risk), and return icon options for map libraries.
- *
- * Use when creating map icons (OpenLayers) that expect an options object.
- * See also resolveThemedIconSvg and resolveThemedIconDataUrl for other output formats.
- *
- * Example (OpenLayers):
- * ```ts
- * import { Icon } from 'ol/style';
- *
- * const options = await resolveThemedIconOptions({
- *   type: 'vessel',
- *   mmsi: '366123456',
- *   status: 'confirmed',
- *   collisionRiskRating: 12000
- * });
- * const icon = new Icon(options);
- * ```
- */
-export async function resolveThemedIconOptions(input: AisIconRenderInput) {
-  const theme = buildAisIconTheme(buildAisIconThemeInput(input));
-  const key = resolveIconKey(input);
-  const dataUrl = await getThemedDataUrl(key, theme);
-  return {
-    src: dataUrl,
-    anchor: [0.5, 0.5],
-    anchorXUnits: 'fraction',
-    anchorYUnits: 'fraction',
-    scale: 1
-  } as const;
-}
-
-/**
- * Return the raw SVG string for a given icon key.
- * Low-level helper: prefer resolveThemedIconSvg/resolveThemedIconDataUrl/resolveThemedIconOptions in most cases.
- *
- * @param key - Registry icon key (e.g., 'vessel/cargo').
- * @returns Raw SVG markup string.
- *
- * Example:
- * ```ts
- * const svg = getIconSvg('vessel/cargo');
- * ```
- */
-export async function getIconSvg(key: IconKey): Promise<string> {
+/** The raw SVG of an icon. A failed download gives the fallback icon. */
+async function getIconSvg(key: IconKey): Promise<string> {
   const cached = rawSvgCache.get(key);
   if (cached) return cached;
 
@@ -383,12 +309,10 @@ function buildThemedCacheKey(key: IconKey, theme: AisIconTheme): string {
 function buildThemeHash(theme: AisIconTheme): string {
   return [
     stringToKey(theme.fill),
-    stringToKey(theme.stroke),
     stringToKey(theme.auraColor),
     numberToKey(theme.fillOpacity),
     numberToKey(theme.strokeOpacity),
     numberToKey(theme.auraOpacity),
-    numberToKey(theme.strokeWidth),
     numberToKey(theme.sizePx)
   ].join('|');
 }
@@ -404,7 +328,6 @@ function numberToKey(value: number | undefined): string {
 
 /**
  * Resolve the icon key from standard Signal K AIS field values.
- * Low-level helper: prefer resolveThemedIconSvg/resolveThemedIconDataUrl/resolveThemedIconOptions in most cases.
  *
  * @param input - Standard Signal K AIS fields used for icon selection.
  * @returns Icon key resolved from the input fields.
@@ -413,10 +336,10 @@ function numberToKey(value: number | undefined): string {
  * ```ts
  * const key = resolveIconKey({
  *   type: 'aton',
- *   atonVirtual: true,
- *   atonTypeName: 'north'
+ *   mmsi: '993672001',
+ *   atonTypeId: 20
  * });
- * // key === 'aton/virtual-north'
+ * // key === 'aton/north-mark'
  * ```
  */
 export function resolveIconKey(input: AisIconInput): IconKey {
@@ -456,12 +379,7 @@ function resolveAtonKey(typeId: number | null): IconKey {
   const match = code === null
     ? undefined
     : AIS_ATON_TYPE_ICON_MAP.find(entry => entry.code === code);
-  const baseKey = match?.key ?? 'aton/unknown';
-  return applyAtonTheme(baseKey);
-}
-
-function applyAtonTheme(key: AtonIconKey): AtonIconKey {
-  return key;
+  return match?.key ?? 'aton/unknown';
 }
 
 function resolveVesselKey(shipTypeId: number | null): IconKey {
@@ -486,8 +404,7 @@ function buildAisIconThemeInput(input: AisIconRenderInput): AisIconThemeInput {
     targetKind,
     targetState,
     isStationary,
-    collisionRiskRating: input.collisionRiskRating,
-    ...input.themeOverrides
+    collisionRiskRating: input.collisionRiskRating
   };
 }
 

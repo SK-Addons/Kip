@@ -1,12 +1,5 @@
 import { ComponentType } from "@angular/cdk/portal";
 
-export interface DialogConfirmationData {
-  title: string;
-  message: string;
-  confirmBtnText?: string;
-  cancelBtnText: string;
-}
-
 export interface DialogComponentData {
   title: string;
   component: string;
@@ -15,13 +8,6 @@ export interface DialogComponentData {
   componentType?: ComponentType<any> | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   payload?: any;
-}
-
-export interface DialogNameData {
-  title: string;
-  name: string;
-  confirmBtnText?: string;
-  cancelBtnText: string;
 }
 
 export interface DialogDashboardPageEditorData {

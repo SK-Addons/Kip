@@ -11,8 +11,6 @@ import { NotificationBadgeComponent } from '../../kip-ui/menus/notification-badg
  *   nested inside GridStack-managed DOM. This prevents reparenting/detach bugs.
  * - The overlay container is created by the AppOverlayContainer provider and
  *   thus lives inside the application root stacking context.
- * - Consumers should call `open()` and `close()` to control visibility. `toggle()`
- *   is a convenience helper. `isOpen()` provides a safe read-only status.
  * - The service implements `OnDestroy` to guarantee disposal of the overlay
  *   if the service is torn down (important for tests and app teardown).
  */
@@ -32,23 +30,8 @@ export class NotificationOverlayService implements OnDestroy {
     });
 
     const portal = new ComponentPortal(NotificationBadgeComponent, null, this.injector);
-    const attached = this.overlayRef.attach(portal);
-    // Best-effort focus handling to improve keyboard accessibility. We attempt
-    // to call a `focus()` method on the component instance if present; if not,
-    // query the overlay pane for the badge button element and focus it.
-    // Fail silently — accessibility is a progressive enhancement here.
-    try {
-      const compInstance = attached && (attached.instance as unknown);
-      if (compInstance && typeof (compInstance as { focus?: () => void }).focus === 'function') {
-        (compInstance as { focus: () => void }).focus();
-      } else {
-        const pane = this.overlayRef.overlayElement as HTMLElement | null;
-        const btn = pane && pane.querySelector('button[mat-fab], .layout-action-btn') as HTMLElement | null;
-        if (btn && typeof btn.focus === 'function') btn.focus();
-      }
-    } catch {
-      // ignore focus errors — do not surface to consumers
-    }
+    // The badge takes the focus, for the keyboard.
+    this.overlayRef.attach(portal).instance.focus();
   }
 
   close() {
@@ -64,27 +47,7 @@ export class NotificationOverlayService implements OnDestroy {
     }
   }
 
-  toggle(shouldOpen: boolean) {
-    if (shouldOpen) this.open(); else this.close();
-  }
-
-  /**
-   * Return true when an overlay instance is attached and not yet disposed.
-   * Prefer this over probing internal fields directly.
-   */
-  public isOpen(): boolean {
-    return !!this.overlayRef;
-  }
-
   ngOnDestroy(): void {
-    // Ensure any live overlay is disposed during service destruction. Swallow
-    // errors to be robust during application shutdown.
-    try {
-      if (this.overlayRef) this.overlayRef.dispose();
-    } catch {
-      /* ignore */
-    } finally {
-      this.overlayRef = null;
-    }
+    this.close();
   }
 }

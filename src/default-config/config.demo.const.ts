@@ -16,18 +16,6 @@ export const DemoAppConfig: IAppConfig = {
   "wakeLockDisabled": false,
   "splitShellWidth": 0.7,
   "widgetTitleSize": "medium",
-  "dataSets": [
-    {
-      "uuid": "339698a7-2cff-4ab9-9b50-d8056f971471",
-      "path": "self.environment.depth.belowTransducer",
-      "pathSource": "default",
-      "baseUnit": "m",
-      "timeScaleFormat": "minute",
-      "period": 0.2,
-      "label": "simple-chart-339698a7-2cff-4ab9-9b50-d8056f971471",
-      "editable": false
-    }
-  ],
   "unitDefaults": {
     "Unitless": "unitless",
     "Speed": "knots",
@@ -258,8 +246,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "driftEnable": true,
               "awsEnable": true,
               "twsEnable": true,
-              "twaEnable": true,
-              "sailSetupEnable": false
+              "twaEnable": true
             }
           }
         },
@@ -382,7 +369,6 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "showDatasetMinimumValueLine": false,
               "showDatasetMaximumValueLine": false,
               "showDatasetAverageValueLine": true,
-              "showDatasetAngleAverageValueLine": false,
               "showLabel": false,
               "showTimeScale": true,
               "startScaleAtZero": false,

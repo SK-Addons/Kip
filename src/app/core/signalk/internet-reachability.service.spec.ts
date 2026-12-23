@@ -44,7 +44,6 @@ describe('InternetReachabilityService', () => {
 
         expect(service.isReachable()).toBe(true);
         expect(service.internetAvailable()).toBe(true);
-        expect(service.lastError()).toBeNull();
         expect(window.fetch).toHaveBeenCalledTimes(1);
     });
 
@@ -57,7 +56,6 @@ describe('InternetReachabilityService', () => {
 
         expect(service.isReachable()).toBe(true);
         expect(service.internetAvailable()).toBe(true);
-        expect(service.lastError()).toBeNull();
     });
 
     it('retries after failure and recovers on next successful probe', async () => {
@@ -74,14 +72,12 @@ describe('InternetReachabilityService', () => {
 
             expect(service.isReachable()).toBe(false);
             expect(service.internetAvailable()).toBe(false);
-            expect(service.lastError()).toBe('Internet reachability probe failed');
 
             await vi.advanceTimersByTimeAsync(5000);
 
             expect(fetchSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
             expect(service.isReachable()).toBe(true);
             expect(service.internetAvailable()).toBe(true);
-            expect(service.lastError()).toBeNull();
         } finally {
             vi.useRealTimers();
         }

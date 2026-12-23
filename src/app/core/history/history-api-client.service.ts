@@ -1,8 +1,6 @@
 import { inject, Service } from '@angular/core';
-import { compare } from 'compare-versions';
 import type { AggregateMethod, TimeRangeQueryParams } from '@signalk/server-api/history';
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
-import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { ConfigService } from '../config/config.service';
 import { SignalKV2ApiService } from '../signalk/signalk-v2-api.service';
 
@@ -48,9 +46,6 @@ type IHistoryTimeRangeQueryParams = Partial<TimeRangeQueryParams>;
 /** Provider id the KIP plugin registers with the Signal K History API. */
 export const KIP_HISTORY_PROVIDER_ID = 'kip';
 
-/** First Signal K server version that reads `|sourceRef` in History `paths` (SignalK/signalk-server#2737). */
-const HISTORY_SOURCE_REF_MIN_SERVER = '2.29.0';
-
 /**
  * Adds a Signal K source to one History API path expression (`path[:method[:param]]|sourceRef`).
  *
@@ -80,7 +75,6 @@ export function withHistorySource(pathExpression: string, source: string | null 
 @Service({ autoProvided: false })
 export class HistoryApiClientService {
   private readonly v2 = inject(SignalKV2ApiService);
-  private readonly connection = inject(SignalKConnectionService);
   private readonly settings = inject(ConfigService).settings;
   private providersInFlight: Promise<string[] | null> | null = null;
 
@@ -108,29 +102,6 @@ export class HistoryApiClientService {
   public async getPaths(params?: IHistoryTimeRangeQueryParams): Promise<string[] | null> {
     const query = { ...(await this.providerParam()), ...timeRangeParams(params) };
     return dataOrNull(await this.v2.get<string[]>('history/paths', { params: query }));
-  }
-
-  /**
-   * Gets contexts that have historical data available for the specified time range.
-   *
-   * @param {IHistoryTimeRangeQueryParams} params - Optional time range parameters.
-   *   - from: Start of the time range (ISO 8601), optional
-   *   - to: End of the time range (ISO 8601), optional
-   *   - duration: Duration of the time range (ISO 8601 or milliseconds), optional
-   *
-   * @returns {Promise<string[] | null>} Array of Signal K contexts with historical data, or null if the request fails.
-   *
-   * @example
-   *   const contexts = await historyService.getContexts({ duration: 'PT1H' });
-   *   if (contexts) {
-   *     console.log('Available contexts:', contexts);
-   *   }
-   *
-   * @memberof HistoryApiClientService
-   */
-  public async getContexts(params?: IHistoryTimeRangeQueryParams): Promise<string[] | null> {
-    const query = { ...(await this.providerParam()), ...timeRangeParams(params) };
-    return dataOrNull(await this.v2.get<string[]>('history/contexts', { params: query }));
   }
 
   /**
@@ -165,8 +136,7 @@ export class HistoryApiClientService {
    * @memberof HistoryApiClientService
    */
   public async getValues(params: IHistoryValuesQueryParams): Promise<IHistoryValuesResponse | null> {
-    const paths = this.serverReadsSourceRef() ? params.paths : withoutHistorySources(params.paths);
-    const query: Record<string, string> = { ...(await this.providerParam()), paths, ...timeRangeParams(params) };
+    const query: Record<string, string> = { ...(await this.providerParam()), paths: params.paths, ...timeRangeParams(params) };
     if (params.context) {
       query['context'] = params.context;
     }
@@ -196,16 +166,6 @@ export class HistoryApiClientService {
     return result.ok ? Object.keys(result.data) : null;
   }
 
-  /** Older servers read `|sourceRef` as part of the aggregate and fail the request, so they get the path without its source. */
-  private serverReadsSourceRef(): boolean {
-    const version = this.connection.serverVersion$.getValue();
-    try {
-      return !!version && compare(version, HISTORY_SOURCE_REF_MIN_SERVER, '>=');
-    } catch {
-      return false;
-    }
-  }
-
   /** `provider=kip` when this display reads from KIP and the KIP plugin is a registered provider, otherwise nothing (server default). */
   private async providerParam(): Promise<Record<string, string>> {
     if (this.settings.historyProvider() === 'default' || !this.v2.baseUrl()) {
@@ -214,11 +174,6 @@ export class HistoryApiClientService {
     const providers = await this.getProviders();
     return providers?.includes(KIP_HISTORY_PROVIDER_ID) ? { provider: KIP_HISTORY_PROVIDER_ID } : {};
   }
-}
-
-/** `a:avg|src,b:max|src` → `a:avg,b:max`. */
-function withoutHistorySources(paths: string): string {
-  return paths.split(',').map(spec => spec.split('|')[0]).join(',');
 }
 
 function isProviderMap(body: unknown): body is Record<string, unknown> {
