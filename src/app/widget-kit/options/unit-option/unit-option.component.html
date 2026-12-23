@@ -9,6 +9,9 @@
       </mat-optgroup>
     }
   </mat-select>
+  @if (option().hint; as hint) {
+    <mat-hint>{{ hint }}</mat-hint>
+  }
   @if (field()().errors()[0]; as error) {
     <mat-error>{{ error.message }}</mat-error>
   }

@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import type { IPathUpdate } from '../../core/data/data.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { mostSevereState } from '../../core/utils/zone-state.util';
@@ -9,7 +9,6 @@ import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { NgTemplateOutlet } from '@angular/common';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../core/theme/theme.service';
 import type { ChargerSnapshot } from './widget-charger.types';
 import { CHARGE_STAGES, chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
@@ -18,6 +17,7 @@ import { formatTemperature } from '../../widget-kit/devices/electrical-format';
 import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { sameItems } from '../../widget-kit/devices/device-discovery';
+import { DEFAULT_CONFIG, type ChargerConfig } from './widget-charger.config';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -50,7 +50,7 @@ export class WidgetChargerComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
 
@@ -75,7 +75,7 @@ export class WidgetChargerComponent {
 
   protected readonly hasChargers = computed(() => this.visibleChargers().length > 0);
 
-  protected readonly layout = computed(() => this.runtime.options()?.chargerLayout === 'cards' ? 'cards' : 'rows');
+  protected readonly layout = computed(() => this.config().chargerLayout === 'cards' ? 'cards' : 'rows');
   /** Labels of the stage strip. Read when rendering: in the unit-test bundle the shared constant is still unset when the component is created. */
   protected get stageNames(): typeof CHARGE_STAGES {
     return CHARGE_STAGES;
@@ -112,8 +112,8 @@ export class WidgetChargerComponent {
       };
     });
   });
-  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'contrast');
-  protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
+  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
+  protected readonly ignoreZones = computed(() => this.config().ignoreZones ?? false);
   /** Widget title: the charger's name when there is one charger, else 'Chargers'. */
   protected readonly displayLabel = computed(() => {
     const chargers = this.visibleChargers();
@@ -128,21 +128,17 @@ export class WidgetChargerComponent {
 
   constructor() {
     effect(() => {
-      const cfg = this.runtime.options();
-      if (!cfg) {
-        return;
-      }
-
+      const cfg = this.config();
       untracked(() => this.applyConfig(cfg));
     });
 
     effect(() => {
-      if (!this.runtime.options()) return;
+      this.config();
       untracked(() => this.observeChargers());
     });
   }
 
-  private applyConfig(cfg: IWidgetSvcConfig): void {
+  private applyConfig(cfg: ChargerConfig): void {
     this.trackedIds.set(trackedDeviceIds(cfg.charger?.trackedDevices));
   }
 

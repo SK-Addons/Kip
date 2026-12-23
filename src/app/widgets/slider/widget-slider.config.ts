@@ -1,7 +1,7 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export const DEFAULT_CONFIG = {
   supportAutomaticHistoricalSeries: false,
   displayName: 'Slider Label',
   filterSelfPaths: true,
@@ -25,12 +25,14 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
     upper: 1,
     type: 'linear'
   },
-  sliderValueDisplay: 'percent',
+  sliderValueDisplay: 'percent' as 'percent' | 'value' | 'none',
   numDecimal: 2,
   color: 'contrast'
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type SliderConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<SliderConfig> = [
   { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
   { kind: 'number', key: 'displayScale.lower', label: 'Scale Start', placeholder: 'Enter number...' },
   { kind: 'number', key: 'displayScale.upper', label: 'Scale End', placeholder: 'Enter number...' },

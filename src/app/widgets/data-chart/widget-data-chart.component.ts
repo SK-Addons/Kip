@@ -1,17 +1,17 @@
 import { IDatasetServiceDatasetConfig } from '../../core/history/dataset-stream.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, input, untracked, computed, signal } from '@angular/core';
-import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/history/dataset-stream.service';
 import { Subscription } from 'rxjs';
 import { UnitsService } from '../../core/data/units.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { ITheme } from '../../core/theme/theme.service';
 
 import { Chart, ChartConfiguration, ChartData, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { readingWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
+import { DEFAULT_CONFIG, type DataChartConfig } from './widget-data-chart.config';
 
 interface AnnPlugin {
   annotation?: {
@@ -30,10 +30,10 @@ interface IChartColors {
 interface IDataSetRow { x: number, y: number }
 
 /** Whether the average is the main line: only while it is shown. */
-const tracksAverage = (config: IWidgetSvcConfig | undefined): boolean => !!config?.showAverageData && !!config.trackAgainstAverage;
+const tracksAverage = (config: DataChartConfig | undefined): boolean => !!config?.showAverageData && !!config.trackAgainstAverage;
 
 /** What is filled under the main line. The other line has no fill. */
-function fillsOf(config: IWidgetSvcConfig): { value: string | boolean; average: string | boolean } {
+function fillsOf(config: DataChartConfig): { value: string | boolean; average: string | boolean } {
   const main = config.inverseYAxis ? 'start' : true;
   return tracksAverage(config) ? { value: main, average: false } : { value: false, average: main };
 }
@@ -51,7 +51,7 @@ export class WidgetDataChartComponent implements OnDestroy {
   public theme = input.required<ITheme>();
 
   // Host2 runtime directive (merged config)
-  private readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
 
   private readonly dsService = inject(DatasetStreamService);
   private readonly streams = inject(WidgetDataDirective);
@@ -75,23 +75,23 @@ export class WidgetDataChartComponent implements OnDestroy {
   private lastMaximumValue: number | null = null;
   // Header (title, current value, unit) is HTML so it scales with the tile like the other widgets.
   protected readonly valueText = signal('--');
-  protected readonly displayName = computed(() => this.runtime.options()?.displayName ?? '');
+  protected readonly displayName = computed(() => this.config().displayName ?? '');
   /** Name of the widget's colour. */
-  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'contrast');
-  protected readonly showLabel = computed(() => this.runtime.options()?.showLabel ?? true);
+  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
+  protected readonly showLabel = computed(() => this.config().showLabel ?? true);
   /** The value scale is shown beside the chart. A vertical chart has it above. */
   protected readonly scaleBeside = computed(() => {
-    const cfg = this.runtime.options();
+    const cfg = this.config();
     return !!cfg?.showYScale && !cfg.verticalChart;
   });
-  protected readonly unitText = computed(() => this.unitsService.getSymbol(this.runtime.options()?.convertUnitTo));
+  protected readonly unitText = computed(() => this.unitsService.getSymbol(this.config().convertUnitTo));
   /** Reading width in em (digits as 8) with its unit, for its fit-to-width size. */
   protected readonly readingEm = computed(() => {
     return Math.max(1, readingWidthEm(this.valueText(), '600') + unitWidthEm(this.unitText()));
   });
 
   protected hasPath = computed<boolean>(() => {
-    const cfg = this.runtime.options();
+    const cfg = this.config();
     return !!cfg?.datachartPath;
   });
   /** The widget's dataset, as `WidgetDatasetOrchestratorService` derives it from its config: a new one when it starts again. */
@@ -104,16 +104,16 @@ export class WidgetDataChartComponent implements OnDestroy {
       const canvas = this.widgetDataChart();
       if (!canvas) return;
       untracked(() => {
-        const cfg = this.runtime.options();
+        const cfg = this.config();
         if (cfg) this.rebuildForDataset(cfg);
       });
     });
 
     // Effect: react to Display config or theme changes
     effect(() => {
-      const cfg = this.runtime.options();
+      const cfg = this.config();
       const theme = this.theme();
-      if (!cfg || !theme) return;
+      if (!theme) return;
       untracked(() => {
         const verticalChanged = this.lastVerticalChart !== null && this.lastVerticalChart !== cfg.verticalChart;
         if (verticalChanged) {
@@ -133,7 +133,7 @@ export class WidgetDataChartComponent implements OnDestroy {
 
   }
 
-  private rebuildForDataset(cfg: IWidgetSvcConfig): void {
+  private rebuildForDataset(cfg: DataChartConfig): void {
     if (!cfg.datachartPath) return; // Widget not yet configured
     if (!this.widgetDataChart()) return; // View not ready yet
 
@@ -162,7 +162,7 @@ export class WidgetDataChartComponent implements OnDestroy {
     this.ngZone.runOutsideAngular(() => this.chart?.update());
   }
 
-  private setChartOptions(cfg: IWidgetSvcConfig): void {
+  private setChartOptions(cfg: DataChartConfig): void {
     const datasetConfig = this.datasetConfig;
     if (!datasetConfig) {
       return;
@@ -374,7 +374,7 @@ export class WidgetDataChartComponent implements OnDestroy {
     }
   }
 
-  private createDatasets(cfg: IWidgetSvcConfig): void {
+  private createDatasets(cfg: DataChartConfig): void {
     const onAverage = tracksAverage(cfg);
     const fills = fillsOf(cfg);
 
@@ -428,8 +428,8 @@ export class WidgetDataChartComponent implements OnDestroy {
 
   // Ensure average dataset added or removed when showAverageData toggles without full rebuild
   private ensureAverageDatasetPresence(): void {
-    const cfg = this.runtime.options();
-    if (!cfg || !this.chart) return;
+    const cfg = this.config();
+    if (!this.chart) return;
     const hasAverage = this.lineChartData.datasets.some(d => d.label === 'Average');
     if (cfg.showAverageData && !hasAverage) {
       // Insert average dataset maintaining order semantics
@@ -448,8 +448,7 @@ export class WidgetDataChartComponent implements OnDestroy {
 
   // Recompute mutable dataset styling that depends on trackAgainstAverage + inverseYAxis without full rebuild
   private applyDynamicTrackAverageStyling(): void {
-    const cfg = this.runtime.options();
-    if (!cfg) return;
+    const cfg = this.config();
     const valueDs = this.lineChartData.datasets.find(d => d.label === 'Value');
     const avgDs = this.lineChartData.datasets.find(d => d.label === 'Average');
     const onAverage = tracksAverage(cfg);
@@ -467,8 +466,8 @@ export class WidgetDataChartComponent implements OnDestroy {
   }
 
   private updateAnnotationVisibility(): void {
-    const cfg = this.runtime.options();
-    if (!cfg || !this.chart) return;
+    const cfg = this.config();
+    if (!this.chart) return;
     const annCfg = (this.chart.options.plugins as unknown as { annotation?: { annotations?: Record<string, { display?: boolean; label?: { display?: boolean } }> } }).annotation?.annotations;
     if (!annCfg) return;
     if (annCfg.minimumLine) {
@@ -489,7 +488,7 @@ export class WidgetDataChartComponent implements OnDestroy {
   }
 
   private getThemeColors(): IChartColors {
-    const widgetColor = this.runtime.options()?.color;
+    const widgetColor = this.config().color;
     const colors: IChartColors = {
       valueLine: '',
       valueFill: '',
@@ -500,7 +499,7 @@ export class WidgetDataChartComponent implements OnDestroy {
       chartValue: ''
     };
 
-    const onAverage = tracksAverage(this.runtime.options());
+    const onAverage = tracksAverage(this.config());
     switch (widgetColor) {
       case "contrast":
         if (onAverage) {
@@ -650,8 +649,8 @@ export class WidgetDataChartComponent implements OnDestroy {
   }
 
   private startStreaming(): void {
-    const cfg = this.runtime.options();
-    if (!cfg?.datachartPath) return;
+    const cfg = this.config();
+    if (!cfg.datachartPath) return;
     this.dsServiceSub?.unsubscribe();
     // A new stream (path, unit or decimals changed) starts without a reading until its first point.
     this.valueText.set('--');
@@ -691,7 +690,7 @@ export class WidgetDataChartComponent implements OnDestroy {
     });
   }
 
-  private applyTitleAndAnnotationValues(point: IDatasetServiceDatapoint, cfg: IWidgetSvcConfig): void {
+  private applyTitleAndAnnotationValues(point: IDatasetServiceDatapoint, cfg: DataChartConfig): void {
     if (!this.chart) {
       return;
     }
@@ -775,11 +774,7 @@ export class WidgetDataChartComponent implements OnDestroy {
   }
 
   private transformDatasetRows(rows: IDatasetServiceDatapoint[], datasetType: 0 | 'sma' | 'avg'): IDataSetRow[] {
-    const cfg = this.runtime.options();
-    if (!cfg) {
-      return [];
-    }
-
+    const cfg = this.config();
     const convert = (v: number) => this.unitsService.convertToUnit(cfg.convertUnitTo ?? '', v) ?? v;
     const verticalChart = cfg.verticalChart === true;
     const average = ({ sma, lastAverage }: IDatasetServiceDatapoint['data']) =>

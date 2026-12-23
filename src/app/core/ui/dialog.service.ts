@@ -4,7 +4,7 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog, MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
 import { Observable, Subject, firstValueFrom, map, merge, of, take } from 'rxjs';
 import { DialogComponentData, DialogDashboardPageEditorData } from '../interfaces/dialog-data';
-import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from '../widget/widget-config';
 import { DialogFrameComponent } from '../../kip-ui/shared/dialog-frame/dialog-frame.component';
 import { IWidgetListPayload, WidgetsListComponent } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
 import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
@@ -286,10 +286,10 @@ export class DialogService {
    * @example
    * const dialog = await this.dialog.openWidgetOptions(config, undefined, definition.options);
    */
-  public async openWidgetOptions(config: IWidgetSvcConfig, title?: string, options: WidgetOptions = []): Promise<MatDialogRef<unknown, IWidgetSvcConfig>> {
+  public async openWidgetOptions(config: WidgetConfig, title?: string, options: WidgetOptions = []): Promise<MatDialogRef<unknown, WidgetConfig>> {
     const { WidgetOptionsDialogComponent, loadOwnControls } = await import('../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component');
     await loadOwnControls(options);
-    return this.open<WidgetOptionsDialogComponent, WidgetOptionsDialogData, IWidgetSvcConfig>(WidgetOptionsDialogComponent, {
+    return this.open<WidgetOptionsDialogComponent, WidgetOptionsDialogData, WidgetConfig>(WidgetOptionsDialogComponent, {
       minWidth: '50vw', maxWidth: '90vw', closeOnNavigation: true, data: { config, options, title: title ?? 'Widget Options' }
     });
   }

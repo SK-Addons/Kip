@@ -1,20 +1,30 @@
-import type { ElectricalGroupConfig, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { BmsBankConnectionMode, ElectricalGroupConfig, ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 import type { ListOption, WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export interface BmsBankConfig {
+  id: string;
+  name: string;
+  batteryIds: string[];
+  connectionMode: BmsBankConnectionMode;
+}
+
+export const DEFAULT_CONFIG = {
   paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.electrical.batteries.*', 'Batteries') },
   color: 'contrast',
   ignoreZones: false,
-  bmsLayout: 'rows',
+  bmsLayout: 'rows' as 'rows' | 'rings',
   bms: {
-    trackedDevices: [],
-    groups: [],
-    banks: []
+    trackedDevices: [] as ElectricalTrackedDevice[],
+    groups: [] as ElectricalGroupConfig[],
+    banks: [] as BmsBankConfig[]
   }
-};
+} satisfies WidgetConfig;
 
-const BANKS: ListOption<IWidgetSvcConfig, ElectricalGroupConfig> = {
+export type BmsConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+const BANKS: ListOption<BmsConfig, ElectricalGroupConfig> = {
   kind: 'list', key: 'bms.groups', label: 'Battery Banks', itemLabel: 'bank',
   options: [
     { kind: 'text', key: 'name', label: 'Bank Name', required: true },
@@ -27,7 +37,7 @@ const BANKS: ListOption<IWidgetSvcConfig, ElectricalGroupConfig> = {
   newItem: { name: 'New Bank', memberIds: [], connectionMode: 'parallel' }
 };
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export const OPTIONS: WidgetOptions<BmsConfig> = [
   {
     kind: 'select', key: 'bmsLayout', label: 'Layout',
     choices: [{ value: 'rows', label: 'Rows' }, { value: 'rings', label: 'Rings' }]

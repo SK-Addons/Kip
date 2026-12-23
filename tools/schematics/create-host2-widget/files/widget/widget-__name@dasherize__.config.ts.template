@@ -1,8 +1,8 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 <% if (todoBlock) { %>// TODO: Give every option the widget uses a default value here, and its control in OPTIONS.
-<% } %>export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+<% } %>export const DEFAULT_CONFIG = {
   displayName: <%= sq(title) %>,
   filterSelfPaths: true,
   paths: {
@@ -21,9 +21,11 @@ import type { WidgetOptions } from '../../core/widget/widget-options';
   numDecimal: 1,<% } %>
   color: 'contrast'<% if (zonesSupport) { %>,
   ignoreZones: false<% } %>
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type <%= configType %> = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<<%= configType %>> = [
   { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },<% if (isNumber) { %>
   { kind: 'number', key: 'numDecimal', label: 'Decimal Places', min: 0, max: 5, required: true, wide: true },<% } %><% if (zonesSupport) { %>
   { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration', wide: true },<% } %>

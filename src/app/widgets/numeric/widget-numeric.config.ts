@@ -1,7 +1,7 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export const DEFAULT_CONFIG = {
   supportAutomaticHistoricalSeries: true,
   displayName: 'Gauge Label',
   filterSelfPaths: true,
@@ -29,9 +29,11 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   verticalChart: false,
   color: 'contrast',
   ignoreZones: false
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type NumericConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<NumericConfig> = [
   { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
   { kind: 'number', key: 'numDecimal', label: 'Decimal Places', min: 0, max: 5, required: true, wide: true },
   { kind: 'toggle', key: 'showMin', label: 'Show Min recorded value' },

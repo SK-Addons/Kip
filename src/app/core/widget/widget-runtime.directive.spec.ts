@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { WidgetRuntimeDirective } from './widget-runtime.directive';
-import type { IPathArray, IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { IPathArray, IWidgetPath } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from './widget-config';
 
 const path = (value: string, isPathConfigurable: boolean, sampleTime = 500): IWidgetPath =>
   ({ description: 'p', path: value, source: 'default', pathType: null, isPathConfigurable, sampleTime });
@@ -15,10 +16,10 @@ describe('WidgetRuntimeDirective', () => {
 
   it('takes a fixed path from the code over a saved config, and a configurable one from the saved config', () => {
     const directive = runtime();
-    const defaults: IWidgetSvcConfig = {
+    const defaults: WidgetConfig = {
       paths: { devices: path('self.propulsion.*', false, 500), speed: path('self.navigation.speedOverGround', true) }
     };
-    const saved: IWidgetSvcConfig = {
+    const saved: WidgetConfig = {
       paths: { devices: path('self.engines.*', false, 1000), speed: path('self.navigation.speedThroughWater', true) }
     };
 

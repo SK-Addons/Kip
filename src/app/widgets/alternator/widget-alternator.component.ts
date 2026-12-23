@@ -1,11 +1,10 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { select, type Selection } from 'd3-selection';
 import type { IPathUpdate } from '../../core/data/data.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { ITheme } from '../../core/theme/theme.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { UnitsService } from '../../core/data/units.service';
 import { getColors, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
@@ -24,6 +23,7 @@ import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device
 import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { sameItems } from '../../widget-kit/devices/device-discovery';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
+import { DEFAULT_CONFIG, type AlternatorConfig } from './widget-alternator.config';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -71,7 +71,7 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   public theme = input.required<ITheme>();
   public renderMode = input<ElectricalCardDisplayMode | null>(null);
 
-  private readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
 
@@ -109,8 +109,8 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   protected readonly hasAlternators = computed(() => this.visibleAlternators().length > 0);
   protected readonly activeDisplayMode = computed<ElectricalCardDisplayMode>(() => this.renderMode() ?? this.cardMode().displayMode ?? 'full');
   protected readonly isCompactCardMode = computed(() => this.activeDisplayMode() === 'compact');
-  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'contrast');
-  protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
+  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
+  protected readonly ignoreZones = computed(() => this.config().ignoreZones ?? false);
   protected readonly displayLabel = computed(() => {
     const alternators = this.visibleAlternators();
     if (alternators.length !== 1) {
@@ -180,11 +180,7 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     effect(() => {
-      const cfg = this.runtime.options();
-      if (!cfg) {
-        return;
-      }
-
+      const cfg = this.config();
       untracked(() => this.applyConfig(cfg));
     });
 
@@ -197,7 +193,7 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
     });
 
     effect(() => {
-      if (!this.runtime.options()) return;
+      this.config();
       untracked(() => this.observeAlternators());
     });
   }
@@ -227,14 +223,14 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
     this.layer = this.svg.append('g').attr('class', 'alternator-layer');
   }
 
-  private applyConfig(cfg: IWidgetSvcConfig): void {
+  private applyConfig(cfg: AlternatorConfig): void {
     const alternatorCfg = this.resolveAlternatorConfig(cfg);
     this.trackedIds.set(trackedDeviceIds(alternatorCfg.trackedDevices));
     this.optionsById.set(alternatorCfg.optionsById);
     this.cardMode.set(this.normalizeCardMode(alternatorCfg.cardMode));
   }
 
-  private resolveAlternatorConfig(cfg: IWidgetSvcConfig): AlternatorWidgetConfig {
+  private resolveAlternatorConfig(cfg: AlternatorConfig): AlternatorWidgetConfig {
     const alternator = cfg.alternator;
     const optionsById = this.normalizeOptionsById(
       (alternator as { optionsById?: unknown; alternatorOptionsById?: unknown } | undefined)?.optionsById

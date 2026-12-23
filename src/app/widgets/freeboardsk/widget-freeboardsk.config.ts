@@ -1,3 +1,3 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { WidgetConfig } from '../../core/widget/widget-config';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {};
+export const DEFAULT_CONFIG = {} satisfies WidgetConfig;

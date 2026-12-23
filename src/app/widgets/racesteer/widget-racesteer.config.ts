@@ -1,7 +1,7 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export const DEFAULT_CONFIG = {
   supportAutomaticHistoricalSeries: false,
   filterSelfPaths: true,
   paths: {
@@ -31,9 +31,11 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   speedEnable: true,
   tackEnable: true,
   waypointVmgEnable: true
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type RacesteerConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<RacesteerConfig> = [
   {
     kind: 'group', label: 'Wind Guides', options: [
       { kind: 'toggle', key: 'laylineEnable', label: 'Target Laylines', wide: true },

@@ -4,10 +4,10 @@ import { FormField, type FieldTree, required, type SchemaPathTree } from '@angul
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import type { IAutopilotConfig } from '../../../core/interfaces/widgets-interface';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { AutopilotApiClientService, steeringModes } from '../../../core/signalk/autopilot-api-client.service';
 import type { OwnControl } from '../../../core/widget/widget-options';
+import type { IAutopilotConfig } from '../widget-autopilot.config';
 
 const V1_PLUGIN = 'autopilot';
 const V1_PROVIDER = 'Signal K Autopilot';

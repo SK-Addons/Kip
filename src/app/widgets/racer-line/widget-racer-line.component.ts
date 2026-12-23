@@ -8,9 +8,8 @@ import {
   signal,
   untracked
 } from '@angular/core';
-import {WidgetRuntimeDirective} from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import {WidgetDataDirective} from '../../core/widget/widget-data.directive';
-import type {IWidgetPath, IWidgetSvcConfig} from '../../core/interfaces/widgets-interface';
 import {SignalkRequestsService} from '../../core/signalk/signalk-requests.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {ITheme} from '../../core/theme/theme.service';
@@ -34,8 +33,6 @@ export class WidgetRacerLineComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  // Host2 directives/services
-  protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly sound = inject(SoundService);
   private readonly streams = inject(WidgetDataDirective);
   private readonly signalk = inject(SignalkRequestsService);
@@ -54,8 +51,8 @@ export class WidgetRacerLineComponent {
   protected readonly startLineName = signal<string | null>(null);
   protected mode = signal<number>(0);
 
-  private readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
-  private readonly paths = computed<Record<string, IWidgetPath>>(() => (this.cfg().paths as Record<string, IWidgetPath> | undefined) ?? {});
+  private readonly cfg = widgetConfig(DEFAULT_CONFIG);
+  private readonly paths = computed(() => this.cfg().paths);
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.cfg().color ?? 'contrast');
   private readonly palette = computed(() => controlColors(this.colorRole(), this.theme()));
@@ -76,7 +73,7 @@ export class WidgetRacerLineComponent {
     const value = this.dts();
     return value === null ? '--' : value.toFixed(this.cfg().numDecimal ?? 0);
   });
-  protected readonly dtsUnit = computed(() => this.units.getSymbol(this.paths()['dtsPath']?.convertUnitTo || 'm'));
+  protected readonly dtsUnit = computed(() => this.units.getSymbol(this.paths().dtsPath?.convertUnitTo || 'm'));
   /** Distance and unit width in em (digits measured as 8), for the fit-to-width size. */
   protected readonly readingEm = computed(() => readingWidthEm(this.dtsText(), 'bold') + unitWidthEm(this.dtsUnit()));
   protected readonly ttlText = computed(() => formatClock(this.ttl()));
@@ -89,14 +86,14 @@ export class WidgetRacerLineComponent {
 
   /** Line length with its unit, as configured (decimals, unit). */
   protected readonly lineLengthValue = computed(() => {
-    const pathCfg = this.paths()['lineLengthPath'];
+    const pathCfg = this.paths().lineLengthPath;
     const length = this.lengthValue();
     if (!pathCfg?.path || length == null) return '';
     return `${this.applyDecorations(length.toFixed(this.cfg().numDecimal ?? 0))}${this.lengthSymbol(pathCfg.convertUnitTo)}`;
   });
   /** Line bias at each end: what each end gains (+) or loses (-), with its unit. */
   private readonly biasTexts = computed(() => {
-    const pathCfg = this.paths()['lineBiasPath'];
+    const pathCfg = this.paths().lineBiasPath;
     const bias = this.biasValue();
     if (!pathCfg?.path || bias == null) return { port: '', stbd: '' };
     const decimals = this.cfg().numDecimal ?? 0;
@@ -111,7 +108,7 @@ export class WidgetRacerLineComponent {
   constructor() {
     // Observe dtsPath
     effect(() => {
-      const pathCfg = this.paths()['dtsPath'];
+      const pathCfg = this.paths().dtsPath;
       if (!pathCfg?.path) return;
       untracked(() => this.streams.observe('dtsPath', pkt => {
         this.dts.set(pkt?.data?.value ?? null);
@@ -120,7 +117,7 @@ export class WidgetRacerLineComponent {
 
     // Observe lineLengthPath
     effect(() => {
-      const pathCfg = this.paths()['lineLengthPath'];
+      const pathCfg = this.paths().lineLengthPath;
       if (!pathCfg?.path) return;
       untracked(() => this.streams.observe('lineLengthPath', pkt => {
         this.lengthValue.set(pkt?.data?.value ?? null);
@@ -129,7 +126,7 @@ export class WidgetRacerLineComponent {
 
     // Observe lineBiasPath
     effect(() => {
-      const pathCfg = this.paths()['lineBiasPath'];
+      const pathCfg = this.paths().lineBiasPath;
       if (!pathCfg?.path) return;
       untracked(() => this.streams.observe('lineBiasPath', pkt => {
         this.biasValue.set(pkt?.data?.value ?? null);
@@ -138,7 +135,7 @@ export class WidgetRacerLineComponent {
 
     // Observe Start Line Name
     effect(() => {
-      const pathCfg = this.paths()['startLineNamePath'];
+      const pathCfg = this.paths().startLineNamePath;
       if (!pathCfg?.path) return;
       untracked(() => this.streams.observe('startLineNamePath', pkt => {
         this.startLineName.set(pkt?.data?.value ?? null);
@@ -149,7 +146,7 @@ export class WidgetRacerLineComponent {
 
     // Observe lines
     effect(() => {
-      const pathCfg = this.paths()['linesPath'];
+      const pathCfg = this.paths().linesPath;
       if (!pathCfg?.path) return;
       untracked(() => this.streams.observe('linesPath', pkt => {
         const lines = ['Default'];
@@ -169,7 +166,7 @@ export class WidgetRacerLineComponent {
 
     // Stream: TTL
     effect(() => {
-      const path = this.paths()['ttlPath']?.path;
+      const path = this.paths().ttlPath?.path;
       if (!path) {
         return;
       }
@@ -180,7 +177,7 @@ export class WidgetRacerLineComponent {
 
     // Stream: TTB
     effect(() => {
-      const path = this.paths()['ttbPath']?.path;
+      const path = this.paths().ttbPath?.path;
       if (!path) {
         return;
       }
@@ -242,7 +239,7 @@ export class WidgetRacerLineComponent {
   }
 
   private applyDecorations(txt: string): string {
-    switch (this.paths()['dtsPath']?.convertUnitTo) {
+    switch (this.paths().dtsPath?.convertUnitTo) {
       case 'percent':
       case 'percentraw':
         return txt + '%';
@@ -252,6 +249,6 @@ export class WidgetRacerLineComponent {
   }
 
   private beep(frequency = 440, duration = 100) {
-    if (this.runtime.options()?.playBeeps) this.sound.beep(frequency, duration);
+    if (this.cfg().playBeeps) this.sound.beep(frequency, duration);
   }
 }

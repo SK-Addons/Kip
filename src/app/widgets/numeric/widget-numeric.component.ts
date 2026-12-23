@@ -1,7 +1,6 @@
 import { Component, OnDestroy, AfterViewInit, inject, signal, viewChild, effect, untracked, input, computed } from '@angular/core';
-import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { MinichartComponent } from '../../widget-kit/charts/minichart/minichart.component';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IPathUpdate } from '../../core/data/data.service';
 import { DatasetStreamService } from '../../core/history/dataset-stream.service';
@@ -33,7 +32,7 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-  private readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly stream = inject(WidgetDataDirective);
   private readonly datasetStream = inject(DatasetStreamService);
   /** The mini-chart's dataset, as `WidgetDatasetOrchestratorService` derives it while the mini-chart is shown. */
@@ -48,21 +47,17 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   private streamRegistered = false;
   private isDestroyed = false;
   private lastSubscriptionSignature: string | null = null;
-  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
-  private readonly numericPathConfig = computed<IWidgetPath | undefined>(() => {
-    const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;
-    return paths?.numericPath;
-  });
+  private readonly numericPathConfig = computed(() => this.config().paths?.numericPath);
   private readonly unitKey = computed(() => this.numericPathConfig()?.convertUnitTo ?? '');
-  protected readonly showMiniChart = computed(() => !!this.normalizedConfig().showMiniChart);
+  protected readonly showMiniChart = computed(() => !!this.config().showMiniChart);
 
-  protected readonly displayName = computed(() => this.normalizedConfig().displayName ?? '');
+  protected readonly displayName = computed(() => this.config().displayName ?? '');
   /** Name of the widget's colour. */
-  protected readonly colorRole = computed(() => this.normalizedConfig().color ?? 'contrast');
+  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
   /** Value: zone colour for alert states; nominal keeps the widget colour, as in KIP. */
   protected readonly valueColor = computed(() => {
     const state = this.pathDataState();
-    return resolveZoneAwareColor(state === States.Nominal ? null : state, paletteColorVar(this.colorRole()), this.theme(), !!this.normalizedConfig().ignoreZones);
+    return resolveZoneAwareColor(state === States.Nominal ? null : state, paletteColorVar(this.colorRole()), this.theme(), !!this.config().ignoreZones);
   });
 
   protected readonly unit = computed(() => NO_UNIT_LABEL.includes(this.unitKey()) ? '' : this.unitsService.getSymbol(this.unitKey()));
@@ -73,11 +68,11 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
     const v = this.dataValue();
     if (v === null) return '--';
     if (typeof v !== 'number' || PREFORMATTED.includes(this.unitKey())) return String(v);
-    return this.applyDecorations(v.toFixed(this.normalizedConfig().numDecimal ?? 1));
+    return this.applyDecorations(v.toFixed(this.config().numDecimal ?? 1));
   });
 
   protected readonly minMaxText = computed(() => {
-    const cfg = this.normalizedConfig();
+    const cfg = this.config();
     const decimals = cfg.numDecimal ?? 1;
     const fmt = (v: number | null) => v == null ? '--' : this.applyDecorations(v.toFixed(decimals));
     const parts: string[] = [];
@@ -151,7 +146,7 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
       const dataset = this.miniChartDataset();
       const show = this.showMiniChart();
       const chart = this.miniChart();
-      const cfg = this.normalizedConfig();
+      const cfg = this.config();
       const pathInfo = this.numericPathConfig();
       const miniChartSignature = [
         cfg?.showMiniChart ? '1' : '0',
@@ -186,7 +181,7 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
 
   private setMiniChart(): void {
     const chart = this.miniChart();
-    const cfg = this.normalizedConfig();
+    const cfg = this.config();
     const pathInfo = this.numericPathConfig();
     if (!chart) return;
 

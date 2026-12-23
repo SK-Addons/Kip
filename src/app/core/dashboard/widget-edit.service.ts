@@ -2,7 +2,7 @@ import { inject, Service } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { cloneDeep } from 'lodash-es';
 import { WidgetHostBottomSheetComponent, WidgetMenuData } from '../../kip-ui/widget-host/widget-host-bottom-sheet/widget-host-bottom-sheet.component';
-import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from '../widget/widget-config';
 import { cancelPendingWidgetMove } from './gridstack.util';
 import { DashboardService } from './dashboard.service';
 import { ToastService } from '../ui/toast.service';
@@ -63,7 +63,7 @@ export class WidgetEditService {
    * @example
    * this.widgetEdit.openOptions(this.widgetProperties().type, this.runtime.options(), saved => this.applyRuntimeConfig(saved));
    */
-  public async openOptions(type: string, config: IWidgetSvcConfig | undefined, save: (config: IWidgetSvcConfig) => void, title?: string): Promise<void> {
+  public async openOptions(type: string, config: WidgetConfig | undefined, save: (config: WidgetConfig) => void, title?: string): Promise<void> {
     if (!config || !this._dashboard.isEditMode() || this._isOpen) return;
 
     this._isOpen = true;

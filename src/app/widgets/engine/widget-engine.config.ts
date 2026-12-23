@@ -1,24 +1,30 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+/** The rev dial with readings, columns, a compact strip, or the classic cluster of dials. */
+export type EngineLayout = 'dial' | 'columns' | 'compact' | 'classic';
+
+export const DEFAULT_CONFIG = {
   paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.propulsion.*', 'Engines') },
   color: 'contrast',
   ignoreZones: false,
-  engineLayout: 'classic',
-  engineMaxRpm: 4000,
+  engineLayout: 'classic' as EngineLayout,
+  engineMaxRpm: 4000 as number | null,
   engineShowBar: true,
   engineShowNeedle: true,
-  engineNeedleStyle: 'floating',
+  engineNeedleStyle: 'floating' as 'floating' | 'cursor' | 'pointer',
   engine: {
-    trackedDevices: []
+    trackedDevices: [] as ElectricalTrackedDevice[]
   }
-};
+} satisfies WidgetConfig;
 
-const isClassic = (config: IWidgetSvcConfig): boolean => config.engineLayout === 'classic';
+export type EngineConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+const isClassic = (config: EngineConfig): boolean => config.engineLayout === 'classic';
+
+export const OPTIONS: WidgetOptions<EngineConfig> = [
   {
     kind: 'select', key: 'engineLayout', label: 'Layout',
     choices: [{ value: 'classic', label: 'Classic dials' }, { value: 'dial', label: 'Rev dial and readings' }, { value: 'columns', label: 'Columns' }, { value: 'compact', label: 'Compact strip' }]

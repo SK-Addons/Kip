@@ -16,7 +16,7 @@ import { DialogService } from '../../../core/ui/dialog.service';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { WidgetService } from '../../../core/widget/widget.service';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
-import type { IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
+import type { WidgetConfig } from '../../../core/widget/widget-config';
 import type { GesturePoint } from '../../../core/input/gesture.directive';
 import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
@@ -95,7 +95,7 @@ describe('DashboardComponent', () => {
         };
         // The user presses OK without changing anything.
         const mockWidgetEdit = {
-            openOptions: vi.fn((_type: string, config: IWidgetSvcConfig, save: (saved: IWidgetSvcConfig) => void) => save(config))
+            openOptions: vi.fn((_type: string, config: WidgetConfig, save: (saved: WidgetConfig) => void) => save(config))
         };
         const mockDragState = {
             isDragging: signal(false)

@@ -18,7 +18,7 @@ import { WidgetService } from '../../../core/widget/widget.service';
 import type { WidgetDefinition } from '../../../core/widget/widget-definition';
 import { blockingPlugins } from '../../../core/widget/widget-plugins.util';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
-import type { IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
+import type { WidgetConfig } from '../../../core/widget/widget-config';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { Router } from '@angular/router';
 import { WidgetHost2Component } from '../../widget-host/widget-host2/widget-host2.component';
@@ -597,13 +597,13 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   /** The config the options of a new widget start from: its type's defaults; undefined when its code cannot be loaded. */
-  private async getNewWidgetConfig(widget: WidgetDefinition, isGroup: boolean): Promise<IWidgetSvcConfig | undefined> {
+  private async getNewWidgetConfig(widget: WidgetDefinition, isGroup: boolean): Promise<WidgetConfig | undefined> {
     if (isGroup) return { ...widget.defaultConfig, displayName: 'Group' };
     // Loads the widget's code first: options are no use for a widget that cannot be shown.
     return await this._widgets.getComponentType(widget.selector) ? widget.defaultConfig : undefined;
   }
 
-  private createNewWidget(widget: WidgetDefinition, isGroup: boolean, place: { x: number; y: number; w: number; h: number }, config: IWidgetSvcConfig): NgGridStackWidget {
+  private createNewWidget(widget: WidgetDefinition, isGroup: boolean, place: { x: number; y: number; w: number; h: number }, config: WidgetConfig): NgGridStackWidget {
     const id = UUID.create();
     return {
       ...place,

@@ -3,7 +3,7 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/history/dataset-stream.service';
 import { Subscription } from 'rxjs';
 import { UnitsService } from '../../core/data/units.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { ITheme } from '../../core/theme/theme.service';
 import { IDatasetServiceDatasetConfig } from '../../core/history/dataset-stream.service';
 import { timeScaleMs, type TimeScaleFormat } from '../../core/history/time-scale.util';
@@ -14,6 +14,7 @@ import { getColors } from '../../core/theme/theme-colors.util';
 import { WidgetTitleComponent } from '../../widget-kit/layout/widget-title/widget-title.component';
 import { textWidthEm } from '../../core/utils/widget-text.util';
 import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';
+import { DEFAULT_CONFIG } from './widget-windtrends-chart.config';
 
 interface IDataSetRow {
   x: number,
@@ -33,7 +34,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
   // Runtime directive (merged config) provided by Host2
-  private readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly ngZone = inject(NgZone);
   private readonly _dataset = inject(DatasetStreamService);
   private readonly streams = inject(WidgetDataDirective);
@@ -152,7 +153,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     return `${normalizeAngle(degrees).toFixed(0)}°`;
   }
   /** Name of the widget's colour. */
-  protected readonly colorRole = computed(() => this.runtime?.options()?.color ?? 'contrast');
+  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
   /**
    * Shades of the widget colour: `color` for the values and the average lines, `dim` for the raw
    * value lines, `dimmer` for the raw value fill.
@@ -280,8 +281,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     // Theme or config color changes -> restyle chart
     effect(() => {
       const theme = this.theme();
-      const cfg = this.runtime?.options();
-      if (!theme || !cfg) return;
+      this.config();
+      if (!theme) return;
       untracked(() => {
         if (this.datasetConfig && this.chart) {
           this.setChartOptions();

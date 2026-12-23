@@ -1,14 +1,18 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+/** Inverter widget layouts: battery -> power -> AC out flow, or compact rows. */
+export type InverterLayout = 'flow' | 'rows';
+
+export const DEFAULT_CONFIG = {
   color: 'blue',
   ignoreZones: false,
-  inverterLayout: 'flow',
-  inverterRatedPowerW: null,
+  inverterLayout: 'flow' as InverterLayout,
+  inverterRatedPowerW: null as number | null,
   inverterShowAcPv: false,
-  inverterPvRatedPowerW: null,
+  inverterPvRatedPowerW: null as number | null,
   // The Paths tab's picker lists only this boat's paths.
   filterSelfPaths: true,
   paths: {
@@ -34,12 +38,14 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
     }
   },
   inverter: {
-    trackedDevices: [],
-    optionsById: {}
+    trackedDevices: [] as ElectricalTrackedDevice[],
+    optionsById: {} as Record<string, never>
   }
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type InverterConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<InverterConfig> = [
   {
     kind: 'select', key: 'inverterLayout', label: 'Layout',
     choices: [{ value: 'flow', label: 'Flow' }, { value: 'rows', label: 'Rows' }]

@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ELECTRICAL_WIDGET_FAMILY_DESCRIPTORS } from '../contracts/electrical-widget-family.contract';
 import type { IKipSeriesDefinition, IKipTemplateSeriesDefinition } from '../contracts/kip-series-contract';
-import type { IWidget, IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { IWidget } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from '../widget/widget-config';
 import { WidgetService } from '../widget/widget.service';
 import { DashboardHistorySeriesSyncService } from './dashboard-history-series-sync.service';
 import { HistoryApiClientService } from './history-api-client.service';
@@ -47,7 +48,7 @@ describe('WidgetHistorySeriesService', () => {
     getSeriesDefinitions = vi.fn().mockResolvedValue([]);
     getPaths = vi.fn().mockResolvedValue([]);
     getValues = vi.fn().mockResolvedValue(null);
-    withListPaths = vi.fn((_type: string, config: IWidgetSvcConfig) => config);
+    withListPaths = vi.fn((_type: string, config: WidgetConfig) => config);
     TestBed.configureTestingModule({
       providers: [
         { provide: DashboardHistorySeriesSyncService, useValue: { resolveSeriesForWidget } },

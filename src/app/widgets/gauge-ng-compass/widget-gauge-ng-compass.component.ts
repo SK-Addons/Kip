@@ -1,9 +1,8 @@
 import { Component, effect, input, inject, untracked, computed, signal } from '@angular/core';
-import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { getColors, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { ITheme } from '../../core/theme/theme.service';
 import { SvgCompassDialComponent } from '../../widget-kit/gauges/svg-compass-dial/svg-compass-dial.component';
@@ -29,8 +28,6 @@ export class WidgetGaugeNgCompassComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  // Inject directives/services
-  private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
 
@@ -51,9 +48,9 @@ export class WidgetGaugeNgCompassComponent {
     "self.performance.optimumWindAngle"
   ];
 
-  protected cfg = computed(() => this.runtime.options() ?? DEFAULT_CONFIG);
+  protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
   protected displayName = computed(() => this.cfg().displayName ?? '');
-  private gaugePathConfig = computed(() => (this.cfg().paths as Record<string, IWidgetPath> | undefined)?.['gaugePath']);
+  private gaugePathConfig = computed(() => this.cfg().paths?.gaugePath);
   protected mode = computed(() => this.cfg().gauge?.subType === 'marineCompass' ? 'card' : 'needle');
 
   protected valueText = computed(() => {
@@ -85,7 +82,7 @@ export class WidgetGaugeNgCompassComponent {
     effect(() => {
       const theme = this.theme();
       const pCfg = this.gaugePathConfig();
-      if (!this.runtime.options() || !theme || !pCfg?.path) return;
+      if (!this.cfg() || !theme || !pCfg?.path) return;
       untracked(() => this.streams.observe('gaugePath', pkt => {
         let raw = (pkt?.data?.value as number) ?? null;
         if (raw == null) {

@@ -4,7 +4,7 @@ import { IWidgetStaleness, WidgetStalenessTracker } from './widget-staleness-tra
 import { isWildcardPath } from '../utils/wildcard-path.util';
 import { DataService, emptyPathUpdate, IPathUpdate } from '../data/data.service';
 import { UnitsService } from '../data/units.service';
-import { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from './widget-config';
 import { ISkMetadata } from '../interfaces/signalk-interfaces';
 import { Observable, Observer, filter, map, sampleTime, take, merge, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -78,7 +78,7 @@ const PARTIALLY_STALE: IWidgetStaleness = Object.freeze({ level: 'partial', last
  */
 export class WidgetDataDirective implements OnDestroy {
   /** The widget's stream config; read when subscriptions are built, never observed. */
-  private dataConfig: IWidgetSvcConfig | undefined;
+  private dataConfig: WidgetConfig | undefined;
   private readonly dataService = inject(DataService);
   private readonly unitsService = inject(UnitsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -316,7 +316,7 @@ export class WidgetDataDirective implements OnDestroy {
    * @param cfg New widget config or undefined to clear all subscriptions
    * @internal Used by Host2 runtime - widgets should not call directly
    */
-  public applyDataConfigDiff(cfg: IWidgetSvcConfig | undefined): void {
+  public applyDataConfigDiff(cfg: WidgetConfig | undefined): void {
     const prevCfg = this.dataConfig;
     this.dataConfig = cfg;
 

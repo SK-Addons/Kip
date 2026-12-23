@@ -1,7 +1,7 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export const DEFAULT_CONFIG = {
   supportAutomaticHistoricalSeries: true,
   displayName: 'Gauge Label',
   filterSelfPaths: true,
@@ -25,19 +25,21 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
     subType: 'measuring',
     highlightsWidth: 5,
     scaleStart: 180,
-    barStartPosition: 'left',
+    barStartPosition: 'left' as 'left' | 'middle' | 'right',
     enableTicks: true,
     enableProgressbar: true,
     enableNeedle: true,
-    needleStyle: 'floating'
+    needleStyle: 'floating' as 'floating' | 'cursor' | 'pointer'
   },
   numInt: 1,
   numDecimal: 0,
   color: 'contrast',
   ignoreZones: false
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type GaugeNgRadialConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<GaugeNgRadialConfig> = [
   { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
   { kind: 'number', key: 'displayScale.lower', label: 'Scale Start', placeholder: 'Enter number...' },
   { kind: 'number', key: 'displayScale.upper', label: 'Scale End', placeholder: 'Enter number...' },

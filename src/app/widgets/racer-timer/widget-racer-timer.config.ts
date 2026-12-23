@@ -1,7 +1,7 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export const DEFAULT_CONFIG = {
   supportAutomaticHistoricalSeries: false,
   displayName: 'TTS',
   playBeeps: true,
@@ -13,9 +13,11 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   },
   color: 'contrast',
   ignoreZones: true
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type RacerTimerConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<RacerTimerConfig> = [
   { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
   { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' },
   { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },

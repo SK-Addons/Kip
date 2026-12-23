@@ -3,7 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
+import type { WidgetConfig } from '../../core/widget/widget-config';
 import type { ITheme } from '../../core/theme/theme.service';
 import { IPathUpdate } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
@@ -22,13 +23,13 @@ class MinichartStubComponent {
 
 describe('WidgetNumericComponent', () => {
   let fixture: ComponentFixture<WidgetNumericComponent>;
-  const options = signal<IWidgetSvcConfig>({});
+  const options = signal<WidgetConfig>({});
   const running = signal<ReadonlyMap<string, IDatasetServiceDatasetConfig>>(new Map());
   const records = () => running.set(new Map([['numeric', { uuid: 'numeric' } as IDatasetServiceDatasetConfig]]));
   const symbols: Record<string, string> = { deg: '°', celsius: '°C', knots: 'kn' };
   const text = (selector: string): string | undefined => fixture.nativeElement.querySelector(selector)?.textContent.trim();
 
-  const show = (convertUnitTo: string, config: IWidgetSvcConfig = {}): void => {
+  const show = (convertUnitTo: string, config: WidgetConfig = {}): void => {
     const { numericPath } = DEFAULT_CONFIG.paths as Record<string, IWidgetPath>;
     options.set({
       ...DEFAULT_CONFIG,

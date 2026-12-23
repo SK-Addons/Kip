@@ -1,12 +1,12 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import type { IPathUpdate } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
 import { NotificationsService, INotification } from '../../core/notifications/notifications.service';
-import { EngineLayout, IDataHighlight, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { IDataHighlight } from '../../core/interfaces/widgets-interface';
 import { ISkZone, States, TState } from '../../core/interfaces/signalk-interfaces';
 import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
@@ -22,6 +22,7 @@ import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device
 import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { shownValue, withStaleness } from '../../widget-kit/stale/stale-reading';
+import { DEFAULT_CONFIG, type EngineConfig, type EngineLayout } from './widget-engine.config';
 import { ENGINE_ICONS, EngineIconKind, EngineIconPart } from './engine-icons';
 import type { ITheme } from '../../core/theme/theme.service';
 import type {
@@ -73,7 +74,7 @@ export class WidgetEngineComponent {
     classic: ['oil', 'temp', 'volts', 'fuel']
   };
 
-  private readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
   private readonly notifications = inject(NotificationsService);
@@ -99,29 +100,28 @@ export class WidgetEngineComponent {
 
   /** Dial needle and bar move to a new value over (almost) one sample of the engine paths. */
   protected readonly dialAnimationMs = computed(() => {
-    const paths = this.runtime.options()?.paths as Record<string, { sampleTime?: number }> | undefined;
-    return Math.max(0, (paths?.[DEVICE_PATHS_KEY]?.sampleTime ?? 500) - 25);
+    return Math.max(0, (this.config().paths?.[DEVICE_PATHS_KEY]?.sampleTime ?? 500) - 25);
   });
 
   protected readonly layout = computed<EngineLayout>(() => {
-    const layout = this.runtime.options()?.engineLayout;
+    const layout = this.config().engineLayout;
     return layout === 'dial' || layout === 'columns' || layout === 'compact' ? layout : 'classic';
   });
   /** Classic dials: arc, needle and needle shape, applied to the tachometer and every small dial. */
-  protected readonly dialShowBar = computed(() => this.runtime.options()?.engineShowBar !== false);
-  protected readonly dialShowNeedle = computed(() => this.runtime.options()?.engineShowNeedle !== false);
+  protected readonly dialShowBar = computed(() => this.config().engineShowBar !== false);
+  protected readonly dialShowNeedle = computed(() => this.config().engineShowNeedle !== false);
   protected readonly dialNeedleStyle = computed<DialNeedleStyle>(() => {
-    const style = this.runtime.options()?.engineNeedleStyle;
+    const style = this.config().engineNeedleStyle;
     return style === 'cursor' || style === 'pointer' ? style : 'floating';
   });
   protected readonly maxRpm = computed(() => {
-    const max = Number(this.runtime.options()?.engineMaxRpm);
+    const max = Number(this.config().engineMaxRpm);
     // Missing: 4000; below 1000: clamped to 1000.
     return Number.isFinite(max) && max > 0 ? Math.max(1000, max) : 4000;
   });
-  protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
+  protected readonly ignoreZones = computed(() => this.config().ignoreZones ?? false);
   /** Name of the widget's colour. */
-  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'blue');
+  protected readonly colorRole = computed(() => this.config().color ?? 'blue');
   /** Widget colour; its dim shade is the dial face ring, as in other KIP widgets. */
   protected readonly widgetColors = computed(() => controlColors(this.colorRole(), this.theme()));
   protected readonly rpmUnit = computed(() => this.units.getSymbol('rpm'));
@@ -163,13 +163,12 @@ export class WidgetEngineComponent {
 
   constructor() {
     effect(() => {
-      const cfg = this.runtime.options();
-      if (!cfg) return;
+      const cfg = this.config();
       untracked(() => this.trackedIds.set(this.normalizeTracked(cfg)));
     });
 
     effect(() => {
-      if (!this.runtime.options()) return;
+      this.config();
       untracked(() => this.observeEngines());
     });
 
@@ -197,7 +196,7 @@ export class WidgetEngineComponent {
     return out;
   }
 
-  private normalizeTracked(cfg: IWidgetSvcConfig): string[] {
+  private normalizeTracked(cfg: EngineConfig): string[] {
     const devices = cfg.engine?.trackedDevices;
     if (!Array.isArray(devices)) return [];
     const ids = devices

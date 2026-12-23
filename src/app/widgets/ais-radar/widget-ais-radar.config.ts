@@ -1,7 +1,43 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export interface IAISRadarFilterConfig {
+  /** Hide targets that are anchored or moored. */
+  anchoredMoored?: boolean;
+  /** Hide targets that have no collision risk. */
+  noCollisionRisk?: boolean;
+  /** Hide all AtoN targets. */
+  allAton?: boolean;
+  /** Hide all targets except SAR. */
+  allButSar?: boolean;
+  /** Hide all vessel targets. */
+  allVessels?: boolean;
+  /** Hide vessel targets matching the given vessel type keys. */
+  vesselTypes?: string[];
+}
+
+export interface IAISRadarConfig {
+  /** Optional filter settings for AIS targets. */
+  filters?: IAISRadarFilterConfig;
+  /** Radar orientation: follow vessel course or keep north at the top. */
+  viewMode: 'course-up' | 'north-up';
+  /** List of selectable radar ranges in nautical miles. */
+  rangeRings: number[];
+  /** Zero-based index into rangeRings that selects the active range. */
+  rangeIndex: string;
+  /** Enable/disable drawing AIS motion vectors. */
+  showCogVectors: boolean;
+  /** COG projection vector duration in minutes. */
+  cogVectorsMinutes: number;
+  /** Show targets that are marked as lost. */
+  showLostTargets: boolean;
+  /** Show targets that are not yet confirmed. */
+  showUnconfirmedTargets: boolean;
+  /** Show own ship icon */
+  showSelf: boolean;
+}
+
+export const DEFAULT_CONFIG = {
   filterSelfPaths: false,
   ais: {
     filters: {
@@ -20,11 +56,13 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
     showLostTargets: true,
     showUnconfirmedTargets: true,
     showSelf: true
-  },
+  } as IAISRadarConfig,
   color: 'grey'
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type AisRadarConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<AisRadarConfig> = [
   { kind: 'color', key: 'color', label: 'Color', wide: true },
   {
     kind: 'select', key: 'ais.viewMode', label: 'View Mode',

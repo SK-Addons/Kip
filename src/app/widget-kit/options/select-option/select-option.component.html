@@ -5,4 +5,7 @@
       <mat-option [value]="choice.value">{{ choice.label }}</mat-option>
     }
   </mat-select>
+  @if (option().hint; as hint) {
+    <mat-hint>{{ hint }}</mat-hint>
+  }
 </mat-form-field>

@@ -3,7 +3,7 @@ import { MatIcon } from '@angular/material/icon';
 import { WidgetTitleComponent } from '../../../widget-kit/layout/widget-title/widget-title.component';
 import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { GestureDirective, GesturePoint, WIDGET_EDIT_LONG_PRESS_MS } from "../../../core/input/gesture.directive";
-import { IWidget, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
+import { IWidget } from '../../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../../core/widget/widget-runtime.directive';
 import { ToastService } from '../../../core/ui/toast.service';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
@@ -11,6 +11,7 @@ import { cloneDeep } from 'lodash-es';
 import type { GridItemHTMLElement, GridStack, GridStackNode } from 'gridstack';
 import { BaseWidget, NgCompInputs, NgGridStackNode, NgGridStackWidget } from 'gridstack/dist/angular';
 import type { GroupGridEngine } from '../../../core/dashboard/gridstack.util';
+import { type GroupConfig } from './group-widget.config';
 import { groupWidget } from './group-widget.definition';
 
 /** Where a widget is in the group's grid: the cell of its top left corner. */
@@ -74,7 +75,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
     return this._host.nativeElement.closest<GridItemHTMLElement>('.grid-stack-item')?.gridstackNode;
   }
 
-  protected hasTitle(config: IWidgetSvcConfig | undefined): boolean {
+  protected hasTitle(config: Partial<GroupConfig> | undefined): boolean {
     return config?.showLabel !== false && !!config?.displayName?.trim();
   }
 
@@ -168,7 +169,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
    * A group without a title can use all its rows: a new title then needs the last or the first one back.
    * With the last one, the widgets keep their cells: to hide the title and show it again changes nothing.
    */
-  private makeRoomForTitle(config: IWidgetSvcConfig): boolean {
+  private makeRoomForTitle(config: Partial<GroupConfig>): boolean {
     const node = this.node;
     const subGrid = node?.subGrid;
     if (!node?.h || !subGrid || !this.hasTitle(config) || this.titleRows) return true;
@@ -213,7 +214,8 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
   /** Opens the group's options in edit mode, and applies them when the user saves. */
   public openOptions(): void {
     void this._widgetEdit.openOptions(this.widgetProperties().type, this.runtime.options(), saved => {
-      this.runtime.setRuntimeConfig(this.makeRoomForTitle(saved) ? saved : { ...saved, showLabel: false });
+      const config: Partial<GroupConfig> = this.makeRoomForTitle(saved) ? saved : { ...saved, showLabel: false };
+      this.runtime.setRuntimeConfig(config);
       this.syncConfigToWidget();
       this.fitGridToGroup();
     }, 'Container Options');

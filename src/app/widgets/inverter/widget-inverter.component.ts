@@ -1,10 +1,9 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { IPathUpdate } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
-import { InverterLayout } from '../../core/interfaces/widgets-interface';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
@@ -18,6 +17,7 @@ import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
 import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { InverterPvView, InverterShoreView, InverterSnapshot, InverterView } from './widget-inverter.types';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
+import { DEFAULT_CONFIG, type InverterLayout } from './widget-inverter.config';
 
 /** A battery reading from the charger half of an inverter/charger. */
 interface ChargerReading { id: string; key: string; value: unknown }
@@ -56,7 +56,7 @@ export class WidgetInverterComponent {
   /** AC PV below this counts as not producing. */
   private static readonly PV_PRODUCING_W = 20;
 
-  private readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
   /** Signal K metadata of the inverter, PV and AC PV paths, as their updates deliver it. */
@@ -86,9 +86,9 @@ export class WidgetInverterComponent {
   protected readonly pvPower = signal<Record<string, { total?: number | null; lines?: Record<string, number | null> }>>({});
   /** AC-coupled PV from the path set in the widget options, in W. */
   protected readonly pvManual = signal<number | null>(null);
-  protected readonly showAcPv = computed(() => this.runtime.options()?.inverterShowAcPv === true);
+  protected readonly showAcPv = computed(() => this.config().inverterShowAcPv === true);
   private readonly pvManualPath = computed(() => {
-    return this.runtime.options()?.paths?.['acPvPower']?.path?.trim() || null;
+    return this.config().paths?.['acPvPower']?.path?.trim() || null;
   });
   /** Power path(s) of each PV inverter found, for their display ranges: the total, else per line. */
   private readonly pvPaths = new Map<string, { total?: string; lines: Record<string, string> }>();
@@ -97,10 +97,10 @@ export class WidgetInverterComponent {
     const tracked = this.trackedIds();
     return tracked.length ? tracked : this.discoveredIds();
   });
-  protected readonly layout = computed<InverterLayout>(() => this.runtime.options()?.inverterLayout === 'rows' ? 'rows' : 'flow');
-  protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
+  protected readonly layout = computed<InverterLayout>(() => this.config().inverterLayout === 'rows' ? 'rows' : 'flow');
+  protected readonly ignoreZones = computed(() => this.config().ignoreZones ?? false);
   /** Name of the widget's colour. */
-  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'blue');
+  protected readonly colorRole = computed(() => this.config().color ?? 'blue');
   /** Widget colour (readings, bars) and its dim tone (units), from the KIP palette. */
   protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
 
@@ -121,13 +121,12 @@ export class WidgetInverterComponent {
 
   constructor() {
     effect(() => {
-      const cfg = this.runtime.options();
-      if (!cfg) return;
+      const cfg = this.config();
       untracked(() => this.trackedIds.set(trackedDeviceIds(cfg.inverter?.trackedDevices)));
     });
 
     effect(() => {
-      if (!this.runtime.options()) return;
+      this.config();
       untracked(() => this.observeDevices());
     });
 
@@ -351,7 +350,7 @@ export class WidgetInverterComponent {
     // Output load. With a rating in W (a display range on the output power in Signal K, else set in the
     // widget): power against it. Otherwise: current against the display range on the output current in
     // Signal K (with its zones as bands), else the highest current seen.
-    const ratedW = ratingOf(this.meta.scaleUpper(s.acOutPowerPath), this.runtime.options()?.inverterRatedPowerW);
+    const ratedW = ratingOf(this.meta.scaleUpper(s.acOutPowerPath), this.config().inverterRatedPowerW);
     let fraction = 0;
     let loadText = '';
     let bands: InverterView['bands'] = [];
@@ -460,7 +459,7 @@ export class WidgetInverterComponent {
    */
   private pvView(watts: number | null): InverterPvView | null {
     if (watts == null) return null;
-    const rating = ratingOf(this.pvScaleW(), this.runtime.options()?.inverterPvRatedPowerW);
+    const rating = ratingOf(this.pvScaleW(), this.config().inverterPvRatedPowerW);
     this.maxPvSeen = Math.max(this.maxPvSeen, watts);
     const max = rating ?? autoScale(this.maxPvSeen, 100);
     return {

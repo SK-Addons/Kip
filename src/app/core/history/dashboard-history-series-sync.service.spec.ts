@@ -10,7 +10,8 @@ import type { IKipSeriesDefinition } from '../contracts/kip-series-contract';
 import { KipSeriesApiClientService } from './kip-series-api-client.service';
 import { ConnectionStateMachine } from '../signalk/connection-state-machine.service';
 import { IEndpointStatus, SignalKConnectionService } from '../signalk/signalk-connection.service';
-import { IWidget, IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import { IWidget } from '../interfaces/widgets-interface';
+import type { WidgetConfig } from '../widget/widget-config';
 import { ConfigService, TConfigStatus } from '../config/config.service';
 import { WidgetService } from '../widget/widget.service';
 
@@ -172,7 +173,7 @@ describe('DashboardHistorySeriesSyncService', () => {
     let widgetServiceMock: {
         getComponentType: Mock;
         getDefaultConfig: Mock;
-        withListPaths: (type: string, config: IWidgetSvcConfig) => IWidgetSvcConfig;
+        withListPaths: (type: string, config: WidgetConfig) => WidgetConfig;
     };
     let reconcileSpy: Mock;
 
@@ -192,7 +193,7 @@ describe('DashboardHistorySeriesSyncService', () => {
         widgetServiceMock = {
             getComponentType: vi.fn().mockResolvedValue(undefined),
             getDefaultConfig: vi.fn().mockReturnValue(undefined),
-            withListPaths: (_type: string, config: IWidgetSvcConfig) => config
+            withListPaths: (_type: string, config: WidgetConfig) => config
         };
 
         configStatus = signal<TConfigStatus>('ready');

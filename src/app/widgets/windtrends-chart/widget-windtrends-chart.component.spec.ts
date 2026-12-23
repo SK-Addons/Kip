@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { DEFAULT_CONFIG } from './widget-windtrends-chart.config';
 import { DataService } from '../../core/data/data.service';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { WidgetWindTrendsChartComponent } from './widget-windtrends-chart.component';
@@ -30,6 +32,7 @@ describe('WidgetWindTrendsChartComponent', () => {
         { provide: DatasetStreamService, useValue: mockDatasetStream },
         { provide: UnitsService, useValue: mockUnitsService },
         WidgetDataDirective,
+        { provide: WidgetRuntimeDirective, useValue: { options: signal(DEFAULT_CONFIG) } },
         { provide: DataService, useValue: {} },
       ]
     }).compileComponents();

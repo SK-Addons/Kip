@@ -1,7 +1,7 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export const DEFAULT_CONFIG = {
   displayName: 'Switch Label',
   showLabel: true,
   filterSelfPaths: true,
@@ -22,9 +22,11 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
     }
   },
   color: 'contrast',
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type MultiStateSwitchConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<MultiStateSwitchConfig> = [
   { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display' },
   { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
   { kind: 'color', key: 'color', label: 'Color', wide: true }

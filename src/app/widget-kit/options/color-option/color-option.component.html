@@ -6,6 +6,9 @@
       <mat-option [value]="color.value"><color-label [value]="color.value" /></mat-option>
     }
   </mat-select>
+  @if (option().hint; as hint) {
+    <mat-hint>{{ hint }}</mat-hint>
+  }
   @if (field()().errors()[0]; as error) {
     <mat-error>{{ error.message }}</mat-error>
   }

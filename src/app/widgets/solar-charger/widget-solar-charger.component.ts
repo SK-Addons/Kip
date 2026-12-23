@@ -7,16 +7,16 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import type { IPathUpdate } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
 import type { ITheme } from '../../core/theme/theme.service';
 import { TState } from '../../core/interfaces/signalk-interfaces';
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import type { SolarChargerSnapshot, SolarOptionConfig, SolarWidgetConfig } from './widget.solar-charger.types';
+import type { SolarChargerSnapshot } from './widget.solar-charger.types';
 import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { sameItems } from '../../widget-kit/devices/device-discovery';
+import { DEFAULT_CONFIG, type SolarChargerConfig, type SolarOptionConfig } from './widget-solar-charger.config';
 
 @Component({
   selector: 'widget-solar-charger',
@@ -43,7 +43,7 @@ export class WidgetSolarChargerComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  protected readonly runtime = inject(WidgetRuntimeDirective);
+  protected readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
 
@@ -78,12 +78,12 @@ export class WidgetSolarChargerComponent {
     return this.visibleSolarIds().map(id => map[id]).filter((item): item is SolarChargerSnapshot => !!item);
   }, { equal: sameItems });
 
-  protected readonly colorRole = computed(() => this.runtime.options()?.color ?? 'contrast');
-  protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
+  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
+  protected readonly ignoreZones = computed(() => this.config().ignoreZones ?? false);
 
   protected readonly hasChargers = computed(() => this.visibleSolarUnits().length > 0);
 
-  protected readonly layout = computed(() => this.runtime.options()?.solarLayout === 'arc' ? 'arc' : 'flow');
+  protected readonly layout = computed(() => this.config().solarLayout === 'arc' ? 'arc' : 'flow');
 
   /** Highest panel power seen today per unit id (resets at local midnight). */
   private readonly peaks = signal<Record<string, { day: string; watts: number }>>({});
@@ -170,8 +170,7 @@ export class WidgetSolarChargerComponent {
     });
 
     effect(() => {
-      const cfg = this.runtime.options();
-      if (!cfg) return;
+      const cfg = this.config();
       untracked(() => {
         // Observe before the first config: the initial snapshot then keeps every charger (not only
         // the tracked ones), so clearing the selection shows them all at once.
@@ -181,13 +180,13 @@ export class WidgetSolarChargerComponent {
     });
   }
 
-  private applyConfig(cfg: IWidgetSvcConfig): void {
+  private applyConfig(cfg: SolarChargerConfig): void {
     const solarCfg = this.resolveSolarConfig(cfg);
     this.trackedIds.set(trackedDeviceIds(solarCfg.trackedDevices));
     this.optionsById.set(solarCfg.optionsById ?? {});
   }
 
-  private resolveSolarConfig(cfg: IWidgetSvcConfig): SolarWidgetConfig {
+  private resolveSolarConfig(cfg: SolarChargerConfig): SolarChargerConfig['solarCharger'] {
     const solar = cfg.solarCharger;
     const trackedDevices = normalizeTrackedDevices(solar?.trackedDevices);
     const optionsById = this.normalizeOptionsById(solar?.optionsById);

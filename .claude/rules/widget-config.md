@@ -16,11 +16,15 @@ How the options work: `docs/architecture.md`, "Folders".
 - A new kind of option: its type in `core/widget/widget-options.ts`, its control (and its rules, if any) in a folder of `widget-kit/options/`, its line in `option-kinds.ts`. A number input takes `kipNumberField`.
 - Items the user adds (`kind: 'list'`) hold everything of their own, path included, in one object. Do not add a second array or map matched by id.
 - A control that only one widget needs: `kind: 'own'`, its component and rules in a `*-option/` folder of the widget. `OPTIONS_FORM` gives it the rest of the config. If a second widget needs it, make it a kind.
+- Where an option goes. The config describes, it does nothing:
+  - Its label, choices, limits and conditions are in `OPTIONS`. KIP writes the error messages.
+  - It changes other values, fetches something or needs a look of its own: `own`.
+  - A property joins `core/widget/widget-options.ts` only if any widget can use it and it is said in one line. No rule language: conditions are plain functions.
 - An option that another one makes useless is disabled (`enabledWhen`). One that has no meaning for the type the user chose is not shown (`shownWhen`). Both keep its value.
 
 ## Config
 
 - Respect `isPathConfigurable` and `pathRequired` from the widget's path config.
-- Option changes must reach the widget through `runtime.options()`; the widget reacts, it does not read the form.
+- Option changes reach the widget through its config signal (`widgetConfig()`); the widget reacts, it does not read the form.
 - Saved configs from earlier versions must still open: normalize old values instead of rejecting them.
 - Device setup (electrical, engine, tanks): also see `.claude/rules/device-widgets.md`.

@@ -1,10 +1,9 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import type { IPathUpdate } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
-import { IWidgetSvcConfig, TankLayout } from '../../core/interfaces/widgets-interface';
 import { TState } from '../../core/interfaces/signalk-interfaces';
 import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
@@ -18,6 +17,7 @@ import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.dire
 import { shownValue, withStaleness } from '../../widget-kit/stale/stale-reading';
 import type { ITheme } from '../../core/theme/theme.service';
 import type { TankSnapshot, TankView } from './widget-tanks.types';
+import { DEFAULT_CONFIG, type TanksConfig, type TankLayout } from './widget-tanks.config';
 
 /**
  * Tank levels (Signal K `tanks.<type>.<id>`) as tank-gauge columns or rows: percentage, name and
@@ -55,7 +55,7 @@ export class WidgetTanksComponent {
   /** Descriptive tank values applyValue reads, often sent once: applied, but their staleness does not count. */
   private static readonly DESCRIPTIVE_KEYS: ReadonlySet<string> = new Set(['name', 'capacity']);
 
-  private readonly runtime = inject(WidgetRuntimeDirective);
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
   /** Signal K metadata of the tank paths, as their updates deliver it. */
@@ -73,8 +73,8 @@ export class WidgetTanksComponent {
     const tracked = this.trackedIds();
     return tracked.length ? tracked : this.discoveredIds();
   });
-  protected readonly layout = computed<TankLayout>(() => this.runtime.options()?.tankLayout === 'rows' ? 'rows' : 'columns');
-  protected readonly ignoreZones = computed(() => this.runtime.options()?.ignoreZones ?? false);
+  protected readonly layout = computed<TankLayout>(() => this.config().tankLayout === 'rows' ? 'rows' : 'columns');
+  protected readonly ignoreZones = computed(() => this.config().ignoreZones ?? false);
   /** Palette colours per tank type (unknown types: contrast), resolved once per theme. */
   private readonly typeColors = computed(() => {
     const theme = this.theme();
@@ -108,18 +108,17 @@ export class WidgetTanksComponent {
 
   constructor() {
     effect(() => {
-      const cfg = this.runtime.options();
-      if (!cfg) return;
+      const cfg = this.config();
       untracked(() => this.trackedIds.set(this.normalizeTracked(cfg)));
     });
 
     effect(() => {
-      if (!this.runtime.options()) return;
+      this.config();
       untracked(() => this.observeTanks());
     });
   }
 
-  private normalizeTracked(cfg: IWidgetSvcConfig): string[] {
+  private normalizeTracked(cfg: TanksConfig): string[] {
     const devices = cfg.tank?.trackedDevices;
     if (!Array.isArray(devices)) return [];
     const ids = devices

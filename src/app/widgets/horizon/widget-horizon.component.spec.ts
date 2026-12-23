@@ -6,7 +6,8 @@ import { WidgetHorizonComponent } from './widget-horizon.component';
 import { DEFAULT_CONFIG } from './widget-horizon.config';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
+import type { WidgetConfig } from '../../core/widget/widget-config';
 import type { IPathUpdate } from '../../core/data/data.service';
 
 const THEME = {
@@ -23,7 +24,7 @@ const THEME = {
 type PathKey = 'gaugePitchPath' | 'gaugeRollPath';
 
 /** Default config, with sampleTime 25 so gaugeTweenMs() is 0 and the needles move at once. */
-function configWith(overrides: Partial<IWidgetSvcConfig> = {}, paths: Partial<Record<PathKey, string | null>> = {}): IWidgetSvcConfig {
+function configWith(overrides: Partial<WidgetConfig> = {}, paths: Partial<Record<PathKey, string | null>> = {}): WidgetConfig {
   const base = DEFAULT_CONFIG;
   const basePaths = base.paths as Record<PathKey, IWidgetPath>;
   const pathFor = (key: PathKey): IWidgetPath => ({
@@ -35,14 +36,14 @@ function configWith(overrides: Partial<IWidgetSvcConfig> = {}, paths: Partial<Re
     ...base,
     paths: { gaugePitchPath: pathFor('gaugePitchPath'), gaugeRollPath: pathFor('gaugeRollPath') },
     ...overrides
-  } as IWidgetSvcConfig;
+  } as WidgetConfig;
 }
 
 describe('WidgetHorizonComponent', () => {
   let fixture: ComponentFixture<WidgetHorizonComponent>;
   let senders: Record<string, (value: unknown) => void>;
 
-  function render(config: IWidgetSvcConfig): HTMLElement {
+  function render(config: WidgetConfig): HTMLElement {
     TestBed.configureTestingModule({
       imports: [WidgetHorizonComponent],
       providers: [
@@ -249,7 +250,7 @@ describe('WidgetHorizonComponent', () => {
       },
       gauge: { type: 'horizon', noFrameVisible: false, faceColor: 'anthracite', invertPitch: true, invertRoll: false },
     };
-    const el = render(merge(cloneDeep(DEFAULT_CONFIG), saved) as IWidgetSvcConfig);
+    const el = render(merge(cloneDeep(DEFAULT_CONFIG), saved) as WidgetConfig);
     expect(el.querySelector('widget-title')?.textContent).toContain('Horizon');
     expect(Object.keys(senders)).toEqual(['gaugePitchPath', 'gaugeRollPath']);
     send('gaugePitchPath', 4);

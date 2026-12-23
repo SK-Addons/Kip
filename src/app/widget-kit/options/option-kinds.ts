@@ -1,6 +1,6 @@
 import { InjectionToken, type Type } from '@angular/core';
 import { disabled, type FieldTree, hidden, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { WidgetConfig } from '../../core/widget/widget-config';
 import { flatOptions, type OwnControl, type OwnOption, valueAt, type WidgetOption, type WidgetOptions } from '../../core/widget/widget-options';
 import { ColorOptionComponent } from './color-option/color-option.component';
 import { colorRules } from './color-option/color-rules';
@@ -38,7 +38,7 @@ export const OPTION_KINDS: { [K in Exclude<WidgetOption, OwnOption>['kind']]: Op
 /** The options dialog as a widget's own control sees it. */
 export interface OptionsForm {
   /** The form on the widget's whole config. */
-  readonly form: FieldTree<IWidgetSvcConfig>;
+  readonly form: FieldTree<WidgetConfig>;
 }
 /** For a widget's own control that needs more of the config than the field of its option. */
 export const OPTIONS_FORM = new InjectionToken<OptionsForm>('OPTIONS_FORM');
@@ -99,7 +99,7 @@ export function widgetOptionRules<C extends object>(config: SchemaPathTree<C>, o
       hidden(field, { when: ({ valueOf }) => !option.shownWhen!(valueOf(config as SchemaPath<C>)) });
     }
     if (option.kind === 'own') {
-      ownControlOf(option).rules?.(field as never, config as unknown as SchemaPathTree<IWidgetSvcConfig>);
+      ownControlOf(option).rules?.(field as never, config as never);
     } else {
       (OPTION_KINDS[option.kind] as OptionKind<WidgetOption>).rules?.(field as SchemaPath<never>, option, config as SchemaPath<never>);
     }

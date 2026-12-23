@@ -5,7 +5,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
 import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/input/gesture.directive';
 import { TwoFingerTapDirective } from '../../../core/input/two-finger-tap.directive';
-import { IWidget, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
+import { IWidget } from '../../../core/interfaces/widgets-interface';
+import type { WidgetConfig } from '../../../core/widget/widget-config';
 import type { NgCompInputs, NgGridStackWidget } from 'gridstack/dist/angular';
 import { BaseWidget } from 'gridstack/dist/angular';
 import { WidgetDataDirective } from '../../../core/widget/widget-data.directive';
@@ -151,7 +152,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       this.widgetProperties().config = merged;
     } else if (!this.widgetProperties().config) {
       // As a final fallback ensure config is at least an empty object to avoid Gridstack persisting undefined
-      this.widgetProperties().config = {} as IWidgetSvcConfig;
+      this.widgetProperties().config = {} as WidgetConfig;
     }
     return { widgetProperties: this.widgetProperties() } as NgCompInputs;
   }
@@ -162,7 +163,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
    * - Triggers diff-based reconfiguration for streams & metadata
    * @param cfg New user configuration fragment (already validated) or undefined to re-emit existing.
    */
-  private applyRuntimeConfig(cfg?: IWidgetSvcConfig): void {
+  private applyRuntimeConfig(cfg?: WidgetConfig): void {
     if (cfg) {
       this.runtime?.setRuntimeConfig?.(cfg);
     }
@@ -175,7 +176,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   }
 
   /** Has the live data follow the paths of the config, those of its lists included. */
-  private followPaths(config: IWidgetSvcConfig | undefined): void {
+  private followPaths(config: WidgetConfig | undefined): void {
     this.streams?.applyDataConfigDiff?.(config && this.widgetService.withListPaths(this.widgetProperties().type, config));
   }
 
@@ -204,7 +205,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
    * Lookup the saved configuration for this widget from the active dashboard.
    * Looks inside group widgets too.
    */
-  private getSavedConfigForSelf(): IWidgetSvcConfig | undefined {
+  private getSavedConfigForSelf(): WidgetConfig | undefined {
     try {
       const dashboards = this.dashboard.dashboards();
       const activeIdx = this.dashboard.activeDashboard();
@@ -221,7 +222,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
         return undefined;
       };
       const saved = findSelf((dashboards?.[activeIdx]?.configuration ?? []) as NgGridStackWidget[]);
-      return saved?.props?.widgetProperties?.config as IWidgetSvcConfig | undefined;
+      return saved?.props?.widgetProperties?.config as WidgetConfig | undefined;
     } catch {
       return undefined;
     }

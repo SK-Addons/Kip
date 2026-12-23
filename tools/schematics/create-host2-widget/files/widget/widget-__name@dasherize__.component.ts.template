@@ -1,6 +1,5 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IPathUpdate } from '../../core/data/data.service';
 import { ITheme } from '../../core/theme/theme.service';<% if (zonesSupport) { %>
@@ -23,40 +22,36 @@ export class <%= className %> {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);<% if (isNumber) { %>
   private readonly units = inject(UnitsService);<% } %>
-  private readonly config = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
-  private readonly pathConfig = computed<IWidgetPath | undefined>(() => {
-    const paths = this.config().paths as Record<string, IWidgetPath> | undefined;
-    return paths?.['signalKPath'];
-  });
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
+  private readonly pathConfig = computed(() => this.config().paths.signalKPath);
   private readonly value = signal<<%= valueType %> | null>(null);<% if (zonesSupport) { %>
   private readonly state = signal<TState | null>(null);<% } %>
   private streamRegistered = false;
 
-  protected readonly displayName = computed(() => this.config().displayName ?? '');
+  protected readonly displayName = computed(() => this.config().displayName);
   /** Name of the widget's colour: widget-layout gives it to the title and the content. */
-  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');<% if (zonesSupport) { %>
+  protected readonly colorRole = computed(() => this.config().color);<% if (zonesSupport) { %>
   /** Zone colour for alert states; nominal keeps the widget colour. */
   protected readonly valueColor = computed(() => {
     const state = this.state();
-    return resolveZoneAwareColor(state === States.Nominal ? null : state, paletteColorVar(this.colorRole()), this.theme(), !!this.config().ignoreZones);
+    return resolveZoneAwareColor(state === States.Nominal ? null : state, paletteColorVar(this.colorRole()), this.theme(), this.config().ignoreZones);
   });<% } %>
   protected readonly valueText = computed(() => {
     const value = this.value();
     if (value === null) return '--';<% if (isNumber) { %>
-    return formatFixed(value, 1, this.config().numDecimal ?? 1);<% } else { %>
+    return formatFixed(value, 1, this.config().numDecimal);<% } else { %>
     return String(value);<% } %>
   });<% if (isNumber) { %>
-  protected readonly unit = computed(() => this.units.getSymbol(this.pathConfig()?.convertUnitTo));<% } %>
+  protected readonly unit = computed(() => this.units.getSymbol(this.pathConfig().convertUnitTo));<% } %>
 
   constructor() {
     effect(() => {
       const pathCfg = this.pathConfig();
       untracked(() => {
         // The data directive follows later path changes itself: observe once.
-        if (this.streamRegistered || !pathCfg?.path) return;
+        if (this.streamRegistered || !pathCfg.path) return;
         this.streams.observe('signalKPath', (update: IPathUpdate) => {<% if (todoBlock) { %>
           // TODO: Process the value as the widget needs.<% if (isNumber) { %> It arrives converted to convertUnitTo.<% } %><% } %>
           const value = update.data.value as <%= valueType %> | null;

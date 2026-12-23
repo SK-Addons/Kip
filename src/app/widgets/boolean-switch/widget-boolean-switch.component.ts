@@ -3,9 +3,9 @@ import { SignalkRequestsService } from '../../core/signalk/signalk-requests.serv
 import { ITheme } from '../../core/theme/theme.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { BooleanControlComponent } from '../../widget-kit/controls/boolean-control/boolean-control.component';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import type { SwitchControl, SwitchPanelConfig } from './widget-boolean-switch.config';
+import { DEFAULT_CONFIG, type SwitchControl } from './widget-boolean-switch.config';
 
 @Component({
   selector: 'widget-boolean-switch',
@@ -19,13 +19,12 @@ export class WidgetBooleanSwitchComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  protected readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
   private readonly streams = inject(WidgetDataDirective, { optional: true });
 
   // Services / directives
   private readonly signalkRequestsService = inject(SignalkRequestsService);
 
-  private readonly config = computed(() => this.runtime?.options() as SwitchPanelConfig | undefined);
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
   /** The reading of each control that has one, by its id. */
   private readonly readings = signal<ReadonlyMap<string, boolean | null>>(new Map());
   protected readonly controls = computed(() =>

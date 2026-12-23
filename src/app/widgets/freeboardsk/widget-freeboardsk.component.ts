@@ -3,7 +3,6 @@ import { ConfigService } from '../../core/config/config.service';
 import { SignalKConnectionService } from '../../core/signalk/signalk-connection.service';
 import { Component, ElementRef, effect, inject, input, viewChild, untracked } from '@angular/core';
 import { SafePipe } from "./safe.pipe";
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { ThemeService, ITheme } from '../../core/theme/theme.service';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
 
@@ -29,7 +28,6 @@ export class WidgetFreeboardskComponent {
   public disableWidgetShell = input<boolean>(false);
   public swipeDisabled = input<boolean>(false);
 
-  private readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
   private readonly settings = inject(ConfigService).settings;
   private readonly themeService = inject(ThemeService);
   private readonly auth = inject(AuthenticationService);

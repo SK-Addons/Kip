@@ -18,6 +18,7 @@ function createHost2Widget(options) {
     const nameDashed = strings.dasherize(options.name);
     const selector = `widget-${nameDashed}`;
     const className = `Widget${strings.classify(options.name)}Component`;
+    const configType = `${strings.classify(options.name)}Config`;
     const definitionName = `${strings.camelize(options.name)}Widget`;
     const widgetFolder = `${WIDGETS_DIR}/${nameDashed}`;
     if (tree.exists(`${widgetFolder}/${selector}.component.ts`)) {
@@ -30,6 +31,7 @@ function createHost2Widget(options) {
       nameDashed,
       selector,
       className,
+      configType,
       definitionName,
       category,
       description: options.description || 'TODO: Describe the widget for the Add Widget dialog.',

@@ -1,12 +1,14 @@
-import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
-export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+export const DEFAULT_CONFIG = {
   widgetUrl: '',
   allowInput: false
-};
+} satisfies WidgetConfig;
 
-export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+export type IframeConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const OPTIONS: WidgetOptions<IframeConfig> = [
   { kind: 'text', key: 'widgetUrl', label: 'URL', placeholder: 'Enter URL to page/resource', inputType: 'url', wide: true },
   {
     kind: 'toggle', key: 'allowInput', wide: true,

@@ -12,7 +12,8 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { ConfigService } from '../../../core/config/config.service';
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
-import type { IPathArray, IWidgetPath, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
+import type { IPathArray, IWidgetPath } from '../../../core/interfaces/widgets-interface';
+import type { WidgetConfig } from '../../../core/widget/widget-config';
 import { normalizeDeviceSelections } from '../../../core/utils/tracked-devices.util';
 import { flatOptions, type ListItem, type ListOption, listOptions, type OptionHint, type PathSettings, valueAt, type WidgetOption, type WidgetOptions } from '../../../core/widget/widget-options';
 import { InvalidErrorStateMatcher } from '../../../widget-kit/options/invalid-error-state-matcher';
@@ -27,14 +28,14 @@ export { loadOwnControls } from '../../../widget-kit/options/option-kinds';
 
 export interface WidgetOptionsDialogData {
   /** The config to edit, with a value for every option. */
-  config: IWidgetSvcConfig;
+  config: WidgetConfig;
   /** What the widget lets the user set. */
   options: WidgetOptions;
   title: string;
 }
 
 /** The config as the form edits it: its paths by key. */
-type DialogConfig = Omit<IWidgetSvcConfig, 'paths'> & { paths: IPathArray };
+type DialogConfig = WidgetConfig & { paths: IPathArray };
 
 /** A line of the Display tab, or of a tab of the widget: a heading, a hint, or an option or a list with its field. */
 type DisplayRow = { kind: 'heading'; text: string } | OptionHint
@@ -60,7 +61,7 @@ type DisplayRow = { kind: 'heading'; text: string } | OptionHint
 })
 export class WidgetOptionsDialogComponent implements OptionsForm {
   protected readonly dialog = inject<WidgetOptionsDialogData>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject<MatDialogRef<WidgetOptionsDialogComponent, IWidgetSvcConfig>>(MatDialogRef);
+  private readonly dialogRef = inject<MatDialogRef<WidgetOptionsDialogComponent, WidgetConfig>>(MatDialogRef);
   private readonly data = inject(DataService);
   private readonly units = inject(UnitsService);
   private readonly settings = inject(ConfigService);
@@ -153,7 +154,7 @@ export class WidgetOptionsDialogComponent implements OptionsForm {
   protected save(event: Event): void {
     event.preventDefault();
     if (this.form().invalid()) return;
-    const config = structuredClone(this.config()) as IWidgetSvcConfig;
+    const config = structuredClone(this.config()) as WidgetConfig;
     normalizeDeviceSelections(config);
     this.dialogRef.close(config);
   }
