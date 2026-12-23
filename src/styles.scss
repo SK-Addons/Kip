@@ -358,8 +358,8 @@ body {
   width: min(90%, 480px);
   margin: 0;
   text-align: center;
-  font-size: 0.875rem;
-  letter-spacing: 0.04em;
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
   color: var(--mat-sys-outline);
 }
 

@@ -173,7 +173,7 @@ export class DialogService {
    */
   public openStartupProblemDialog(told: string): MatDialogRef<DialogChoiceComponent, boolean> {
     return this.openChoice({
-      title: 'KIP cannot start',
+      title: 'KIP Cannot Start',
       message: [told, 'Check the Signal K server and your connection. KIP keeps checking, and starts as soon as it can.'],
       primaryLabel: 'Try again'
     }, true);
