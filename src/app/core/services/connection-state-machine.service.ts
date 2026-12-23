@@ -165,6 +165,17 @@ export class ConnectionStateMachine implements OnDestroy {
   }
 
   /**
+   * Removes the WebSocket retry callback, when it is still the one given: the service that set it is going away,
+   * and a retry must not open a socket for it.
+   *
+   * @param callback The callback that service set.
+   * @example connectionStateMachine.clearWebSocketRetryCallback(this.retryCallback);
+   */
+  public clearWebSocketRetryCallback(callback: () => void): void {
+    if (this._webSocketRetryCallback === callback) this._webSocketRetryCallback = null;
+  }
+
+  /**
    * Start HTTP discovery process
    */
   public startHTTPDiscovery(reason = 'Connection request'): void {

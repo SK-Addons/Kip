@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
-import { computed, effect, inject, Injector, Service } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { computed, DestroyRef, effect, inject, Injector, Service } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import type { ISkHttpFailure, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { AuthenticationService } from '../session/authentication.service';
@@ -31,7 +31,8 @@ export interface IJsonPatchOperation {
  *
  * Every write goes through one queue and leaves only when the previous one has finished, so writes reach the
  * server in the order they were made. A write without an answer after 30 s is aborted, and the next one leaves.
- * Writes still waiting when the identity changes are dropped: they belonged to the previous user or device.
+ * Writes still waiting when the identity changes, or when the client is destroyed, are dropped: they belonged to
+ * the previous user or device.
  * Results never throw: see `ISkHttpResult`.
  *
  * @example
@@ -53,14 +54,10 @@ export class ApplicationDataApiClientService {
   public readonly ready = computed(() => this.discovery().discovered && this.auth.isSignedIn() && !!this.baseUrl());
 
   private queue: Promise<unknown> = Promise.resolve();
-  /**
-   * Counts the changes of identity (a user signs in or out, another user signs in, device access starts or
-   * ends). A write queued before the change belongs to the previous user or device: it is dropped, not sent.
-   */
-  private identity = 0;
+  private destroyed = false;
 
   constructor() {
-    this.auth.identityChanged$.pipe(takeUntilDestroyed()).subscribe(() => this.identity++);
+    inject(DestroyRef).onDestroy(() => this.destroyed = true);
   }
 
   /**
@@ -146,8 +143,9 @@ export class ApplicationDataApiClientService {
   }
 
   private enqueue<T>(send: () => Promise<ISkHttpResult<T>>): Promise<ISkHttpResult<T>> {
-    const identity = this.identity;
-    const result = this.queue.then(async () => identity === this.identity ? send() : CANCELLED);
+    // Checked when the write leaves, not when it is queued: the identity may change while it waits.
+    const identity = this.auth.identity();
+    const result = this.queue.then(async () => !this.destroyed && identity === this.auth.identity() ? send() : CANCELLED);
     this.queue = result;
     return result;
   }

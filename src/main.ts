@@ -1,4 +1,4 @@
-import { enableProdMode, importProvidersFrom, provideAppInitializer, provideCheckNoChangesConfig, provideZonelessChangeDetection, inject } from '@angular/core';
+import { enableProdMode, importProvidersFrom, provideAppInitializer, provideCheckNoChangesConfig, provideZonelessChangeDetection, inject, Injector } from '@angular/core';
 import { routes } from './app/app.routes';
 import { environment } from './environments/environment';
 import { AppComponent } from './app/app.component';
@@ -19,7 +19,8 @@ import { AuthenticationService } from './app/core/session/authentication.service
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialogConfig } from '@angular/material/dialog';
 import { MAT_BOTTOM_SHEET_DEFAULT_OPTIONS } from '@angular/material/bottom-sheet';
-import { BrowserModule, bootstrapApplication } from '@angular/platform-browser';
+import { BrowserModule, DomSanitizer, bootstrapApplication } from '@angular/platform-browser';
+import { MatIconRegistry } from '@angular/material/icon';
 import { AppNetworkInitService } from './app/core/services/app-initNetwork.service';
 import { ConnectionStateMachine } from './app/core/services/connection-state-machine.service';
 import { AuthenticationInterceptor } from './app/core/session/authentication-interceptor';
@@ -27,6 +28,7 @@ import { HTTP_INTERCEPTORS, withInterceptorsFromDi, provideHttpClient } from '@a
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { AppOverlayContainer } from './app/core/utils/app-overlay-container';
 import { RouterOverlayNavigationService } from './app/core/services/router-overlay-navigation.service';
+import { SettingsSyncService } from './app/core/config/settings-sync.service';
 import {
   Chart,
   CategoryScale,
@@ -137,6 +139,10 @@ bootstrapApplication(AppComponent, {
       provide: OverlayContainer,
       useClass: AppOverlayContainer,
     },
+    // KIP's own SVG icons, registered once for the app's lifetime.
+    provideAppInitializer(() => {
+      inject(MatIconRegistry).addSvgIconSet(inject(DomSanitizer).bypassSecurityTrustResourceUrl('assets/svg/icons.svg'));
+    }),
     /**
      * Bootstrap function that starts network, authentication and storage service
      * and gets the configuration from Signal K before app.component is started.
@@ -151,9 +157,12 @@ bootstrapApplication(AppComponent, {
      */
     provideAppInitializer(async () => {
       const appNetInitSvc = inject(AppNetworkInitService);
+      const injector = inject(Injector);
       // KIP restarts (reload, SSO provider): hold Angular's start, so no app service is created
       // and nothing reads or writes a configuration on a page that is going away.
       if (await appNetInitSvc.initNetworkServices() === 'restart') await new Promise<never>(() => undefined);
+      // The configuration is read: the sounds and the screen start with the user's settings.
+      injector.get(SettingsSyncService);
     }),
     // Ensure overlays (dialogs/bottom sheets) close on route navigation,
     // including standard routerLink clicks from overlay content.
