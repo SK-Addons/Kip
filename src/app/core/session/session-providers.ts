@@ -1,7 +1,6 @@
-import { Dialog } from '@angular/cdk/dialog';
-import type { Provider } from '@angular/core';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
-import { MatDialog } from '@angular/material/dialog';
+import { importProvidersFrom, type EnvironmentProviders, type Provider } from '@angular/core';
+import { MatBottomSheetModule } from '@angular/material/bottom-sheet';
+import { MatDialogModule } from '@angular/material/dialog';
 import { ConfigWriterService } from '../config/config-writer.service';
 import { ConfigService } from '../config/config.service';
 import { SettingsSyncService } from '../config/settings-sync.service';
@@ -75,8 +74,12 @@ export const SESSION_SERVICES = [
  * The dialogs and bottom sheets, provided again for the session: what they open injects from where they were
  * provided, so a dialog opened from the session finds the session's services. The app keeps its own, for the
  * dialogs of the startup and of the sign-in. The two share the list of what is open.
+ *
+ * They come from Material's modules, which bring the CDK dialog they are built on. Importing that one here would load
+ * it twice in the dev server, once a browser has Material's files in its cache (NG0912): the session's dialogs would
+ * then miss its services.
  */
-export const SESSION_DIALOGS = [Dialog, MatDialog, MatBottomSheet, DialogService];
+const SESSION_DIALOGS = [importProvidersFrom(MatDialogModule, MatBottomSheetModule), DialogService];
 
 /** Everything the session's injector provides. */
-export const SESSION_PROVIDERS: Provider[] = [...SESSION_SERVICES, ...SESSION_DIALOGS];
+export const SESSION_PROVIDERS: (Provider | EnvironmentProviders)[] = [...SESSION_SERVICES, ...SESSION_DIALOGS];
