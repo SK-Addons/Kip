@@ -3,13 +3,9 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { RouterOutlet } from '@angular/router';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { firstValueFrom } from 'rxjs';
-import { AuthenticationService } from '../../../core/session/authentication.service';
-import { keptBrowserConfig } from '../../../core/config/config-targets';
 import { isAutoUpgradable } from '../../../core/config/config-file';
 import { ConfigService } from '../../../core/config/config.service';
 import { ConfigurationUpgradeService } from '../../../core/config-upgrade/configuration-upgrade.service';
-import { AppNetworkInitService, IBootstrapIssue } from '../../../core/services/app-initNetwork.service';
 import { DashboardHistorySeriesSyncService } from '../../../core/services/dashboard-history-series-sync.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { DatasetStreamService } from '../../../core/services/dataset-stream.service';
@@ -22,17 +18,14 @@ import { SidebarsService } from '../../../core/services/sidebars.service';
 import { GestureDirective } from '../../../core/directives/gesture.directive';
 import { MenuActionsComponent } from '../../menus/menu-actions/menu-actions.component';
 import { MenuNotificationsComponent } from '../../menus/menu-notifications/menu-notifications.component';
-import { firstStartPrompt } from '../first-start-prompt';
 
 /** Time the notifications side bar takes to close: the alarm badge opens after it. */
 const BADGE_OPEN_DELAY_MS = 300;
 
 /**
- * What KIP shows for the user's session: the side bars, the pages and dashboards, the configuration upgrade, the
- * first start's question and the alarm badge. It starts the session's services that always run (datasets, history
+ * What KIP shows for the user's session: the side bars, the pages and dashboards, the configuration upgrade and
+ * the alarm badge. It starts the session's services that always run (datasets, history
  * series, remote control, notifications, shortcuts).
- *
- * The parent route of every page: what the session shows lives and ends with it.
  */
 @Component({
   selector: 'kip-session-shell',
@@ -41,9 +34,7 @@ const BADGE_OPEN_DELAY_MS = 300;
   imports: [MenuNotificationsComponent, MenuActionsComponent, RouterOutlet, MatSidenavModule, GestureDirective, MatProgressSpinnerModule]
 })
 export class SessionShellComponent {
-  private readonly auth = inject(AuthenticationService);
   private readonly config = inject(ConfigService);
-  private readonly appNetworkInit = inject(AppNetworkInitService);
   private readonly dashboard = inject(DashboardService);
   private readonly dialog = inject(DialogService);
   private readonly notificationOverlay = inject(NotificationOverlayService);
@@ -53,9 +44,7 @@ export class SessionShellComponent {
 
   private readonly upgradeMessagesRef = viewChild<ElementRef<HTMLUListElement> | undefined>('upgradeMessages');
   private readonly notificationsInfo = toSignal(inject(NotificationsService).observerNotificationsInfo());
-  private readonly bootstrapIssue = toSignal(this.appNetworkInit.bootstrapIssue$, { initialValue: { reason: 'none' } as IBootstrapIssue });
   private upgradeShown = false;
-  private missingConfigPromptShown = false;
   private scheduledBadgeOpen: number | null = null;
 
   constructor() {
@@ -103,41 +92,6 @@ export class SessionShellComponent {
       this.cancelBadgeOpen();
       this.notificationOverlay.close();
     });
-
-    effect(() => {
-      const issue = this.bootstrapIssue();
-      if (issue.reason !== 'missing-shared-config' || this.missingConfigPromptShown) return;
-      this.missingConfigPromptShown = true;
-      void this.startOnServer(issue.legacyUpgradeAvailable === true);
-    });
-
-    // The first start's answer gave a configuration (kept, fresh or upgraded): KIP goes on without restarting.
-    effect(() => {
-      if (this.config.status() !== 'ready' || this.bootstrapIssue().reason !== 'missing-shared-config') return;
-      untracked(() => this.appNetworkInit.completeFirstStart());
-    });
-  }
-
-  /**
-   * First start of a signed-in user or device that has no configuration on the server yet. With a choice
-   * to make (an older KIP configuration, or dashboards in this browser), KIP asks; otherwise it starts
-   * from the admin's default configuration template, else from its blank configuration.
-   */
-  private async startOnServer(olderConfig: boolean): Promise<void> {
-    const question = firstStartPrompt({
-      olderConfig,
-      browserConfig: keptBrowserConfig() !== null,
-      device: this.auth.isDeviceSession()
-    });
-    const keep = question !== null && await firstValueFrom(this.dialog.openChoiceDialog(question));
-    if (keep && olderConfig) {
-      void this.upgrade.runUpgrade();
-    } else if (keep) {
-      const kept = keptBrowserConfig();
-      if (kept) void this.config.replaceDocument(kept);
-    } else {
-      void this.config.resetConfiguration();
-    }
   }
 
   private cancelBadgeOpen(): void {

@@ -1,6 +1,6 @@
 import { Component, inject, effect, DestroyRef, untracked, computed } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { RouterOutlet } from '@angular/router';
+import { SessionShellComponent } from './kip-ui/session/session-shell/session-shell.component';
 import { AuthenticationService } from './core/session/authentication.service';
 import { LocalConfigService } from './core/config/local-config.service';
 import { AppLifecycleService } from './core/services/app-lifecycle.service';
@@ -33,12 +33,12 @@ export function activationPromptMessage(needs: readonly TActivationNeed[]): stri
 /**
  * KIP's root: what lasts as long as the app, whoever is signed in. The browser's swipes kept away, the change of
  * identity, the message that asks for a touch, the connection's toasts and chimes. What the user's session shows is
- * in `SessionShellComponent`, the parent route of every page.
+ * in `SessionShellComponent`.
  */
 @Component({
   selector: 'app-root',
   templateUrl: './app.component.html',
-  imports: [RouterOutlet]
+  imports: [SessionShellComponent]
 })
 export class AppComponent {
   private readonly _connectionStateMachine = inject(ConnectionStateMachine);

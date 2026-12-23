@@ -1,20 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject, Subject, of } from 'rxjs';
-import { Router } from '@angular/router';
 
 import { LocalConfigService } from '../config/local-config.service';
-import { ConfigService } from '../config/config.service';
 import { configAccessFor } from '../config/config-access';
-import { AppNetworkInitService } from './app-initNetwork.service';
+import { AppNetworkInitService, TStartupOutcome } from './app-initNetwork.service';
 import { SignalKConnectionService } from './signalk-connection.service';
 import { AuthenticationService } from '../session/authentication.service';
 import { SsoSignInService } from '../session/sso-sign-in.service';
 import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './connection-state-machine.service';
-import { SignalKDeltaService } from './signalk-delta.service';
-import { DataService } from './data.service';
 import { InternetReachabilityService } from './internet-reachability.service';
-import { DatasetStreamService } from './dataset-stream.service';
 import { DialogService } from './dialog.service';
 import { Injector, signal } from '@angular/core';
 import type { TSessionKind, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
@@ -70,10 +65,6 @@ describe('AppNetworkInitService', () => {
         startWebSocketConnection: vi.fn()
     };
 
-    const mockRouter = {
-        navigate: vi.fn().mockResolvedValue(true)
-    };
-
     /** The configuration ConfigService finds for the session: here, one that loads. */
     const mockConfig = {
         access: () => configAccessFor(session()),
@@ -87,12 +78,11 @@ describe('AppNetworkInitService', () => {
     const mockDatasetService = {
         waitUntilReady: vi.fn().mockResolvedValue(undefined)
     };
+    /** The session's first start: here, it gives a configuration at once. */
+    const firstStart = vi.fn().mockResolvedValue(true);
 
     const mockInjector = {
         get: vi.fn().mockImplementation((token: unknown) => {
-            if (token === DatasetStreamService) {
-                return mockDatasetService;
-            }
             if (token === DialogService) {
                 return mockDialogs;
             }
@@ -114,8 +104,8 @@ describe('AppNetworkInitService', () => {
         mockConnectionStateMachine.currentState = ConnectionState.Disconnected;
         mockConnectionStateMachine.isHTTPConnected.mockReturnValue(false);
         mockConnection.initializeConnection.mockReset().mockResolvedValue(undefined);
-        mockRouter.navigate.mockClear();
         mockDatasetService.waitUntilReady.mockClear();
+        firstStart.mockClear();
         fonts = Object.getOwnPropertyDescriptor(document, 'fonts');
         Object.defineProperty(document, 'fonts', { configurable: true, value: { load: vi.fn().mockResolvedValue([]) } });
         mockConnectionStateMachine.getHttpRetryWindowMs.mockClear();
@@ -130,16 +120,18 @@ describe('AppNetworkInitService', () => {
                 { provide: AuthenticationService, useValue: mockAuth },
             { provide: SsoSignInService, useValue: mockSso },
                 { provide: ConnectionStateMachine, useValue: mockConnectionStateMachine },
-                { provide: Router, useValue: mockRouter },
-                { provide: SignalKDeltaService, useValue: {} },
-                { provide: DataService, useValue: {} },
                 { provide: InternetReachabilityService, useValue: mockInternetReachability },
-                { provide: Injector, useValue: mockInjector },
-                { provide: ConfigService, useValue: mockConfig }
+                { provide: Injector, useValue: mockInjector }
             ]
         });
         service = TestBed.inject(AppNetworkInitService);
     });
+
+    /** Runs the whole startup: the app's part, then the session's part, as the router starts it. */
+    const start = async (): Promise<TStartupOutcome> => {
+        if (await service.initNetworkServices() === 'restart') return 'restart';
+        return service.startSession({ config: mockConfig, firstStart, datasets: mockDatasetService });
+    };
 
     it('should be created', () => {
         expect(service).toBeTruthy();
@@ -157,7 +149,7 @@ describe('AppNetworkInitService', () => {
         it('C2 loads the configuration from the server for a signed-in user, without asking to sign in', async () => {
             storeConnection(true);
             startWith('user');
-            expect(await service.initNetworkServices()).toBe('start');
+            expect(await start()).toBe('start');
             expect(mockConfig.loadForSession).toHaveBeenCalled();
             expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
         });
@@ -168,7 +160,7 @@ describe('AppNetworkInitService', () => {
             mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
             const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
             // The page reloads: the app does not start on it.
-            expect(await service.initNetworkServices()).toBe('restart');
+            expect(await start()).toBe('restart');
             expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
             expect(reload).toHaveBeenCalled();
             expect(mockConfig.loadForSession).not.toHaveBeenCalled();
@@ -187,7 +179,7 @@ describe('AppNetworkInitService', () => {
             mockAuth.requestDeviceAccess.mockResolvedValue(outcome);
             const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
 
-            await service.initNetworkServices();
+            await start();
 
             expect(mockAuth.requestDeviceAccess).toHaveBeenCalledWith(TestBed.inject(LocalConfigService).kipUUID());
             if (outcome === 'approved') {
@@ -219,7 +211,7 @@ describe('AppNetworkInitService', () => {
           startWithSso('signed-out', true);
           mockSso.autoSignIn.mockReturnValue('redirected');
           // The page leaves for the provider: the app does not start on it.
-          expect(await service.initNetworkServices()).toBe('restart');
+          expect(await start()).toBe('restart');
           expect(mockSso.autoSignIn).toHaveBeenCalled();
           expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
           // The page is leaving: this startup does not go on.
@@ -232,7 +224,7 @@ describe('AppNetworkInitService', () => {
           startWithSso('signed-out', true);
           mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
           vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
-          await service.initNetworkServices();
+          await start();
           expect(mockSso.autoSignIn).not.toHaveBeenCalled();
           expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
         });
@@ -243,7 +235,7 @@ describe('AppNetworkInitService', () => {
           mockSso.autoSignIn.mockReturnValue(outcome);
           mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
           vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
-          await service.initNetworkServices();
+          await start();
           expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
         });
 
@@ -252,7 +244,7 @@ describe('AppNetworkInitService', () => {
           startWithSso('signed-out', false);
           mockDialogs.openSignInDialog.mockReturnValue(of('sso'));
           const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
-          expect(await service.initNetworkServices()).toBe('restart');
+          expect(await start()).toBe('restart');
           expect(mockSso.autoSignIn).not.toHaveBeenCalled();
           expect(mockSso.signIn).toHaveBeenCalledWith(expect.objectContaining({ providerName: 'SSO' }));
           expect(reload).not.toHaveBeenCalled();
@@ -263,7 +255,7 @@ describe('AppNetworkInitService', () => {
         it('E11 starts the automatic attempts over once a user session comes back', async () => {
           storeConnection(true);
           startWithSso('user', true);
-          await service.initNetworkServices();
+          await start();
           expect(mockSso.resetAutoAttempts).toHaveBeenCalled();
         });
       });
@@ -273,40 +265,50 @@ describe('AppNetworkInitService', () => {
             startWith('anonymous');
             mockDialogs.openSignInDialog.mockReturnValue(of('continue'));
             const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
-            expect(await service.initNetworkServices()).toBe('start');
+            expect(await start()).toBe('start');
             expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
             expect(reload).not.toHaveBeenCalled();
             expect(signedInExpected()).toBe(false);
 
             mockDialogs.openSignInDialog.mockClear();
-            await service.initNetworkServices();
+            await start();
             expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
             expect(mockConfig.loadForSession).toHaveBeenCalled(); // this browser's configuration
         });
 
-        it('C2/C6 reports a first start when the server has no configuration for the user or device yet', async () => {
+        it('C2/C6 runs the first start during the startup when the server has no configuration for the user or device yet', async () => {
             storeConnection(true);
             startWith('user');
             mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'missing', legacyUpgradeAvailable: true });
-            await service.initNetworkServices();
-            let issue: unknown;
-            service.bootstrapIssue$.subscribe(value => issue = value).unsubscribe();
-            expect(issue).toMatchObject({ reason: 'missing-shared-config', statusCode: 404, legacyUpgradeAvailable: true });
+            let firstStartDone = false;
+            firstStart.mockImplementationOnce(async () => { firstStartDone = true; return true; });
+            mockDatasetService.waitUntilReady.mockImplementationOnce(async () => expect(firstStartDone).toBe(true));
 
-            // The user's answer gives a configuration: the startup is complete, without a restart.
-            service.completeFirstStart();
+            expect(await start()).toBe('start');
+
+            expect(firstStart).toHaveBeenCalledExactlyOnceWith(true);
             let status: unknown;
-            service.bootstrapIssue$.subscribe(value => issue = value).unsubscribe();
             service.bootstrapStatus$.subscribe(value => status = value).unsubscribe();
-            expect(issue).toEqual({ reason: 'none' });
-            expect(status).toBe('ready');
+            expect(status).toBe('ready'); // the session opens on the configuration the first start gave
+        });
+
+        it('starts degraded when the first configuration could not be saved', async () => {
+            storeConnection(true);
+            startWith('user');
+            mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'missing', legacyUpgradeAvailable: false });
+            firstStart.mockResolvedValueOnce(false);
+
+            expect(await start()).toBe('start');
+
+            let status: unknown;
+            service.bootstrapStatus$.subscribe(value => status = value).unsubscribe();
+            expect(status).toBe('degraded');
         });
 
         it('C1/C8 D10 starts without sign-in when the server security is off, with the configuration in the browser', async () => {
             storeConnection(true);
             startWith('open');
-            await service.initNetworkServices();
-            expect(mockRouter.navigate).not.toHaveBeenCalled();
+            expect(await start()).toBe('start');
             expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
             expect(mockConfig.loadForSession).toHaveBeenCalled();
         });
@@ -319,7 +321,7 @@ describe('AppNetworkInitService', () => {
                 mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
                 const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
 
-                await service.initNetworkServices();
+                await start();
 
                 expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
                 expect(reload).toHaveBeenCalledTimes(1);
@@ -334,7 +336,7 @@ describe('AppNetworkInitService', () => {
                 mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'error', status: 401 });
                 const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
 
-                expect(await service.initNetworkServices()).toBe('restart');
+                expect(await start()).toBe('restart');
                 mockAuth.isDeviceSession.set(false);
 
                 expect(mockAuth.deviceAccessRefused).toHaveBeenCalled();
@@ -342,14 +344,29 @@ describe('AppNetworkInitService', () => {
                 expect(reload).toHaveBeenCalledTimes(1);
             });
 
-            it('E4 continuing without signing in leaves the refused session and restarts without an account', async () => {
+            it('starts degraded, without holding the startup, when signing out after a refusal fails too', async () => {
+            storeConnection(true);
+            startWith('user');
+            mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'error', status: 401 });
+            mockDialogs.openSignInDialog.mockReturnValue(of('continue'));
+            mockAuth.logout.mockRejectedValueOnce(new Error('server down'));
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+            expect(await start()).toBe('start');
+
+            let status: unknown;
+            service.bootstrapStatus$.subscribe(value => status = value).unsubscribe();
+            expect(status).toBe('degraded');
+        });
+
+        it('E4 continuing without signing in leaves the refused session and restarts without an account', async () => {
                 storeConnection(true);
                 startWith('user');
                 mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'error', status: 401 });
                 mockDialogs.openSignInDialog.mockReturnValue(of('continue'));
                 const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
 
-                await service.initNetworkServices();
+                await start();
 
                 expect(mockAuth.logout).toHaveBeenCalled();
                 expect(reload).toHaveBeenCalledTimes(1);
@@ -391,7 +408,7 @@ describe('AppNetworkInitService', () => {
             shownWhileConnecting = statusLine.textContent ?? '';
         });
 
-        await service.initNetworkServices();
+        await start();
         status$.next(status('Signal K server discovered'));
 
         expect(shownWhileConnecting).toBe('HTTP connection failed. Retrying (1/3)...');
@@ -411,31 +428,31 @@ describe('AppNetworkInitService', () => {
             mockConnectionStateMachine.currentState = ConnectionState.HTTPRetrying;
         };
 
-        it('waits for the last retry before it gives up and opens the settings', async () => {
+        it('waits for the last retry before it gives up and goes on degraded', async () => {
             failFirstAttempt();
 
-            const startup = service.initNetworkServices();
+            let outcome: TStartupOutcome | undefined;
+            const startup = start().then(value => outcome = value);
             await new Promise(resolve => setTimeout(resolve)); // let the failed attempt run its course
-            expect(mockRouter.navigate).not.toHaveBeenCalled();
+            expect(outcome).toBeUndefined();
 
             state$.next(ConnectionState.PermanentFailure);
             await startup;
 
-            expect(mockRouter.navigate).toHaveBeenCalledWith(['/options']);
+            expect(outcome).toBe('start');
+            expect(mockConfig.loadForSession).not.toHaveBeenCalled();
             expect(bootstrapStatus()).toBe('degraded');
         });
 
         it('goes on with the startup when a retry connects', async () => {
             failFirstAttempt();
 
-            const startup = service.initNetworkServices();
+            const startup = start();
             await new Promise(resolve => setTimeout(resolve)); // let the failed attempt run its course
             mockConnectionStateMachine.isHTTPConnected.mockReturnValue(true);
             state$.next(ConnectionState.HTTPConnected);
-            await startup;
-
+            expect(await startup).toBe('start');
             expect(mockDatasetService.waitUntilReady).toHaveBeenCalled();
-            expect(mockRouter.navigate).not.toHaveBeenCalled();
             expect(bootstrapStatus()).toBe('ready');
         });
     });

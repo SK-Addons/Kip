@@ -28,7 +28,7 @@ import { HTTP_INTERCEPTORS, withInterceptorsFromDi, provideHttpClient } from '@a
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { AppOverlayContainer } from './app/core/utils/app-overlay-container';
 import { RouterOverlayNavigationService } from './app/core/services/router-overlay-navigation.service';
-import { SettingsSyncService } from './app/core/config/settings-sync.service';
+import { SessionStartService } from './app/core/session/session-start.service';
 import {
   Chart,
   CategoryScale,
@@ -143,26 +143,16 @@ bootstrapApplication(AppComponent, {
     provideAppInitializer(() => {
       inject(MatIconRegistry).addSvgIconSet(inject(DomSanitizer).bypassSecurityTrustResourceUrl('assets/svg/icons.svg'));
     }),
-    /**
-     * Bootstrap function that starts network, authentication and storage service
-     * and gets the configuration from Signal K before app.component is started.
-     *
-     * This is needed to ensure that the app has the configuration
-     * before it starts.
-     *
-     * app.component then starts all other services.
-     *
-     * @param {AppNetworkInitService} AppNetworkInitService instance
-     * @return {*} Promise once AppNetworkInitService is done; never settles when KIP restarts
-     */
+    // KIP's startup, under the startup spinner: the app's part (connection, session check, sign-in), then the
+    // session's (configuration, first start, datasets, live data).
     provideAppInitializer(async () => {
       const appNetInitSvc = inject(AppNetworkInitService);
       const injector = inject(Injector);
       // KIP restarts (reload, SSO provider): hold Angular's start, so no app service is created
       // and nothing reads or writes a configuration on a page that is going away.
-      if (await appNetInitSvc.initNetworkServices() === 'restart') await new Promise<never>(() => undefined);
-      // The configuration is read: the sounds and the screen start with the user's settings.
-      injector.get(SettingsSyncService);
+      const hold = () => new Promise<never>(() => undefined);
+      if (await appNetInitSvc.initNetworkServices() === 'restart') await hold();
+      if (await injector.get(SessionStartService).start() === 'restart') await hold();
     }),
     // Ensure overlays (dialogs/bottom sheets) close on route navigation,
     // including standard routerLink clicks from overlay content.

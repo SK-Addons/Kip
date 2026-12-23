@@ -134,6 +134,9 @@ First start of a user or device with no configuration on the server yet (C2, C6)
 - Else, no question.
 - Starting fresh is the S3 template, else KIP's blank configuration, saved on the server. The question
   has no close button: both answers lead to a usable configuration, which KIP shows without restarting.
+- The first start is part of the startup: the question shows over the startup spinner, like the sign-in
+  dialog before it, and KIP opens on the first dashboard of the configuration it gives. An accepted upgrade
+  shows its progress, then the upgraded dashboards.
 
 A write of the active configuration the server refuses: KIP checks the session first. Signed out or
 another identity: KIP restarts (E4). Rights lowered: KIP keeps the changes in memory (S5) and tells the

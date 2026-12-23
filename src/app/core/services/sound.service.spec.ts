@@ -74,6 +74,14 @@ describe('SoundService', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it('plays nothing until the session hands the user\'s settings', () => {
+    TestBed.resetTestingModule();
+    service = TestBed.inject(SoundService);
+
+    expect(service.soundOn()).toBe(false);
+    expect(service.appSoundsOn()).toBe(false);
+  });
+
   it('plays every sound through one audio context', async () => {
     activation.hasBeenActive.set(true);
 

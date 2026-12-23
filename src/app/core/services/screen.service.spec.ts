@@ -43,10 +43,13 @@ describe('ScreenService', () => {
     document.dispatchEvent(new Event('pointerup'));
     inGesture = false;
   };
-  const create = ({ supported = true, installed = false } = {}) => {
+  /** Starts the service; the session hands it the wake lock setting, unless `settingKnown` is false. */
+  const create = ({ supported = true, installed = false, settingKnown = true } = {}) => {
     Object.assign(screenfull, { isEnabled: supported });
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: installed } as MediaQueryList);
-    return TestBed.inject(ScreenService);
+    const service = TestBed.inject(ScreenService);
+    if (settingKnown) service.setWakeLockDisabled(false);
+    return service;
   };
 
   beforeEach(() => {
@@ -147,6 +150,16 @@ describe('ScreenService', () => {
     const service = create({ supported: false });
 
     expect(service.fullscreenSupported()).toBe(false);
+    await vi.waitFor(() => expect(held()).toBe(1));
+  });
+
+  it('keeps the screen on by itself only once the user\'s setting is known', async () => {
+    const service = create({ installed: true, settingKnown: false });
+    await settle();
+    expect(service.autoWakeLock()).toBe(false);
+    expect(request).not.toHaveBeenCalled();
+
+    service.setWakeLockDisabled(false);
     await vi.waitFor(() => expect(held()).toBe(1));
   });
 

@@ -1,40 +1,20 @@
-/**
-* This Service uses the APP_INITIALIZER feature to dynamically load
-* network service (SignalKConnection & Authentication) when the app is initialized,
-* before loading appComponent and other stuff.
-*
-* @usage must return a Promise in all cases or will block app from loading.
-* All execution in this service delays app start. Keep code small and simple.
-**/
 import { inject, Injectable, Injector } from '@angular/core';
-import { Router } from '@angular/router';
 import { HTTP_DISCOVERY_TIMEOUT_MS, SignalKConnectionService } from "./signalk-connection.service";
 import { AuthenticationService, needsSignInPage } from '../session/authentication.service';
-import { ConfigService } from '../config/config.service';
+import type { ConfigService } from '../config/config.service';
 import { SsoSignInService } from '../session/sso-sign-in.service';
 import { ssoProviderName } from '../session/sso-sign-in.util';
 import type { ISsoInfo } from '../interfaces/signalk-auth.interfaces';
 import { LocalConfigService } from '../config/local-config.service';
 import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
 import { DialogService } from './dialog.service';
-import { DataService } from './data.service';
-import { SignalKDeltaService } from './signalk-delta.service';
 import { ConnectionState, ConnectionStateMachine } from './connection-state-machine.service';
 import { InternetReachabilityService } from './internet-reachability.service';
-import { DatasetStreamService } from './dataset-stream.service';
-import { SHARED_CONFIG_NAME } from '../config/config-file';
+import type { DatasetStreamService } from './dataset-stream.service';
 
 /** Id of the status line under the startup spinner, in index.html. */
 const LOADER_STATUS_ID = 'loader-status';
 export type TBootstrapStatus = 'starting' | 'ready' | 'degraded';
-export type TBootstrapIssueReason = 'none' | 'missing-shared-config' | 'network-unreachable' | 'unauthorized' | 'unknown';
-
-/** The server has no configuration for this user or device yet: a first start. */
-class MissingConfigurationError extends Error {
-  constructor(readonly legacyUpgradeAvailable: boolean) {
-    super('[AppInit Network Service] No configuration on the server yet');
-  }
-}
 
 /** The configuration could not be read; `status` is the HTTP status, 0 without an answer. */
 class ConfigurationReadError extends Error {
@@ -52,19 +32,31 @@ class ServerUnreachableError extends Error {
   }
 }
 
-export interface IBootstrapIssue {
-  reason: TBootstrapIssueReason;
-  statusCode?: number;
-  sharedConfigName?: string;
-  legacyUpgradeAvailable?: boolean;
-}
-
 /**
  * How the startup ended. 'start': the app starts on this page. 'restart': KIP starts again on the next page
  * load (a reload, or the way back from the SSO provider), so nothing starts on this one.
  */
 export type TStartupOutcome = 'start' | 'restart';
 
+/** What the session's start needs from the session: its configuration, its first start and its datasets. */
+export interface ISessionStartParts {
+  config: Pick<InstanceType<typeof ConfigService>, 'loadForSession'>;
+  /**
+   * Gives a user or device that has no configuration on the server yet its first one.
+   *
+   * @param olderConfig An older KIP configuration is on the server.
+   * @returns False when the configuration it gives could not be saved.
+   */
+  firstStart(olderConfig: boolean): Promise<boolean>;
+  datasets: Pick<DatasetStreamService, 'waitUntilReady'>;
+}
+
+/**
+ * KIP's startup, before Angular creates the app, under the startup spinner of index.html, in two parts.
+ * - The app's part (`initNetworkServices()`): connects, checks the session, asks to sign in when needed.
+ * - The session's part (`startSession()`, through `SessionStartService`): loads the user's configuration, runs
+ *   the first start of a user or device that has none, loads the datasets, then opens the live data stream.
+ */
 @Injectable()
 export class AppNetworkInitService {
   /** A sign-in at startup reloads KIP: the rest of the startup must not run. */
@@ -73,29 +65,13 @@ export class AppNetworkInitService {
   private readonly connection = inject(SignalKConnectionService);
   private readonly auth = inject(AuthenticationService);
   private readonly localConfig = inject(LocalConfigService);
-  private readonly config = inject(ConfigService);
   private readonly sso = inject(SsoSignInService);
   private readonly connectionStateMachine = inject(ConnectionStateMachine);
-  private readonly router = inject(Router);
-  private readonly delta = inject(SignalKDeltaService); // Init to get data before app starts
-  private readonly data = inject(DataService); // Init to get data before app starts
   private readonly internetReachability = inject(InternetReachabilityService);
   private readonly injector = inject(Injector);
-  private datasetService: DatasetStreamService | null = null;
+  /** Why the app's part of the startup failed: the session's part reports it. */
+  private appFailure: unknown = null;
   private readonly _bootstrapStatus$ = new BehaviorSubject<TBootstrapStatus>('starting');
-  private readonly _bootstrapIssue$ = new BehaviorSubject<IBootstrapIssue>({ reason: 'none' });
-
-  /**
-   * A first start waited for the user's answer (`missing-shared-config`): once it gave a configuration, the
-   * startup is complete, without restarting KIP.
-   *
-   * @example if (config.status() === 'ready') appNetworkInit.completeFirstStart();
-   */
-  public completeFirstStart(): void {
-    if (this._bootstrapIssue$.value.reason !== 'missing-shared-config') return;
-    this._bootstrapIssue$.next({ reason: 'none' });
-    this._bootstrapStatus$.next('ready');
-  }
 
   private getErrorStatus(error: unknown): number | undefined {
     if (!error || typeof error !== 'object') {
@@ -106,8 +82,8 @@ export class AppNetworkInitService {
   }
 
   /**
-   * Runs KIP's startup before Angular creates the app: connects, checks the session, asks to sign in when
-   * needed, and loads the configuration.
+   * Runs the app's part of the startup, before Angular creates the app: connects, checks the session, and asks to
+   * sign in when needed. A failure is kept for the session's part, which reports it.
    *
    * @returns 'restart' when KIP restarts (a reload, or the SSO provider): the caller must then hold the
    *   app's start, so nothing reads or writes a configuration on a page that is going away. Else 'start'.
@@ -116,95 +92,96 @@ export class AppNetworkInitService {
    * if (await appNetworkInit.initNetworkServices() === 'restart') await new Promise(() => undefined);
    */
   public async initNetworkServices(): Promise<TStartupOutcome> {
-    await this.runStartup();
-    return this.restarting ? 'restart' : 'start';
-  }
-
-  private async runStartup(): Promise<void> {
-    let startupDegraded = false;
-    // The spinner shows the connection steps until Angular replaces it with the app.
+    // The spinner shows the connection steps until the app starts.
     const connectionSteps = this.connectionStateMachine.status$.subscribe(status => this.showStartupStep(status.message));
     this.preloadFonts();
     this.internetReachability.start();
-
     try {
       // The session check needs only the page's address: it runs while the server is discovered.
       const sessionCheck = this.auth.refreshLoginStatus();
       await this.connectToServer();
 
       this.showStartupStep('Checking sign-in...');
-      let session = await sessionCheck;
+      const session = await sessionCheck;
       if (session.kind === 'user') this.sso.resetAutoAttempts();
-      if (needsSignInPage(session, this.localConfig.signInExpected())) {
-        if (await this.signInAtStartup()) return;
-        session = this.auth.session();
-      }
-
-      // Where the configuration is read follows the session: the server for a signed-in user or device, else the browser.
-      this.showStartupStep('Loading configuration...');
-      const found = await this.config.loadForSession();
-      if (found.kind === 'missing') throw new MissingConfigurationError(found.legacyUpgradeAvailable);
-      if (found.kind === 'error') throw new ConfigurationReadError(found.status);
-
-      this._bootstrapIssue$.next({ reason: 'none' });
-
-      // Seed datasets after authentication (if required) so History API calls are authenticated.
-      // This ensures all chart data is ready before any widget components are created.
-      this.showStartupStep('Loading history...');
-      await this.getDatasetService().waitUntilReady();
-
+      if (needsSignInPage(session, this.localConfig.signInExpected())) await this.signInAtStartup();
     } catch (error) {
-      startupDegraded = true;
-      const status = this.getErrorStatus(error);
-      if (error instanceof MissingConfigurationError) {
-        const { legacyUpgradeAvailable } = error;
-        this._bootstrapIssue$.next({
-          reason: 'missing-shared-config',
-          statusCode: 404,
-          sharedConfigName: SHARED_CONFIG_NAME,
-          legacyUpgradeAvailable
-        });
-      } else if (status === 0) {
-        this._bootstrapIssue$.next({ reason: 'network-unreachable', statusCode: 0 });
-      } else if (status === 401) {
-        this._bootstrapIssue$.next({ reason: 'unauthorized', statusCode: 401 });
-      } else {
-        this._bootstrapIssue$.next({ reason: 'unknown', statusCode: status });
-      }
-
-      if (status === 0) {
-        if (this.connectionStateMachine.isHTTPConnected()) {
-          console.warn('[AppInit Network Service] Server reachable, but a later startup request failed. Skipping fallback route.');
-        } else {
-          console.warn("[AppInit Network Service] Initialization failed after HTTP retries. Redirecting to settings page.");
-          await this.router.navigate(['/options']);
-        }
-      } else if (status === 401) {
-        // A device the server refuses: forget its access, then the restart offers the normal choice (E6).
-        if (this.auth.isDeviceSession()) {
-          console.warn("[AppInit Network Service] Initialization failed. The server refuses this device's access.");
-          this.auth.deviceAccessRefused();
-          this.restart();
-          return;
-        }
-        console.warn("[AppInit Network Service] Initialization failed. Unauthorized access. Asking to sign in.");
-        if (await this.signInAtStartup()) return;
-        // Continuing without signing in: leave the refused session and start again without an account.
-        await this.auth.logout();
-        this.restart();
-        return;
-      } else {
-        console.warn("[AppInit Network Service] Initialization failed. Error: ", JSON.stringify(error));
-        await this.router.navigate(['/options']);
-      }
-      console.warn('[AppInit Network Service] Startup continuing in degraded mode to allow UI feedback.');
-      this._bootstrapStatus$.next('degraded');
-      return;
+      this.appFailure = error;
     } finally {
       connectionSteps.unsubscribe();
-      // KIP reloads after a sign-in at startup: nothing more to start on this page.
-      if (!this.restarting) this.finishStartup(startupDegraded);
     }
+    return this.restarting ? 'restart' : 'start';
+  }
+
+  /**
+   * Runs the session's part of the startup, once the app's part is done: loads the session's configuration (where
+   * it is read follows the session), gives a user or device without one its first configuration, loads the
+   * datasets so the widgets find their data, then opens the live data stream. A startup that failed goes on
+   * degraded: KIP shows the session without the user's configuration, until the page is reloaded.
+   *
+   * @param session The session's configuration, first start and datasets.
+   * @returns 'restart' when KIP restarts, else 'start'.
+   *
+   * @example const outcome = await appNetworkInit.startSession({ config, firstStart, datasets });
+   */
+  public async startSession(session: ISessionStartParts): Promise<TStartupOutcome> {
+    const connectionSteps = this.connectionStateMachine.status$.subscribe(status => this.showStartupStep(status.message));
+    let degraded = false;
+    try {
+      if (this.appFailure) throw this.appFailure;
+      this.showStartupStep('Loading configuration...');
+      const found = await session.config.loadForSession();
+      if (found.kind === 'error') throw new ConfigurationReadError(found.status);
+      if (found.kind === 'missing') {
+        this.showStartupStep('Preparing the configuration...');
+        if (!await session.firstStart(found.legacyUpgradeAvailable)) throw new Error('[AppInit Network Service] The first configuration could not be saved');
+      }
+
+      // Datasets after authentication, so History API calls are authenticated, and before any widget is created.
+      this.showStartupStep('Loading history...');
+      await session.datasets.waitUntilReady();
+    } catch (error) {
+      degraded = true;
+      try {
+        await this.startDegraded(error);
+      } catch (failure) {
+        // Signing in again or signing out failed too: KIP still starts, degraded.
+        console.error('[AppInit Network Service] The degraded startup failed', failure);
+        this._bootstrapStatus$.next('degraded');
+      }
+    } finally {
+      connectionSteps.unsubscribe();
+      // KIP restarts: nothing more to start on this page.
+      if (!this.restarting) this.finishStartup(degraded);
+    }
+    return this.restarting ? 'restart' : 'start';
+  }
+
+  /** Goes on degraded, so the user gets feedback. A refused session asks to sign in, or restarts. */
+  private async startDegraded(error: unknown): Promise<void> {
+    const status = this.getErrorStatus(error);
+    if (status === 401) {
+      // A device the server refuses: forget its access, then the restart offers the normal choice (E6).
+      if (this.auth.isDeviceSession()) {
+        console.warn("[AppInit Network Service] Initialization failed. The server refuses this device's access.");
+        this.auth.deviceAccessRefused();
+        this.restart();
+        return;
+      }
+      console.warn("[AppInit Network Service] Initialization failed. Unauthorized access. Asking to sign in.");
+      if (await this.signInAtStartup()) return;
+      // Continuing without signing in: leave the refused session and start again without an account.
+      await this.auth.logout();
+      this.restart();
+      return;
+    }
+    if (status === 0) {
+      console.warn('[AppInit Network Service] The server could not be reached, or gave no answer.');
+    } else {
+      console.warn('[AppInit Network Service] Initialization failed. Error: ', JSON.stringify(error));
+    }
+    console.warn('[AppInit Network Service] Startup continuing in degraded mode to allow UI feedback.');
+    this._bootstrapStatus$.next('degraded');
   }
 
   /** Marks startup done (or degraded), then opens the WebSocket. */
@@ -234,26 +211,6 @@ export class AppNetworkInitService {
    */
   public get bootstrapStatus$(): Observable<TBootstrapStatus> {
     return this._bootstrapStatus$.asObservable();
-  }
-
-  /**
-   * Emits detailed bootstrap issue metadata for degraded startup scenarios.
-   *
-   * @returns {Observable<IBootstrapIssue>} Stream of bootstrap issue descriptors.
-   *
-   * @example
-   * this.appNetworkInit.bootstrapIssue$
-   *   .subscribe(issue => console.log(issue.reason, issue.sharedConfigName));
-   */
-  public get bootstrapIssue$(): Observable<IBootstrapIssue> {
-    return this._bootstrapIssue$.asObservable();
-  }
-
-  private getDatasetService(): DatasetStreamService {
-    if (!this.datasetService) {
-      this.datasetService = this.injector.get(DatasetStreamService);
-    }
-    return this.datasetService;
   }
 
   /**

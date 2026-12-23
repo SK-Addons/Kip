@@ -1,7 +1,6 @@
 import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppLifecycleService } from './app-lifecycle.service';
-import { DEFAULT_SETTINGS } from '../config/config-settings';
 import type { INotificationConfig } from '../interfaces/app-settings.interfaces';
 import { UserActivationService } from './user-activation.service';
 
@@ -55,7 +54,8 @@ type NavigatorWithAudioSession = Navigator & { audioSession?: { type: string } }
  *   disables all sounds or mutes the app sounds.
  * - Alarm sounds (`loop()`): the caller decides when they play.
  *
- * The service outlives the user's session: the session hands it its settings (`applySettings()`).
+ * The service outlives the user's session: the session hands it its settings (`applySettings()`). Until then, it
+ * plays nothing and starts no audio.
  *
  * Browsers play sounds only after the user touched the page. When the browser holds the audio back, the service asks
  * `UserActivationService` for a touch and starts the audio during it: the loops then play, the short sounds asked for
@@ -70,11 +70,12 @@ type NavigatorWithAudioSession = Navigator & { audioSession?: { type: string } }
 @Service()
 export class SoundService {
   private readonly activation = inject(UserActivationService);
-  private readonly settings = signal<TSoundSettings>(DEFAULT_SETTINGS.notificationConfig.sound);
-  /** True unless the user disabled all sounds. */
-  public readonly soundOn = computed(() => !this.settings().disableSound);
+  /** The user's settings, unknown until the session hands them. */
+  private readonly settings = signal<TSoundSettings | null>(null);
+  /** True once the user's settings are known, unless they disabled all sounds. */
+  public readonly soundOn = computed(() => this.settings()?.disableSound === false);
   /** True when the app sounds play: sounds on, and app sounds not muted. */
-  public readonly appSoundsOn = computed(() => this.soundOn() && !this.settings().muteApp);
+  public readonly appSoundsOn = computed(() => this.soundOn() && !this.settings()?.muteApp);
 
   private context: AudioContext | null = null;
   private readonly buffers = new Map<TSoundName, Promise<AudioBuffer | null>>();
