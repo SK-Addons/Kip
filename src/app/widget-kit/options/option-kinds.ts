@@ -1,5 +1,5 @@
 import type { Type } from '@angular/core';
-import { disabled, type FieldTree, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
+import { disabled, type FieldTree, hidden, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
 import { valueAt, type WidgetOption } from '../../core/widget/widget-options';
 import { ColorOptionComponent } from './color-option/color-option.component';
 import { colorRules } from './color-option/color-rules';
@@ -42,7 +42,7 @@ export function fieldOf(form: object, option: { key: string }): FieldTree<unknow
 }
 
 /**
- * The rules of the form that come from the options: those of each kind, and what can be changed now. To call in the
+ * The rules of the form that come from the options: those of each kind, and what is shown and can be changed now. To call in the
  * form's schema.
  *
  * @param config The widget's config in the schema, or an item of a list.
@@ -54,6 +54,9 @@ export function widgetOptionRules<C extends object>(config: SchemaPathTree<C>, o
     const field = valueAt<SchemaPath<unknown>>(config, option.key);
     if (option.enabledWhen) {
       disabled(field, { when: ({ valueOf }) => !option.enabledWhen!(valueOf(config as SchemaPath<C>)) });
+    }
+    if (option.shownWhen) {
+      hidden(field, { when: ({ valueOf }) => !option.shownWhen!(valueOf(config as SchemaPath<C>)) });
     }
     (OPTION_KINDS[option.kind] as OptionKind<WidgetOption>).rules?.(field as SchemaPath<never>, option);
   }

@@ -25,6 +25,7 @@
 
 // What the path is for: the group heading of its card (`.options-section-title`'s role).
 .path-title {
+  margin-bottom: 10px;
   font: var(--mat-sys-title-small);
   letter-spacing: var(--mat-sys-title-small-tracking);
   color: var(--mat-sys-primary);

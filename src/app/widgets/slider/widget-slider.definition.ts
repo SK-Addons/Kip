@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-slider.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-slider.config';
 
 export const sliderWidget: WidgetDefinition = {
   selector: 'widget-slider',
@@ -12,5 +12,6 @@ export const sliderWidget: WidgetDefinition = {
   defaultHeight: 4,
   category: 'Core',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-slider.component').then(m => m.WidgetSliderComponent),
 };

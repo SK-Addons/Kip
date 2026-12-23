@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-position.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-position.config';
 
 export const positionWidget: WidgetDefinition = {
   selector: 'widget-position',
@@ -12,5 +12,6 @@ export const positionWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Core',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-position.component').then(m => m.WidgetPositionComponent),
 };

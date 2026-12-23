@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-iframe.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-iframe.config';
 
 export const iframeWidget: WidgetDefinition = {
   selector: 'widget-iframe',
@@ -12,5 +12,6 @@ export const iframeWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Component',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-iframe.component').then(m => m.WidgetIframeComponent),
 };

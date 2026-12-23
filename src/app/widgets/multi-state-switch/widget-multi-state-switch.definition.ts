@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-multi-state-switch.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-multi-state-switch.config';
 
 export const multiStateSwitchWidget: WidgetDefinition = {
   selector: 'widget-multi-state-switch',
@@ -12,5 +12,6 @@ export const multiStateSwitchWidget: WidgetDefinition = {
   defaultHeight: 4,
   category: 'Core',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-multi-state-switch.component').then(m => m.WidgetMultiStateSwitchComponent),
 };

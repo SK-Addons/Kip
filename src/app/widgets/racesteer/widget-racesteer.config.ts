@@ -1,4 +1,5 @@
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   supportAutomaticHistoricalSeries: false,
@@ -31,3 +32,30 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   tackEnable: true,
   waypointVmgEnable: true
 };
+
+export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+  {
+    kind: 'group', label: 'Wind Guides', options: [
+      { kind: 'toggle', key: 'laylineEnable', label: 'Target Laylines', wide: true },
+      { kind: 'toggle', key: 'windSectorEnable', label: 'Wind Sectors' },
+      { kind: 'number', key: 'windSectorWindowSeconds', label: 'Sector Duration (sec)', placeholder: 'Select or enter duration...', min: 1, max: 90 }
+    ]
+  },
+  {
+    kind: 'group', label: 'Markers', options: [
+      { kind: 'toggle', key: 'waypointEnable', label: 'Next Waypoint' },
+      { kind: 'toggle', key: 'driftEnable', label: 'Drift', wide: true }
+    ]
+  },
+  {
+    kind: 'group', label: 'Corner Readouts', options: [
+      { kind: 'toggle', key: 'twsEnable', label: 'True Wind Speed (top left)' },
+      { kind: 'toggle', key: 'speedEnable', label: 'Boat Speed (top right)' },
+      { kind: 'toggle', key: 'tackEnable', label: 'Tack / Gybe (bottom left)' },
+      {
+        kind: 'toggle', key: 'waypointVmgEnable', label: 'Waypoint VMG (bottom right)',
+        enabledWhen: config => config.waypointEnable === true
+      }
+    ]
+  }
+];

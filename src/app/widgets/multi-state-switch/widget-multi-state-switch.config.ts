@@ -1,4 +1,5 @@
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   displayName: 'Switch Label',
@@ -22,3 +23,9 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   },
   color: 'contrast',
 };
+
+export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display' },
+  { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
+  { kind: 'color', key: 'color', label: 'Color', wide: true }
+];

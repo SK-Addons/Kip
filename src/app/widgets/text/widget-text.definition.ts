@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-text.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-text.config';
 
 export const textWidget: WidgetDefinition = {
   selector: 'widget-text',
@@ -12,5 +12,6 @@ export const textWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Core',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-text.component').then(m => m.WidgetTextComponent),
 };

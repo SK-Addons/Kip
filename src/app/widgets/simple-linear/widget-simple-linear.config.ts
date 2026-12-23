@@ -1,4 +1,5 @@
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   supportAutomaticHistoricalSeries: true,
@@ -24,3 +25,17 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   ignoreZones: false,
   color: 'contrast'
 };
+
+export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
+  { kind: 'number', key: 'displayScale.lower', label: 'Scale Start', placeholder: 'Enter number...' },
+  { kind: 'number', key: 'displayScale.upper', label: 'Scale End', placeholder: 'Enter number...' },
+  { kind: 'number', key: 'numInt', label: 'Integer Places', min: 1, max: 5, required: true },
+  { kind: 'number', key: 'numDecimal', label: 'Decimal Places', min: 0, max: 5, required: true },
+  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
+  {
+    kind: 'select', key: 'gauge.unitLabelFormat', label: 'Unit Label', wide: true,
+    choices: [{ value: 'full', label: 'Full Label' }, { value: 'abr', label: 'First Letter Only' }]
+  },
+  { kind: 'color', key: 'color', label: 'Color', wide: true }
+];

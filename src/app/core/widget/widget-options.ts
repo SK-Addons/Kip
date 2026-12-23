@@ -21,6 +21,11 @@ interface OptionBase<C extends object, V> {
   wide?: boolean;
   /** The option can be changed only while this holds for the config being edited. Its value is kept meanwhile. */
   enabledWhen?(config: C): boolean;
+  /**
+   * The option has a meaning only while this holds, such as the settings of one type of gauge. It is not shown nor checked
+   * otherwise, and its value is kept.
+   */
+  shownWhen?(config: C): boolean;
 }
 
 /** A line of text. */
@@ -28,6 +33,8 @@ export interface TextOption<C extends object = object> extends OptionBase<C, str
   kind: 'text';
   placeholder?: string;
   required?: boolean;
+  /** What the text is, for the keyboard of a touch screen. A line of text by default. */
+  inputType?: 'url';
 }
 
 /** A number, within limits when it has some. */
@@ -83,6 +90,13 @@ export interface OptionGroup<C extends object = object> {
   options: readonly (WidgetOption<C> | OptionHint)[];
 }
 
+/** Options with a tab of their own. */
+export interface OptionTab<C extends object = object> {
+  kind: 'tab';
+  label: string;
+  options: readonly (WidgetOption<C> | OptionHint)[];
+}
+
 /** An item of a list: KIP gives each one its id, which also names its path for `WidgetDataDirective.observe()`. */
 export interface ListItem {
   id: string;
@@ -125,7 +139,7 @@ export interface ListOption<C extends object = object, I extends ListItem = List
  *   { kind: 'toggle', key: 'gauge.invertPitch', label: 'Reverse Pitch Axis', enabledWhen: config => !!config.gauge?.showPitch }
  * ];
  */
-export type WidgetOptions<C extends object = object> = readonly (WidgetOption<C> | OptionGroup<C> | ListOption<C>)[];
+export type WidgetOptions<C extends object = object> = readonly (WidgetOption<C> | OptionHint | OptionGroup<C> | OptionTab<C> | ListOption<C>)[];
 
 /**
  * What the key of an option names, in a config, a form or its schema.
@@ -140,7 +154,7 @@ export function valueAt<T>(root: object, key: string): T {
 }
 
 /**
- * The options of a widget in one list, groups opened. Its lists of items are apart: `listOptions()`.
+ * The options of a widget in one list, groups and tabs opened. Its lists of items are apart: `listOptions()`.
  *
  * @param options The widget's options.
  * @returns Its options, without headings and hints.
@@ -148,7 +162,7 @@ export function valueAt<T>(root: object, key: string): T {
  */
 export function flatOptions(options: WidgetOptions): WidgetOption[] {
   return options
-    .flatMap((item): readonly (WidgetOption | OptionHint | ListOption)[] => item.kind === 'group' ? item.options : [item])
+    .flatMap((item): readonly (WidgetOption | OptionHint | ListOption)[] => item.kind === 'group' || item.kind === 'tab' ? item.options : [item])
     .filter((item): item is WidgetOption => item.kind !== 'hint' && item.kind !== 'list');
 }
 

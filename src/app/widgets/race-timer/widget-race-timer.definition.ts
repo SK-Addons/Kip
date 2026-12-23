@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-race-timer.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-race-timer.config';
 
 export const raceTimerWidget: WidgetDefinition = {
   selector: 'widget-racetimer',
@@ -12,5 +12,6 @@ export const raceTimerWidget: WidgetDefinition = {
   defaultHeight: 7,
   category: 'Racing',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-race-timer.component').then(m => m.WidgetRaceTimerComponent),
 };

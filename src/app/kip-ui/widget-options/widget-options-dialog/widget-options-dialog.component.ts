@@ -34,7 +34,7 @@ export interface WidgetOptionsDialogData {
 /** The config as the form edits it: its paths by key. */
 type DialogConfig = Omit<IWidgetSvcConfig, 'paths'> & { paths: IPathArray };
 
-/** A line of the Display tab: a heading, a hint, or an option with its field. */
+/** A line of the Display tab, or of a tab of the widget: a heading, a hint, or an option with its field. */
 type DisplayRow = { kind: 'heading'; text: string } | OptionHint | { kind: 'option'; option: WidgetOption; field: FieldTree<unknown> };
 
 /**
@@ -80,9 +80,11 @@ export class WidgetOptionsDialogComponent {
     }
   });
 
-  protected readonly rows: DisplayRow[] = this.dialog.options.filter(item => item.kind !== 'list').flatMap(item => item.kind === 'group'
+  protected readonly rows: DisplayRow[] = this.dialog.options.filter(item => item.kind !== 'list' && item.kind !== 'tab').flatMap(item => item.kind === 'group'
     ? [{ kind: 'heading' as const, text: item.label }, ...item.options.map(option => this.rowOf(option))]
     : [this.rowOf(item)]);
+  protected readonly tabs = this.dialog.options.filter(item => item.kind === 'tab')
+    .map(({ label, options }) => ({ label, rows: options.map(option => this.rowOf(option)) }));
   protected readonly lists = listOptions(this.dialog.options).map(option => ({ option, field: fieldOf(this.form, option) as FieldTree<ListItem[]> }));
   protected readonly pathFields = this.pathKeys.map(key => ({ key, field: this.form.paths[key] as FieldTree<IWidgetPath> }));
   protected readonly ownPathsField = this.form.filterSelfPaths as FieldTree<boolean> | undefined;

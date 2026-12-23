@@ -1,4 +1,5 @@
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   displayName: 'Static Label',
@@ -7,3 +8,11 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   noBgColor: true,
   wordWrap: false
 };
+
+export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
+  { kind: 'color', key: 'color', label: 'Color', wide: true },
+  { kind: 'toggle', key: 'wordWrap', label: 'Word wrap' },
+  { kind: 'toggle', key: 'noBgColor', label: 'Disable background color' },
+  { kind: 'color', key: 'bgColor', label: 'Background Color' }
+];

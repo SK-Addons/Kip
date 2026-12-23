@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-gauge-ng-radial.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-gauge-ng-radial.config';
 
 export const gaugeNgRadialWidget: WidgetDefinition = {
   selector: 'widget-gauge-ng-radial',
@@ -12,5 +12,6 @@ export const gaugeNgRadialWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Gauge',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-gauge-ng-radial.component').then(m => m.WidgetGaugeNgRadialComponent),
 };
