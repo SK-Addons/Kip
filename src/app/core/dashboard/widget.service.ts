@@ -10,12 +10,6 @@ import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 
 export const WIDGET_CATEGORIES = ['Core', 'Gauge', 'Component', 'Racing'] as const;
 export type TWidgetCategories = typeof WIDGET_CATEGORIES[number];
-export enum WidgetCategories {
-  Core = "Core",
-  Gauge = "Gauge",
-  Component = "Component",
-  Racing = "Racing"
-}
 /**
  * WidgetDescription defines the metadata and plugin dependencies for a widget.
  *

@@ -202,7 +202,7 @@ import { PluginConfigClientService } from './app/core/plugin/plugin-config-clien
 import { WidgetRuntimeDirective } from './app/core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from './app/core/widget/widget-data.directive';
 import { ENVIRONMENT_INITIALIZER, signal, inject as diInject, provideZonelessChangeDetection } from '@angular/core';
-import type { IWidgetPath, IWidgetSvcConfig } from './app/core/interfaces/widgets-interface';
+import type { IWidgetSvcConfig } from './app/core/interfaces/widgets-interface';
 import type {
   IPluginApiCapabilities,
   IPluginApiResult,
@@ -284,13 +284,8 @@ const ActivatedRouteStub = {
 interface IEndpointStatusStub { operation: number; httpServiceUrl?: string; WsServiceUrl?: string; subscribeAll?: boolean }
 class SignalKConnectionServiceStub {
   public serverServiceEndpoint$ = new BehaviorSubject<IEndpointStatusStub>({ operation: 0, httpServiceUrl: '', WsServiceUrl: '', subscribeAll: false });
-  public serverVersion$ = new BehaviorSubject<string | null>(null);
   // Server base URL, for services building API URLs
   public serverUrl = 'http://localhost';
-
-  getServiceEndpointStatusAsO() {
-    return this.serverServiceEndpoint$.asObservable();
-  }
 }
 enum ConnectionStateStub { Idle = 0, WebSocketConnecting = 1, Connected = 2, Disconnected = 3, WebSocketError = 4 }
 class ConnectionStateMachineStub {
@@ -358,8 +353,6 @@ class PluginConfigClientServiceStub implements Partial<PluginConfigClientService
 class WidgetRuntimeDirectiveStub implements Partial<WidgetRuntimeDirective> {
   // Expose API surface commonly used by widgets; provide safe defaults
   public options = signal<IWidgetSvcConfig | undefined>({} as unknown as IWidgetSvcConfig);
-  public firstPathKey = signal<string | undefined>(undefined);
-  public getPathCfg(pathKey: string): IWidgetPath | undefined { void pathKey; return undefined; }
   public setRuntimeConfig(cfg: IWidgetSvcConfig | undefined): void { void cfg; }
   public initialize(defaultCfg: IWidgetSvcConfig | undefined, savedCfg: IWidgetSvcConfig | undefined): void { void defaultCfg; void savedCfg; }
 }
@@ -367,7 +360,6 @@ class WidgetRuntimeDirectiveStub implements Partial<WidgetRuntimeDirective> {
 // Lightweight data directive stub so components can inject it in tests without wiring live data
 class WidgetDataDirectiveStub implements Partial<WidgetDataDirective> {
   private _cfg: IWidgetSvcConfig | undefined;
-  public setDataConfig(cfg: IWidgetSvcConfig | undefined): void { this._cfg = cfg; }
   public applyDataConfigDiff(cfg: IWidgetSvcConfig | undefined): void { this._cfg = cfg; }
   public observe(): void { /* no-op stub */ }
   public metaOf() { return signal(null).asReadonly(); }

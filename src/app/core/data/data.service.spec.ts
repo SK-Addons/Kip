@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { IMeta, IPathMetaData, IPathValueData, ISkPathData } from '../interfaces/app-interfaces';
+import { IMeta, IPathValueData, ISkPathData } from '../interfaces/app-interfaces';
 import { States } from '../interfaces/signalk-interfaces';
 import { DataService, FRESH_STALENESS, IPathUpdate, IPathUpdateWithPath } from './data.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
@@ -332,8 +332,6 @@ describe('DataService', () => {
     let latestTree: ISkPathData[] | undefined;
     service.startSkDataFullTree().subscribe(tree => (latestTree = tree));
 
-    let latestMeta: IPathMetaData[] | undefined;
-    service.startSkMetaFullTree().subscribe(meta => (latestMeta = meta));
     metadataUpdates$.next({
       context: 'vessels.urn:mrn:imo:mmsi:123456789',
       path: 'navigation.position',
@@ -341,7 +339,6 @@ describe('DataService', () => {
     });
 
     expect(latestTree!.map(item => item.path)).toContain('vessels.urn:mrn:imo:mmsi:123456789.navigation.position');
-    expect(latestMeta!.map(item => item.path)).toContain('vessels.urn:mrn:imo:mmsi:123456789.navigation.position');
 
     service.removePathsForContext('vessels.urn:mrn:imo:mmsi:123456789');
     // startSkDataFullTree() re-synced the cache and emitted immediately above;
@@ -350,7 +347,6 @@ describe('DataService', () => {
 
     expect(latestTree!.map(item => item.path)).not.toContain('vessels.urn:mrn:imo:mmsi:123456789.navigation.position');
     expect(latestTree!.map(item => item.path)).toContain('self.navigation.speedOverGround');
-    expect(latestMeta!.map(item => item.path)).not.toContain('vessels.urn:mrn:imo:mmsi:123456789.navigation.position');
   });
 
   it('removePathsForContext while full-tree is inactive is reflected after startSkDataFullTree rebuild', () => {
@@ -487,7 +483,7 @@ describe('DataService', () => {
     it('types a path that arrives already stale from its last good value', () => {
       dataPathUpdates$.next(timedOut('navigation.speedOverGround', 5.5));
 
-      expect(service.getPathsByType('number')).toContain('self.navigation.speedOverGround');
+      expect(service.getPathObject('self.navigation.speedOverGround')?.type).toBe('number');
     });
 
     it('times out every leaf KIP holds for an object, also those the last reading lacked', () => {

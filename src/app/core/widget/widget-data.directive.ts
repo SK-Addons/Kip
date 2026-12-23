@@ -359,41 +359,6 @@ export class WidgetDataDirective implements OnDestroy {
   }
 
   /**
-   * Programmatically set widget configuration for the data directive.
-   *
-   * This is a manual config injection mechanism primarily used when widgets are
-   * embedded and require hardcoded or parent component configuration management.
-   *
-   * Behavior:
-   * - Updates the internal config immediately
-   * - Does NOT trigger automatic subscription updates (unlike applyDataConfigDiff)
-   * - Widgets must call observe() after setDataConfig() to establish subscriptions
-   * - Useful for runtime config injection without Host2 dependency
-   *
-   * Usage Patterns:
-   * ```ts
-   * // Embedded widget scenario
-   * const streams = inject(WidgetDataDirective);
-   * streams.setDataConfig(myWidgetConfig);
-   * streams.observe('primaryPath', data => this.handleData(data));
-   *
-   * // Dynamic config updates
-   * streams.setDataConfig(newConfig);
-   * streams.observe('newPath', callback); // Creates subscription with new config
-   * ```
-   *
-   * Note: For regular widgets, use WidgetRuntimeDirective which automatically
-   * handles stream lifecycle management and config changes.
-   *
-   * @param cfg Widget service config or undefined to clear configuration
-   * @public For manual config injection in embedded/hardcoded contexts such the
-   * Widget-autopilot widget in route mode.
-   */
-  public setDataConfig(cfg: IWidgetSvcConfig | undefined) {
-    this.dataConfig = cfg;
-  }
-
-  /**
    * Apply config changes with diff-based subscription management.
    * Called automatically by Host2 when widget config updates.
    *

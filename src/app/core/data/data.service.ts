@@ -80,10 +80,6 @@ interface IPathData {
   /** The value's timestamp Date Object (in Zulu time). */
   timestamp: Date | null;
 }
-export interface IDataState {
-  path: string;
-  state: TState
-}
 
 // Validation of Signal K RFC3339S datetype format
 const isRfc3339StringDate = (date: Date | string): boolean => {
@@ -185,13 +181,6 @@ export class DataService implements OnDestroy {
   private _skDataSubject$ = new BehaviorSubject<ISkPathData[]>([]);
   private _skDataEmitTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly _skDataEmitIntervalMs = 200;
-
-  // Full skMeta updates for Zones component
-  private _dataServiceMeta: IPathMetaData[] = [];
-  /** Map of meta entries by path to dedupe full-tree meta updates. */
-  private _dataServiceMetaByPath = new Map<string, IPathMetaData>();
-  private _isSkMetaFullTreeActive = false;
-  private _dataServiceMetaSubject$ = new BehaviorSubject<IPathMetaData[]>([]);
 
   // Notifications
   private _skNotificationMsg$ = new Subject<PathValue>();
@@ -353,21 +342,6 @@ export class DataService implements OnDestroy {
       // from it here also drops them from the array cache and its index.
       this.refreshSkDataCache();
       this.scheduleSkDataFullTreeEmit();
-    }
-
-    let removedMeta = false;
-    for (const path of this._dataServiceMetaByPath.keys()) {
-      if (matches(path)) {
-        this._dataServiceMetaByPath.delete(path);
-        removedMeta = true;
-      }
-    }
-
-    if (removedMeta) {
-      this._dataServiceMeta = Array.from(this._dataServiceMetaByPath.values());
-      if (this._isSkMetaFullTreeActive) {
-        this._dataServiceMetaSubject$.next(this._dataServiceMeta);
-      }
     }
 
     if (removedSkData) this._pathsRemoved$.next(removed);
@@ -778,36 +752,7 @@ export class DataService implements OnDestroy {
 
       // Event for path-tree subscribers: subscribePathTreeWithMeta emits the path's update again.
       this._pathUpdates$.next({ fullPath: metaPath, kind: 'meta' });
-
-      // If full meta tree is active, push the full tree
-      if (this._isSkMetaFullTreeActive) {
-        this._dataServiceMetaByPath.set(metaPath, { path: metaPath, meta: pathObject.meta });
-        this._dataServiceMeta = Array.from(this._dataServiceMetaByPath.values());
-        this._dataServiceMetaSubject$.next(this._dataServiceMeta);
-      }
     }
-  }
-
-  public startSkMetaFullTree(): Observable<IPathMetaData[]> {
-    this._isSkMetaFullTreeActive = true;
-
-    this._dataServiceMetaByPath.clear();
-    for (const item of this.getSkDataArray()) {
-      if (item.meta !== undefined && item.path.startsWith('self.')) {
-        this._dataServiceMetaByPath.set(item.path, { path: item.path, meta: item.meta });
-      }
-    }
-    this._dataServiceMeta = Array.from(this._dataServiceMetaByPath.values());
-
-    this._dataServiceMetaSubject$.next(this._dataServiceMeta);
-    return this._dataServiceMetaSubject$;
-  }
-
-  public stopSkMetaFullTree(): void {
-    this._isSkMetaFullTreeActive = false;
-    this._dataServiceMetaSubject$.next([]);
-    this._dataServiceMeta = [];
-    this._dataServiceMetaByPath.clear();
   }
 
   public startSkDataFullTree(): Observable<ISkPathData[]> {
@@ -931,18 +876,6 @@ export class DataService implements OnDestroy {
   }
 
   /**
-   * Returns a list of all known Signal K paths of the specified type (sting or numeric)
-   * @param valueType data type: string or numeric
-   * @param selfOnly if true, returns only paths the begins with "self". If false or not specified, everything known
-   * @return array of Signal K path string
-   */
-  public getPathsByType(valueType: string, selfOnly?: boolean): string[] {
-    return this.getSkDataArray()
-      .filter(item => item.type === valueType && (!selfOnly || item.path.startsWith("self")))
-      .map(item => item.path);
-  }
-
-  /**
    * Returns a snapshot of currently known Signal K full paths from the local cache.
    *
    * This is intended for startup/backfill consumers that need current path presence
@@ -1011,7 +944,6 @@ export class DataService implements OnDestroy {
     this._skNotificationMsg$?.complete();
     this._skNotificationMeta$?.complete();
     this._skDataSubject$?.complete();
-    this._dataServiceMetaSubject$?.complete();
     this._pathUpdates$?.complete();
     this._pathsRemoved$.complete();
   }

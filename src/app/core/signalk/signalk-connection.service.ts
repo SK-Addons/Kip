@@ -41,10 +41,6 @@ export class SignalKConnectionService {
     WsServiceUrl: null,
   });
 
-  // Server information
-  private serverName = '';
-  public serverVersion$ = new BehaviorSubject<string | null>(null);
-  private serverRoles: string[] = [];
   private http = inject(HttpClient);
 
 
@@ -134,7 +130,6 @@ export class SignalKConnectionService {
 
     const endpointBody = endpointResponse.body;
     console.debug("[Connection Service] Signal K HTTP Endpoints retrieved");
-    this.serverVersion$.next(endpointBody.server.version);
 
     const httpUrl = endpointBody.endpoints.v1?.["signalk-http"];
     const wsUrl = endpointBody.endpoints.v1?.["signalk-ws"];
@@ -160,31 +155,5 @@ export class SignalKConnectionService {
 
     console.error(errorMessage);
     throw (httpError ?? new Error(errorMessage));
-  }
-
-  // Endpoint status and address observable
-  public getServiceEndpointStatusAsO() {
-    return this.serverServiceEndpoint$.asObservable();
-  }
-
-  public setServerInfo(name?: string, version?: string, roles?: string[]): void {
-    this.serverName = name ?? this.serverName;
-    this.serverRoles = roles ?? this.serverRoles;
-    if (version) {
-      this.serverVersion$.next(version);
-    }
-    console.log(`[Connection Service] Server Name: ${this.serverName}, Version: ${version ?? this.serverVersion$.getValue() ?? ''}, Roles: ${JSON.stringify(this.serverRoles)}`);
-  }
-
-  public get skServerName() : string {
-    return this.serverName;
-  }
-
-  public get skServerVersion() : string {
-    return this.serverVersion$.getValue() ?? '';
-  }
-
-  public get skServerRoles() : string[] {
-    return this.serverRoles;
   }
 }

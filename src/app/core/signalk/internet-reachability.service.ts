@@ -16,9 +16,7 @@ export class InternetReachabilityService implements OnDestroy {
   private readonly probeTimeoutMs = 5000;
   private readonly healthyRecheckMs = 60000;
   private readonly retryIntervalsMs = [5000, 30000, 60000];
-  private readonly useConnectionStateTriggers = true;
 
-  private readonly isBrowser = typeof window !== 'undefined' && typeof document !== 'undefined';
   private started = false;
   private retryAttempt = 0;
   private checkTimer: ReturnType<typeof setTimeout> | null = null;
@@ -26,14 +24,11 @@ export class InternetReachabilityService implements OnDestroy {
 
   readonly isChecking = signal(false);
   readonly isReachable = signal<boolean | null>(null);
-  readonly lastSuccessAt = signal<Date | null>(null);
-  readonly lastCheckedAt = signal<Date | null>(null);
-  readonly lastError = signal<string | null>(null);
 
   readonly internetAvailable = computed(() => this.isReachable() === true);
 
   public start(): void {
-    if (this.started || !this.isBrowser) {
+    if (this.started) {
       return;
     }
 
@@ -50,16 +45,14 @@ export class InternetReachabilityService implements OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.recheckNow());
 
-    if (this.useConnectionStateTriggers) {
-      this.connectionStateMachine.status$
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((status) => {
-          if (status?.state && status.state !== this.lastConnectionState) {
-            this.lastConnectionState = status.state;
-            this.recheckNow();
-          }
-        });
-    }
+    this.connectionStateMachine.status$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((status) => {
+        if (status?.state && status.state !== this.lastConnectionState) {
+          this.lastConnectionState = status.state;
+          this.recheckNow();
+        }
+      });
 
     this.recheckNow();
   }
@@ -78,24 +71,19 @@ export class InternetReachabilityService implements OnDestroy {
 
   private async runProbe(): Promise<void> {
     this.isChecking.set(true);
-    this.lastCheckedAt.set(new Date());
 
     try {
       const reachable = await this.performProbe();
       this.isReachable.set(reachable);
 
       if (reachable) {
-        this.lastSuccessAt.set(new Date());
-        this.lastError.set(null);
         this.retryAttempt = 0;
         this.scheduleNext(this.healthyRecheckMs);
       } else {
-        this.lastError.set('Internet reachability probe failed');
         this.scheduleRetry();
       }
     } catch {
       this.isReachable.set(false);
-      this.lastError.set('Internet reachability probe failed');
       this.scheduleRetry();
     } finally {
       this.isChecking.set(false);
