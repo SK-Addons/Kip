@@ -88,35 +88,19 @@ export class AppComponent {
     });
   }
 
-  private displayConnectionsStatusNotification(connectionStatus: IConnectionStatus) {
+  private displayConnectionsStatusNotification({ state, message }: IConnectionStatus): void {
     if (!this.sessionInjector()) return; // the startup screen tells what happens
-    const message = connectionStatus.message;
-    switch (connectionStatus.operation) {
-      case 0:
-        this.toast.show(message, 5000, true);
-        break;
-      case 1:
-      case 2:
-        break;
-      case 3:
-        this.toast.show(message, 3000, true, 'disconnected');
-        break;
-      case 4:
-        this.toast.show(message, 3000, true, 'feedback');
-        break;
-      default:
-        console.error('[AppComponent] Unknown operation code:', connectionStatus.operation);
+    if (state === ConnectionState.HTTPError || state === ConnectionState.WebSocketRetrying) {
+      this.toast.show(message, 3000, true, 'disconnected');
     }
   }
 
   /**
-   * One chime when the live connection to Signal K drops, however many retries follow, and one when it is back. A
-   * shutdown on purpose (a new server URL) stays silent, and so does its return.
+   * One chime when the live connection to Signal K drops, however many retries follow, and one when it is back.
    */
   private chimeConnectionChange(lost: boolean): void {
     if (lost === this._connectionLossChimed) return;
     if (lost && !this.sessionInjector()) return; // KIP starts or changes session: StartupRetryService tells
-    if (lost && this._connectionStateMachine.currentState === ConnectionState.Disconnected) return;
     this._connectionLossChimed = lost;
     this._sound.chime(lost ? 'disconnected' : 'connected');
   }

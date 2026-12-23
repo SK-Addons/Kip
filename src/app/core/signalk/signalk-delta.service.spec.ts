@@ -117,6 +117,8 @@ describe('SignalkDeltaService', () => {
       socketWS$: { complete(): void } | null;
       handleSocketClosed(event: CloseEvent, generation: number): void;
     }
+    const opened = (service: SignalKDeltaService, generation: number) =>
+      (service as unknown as { handleSocketOpened(generation: number): void }).handleSocketOpened(generation);
     const close = (wasClean: boolean) => ({ wasClean, code: wasClean ? 1001 : 1006 }) as CloseEvent;
 
     const setup = (service: SignalKDeltaService) => {
@@ -143,6 +145,17 @@ describe('SignalkDeltaService', () => {
       internals.handleSocketClosed(close(true), 3);
 
       expect(onError).not.toHaveBeenCalled();
+    }));
+
+    it('ignores the opening of a socket KIP closed or replaced meanwhile', inject([SignalKDeltaService], (service: SignalKDeltaService) => {
+      setup(service);
+      const onConnected = vi.spyOn(TestBed.inject(ConnectionStateMachine), 'onWebSocketConnected').mockImplementation(() => undefined);
+
+      opened(service, 2);
+      service.closeWS('test');
+      opened(service, 3);
+
+      expect(onConnected).not.toHaveBeenCalled();
     }));
 
     it('ignores a late close from a socket KIP already replaced', inject([SignalKDeltaService], (service: SignalKDeltaService) => {

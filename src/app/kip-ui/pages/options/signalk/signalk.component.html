@@ -32,7 +32,7 @@
       <pre>KIP: {{ app.appVersion() }}
 {{ app.browserVersion() }}, {{ app.osVersion() }}<br />
 {{ endpointServiceStatus.serverDescription }}
-{{ streamStatus.message }}
+{{ connectionStatus().message }}
 Internet: {{ internetAvailabilityLabel() }}</pre>
     </div>
   </div>

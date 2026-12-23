@@ -1,10 +1,10 @@
 import { ElementRef, Component, OnInit, OnDestroy, AfterViewInit, viewChild, inject, DestroyRef, computed, ChangeDetectorRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AppService } from '../../../../core/display/app-service';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { SignalKConnectionService, IEndpointStatus } from '../../../../core/signalk/signalk-connection.service';
 import { IDeltaUpdate, DataService } from '../../../../core/data/data.service';
-import { SignalKDeltaService, IStreamStatus } from '../../../../core/signalk/signalk-delta.service';
+import { ConnectionStateMachine } from '../../../../core/signalk/connection-state-machine.service';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MatIcon } from '@angular/material/icon';
 import Chart from 'chart.js/auto';
@@ -27,7 +27,6 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
   protected readonly app = inject(AppService);
   private readonly DataService = inject(DataService);
   private readonly signalKConnectionService = inject(SignalKConnectionService);
-  private readonly deltaService = inject(SignalKDeltaService);
   private readonly internetReachability = inject(InternetReachabilityService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -41,7 +40,7 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
   protected readonly serverLost = computed(() => this.DataService.dataStreamLost().lost);
 
   public endpointServiceStatus: IEndpointStatus = this.signalKConnectionService.serverServiceEndpoint$.getValue();
-  public streamStatus: IStreamStatus = this.deltaService.streamEndpoint$.getValue();
+  protected readonly connectionStatus = toSignal(inject(ConnectionStateMachine).status$, { requireSync: true });
 
   protected readonly internetAvailabilityLabel = computed(() => {
     if (this.internetReachability.isChecking()) {
@@ -68,14 +67,6 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
       takeUntilDestroyed(this.destroyRef)
     ).subscribe((status: IEndpointStatus) => {
       this.endpointServiceStatus = status;
-      this.cdr.markForCheck();
-    });
-
-    // get Delta Service WebSocket stream status
-    this.deltaService.getDataStreamStatusAsO().pipe(
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe((status: IStreamStatus): void => {
-      this.streamStatus = status;
       this.cdr.markForCheck();
     });
   }

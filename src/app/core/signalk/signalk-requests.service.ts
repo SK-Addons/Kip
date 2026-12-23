@@ -18,6 +18,9 @@ const deltaStatusCodes: Record<number, string> = {
   502: "Something went wrong carrying out the request on the server.",
   504: "Timeout on the server side trying to carry out the request."
 }
+/** Refusals told by the caller, for a command sent without `errorLabel`. */
+const LEFT_TO_CALLER = [401, 403, 405];
+
 export interface skRequest {
   requestId: string;
   state: string | null;
@@ -101,70 +104,43 @@ export class SignalkRequestsService {
     return requestId; // return the ID to the Subscriber, if tracking of individual request is required
   }
 
-  /**
-   * Handles request updates, issue display and logging.
-   *
-   * @param delta Signal K Delta message
-   */
-  private updateRequest(delta: ISignalKDeltaMessage) {
-    const index = this.requests.findIndex(r => r.requestId == delta.requestId);
-    if (index > -1) {  // exists in local array
-      this.requests[index].state = delta.state ?? null;
-      this.requests[index].statusCode = delta.statusCode ?? null;
-      this.requests[index].message = delta.message;
+  /** Takes the server's answer to a command: tells the user a refusal nobody else tells, then gives it to who asked. */
+  private updateRequest(delta: ISignalKDeltaMessage): void {
+    const request = this.requests.find(({ requestId }) => requestId === delta.requestId);
+    if (!request) {
+      const text = `A request message that contains an unknown Request ID was received. Request Delta:\n${JSON.stringify(delta)}`;
+      this.toast.show(text, 0, false, 'issue');
+      console.error(`[Request Service] ${text}`);
+      return;
+    }
 
-      if (typeof delta.statusCode !== 'number') {
-        this.toast.show('Unknown Request Status Code received: undefined', 0, false, 'problem');
-        console.error('[Request Service] Unknown Request Status Code received: undefined');
-        this.requestStatus$.next(this.requests[index]);
-        this.requests.splice(index, 1);
-        return;
-      }
+    const { statusCode, message } = delta;
+    const description = deltaStatusCodes[statusCode ?? 0];
+    request.state = delta.state ?? null;
+    request.statusCode = statusCode ?? null;
+    request.statusCodeDescription = description;
+    request.message = message;
+    // Accepted: its answer comes later.
+    if (statusCode === 202) return;
 
-      const currentStatusCode = deltaStatusCodes[delta.statusCode];
-      const { errorLabel } = this.requests[index];
-      if (errorLabel && delta.statusCode !== 200 && delta.statusCode !== 202) {
-        this.showRefusal(`${errorLabel}: ${delta.message || `${delta.statusCode} - ${currentStatusCode ?? 'Unknown status'}`}`);
-      }
+    if (statusCode !== 200) {
+      console.warn(`[Request Service] Command refused: ${statusCode} - ${message ?? description}`);
+      this.tellRefusal(request);
+    }
+    this.requests = this.requests.filter(other => other !== request);
+    this.requestStatus$.next(request);
+  }
 
-      if ((typeof currentStatusCode != 'undefined') && (this.requests[index].statusCode == 200 || this.requests[index].statusCode == 202 || this.requests[index].statusCode == 400 || this.requests[index].statusCode == 401 || this.requests[index].statusCode == 403 || this.requests[index].statusCode == 405)) {
-        this.requests[index].statusCodeDescription = currentStatusCode;
-
-        if (this.requests[index].statusCode == 202) {
-          console.log("[Request Service] Async 202 response received");
-          return;
-        }
-
-        if (this.requests[index].statusCode == 400) {
-          if (!errorLabel) this.toast.show(this.requests[index].message ?? 'Status Code 400 with missing return message received', 0, false, 'problem');
-          console.log("[Request Service] " + this.requests[index].message );
-        }
-
-        if (this.requests[index].statusCode == 403) {
-          console.warn("[Request Service] Status Code: " + this.requests[index].statusCode + " - " + this.requests[index].statusCodeDescription);
-        }
-
-        if (this.requests[index].statusCode == 405) {
-          console.error("[Request Service] Status Code: " + this.requests[index].statusCode + " - " + this.requests[index].message);
-        }
-
-      } else {
-        const statusCode = this.requests[index].statusCode;
-        const statusText = typeof statusCode === 'number' ? (deltaStatusCodes[statusCode] ?? 'Unknown status') : 'Unknown status';
-        if (!errorLabel) this.toast.show("Unknown Request Status Code received: " + statusCode + " - " + statusText + " - " + this.requests[index].message, 0, false, 'problem');
-        console.error("[Request Service] Unknown Request Status Code received: " + statusCode + " - " + statusText + " - " + this.requests[index].message);
-      }
-      try {
-        this.requestStatus$.next(this.requests[index]);    // dispatched results
-        this.requests.splice(index, 1);                 // cleanup array
-      } catch (err) {
-        this.requestStatus$.error(err);
-        console.error("[Request Service] " + err);
-        this.requests = []; // flush array to clean values that will become stale post error
-      }
-    } else {
-      this.toast.show("A request message that contains an unknown Request ID was received. Request Delta:\n" + JSON.stringify(delta), 0, false, 'issue');
-      console.error("[Request Service] A Request message that contains an unknown Request ID was received. from delta:\n" + JSON.stringify(delta))
+  private tellRefusal({ statusCode, statusCodeDescription, message, errorLabel }: skRequest): void {
+    const status = `${statusCode} - ${statusCodeDescription ?? 'Unknown status'}`;
+    if (statusCode === null) {
+      this.toast.show('Unknown Request Status Code received: undefined', 0, false, 'problem');
+    } else if (errorLabel) {
+      this.showRefusal(`${errorLabel}: ${message || status}`);
+    } else if (statusCode === 400) {
+      this.toast.show(message ?? 'Status Code 400 with missing return message received', 0, false, 'problem');
+    } else if (!LEFT_TO_CALLER.includes(statusCode)) {
+      this.toast.show(`Unknown Request Status Code received: ${status} - ${message}`, 0, false, 'problem');
     }
   }
 
