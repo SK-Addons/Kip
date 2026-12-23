@@ -67,7 +67,6 @@ export class WidgetDataChartComponent implements OnDestroy {
     showDatasetMinimumValueLine: false,
     showDatasetMaximumValueLine: false,
     showDatasetAverageValueLine: true,
-    showDatasetAngleAverageValueLine: false, // legacy (not currently rendered separately)
     showLabel: true,
     showTimeScale: false,
     startScaleAtZero: false,

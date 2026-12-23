@@ -29,7 +29,6 @@ export class WidgetBooleanSwitchComponent {
     color: 'contrast',
     zonesOnlyPaths: false,
     putEnable: true,
-    putMomentary: false,
     multiChildCtrls: []
   };
 

@@ -69,11 +69,7 @@ export const ConfigService = signalStore(
       _client: inject(ApplicationDataApiClientService),
       _toast: inject(ToastService),
       /** What the session may do with the configuration. */
-      access: writer.access,
-      /** Changes not saved yet. */
-      pendingWrites: writer.pendingWrites,
-      /** Why the last save failed, until one succeeds. */
-      lastError: writer.lastError
+      access: writer.access
     };
   }),
   withComputed(store => ({
@@ -200,16 +196,6 @@ export const ConfigService = signalStore(
         const found = await this.loadForSession();
         if (found.kind === 'loaded') patchState(store, { replaced: store.replaced() + 1 });
         return found;
-      },
-
-      /**
-       * The configuration a user, device or browser starts from: the admin's template, else KIP's blank one.
-       *
-       * @returns A configuration of its own.
-       * @example await config.replaceDocument(await config.startingConfig());
-       */
-      startingConfig(): Promise<IConfig> {
-        return startingConfig(store._client);
       },
 
       replaceDocument,

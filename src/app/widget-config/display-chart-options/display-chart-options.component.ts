@@ -31,7 +31,6 @@ export class DisplayChartOptionsComponent implements OnInit {
   readonly showDatasetMinimumValueLine = input.required<UntypedFormControl>();
   readonly showDatasetMaximumValueLine = input.required<UntypedFormControl>();
   readonly showDatasetAverageValueLine = input.required<UntypedFormControl>();
-  readonly showDatasetAngleAverageValueLine = input.required<UntypedFormControl>();
   readonly verticalChart = input.required<UntypedFormControl>();
   readonly inverseYAxis = input.required<UntypedFormControl>();
   readonly showTimeScale = input.required<UntypedFormControl>();

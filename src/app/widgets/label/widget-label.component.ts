@@ -26,7 +26,6 @@ export class WidgetLabelComponent {
     displayName: 'Static Label',
     color: 'green',
     bgColor: 'grey',
-    noColor: false,
     noBgColor: true,
     wordWrap: false
   };

@@ -1,6 +1,6 @@
-import { IDatasetServiceDatasetConfig } from '../history/dataset-stream.service';
-import { IUnitDefaults } from '../data/units.service';
-import { Dashboard } from '../dashboard/dashboard.service';
+import type { IDatasetServiceDatasetConfig } from '../history/dataset-stream.service';
+import type { IUnitDefaults } from '../data/units.service';
+import type { Dashboard } from '../dashboard/dashboard.service';
 
 /** What KIP keeps in this browser to start: who this display is and how it connects. */
 export interface IConnectionConfig {
@@ -58,10 +58,6 @@ export interface IAppConfig {
 
 export interface IThemeConfig {
   themeName: string;
-}
-
-export interface DashboardConfig {
-  dashboards: Dashboard[];
 }
 
 export interface INotificationConfig {

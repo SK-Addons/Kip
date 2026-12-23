@@ -28,7 +28,6 @@ export class WidgetZonesStatePanelComponent {
     color: 'contrast',
     putEnable: false,
     zonesOnlyPaths: true,
-    putMomentary: false,
     multiChildCtrls: []
   };
 

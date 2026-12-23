@@ -9,7 +9,6 @@ export const DefaultAppConfig: IAppConfig = {
   "nightModeBrightness": 0.27,
   "isRemoteControl": false,
   "instanceName": "",
-  "dataSets": [],
   "unitDefaults": DefaultUnitsConfig,
   "notificationConfig": DefaultNotificationConfig,
   "splitShellEnabled": true,

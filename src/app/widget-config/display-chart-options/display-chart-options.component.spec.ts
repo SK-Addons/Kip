@@ -22,7 +22,6 @@ describe('ChartOptionsComponent', () => {
             showDatasetMinimumValueLine: new UntypedFormControl(false),
             showDatasetMaximumValueLine: new UntypedFormControl(false),
             showDatasetAverageValueLine: new UntypedFormControl(false),
-            showDatasetAngleAverageValueLine: new UntypedFormControl(false),
             verticalChart: new UntypedFormControl(false),
             inverseYAxis: new UntypedFormControl(false),
             showTimeScale: new UntypedFormControl(true),

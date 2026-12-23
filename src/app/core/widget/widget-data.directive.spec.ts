@@ -80,7 +80,6 @@ function makeCfg(opts: {
         paths,
         color: 'contrast',
         putEnable: false,
-        putMomentary: false,
         multiChildCtrls: []
     };
 }

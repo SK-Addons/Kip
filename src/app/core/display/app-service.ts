@@ -102,7 +102,6 @@ export class AppService {
     {label: "Grey", value: "grey"}
   ];
   public readonly cssThemeColorRoles$ = new BehaviorSubject<ITheme>(AppService.EMPTY_THEME);
-  private _cssThemeColorRoles: ITheme = AppService.EMPTY_THEME;
   private readonly _settings = inject(ConfigService).settings;
   private readonly _data = inject(DataService);
   public isNightMode = signal<boolean>(false);
@@ -184,7 +183,6 @@ export class AppService {
     });
 
     this.readThemeCssRoleVariables();
-    this._cssThemeColorRoles = this.cssThemeColorRoles$.getValue();
 
     this.browserVersion.set(this.getBrowserVersion());
     this.osVersion.set(this.getOSVersion());
@@ -237,10 +235,6 @@ export class AppService {
     this.cssThemeColorRoles$.next(cssThemeRolesColor);
   }
 
-  public get cssThemeColors() : ITheme {
-    return this._cssThemeColorRoles;
-  }
-
   private setBrightness(brightness: number, applyNightFilters = false): void {
     const appFilterWrapper = document.body;
 
@@ -271,7 +265,6 @@ export class AppService {
     document.body.classList.toggle('light-theme', !afterDark && this._settings.themeName() === 'light-theme');
 
     this.readThemeCssRoleVariables();
-    this._cssThemeColorRoles = this.cssThemeColorRoles$.getValue();
   }
 
   /**
