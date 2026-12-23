@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { bench } from '../../support/bench';
 import {
-  openKip, requestDeviceAccessAtStartup, restartsKip, returnToKip, sessionBlock, signIn, signInInAnotherTab
+  action, countLoads, openKip, opensDashboard, requestDeviceAccessAtStartup, returnToKip, returnToKipUntil, sessionBlock, signIn, signInInAnotherTab
 } from '../../support/kip';
 import { SignalKAdmin } from '../../support/signalk-admin';
 
@@ -9,26 +9,39 @@ import { SignalKAdmin } from '../../support/signalk-admin';
 // cookie is shared with KIP's tab. KIP sees it when its tab comes back. The bench refuses anonymous
 // read and accepts device access requests (M2−).
 
-test('U-C3 another user signs in to the Admin UI in the same browser: KIP restarts as that user', async ({ page }) => {
+test('L-D1 U-C3 another user signs in to the Admin UI in the same browser: KIP goes on as that user, on its page', async ({ page }) => {
   await openKip(page);
-  await restartsKip(page, () => signIn(page, bench.users.readWrite));
+  await opensDashboard(page, () => signIn(page, bench.users.readWrite));
   const session = await sessionBlock(page);
   await expect(session.locator('h3')).toHaveText(`Signed in as: ${bench.users.readWrite}`);
 
+  const loads = countLoads(page);
   await signInInAnotherTab(page, bench.users.readOnly);
 
-  // A check answered a moment ago serves the next one: come back to the tab until KIP checks again.
-  await expect(async () => {
-    await returnToKip(page);
-    await expect(session.locator('h3')).toHaveText(`Signed in as: ${bench.users.readOnly}`, { timeout: 3_000 });
-  }).toPass({ timeout: 30_000 });
+  await returnToKipUntil(page, () => expect(session.locator('h3')).toHaveText(`Signed in as: ${bench.users.readOnly}`, { timeout: 3_000 }));
   await expect(session.locator('mat-chip')).toHaveText('Read only');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(loads()).toBe(0);
+});
+
+test('L-D1 a user signs in to the Admin UI while the startup sign-in waits: KIP opens as that user', async ({ page }) => {
+  await openKip(page);
+  await opensDashboard(page, () => signIn(page, bench.users.readWrite));
+  await sessionBlock(page);
+  await action(page, 'sign-out').click();
+  await expect(action(page, 'request-device')).toBeVisible({ timeout: 30_000 });
+
+  await signInInAnotherTab(page, bench.users.readOnly);
+  await returnToKipUntil(page, () => expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 3_000 }));
+
+  await opensDashboard(page, async () => undefined);
+  await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Signed in as: ${bench.users.readOnly}`);
 });
 
 test('D11 U-C3 a user signs in to the Admin UI in the same browser: a device display stays the device', async ({ page }) => {
   const admin = await SignalKAdmin.signIn();
   const clientId = await requestDeviceAccessAtStartup(page);
-  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+  await opensDashboard(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
   await admin.dispose();
   const session = await sessionBlock(page);
   await expect(session.locator('h3')).toHaveText(`Device access: ${clientId}`);

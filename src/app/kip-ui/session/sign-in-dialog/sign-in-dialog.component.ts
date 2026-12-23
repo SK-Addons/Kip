@@ -18,6 +18,8 @@ export interface ISignInDialogData {
    * "Continue without signing in" when the server allows it.
    */
   startup: boolean;
+  /** At startup, why the user must sign in again. */
+  notice?: string;
 }
 
 /**
@@ -25,14 +27,11 @@ export interface ISignInDialogData {
  * provider), continuing without an account, or asking for device access (both at startup only).
  * Undefined: closed.
  */
-/** Shown at startup when this display's device access has just ended (E6). */
-export const DEVICE_ACCESS_ENDED_NOTICE = 'This display\'s device access was removed or has expired. Sign in, or request device access again.';
-
 export type TSignInDialogResult = 'signed-in' | 'sso' | 'continue' | 'request-device' | undefined;
 
 /**
  * Signs in with a Signal K user and password, or offers SSO first when the server has it (D13). The
- * server keeps the session in its cookie; the caller restarts KIP to load the user's configuration.
+ * server keeps the session in its cookie; KIP then loads the user's session.
  * Opened at startup (over the startup spinner, cannot be closed) or from the Session block (Sign in,
  * Switch user).
  */
@@ -65,12 +64,6 @@ export class SignInDialogComponent {
   /** With SSO, the form shows once the user chooses a Signal K account. */
   protected readonly showForm = linkedSignal(() => this.ssoProvider() === null);
   protected readonly error = signal<string | null>(null);
-  /**
-   * At startup, why the dialog shows when this display's device access has just ended (E6). Reading it here
-   * tells the user once: KIP then shows no toast about it.
-   */
-  protected readonly notice = this.data.startup && this.auth.consumeDeviceAccessEnded() ? DEVICE_ACCESS_ENDED_NOTICE : null;
-
   /** At startup, continuing without an account is offered only when the server lets anyone read. */
   protected readonly canContinueWithoutSignIn = computed(() => this.data.startup && this.auth.session().anonymousReadAllowed);
   /**

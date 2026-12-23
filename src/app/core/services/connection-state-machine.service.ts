@@ -151,6 +151,21 @@ export class ConnectionStateMachine implements OnDestroy {
   }
 
   /**
+   * Takes note that the live data connection was ended on purpose: its session is over, and `SignalKDeltaService`
+   * closed the socket with it. No retry follows, nor a reconnection when KIP comes back to the screen, until the next
+   * session calls `enableWebSocketMode()`. The server stays known; a discovery under way goes on.
+   *
+   * @example connectionStateMachine.stopWebSocket();
+   */
+  public stopWebSocket(): void {
+    this._isInitializationMode = true;
+    this._webSocketRetryCount = 0;
+    if (!this.isHTTPConnected()) return;
+    this.clearRetryTimer();
+    this.setState(ConnectionState.HTTPConnected, 'Signal K server discovered');
+  }
+
+  /**
    * Set the HTTP retry callback function
    */
   public setHTTPRetryCallback(callback: () => void): void {

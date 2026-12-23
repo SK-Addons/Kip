@@ -2,6 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideRouter, Router } from '@angular/router';
 import { SessionShellComponent } from './session-shell.component';
+import { LATEST_CONFIG_VERSION } from '../../../core/config/config-file';
+import { ConfigService } from '../../../core/config/config.service';
+import { AuthenticationService } from '../../../core/session/authentication.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { ConfigWriterService } from '../../../core/config/config-writer.service';
+import type { IAppConfig } from '../../../core/interfaces/app-settings.interfaces';
 import { SidebarsService } from '../../../core/services/sidebars.service';
 import { NotificationOverlayService } from '../../../core/services/notification-overlay.service';
 
@@ -18,6 +24,32 @@ describe('SessionShellComponent', () => {
   it('should create the shell', () => {
     const fixture = TestBed.createComponent(SessionShellComponent);
     expect(fixture.componentInstance).toBeTruthy();
+  });
+
+  it('opens the first dashboard of a configuration that replaced the whole one, but not of the one it opened with', async () => {
+    vi.spyOn(TestBed.inject(ConfigWriterService), 'replace').mockResolvedValue({ ok: true, statusCode: 200, data: null });
+    const config = TestBed.inject(ConfigService);
+    const replaceWith = (id: string) =>
+      config.replaceDocument({ app: { configVersion: LATEST_CONFIG_VERSION } as IAppConfig, theme: null, dashboards: [{ id, configuration: [] }] });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    await replaceWith('first-start');
+    TestBed.createComponent(SessionShellComponent).detectChanges();
+    TestBed.tick();
+    expect(navigate).not.toHaveBeenCalled();
+
+    await replaceWith('restored');
+    TestBed.tick();
+    expect(navigate).toHaveBeenLastCalledWith(['/dashboard', 0]);
+  });
+
+  it.each([[true, 1], [false, 0]] as const)('E6 tells that the device access ended, where no sign-in did (%s)', (ended, toasts) => {
+    vi.spyOn(TestBed.inject(AuthenticationService), 'consumeDeviceAccessEnded').mockReturnValue(ended);
+    const show = vi.spyOn(TestBed.inject(ToastService), 'show').mockImplementation(() => undefined as never);
+
+    TestBed.createComponent(SessionShellComponent).detectChanges();
+
+    expect(show.mock.calls.filter(call => call[3] === 'issue')).toHaveLength(toasts);
   });
 
   it('takes the alarm badge away when the session ends', () => {

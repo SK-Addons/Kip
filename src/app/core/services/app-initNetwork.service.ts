@@ -1,10 +1,9 @@
-import { inject, Injectable, Injector } from '@angular/core';
+import { inject, Service, signal } from '@angular/core';
 import { HTTP_DISCOVERY_TIMEOUT_MS, SignalKConnectionService } from "./signalk-connection.service";
 import { AuthenticationService, needsSignInPage } from '../session/authentication.service';
 import type { ConfigService } from '../config/config.service';
 import { SsoSignInService } from '../session/sso-sign-in.service';
 import { ssoProviderName } from '../session/sso-sign-in.util';
-import type { ISsoInfo } from '../interfaces/signalk-auth.interfaces';
 import { LocalConfigService } from '../config/local-config.service';
 import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
 import { DialogService } from './dialog.service';
@@ -16,27 +15,20 @@ import type { DatasetStreamService } from './dataset-stream.service';
 const LOADER_STATUS_ID = 'loader-status';
 export type TBootstrapStatus = 'starting' | 'ready' | 'degraded';
 
-/** The configuration could not be read; `status` is the HTTP status, 0 without an answer. */
-class ConfigurationReadError extends Error {
-  constructor(readonly status: number | undefined) {
-    super('[AppInit Network Service] The configuration could not be read');
-  }
-}
+/** Told when the server took the sign-in, but does not know this browser afterwards. */
+const SIGN_IN_NOT_KEPT_NOTICE = 'The server accepted the sign-in, but this browser did not keep it. Check that cookies are allowed for this address, then try again.';
 
-/** Every attempt to reach the Signal K server failed: no answer, a refused connection, or an error page. */
-class ServerUnreachableError extends Error {
-  readonly status = 0;
+/** Told when the page around KIP does not let it leave for the SSO provider. */
+const SSO_BLOCKED_NOTICE = 'The page KIP is shown in does not let it open the sign-in page. Open KIP in its own tab to sign in this way.';
 
-  constructor() {
-    super('[AppInit Network Service] Signal K server unreachable after HTTP retries');
-  }
-}
+/** Told when this display's device access has just ended (E6). */
+const DEVICE_ACCESS_ENDED_NOTICE = 'This display\'s device access was removed or has expired. Sign in, or request device access again.';
 
-/**
- * How the startup ended. 'start': the app starts on this page. 'restart': KIP starts again on the next page
- * load (a reload, or the way back from the SSO provider), so nothing starts on this one.
- */
-export type TStartupOutcome = 'start' | 'restart';
+/** How the sign-in ended: someone is signed in or continues without, or the page is leaving for the SSO provider. */
+export type TSignInOutcome = 'done' | 'leaving';
+
+/** How the session's start ended. 'refused': the server refused the configuration to this user or device (401). */
+export type TSessionStartOutcome = 'start' | 'refused';
 
 /** What the session's start needs from the session: its configuration, its first start and its datasets. */
 export interface ISessionStartParts {
@@ -52,46 +44,36 @@ export interface ISessionStartParts {
 }
 
 /**
- * KIP's startup, before Angular creates the app, under the startup spinner of index.html, in two parts.
- * - The app's part (`initNetworkServices()`): connects, checks the session, asks to sign in when needed.
+ * The steps of KIP's startup. `SessionScopeService` runs them, and runs the sign-in and the session's part again when
+ * another user or device takes over while KIP runs.
+ * - The app's part, once (`initNetworkServices()`): connects and checks the session.
+ * - The sign-in (`signIn()`), when `needsSignIn()` or when a session has ended.
  * - The session's part (`startSession()`, through `SessionStartService`): loads the user's configuration, runs
  *   the first start of a user or device that has none, loads the datasets, then opens the live data stream.
  */
-@Injectable()
+@Service()
 export class AppNetworkInitService {
-  /** A sign-in at startup reloads KIP: the rest of the startup must not run. */
-  private restarting = false;
-
   private readonly connection = inject(SignalKConnectionService);
   private readonly auth = inject(AuthenticationService);
   private readonly localConfig = inject(LocalConfigService);
   private readonly sso = inject(SsoSignInService);
   private readonly connectionStateMachine = inject(ConnectionStateMachine);
   private readonly internetReachability = inject(InternetReachabilityService);
-  private readonly injector = inject(Injector);
+  private readonly dialogs = inject(DialogService);
   /** Why the app's part of the startup failed: the session's part reports it. */
   private appFailure: unknown = null;
   private readonly _bootstrapStatus$ = new BehaviorSubject<TBootstrapStatus>('starting');
-
-  private getErrorStatus(error: unknown): number | undefined {
-    if (!error || typeof error !== 'object') {
-      return undefined;
-    }
-    const withStatus = error as { status?: unknown };
-    return typeof withStatus.status === 'number' ? withStatus.status : undefined;
-  }
+  private readonly _startupStep = signal('');
+  /** The step under way, for the startup spinner once Angular runs. */
+  public readonly startupStep = this._startupStep.asReadonly();
 
   /**
-   * Runs the app's part of the startup, before Angular creates the app: connects, checks the session, and asks to
-   * sign in when needed. A failure is kept for the session's part, which reports it.
+   * Runs the app's part of the startup, before Angular creates the app: connects and checks the session. A failure
+   * is kept for the session's part, which reports it.
    *
-   * @returns 'restart' when KIP restarts (a reload, or the SSO provider): the caller must then hold the
-   *   app's start, so nothing reads or writes a configuration on a page that is going away. Else 'start'.
-   *
-   * @example
-   * if (await appNetworkInit.initNetworkServices() === 'restart') await new Promise(() => undefined);
+   * @example await appNetworkInit.initNetworkServices();
    */
-  public async initNetworkServices(): Promise<TStartupOutcome> {
+  public async initNetworkServices(): Promise<void> {
     // The spinner shows the connection steps until the app starts.
     const connectionSteps = this.connectionStateMachine.status$.subscribe(status => this.showStartupStep(status.message));
     this.preloadFonts();
@@ -102,36 +84,52 @@ export class AppNetworkInitService {
       await this.connectToServer();
 
       this.showStartupStep('Checking sign-in...');
-      const session = await sessionCheck;
-      if (session.kind === 'user') this.sso.resetAutoAttempts();
-      if (needsSignInPage(session, this.localConfig.signInExpected())) await this.signInAtStartup();
+      if ((await sessionCheck).kind === 'user') this.sso.resetAutoAttempts();
     } catch (error) {
       this.appFailure = error;
     } finally {
       connectionSteps.unsubscribe();
     }
-    return this.restarting ? 'restart' : 'start';
   }
 
   /**
-   * Runs the session's part of the startup, once the app's part is done: loads the session's configuration (where
-   * it is read follows the session), gives a user or device without one its first configuration, loads the
-   * datasets so the widgets find their data, then opens the live data stream. A startup that failed goes on
-   * degraded: KIP shows the session without the user's configuration, until the page is reloaded.
+   * Whether KIP must ask to sign in before a session starts: nobody is signed in, and the server requires it or this
+   * display expects a user. Not when the server could not be reached: there is nothing to sign in to.
+   *
+   * @returns True to call `signIn()`.
+   * @example if (appNetworkInit.needsSignIn()) await appNetworkInit.signIn();
+   */
+  public needsSignIn(): boolean {
+    return this.appFailure === null && needsSignInPage(this.auth.session(), this.localConfig.signInExpected());
+  }
+
+  /**
+   * Runs the session's part of the startup: loads the session's configuration (where it is read follows the
+   * session), gives a user or device without one its first configuration, loads the datasets so the widgets find
+   * their data, then opens the live data stream. A startup that failed goes on degraded: KIP shows the session
+   * without the user's configuration, until the page is reloaded.
    *
    * @param session The session's configuration, first start and datasets.
-   * @returns 'restart' when KIP restarts, else 'start'.
+   * @returns 'refused' when the server refused the configuration: nothing is open. Else 'start'.
    *
    * @example const outcome = await appNetworkInit.startSession({ config, firstStart, datasets });
    */
-  public async startSession(session: ISessionStartParts): Promise<TStartupOutcome> {
+  public async startSession(session: ISessionStartParts): Promise<TSessionStartOutcome> {
     const connectionSteps = this.connectionStateMachine.status$.subscribe(status => this.showStartupStep(status.message));
     let degraded = false;
     try {
-      if (this.appFailure) throw this.appFailure;
+      const failure = this.appFailure;
+      this.appFailure = null; // told once: a later session has its own start
+      if (failure) throw failure;
+      // KIP may have started before the server: another session connects first.
+      if (!this.connectionStateMachine.isHTTPConnected()) await this.connectToServer();
       this.showStartupStep('Loading configuration...');
       const found = await session.config.loadForSession();
-      if (found.kind === 'error') throw new ConfigurationReadError(found.status);
+      if (found.kind === 'error') {
+        if (found.status !== 401) throw new Error(`[AppInit Network Service] The configuration could not be read (HTTP ${found.status ?? 0})`);
+        console.warn('[AppInit Network Service] The server refused the configuration to this user or device.');
+        return 'refused';
+      }
       if (found.kind === 'missing') {
         this.showStartupStep('Preparing the configuration...');
         if (!await session.firstStart(found.legacyUpgradeAvailable)) throw new Error('[AppInit Network Service] The first configuration could not be saved');
@@ -142,46 +140,23 @@ export class AppNetworkInitService {
       await session.datasets.waitUntilReady();
     } catch (error) {
       degraded = true;
-      try {
-        await this.startDegraded(error);
-      } catch (failure) {
-        // Signing in again or signing out failed too: KIP still starts, degraded.
-        console.error('[AppInit Network Service] The degraded startup failed', failure);
-        this._bootstrapStatus$.next('degraded');
-      }
+      console.warn('[AppInit Network Service] Startup continuing in degraded mode to allow UI feedback.', error);
+      this._bootstrapStatus$.next('degraded');
     } finally {
       connectionSteps.unsubscribe();
-      // KIP restarts: nothing more to start on this page.
-      if (!this.restarting) this.finishStartup(degraded);
     }
-    return this.restarting ? 'restart' : 'start';
+    this.finishStartup(degraded);
+    return 'start';
   }
 
-  /** Goes on degraded, so the user gets feedback. A refused session asks to sign in, or restarts. */
-  private async startDegraded(error: unknown): Promise<void> {
-    const status = this.getErrorStatus(error);
-    if (status === 401) {
-      // A device the server refuses: forget its access, then the restart offers the normal choice (E6).
-      if (this.auth.isDeviceSession()) {
-        console.warn("[AppInit Network Service] Initialization failed. The server refuses this device's access.");
-        this.auth.deviceAccessRefused();
-        this.restart();
-        return;
-      }
-      console.warn("[AppInit Network Service] Initialization failed. Unauthorized access. Asking to sign in.");
-      if (await this.signInAtStartup()) return;
-      // Continuing without signing in: leave the refused session and start again without an account.
-      await this.auth.logout();
-      this.restart();
-      return;
-    }
-    if (status === 0) {
-      console.warn('[AppInit Network Service] The server could not be reached, or gave no answer.');
-    } else {
-      console.warn('[AppInit Network Service] Initialization failed. Error: ', JSON.stringify(error));
-    }
-    console.warn('[AppInit Network Service] Startup continuing in degraded mode to allow UI feedback.');
-    this._bootstrapStatus$.next('degraded');
+  /**
+   * Undoes `startSession()`, once the session's services are gone and their live connection with them: nothing connects
+   * again until another session starts.
+   *
+   * @example inject(DestroyRef).onDestroy(() => this.appNetworkInit.endSession());
+   */
+  public endSession(): void {
+    this.connectionStateMachine.stopWebSocket();
   }
 
   /** Marks startup done (or degraded), then opens the WebSocket. */
@@ -227,7 +202,7 @@ export class AppNetworkInitService {
         console.log('[AppInit Network Service] Connection recovered during the HTTP retries.');
         return;
       }
-      throw new ServerUnreachableError();
+      throw new Error('[AppInit Network Service] Signal K server unreachable after HTTP retries', { cause: error });
     }
   }
 
@@ -263,53 +238,78 @@ export class AppNetworkInitService {
   }
 
   /**
-   * Asks to sign in, in a dialog over the startup spinner, or sends the page to the SSO provider when
-   * the server asks for automatic SSO (D14). Signed in: KIP restarts, to connect and load the
-   * configuration as that user. SSO: the page leaves and comes back signed in. Continuing without an
-   * account: remembered, and startup goes on.
+   * Asks to sign in, in a dialog over the startup spinner, or sends the page to the SSO provider when the server asks
+   * for automatic SSO (D14). Ends once someone is signed in (a user, or this display approved as a device), or
+   * chooses to continue without an account, which is remembered. At once when someone already is.
    *
-   * @returns True when KIP restarts.
+   * @param notice Why the user must sign in again, when they did not ask for it.
+   * @param refused The identity whose configuration the server refused: still signed in, it must sign in again.
+   * @returns 'leaving' when the page leaves for the SSO provider: it comes back signed in, on a new page load.
+   * @example if (await appNetworkInit.signIn() === 'leaving') holdTheApp();
    */
-  private async signInAtStartup(): Promise<boolean> {
+  public async signIn(notice?: string, refused: string | null = null): Promise<TSignInOutcome> {
     const sso = this.auth.session().sso;
     // Automatic SSO (D14): only for someone who chose to sign in on this display, not after a Sign out.
     if (sso.enabled && sso.autoLogin && this.localConfig.signInExpected() && this.sso.autoSignIn(sso) === 'redirected') {
-      this.leaveForSso(sso);
-      return true;
+      this.showStartupStep(`Signing in with ${ssoProviderName(sso)}...`);
+      return 'leaving';
     }
-    const dialogs = this.injector.get(DialogService);
-    for (;;) {
-      this.showStartupStep('Waiting for sign-in...');
-      const result = await firstValueFrom(dialogs.openSignInDialog(true));
-      if (result === 'request-device') {
-        // Approved: KIP restarts as the device. Else, back to the sign-in dialog.
-        if (await this.requestDeviceAccessAtStartup(dialogs)) {
-          this.restart();
-          return true;
+    if (this.auth.consumeDeviceAccessEnded()) notice = DEVICE_ACCESS_ENDED_NOTICE;
+    // Whoever signs in, here or in another tab of this browser, ends the sign-in, whichever of its dialogs shows.
+    const someoneSignedIn = () => this.auth.isSignedIn() && this.auth.identity() !== refused;
+    const watch = this.auth.identityChanged$.subscribe(() => {
+      if (someoneSignedIn()) void this.dialogs.closeAll();
+      else refused = null; // gone: the same user may sign in again
+    });
+    try {
+      while (!someoneSignedIn()) {
+        this.showStartupStep('Waiting for sign-in...');
+        switch (await firstValueFrom(this.dialogs.openSignInDialog(true, notice))) {
+          case 'signed-in':
+            // Also the user whose configuration the server refused, signed in again.
+            if (this.auth.isUserSession()) return this.signedIn();
+            notice = SIGN_IN_NOT_KEPT_NOTICE;
+            break;
+          case 'request-device':
+            await this.requestDeviceAccessAtStartup();
+            break;
+          case 'sso':
+            try {
+              this.sso.signIn(sso);
+            } catch (error) {
+              console.warn('[AppInit Network Service] The page could not leave for the SSO provider', error);
+              notice = SSO_BLOCKED_NOTICE;
+              break;
+            }
+            this.localConfig.setSignInExpected(true);
+            this.showStartupStep(`Signing in with ${ssoProviderName(sso)}...`);
+            return 'leaving';
+          case 'continue':
+            this.localConfig.setSignInExpected(false);
+            // A user whose configuration the server refused is left behind too.
+            if (this.auth.isUserSession()) await this.auth.logout();
+            return 'done';
         }
-        continue;
       }
-      this.localConfig.setSignInExpected(result === 'signed-in' || result === 'sso');
-      if (result === 'sso') {
-        this.sso.signIn(sso);
-        this.leaveForSso(sso);
-        return true;
-      }
-      if (result === 'signed-in') this.restart();
-      return result === 'signed-in';
+      return this.signedIn();
+    } finally {
+      watch.unsubscribe();
     }
+  }
+
+  private signedIn(): TSignInOutcome {
+    if (this.auth.isUserSession()) this.sso.resetAutoAttempts();
+    return 'done';
   }
 
   /**
    * Requests device access from the startup screen (D12): explains it, sends the request over HTTP, and
-   * waits for the administrator's answer, which the user can stop waiting for.
-   *
-   * @returns True when the request was approved and the token kept.
+   * waits for the administrator's answer, which the user can stop waiting for. Approved, the display is signed in.
    */
-  private async requestDeviceAccessAtStartup(dialogs: DialogService): Promise<boolean> {
-    if (!await firstValueFrom(dialogs.openDeviceAccessDialog(true))) return false;
+  private async requestDeviceAccessAtStartup(): Promise<void> {
+    if (!await firstValueFrom(this.dialogs.openDeviceAccessDialog(true))) return;
     this.showStartupStep('Waiting for approval...');
-    const waiting = dialogs.openDeviceAccessWaitDialog();
+    const waiting = this.dialogs.openDeviceAccessWaitDialog();
     let stopped = false;
     const closed = firstValueFrom(waiting.afterClosed()).then(() => {
       stopped = true;
@@ -319,7 +319,7 @@ export class AppNetworkInitService {
     if (!stopped) waiting.close();
     await closed;
     if (outcome === 'denied' || outcome === 'failed') {
-      await firstValueFrom(dialogs.openChoiceDialog({
+      await firstValueFrom(this.dialogs.openChoiceDialog({
         title: outcome === 'denied' ? 'Device access denied' : 'Device access request failed',
         message: [outcome === 'denied'
           ? 'The administrator denied device access for this device.'
@@ -327,27 +327,11 @@ export class AppNetworkInitService {
         primaryLabel: 'OK'
       }));
     }
-    return outcome === 'approved';
   }
 
-  /** The page is leaving for the SSO provider; the rest of this startup is skipped. */
-  private leaveForSso(sso: ISsoInfo): void {
-    this.restarting = true;
-    this.showStartupStep(`Signing in with ${ssoProviderName(sso)}...`);
-  }
-
-  /** Reloads KIP; the rest of this startup is skipped. */
-  private restart(): void {
-    this.restarting = true;
-    this.reloadPage();
-  }
-
-  private reloadPage(): void {
-    window.location.reload();
-  }
-
-  /** Writes the step under way under the startup spinner. */
+  /** Shows the step under way under the startup spinner: index.html's before Angular runs, then the startup screen's. */
   private showStartupStep(step: string): void {
+    this._startupStep.set(step);
     const statusLine = document.getElementById(LOADER_STATUS_ID);
     if (statusLine) statusLine.textContent = step;
   }

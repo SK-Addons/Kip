@@ -62,4 +62,6 @@ export interface ISkHttpRequestOptions<T> {
   timeout?: number;
   /** Optional type guard run on the response body; a refused body gives a `bad-response` failure. */
   validate?: (body: unknown) => body is T;
+  /** For a read whose data may not exist: what a 404 then means. It is logged as an answer, not as a failure. */
+  absent?: string;
 }

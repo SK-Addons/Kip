@@ -94,7 +94,11 @@ export class ApplicationDataApiClientService {
    * @example const config = await client.read<IConfig>('user', 13, 'default');
    */
   public read<T>(scope: TApplicationDataScope, version: number | string, path = '', timeout?: number): Promise<ISkHttpResult<T>> {
-    return skHttpRequest<T>(this.http, 'GET', this.url(scope, version, path), { timeout });
+    return skHttpRequest<T>(this.http, 'GET', this.url(scope, version, path), {
+      timeout,
+      // Normal: a first start, a read-only account, no template. The address does not say whose folder `user` is.
+      absent: scope === 'user' ? `nothing there for ${this.auth.identity()}` : 'nothing there'
+    });
   }
 
   /**

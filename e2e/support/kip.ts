@@ -41,20 +41,42 @@ export async function signIn(page: Page, username: string, typed = bench.passwor
     await expect(user).toHaveValue(username, { timeout: 1_000 });
     await expect(password).toHaveValue(typed, { timeout: 1_000 });
   }).toPass();
-  await action(page, 'sign-in').click();
+  // The Session block behind the dialog has a Sign in button too.
+  await page.locator('sign-in-dialog [data-action="sign-in"]').click();
 }
 
 /**
- * Runs what makes KIP restart (a sign-in, an approved device access), then waits until KIP has started
- * again and shows a dashboard. A first start shows one only once its configuration is set up on the server.
+ * Runs what ends the startup sign-in (a sign-in, an approved device access), then waits until KIP shows a
+ * dashboard. A first start shows one only once its configuration is set up on the server.
  *
  * @param page The KIP page, opened at KIP's start page.
- * @param cause What restarts KIP.
- * @example await restartsKip(page, () => signIn(page, 'skipper'));
+ * @param cause What ends the sign-in.
+ * @example await opensDashboard(page, () => signIn(page, 'skipper'));
  */
-export async function restartsKip(page: Page, cause: () => Promise<void>): Promise<void> {
+export async function opensDashboard(page: Page, cause: () => Promise<void>): Promise<void> {
   await cause();
   await page.waitForURL(/#\/(dashboard|chartplotter)\/\d+$/, { timeout: 30_000 });
+  await expect(shell(page)).toBeAttached({ timeout: 30_000 });
+}
+
+/** What KIP shows for a session: absent while the startup screen shows, with or without the sign-in. */
+export const shell = (page: Page): Locator => page.locator('kip-session-shell');
+
+/** The Session block of the page shown: KIP is not moved to it, as `sessionBlock()` does. */
+export const shownSessionBlock = (page: Page): Locator => page.locator('section[aria-label="Session"]');
+
+/** The startup screen of a running KIP: no session behind the sign-in. */
+export const startupScreen = (page: Page): Locator => page.locator('kip-startup-screen');
+
+/**
+ * Counts the page loads from now on: a session is replaced without one.
+ *
+ * @example const loads = countLoads(page); …; expect(loads()).toBe(0);
+ */
+export function countLoads(page: Page): () => number {
+  let loads = 0;
+  page.on('load', () => loads++);
+  return () => loads;
 }
 
 /**
@@ -102,6 +124,20 @@ export async function returnToKip(page: Page): Promise<void> {
 }
 
 /**
+ * Comes back to KIP's tab until something shows: a session check answered a moment ago serves the next one.
+ *
+ * @param page The KIP page.
+ * @param seen Passes once KIP has checked its session again.
+ * @example await returnToKipUntil(page, () => expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 3_000 }));
+ */
+export async function returnToKipUntil(page: Page, seen: () => Promise<void>): Promise<void> {
+  await expect(async () => {
+    await returnToKip(page);
+    await seen();
+  }).toPass({ timeout: 30_000 });
+}
+
+/**
  * The id this browser's KIP uses as its device (`kipUUID`), which a device access request names.
  *
  * @param page A page where KIP has started.
@@ -121,7 +157,7 @@ export async function kipUUID(page: Page): Promise<string> {
  */
 export async function sessionBlock(page: Page): Promise<Locator> {
   await openKip(page, 'options');
-  return page.locator('section[aria-label="Session"]');
+  return shownSessionBlock(page);
 }
 
 /**
@@ -180,5 +216,5 @@ export async function changeSpeedUnit(page: Page): Promise<{ before: string; cho
 export async function signInAsNewUser(page: Page, admin: SignalKAdmin, username: string): Promise<void> {
   await admin.addUser(username, 'readwrite');
   await openKip(page);
-  await restartsKip(page, () => signIn(page, username));
+  await opensDashboard(page, () => signIn(page, username));
 }

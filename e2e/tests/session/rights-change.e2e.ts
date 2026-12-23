@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { returnToKip, sessionBlock, signInAsNewUser } from '../../support/kip';
+import { returnToKipUntil, sessionBlock, signInAsNewUser } from '../../support/kip';
 import { SignalKAdmin } from '../../support/signalk-admin';
 
 // The administrator lowers a user's rights in the Admin UI while KIP runs (E5). What a save does then
@@ -14,11 +14,7 @@ test('E5 rights lowered while KIP runs: the next session check shows the new lev
 
   await admin.setUserPermissions(username, 'readonly');
 
-  // A check answered a moment ago serves the next one: come back to the tab until KIP checks again.
-  await expect(async () => {
-    await returnToKip(page);
-    await expect(session.locator('mat-chip')).toHaveText('Read only', { timeout: 3_000 });
-  }).toPass({ timeout: 30_000 });
+  await returnToKipUntil(page, () => expect(session.locator('mat-chip')).toHaveText('Read only', { timeout: 3_000 }));
   await admin.deleteUser(username);
   await admin.dispose();
 });

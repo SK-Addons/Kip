@@ -13,7 +13,7 @@ import type {
 const DEVICE_TOKEN_KEY = 'authorization_token';
 /** localStorage: the address of this display's device access request while it waits, to wait on it again. */
 const PENDING_ACCESS_REQUEST_KEY = 'kipDeviceAccessRequest';
-/** sessionStorage flag: device access ended, to tell the user after the restart that follows. */
+/** sessionStorage flag: device access ended, to tell the user at the sign-in, or at the next start. */
 const DEVICE_ACCESS_ENDED_KEY = 'kipDeviceAccessEnded';
 const LOGIN_STATUS_PATH = '/skServer/loginStatus';
 const LOGIN_PATH = '/signalk/v1/auth/login';
@@ -70,7 +70,19 @@ function readPendingRequest(clientId: string): string | null {
   return pending?.clientId === clientId && typeof pending.href === 'string' ? pending.href : null;
 }
 
-function identityOf(session: ISession): string {
+/** The session once its device is gone and the server gave no answer about who is there: nobody. */
+function withoutAccount(session: ISession): ISession {
+  return { ...session, kind: session.anonymousReadAllowed ? 'anonymous' : 'signed-out', name: null, level: null };
+}
+
+/**
+ * Who a session belongs to: see `AuthenticationService.identity`.
+ *
+ * @param session The session.
+ * @returns The identity.
+ * @example identityOf(session) !== identityOf(previous)
+ */
+export function identityOf(session: ISession): string {
   switch (session.kind) {
     case 'user':
     case 'device':
@@ -169,14 +181,14 @@ export class AuthenticationService {
   private readonly _identityChanged$ = new Subject<void>();
   /**
    * Emits when the identity changes after the first check: someone signed in or out, here or in
-   * another tab of this browser, or the session expired. The configuration in use belongs to the
-   * previous identity, so KIP restarts.
+   * another tab of this browser, or the session expired. The session in use belongs to the previous
+   * identity: `SessionScopeService` replaces it.
    */
   public readonly identityChanged$ = this._identityChanged$.asObservable();
 
   // Checks can overlap (socket open and close): only the latest one may apply.
   private loginStatusCheck = 0;
-  // After the first check, even one without an answer, any identity change restarts KIP.
+  // After the first check, even one without an answer, any identity change is followed.
   private firstCheckDone = false;
   private checkInFlight: Promise<ISession> | null = null;
   private lastAnswerAt = 0;
@@ -233,6 +245,8 @@ export class AuthenticationService {
       }
     } catch (error) {
       console.warn('[Authentication Service] Session check without answer; keeping the last session', error);
+      // Not a device whose token is gone.
+      if (check === this.loginStatusCheck && this.isDeviceSession() && !this._deviceToken()) this.applySession(withoutAccount(this._session()));
     } finally {
       if (check === this.loginStatusCheck) this.firstCheckDone = true;
     }
@@ -269,7 +283,7 @@ export class AuthenticationService {
   }
 
   /** Keeps a device access token the server approved, then checks the session again. */
-  private setDeviceAccessToken(token: string): void {
+  private async setDeviceAccessToken(token: string): Promise<void> {
     const deviceToken = this.toDeviceToken(token);
     if (!deviceToken) {
       console.warn('[Authentication Service] Received an expired device access token');
@@ -278,7 +292,7 @@ export class AuthenticationService {
     const stored: IStoredDeviceToken = { token, isDeviceAccessToken: true };
     localStorage.setItem(DEVICE_TOKEN_KEY, JSON.stringify(stored));
     this._deviceToken.set(deviceToken);
-    void this.refreshLoginStatus({ force: true });
+    await this.refreshLoginStatus({ force: true });
   }
 
   /**
@@ -324,6 +338,7 @@ export class AuthenticationService {
       await new Promise(resolve => setTimeout(resolve, ACCESS_REQUEST_POLL_MS));
       if (cancelled()) break;
       const answer = await skHttpRequest<IAccessRequestAnswer>(this.http, 'GET', this.connection.serverUrl + href);
+      if (cancelled()) break; // nobody waits for this answer any more: a token would sign the display in on its own
       if (!answer.ok) {
         // No answer: keep waiting. An answer without the request (a server restart forgets it): it failed.
         if (answer.error.reason === 'network') continue;
@@ -334,7 +349,7 @@ export class AuthenticationService {
       localStorage.removeItem(PENDING_ACCESS_REQUEST_KEY);
       const token = answer.data.accessRequest?.token;
       if (answer.data.accessRequest?.permission !== 'APPROVED' || !token) return 'denied';
-      this.setDeviceAccessToken(token);
+      await this.setDeviceAccessToken(token);
       return 'approved';
     }
     return 'cancelled';
@@ -361,11 +376,11 @@ export class AuthenticationService {
   /**
    * Forgets the device access token of this browser, then checks the session again.
    *
-   * @example auth.removeDeviceAccessToken();
+   * @example await auth.removeDeviceAccessToken();
    */
-  public removeDeviceAccessToken(): void {
+  public async removeDeviceAccessToken(): Promise<void> {
     this.forgetDeviceToken();
-    void this.refreshLoginStatus({ force: true });
+    await this.refreshLoginStatus({ force: true });
   }
 
   private forgetDeviceToken(): void {
@@ -375,7 +390,7 @@ export class AuthenticationService {
 
   /**
    * True once after this display's device access ended (token refused by the server, or expired), so
-   * KIP can tell the user, also after the restart that follows. Reading it clears it.
+   * KIP can tell the user, also after a reload. Reading it clears it.
    *
    * @returns Whether device access just ended.
    * @example if (auth.consumeDeviceAccessEnded()) toast.show('Device access ended…');
@@ -388,12 +403,13 @@ export class AuthenticationService {
 
   /**
    * The server refused this display's device access (for example a 401 on its configuration at startup): the token
-   * is deleted and, after the restart that follows, the user is told (E6).
+   * is deleted, then the session is checked again. The user is told once KIP asks to sign in, or shows (E6).
    *
-   * @example auth.deviceAccessRefused(); restart();
+   * @example await auth.deviceAccessRefused();
    */
-  public deviceAccessRefused(): void {
+  public async deviceAccessRefused(): Promise<void> {
     this.endDeviceAccess();
+    await this.refreshLoginStatus({ force: true });
   }
 
   /** Deletes a device token the server no longer accepts, and remembers to tell the user. */

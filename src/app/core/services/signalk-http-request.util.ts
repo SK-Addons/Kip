@@ -76,7 +76,7 @@ export function toSkHttpError(error: unknown): ISkHttpError {
  * Sends one Signal K REST request and returns its outcome. Never throws.
  *
  * Authentication is added by `AuthenticationInterceptor`. Every call is logged the same way:
- * `console.debug` on success, `console.warn` on failure.
+ * `console.debug` on success, `console.warn` on failure. A 404 is an answer like another when `options.absent` is set.
  *
  * @param http The `HttpClient` to send with.
  * @param method HTTP method.
@@ -108,7 +108,12 @@ export async function skHttpRequest<T>(
     console.debug(`${LOG_PREFIX} ${method} ${url} → ${response.status}`);
     return { ok: true, statusCode: response.status, data: body as T };
   } catch (error) {
-    return fail(method, url, toSkHttpError(error));
+    const failure = toSkHttpError(error);
+    if (options.absent && failure.reason === 'not-found') {
+      console.debug(`${LOG_PREFIX} ${method} ${url} → 404: ${options.absent}`);
+      return { ok: false, error: failure };
+    }
+    return fail(method, url, failure);
   }
 }
 

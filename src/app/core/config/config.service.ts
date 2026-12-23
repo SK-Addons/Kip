@@ -153,7 +153,8 @@ export const ConfigService = signalStore(
       }
       const result = await store._writer.replace(document);
       if (!result.ok) {
-        tell(`Configuration not saved: ${result.error.message}`);
+        // The session is over: its user is gone, and the next one asked for nothing.
+        if (result.error.reason !== 'cancelled') tell(`Configuration not saved: ${result.error.message}`);
         return false;
       }
       load(document);

@@ -40,7 +40,7 @@ const SIGNED_IN_NOTES = [
   },
   {
     action: 'Switch user',
-    effect: 'sign in with another Signal K account on this device. KIP restarts with that user\'s dashboards and settings, and the Admin UI open in this browser switches to that user too.'
+    effect: 'sign in with another Signal K account on this device. KIP then shows that user\'s dashboards and settings, and the Admin UI open in this browser switches to that user too.'
   }
 ];
 const READ_ONLY_TEXT = 'Read only: you can view the boat data but not change it.';
@@ -141,31 +141,31 @@ export class SettingsSessionComponent {
   private readonly connection = inject(ConnectionStateMachine);
 
   protected readonly view = computed(() => sessionView(this.auth.session(), this.auth.deviceAccessPending()));
-  /** Each action needs the server, and most restart KIP, which the server serves: they wait until it is back. */
+  /** Each action needs the server: they wait until it is back. */
   protected readonly serverLost = computed(() => this.connection.dataStreamLost().lost);
 
   protected async run(action: TSessionAction): Promise<void> {
     switch (action) {
       case 'sign-in':
       case 'switch-user':
-        // Signing in (as another user) replaces the session cookie; KIP then restarts with that user.
+        // Signing in (as another user) replaces the session cookie; KIP follows, on this page (L-B1, L-B2).
         await this.signInService.signIn();
         break;
       case 'sign-out':
-        // KIP restarts without a user and stays so: no sign-in page at the next start.
+        // KIP goes back to the startup sign-in (L-C1). No automatic SSO there: it would sign the same user in (D15).
         this.localConfig.setSignInExpected(false);
         await this.auth.logout();
         break;
       case 'request-device-access':
         if (await firstValueFrom(this.dialogs.openDeviceAccessDialog(false))) {
-          // An approved token restarts KIP as the device (identityChanged$): nothing to say here.
+          // Approved, KIP follows as the device, on this page (L-B6): nothing to say here.
           this.tellDeviceAccessOutcome(await this.auth.requestDeviceAccess(this.localConfig.kipUUID()));
         }
         break;
       case 'remove-device-access':
-        // KIP restarts on the sign-in dialog: the user chooses how this display connects now.
+        // KIP goes back to the startup sign-in: the user chooses how this display connects now (L-C2).
         this.localConfig.setSignInExpected(true);
-        this.auth.removeDeviceAccessToken();
+        await this.auth.removeDeviceAccessToken();
         break;
       case 'cancel-request':
         this.auth.cancelDeviceAccessRequest();

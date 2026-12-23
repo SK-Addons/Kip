@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { restartSignalK } from '../../support/bench';
-import { action, kipUUID, requestDeviceAccessAtStartup, restartsKip, sessionBlock } from '../../support/kip';
+import { bench, restartSignalK } from '../../support/bench';
+import {
+  action, kipUUID, opensDashboard, requestDeviceAccessAtStartup, sessionBlock, shownSessionBlock, signIn
+} from '../../support/kip';
 import { SignalKAdmin } from '../../support/signalk-admin';
 
 // The bench refuses anonymous read and accepts device access requests (M2−). Each test has a new
@@ -13,7 +15,7 @@ test.afterEach(async () => { await admin.dispose(); });
 test('D12 U-A4 C6 device access approved at startup: KIP runs as the device', async ({ page }) => {
   const clientId = await requestDeviceAccessAtStartup(page);
 
-  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+  await opensDashboard(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
 
   const session = await sessionBlock(page);
   await expect(session.locator('h3')).toHaveText(`Device access: ${clientId}`);
@@ -33,27 +35,29 @@ test('D12 E7 device access denied at startup: KIP says so, then offers the choic
 
 test('U-A5 the device stays a device after a reload', async ({ page }) => {
   const clientId = await requestDeviceAccessAtStartup(page);
-  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+  await opensDashboard(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
   await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Device access: ${clientId}`);
 
   await page.reload();
 
-  await expect(page.locator('section[aria-label="Session"] h3')).toHaveText(`Device access: ${clientId}`);
+  await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Device access: ${clientId}`);
 });
 
-test('U-A5 Remove device access: KIP goes back to the sign-in dialog', async ({ page }) => {
+test('L-C2 U-A5 Remove device access: KIP goes back to the startup sign-in, then the first dashboard', async ({ page }) => {
   const clientId = await requestDeviceAccessAtStartup(page);
-  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+  await opensDashboard(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
   await sessionBlock(page);
 
   await action(page, 'remove-device-access').click();
 
   await expect(action(page, 'request-device')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.sign-in-notice')).toHaveCount(0); // the user asked for it
+  await opensDashboard(page, () => signIn(page, bench.users.readWrite));
 });
 
 test('D17 a device keeps its id: Reset connection is greyed until device access is removed', async ({ page }) => {
   const clientId = await requestDeviceAccessAtStartup(page);
-  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+  await opensDashboard(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
   await sessionBlock(page);
 
   await page.getByRole('tab', { name: 'Configurations' }).click();
@@ -64,7 +68,7 @@ test('D17 a device keeps its id: Reset connection is greyed until device access 
 
 test('E6 a revoked device: at the next start KIP drops its token and shows the sign-in dialog', async ({ page }) => {
   const clientId = await requestDeviceAccessAtStartup(page);
-  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+  await opensDashboard(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
 
   await admin.revokeDevice(clientId);
   await page.reload();
@@ -77,7 +81,7 @@ test('E6 a device revoked while KIP runs: the server cuts it off, and the sign-i
   // Signal K re-checks a socket's token at most once a minute, when it sends data: the bench's data does it.
   test.setTimeout(150_000);
   const clientId = await requestDeviceAccessAtStartup(page);
-  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+  await opensDashboard(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
 
   await admin.revokeDevice(clientId);
 
@@ -94,7 +98,7 @@ test('E8 the connection drops while the request waits: KIP keeps waiting on the 
   await page.waitForEvent('requestfailed', request => request.url().includes('/signalk/v1/requests/'));
   await expect(page.getByRole('dialog')).toContainText('Waiting for approval');
 
-  await restartsKip(page, () => context.setOffline(false));
+  await opensDashboard(page, () => context.setOffline(false));
   await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Device access: ${clientId}`);
 });
 

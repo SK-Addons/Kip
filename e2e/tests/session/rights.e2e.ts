@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { bench } from '../../support/bench';
-import { openKip, restartsKip, signIn } from '../../support/kip';
+import { openKip, opensDashboard, signIn } from '../../support/kip';
 
 // What KIP sends follows the session's rights (D16): it skips what the rights forbid instead of getting
 // a refusal from the server.
@@ -15,7 +15,7 @@ async function signInAndWatch(page: Page, username: string): Promise<{ reconcile
   const reconcile: number[] = [];
   const refused: string[] = [];
   await openKip(page);
-  await restartsKip(page, () => signIn(page, username));
+  await opensDashboard(page, () => signIn(page, username));
   page.on('response', response => {
     // KIP's own requests only: an embedded app (Freeboard-SK in the chart plotter) makes its own.
     if (response.request().frame() !== page.mainFrame()) return;

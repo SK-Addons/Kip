@@ -35,8 +35,8 @@ export class AppLifecycleService {
   }
 
   /**
-   * Reloads the page KIP shows. Only for a change of identity, until it applies in place (#1316): a change of
-   * configuration, session settings or connection never needs it.
+   * Reloads the page KIP shows. Only the last resort of `SessionScopeService`, when a change of identity fails: a
+   * change of configuration, session or connection never needs it.
    *
    * @example lifecycle.reloadApp();
    */

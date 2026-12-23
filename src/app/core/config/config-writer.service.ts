@@ -89,6 +89,8 @@ export class ConfigWriterService {
   /** Counts `discard()` calls: a failed batch sent before one is not tried again. */
   private discards = 0;
   private destroyed = false;
+  /** Whom the session is for: the writer is created with it. */
+  private readonly identity = this.auth.identity();
 
   constructor() {
     // The session ends: what waits belongs to it and is dropped (the next one reads its own configuration).
@@ -184,7 +186,8 @@ export class ConfigWriterService {
 
   /**
    * Replaces the whole configuration where the session's access says. The changes not sent yet are dropped
-   * first: they belong to the configuration this one replaces.
+   * first: they belong to the configuration this one replaces. Once the session is over, nothing is written: a
+   * configuration prepared for its user would replace the one of whoever is there now, on the server or in this browser.
    *
    * @param config The new configuration.
    * @returns The outcome.
@@ -192,7 +195,15 @@ export class ConfigWriterService {
    */
   public replace(config: IConfig): Promise<ISkHttpResult<unknown>> {
     this.discard();
+    if (this.sessionOver()) {
+      return Promise.resolve({ ok: false, error: { reason: 'cancelled', message: 'The session is over' } });
+    }
     return this.targets[this.access().storage].replace(config);
+  }
+
+  /** Whether this writer's session is over, or about to be: someone else took over, or nobody is there any more. */
+  private sessionOver(): boolean {
+    return this.destroyed || this.auth.identity() !== this.identity;
   }
 
   private hasPending(): boolean {
@@ -206,8 +217,8 @@ export class ConfigWriterService {
   }
 
   private async flush(): Promise<void> {
-    if (!this.active || this.sending() > 0) return;
-    const identity = this.auth.identity();
+    if (!this.active || this.sending() > 0 || this.sessionOver()) return;
+    const { identity } = this;
     const operations = [...this.pending().values()].filter(operation => operation.identity === identity);
     const dashboards = this.ordered().filter(operation => operation.identity === identity);
     this.pending.set(new Map());

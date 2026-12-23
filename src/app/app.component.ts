@@ -1,11 +1,9 @@
 import { NgComponentOutlet } from '@angular/common';
 import { Component, inject, effect, DestroyRef, untracked, computed } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { StartupScreenComponent } from './kip-ui/session/startup-screen/startup-screen.component';
 import { SessionShellComponent } from './kip-ui/session/session-shell/session-shell.component';
 import { SessionScopeService } from './core/session/session-scope.service';
-import { AuthenticationService } from './core/session/authentication.service';
-import { LocalConfigService } from './core/config/local-config.service';
-import { AppLifecycleService } from './core/services/app-lifecycle.service';
 import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './core/services/connection-state-machine.service';
 import { ToastService } from './core/services/toast.service';
 import { SoundService } from './core/services/sound.service';
@@ -33,27 +31,25 @@ export function activationPromptMessage(needs: readonly TActivationNeed[]): stri
 }
 
 /**
- * KIP's root: what lasts as long as the app, whoever is signed in. The browser's swipes kept away, the change of
- * identity, the message that asks for a touch, the connection's toasts and chimes. What the user's session shows is
+ * KIP's root: what lasts as long as the app, whoever is signed in. The browser's swipes kept away, the
+ * message that asks for a touch, the connection's toasts and chimes, and the startup screen between two sessions. What the user's session shows is
  * in `SessionShellComponent`, created from the session's injector: everything in it injects the session's services.
  */
 @Component({
   selector: 'app-root',
   templateUrl: './app.component.html',
-  imports: [NgComponentOutlet]
+  imports: [NgComponentOutlet, StartupScreenComponent]
 })
 export class AppComponent {
-  protected readonly sessionInjector = inject(SessionScopeService).injector;
+  /** The session to show; the startup screen shows while there is none. */
+  protected readonly sessionInjector = inject(SessionScopeService).shown;
   protected readonly sessionShell = SessionShellComponent;
   private readonly _connectionStateMachine = inject(ConnectionStateMachine);
-  private readonly authenticationService = inject(AuthenticationService);
-  private readonly localConfig = inject(LocalConfigService);
   private readonly toast = inject(ToastService);
   private readonly _sound = inject(SoundService);
   private readonly _activation = inject(UserActivationService);
   private readonly _screen = inject(ScreenService);
   private readonly isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
-  private readonly lifecycle = inject(AppLifecycleService);
   private readonly _destroyRef = inject(DestroyRef);
 
   private readonly bootstrapStatus = toSignal(inject(AppNetworkInitService).bootstrapStatus$, { initialValue: 'starting' });
@@ -77,21 +73,6 @@ export class AppComponent {
 
   constructor() {
     this._destroyRef.onDestroy(blockBrowserSwipes());
-
-    // Someone signed in or out (here, in another tab, or the session ended): the configuration in
-    // use belongs to the previous identity, so KIP restarts with the right one.
-    this.authenticationService.identityChanged$
-      .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe(() => {
-        // A user signed in: from now on this device signs in, also after the session expires.
-        if (this.authenticationService.isUserSession()) this.localConfig.setSignInExpected(true);
-        // Stay on the page shown now (for example Settings, after Sign out or Switch user).
-        this.lifecycle.reloadApp();
-      });
-
-    if (this.authenticationService.consumeDeviceAccessEnded()) {
-      this.toast.show('This display\'s device access was removed or has expired. Request it again in Settings › Connectivity, or sign in.', 0, false, 'issue');
-    }
 
     // One message asks the user to touch the screen, for everything that waits for it.
     effect(() => {

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { bench } from '../../support/bench';
-import { changeSpeedUnit, openKip, restartsKip, signIn, speedUnit } from '../../support/kip';
+import { changeSpeedUnit, openKip, opensDashboard, signIn, speedUnit } from '../../support/kip';
 
 // A signed-in user's configuration is on the server, so it follows the user to each device. The bench
 // refuses anonymous read (M2−). The account crew is kept for tests that change a user's configuration.
@@ -9,7 +9,7 @@ test('U-A3 same user on two devices: a change saved on one shows on the other af
   const phone = await (await browser.newContext()).newPage();
   for (const device of [page, phone]) {
     await openKip(device);
-    await restartsKip(device, () => signIn(device, bench.users.crew));
+    await opensDashboard(device, () => signIn(device, bench.users.crew));
   }
 
   // Settings are saved as a JSON Patch, which applicationData takes by POST.

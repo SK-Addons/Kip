@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { bench } from '../../support/bench';
-import { action, kipUUID, openKip, restartsKip, sessionBlock, signIn } from '../../support/kip';
+import {
+  action, countLoads, kipUUID, openKip, opensDashboard, sessionBlock, shell, shownSessionBlock, signIn
+} from '../../support/kip';
 import { SignalKAdmin } from '../../support/signalk-admin';
 
 // The server with anonymous read (M2+): at the first start the sign-in dialog offers Continue without
@@ -20,7 +22,7 @@ async function continueWithoutSigningIn(page: Page) {
 
 /** From the Session block: Request device access, then Send request. Returns this display's id. */
 async function requestFromSessionBlock(page: Page): Promise<string> {
-  const session = page.locator('section[aria-label="Session"]');
+  const session = shownSessionBlock(page);
   await action(page, 'request-device-access').click();
   await action(page, 'send-request').click();
   await expect(session.locator('h3')).toHaveText('Device access requested');
@@ -33,7 +35,7 @@ test('C4 E1 the choice to continue without signing in is kept across a reload', 
 
   await page.reload();
 
-  await expect(page.locator('section[aria-label="Session"] h3')).toHaveText('Connected without signing in');
+  await expect(shownSessionBlock(page).locator('h3')).toHaveText('Connected without signing in');
   await expect(action(page, 'continue')).toHaveCount(0);
 });
 
@@ -46,16 +48,19 @@ test('U-A2 C4 first start: Continue without signing in runs KIP read-only, and o
   await expect(action(page, 'sign-in')).toBeVisible();
 });
 
-test('U-A4 C6 device access requested from the Session block and approved: KIP restarts as the device', async ({ page }) => {
+test('L-B6 U-A4 C6 device access requested from the Session block and approved: KIP goes on as the device, on the same page', async ({ page }) => {
   await continueWithoutSigningIn(page);
   const clientId = await requestFromSessionBlock(page);
 
-  // A first start for the device: KIP opens its first dashboard.
-  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+  const loads = countLoads(page);
+  await admin.answerAccessRequest(clientId, 'approved', 'readwrite');
 
-  const session = await sessionBlock(page);
-  await expect(session.locator('h3')).toHaveText(`Device access: ${clientId}`);
+  // A first start for the device (L-B5): nothing to choose here, so no question.
+  const session = shownSessionBlock(page);
+  await expect(session.locator('h3')).toHaveText(`Device access: ${clientId}`, { timeout: 30_000 });
   await expect(session.locator('mat-chip')).toHaveText('Read/Write');
+  expect(new URL(page.url()).hash).toBe('#/options');
+  expect(loads()).toBe(0);
 });
 
 test('E7 device access denied from the Session block: a toast says so, and the block offers the request again', async ({ page }) => {
@@ -79,8 +84,8 @@ test('U-A4 Cancel request: the block offers the request again, and a new request
   // The server still has the first request: KIP waits on it instead of sending a second one, which the
   // server would refuse.
   await requestFromSessionBlock(page);
-  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
-  await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Device access: ${clientId}`);
+  await admin.answerAccessRequest(clientId, 'approved', 'readwrite');
+  await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Device access: ${clientId}`, { timeout: 30_000 });
 });
 
 test('E8 the connection drops while the Session block request waits: KIP keeps waiting on the same request', async ({ page, context }) => {
@@ -91,20 +96,56 @@ test('E8 the connection drops while the Session block request waits: KIP keeps w
   await context.setOffline(true);
   await admin.answerAccessRequest(clientId, 'approved', 'readwrite');
   await page.waitForEvent('requestfailed', request => request.url().includes('/signalk/v1/requests/'));
-  await restartsKip(page, () => context.setOffline(false));
+  await context.setOffline(false);
 
-  await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Device access: ${clientId}`);
+  await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Device access: ${clientId}`, { timeout: 30_000 });
+});
+
+test('L-B2 Sign in from KIP used without an account: KIP goes on as the user, on the same page', async ({ page }) => {
+  const session = await continueWithoutSigningIn(page);
+  const loads = countLoads(page);
+
+  await action(page, 'sign-in').click();
+  await signIn(page, bench.users.readWrite);
+
+  await expect(session.locator('h3')).toHaveText(`Signed in as: ${bench.users.readWrite}`, { timeout: 30_000 });
+  expect(new URL(page.url()).hash).toBe('#/options');
+  expect(loads()).toBe(0);
+});
+
+test('L-C1 Sign out where the server allows reading: the startup sign-in shows, and offers to continue without signing in', async ({ page }) => {
+  await openKip(page);
+  await opensDashboard(page, () => signIn(page, bench.users.readWrite));
+  await sessionBlock(page);
+
+  await action(page, 'sign-out').click();
+  await expect(action(page, 'continue')).toBeVisible({ timeout: 30_000 });
+  await expect(shell(page)).toHaveCount(0);
+
+  await opensDashboard(page, () => action(page, 'continue').click());
+  await expect((await sessionBlock(page)).locator('h3')).toHaveText('Connected without signing in');
+});
+
+test('L-C4 D18 Reset connection without a user signed in goes back to the startup sign-in', async ({ page }) => {
+  await continueWithoutSigningIn(page);
+  await page.getByRole('tab', { name: 'Configuration' }).click();
+
+  await action(page, 'reset-connection').click();
+
+  await expect(action(page, 'continue')).toBeVisible({ timeout: 30_000 });
+  await expect(shell(page)).toHaveCount(0);
+  await opensDashboard(page, () => action(page, 'continue').click());
 });
 
 test('E4 the session cookie is gone (expired): at the next start KIP asks to sign in again, not to continue anonymously', async ({ page, context }) => {
   await openKip(page);
-  await restartsKip(page, () => signIn(page, bench.users.readWrite));
+  await opensDashboard(page, () => signIn(page, bench.users.readWrite));
 
   await context.clearCookies();
   await page.reload();
 
   // Anonymous read is allowed, but this display chose to sign in: the dialog shows.
   await expect(action(page, 'sign-in')).toBeVisible({ timeout: 30_000 });
-  await restartsKip(page, () => signIn(page, bench.users.readWrite));
+  await opensDashboard(page, () => signIn(page, bench.users.readWrite));
   await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Signed in as: ${bench.users.readWrite}`);
 });

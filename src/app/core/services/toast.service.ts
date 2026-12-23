@@ -92,6 +92,15 @@ export class ToastService {
     if (!this.current || this.current === this.pinnedRef) this.openPinned();
   }
 
+  /**
+   * Closes the toast shown, whatever its duration. A pinned message stays, or comes back.
+   *
+   * @example this.toastService.dismiss();
+   */
+  public dismiss(): void {
+    if (this.current !== this.pinnedRef) this.current?.dismiss();
+  }
+
   /** Removes the pinned message. */
   public unpin(): void {
     this.pinned = null;
