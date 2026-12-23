@@ -3,8 +3,8 @@ import { AppService } from '../../../../core/display/app-service';
 import { ToastService } from '../../../../core/ui/toast.service';
 import { ConfigService } from '../../../../core/config/config.service';
 import { MIN_NIGHT_MODE_BRIGHTNESS } from '../../../../core/config/config-settings';
-import { PluginConfigClientService } from '../../../../core/plugin/plugin-config-client.service';
-import { IPluginApiFailure, ISignalkPlugin } from '../../../../core/interfaces/signalk-plugin-config.interfaces';
+import { DerivedDataService, type TSunDataState } from '../../../../core/plugin/derived-data.service';
+import type { ISignalkPlugin } from '../../../../core/interfaces/signalk-plugin-config.interfaces';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSliderModule } from '@angular/material/slider';
@@ -39,13 +39,12 @@ import { HistoryApiClientService, KIP_HISTORY_PROVIDER_ID } from '../../../../co
     ],
 })
 export class SettingsDisplayComponent implements OnInit, OnDestroy {
-  private readonly DERIVED_DATA_PLUGIN_ID = 'derived-data';
   private readonly LIGHT_THEME_NAME = "light-theme";
   private readonly app = inject(AppService);
   private readonly toast = inject(ToastService);
   protected readonly config = inject(ConfigService);
   protected readonly settings = this.config.settings;
-  private readonly pluginConfig = inject(PluginConfigClientService);
+  private readonly derivedData = inject(DerivedDataService);
   private readonly historyApi = inject(HistoryApiClientService);
   private readonly auth = inject(AuthenticationService);
   /** Only an administrator may read and change plugins (Automatic Night Mode's plugin). */
@@ -145,47 +144,34 @@ export class SettingsDisplayComponent implements OnInit, OnDestroy {
   private async validateAndHandleAutoNightRequirement(seq: number): Promise<boolean> {
     // Sun data already arrives (from Derived Data or another source): nothing to check.
     if (this.hasDayNightSource()) return true;
-    if (!this.isAdmin()) return this.checkAutoNightWithoutAdmin(seq);
-    const pluginResult = await this.pluginConfig.getPlugin(this.DERIVED_DATA_PLUGIN_ID);
+    const isAdmin = this.isAdmin();
+    const sun = await this.derivedData.checkSun();
     if (seq !== this._pluginCheckSeq) return false;
 
-    if (!pluginResult.ok) {
-      const pluginFailure = pluginResult as IPluginApiFailure;
-      if (pluginFailure.error.reason === 'not-found') {
-        this.toast.show(
-          'Automatic Night Mode requires the Signal K Derived Data plugin. This requirement is missing and must be installed manually by the user.',
-          0,
-          false,
-          'problem'
-        );
-        return false;
-      }
-
+    if (sun.status === 'ready') return true;
+    if (sun.status === 'to-turn-on') return this.askToTurnOnSun(sun, seq);
+    if (sun.status === 'failed') {
+      this.toast.show(`Failed to validate Automatic Night Mode requirements: ${sun.message}`, 0, false, 'problem');
+    } else if (isAdmin) {
       this.toast.show(
-        `Failed to validate Automatic Night Mode requirements: ${pluginFailure.error.message}`,
+        'Automatic Night Mode requires the Signal K Derived Data plugin. This requirement is missing and must be installed manually by the user.',
         0,
         false,
         'problem'
       );
-      return false;
+    } else {
+      const [lacks, action] = sun.status === 'disabled' ? ['enabled', 'enable'] : ['installed', 'install'];
+      this.toast.acknowledge(`Automatic Night Mode needs the Derived Data plugin, which is not ${lacks}. You are not an administrator: ask one to ${action} it.`);
     }
+    return false;
+  }
 
-    const plugin = pluginResult.data;
-    const sunFlagPath = this.resolveEnvironmentSunFlagPath(plugin.state.configuration);
-    const isSunFlagEnabled = this.readBooleanByPath(plugin.state.configuration, sunFlagPath) === true;
-
-    if (plugin.state.enabled && isSunFlagEnabled) {
-      return true;
-    }
-
-    // Build precise message based on what needs to be changed
-    const needsEnable = !plugin.state.enabled;
-    const needsSunFlag = !isSunFlagEnabled;
+  /** Asks to turn on what the plugin lacks. Resolves to true once it is on. */
+  private askToTurnOnSun({ plugin, pluginOn, sunOn }: Extract<TSunDataState, { status: 'to-turn-on' }>, seq: number): Promise<boolean> {
     let message: string;
-
-    if (needsEnable && needsSunFlag) {
-      message = "To enable Automatic Night Mode, the Derived Data plugin must be enabled and the environment.sun path must be set to true. Do you wish to enable & and activate the path?";
-    } else if (needsEnable) {
+    if (!pluginOn && !sunOn) {
+      message = "To enable Automatic Night Mode, the Derived Data plugin must be enabled and the environment.sun path must be set to true. Do you wish to enable the plugin and activate the path?";
+    } else if (!pluginOn) {
       message = "To enable Automatic Night Mode, the Derived Data plugin must be enabled. Do you wish to enable the plugin?";
     } else {
       message = "To enable Automatic Night Mode, the environment.sun path in the Derived Data plugin must be activated. Do you wish to activate the path?";
@@ -195,7 +181,7 @@ export class SettingsDisplayComponent implements OnInit, OnDestroy {
       const promptRef = this.toast.show(message, 0, false, 'issue', 'Ok');
 
       promptRef.onAction().subscribe(() => {
-        void this.enableAndConfigureAutoNight(plugin, sunFlagPath, seq, resolve);
+        void this.turnOnSun(plugin, seq).then(resolve);
       });
 
       promptRef.afterDismissed().subscribe((dismissal) => {
@@ -206,103 +192,16 @@ export class SettingsDisplayComponent implements OnInit, OnDestroy {
     });
   }
 
-  /**
-   * Automatic Night Mode for a session that may not change plugins: the list every session may read says whether
-   * the Derived Data plugin is there and enabled. If not, the user is told to ask an administrator.
-   */
-  private async checkAutoNightWithoutAdmin(seq: number): Promise<boolean> {
-    const states = await this.pluginConfig.getPluginStates();
+  private async turnOnSun(plugin: ISignalkPlugin, seq: number): Promise<boolean> {
+    const failure = await this.derivedData.turnOnSun(plugin);
     if (seq !== this._pluginCheckSeq) return false;
-    if (states?.get(this.DERIVED_DATA_PLUGIN_ID)) return true;
-    const missing = states?.has(this.DERIVED_DATA_PLUGIN_ID) ? 'enabled' : 'installed';
-    this.toast.acknowledge(`Automatic Night Mode needs the Derived Data plugin, which is not ${missing}. You are not an administrator: ask one to ${missing === 'enabled' ? 'enable' : 'install'} it.`);
-    return false;
-  }
 
-  private async enableAndConfigureAutoNight(plugin: ISignalkPlugin, sunFlagPath: string[], seq: number, resolve: (value: boolean) => void): Promise<void> {
-    const nextConfiguration = this.cloneConfig(plugin.state.configuration);
-    this.writeBooleanByPath(nextConfiguration, sunFlagPath, true);
-
-    const saveResult = await this.pluginConfig.savePluginConfig(plugin.id, {
-      configuration: nextConfiguration,
-      enabled: true
-    });
-
-    if (seq !== this._pluginCheckSeq) {
-      resolve(false);
-      return;
-    }
-
-    if (!saveResult.ok) {
-      const saveFailure = saveResult as IPluginApiFailure;
-      this.toast.show(
-        `Failed to enable and configure Derived Data plugin: ${saveFailure.error.message}`,
-        0,
-        false,
-        'problem'
-      );
-      resolve(false);
-      return;
+    if (failure !== null) {
+      this.toast.show(`Failed to enable and configure Derived Data plugin: ${failure}`, 0, false, 'problem');
+      return false;
     }
 
     this.toast.show('Automatic Night Mode dependency enabled and configured.', 3000, true, 'confirmation');
-    resolve(true);
-  }
-
-  private resolveEnvironmentSunFlagPath(configuration: Record<string, unknown>): string[] {
-    const detectedPath = this.findBooleanSunPath(configuration);
-    return detectedPath ?? ['sun'];
-  }
-
-  private findBooleanSunPath(obj: Record<string, unknown>, pathPrefix: string[] = []): string[] | null {
-    const exactSunBoolean = Object.entries(obj).find(([key, value]) => key.toLowerCase() === 'sun' && typeof value === 'boolean');
-    if (exactSunBoolean) {
-      return [...pathPrefix, exactSunBoolean[0]];
-    }
-
-    for (const [key, value] of Object.entries(obj)) {
-      if (typeof value === 'boolean' && key.toLowerCase().includes('sun')) {
-        return [...pathPrefix, key];
-      }
-
-      if (value && typeof value === 'object' && !Array.isArray(value)) {
-        const nested = this.findBooleanSunPath(value as Record<string, unknown>, [...pathPrefix, key]);
-        if (nested) {
-          return nested;
-        }
-      }
-    }
-
-    return null;
-  }
-
-  private readBooleanByPath(obj: Record<string, unknown>, path: string[]): boolean | null {
-    let current: unknown = obj;
-    for (const segment of path) {
-      if (!current || typeof current !== 'object' || Array.isArray(current)) {
-        return null;
-      }
-      current = (current as Record<string, unknown>)[segment];
-    }
-    return typeof current === 'boolean' ? current : null;
-  }
-
-  private writeBooleanByPath(obj: Record<string, unknown>, path: string[], value: boolean): void {
-    if (path.length === 0) return;
-
-    let current: Record<string, unknown> = obj;
-    for (let index = 0; index < path.length - 1; index++) {
-      const key = path[index];
-      const next = current[key];
-      if (!next || typeof next !== 'object' || Array.isArray(next)) {
-        current[key] = {};
-      }
-      current = current[key] as Record<string, unknown>;
-    }
-    current[path[path.length - 1]] = value;
-  }
-
-  private cloneConfig(configuration: Record<string, unknown>): Record<string, unknown> {
-    return JSON.parse(JSON.stringify(configuration || {})) as Record<string, unknown>;
+    return true;
   }
 }
