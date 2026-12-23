@@ -94,16 +94,19 @@ export class DashboardHistorySeriesSyncService {
 
   private scheduleReconcile(seriesDefinitions: IKipSeriesDefinition[]): void {
     const signature = this.getCanonicalSeriesSignature(seriesDefinitions);
+    if (this.reconcileTimer !== null) {
+      clearTimeout(this.reconcileTimer);
+      this.reconcileTimer = null;
+    }
+
+    // Back to what the plugin has: the change that was waiting is cancelled.
     if (signature === this.lastSubmittedSignature) {
+      this.pendingSignature = null;
       return;
     }
 
     this.pendingSeries = seriesDefinitions;
     this.pendingSignature = signature;
-
-    if (this.reconcileTimer !== null) {
-      clearTimeout(this.reconcileTimer);
-    }
 
     this.reconcileTimer = window.setTimeout(() => {
       void this.flushReconcile();
@@ -119,21 +122,17 @@ export class DashboardHistorySeriesSyncService {
     const nextSeries = this.pendingSeries;
     this.pendingSignature = null;
     this.reconcileTimer = null;
+    // Set before the answer: a change back to the previous set while this one is sent is sent too.
+    this.lastSubmittedSignature = nextSignature;
 
     try {
-      // reconcileSeries resolves to null on failure (it swallows errors and does
-      // NOT throw), so we must inspect the result. Only mark the signature as
-      // submitted on a real success; otherwise leave it unset so the next cycle retries.
-      const result = await this.kipSeries.reconcileSeries(nextSeries);
-      if (result) {
-        this.lastSubmittedSignature = nextSignature;
-      } else {
-        console.warn('[DashboardHistorySeriesSyncService] Reconcile did not complete; will retry on next cycle');
-      }
+      // reconcileSeries gives null on failure; it does not throw.
+      if (await this.kipSeries.reconcileSeries(nextSeries)) return;
+      console.warn('[DashboardHistorySeriesSyncService] Reconcile did not complete; the next change sends the series again');
     } catch (error) {
       console.error('[DashboardHistorySeriesSyncService] Reconcile failed:', error);
-      // Don't update lastSubmittedSignature so next cycle will retry
     }
+    if (this.lastSubmittedSignature === nextSignature) this.lastSubmittedSignature = null;
   }
 
   private extractSeriesFromDashboards(dashboards: Dashboard[]): IKipSeriesDefinition[] {

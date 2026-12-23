@@ -232,7 +232,8 @@ export class DataService implements OnDestroy {
     // Observer router of Delta service Notification updates
     this.delta.subscribeNotificationsUpdates().pipe(takeUntilDestroyed(this._destroyRef)).subscribe((msg: PathValue) => {
       const cleanedPath = msg.path.replace('notifications.', 'self.');
-      const nextState = (msg.value as ISignalKNotification).state;
+      // A notification is cleared by sending null.
+      const nextState = (msg.value as ISignalKNotification | null)?.state ?? States.Normal;
 
       const pathItem = this._skData.get(cleanedPath);
       if (pathItem && pathItem.state !== nextState) {

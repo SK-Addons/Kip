@@ -493,6 +493,32 @@ describe('DashboardHistorySeriesSyncService', () => {
         expect(reconcileSpy).toHaveBeenCalledTimes(2);
     });
 
+    it('sends nothing for a change undone before it was sent', async () => {
+        vi.useFakeTimers();
+        TestBed.inject(DashboardHistorySeriesSyncService);
+        connectionStub.serverServiceEndpoint$.next({
+            operation: 2,
+            message: 'Connected',
+            serverDescription: 'Signal K',
+            httpServiceUrl: 'http://localhost:3000/signalk/v1/api/',
+            WsServiceUrl: 'ws://localhost:3000/signalk/v1/stream'
+        });
+        const show = (...uuids: string[]) => dashboardStub.dashboards.set([{
+            id: 'dash-1', name: 'Dashboard 1', icon: 'dashboard-dashboard',
+            configuration: uuids.map(uuid => createAutomaticNode(uuid, 'widget-numeric', { source: 'default' }))
+        }]);
+        show('one', 'two');
+        await vi.advanceTimersByTimeAsync(800);
+        expect(reconcileSpy).toHaveBeenCalledTimes(1);
+
+        show('one');
+        await vi.advanceTimersByTimeAsync(300);
+        show('one', 'two');
+        await vi.advanceTimersByTimeAsync(800);
+
+        expect(reconcileSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('should reconcile when dashboards signal emits updated widget configuration', async () => {
         vi.useFakeTimers();
         TestBed.inject(DashboardHistorySeriesSyncService);

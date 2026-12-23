@@ -254,6 +254,21 @@ describe('AisProcessingService target eviction (bounds unbounded growth)', () =>
     expect(internals().tracks.size).toBe(0);
   });
 
+  it('keeps the last position of a target, and forgets its approach, when Signal K has no value (null)', () => {
+    const target = 'vessels.urn:mrn:imo:mmsi:123456789';
+    push(`${target}.navigation.position.latitude`, 45.5);
+    push(`${target}.navigation.position.longitude`, -73.5);
+    push(`${target}.navigation.closestApproach.distance`, 300);
+
+    push(`${target}.navigation.position.latitude`, null);
+    push(`${target}.navigation.position.longitude`, null);
+    push(`${target}.navigation.closestApproach.distance`, null);
+
+    const [track] = service.targets() as AisVessel[];
+    expect(track.position).toEqual({ latitude: 45.5, longitude: -73.5 });
+    expect(track.closestApproach?.distance).toBeUndefined();
+  });
+
   it('keeps tracks that were updated within the TTL', () => {
     push(`vessels.urn:mrn:imo:mmsi:123456789.navigation.position.latitude`, 10);
     internals().evictStaleTracks(EVENT_TS + Math.max(1, internals().targetTtlMs - 1));
@@ -318,5 +333,18 @@ describe('AisProcessingService own-ship throttling', () => {
     push('self.navigation.headingTrue', 1.5);
     push('self.navigation.headingTrue', 2.0);
     expect(service.ownShip().headingTrue).toBe(2.0);
+  });
+
+  it('keeps the last position and forgets the heading when Signal K has no value (null)', () => {
+    push('self.navigation.position.latitude', 45.5);
+    push('self.navigation.position.longitude', -73.5);
+    push('self.navigation.headingTrue', 1.5);
+
+    push('self.navigation.position.latitude', null);
+    push('self.navigation.position.longitude', null);
+    push('self.navigation.headingTrue', null);
+
+    expect(service.ownShip()).toMatchObject({ position: { latitude: 45.5, longitude: -73.5 } });
+    expect(service.ownShip().headingTrue).toBeUndefined();
   });
 });

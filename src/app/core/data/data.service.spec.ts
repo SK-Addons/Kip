@@ -127,6 +127,22 @@ describe('DataService', () => {
     expect(latest!.state).toBe(States.Warn);
   });
 
+  it('passes on a cleared (null) notification, and its path is normal again', () => {
+    const received: unknown[] = [];
+    let latest: IPathUpdate | undefined;
+    service.getNotificationMsgObservable().subscribe(message => received.push(message.value));
+    service.subscribePath('self.electrical.batteries.10.voltage', 'default').subscribe(update => (latest = update));
+    dataPathUpdates$.next({ context: 'self', path: 'electrical.batteries.10.voltage', source: 'test-source', timestamp: '2026-01-01T00:00:01.000Z', value: 11 });
+
+    const alarm = { method: ['visual'], state: States.Alarm, message: 'Low voltage' };
+    notificationUpdates$.next({ path: 'notifications.electrical.batteries.10.voltage', value: alarm });
+    expect(latest!.state).toBe(States.Alarm);
+    notificationUpdates$.next({ path: 'notifications.electrical.batteries.10.voltage', value: null });
+
+    expect(latest!.state).toBe(States.Normal);
+    expect(received).toEqual([alarm, null]);
+  });
+
   it('applies state when metadata is received before value and value arrives later', () => {
     notificationUpdates$.next({
       path: 'notifications.electrical.batteries.10.current',

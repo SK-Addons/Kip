@@ -23,6 +23,7 @@ import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/wid
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { sameItems } from '../../widget-kit/devices/device-discovery';
+import { formatTemperature } from '../../widget-kit/devices/electrical-format';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -634,13 +635,13 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
       case 'power':
         return `P ${this.formatValue(alternator.power, 'W')}`;
       case 'temperature':
-        return `T ${this.formatTemperature(alternator.temperature)}`;
+        return `T ${formatTemperature(this.units, alternator.temperature, 1) || '-'}`;
       case 'revolutions':
         return `RPM ${this.formatRevolutions(alternator.revolutions)}`;
       case 'fieldDrive':
         return `FD ${this.formatPercent(alternator.fieldDrive)}`;
       case 'regulatorTemperature':
-        return `RT ${this.formatTemperature(alternator.regulatorTemperature)}`;
+        return `RT ${formatTemperature(this.units, alternator.regulatorTemperature, 1) || '-'}`;
       default:
         return null;
     }
@@ -652,14 +653,6 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
     }
 
     return `${value.toFixed(1)} ${unit}`;
-  }
-
-  private formatTemperature(value: number | null | undefined): string {
-    if (value == null || Number.isNaN(value)) {
-      return '-';
-    }
-
-    return `${value.toFixed(1)} ${this.units.getDefaults().Temperature === 'celsius' ? '°C' : '°F'}`;
   }
 
   private formatRevolutions(value: number | null | undefined): string {

@@ -658,7 +658,9 @@ export class AisProcessingService {
     return Number.isFinite(ts) ? ts : Date.now();
   }
 
+  /** Undefined also for `null`, which Signal K sends for a value it does not have: `Number(null)` would make it 0. */
   private toNumberOrUndefined(value: unknown): number | undefined {
+    if (value === null || value === undefined || value === '') return undefined;
     const num = Number(value);
     return Number.isFinite(num) ? num : undefined;
   }
