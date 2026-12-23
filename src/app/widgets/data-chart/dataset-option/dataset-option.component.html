@@ -1,0 +1,53 @@
+<mat-form-field class="full-width">
+  <mat-label>Signal K Path</mat-label>
+  <input matInput type="text" placeholder="Type to use autocomplete or select from list" [formField]="field()" [matAutocomplete]="paths"
+    (input)="narrowed.set(true); picked.set(false)" />
+  @if (field()().value()) {
+    <button mat-icon-button type="button" matIconSuffix aria-label="Clear" (click)="clear()">
+      <mat-icon>close</mat-icon>
+    </button>
+  }
+  @if (field()().errors()[0]; as error) {
+    <mat-error>{{ error.message }}</mat-error>
+  }
+  <mat-autocomplete #paths="matAutocomplete" (optionSelected)="picked.set(true)">
+    @for (item of matchingPaths(); track item.path) {
+      <mat-option [value]="item.path">
+        {{ item.path }}
+        @if (item.meta?.description; as description) {
+          <br />
+          <span class="description">{{ description }}</span>
+        }
+      </mat-option>
+    }
+  </mat-autocomplete>
+</mat-form-field>
+<mat-checkbox [formField]="ownPaths">Restrict to own vessel</mat-checkbox>
+<div class="row">
+  <mat-form-field>
+    <mat-label>Source</mat-label>
+    <mat-select placeholder="Select data source" [formField]="source">
+      @for (item of sources(); track item) {
+        <mat-option [value]="item">{{ item }}</mat-option>
+      }
+    </mat-select>
+    @if (source().errors()[0]; as error) {
+      <mat-error>{{ error.message }}</mat-error>
+    }
+  </mat-form-field>
+  <mat-form-field>
+    <mat-label>Display Format</mat-label>
+    <mat-select placeholder="Select unit..." [formField]="unit">
+      @for (group of unitGroups(); track group.group) {
+        <mat-optgroup [label]="group.group">
+          @for (item of group.units; track item.measure) {
+            <mat-option [value]="item.measure">{{ item.description }}</mat-option>
+          }
+        </mat-optgroup>
+      }
+    </mat-select>
+    @if (unit().errors()[0]; as error) {
+      <mat-error>{{ error.message }}</mat-error>
+    }
+  </mat-form-field>
+</div>

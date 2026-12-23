@@ -1,4 +1,5 @@
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   supportAutomaticHistoricalSeries: false,
@@ -6,7 +7,6 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   filterSelfPaths: true,
   playBeeps: true,
   convertUnitTo: 'm',
-  convertUnitToGroup: 'Length',
   numDecimal: 0,
   ignoreZones: true,
   color: 'contrast',
@@ -99,3 +99,12 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
     },
   }
 };
+
+export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
+  { kind: 'number', key: 'numDecimal', label: 'Decimal Places', min: 0, max: 5, required: true },
+  { kind: 'unit', key: 'convertUnitTo', label: 'Display Units', group: 'Length' },
+  { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' },
+  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
+  { kind: 'color', key: 'color', label: 'Color', wide: true }
+];

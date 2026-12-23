@@ -11,11 +11,15 @@ import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatTabGroupHarness } from '@angular/material/tabs/testing';
 import { cloneDeep, merge } from 'lodash-es';
+import { EMPTY } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '../../../core/config/config.service';
 import { DataService } from '../../../core/data/data.service';
+import { PathDiscoveryService } from '../../../core/data/path-discovery.service';
 import { UnitsService } from '../../../core/data/units.service';
 import type { IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
+import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
+import { AutopilotApiClientService } from '../../../core/signalk/autopilot-api-client.service';
 import { ThemeService } from '../../../core/theme/theme.service';
 import type { WidgetOptions } from '../../../core/widget/widget-options';
 import * as horizon from '../../../widgets/horizon/widget-horizon.config';
@@ -23,9 +27,16 @@ import * as numeric from '../../../widgets/numeric/widget-numeric.config';
 import * as switchPanel from '../../../widgets/boolean-switch/widget-boolean-switch.config';
 import * as radial from '../../../widgets/gauge-ng-radial/widget-gauge-ng-radial.config';
 import * as steel from '../../../widgets/gauge-steel/widget-gauge-steel.config';
+import * as autopilot from '../../../widgets/autopilot/widget-autopilot.config';
+import * as bms from '../../../widgets/bms/widget-bms.config';
+import * as chart from '../../../widgets/data-chart/widget-data-chart.config';
+import * as datetime from '../../../widgets/datetime/widget-datetime.config';
+import * as racerLine from '../../../widgets/racer-line/widget-racer-line.config';
+import * as radar from '../../../widgets/ais-radar/widget-ais-radar.config';
+import * as solar from '../../../widgets/solar-charger/widget-solar-charger.config';
 import * as windsteer from '../../../widgets/windsteer/widget-windsteer.config';
 import { ensureTestIconsReady } from '../../../../test-helpers/icon-test-utils';
-import { WidgetOptionsDialogComponent, type WidgetOptionsDialogData } from './widget-options-dialog.component';
+import { loadOwnControls, WidgetOptionsDialogComponent, type WidgetOptionsDialogData } from './widget-options-dialog.component';
 
 const DEPTH = 'self.environment.depth.belowKeel';
 const SPEED = 'self.navigation.speedOverGround';
@@ -45,7 +56,12 @@ const PATHS: Record<string, { sources: string[]; meta?: object; type?: string; p
   [OTHER_VESSEL]: { sources: ['ais'], meta: { units: 'm/s' } }
 };
 
+const LENGTH_UNITS = { group: 'Length', units: [{ measure: 'm', description: 'Metres' }, { measure: 'feet', description: 'Feet' }] };
+const SPEED_UNITS = { group: 'Speed', units: [{ measure: 'knots', description: 'Knots' }] };
+const DEVICE_PATHS = ['self.electrical.batteries.house.voltage', 'self.electrical.batteries.start.voltage', 'self.electrical.solar.roof.power', 'self.electrical.solar.bow.power'];
+
 describe('WidgetOptionsDialogComponent', () => {
+  const autopilotApi = { listDevices: vi.fn(), getInfo: vi.fn() };
   const close = vi.fn<(config?: IWidgetSvcConfig) => void>();
   const disablePathValidation = signal(false);
   let fixture: ComponentFixture<WidgetOptionsDialogComponent>;
@@ -54,6 +70,7 @@ describe('WidgetOptionsDialogComponent', () => {
 
   const open = async (widget: { DEFAULT_CONFIG: IWidgetSvcConfig; OPTIONS: WidgetOptions<never> }, saved: object = {}) => {
     data = { config: merge(cloneDeep(widget.DEFAULT_CONFIG), saved), options: widget.OPTIONS as WidgetOptions, title: 'Widget Options' };
+    await loadOwnControls(data.options);
     fixture = TestBed.createComponent(WidgetOptionsDialogComponent);
     loader = TestbedHarnessEnvironment.loader(fixture);
     await fixture.whenStable();
@@ -88,6 +105,16 @@ describe('WidgetOptionsDialogComponent', () => {
       providers: [
         { provide: MAT_DIALOG_DATA, useFactory: () => data },
         { provide: MatDialogRef, useValue: { close } },
+        {
+          provide: PathDiscoveryService, useValue: {
+            register: ({ patterns }: { patterns: string[] }) => patterns[0],
+            unregister: () => undefined,
+            changes: () => EMPTY,
+            activePaths: (token: string) => new Set(DEVICE_PATHS.filter(path => path.startsWith(token.replace('*', ''))))
+          }
+        },
+        { provide: AutopilotApiClientService, useValue: autopilotApi },
+        { provide: PluginConfigClientService, useValue: { getPlugin: async () => ({ ok: false }) } },
         { provide: ConfigService, useValue: { disablePathValidation } },
         { provide: ThemeService, useValue: { configurableThemeColors: [{ label: 'Contrast', value: 'contrast' }, { label: 'Blue', value: 'blue' }] } },
         {
@@ -96,6 +123,7 @@ describe('WidgetOptionsDialogComponent', () => {
               .filter(([path, known]) => (known.type ?? 'number') === type && (!putOnly || known.put) && (!ownOnly || path.startsWith('self.')))
               .map(([path, { meta }]) => ({ path, meta })),
             getPathObject: (path: string) => PATHS[path] ? { sources: Object.fromEntries(PATHS[path].sources.map(source => [source, {}])) } : null,
+            getCachedPaths: () => [],
             getPathMeta: (path: string) => PATHS[path]?.meta ?? null
           }
         },
@@ -105,9 +133,10 @@ describe('WidgetOptionsDialogComponent', () => {
               { unit: 'm/s', properties: { display: 'm/s', quantity: 'Speed', quantityDisplay: 'v', description: '' } },
               { unit: 'm', properties: { display: 'm', quantity: 'Length', quantityDisplay: 'l', description: '' } }
             ],
+            getConversions: () => [SPEED_UNITS, LENGTH_UNITS],
             getConversionsForPath: (path: string) => path === DEPTH
-              ? { base: 'feet', conversions: [{ group: 'Length', units: [{ measure: 'm', description: 'Metres' }, { measure: 'feet', description: 'Feet' }] }] }
-              : { base: 'knots', conversions: [{ group: 'Speed', units: [{ measure: 'knots', description: 'Knots' }] }] },
+              ? { base: 'feet', conversions: [LENGTH_UNITS] }
+              : { base: 'knots', conversions: [SPEED_UNITS] },
             convertToUnit: (_unit: string, value: number) => value * 3
           }
         }
@@ -371,6 +400,176 @@ describe('WidgetOptionsDialogComponent', () => {
       expect(await (await saveButton()).isDisabled()).toBe(false);
       await (await checkbox('Use numeric path')).check();
       expect(await (await saveButton()).isDisabled()).toBe(true);
+    });
+  });
+
+  const showTab = async (label: string | RegExp) => (await loader.getHarness(MatTabGroupHarness)).selectTab({ label });
+  const choose = async (label: string, text: string | RegExp) => {
+    const field = await select(label);
+    await field.open();
+    await field.clickOptions({ text });
+  };
+
+  it('offers only the units of the group that the widget names', async () => {
+    await open(racerLine);
+
+    const units = await select('Display Units');
+    await units.open();
+
+    expect(await Promise.all((await units.getOptions()).map(option => option.getText()))).toEqual(['Metres', 'Feet']);
+  });
+
+  describe('devices', () => {
+    it('saves the devices chosen and the banks made of them', async () => {
+      await open(bms);
+      await showTab(/BMS/);
+
+      await choose('Battery Instances', 'house');
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Add bank"]')!.click();
+      await fixture.whenStable();
+      await choose('Battery Members', 'start');
+      await choose('Connection Mode', 'Series');
+
+      expect((await save())?.bms).toEqual({
+        trackedDevices: [{ id: 'house' }], banks: [],
+        groups: [{ id: expect.any(String), name: 'New Bank', memberIds: ['start'], connectionMode: 'series' }]
+      });
+    });
+
+    it('keeps a chosen device that is off for now, and lets the user remove it', async () => {
+      await open(bms, { bms: { trackedDevices: [{ id: 'spare' }] } });
+      await showTab(/BMS/);
+
+      await choose('Battery Instances', 'house');
+      expect((await save())?.bms?.trackedDevices).toEqual([{ id: 'house' }, { id: 'spare' }]);
+      await choose('Battery Instances', 'spare');
+      expect((await save())?.bms?.trackedDevices).toEqual([{ id: 'house' }]);
+    });
+
+    it('asks for the rating of the arrays that the widget shows', async () => {
+      await open(solar);
+      await showTab(/Solar/);
+      const names = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.name')].map(name => name.textContent);
+      expect(names()).toEqual(['bow', 'roof']);
+
+      await choose('Charger Instances', 'roof');
+      expect(names()).toEqual(['roof']);
+      await (await input('Array Rated Power (W)')).setValue('-1');
+      expect(await (await saveButton()).isDisabled()).toBe(true);
+      await (await input('Array Rated Power (W)')).setValue('400');
+
+      expect((await save())?.solarCharger?.optionsById['roof']).toEqual({ arrayRatedPowerW: 400 });
+    });
+
+    it('does not hold the user back for the rating of an array that is not shown', async () => {
+      await open(solar, { solarCharger: { optionsById: { roof: { arrayRatedPowerW: -1 } } } });
+      await showTab(/Solar/);
+      expect(await (await saveButton()).isDisabled()).toBe(true);
+
+      await choose('Charger Instances', 'bow');
+
+      expect(await (await saveButton()).isDisabled()).toBe(false);
+    });
+  });
+
+  it('hides the types of vessels chosen', async () => {
+    await open(radar);
+    await showTab('Filter');
+
+    await (await checkbox('Pleasure Craft')).check();
+    await (await checkbox('All AtoN')).check();
+
+    expect((await save())?.ais?.filters).toMatchObject({ allAton: true, vesselTypes: ['vessel/pleasurecraft'] });
+  });
+
+  it('accepts only a known time zone', async () => {
+    await open(datetime, { paths: { gaugePath: { path: null, pathRequired: false } } });
+
+    await (await input('Adjust Value to Time Zone')).setValue('Moon/Sea');
+    expect(await errorsOf('Adjust Value to Time Zone')).toEqual(['Choose a time zone from the list.']);
+    await (await input('Adjust Value to Time Zone')).setValue('America/Toronto');
+    expect(await errorsOf('Adjust Value to Time Zone')).toEqual([]);
+  });
+
+  describe('autopilot', () => {
+    const free = Object.fromEntries(Object.keys(autopilot.DEFAULT_CONFIG.paths!).map(key => [key, { path: null, pathRequired: false }]));
+
+    it('keeps what was saved when no autopilot answers', async () => {
+      autopilotApi.listDevices.mockResolvedValue({ ok: true, data: {} });
+      const saved = { apiVersion: 'v2', pluginId: 'pypilot', instanceId: '_default', modes: ['auto'] };
+      await open(autopilot, { autopilot: saved, paths: free });
+
+      expect((await save())?.autopilot).toMatchObject(saved);
+    });
+
+    it('takes the API, the plugin and the modes of the autopilot chosen', async () => {
+      autopilotApi.listDevices.mockResolvedValue({ ok: true, data: { _default: { provider: 'autopilot', isDefault: true } } });
+      autopilotApi.getInfo.mockResolvedValue({
+        ok: true, data: {
+          options: { modes: [], states: [{ name: 'standby', engaged: false }, { name: 'auto', engaged: true }, { name: 'wind', engaged: true }], actions: [] },
+          mode: null, state: 'standby', engaged: false, target: null
+        }
+      });
+      await open(autopilot, { paths: free });
+      expect(await (await saveButton()).isDisabled()).toBe(true);
+
+      await choose('Target Autopilot', '_Default');
+
+      expect((await save())?.autopilot).toMatchObject({ apiVersion: 'v2', pluginId: 'autopilot', instanceId: '_default', modes: ['auto', 'wind'] });
+    });
+  });
+
+  describe('dataset of the chart', () => {
+    it('takes the source of the path chosen, and asks for its unit', async () => {
+      await open(chart);
+      await showTab(/Dataset/);
+      expect(await errorsOf('Signal K Path')).toEqual(['Path is required. Please enter a valid Signal K path.']);
+
+      await typePath(DEPTH);
+      expect(await (await saveButton()).isDisabled()).toBe(true);
+      await choose('Display Format', 'Feet');
+
+      expect(await save()).toMatchObject({ datachartPath: DEPTH, datachartSource: 'default', convertUnitTo: 'feet' });
+    });
+
+    it('asks for the unit again as soon as another path is picked in the list', async () => {
+      await open(chart, { datachartPath: SPEED, datachartSource: 'gps.1', convertUnitTo: 'knots' });
+      await showTab(/Dataset/);
+
+      const field = await loader.getHarness(MatAutocompleteHarness);
+      await field.focus();
+      await field.selectOption({ text: new RegExp(DEPTH) });
+
+      expect(await (await saveButton()).isDisabled()).toBe(true);
+    });
+
+    it('replaces a saved source that is gone when the path has only one', async () => {
+      await open(chart, { datachartPath: DEPTH, datachartSource: 'old.gps', convertUnitTo: 'm' });
+
+      expect(await save()).toMatchObject({ datachartSource: 'default', convertUnitTo: 'm' });
+    });
+
+    it('limits the duration to what its time scale allows', async () => {
+      await open(chart, { datachartPath: DEPTH, datachartSource: 'default', convertUnitTo: 'm' });
+      await showTab(/Dataset/);
+
+      await (await input('Duration')).setValue('90');
+      expect(await errorsOf('Duration')).toEqual(['Enter a number from 1 to 60.']);
+      await choose('Time Scale', 'Days');
+
+      expect(await save()).toMatchObject({ timeScale: 'day', period: 90 });
+    });
+
+    it('checks the limits of the scale only when it is fixed', async () => {
+      await open(chart, { datachartPath: DEPTH, datachartSource: 'default', convertUnitTo: 'm' });
+      expect(await (await saveButton()).isDisabled()).toBe(false);
+
+      await (await checkbox(/Fixed Scale/)).check();
+      expect(await (await saveButton()).isDisabled()).toBe(true);
+      await (await input('Min')).setValue('0');
+      await (await input('Max')).setValue('20');
+
+      expect(await save()).toMatchObject({ enableMinMaxScaleLimit: true, yScaleMin: 0, yScaleMax: 20 });
     });
   });
 });

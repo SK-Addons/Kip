@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-autopilot.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-autopilot.config';
 
 export const autopilotWidget: WidgetDefinition = {
   selector: 'widget-autopilot',
@@ -13,5 +13,6 @@ export const autopilotWidget: WidgetDefinition = {
   category: 'Component',
   anyOfPlugins: ['autopilot', 'pypilot-autopilot-provider'],
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-autopilot.component').then(m => m.WidgetAutopilotComponent),
 };

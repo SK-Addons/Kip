@@ -29,6 +29,15 @@ interface IChartColors {
 }
 interface IDataSetRow { x: number, y: number }
 
+/** Whether the average is the main line: only while it is shown. */
+const tracksAverage = (config: IWidgetSvcConfig | undefined): boolean => !!config?.showAverageData && !!config.trackAgainstAverage;
+
+/** What is filled under the main line. The other line has no fill. */
+function fillsOf(config: IWidgetSvcConfig): { value: string | boolean; average: string | boolean } {
+  const main = config.inverseYAxis ? 'start' : true;
+  return tracksAverage(config) ? { value: main, average: false } : { value: false, average: main };
+}
+
 @Component({
   selector: 'widget-data-chart',
   templateUrl: './widget-data-chart.component.html',
@@ -163,6 +172,13 @@ export class WidgetDataChartComponent implements OnDestroy {
     this.lineChartOptions.animation = false;
     this.lineChartOptions.indexAxis = cfg.verticalChart ? 'y' : 'x';
 
+    const fixed = cfg.enableMinMaxScaleLimit;
+    const limits = {
+      suggestedMin: fixed ? undefined : (cfg.yScaleSuggestedMin ?? undefined),
+      suggestedMax: fixed ? undefined : (cfg.yScaleSuggestedMax ?? undefined),
+      min: fixed ? (cfg.yScaleMin ?? undefined) : undefined,
+      max: fixed ? (cfg.yScaleMax ?? undefined) : undefined
+    };
     if (cfg.verticalChart) {
       this.lineChartOptions.scales = {
         y: {
@@ -206,10 +222,7 @@ export class WidgetDataChartComponent implements OnDestroy {
           type: "linear",
           display: cfg.showYScale,
           position: cfg.verticalChart ? "top" : "bottom",
-          suggestedMin: cfg.enableMinMaxScaleLimit ? undefined : cfg.yScaleSuggestedMin,
-          suggestedMax: cfg.enableMinMaxScaleLimit ? undefined : cfg.yScaleSuggestedMax,
-          min: cfg.enableMinMaxScaleLimit ? cfg.yScaleMin : undefined,
-          max: cfg.enableMinMaxScaleLimit ? cfg.yScaleMax : undefined,
+          ...limits,
           beginAtZero: cfg.startScaleAtZero,
           reverse: cfg.inverseYAxis,
           title: {
@@ -271,10 +284,7 @@ export class WidgetDataChartComponent implements OnDestroy {
         y: {
           display: cfg.showYScale,
           position: "right",
-          suggestedMin: cfg.enableMinMaxScaleLimit ? undefined : cfg.yScaleSuggestedMin,
-          suggestedMax: cfg.enableMinMaxScaleLimit ? undefined : cfg.yScaleSuggestedMax,
-          min: cfg.enableMinMaxScaleLimit ? cfg.yScaleMin : undefined,
-          max: cfg.enableMinMaxScaleLimit ? cfg.yScaleMax : undefined,
+          ...limits,
           beginAtZero: cfg.startScaleAtZero,
           reverse: cfg.inverseYAxis,
           title: {
@@ -365,35 +375,22 @@ export class WidgetDataChartComponent implements OnDestroy {
   }
 
   private createDatasets(cfg: IWidgetSvcConfig): void {
-    let valueFillDirection: string | boolean;
-    let averageFillDirection: string | boolean;
-    if (cfg.inverseYAxis && cfg.trackAgainstAverage) {
-      valueFillDirection = "start";
-      averageFillDirection = false;
-    } else if (cfg.inverseYAxis && !cfg.trackAgainstAverage) {
-      valueFillDirection = false;
-      averageFillDirection = "start";
-    } else if (!cfg.inverseYAxis && cfg.trackAgainstAverage) {
-      valueFillDirection = true;
-      averageFillDirection = false;
-    } else {
-      valueFillDirection = false;
-      averageFillDirection = true;
-    }
+    const onAverage = tracksAverage(cfg);
+    const fills = fillsOf(cfg);
 
     this.lineChartData.datasets = [];
     this.lineChartData.datasets.push(
       {
         label: 'Value',
         data: [],
-        order: cfg.trackAgainstAverage ? 1 : 0,
+        order: onAverage ? 1 : 0,
         parsing: false,
         tension: 0,
-        pointRadius: cfg.showDataPoints ? (cfg.trackAgainstAverage ? 0 : 1.5) : 0,
+        pointRadius: cfg.showDataPoints ? (onAverage ? 0 : 1.5) : 0,
         pointHoverRadius: 0,
         pointHitRadius: 0,
-        borderWidth: cfg.trackAgainstAverage ? 0 : (cfg.showDataPoints ? 0 : 3),
-        fill: valueFillDirection,
+        borderWidth: onAverage ? 0 : (cfg.showDataPoints ? 0 : 3),
+        fill: fills.value,
       }
     );
 
@@ -402,15 +399,15 @@ export class WidgetDataChartComponent implements OnDestroy {
         {
           label: 'Average',
           data: [],
-          order: cfg.trackAgainstAverage ? 0 : 1,
+          order: onAverage ? 0 : 1,
           parsing: false,
           // Unlike a tension, it does not dip before a rise or go past the values.
           cubicInterpolationMode: 'monotone',
-          pointRadius: cfg.showDataPoints ? (cfg.trackAgainstAverage ? 1.5 : 0) : 0,
+          pointRadius: cfg.showDataPoints ? (onAverage ? 1.5 : 0) : 0,
           pointHoverRadius: 0,
           pointHitRadius: 0,
-          borderWidth: cfg.trackAgainstAverage ? (cfg.showDataPoints ? 0 : 3) : 0,
-          fill: averageFillDirection,
+          borderWidth: onAverage ? (cfg.showDataPoints ? 0 : 3) : 0,
+          fill: fills.average,
         }
       );
     }
@@ -438,12 +435,10 @@ export class WidgetDataChartComponent implements OnDestroy {
       // Insert average dataset maintaining order semantics
       const valueIdx = this.lineChartData.datasets.findIndex(d => d.label === 'Value');
       if (valueIdx >= 0) {
-        const fillDir = cfg.inverseYAxis
-          ? (cfg.trackAgainstAverage ? false : 'start')
-          : (cfg.trackAgainstAverage ? false : true);
+        const onAverage = tracksAverage(cfg);
         this.lineChartData.datasets.push({
-          label: 'Average', data: [], order: cfg.trackAgainstAverage ? 0 : 1, parsing: false, cubicInterpolationMode: 'monotone',
-          pointRadius: 0, pointHoverRadius: 0, pointHitRadius: 0, borderWidth: cfg.trackAgainstAverage ? 3 : 0, fill: fillDir
+          label: 'Average', data: [], order: onAverage ? 0 : 1, parsing: false, cubicInterpolationMode: 'monotone',
+          pointRadius: 0, pointHoverRadius: 0, pointHitRadius: 0, borderWidth: onAverage ? 3 : 0, fill: fillsOf(cfg).average
         });
       }
     } else if (!cfg.showAverageData && hasAverage) {
@@ -457,31 +452,17 @@ export class WidgetDataChartComponent implements OnDestroy {
     if (!cfg) return;
     const valueDs = this.lineChartData.datasets.find(d => d.label === 'Value');
     const avgDs = this.lineChartData.datasets.find(d => d.label === 'Average');
-    // Fill directions replicate legacy matrix
-    let valueFill: string | boolean;
-    let averageFill: string | boolean;
-    if (cfg.inverseYAxis && cfg.trackAgainstAverage) {
-      valueFill = 'start';
-      averageFill = false;
-    } else if (cfg.inverseYAxis && !cfg.trackAgainstAverage) {
-      valueFill = false;
-      averageFill = 'start';
-    } else if (!cfg.inverseYAxis && cfg.trackAgainstAverage) {
-      valueFill = true; // fill downwards from average line
-      averageFill = false;
-    } else {
-      valueFill = false;
-      averageFill = true;
-    }
+    const onAverage = tracksAverage(cfg);
+    const fills = fillsOf(cfg);
     if (valueDs) {
-      valueDs.order = cfg.trackAgainstAverage ? 1 : 0;
-      valueDs.borderWidth = cfg.trackAgainstAverage ? 0 : 3;
-      valueDs.fill = valueFill;
+      valueDs.order = onAverage ? 1 : 0;
+      valueDs.borderWidth = onAverage ? 0 : 3;
+      valueDs.fill = fills.value;
     }
     if (avgDs) {
-      avgDs.order = cfg.trackAgainstAverage ? 0 : 1;
-      avgDs.borderWidth = cfg.trackAgainstAverage ? 3 : 0;
-      avgDs.fill = averageFill;
+      avgDs.order = onAverage ? 0 : 1;
+      avgDs.borderWidth = onAverage ? 3 : 0;
+      avgDs.fill = fills.average;
     }
   }
 
@@ -519,9 +500,10 @@ export class WidgetDataChartComponent implements OnDestroy {
       chartValue: ''
     };
 
+    const onAverage = tracksAverage(this.runtime.options());
     switch (widgetColor) {
       case "contrast":
-        if (this.runtime.options()?.trackAgainstAverage) {
+        if (onAverage) {
           colors.valueLine = this.theme().contrastDimmer;
           colors.valueFill = this.theme().contrastDimmer;
           colors.averageLine = this.theme().contrast;
@@ -539,7 +521,7 @@ export class WidgetDataChartComponent implements OnDestroy {
         break;
 
       case "blue":
-        if (this.runtime.options()?.trackAgainstAverage) {
+        if (onAverage) {
           colors.valueLine = this.theme().blueDimmer;
           colors.valueFill = this.theme().blueDimmer;
           colors.averageLine = this.theme().blue;
@@ -557,7 +539,7 @@ export class WidgetDataChartComponent implements OnDestroy {
         break;
 
       case "green":
-        if (this.runtime.options()?.trackAgainstAverage) {
+        if (onAverage) {
           colors.valueLine = this.theme().greenDimmer;
           colors.valueFill = this.theme().greenDimmer;
           colors.averageLine = this.theme().green;
@@ -575,7 +557,7 @@ export class WidgetDataChartComponent implements OnDestroy {
         break;
 
       case "pink":
-        if (this.runtime.options()?.trackAgainstAverage) {
+        if (onAverage) {
           colors.valueLine = this.theme().pinkDimmer;
           colors.valueFill = this.theme().pinkDimmer;
           colors.averageLine = this.theme().pink;
@@ -593,7 +575,7 @@ export class WidgetDataChartComponent implements OnDestroy {
         break;
 
       case "orange":
-        if (this.runtime.options()?.trackAgainstAverage) {
+        if (onAverage) {
           colors.valueLine = this.theme().orangeDimmer;
           colors.valueFill = this.theme().orangeDimmer;
           colors.averageLine = this.theme().orange;
@@ -611,7 +593,7 @@ export class WidgetDataChartComponent implements OnDestroy {
         break;
 
       case "purple":
-        if (this.runtime.options()?.trackAgainstAverage) {
+        if (onAverage) {
           colors.valueLine = this.theme().purpleDimmer;
           colors.valueFill = this.theme().purpleDimmer;
           colors.averageLine = this.theme().purple;
@@ -629,7 +611,7 @@ export class WidgetDataChartComponent implements OnDestroy {
         break;
 
       case "grey":
-        if (this.runtime.options()?.trackAgainstAverage) {
+        if (onAverage) {
           colors.valueLine = this.theme().greyDimmer;
           colors.valueFill = this.theme().greyDimmer;
           colors.averageLine = this.theme().grey;
@@ -647,7 +629,7 @@ export class WidgetDataChartComponent implements OnDestroy {
         break;
 
       case "yellow":
-        if (this.runtime.options()?.trackAgainstAverage) {
+        if (onAverage) {
           colors.valueLine = this.theme().yellowDimmer;
           colors.valueFill = this.theme().yellowDimmer;
           colors.averageLine = this.theme().yellow;
@@ -716,7 +698,7 @@ export class WidgetDataChartComponent implements OnDestroy {
 
     const convertUnitTo = cfg.convertUnitTo ?? '';
     const decimals = cfg.numDecimal ?? 1;
-    const trackValue: number = cfg.trackAgainstAverage ? (point.data.sma ?? point.data.value) : point.data.value;
+    const trackValue: number = tracksAverage(cfg) ? (point.data.sma ?? point.data.value) : point.data.value;
     const convertedTrack = this.unitsService.convertToUnit(convertUnitTo, trackValue);
     if (convertedTrack != null && Number.isFinite(convertedTrack)) {
       this.valueText.set(convertedTrack.toFixed(decimals));

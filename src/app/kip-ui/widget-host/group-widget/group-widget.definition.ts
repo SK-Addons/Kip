@@ -17,4 +17,10 @@ export const groupWidget: WidgetDefinition = {
     centerLabel: false,
     color: 'contrast'
   },
+  options: [
+    { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
+    { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
+    { kind: 'toggle', key: 'centerLabel', label: 'Center Label' },
+    { kind: 'color', key: 'color', label: 'Color', wide: true }
+  ],
 };

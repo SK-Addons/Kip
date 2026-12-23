@@ -2,7 +2,7 @@
 
 KIP is a marine instrument panel (MFD) for Signal K: an Angular 22 web app plus a Signal K server plugin. Widgets show Signal K paths on user dashboards.
 
-- App: `src/app/`: `core/` (one folder per subject, contracts, utilities), `widget-kit/` (reusable pieces to build widgets), `widgets/` (one folder per widget), `widget-config/` (widget setup UIs), `kip-ui/` (KIP's own interface: dashboard, widget host, menus, pages). A widget imports only from `core/` and `widget-kit/`. Where a file goes: `docs/architecture.md`, "Folders".
+- App: `src/app/`: `core/` (one folder per subject, contracts, utilities), `widget-kit/` (reusable pieces to build widgets), `widgets/` (one folder per widget), `kip-ui/` (KIP's own interface: dashboard, widget host, menus, pages). A widget imports only from `core/` and `widget-kit/`. Where a file goes: `docs/architecture.md`, "Folders".
 - Plugin: `kip-plugin/src/` (TypeScript, built to the generated `plugin/` folder). Under `/plugins/kip/` it serves display remote control and history series; it answers history reads as the Signal K History API provider `kip`, and it also publishes AIS target status.
 - Stack: Angular 22 (standalone, signals, zoneless change detection), Angular Material, gridstack, Chart.js, d3, Vitest.
 - Base path is `/@mxtommy/kip/` in dev and build output. Keep it working.
@@ -25,7 +25,7 @@ CI runs lint, app tests, schematic tests, plugin tests and the production build.
 - Target Signal K server 2.38 or later. No code, fallback or test for older servers.
 - Configuration: `ConfigService` (SignalStore, `core/config/`) holds the active configuration, settings and dashboards. Read its signals; change it only through its methods, which save it.
 - No new `reloadApp()` or `location.reload()`. A change of configuration, session or connection reaches the app through its services and their signals, and the app follows without restarting. The one that remains (`AppLifecycleService.reloadApp()`) is the last resort of `SessionScopeService`, when a change of identity fails.
-- Signal K v2 REST: call through `SignalKV2ApiService` and the API's client (`HistoryApiClientService`, `AutopilotApiClientService`, `NotificationsApiClientService`). No hardcoded `/signalk/v2/api` URL. No `HttpClient` in widgets, widget config or KIP UI.
+- Signal K v2 REST: call through `SignalKV2ApiService` and the API's client (`HistoryApiClientService`, `AutopilotApiClientService`, `NotificationsApiClientService`). No hardcoded `/signalk/v2/api` URL. No `HttpClient` in widgets or KIP UI.
 - Signal K types: `import type` from `@signalk/server-api` (`PathValue`, `AlarmStatus`, `AutopilotInfo`, `DiscoveryData`…); never import its values (CommonJS). Keep KIP's `ISkMetadata`, `States`, `Methods` and zone types. Do not write an interface that server-api already has.
 - Keep Signal K and plugin API contracts stable unless the change is deliberate and coordinated on both sides.
 

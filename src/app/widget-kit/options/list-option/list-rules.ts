@@ -25,7 +25,7 @@ export function listRules(list: SchemaPath<ListItem[]>, option: ListOption, choi
 }
 
 /**
- * Saved items, ready to edit: the settings of their paths are checked against the live data (`openPath`).
+ * Saved items, ready to edit: an option added since has the value of a new item, and the settings of their paths are checked against the live data (`openPath`).
  *
  * @param items The saved items.
  * @param option The list as the widget declares it.
@@ -37,6 +37,7 @@ export function listRules(list: SchemaPath<ListItem[]>, option: ListOption, choi
 export function openItems(items: ListItem[], option: ListOption, choice: PathChoice, data: DataService): ListItem[] {
   const paths = option.options.filter(entry => entry.kind === 'path');
   return items.map(item => ({
+    ...structuredClone(option.newItem),
     ...item,
     ...Object.fromEntries(paths.map(({ key, spec }) => [key, openPath(valueAt<PathSettings>(item, key), spec(item), choice, data)]))
   }));

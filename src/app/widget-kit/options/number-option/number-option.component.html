@@ -1,6 +1,9 @@
 <mat-form-field class="full-width">
   <mat-label>{{ option().label }}</mat-label>
   <input matInput type="number" kipNumberField [placeholder]="option().placeholder ?? 'Enter or select number...'" [formField]="field()" />
+  @if (option().hint; as hint) {
+    <mat-hint>{{ hint }}</mat-hint>
+  }
   @if (field()().errors()[0]; as error) {
     <mat-error>{{ error.message }}</mat-error>
   }

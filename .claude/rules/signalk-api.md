@@ -6,7 +6,6 @@ paths:
   - "src/app/core/notifications/**"
   - "src/app/core/interfaces/signalk-*.ts"
   - "src/app/widgets/autopilot/**"
-  - "src/app/widget-config/select-autopilot/**"
   - "src/app/kip-ui/menus/menu-notifications/**"
 ---
 

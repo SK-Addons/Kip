@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-tanks.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-tanks.config';
 
 export const tanksWidget: WidgetDefinition = {
   selector: 'widget-tanks',
@@ -12,5 +12,6 @@ export const tanksWidget: WidgetDefinition = {
   defaultHeight: 5,
   category: 'Gauge',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-tanks.component').then(m => m.WidgetTanksComponent),
 };

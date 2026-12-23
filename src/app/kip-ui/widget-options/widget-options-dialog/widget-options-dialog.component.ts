@@ -14,14 +14,16 @@ import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
 import type { IPathArray, IWidgetPath, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import { normalizeDeviceSelections } from '../../../core/utils/tracked-devices.util';
-import { flatOptions, type ListItem, listOptions, type OptionHint, type PathSettings, valueAt, type WidgetOption, type WidgetOptions } from '../../../core/widget/widget-options';
+import { flatOptions, type ListItem, type ListOption, listOptions, type OptionHint, type PathSettings, valueAt, type WidgetOption, type WidgetOptions } from '../../../core/widget/widget-options';
 import { InvalidErrorStateMatcher } from '../../../widget-kit/options/invalid-error-state-matcher';
 import { ListOptionComponent } from '../../../widget-kit/options/list-option/list-option.component';
 import { listRules, openItems } from '../../../widget-kit/options/list-option/list-rules';
 import { PathOptionComponent } from '../../../widget-kit/options/path-option/path-option.component';
 import { type PathChoice, openPath, pathRules } from '../../../widget-kit/options/path-option/path-rules';
-import { fieldOf, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
+import { fieldOf, OPTIONS_FORM, type OptionsForm, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
 import { WidgetOptionComponent } from '../../../widget-kit/options/widget-option/widget-option.component';
+
+export { loadOwnControls } from '../../../widget-kit/options/option-kinds';
 
 export interface WidgetOptionsDialogData {
   /** The config to edit, with a value for every option. */
@@ -34,8 +36,10 @@ export interface WidgetOptionsDialogData {
 /** The config as the form edits it: its paths by key. */
 type DialogConfig = Omit<IWidgetSvcConfig, 'paths'> & { paths: IPathArray };
 
-/** A line of the Display tab, or of a tab of the widget: a heading, a hint, or an option with its field. */
-type DisplayRow = { kind: 'heading'; text: string } | OptionHint | { kind: 'option'; option: WidgetOption; field: FieldTree<unknown> };
+/** A line of the Display tab, or of a tab of the widget: a heading, a hint, or an option or a list with its field. */
+type DisplayRow = { kind: 'heading'; text: string } | OptionHint
+  | { kind: 'option'; option: WidgetOption; field: FieldTree<unknown> }
+  | { kind: 'list'; option: ListOption; field: FieldTree<ListItem[]> };
 
 /**
  * The options dialog of a widget, built from what the widget declares (`WidgetOptions`) and from its paths. It closes
@@ -49,9 +53,12 @@ type DisplayRow = { kind: 'heading'; text: string } | OptionHint | { kind: 'opti
     FormField, ListOptionComponent, MatButtonModule, MatCardModule, MatCheckboxModule, MatDialogModule, MatDividerModule, MatIconModule, MatTabsModule, NgTemplateOutlet,
     PathOptionComponent, WidgetOptionComponent
   ],
-  providers: [{ provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher }]
+  providers: [
+    { provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher },
+    { provide: OPTIONS_FORM, useExisting: WidgetOptionsDialogComponent }
+  ]
 })
-export class WidgetOptionsDialogComponent {
+export class WidgetOptionsDialogComponent implements OptionsForm {
   protected readonly dialog = inject<WidgetOptionsDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject<MatDialogRef<WidgetOptionsDialogComponent, IWidgetSvcConfig>>(MatDialogRef);
   private readonly data = inject(DataService);
@@ -69,7 +76,7 @@ export class WidgetOptionsDialogComponent {
     publishedOnly: !this.settings.disablePathValidation()
   }), { equal: (a, b) => a.ownOnly === b.ownOnly && a.publishedOnly === b.publishedOnly });
 
-  protected readonly form = form(this.config, config => {
+  public readonly form = form(this.config, config => {
     widgetOptionRules(config, flatOptions(this.dialog.options));
     for (const key of this.pathKeys) {
       const path = config.paths[key] as SchemaPathTree<IWidgetPath>;
@@ -80,12 +87,13 @@ export class WidgetOptionsDialogComponent {
     }
   });
 
-  protected readonly rows: DisplayRow[] = this.dialog.options.filter(item => item.kind !== 'list' && item.kind !== 'tab').flatMap(item => item.kind === 'group'
-    ? [{ kind: 'heading' as const, text: item.label }, ...item.options.map(option => this.rowOf(option))]
-    : [this.rowOf(item)]);
-  protected readonly tabs = this.dialog.options.filter(item => item.kind === 'tab')
-    .map(({ label, options }) => ({ label, rows: options.map(option => this.rowOf(option)) }));
-  protected readonly lists = listOptions(this.dialog.options).map(option => ({ option, field: fieldOf(this.form, option) as FieldTree<ListItem[]> }));
+  protected readonly rows = this.rowsOf(this.dialog.options.filter(item => item.kind !== 'list' && item.kind !== 'tab'));
+  protected readonly tabs = this.dialog.options.filter(item => item.kind === 'tab').map(({ label, options }) => {
+    const rows = this.rowsOf(options);
+    return { label, rows, invalid: computed(() => rows.some(row => 'field' in row && row.field().invalid())) };
+  });
+  /** The lists that have a tab of their own. */
+  protected readonly lists = this.dialog.options.filter(item => item.kind === 'list').map(option => this.listOf(option));
   protected readonly pathFields = this.pathKeys.map(key => ({ key, field: this.form.paths[key] as FieldTree<IWidgetPath> }));
   protected readonly ownPathsField = this.form.filterSelfPaths as FieldTree<boolean> | undefined;
   protected readonly pathsInvalid = computed(() => this.pathFields.some(({ field }) => field().invalid()));
@@ -94,13 +102,25 @@ export class WidgetOptionsDialogComponent {
     for (const { field } of this.pathFields) {
       field().value.update(path => openPath(path, path, this.pathChoice(), this.data));
     }
-    for (const { option, field } of this.lists) {
+    for (const { option, field } of listOptions(this.dialog.options).map(list => this.listOf(list))) {
       field().value.update(items => openItems(items, option, this.pathChoice(), this.data));
     }
   }
 
-  private rowOf(item: WidgetOption | OptionHint): DisplayRow {
-    return item.kind === 'hint' ? item : { kind: 'option', option: item, field: fieldOf(this.form, item) };
+  private rowsOf(items: WidgetOptions): DisplayRow[] {
+    return items.flatMap((item): DisplayRow[] => {
+      switch (item.kind) {
+        case 'group': return [{ kind: 'heading', text: item.label }, ...this.rowsOf(item.options)];
+        case 'tab': return [];
+        case 'hint': return [item];
+        case 'list': return [{ kind: 'list', ...this.listOf(item) }];
+        default: return [{ kind: 'option', option: item, field: fieldOf(this.form, item) }];
+      }
+    });
+  }
+
+  private listOf(option: ListOption): { option: ListOption; field: FieldTree<ListItem[]> } {
+    return { option, field: fieldOf(this.form, option) as FieldTree<ListItem[]> };
   }
 
   /** The part of a path that `path-option` edits: the rest of it is the widget's. */

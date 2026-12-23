@@ -25,11 +25,19 @@ export function suitablePaths(data: DataService, spec: PathSpec, ownOnly: boolea
   return data.getPathsAndMetaByType(spec.pathType as string, spec.supportsPut ?? false, spec.zonesOnlyPaths ?? false, ownOnly);
 }
 
+/** The error of a path that is not among those to choose from. */
+export const UNKNOWN_PATH = { kind: 'requireMatch', message: 'Path not recognized. Please enter a path from the server\'s published list.' };
+
+/** Whether a path is one of `suitablePaths()`. */
+export function isSuitable(data: DataService, path: string, spec: PathSpec, ownOnly: boolean): boolean {
+  return suitablePaths(data, spec, ownOnly).some(item => item.path === path);
+}
+
 /** Whether the path chosen, if any, is one the user may choose. */
 function isAllowed(data: DataService, path: string | null, spec: PathSpec, choice: PathChoice): boolean {
   if (!choice.publishedOnly) return true;
   if (!path) return spec.pathRequired === false;
-  return suitablePaths(data, spec, choice.ownOnly).some(item => item.path === path);
+  return isSuitable(data, path, spec, choice.ownOnly);
 }
 
 /** Whether there is data at the path chosen: its source, unit and sample time can then be set. */
@@ -120,7 +128,7 @@ export type ValueOf = FieldContext<unknown>['valueOf'];
 export function pathRules(path: SchemaPathTree<PathSettings>, specOf: (valueOf: ValueOf) => PathSpec, choice: () => PathChoice, data: DataService): void {
   validate(path.path, ({ valueOf }) => isAllowed(data, valueOf(path.path), specOf(valueOf), choice())
     ? undefined
-    : { kind: 'requireMatch', message: 'Path not recognized. Please enter a path from the server\'s published list.' });
+    : UNKNOWN_PATH);
 
   const unit = path.convertUnitTo as SchemaPath<string>;
   required(path.source, { message: 'Data Source is required.' });

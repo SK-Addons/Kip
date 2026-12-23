@@ -1,0 +1,24 @@
+<mat-card appearance="filled">
+  <mat-card-content>
+    <h3 class="title">Signal K Service Discovery</h3>
+    <ul>
+      <li><b>API Version:</b> {{ config().apiVersion }}</li>
+      <li><b>Plugin:</b> {{ config().pluginId }}</li>
+    </ul>
+  </mat-card-content>
+</mat-card>
+<mat-form-field>
+  <mat-label>Target Autopilot</mat-label>
+  <mat-select placeholder="Select autopilot..." [formField]="instanceField()" (selectionChange)="useModesOf($event.value)">
+    <mat-option value="">No autopilot</mat-option>
+    @for (instance of instances(); track instance) {
+      <mat-option [value]="instance">{{ instance | titlecase }}</mat-option>
+    }
+  </mat-select>
+  @if (instanceField()().errors()[0]; as error) {
+    <mat-error>{{ error.message }}</mat-error>
+  }
+</mat-form-field>
+<mat-card appearance="filled">
+  <mat-card-content><b>Supported modes:</b> {{ modes() }}</mat-card-content>
+</mat-card>

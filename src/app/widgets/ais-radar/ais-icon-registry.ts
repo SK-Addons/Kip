@@ -147,6 +147,16 @@ const VESSEL_URLS: Record<VesselIconKey, string> = {
 
 export const VESSEL_ICON_KEYS = Object.keys(VESSEL_URLS) as VesselIconKey[];
 
+const VESSEL_LABELS: Partial<Record<VesselIconKey, string>> = {
+  'vessel/pleasurecraft': 'Pleasure Craft', 'vessel/highspeed': 'High Speed', 'vessel/sar': 'SAR', 'vessel/law': 'Law Enforcement'
+};
+
+/** The name of a type of vessel, for the user. */
+export function vesselTypeLabel(key: VesselIconKey): string {
+  const name = key.replace('vessel/', '');
+  return VESSEL_LABELS[key] ?? `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+}
+
 const BEACON_URLS: Record<BeaconIconKey, string> = {
   'beacon/sart': 'assets/svg/sar-distress-device/sart-eprib-mob.svg',
   'beacon/mob': 'assets/svg/sar-distress-device/sart-eprib-mob.svg',

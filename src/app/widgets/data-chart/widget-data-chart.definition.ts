@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-data-chart.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-data-chart.config';
 
 export const dataChartWidget: WidgetDefinition = {
   selector: 'widget-data-chart',
@@ -12,5 +12,6 @@ export const dataChartWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Component',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-data-chart.component').then(m => m.WidgetDataChartComponent),
 };

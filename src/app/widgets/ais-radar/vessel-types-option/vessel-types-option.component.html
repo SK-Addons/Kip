@@ -1,0 +1,3 @@
+@for (type of types; track type.key) {
+  <mat-checkbox [checked]="field()().value().includes(type.key)" (change)="toggle(type.key, $event.checked)">{{ type.label }}</mat-checkbox>
+}

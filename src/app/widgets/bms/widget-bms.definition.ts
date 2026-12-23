@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-bms.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-bms.config';
 
 export const bmsWidget: WidgetDefinition = {
   selector: 'widget-bms',
@@ -12,5 +12,6 @@ export const bmsWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Gauge',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-bms.component').then(m => m.WidgetBmsComponent),
 };

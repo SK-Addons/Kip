@@ -1,5 +1,6 @@
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
+import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG: IWidgetSvcConfig = {
   paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.propulsion.*', 'Engines') },
@@ -14,3 +15,33 @@ export const DEFAULT_CONFIG: IWidgetSvcConfig = {
     trackedDevices: []
   }
 };
+
+const isClassic = (config: IWidgetSvcConfig): boolean => config.engineLayout === 'classic';
+
+export const OPTIONS: WidgetOptions<IWidgetSvcConfig> = [
+  {
+    kind: 'select', key: 'engineLayout', label: 'Layout',
+    choices: [{ value: 'classic', label: 'Classic dials' }, { value: 'dial', label: 'Rev dial and readings' }, { value: 'columns', label: 'Columns' }, { value: 'compact', label: 'Compact strip' }]
+  },
+  // The classic dials: applied to the tachometer and every small dial together.
+  { kind: 'toggle', key: 'engineShowBar', label: 'Show Progress Bar', shownWhen: isClassic },
+  { kind: 'toggle', key: 'engineShowNeedle', label: 'Show Needle Indicator', shownWhen: isClassic },
+  {
+    kind: 'select', key: 'engineNeedleStyle', label: 'Needle Style', shownWhen: config => isClassic(config) && config.engineShowNeedle === true,
+    choices: [{ value: 'floating', label: 'Needle' }, { value: 'cursor', label: 'Cursor' }, { value: 'pointer', label: 'Pointer' }]
+  },
+  {
+    kind: 'number', key: 'engineMaxRpm', label: 'Tachometer maximum (rpm)', min: 1000,
+    hint: 'At least 1000 rpm; empty uses 4000. A display range set in Signal K on the revolutions takes precedence.'
+  },
+  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
+  { kind: 'color', key: 'color', label: 'Color', wide: true },
+  {
+    kind: 'tab', label: 'Engines', options: [
+      {
+        kind: 'devices', key: 'engine.trackedDevices', label: 'Engine Instances', root: 'propulsion', wide: true,
+        hint: 'Leave empty to display all discovered engines.'
+      }
+    ]
+  }
+];

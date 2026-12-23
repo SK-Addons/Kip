@@ -41,6 +41,9 @@
       }
       @for (tab of tabs; track tab.label) {
         <mat-tab [label]="tab.label">
+          <ng-template mat-tab-label>
+            <ng-container *ngTemplateOutlet="tabLabel; context: { $implicit: tab.label, invalid: tab.invalid() }" />
+          </ng-template>
           <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: tab.rows }" />
         </mat-tab>
       }
@@ -68,6 +71,9 @@
             @if (!row.field().hidden()) {
               <widget-option [option]="row.option" [field]="row.field" />
             }
+          }
+          @case ('list') {
+            <list-option class="options-grid-span2" [option]="row.option" [field]="row.field" [choice]="pathChoice()" />
           }
         }
       }

@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-alternator.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-alternator.config';
 
 export const alternatorWidget: WidgetDefinition = {
   selector: 'widget-alternator',
@@ -12,5 +12,6 @@ export const alternatorWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Gauge',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-alternator.component').then(m => m.WidgetAlternatorComponent),
 };
