@@ -10,7 +10,7 @@ paths:
 
 # Widget rules (Host2)
 
-To change a widget's runtime or data wiring: skill `kip-host2-widget`. To create a widget: skill `kip-widget-creation`.
+To create a widget: skill `kip-widget-creation`.
 
 ## Contract
 
@@ -29,6 +29,7 @@ To change a widget's runtime or data wiring: skill `kip-host2-widget`. To create
 
 ## Behaviour
 
+- Explicit paths by default. A wildcard only discovers paths that are not known ahead; turn what it finds into a stable state of the widget (same devices, same order).
 - Guard `runtime.options()` and optional path keys before using them.
 - Observe streams from effects that react to config, inside `untracked()`, never from lifecycle hooks. Keep the wiring in one place in the component.
 - Transient UI state in signals; never mutate the merged config object.

@@ -39,9 +39,10 @@ export class ToastService {
    * @param severity Severity styling for the snackbar. Defaults to 'message'
    * - 'message': no icon or title
    * - 'feedback': blue feedback icon and Feedback title
-   * - 'issue': yellow issue icon and Issue title
-   * - 'problem': red problem icon and Failed title
-   * - 'confirmation': green check list icon and Confirmation title
+   * - 'issue': yellow issue icon and Issue title, for a change KIP still keeps or tries again
+   * - 'problem': red problem icon and Failed title, for a change refused or lost
+   * - 'confirmation': green check list icon and Confirmation title, for a user action that is done (shown by the UI
+   *   that started it)
    * - 'disconnected': red signal-disconnected icon and Connection lost title, for a lost connection to Signal K
    * @param action Optional label for the snackbar action button. When omitted, no action button is displayed.
    * @returns MatSnackBarRef you can use to dismiss, subscribe to `onAction()` and handle lifecycle events.

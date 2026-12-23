@@ -5,7 +5,7 @@ The `create-host2-widget` schematic scaffolds a Host2 widget that shows one Sign
 See also:
 - Rules: `.claude/rules/widgets.md`
 - Styles, theme and shared building blocks: `docs/widget-styling.md`
-- Guides: `.claude/skills/kip-widget-creation/SKILL.md`, `.claude/skills/kip-host2-widget/SKILL.md`
+- Guide: `.claude/skills/kip-widget-creation/SKILL.md`
 
 ### Command
 

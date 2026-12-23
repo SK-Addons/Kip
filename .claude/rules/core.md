@@ -24,6 +24,11 @@ The services of `core/` are in one folder per subject, with their helpers and te
 
 A new service goes in the folder of its subject, and so does the client of an API that serves one subject. The folder says nothing of a service's lifetime: `SESSION_SERVICES` lists those that belong to the session.
 
+## App and session
+
+- A service of the app never injects one of the session. The session hands it plain values (`SettingsSyncService`); route guards reach the session through `SessionScopeService.injector()`. Unit tests do not show the mistake, because `src/test-providers.ts` puts both in one injector: KIP fails when it runs, with `NG0201`.
+- What KIP sends on its own checks `canWrite` or `isAdmin` first (`AuthenticationService`).
+
 ## Types: `interfaces/` vs `contracts/`
 
 Both folders stay; do not merge them.

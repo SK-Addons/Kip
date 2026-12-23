@@ -21,13 +21,12 @@ paths:
 
 - Read settings and dashboards from `ConfigService`'s signals. Change them only through its methods: `setSettings()`; `addDashboard()`, `updateDashboard()`, `removeDashboard()`, `moveDashboard()`, `saveLayout()`; `replaceDocument()`, `resetConfiguration()`, `loadDemo()`. Nothing else writes the active configuration: no direct `ApplicationDataApiClientService` or `localStorage` write for it.
 - KIP UI reaches dashboards through `DashboardService`, which keeps the UI state (active dashboard, edit mode, edit draft) and calls the store.
-- A new setting: its field in `IAppConfig`, then `IKipSettings`, `DEFAULT_SETTINGS`, its rule in `RULES`, and `settingPath()` if it is not saved under `/app`. A saved configuration without it gets the default; nothing is written at load.
+- A new setting: its field in `IAppConfig`, then `IKipSettings`, `DEFAULT_SETTINGS`, its rule in `RULES`, and `settingPath()` if it is not saved under `/app`. A saved configuration without it gets the default; nothing is written at load. Raise the configuration version only when saved data must be converted (`upgrade/`).
 - A dashboard is addressed by its id, never by an index kept from earlier. One call is one request, which first tests the id at its position: a file changed elsewhere fails the test instead of being overwritten.
 - State is replaced, never changed in place: new arrays and objects. Consumers compare references.
 - An edit stays in the grid until Save, which is one `saveLayout()`. Cancel reloads the dashboard from the store.
 - Replacing the whole configuration goes through `replaceDocument()`: access check, document check (a configuration KIP cannot use is refused, `whyUnusable()`), save, load, then the app opens the first dashboard. A configuration change never reloads KIP.
 - A conflict drops what waits to be saved. `ConfigService` reads the configuration again and tells the user; nothing is replayed.
-- Toasts: a change refused or lost is a `problem`; a change KIP still keeps or retries is an `issue`; a user action that is done gets a `confirmation`, from the UI that started it.
 - Datasets are not in the configuration: they are derived from the widgets, never saved.
 - `StorageService` handles only the other named configurations (Configuration page, upgrade), never the active one.
 - Tests: pure functions in `config-*.spec.ts`; consumers use `fakeConfigService()` and `loadDashboards()` from `src/test-helpers/config.test-helper.ts`.

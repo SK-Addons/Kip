@@ -21,7 +21,6 @@ Developer references:
 - `docs/widget-schematic.md`
 - `.claude/rules/widgets.md`
 - `.claude/skills/kip-widget-creation/SKILL.md`
-- `.claude/skills/kip-host2-widget/SKILL.md`
 
 ## Contribution Flow
 

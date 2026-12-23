@@ -5,44 +5,26 @@ description: "Change the history series KIP asks its plugin to record (reconcile
 
 # KIP History Series Reconcile
 
-Use this skill when changing history-series reconciliation or history-to-chart mapping behavior.
+## Where the change goes
 
-## Use This Skill When
+| To change | Edit |
+| --- | --- |
+| Which series are recorded | `DashboardHistorySeriesSyncService` |
+| How they are sent to the plugin | `KipSeriesApiClientService`; a change of the contract is made in the app and the plugin together |
+| How history values become datapoints | `HistoryToChartMapperService` |
+| What the history dialog shows | the dialog, which only reads history; axes and metrics in the shared chart contract |
 
-- Editing `DashboardHistorySeriesSyncService` reconciliation behavior.
-- Editing `KipSeriesApiClientService` integration behavior for reconciliation.
-- Editing history values to chart datapoint conversion.
+Keep the dialog's style and series order in one place, used for every widget type.
 
-## Core Expectations
+## Regression tests
 
-- Preserve the reconciliation pipeline: dashboard state -> sync service -> API client -> plugin reconcile endpoint.
-- Reconcile is declarative: every call sends the full desired set of series from all dashboards (group children included); the plugin removes what is missing. Never send a partial set.
-- Route history response mapping behavior through `HistoryToChartMapperService`.
-- Keep plugin contract assumptions stable unless a deliberate API change is coordinated.
-- Keep reconciliation and mapping concerns separated.
+Reconcile:
+- The payload holds the series of all dashboards, group children included.
 
-## Widget History Dialog Enhancements (Implementation Companion)
-
-Use this checklist when changing widget history dialog behavior that affects historical series display.
-
-- Keep dialog code as a read-only history consumer; do not add reconcile orchestration to dialog components.
-- Keep template/wildcard expansion deterministic and stable across repeated renders.
-- Keep dual-axis classification and axis config in the shared chart contract, and the dialog's style and ordering logic in one place, reused for every widget type.
-- Keep line/legend/tooltip stroke semantics sourced from the same dataset style logic.
-- Keep axis title coloring mapped to the corresponding axis metric color.
-
-### Suggested Regression Test Matrix
-
-- Metric-to-axis mapping assertions for each supported dual-axis widget type.
-- Deterministic series order assertions after wildcard/template expansion.
-- Metric-color mapping assertions across multiple entities.
-- Series-order stroke style assertions across multiple entities (solid/dashed behavior).
-- Legend stroke style parity assertions against dataset stroke styles.
-- Tooltip stroke style parity assertions against dataset stroke styles.
-- Fallback behavior assertions when concrete paths are unavailable.
-
-## Avoid
-
-- Implementing ad hoc history mapping in chart consumers.
-- Bypassing sync service orchestration for reconciliation state.
-- Silent contract drift in reconcile payload structure.
+History dialog, for each widget type the change reaches:
+- Each metric is on its axis (dual-axis widgets).
+- The series order is the same after each wildcard or template expansion.
+- Each metric keeps its colour across several devices.
+- Series order sets solid or dashed lines across several devices.
+- The legend and the tooltip use the stroke style of their dataset.
+- The fallback works when no concrete path is available.

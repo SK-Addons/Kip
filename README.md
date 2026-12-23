@@ -268,15 +268,14 @@ Once done with your work, from your fork's working branch, make a GitHub pull re
 The project's coding rules and AI assistant setup are written for Claude Code, and are just as useful to read yourself:
 
 - **[CLAUDE.md](./CLAUDE.md)**: commands, architecture anchors, Angular 22 and TypeScript rules.
-- **[.claude/rules/](./.claude/rules/)**: rules for specific areas (widgets, widget config, device widgets, history and datasets, configuration, session and storage, plugin and contracts, Signal K APIs, end-to-end tests).
-- **[.claude/skills/](./.claude/skills/)**: step-by-step guides (Host2 widgets, widget creation, dataset orchestration, history series).
+- **[.claude/rules/](./.claude/rules/)**: rules for specific areas (widgets, dashboards, KIP's interface, live data, configuration, session, Signal K APIs, plugin and more).
+- **[.claude/skills/](./.claude/skills/)**: step-by-step guides (widget creation, dataset orchestration, history series).
 - **[docs/architecture.md](./docs/architecture.md)**: how the main parts fit together and why the rules hold.
 
 ### Widget Creation Workflow
 1. Scaffold with `npm run generate:widget` (Host2 schematic).
 2. Use `docs/widget-schematic.md` for CLI flags, prompting behavior, and troubleshooting.
-3. Follow the Host2 patterns in `.claude/skills/kip-host2-widget/SKILL.md` and the checklist in `.claude/skills/kip-widget-creation/SKILL.md`.
-4. Check the widget against `.claude/rules/widgets.md`.
+3. Follow the steps in `.claude/skills/kip-widget-creation/SKILL.md` and the Host2 rules in `.claude/rules/widgets.md`.
 
 ### Key Priorities
 - **Widget Development**: Use Host2 patterns and scaffold with the `create-host2-widget` schematic (see `docs/widget-schematic.md`).

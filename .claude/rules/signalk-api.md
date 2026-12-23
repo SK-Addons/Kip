@@ -1,8 +1,8 @@
 ---
 paths:
   - "src/app/core/signalk/**"
-  - "src/app/core/**/*-api-client.service*.ts"
-  - "src/app/core/plugin/**"
+  - "src/app/core/history/history-api-client*"
+  - "src/app/core/config/application-data-api-client*"
   - "src/app/core/notifications/**"
   - "src/app/core/interfaces/signalk-*.ts"
   - "src/app/widgets/autopilot/**"
