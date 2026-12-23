@@ -1,0 +1,23 @@
+import { reflectComponentType } from '@angular/core';
+import { describe, expect, it } from 'vitest';
+import { WIDGET_REGISTRY } from './widget-registry';
+
+describe('WIDGET_REGISTRY', () => {
+  it('lists each widget once', () => {
+    const selectors = WIDGET_REGISTRY.map(widget => widget.selector);
+
+    expect(selectors.length).toBeGreaterThan(0);
+    expect(new Set(selectors).size).toBe(selectors.length);
+  });
+
+  it.each(WIDGET_REGISTRY.filter(widget => widget.load))('$selector loads the component of its selector', async widget => {
+    const component = await widget.load!();
+
+    expect(reflectComponentType(component)?.selector).toBe(widget.selector);
+  });
+
+  it.each(WIDGET_REGISTRY)('$selector can be added at its default size', widget => {
+    expect(widget.defaultWidth).toBeGreaterThanOrEqual(widget.minWidth);
+    expect(widget.defaultHeight).toBeGreaterThanOrEqual(widget.minHeight);
+  });
+});

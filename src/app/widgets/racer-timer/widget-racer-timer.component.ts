@@ -21,6 +21,7 @@ import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatClock, RACER_ERROR_LABEL } from '../../widget-kit/racing/racing';
 import { SoundService } from '../../core/platform/sound.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { DEFAULT_CONFIG } from './widget-racer-timer.config';
 
 @Component({
   selector: 'widget-racer-timer',
@@ -34,21 +35,6 @@ export class WidgetRacerTimerComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  // Static config
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    supportAutomaticHistoricalSeries: false,
-    displayName: 'TTS',
-    playBeeps: true,
-    filterSelfPaths: true,
-    paths: {
-      ttsPath: { description: 'Time to the Start in seconds', path: 'self.navigation.racing.timeToStart', source: 'default', pathType: 'number', pathRequired: false, isPathConfigurable: false, convertUnitTo: 's', showConvertUnitTo: false, showPathSkUnitsFilter: false, pathSkUnitsFilter: 's', sampleTime: 500 },
-      startTimePath: { description: 'Time of the start', path: 'self.navigation.racing.startTime', source: 'default', pathType: 'Date', pathRequired: false, isPathConfigurable: false, sampleTime: 500 },
-      dtsPath: { description: 'Distance to Start Line path, used to determine OCS', path: 'self.navigation.racing.distanceStartline', source: 'default', pathType: 'number', pathRequired: false, isPathConfigurable: false, convertUnitTo: 'm', showPathSkUnitsFilter: false, pathSkUnitsFilter: 'm', sampleTime: 500 }
-    },
-    color: 'contrast',
-    ignoreZones: true
-  };
-
   // Injected directives/services
   protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly sound = inject(SoundService);
@@ -61,7 +47,7 @@ export class WidgetRacerTimerComponent {
   private readonly tts = signal<number | null>(null);
   /** Distance to the start line, used for OCS. */
   private readonly dtsValue = signal<number | null>(null);
-  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetRacerTimerComponent.DEFAULT_CONFIG);
+  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.normalizedConfig().color ?? 'contrast');
   private readonly palette = computed(() => controlColors(this.colorRole(), this.theme()));

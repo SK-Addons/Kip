@@ -5,6 +5,7 @@ import { ISkZone } from '../../core/interfaces/signalk-interfaces';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { ITheme } from '../../core/theme/theme.service';
+import { DEFAULT_CONFIG } from './widget-gauge-steel.config';
 
 @Component({
   selector: 'widget-gauge-steel',
@@ -22,40 +23,9 @@ export class WidgetSteelGaugeComponent {
   protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);
 
-  // Static default config (parity with legacy defaultConfig)
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    supportAutomaticHistoricalSeries: true,
-    displayName: 'Gauge Label',
-    filterSelfPaths: true,
-    paths: {
-      gaugePath: {
-        description: 'Numeric Data',
-        path: null,
-        source: null,
-        pathType: 'number',
-        isPathConfigurable: true,
-        showPathSkUnitsFilter: true,
-        pathSkUnitsFilter: null,
-        convertUnitTo: 'unitless',
-        sampleTime: 500
-      }
-    },
-    displayScale: { type: 'linear', lower: 0, upper: 100 },
-    gauge: {
-      type: 'steel',
-      subType: 'radial',
-      backgroundColor: 'carbon',
-      faceColor: 'anthracite',
-      radialSize: 'full',
-      digitalMeter: false
-    },
-    numDecimal: 2,
-    ignoreZones: false
-  };
-
   // Reactive state
   protected readonly dataValue = signal<number>(0);
-  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetSteelGaugeComponent.DEFAULT_CONFIG);
+  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
   private readonly gaugePathConfig = computed<IWidgetPath | undefined>(() => {
     const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;
     return paths?.gaugePath;

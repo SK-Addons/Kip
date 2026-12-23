@@ -9,6 +9,7 @@ import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/wid
 import { MatIconModule } from '@angular/material/icon';
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
 import { createSwipeGuard } from '../../core/input/pointer-swipe-guard.util';
+import { DEFAULT_CONFIG } from './widget-multi-state-switch.config';
 
 interface NumComparable {
   kind: 'num';
@@ -39,36 +40,13 @@ export class WidgetMultiStateSwitchComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    displayName: 'Switch Label',
-    showLabel: true,
-    filterSelfPaths: true,
-    paths: {
-      controlPath: {
-        description: 'Multi-state control path',
-        path: null,
-        source: null,
-        pathType: 'multiple',
-        supportsPut: true,
-        isPathConfigurable: true,
-        pathRequired: true,
-        showPathSkUnitsFilter: false,
-        pathSkUnitsFilter: null,
-        showConvertUnitTo: false,
-        convertUnitTo: undefined,
-        sampleTime: 500
-      }
-    },
-    color: 'contrast',
-  };
-
   private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);
 
   private readonly signalkRequestsService = inject(SignalkRequestsService);
   /** The control path's Signal K metadata: its possible values and whether it takes a PUT. */
   private readonly controlMeta = this.streams.metaOf('controlPath');
-  protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetMultiStateSwitchComponent.DEFAULT_CONFIG);
+  protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
   protected readonly displayName = computed(() => this.cfg().displayName ?? 'Switch Label');
   protected readonly showLabel = computed(() => this.cfg().showLabel ?? true);
   private readonly controlPath = computed(() => this.getControlPath(this.cfg()));
@@ -109,7 +87,6 @@ export class WidgetMultiStateSwitchComponent {
   protected readonly hasOptions = computed(() => this.optionsCount() > 0);
   protected readonly canPut = computed(() => this.controlMeta()?.supportsPut === true);
   private readonly swipeGuard = createSwipeGuard();
-
 
   constructor() {
     effect(() => {

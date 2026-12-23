@@ -5,7 +5,7 @@ import { IWidget, IWidgetSvcConfig } from '../../../core/interfaces/widgets-inte
 import { WidgetDataDirective } from '../../../core/widget/widget-data.directive';
 import { WidgetRuntimeDirective } from '../../../core/widget/widget-runtime.directive';
 import { unitColorVar } from '../../../core/theme/theme-colors.util';
-import { WidgetService } from '../../../core/dashboard/widget.service';
+import { WidgetService } from '../../../core/widget/widget.service';
 import { ThemeService, ITheme } from '../../../core/theme/theme.service';
 import { Signal } from '@angular/core';
 

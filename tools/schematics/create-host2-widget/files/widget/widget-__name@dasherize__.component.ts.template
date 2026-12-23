@@ -10,6 +10,7 @@ import { UnitsService } from '../../core/data/units.service';
 import { formatFixed } from '../../core/utils/number-format.util';<% } %>
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
+import { DEFAULT_CONFIG } from './<%= selector %>.config';
 
 @Component({
   selector: '<%= selector %>',
@@ -20,33 +21,12 @@ import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/
 export class <%= className %> {
   public id = input.required<string>();
   public type = input.required<string>();
-  public theme = input.required<ITheme>();<% if (todoBlock) { %>
-  // TODO: Declare every option the widget uses here: the Options dialog only shows controls for keys that exist.<% } %>
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    displayName: <%= sq(title) %>,
-    filterSelfPaths: true,
-    paths: {
-      signalKPath: {
-        description: <%= sq(title) %>,
-        path: <%= pathDefault ? sq(pathDefault) : 'null' %>,
-        source: null,
-        pathType: '<%= pathType %>',
-        isPathConfigurable: true,<% if (isNumber) { %>
-        convertUnitTo: <%= sq(convertUnitTo) %>,
-        showPathSkUnitsFilter: true,
-        pathSkUnitsFilter: null,<% } %>
-        sampleTime: <%= sampleTime %>
-      }
-    },<% if (isNumber) { %>
-    numDecimal: 1,<% } %>
-    color: 'contrast'<% if (zonesSupport) { %>,
-    ignoreZones: false<% } %>
-  };
+  public theme = input.required<ITheme>();
 
   private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);<% if (isNumber) { %>
   private readonly units = inject(UnitsService);<% } %>
-  private readonly config = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? <%= className %>.DEFAULT_CONFIG);
+  private readonly config = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
   private readonly pathConfig = computed<IWidgetPath | undefined>(() => {
     const paths = this.config().paths as Record<string, IWidgetPath> | undefined;
     return paths?.['signalKPath'];

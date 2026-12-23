@@ -22,6 +22,7 @@ import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { SignInService } from './sign-in.service';
 import { SESSION_PROVIDERS, SESSION_SERVICES } from './session-providers';
 import { SessionScopeService } from './session-scope.service';
+import { WIDGET_DEFINITIONS } from '../widget/widget-definition';
 
 /** A page of KIP: it takes the services the session has. */
 @Component({ selector: 'test-session-page', template: '' })
@@ -59,6 +60,7 @@ describe('SessionScopeService', () => {
     TestPageComponent.data = null;
     TestBed.configureTestingModule({
       providers: [
+        { provide: WIDGET_DEFINITIONS, useValue: [] },
         // The other specs find these services in the app's injector (src/test-providers.ts). Here, as in KIP, only the session has them.
         ...SESSION_SERVICES.map(service => ({
           provide: service,

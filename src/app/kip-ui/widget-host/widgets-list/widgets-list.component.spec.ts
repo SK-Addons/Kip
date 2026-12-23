@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetsListComponent } from './widgets-list.component';
-import { WidgetDescriptionWithPluginStatus, WidgetService } from '../../../core/dashboard/widget.service';
+import { WidgetWithPluginStatus, WidgetService } from '../../../core/widget/widget.service';
 
 describe('WidgetsListComponent', () => {
   let component: WidgetsListComponent;
@@ -25,8 +25,8 @@ describe('WidgetsListComponent', () => {
     fixture.detectChanges();
   });
 
-  const select = (widget: Partial<WidgetDescriptionWithPluginStatus>) =>
-    (component as unknown as { onSelectWidget: (w: Partial<WidgetDescriptionWithPluginStatus>) => void }).onSelectWidget(widget);
+  const select = (widget: Partial<WidgetWithPluginStatus>) =>
+    (component as unknown as { onSelectWidget: (w: Partial<WidgetWithPluginStatus>) => void }).onSelectWidget(widget);
 
   it('should hand over the first widget chosen only', () => {
     select({ name: 'Text', selector: 'widget-text', isDependencyValid: true });

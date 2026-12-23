@@ -4,30 +4,34 @@ import { vi } from 'vitest';
 import { WidgetService } from './widget.service';
 import { PluginConfigClientService } from '../plugin/plugin-config-client.service';
 import { AuthenticationService } from '../session/authentication.service';
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
+import { WIDGET_DEFINITIONS, type WidgetDefinition } from './widget-definition';
+
+@Component({ selector: 'widget-plain', template: '' })
+class PlainWidgetComponent {}
+
+const SIZES = { minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 6 };
+const PLAIN: WidgetDefinition = {
+  ...SIZES, selector: 'widget-plain', name: 'Plain', description: '', icon: '', category: 'Core',
+  defaultConfig: { displayName: 'Plain' }, load: async () => PlainWidgetComponent
+};
+const DEFINITIONS: WidgetDefinition[] = [
+  PLAIN,
+  { ...PLAIN, selector: 'group-widget', load: undefined },
+  { ...PLAIN, selector: 'widget-racer', requiredPlugins: ['signalk-racer'] },
+  { ...PLAIN, selector: 'widget-anchor', requiredPlugins: ['anchoralarm'] }
+];
 
 describe('WidgetService', () => {
   let service: WidgetService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({ providers: [{ provide: WIDGET_DEFINITIONS, useValue: DEFINITIONS }] });
     service = TestBed.inject(WidgetService);
   });
 
   it('should be created', () => {
     expect(service).toBeTruthy();
-  });
-
-  it('registers new electrical family widgets in definitions', () => {
-    const selectors = service.kipWidgets.map(widget => widget.selector);
-
-    expect(selectors).toContain('widget-charger');
-    expect(selectors).toContain('widget-inverter');
-    expect(selectors).toContain('widget-ac');
-    expect(selectors).toContain('widget-engine');
-    expect(selectors).toContain('widget-tanks');
-    // The Alternator definition is still commented out in widget.service.ts.
-    expect(selectors).not.toContain('widget-alternator');
   });
 
   describe('D16 plugins needed by a widget, from the list every session may read', () => {
@@ -56,33 +60,35 @@ describe('WidgetService', () => {
     });
   });
 
-  it('offers the group widget in the widget list', () => {
-    const group = service.kipWidgets.find(widget => widget.selector === 'group-widget');
-
-    expect(group).toMatchObject({ category: 'Core', requiredPlugins: [] });
-  });
-
   it('lazily resolves a component type as a promise and dedupes concurrent lookups', async () => {
-    const p1 = service.getComponentType('widget-text');
-    const p2 = service.getComponentType('widget-text');
+    const p1 = service.getComponentType('widget-plain');
+    const p2 = service.getComponentType('widget-plain');
     expect(p1).toBeInstanceOf(Promise);
     expect(p1).toBe(p2); // same in-flight promise reused (single import())
 
     const type = await p1;
-    expect(type).toBeTruthy();
+    expect(type).toBe(PlainWidgetComponent);
   });
 
   it('resolves undefined for an unknown selector without attempting an import', async () => {
     await expect(service.getComponentType('widget-does-not-exist')).resolves.toBeUndefined();
   });
 
-  it('exposes DEFAULT_CONFIG only after the component has been loaded', async () => {
-    // Not fetched yet: config-only consumers get undefined and fall back to saved config.
-    expect(service.getDefaultConfig('widget-text')).toBeUndefined();
+  it('tries again after a load that failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const load = vi.spyOn(PLAIN, 'load').mockRejectedValueOnce(new Error('offline'));
 
-    await service.getComponentType('widget-text');
+    await expect(service.getComponentType('widget-plain')).resolves.toBeUndefined();
+    await expect(service.getComponentType('widget-plain')).resolves.toBe(PlainWidgetComponent);
+    load.mockRestore();
+  });
 
-    // Once the chunk has loaded, the static DEFAULT_CONFIG is cached for synchronous reads.
-    expect(service.getDefaultConfig('widget-text')).toBeDefined();
+  it('has no component for the group, which the dashboard grid creates', async () => {
+    await expect(service.getComponentType('group-widget')).resolves.toBeUndefined();
+  });
+
+  it('gives the default config of a type without loading its component', () => {
+    expect(service.getDefaultConfig('widget-plain')).toEqual({ displayName: 'Plain' });
+    expect(service.getDefaultConfig('widget-does-not-exist')).toBeUndefined();
   });
 });

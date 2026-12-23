@@ -10,6 +10,7 @@ import { SvgValueLayout } from '../../core/utils/widget-text.util';
 import { range } from '../../widget-kit/gauges/dial-geometry';
 import { ARC_SCALE, IArcScale, buildArcScale } from '../../widget-kit/gauges/arc-scale';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { DEFAULT_CONFIG } from './widget-heel-gauge.config';
 
 /** Centre line of the drawing. */
 const CX = 200;
@@ -122,7 +123,7 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
     return formatFixed(Math.abs(v), cfg?.numInt ?? 1, cfg?.numDecimal ?? 1);
   });
 
-  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetHeelGaugeComponent.DEFAULT_CONFIG);
+  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
   private readonly anglePathConfig = computed<IWidgetPath | undefined>(() => {
     const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;
     return paths?.angle;
@@ -143,33 +144,6 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
   // Display name signal (fallback to Heel)
   protected readonly displayName = computed(() => this.runtime.options()?.displayName || 'Heel');
   protected readonly colorRole = computed(() => this.runtime.options()?.color || 'contrast');
-
-  // Static Host2 default config (parity with legacy defaultConfig)
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    supportAutomaticHistoricalSeries: true,
-    displayName: 'Heel',
-    filterSelfPaths: true,
-    paths: {
-      angle: {
-        description: 'Heel / Roll / Other Angle',
-        path: 'self.navigation.attitude.roll',
-        source: 'default',
-        pathType: 'number',
-        isPathConfigurable: true,
-        convertUnitTo: 'deg',
-        sampleTime: 1000,
-        pathRequired: true
-      }
-    },
-    gauge: {
-      type: 'angle',
-      invertAngle: false,
-      sideLabel: true
-    },
-    numInt: 1,
-    numDecimal: 0,
-    color: 'contrast'
-  };
 
   constructor() {
     // Observe angle path when config present

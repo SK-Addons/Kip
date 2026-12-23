@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetChargerComponent } from './widget-charger.component';
+import { DEFAULT_CONFIG } from './widget-charger.config';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
@@ -81,7 +82,7 @@ describe('WidgetChargerComponent', () => {
   it('observes the charger tree', async () => {
     await setup();
     const descriptor = getElectricalWidgetFamilyDescriptor('widget-charger');
-    expect(WidgetChargerComponent.DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: `${descriptor?.selfRootPath}.*`, isPathConfigurable: false } });
+    expect(DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: `${descriptor?.selfRootPath}.*`, isPathConfigurable: false } });
     expect(streams.observed).toEqual(['devices']);
   });
 

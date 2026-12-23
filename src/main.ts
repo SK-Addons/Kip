@@ -36,6 +36,8 @@ import {
   Tooltip,
 } from 'chart.js';
 import { browserName, KIP_VERSION, osName } from './app/core/platform/platform.util';
+import { WIDGET_DEFINITIONS } from './app/core/widget/widget-definition';
+import { WIDGET_REGISTRY } from './app/widgets/widget-registry';
 import { registerChartPlugins } from './app/widget-kit/charts/chart-plugins';
 
 console.log(`[KIP] Version ${KIP_VERSION}, ${browserName(navigator)}, ${osName(navigator)}`);
@@ -114,6 +116,7 @@ bootstrapApplication(AppComponent, {
     AuthenticationService,
     SignalKConnectionService,
     ConnectionStateMachine,
+    { provide: WIDGET_DEFINITIONS, useValue: WIDGET_REGISTRY },
     provideMarkdown(),
     provideHttpClient(withInterceptorsFromDi()),
     provideRouter(routes, withHashLocation()),

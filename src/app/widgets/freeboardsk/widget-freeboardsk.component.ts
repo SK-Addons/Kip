@@ -4,7 +4,6 @@ import { SignalKConnectionService } from '../../core/signalk/signalk-connection.
 import { Component, ElementRef, effect, inject, input, viewChild, untracked } from '@angular/core';
 import { SafePipe } from "./safe.pipe";
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ThemeService, ITheme } from '../../core/theme/theme.service';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
 
@@ -16,7 +15,6 @@ interface FreeboardCommandMessage {
     nightModeEnable?: boolean;
   };
 };
-
 
 @Component({
   selector: 'widget-freeboardsk',
@@ -41,7 +39,6 @@ export class WidgetFreeboardskComponent {
 
   private iframeLoaded = false;
   protected widgetUrlSafe = '';
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {};
 
   constructor() {
     effect(() => {

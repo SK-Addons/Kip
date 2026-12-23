@@ -9,7 +9,7 @@ import { seriesForWidget } from './widget-series.util';
 import { ConnectionStateMachine } from '../signalk/connection-state-machine.service';
 import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { ConfigService } from '../config/config.service';
-import { WidgetService } from '../dashboard/widget.service';
+import { WidgetService } from '../widget/widget.service';
 import { AuthenticationService } from '../session/authentication.service';
 
 @Service({ autoProvided: false })
@@ -128,8 +128,7 @@ export class DashboardHistorySeriesSyncService {
   }
 
   /**
-   * The history series KIP records for a widget (`seriesForWidget()`), with the defaults of its type. Those come with
-   * the widget's code: until it is loaded, the saved config alone counts, and a later reconcile completes it.
+   * The history series KIP records for a widget (`seriesForWidget()`), with the defaults of its type.
    *
    * @param widget The widget, with its config.
    * @returns The series; empty when there is nothing to record.

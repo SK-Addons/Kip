@@ -10,12 +10,14 @@ import { ConfigWriterService } from '../../../core/config/config-writer.service'
 import type { IAppConfig } from '../../../core/interfaces/app-settings.interfaces';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
 import { NotificationOverlayService } from '../../../core/notifications/notification-overlay.service';
+import { WIDGET_DEFINITIONS } from '../../../core/widget/widget-definition';
 
 describe('SessionShellComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [SessionShellComponent],
       providers: [
+        { provide: WIDGET_DEFINITIONS, useValue: [] },
         provideRouter([{ path: 'settings', children: [] }]),
       ],
     }).compileComponents();

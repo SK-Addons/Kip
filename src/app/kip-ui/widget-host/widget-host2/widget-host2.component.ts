@@ -14,17 +14,12 @@ import { unitColorVar } from '../../../core/theme/theme-colors.util';
 import { DialogService } from '../../../core/ui/dialog.service';
 import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
-import { WidgetService } from '../../../core/dashboard/widget.service';
+import { WidgetService } from '../../../core/widget/widget.service';
 import { ThemeService, ITheme } from '../../../core/theme/theme.service';
 import { WidgetHistorySeriesService } from '../../../core/history/widget-history-series.service';
 import { getElectricalWidgetFamilyDescriptor } from '../../../core/contracts/electrical-widget-family.contract';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { ConfigService } from '../../../core/config/config.service';
-
-// Base shape expected from view components (optional defaultConfig)
-// NOTE: Widgets should expose a static DEFAULT_CONFIG to avoid temporary instantiation.
-// If absent, Host2 will create & immediately destroy a temp instance to read instance.defaultConfig.
-interface WidgetViewComponentBase { defaultConfig?: IWidgetSvcConfig }
 
 @Component({
   selector: 'widget-host2',
@@ -47,7 +42,7 @@ interface WidgetViewComponentBase { defaultConfig?: IWidgetSvcConfig }
  *
  * Host2 is responsible for:
  * 1. Discovering the concrete widget view component from `WidgetService`.
- * 2. Obtaining default configuration (prefers static DEFAULT_CONFIG, else ephemeral instance).
+ * 2. Reading the default configuration of its type from `WidgetService`.
  * 3. Initializing runtime directive with (default + saved passed by gridstack)
  *    config BEFORE child creation so the data directive can diff/attach immediately.
  * 4. Creating the child component and supplying minimal structural inputs.
@@ -79,8 +74,8 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   protected theme = toSignal(this.themeService.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
   /** Colour of the unit symbols in the widget: the dim shade of the widget colour. */
   protected readonly unitColor = computed(() => unitColorVar(this.runtime?.options()?.color));
-  private childRef: ComponentRef<WidgetViewComponentBase> | null = null;
-  private compType: Type<WidgetViewComponentBase> | undefined;
+  private childRef: ComponentRef<unknown> | null = null;
+  private compType: Type<unknown> | undefined;
   private _hasInitialized = false;
   private _destroyed = false;
   private historyOpen = false;
@@ -113,12 +108,11 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
    * render, so it guards against the host being destroyed mid-load and explicitly renders the child.
    */
   private async loadAndCreateChild(type: string): Promise<void> {
-    const resolvedCompType = await this.widgetService.getComponentType(type) as Type<WidgetViewComponentBase> | undefined;
+    const resolvedCompType = await this.widgetService.getComponentType(type) as Type<unknown> | undefined;
     if (this._destroyed || !resolvedCompType) return; // host was torn down while the chunk loaded
     this.compType = resolvedCompType;
 
-    // Resolve default configuration for this component type using helper
-    const defaultCfg = this.getDefaultConfig();
+    const defaultCfg = this.widgetService.getDefaultConfig(type);
 
     // Initialize runtime with merged config prior to creating the visual component so streams can bind early.
     this.runtime?.initialize?.(defaultCfg, this.widgetProperties().config);
@@ -189,8 +183,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private reinitFromSavedConfig(): void {
     try {
       const saved = this.getSavedConfigForSelf();
-      // Resolve defaults for this component type
-      const defaultCfg = this.getDefaultConfig();
+      const defaultCfg = this.widgetService.getDefaultConfig(this.widgetProperties().type);
       this.runtime?.initialize?.(defaultCfg, cloneDeep(saved));
       const merged = this.runtime?.options();
       if (merged) this.widgetProperties().config = merged;
@@ -229,21 +222,6 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     } catch {
       return undefined;
     }
-  }
-
-  /**
-   * Obtain default configuration for the current component type.
-   * Prefers static DEFAULT_CONFIG; falls back to an ephemeral instance if needed.
-   */
-  private getDefaultConfig(): IWidgetSvcConfig | undefined {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let defaultCfg: IWidgetSvcConfig | undefined = this.compType && (this.compType as any).DEFAULT_CONFIG;
-    if (!defaultCfg && this.compType && this.outlet) {
-      const tempRef = this.outlet.createComponent(this.compType);
-      defaultCfg = (tempRef.instance as WidgetViewComponentBase).defaultConfig;
-      tempRef.destroy();
-    }
-    return defaultCfg;
   }
 
   /**

@@ -25,7 +25,7 @@ function withFixedPaths(merged: IWidgetSvcConfig, base: IWidgetSvcConfig): IWidg
  * saved configuration.
  */
 export class WidgetRuntimeDirective {
-  // Default config input (typically from widget manifest DEFAULT_CONFIG)
+  // Default config input (the `defaultConfig` of the widget's definition)
   protected defaultConfig = signal<IWidgetSvcConfig | undefined>(undefined);
 
   // Internal runtime config

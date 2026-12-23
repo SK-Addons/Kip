@@ -11,6 +11,7 @@ import { cloneDeep } from 'lodash-es';
 import type { GridItemHTMLElement, GridStack, GridStackNode } from 'gridstack';
 import { BaseWidget, NgCompInputs, NgGridStackNode, NgGridStackWidget } from 'gridstack/dist/angular';
 import type { GroupGridEngine } from '../../../core/dashboard/gridstack.util';
+import { groupWidget } from './group-widget.definition';
 
 /** Where a widget is in the group's grid: the cell of its top left corner. */
 interface Cell { x: number; y: number }
@@ -55,12 +56,6 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
   private readonly _toast = inject(ToastService);
   protected readonly runtime = inject(WidgetRuntimeDirective);
 
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    displayName: 'Gauge Label',
-    showLabel: true,
-    centerLabel: false,
-    color: 'contrast'
-  };
   /** While the group is resized: its own smallest size, and its place at the start. */
   private _resize: (Pick<NgGridStackNode, 'minW' | 'minH'> & { x: number; y: number; cells: Map<GridStackNode, Cell> | null }) | null = null;
 
@@ -164,7 +159,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
   public override deserialize(widget: NgGridStackWidget): void {
     super.deserialize(widget);
     if (!this.runtime.options()) return; // first call, before ngOnInit
-    this.runtime.initialize(GroupWidgetComponent.DEFAULT_CONFIG, cloneDeep(this.widgetProperties().config));
+    this.runtime.initialize(groupWidget.defaultConfig, cloneDeep(this.widgetProperties().config));
     this.syncConfigToWidget();
     this.fitGridToGroup();
   }
@@ -202,7 +197,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
 
   ngOnInit(): void {
     // Resolve default and user configuration
-    this.runtime?.initialize?.(GroupWidgetComponent.DEFAULT_CONFIG, this.widgetProperties().config);
+    this.runtime?.initialize?.(groupWidget.defaultConfig, this.widgetProperties().config);
   }
 
   /**

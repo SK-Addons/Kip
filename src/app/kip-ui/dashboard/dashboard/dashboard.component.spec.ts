@@ -14,7 +14,7 @@ import { AuthenticationService } from '../../../core/session/authentication.serv
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { DialogService } from '../../../core/ui/dialog.service';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
-import { WidgetService } from '../../../core/dashboard/widget.service';
+import { WidgetService } from '../../../core/widget/widget.service';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import type { IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import type { GesturePoint } from '../../../core/input/gesture.directive';
@@ -91,8 +91,7 @@ describe('DashboardComponent', () => {
             openSelectWidgetDialog: vi.fn().mockName("DialogService.openSelectWidgetDialog").mockReturnValue(of(undefined))
         };
         const mockWidgetService = {
-            getComponentType: vi.fn().mockResolvedValue(class {}),
-            getDefaultConfig: vi.fn().mockReturnValue({ displayName: 'Default' })
+            getComponentType: vi.fn().mockResolvedValue(class {})
         };
         // The user presses OK without changing anything.
         const mockWidgetEdit = {
@@ -208,7 +207,7 @@ describe('DashboardComponent', () => {
         it('should close once the options of the chosen widget are open over it', async () => {
             const openOptions = vi.mocked(TestBed.inject(WidgetEditService).openOptions).mockImplementation(() => undefined);
 
-            const closeList = choose({ name: 'Numeric', selector: 'widget-numeric', minWidth: 1, minHeight: 2 });
+            const closeList = choose({ name: 'Numeric', selector: 'widget-numeric', minWidth: 1, minHeight: 2, defaultConfig: { displayName: 'Default' } });
 
             await vi.waitFor(() => expect(closeList).toHaveBeenCalledTimes(1));
             expect(openOptions.mock.invocationCallOrder[0]).toBeLessThan(closeList.mock.invocationCallOrder[0]);
@@ -225,7 +224,7 @@ describe('DashboardComponent', () => {
     });
 
     describe('a widget whose plugin is not enabled', () => {
-        const racer = { name: 'Racer', selector: 'widget-racer-line', requiredPlugins: ['signalk-racer'], minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 6 };
+        const racer = { name: 'Racer', selector: 'widget-racer-line', requiredPlugins: ['signalk-racer'], minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 6, defaultConfig: { displayName: 'Default' } };
         const tryAdd = (widget: object) => (component as unknown as {
             tryAddWidgetWithDependencyChecks: (grid: unknown, w: unknown, x: number, y: number) => Promise<void>;
         }).tryAddWidgetWithDependencyChecks(gridMock.grid, widget, 1, 1);
@@ -284,8 +283,8 @@ describe('DashboardComponent', () => {
     });
 
     describe('adding a new widget', () => {
-        const numeric = { name: 'Numeric', selector: 'widget-numeric', minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 6 };
-        const group = { name: 'Group Widget', selector: 'group-widget', minWidth: 1, minHeight: 2, defaultWidth: 3, defaultHeight: 4 };
+        const numeric = { name: 'Numeric', selector: 'widget-numeric', minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 6, defaultConfig: { displayName: 'Default' } };
+        const group = { name: 'Group Widget', selector: 'group-widget', minWidth: 1, minHeight: 2, defaultWidth: 3, defaultHeight: 4, defaultConfig: { displayName: 'Gauge Label', color: 'contrast' } };
         const add = (widget: typeof numeric) => (component as unknown as {
             addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => Promise<void>;
         }).addWidgetToGrid(gridMock.grid, widget, 1, 1);
@@ -333,7 +332,7 @@ describe('DashboardComponent', () => {
         mockDashboardService.isEditMode.set(true);
         // A widget takes the rows from 10: the press is on row 9, the last free one.
         gridMock.grid.isAreaEmpty.mockImplementation((_x: number, y: number, _w: number, h: number) => y + h <= 10);
-        const label = { name: 'Label', selector: 'widget-label', minWidth: 2, minHeight: 2, defaultWidth: 6, defaultHeight: 4 };
+        const label = { name: 'Label', selector: 'widget-label', minWidth: 2, minHeight: 2, defaultWidth: 6, defaultHeight: 4, defaultConfig: { displayName: 'Default' } };
 
         await (component as unknown as {
             addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => Promise<void>;
@@ -343,7 +342,7 @@ describe('DashboardComponent', () => {
     });
 
     describe('adding a widget near the right edge', () => {
-        const label = { name: 'Label', selector: 'widget-label', minWidth: 2, minHeight: 2, defaultWidth: 6, defaultHeight: 4 };
+        const label = { name: 'Label', selector: 'widget-label', minWidth: 2, minHeight: 2, defaultWidth: 6, defaultHeight: 4, defaultConfig: { displayName: 'Default' } };
         const add = (widget: typeof label, x: number) => (component as unknown as {
             addWidgetToGrid: (grid: unknown, w: unknown, x: number, y: number) => Promise<void>;
         }).addWidgetToGrid(gridMock.grid, widget, x, 0);
@@ -568,7 +567,7 @@ describe('DashboardComponent', () => {
 
             it('should add a new widget there', async () => {
                 vi.mocked(TestBed.inject(DialogService).openSelectWidgetDialog).mockReturnValue(of({
-                    widget: { name: 'Label', selector: 'widget-label', minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 4 },
+                    widget: { name: 'Label', selector: 'widget-label', minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 4, defaultConfig: { displayName: 'Default' } },
                     closeList: vi.fn()
                 }) as unknown as ReturnType<DialogService['openSelectWidgetDialog']>);
 

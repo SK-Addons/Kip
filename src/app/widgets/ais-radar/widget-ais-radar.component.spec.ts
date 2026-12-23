@@ -1,6 +1,7 @@
 import '@angular/compiler';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetAisRadarComponent } from './widget-ais-radar.component';
+import { DEFAULT_CONFIG } from './widget-ais-radar.config';
 
 interface RadarTestHarness {
   units: { convertToUnit: (_unit: string, value: unknown) => unknown };
@@ -18,7 +19,7 @@ interface RadarTestHarness {
 describe('WidgetAisRadarComponent render safeguards', () => {
   let component: RadarTestHarness;
   const makeCfg = (overrides: Record<string, unknown> = {}) => ({
-    ...(WidgetAisRadarComponent.DEFAULT_CONFIG.ais ?? {}),
+    ...(DEFAULT_CONFIG.ais ?? {}),
     ...overrides
   });
 

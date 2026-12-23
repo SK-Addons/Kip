@@ -20,7 +20,7 @@ import {
 } from './electrical-card-layout.constants';
 import type { AlternatorDisplayModel, AlternatorSnapshot, AlternatorWidgetConfig, ElectricalCardModeConfig } from './widget-alternator.types';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { sameItems } from '../../widget-kit/devices/device-discovery';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
@@ -48,7 +48,6 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
     if (!root) throw new Error('[WidgetAlternatorComponent] Descriptor missing or selfRootPath not set; check widget registration.');
     return root;
   })();
-  private static readonly ROOT_PATTERN = `${WidgetAlternatorComponent.SELF_ROOT_PATH}.*`;
   private static readonly PATH_REGEX = new RegExp(`^${escapeRegex(WidgetAlternatorComponent.SELF_ROOT_PATH)}\\.([^.]+)\\.(.+)$`);
   /** Live readings applyValue reads: their staleness counts for the widget. */
   private static readonly READING_KEYS: ReadonlySet<string> = new Set([
@@ -66,16 +65,6 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   private static readonly CARD_HEIGHT = ELECTRICAL_DIRECT_CARD_HEIGHT;
   private static readonly COMPACT_CARD_HEIGHT = ELECTRICAL_DIRECT_COMPACT_CARD_HEIGHT;
   private static readonly CARD_GAP = ELECTRICAL_DIRECT_CARD_GAP;
-
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetAlternatorComponent.ROOT_PATTERN, 'Alternators') },
-    color: 'contrast',
-    ignoreZones: false,
-    alternator: {
-      trackedDevices: [],
-      optionsById: {}
-    }
-  };
 
   public id = input.required<string>();
   public type = input.required<string>();

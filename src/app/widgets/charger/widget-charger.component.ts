@@ -15,7 +15,7 @@ import type { ChargerSnapshot } from './widget-charger.types';
 import { CHARGE_STAGES, chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { sameItems } from '../../widget-kit/devices/device-discovery';
 
@@ -36,7 +36,6 @@ export class WidgetChargerComponent {
     if (!root) throw new Error('[WidgetChargerComponent] Descriptor missing or selfRootPath not set; check widget registration.');
     return root;
   })();
-  private static readonly ROOT_PATTERN = `${WidgetChargerComponent.SELF_ROOT_PATH}.*`;
   private static readonly PATH_REGEX = new RegExp(`^${escapeRegex(WidgetChargerComponent.SELF_ROOT_PATH)}\\.([^.]+)\\.(.+)$`);
   /** Live readings applyValue reads: their staleness counts for the widget. */
   private static readonly READING_KEYS: ReadonlySet<string> = new Set([
@@ -46,17 +45,6 @@ export class WidgetChargerComponent {
   ]);
   /** Descriptive values applyValue reads, often sent once: applied, but their staleness does not count. */
   private static readonly DESCRIPTIVE_KEYS: ReadonlySet<string> = new Set(['name', 'location', 'associatedBus']);
-
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetChargerComponent.ROOT_PATTERN, 'Chargers') },
-    color: 'contrast',
-    ignoreZones: false,
-    chargerLayout: 'rows',
-    charger: {
-      trackedDevices: [],
-      optionsById: {}
-    }
-  };
 
   public id = input.required<string>();
   public type = input.required<string>();

@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { WidgetEngineComponent } from './widget-engine.component';
+import { DEFAULT_CONFIG } from './widget-engine.config';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
@@ -113,7 +114,7 @@ describe('WidgetEngineComponent', () => {
 
   it('observes the propulsion tree and converts readings to display units', async () => {
     await create(portFull);
-    expect(WidgetEngineComponent.DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.propulsion.*', isPathConfigurable: false } });
+    expect(DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.propulsion.*', isPathConfigurable: false } });
     expect(streams.observed).toContain('devices');
     const [v] = views();
     expect(v.name).toBe('Port');

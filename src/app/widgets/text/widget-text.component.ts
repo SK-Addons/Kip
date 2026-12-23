@@ -7,7 +7,7 @@ import { ITheme } from '../../core/theme/theme.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { wrapCandidates } from '../../core/utils/widget-text.util';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
-
+import { DEFAULT_CONFIG } from './widget-text.config';
 
 @Component({
   selector: 'widget-text',
@@ -19,24 +19,9 @@ export class WidgetTextComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    displayName: 'Gauge Label',
-    filterSelfPaths: true,
-    paths: {
-      "stringPath": {
-        description: "String Data",
-        path: null,
-        source: null,
-        pathType: "string",
-        isPathConfigurable: true,
-        sampleTime: 500
-      }
-    },
-    color: 'contrast'
-  };
   private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly stream = inject(WidgetDataDirective);
-  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetTextComponent.DEFAULT_CONFIG);
+  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
   private readonly stringPathConfig = computed<IWidgetPath | undefined>(() => {
     const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;
     return paths?.stringPath;

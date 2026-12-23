@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
@@ -32,7 +32,6 @@ export class WidgetSolarChargerComponent {
     if (!root) throw new Error('[WidgetSolarChargerComponent] Descriptor missing or selfRootPath not set; check widget registration.');
     return root;
   })();
-  private static readonly ROOT_PATTERN = `${WidgetSolarChargerComponent.SELF_ROOT_PATH}.*`;
   /** Live readings applyChargerValue reads (after normalizeSolarMetricKey): their staleness counts for the widget. */
   private static readonly READING_KEYS: ReadonlySet<string> = new Set([
     'voltage', 'current', 'power', 'temperature', 'chargingMode', 'controllerMode', 'panelVoltage', 'panelCurrent',
@@ -50,17 +49,6 @@ export class WidgetSolarChargerComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetSolarChargerComponent.ROOT_PATTERN, 'Solar chargers') },
-    color: 'contrast',
-    ignoreZones: false,
-    solarLayout: 'flow',
-    solarCharger: {
-      trackedDevices: [],
-      optionsById: {},
-    }
-  };
 
   protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);

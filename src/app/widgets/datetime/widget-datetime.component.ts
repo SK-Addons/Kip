@@ -1,6 +1,6 @@
 import { Component, effect, inject, signal, input, computed, untracked } from '@angular/core';
 import { formatDate } from '@angular/common';
-import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { ITheme } from '../../core/theme/theme.service';
@@ -21,25 +21,6 @@ export class WidgetDatetimeComponent {
 
   private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);
-
-  // Static DEFAULT_CONFIG for Host2
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    displayName: 'Time Label',
-    filterSelfPaths: true,
-    paths: {
-      gaugePath: {
-        description: 'Date / Time',
-        path: null,
-        source: null,
-        pathType: 'Date',
-        isPathConfigurable: true,
-        sampleTime: 1000
-      }
-    },
-    dateFormat: 'dd/MM/yyyy HH:mm:ss',
-    dateTimezone: 'Atlantic/Azores',
-    color: 'contrast'
-  };
 
   protected dataValue = signal<string | null>(null);
 

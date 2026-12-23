@@ -4,7 +4,7 @@ import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directi
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { IPathUpdate } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
-import { InverterLayout, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import { InverterLayout } from '../../core/interfaces/widgets-interface';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
@@ -15,7 +15,7 @@ import { chargeStageStep } from '../../widget-kit/devices/charge-stage';
 import { autoScale, clamp01, formatNumber, formatPower, formatTemperature, positiveOrNull, ratingOf, titleCase } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta, ValueAliases } from '../../widget-kit/devices/electrical-meta';
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { InverterPvView, InverterShoreView, InverterSnapshot, InverterView } from './widget-inverter.types';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 
@@ -38,51 +38,10 @@ export class WidgetInverterComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private static readonly ROOT_PATTERN = 'self.electrical.inverters.*';
-  /** Inverter/chargers (Victron Multis) publish their battery side under the charger with the same id. */
-  private static readonly CHARGER_PATTERN = 'self.electrical.chargers.*';
   /** Config path key of the charger tree. */
   private static readonly CHARGERS_KEY = 'chargers';
-  /** AC-coupled PV inverters (Victron publishes them as electrical.pvinverter.<id>): config path key -> pattern. */
-  private static readonly PV_PATTERNS: Readonly<Record<string, string>> = {
-    pvInverter: 'self.electrical.pvinverter.*',
-    pvInverters: 'self.electrical.pvinverters.*'
-  };
-
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    color: 'blue',
-    ignoreZones: false,
-    inverterLayout: 'flow',
-    inverterRatedPowerW: null,
-    inverterShowAcPv: false,
-    inverterPvRatedPowerW: null,
-    // The Paths tab's picker lists only this boat's paths.
-    filterSelfPaths: true,
-    paths: {
-      [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetInverterComponent.ROOT_PATTERN, 'Inverters'),
-      [WidgetInverterComponent.CHARGERS_KEY]: deviceDiscoveryPath(WidgetInverterComponent.CHARGER_PATTERN, 'Inverter/charger battery side'),
-      pvInverter: deviceDiscoveryPath(WidgetInverterComponent.PV_PATTERNS['pvInverter'], 'AC PV inverters'),
-      pvInverters: deviceDiscoveryPath(WidgetInverterComponent.PV_PATTERNS['pvInverters'], 'AC PV inverters (plural root)'),
-      // Optional. Empty: find AC-coupled PV automatically (electrical.pvinverter(s).*). Set: use this path.
-      acPvPower: {
-        description: 'AC PV Power (optional; empty finds the PV inverter automatically)',
-        path: '',
-        source: 'default',
-        pathType: 'number',
-        isPathConfigurable: true,
-        pathRequired: false,
-        convertUnitTo: 'W',
-        showPathSkUnitsFilter: true,
-        pathSkUnitsFilter: 'W',
-        showConvertUnitTo: false,
-        sampleTime: 1000
-      }
-    },
-    inverter: {
-      trackedDevices: [],
-      optionsById: {}
-    }
-  };
+  /** Config path keys of the AC-coupled PV inverters. */
+  private static readonly PV_KEYS = ['pvInverter', 'pvInverters'];
 
   /** AC PV power of a PV inverter: its total, or one line's. */
   private static readonly PV_POWER_PATH = /^self\.electrical\.pvinverters?\.([^.]+)\.(?:(l[123])\.)?power$/;
@@ -231,7 +190,7 @@ export class WidgetInverterComponent {
   private observeDevices(): void {
     this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onInverterUpdate(path, update));
     this.streams.observe(WidgetInverterComponent.CHARGERS_KEY, (update, path) => this.onChargerUpdate(path, update));
-    for (const key of Object.keys(WidgetInverterComponent.PV_PATTERNS)) {
+    for (const key of WidgetInverterComponent.PV_KEYS) {
       this.streams.observe(key, (update, path) => this.onPvUpdate(path, update));
     }
   }

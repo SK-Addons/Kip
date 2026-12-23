@@ -9,6 +9,7 @@ import type { ITheme } from '../../core/theme/theme.service';
 import { IPathUpdate } from '../../core/data/data.service';
 import { SignalkRequestsService, skRequest } from '../../core/signalk/signalk-requests.service';
 import { WidgetSliderComponent } from './widget-slider.component';
+import { DEFAULT_CONFIG } from './widget-slider.config';
 
 describe('WidgetSliderComponent', () => {
   let fixture: ComponentFixture<WidgetSliderComponent>;
@@ -34,8 +35,8 @@ describe('WidgetSliderComponent', () => {
     vi.useFakeTimers();
     putRequest.mockReset().mockImplementation(() => `put-${putRequest.mock.calls.length}`);
     answers = new Subject<skRequest>();
-    const { gaugePath } = WidgetSliderComponent.DEFAULT_CONFIG.paths as Record<string, IWidgetPath>;
-    const options = signal({ ...WidgetSliderComponent.DEFAULT_CONFIG, paths: { gaugePath: { ...gaugePath, path: 'self.light' } } });
+    const { gaugePath } = DEFAULT_CONFIG.paths as Record<string, IWidgetPath>;
+    const options = signal({ ...DEFAULT_CONFIG, paths: { gaugePath: { ...gaugePath, path: 'self.light' } } });
     await TestBed.configureTestingModule({
       imports: [WidgetSliderComponent],
       providers: [

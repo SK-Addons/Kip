@@ -1,4 +1,4 @@
-import type { WidgetDescription } from './widget.service';
+import type { WidgetDefinition } from './widget-definition';
 
 /** The plugins that keep a widget from being added, by id. Both lists are empty when it can be. */
 export interface IBlockingPlugins {
@@ -18,7 +18,7 @@ export interface IBlockingPlugins {
  * @example blockingPlugins(widget, await pluginConfig.getPluginStates()).required
  */
 export function blockingPlugins(
-  widget: Pick<WidgetDescription, 'requiredPlugins' | 'anyOfPlugins'>,
+  widget: Pick<WidgetDefinition, 'requiredPlugins' | 'anyOfPlugins'>,
   states: ReadonlyMap<string, boolean> | null
 ): IBlockingPlugins {
   const isEnabled = (id: string): boolean => states?.get(id) === true;

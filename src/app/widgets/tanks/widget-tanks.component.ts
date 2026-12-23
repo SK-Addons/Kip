@@ -12,7 +12,7 @@ import { IControlColors, controlColors } from '../../widget-kit/controls/control
 import { clamp01, formatNumber } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta } from '../../widget-kit/devices/electrical-meta';
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { shownValue, withStaleness } from '../../widget-kit/stale/stale-reading';
@@ -34,16 +34,7 @@ export class WidgetTanksComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private static readonly ROOT_PATTERN = 'self.tanks.*';
 
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetTanksComponent.ROOT_PATTERN, 'Tanks') },
-    ignoreZones: false,
-    tankLayout: 'columns',
-    tank: {
-      trackedDevices: []
-    }
-  };
 
   /**
    * Display order, names and KIP palette colour for the Signal K tank types; unknown types sort

@@ -45,6 +45,7 @@ vi.doMock('chart.js', () => {
 });
 
 import type { WidgetDataChartComponent as WidgetDataChartComponentType } from './widget-data-chart.component';
+import { DEFAULT_CONFIG } from './widget-data-chart.config';
 import { DatasetStreamService } from '../../core/history/dataset-stream.service';
 import { UnitsService } from '../../core/data/units.service';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
@@ -62,7 +63,7 @@ describe('WidgetDataChartComponent', () => {
   });
 
   const buildRuntimeConfig = () => ({
-    ...WidgetDataChartComponent.DEFAULT_CONFIG,
+    ...DEFAULT_CONFIG,
     displayName: 'Chart Label',
     datachartPath: 'navigation.speedOverGround',
     datachartSource: null,

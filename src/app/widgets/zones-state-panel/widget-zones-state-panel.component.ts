@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { ITheme } from '../../core/theme/theme.service';
-import { IWidgetSvcConfig, IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
+import { IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { ZoneStateRowComponent } from './zone-state-row/zone-state-row.component';
@@ -17,19 +17,6 @@ export class WidgetZonesStatePanelComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-
-  // Static default config consumed by runtime merge
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    displayName: 'Zones State Panel Label',
-    showLabel: true,
-    filterSelfPaths: true,
-    // Each control uses a matching path entry by pathID. For Host2 we preserve existing shape.
-    paths: [],
-    color: 'contrast',
-    putEnable: false,
-    zonesOnlyPaths: true,
-    multiChildCtrls: []
-  };
 
   protected readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
   private readonly notificationsService = inject(NotificationsService);

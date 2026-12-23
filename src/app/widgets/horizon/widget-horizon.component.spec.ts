@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cloneDeep, merge } from 'lodash-es';
 import { WidgetHorizonComponent } from './widget-horizon.component';
+import { DEFAULT_CONFIG } from './widget-horizon.config';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
@@ -23,7 +24,7 @@ type PathKey = 'gaugePitchPath' | 'gaugeRollPath';
 
 /** Default config, with sampleTime 25 so gaugeTweenMs() is 0 and the needles move at once. */
 function configWith(overrides: Partial<IWidgetSvcConfig> = {}, paths: Partial<Record<PathKey, string | null>> = {}): IWidgetSvcConfig {
-  const base = WidgetHorizonComponent.DEFAULT_CONFIG;
+  const base = DEFAULT_CONFIG;
   const basePaths = base.paths as Record<PathKey, IWidgetPath>;
   const pathFor = (key: PathKey): IWidgetPath => ({
     ...basePaths[key],
@@ -80,7 +81,7 @@ describe('WidgetHorizonComponent', () => {
   });
 
   it('keeps the attitude paths of the Horizon widget, fixed, and its options', () => {
-    const cfg = WidgetHorizonComponent.DEFAULT_CONFIG;
+    const cfg = DEFAULT_CONFIG;
     const paths = cfg.paths as Record<PathKey, IWidgetPath>;
     expect(paths.gaugePitchPath.path).toBe('self.navigation.attitude.pitch');
     expect(paths.gaugeRollPath.path).toBe('self.navigation.attitude.roll');
@@ -248,7 +249,7 @@ describe('WidgetHorizonComponent', () => {
       },
       gauge: { type: 'horizon', noFrameVisible: false, faceColor: 'anthracite', invertPitch: true, invertRoll: false },
     };
-    const el = render(merge(cloneDeep(WidgetHorizonComponent.DEFAULT_CONFIG), saved) as IWidgetSvcConfig);
+    const el = render(merge(cloneDeep(DEFAULT_CONFIG), saved) as IWidgetSvcConfig);
     expect(el.querySelector('widget-title')?.textContent).toContain('Horizon');
     expect(Object.keys(senders)).toEqual(['gaugePitchPath', 'gaugeRollPath']);
     send('gaugePitchPath', 4);

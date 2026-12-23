@@ -1,0 +1,23 @@
+import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+
+<% if (todoBlock) { %>// TODO: Declare every option the widget uses here: the Options dialog only shows controls for keys that exist.
+<% } %>export const DEFAULT_CONFIG: IWidgetSvcConfig = {
+  displayName: <%= sq(title) %>,
+  filterSelfPaths: true,
+  paths: {
+    signalKPath: {
+      description: <%= sq(title) %>,
+      path: <%= pathDefault ? sq(pathDefault) : 'null' %>,
+      source: null,
+      pathType: '<%= pathType %>',
+      isPathConfigurable: true,<% if (isNumber) { %>
+      convertUnitTo: <%= sq(convertUnitTo) %>,
+      showPathSkUnitsFilter: true,
+      pathSkUnitsFilter: null,<% } %>
+      sampleTime: <%= sampleTime %>
+    }
+  },<% if (isNumber) { %>
+  numDecimal: 1,<% } %>
+  color: 'contrast'<% if (zonesSupport) { %>,
+  ignoreZones: false<% } %>
+};

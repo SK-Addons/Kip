@@ -18,7 +18,7 @@ import { controlColors } from '../../widget-kit/controls/control-colors';
 import { type ElectricalBand, clamp01, formatNumber } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta } from '../../widget-kit/devices/electrical-meta';
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { shownValue, withStaleness } from '../../widget-kit/stale/stale-reading';
@@ -46,21 +46,7 @@ export class WidgetEngineComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private static readonly ROOT_PATTERN = 'self.propulsion.*';
 
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetEngineComponent.ROOT_PATTERN, 'Engines') },
-    color: 'contrast',
-    ignoreZones: false,
-    engineLayout: 'classic',
-    engineMaxRpm: 4000,
-    engineShowBar: true,
-    engineShowNeedle: true,
-    engineNeedleStyle: 'floating',
-    engine: {
-      trackedDevices: []
-    }
-  };
 
   /** Readings whose Signal K metadata (display name, display range, zones) the widget uses. */
   private static readonly META_KEYS = new Set(['revolutions', 'oilPressure', 'temperature', 'coolantTemperature', 'alternatorVoltage', 'fuel.rate', 'engineLoad']);
