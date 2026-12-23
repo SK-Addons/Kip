@@ -45,8 +45,17 @@ describe('RemoteDashboardsService', () => {
     expect(displayIds).toEqual(['display-1', 'display-1', 'display-1']);
   });
 
+  it('asks another display to show a dashboard', () => {
+    const service = start(true);
+    putRequest.mockClear();
+
+    expect(service.requestActiveScreen('display-2', 1, 'Remote Control')).toBe('request-1');
+    expect(putRequest).toHaveBeenCalledExactlyOnceWith('self.kip.remote.requestActiveScreen', { displayId: 'display-2', screenIdx: 1 }, 'display-1', 'Remote Control');
+  });
+
   it('D16 sends no remote control command for a session that may not change data', () => {
-    start(false);
+    const service = start(false);
+    expect(service.requestActiveScreen('display-2', 1)).toBeNull();
     expect(putRequest).not.toHaveBeenCalled();
   });
 });

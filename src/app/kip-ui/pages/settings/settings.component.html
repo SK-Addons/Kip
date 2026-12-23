@@ -7,9 +7,11 @@
       <tile-large-icon [class]="`${isPhonePortrait() ? 'no-label' : 'with-label'}`"
         [iconOnly]="isPhonePortrait()" [compact]="true" svgIcon="troubleshoot" [iconSize]="48" label="Data Inspector"
         (click)="onActionItem('datainspector')" />
-      <tile-large-icon [class]="`${isPhonePortrait() ? 'no-label' : 'with-label'}`"
-        [iconOnly]="isPhonePortrait()" [compact]="true" svgIcon="remote-control" [iconSize]="48" label="Remote Control"
-        (click)="onActionItem('remotecontrol')" />
+      @if (canWrite()) {
+        <tile-large-icon [class]="`${isPhonePortrait() ? 'no-label' : 'with-label'}`"
+          [iconOnly]="isPhonePortrait()" [compact]="true" svgIcon="remote-control" [iconSize]="48" label="Remote Control"
+          (click)="onActionItem('remotecontrol')" />
+      }
       <tile-large-icon [class]="`${isPhonePortrait() ? 'no-label' : 'with-label'}`"
         [iconOnly]="isPhonePortrait()" [compact]="true" svgIcon="help-center" [iconSize]="48" label="Help"
         (click)="onActionItem('help')" />

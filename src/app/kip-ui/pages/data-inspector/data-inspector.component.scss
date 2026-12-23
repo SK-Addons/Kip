@@ -14,7 +14,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 0 24px 16px;
+  padding: 0 var(--kip-work-page-margin) var(--kip-work-page-margin);
 }
 
 .search {
@@ -393,8 +393,6 @@ td.mat-column-put {
 
 // On a phone (the same breakpoint as the columns shown and the bottom sheet).
 .inspector.phone {
-  padding: 0 12px 12px;
-
   .paths {
     .mat-column-value { width: 104px; }
     .mat-column-put { width: 44px; }

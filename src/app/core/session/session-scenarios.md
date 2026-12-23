@@ -434,8 +434,10 @@ configuration is saved is not its subject: the Configuration page shows that (#1
 - **D16 What KIP offers follows the session's rights.** Changing data or KIP's records on the server
   (remote control, history series) needs Read/Write; reading or changing a plugin's configuration needs
   Admin; security off allows both. KIP skips what the rights forbid instead of getting a refusal, and
-  greys an offer it cannot carry out, saying why. Reading data and history stays open to every session
-  the server lets read. The KIP plugin applies the same rule on its routes (#1067).
+  greys an offer it cannot carry out, saying why. A page that is of no use without the right is not offered
+  (Remote Control in Settings); opened by its address, it says which right it needs. Reading data and
+  history stays open to every session the server lets read. The KIP plugin applies the same rule on its
+  routes (#1067).
 - **D17 A device display keeps its id.** Its device access token is tied to the display's id
   (`kipUUID`). Resetting the connection configuration (Settings › Configuration) would give it a new id,
   so it is greyed for a device, with a note: Remove device access first (D4).

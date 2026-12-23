@@ -14,6 +14,15 @@ What to reuse for the app's own pages, bars and dialogs. Widgets have their own 
 - Use the Material token, or the component's `mat.*-overrides` mixin, before any KIP token; never a hex value. A new KIP token needs a value in each theme.
 - Check a change in the three themes: light, dark and night.
 
+## Page margins
+
+The margin around a page's content, under its header, depends on what the user does there:
+
+| Page | Token | Size | Pages |
+| ---- | ----- | ---- | ----- |
+| To read or fill in: text, forms, settings | `--kip-page-margin` | 24px | Options |
+| To work in: a table, tiles, lists that need the room | `--kip-work-page-margin` | 16px | Data Inspector, Remote Control |
+
 ## Which shared piece
 
 | I need | I use |
