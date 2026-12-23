@@ -63,10 +63,6 @@ export class DialogService {
     await Promise.all(closed);
   }
 
-  public openFrameDialog(data: DialogComponentData, fullscreen: boolean): Observable<boolean> {
-    return this.openFrame(data, fullscreen).afterClosed();
-  }
-
   /**
    * Opens the list of widgets, to add one to a dashboard. A choice leaves the list open: the caller opens the next
    * dialog over it, then closes it, so the dashboard does not show in between.
