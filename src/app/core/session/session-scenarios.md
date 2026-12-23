@@ -339,13 +339,15 @@ has the user's configuration: on an empty dashboard, nothing would be saved. It 
   its default. [ok]
   - Start fresh: a new configuration (the admin's template, else KIP's blank one) takes its place. A copy of the old one
     stays beside it, named `default-copy-<date and time>`: saved together with the new one, or not at all.
-  - Cancel at startup: nothing changes, and KIP goes back to the sign-in, also with automatic SSO. Where nobody else can sign in (a device, a
-    server without security), a message stays, with Try again.
+  - Cancel at startup: nothing changes, and KIP goes back to the sign-in, also with automatic SSO.
+    Where nobody else can sign in (a device, a server without security), a message stays, with Try again.
   - Someone is signed in and another user signs in, in KIP: KIP asks before it changes the session. Cancel leaves the
     user who was there signed in, on the same page. Start fresh leads where that change leads, without asking again.
     With SSO, or a sign-in in another tab, the session has already changed: as at startup.
   - A read-only user has nothing to replace: KIP says so, and shows a new configuration for the visit.
-  - KIP refuses to restore or upload such a configuration, the copy included, and does not offer to keep one found in
+  - An older configuration KIP can upgrade (version 11 or 12) is not one of them: read, restored or uploaded, KIP
+    takes it and upgrades it, without a question.
+  - KIP refuses to restore or upload a configuration it cannot use, the copy included, and does not offer to keep one found in
     this browser.
   - Another display with a newer KIP takes the configuration over while this one runs: KIP writes nothing more in it
     once it finds out, and says so.

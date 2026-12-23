@@ -192,6 +192,14 @@ describe('ConfigService', () => {
     expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('newer, unsupported version'), 0, false, 'problem');
   });
 
+  it.each([11, 12])('R4 takes an older configuration KIP can upgrade (version %i): it is saved, then waits for its upgrade', async configVersion => {
+    expect(await config.replaceDocument({ app: { ...app(), configVersion }, theme: null, dashboards: [{ id: 'older', configuration: [] }] })).toBe(true);
+
+    expect(writer.replace).toHaveBeenCalledOnce();
+    expect(config.status()).toBe('upgrade-required');
+    expect(toastShow).not.toHaveBeenCalled();
+  });
+
   it('R4 shows a fresh configuration for a read-only visit, and saves nothing', async () => {
     vi.mocked(TestBed.inject(ApplicationDataApiClientService).read).mockResolvedValue({ ok: false, error: { reason: 'not-found', statusCode: 404, message: '' } });
 
