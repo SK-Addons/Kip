@@ -1,20 +1,11 @@
 ---
 name: kip-widget-creation
-description: Create and scaffold new KIP Host2 widgets using the widget schematic with consistent post-generation implementation, registration, tests, and documentation updates.
-paths:
-  - "tools/schematics/**"
-  - "src/app/core/dashboard/widget.service.ts"
-  - "src/assets/svg/icons.svg"
-  - "src/assets/help-docs/menu.json"
-  - "src/assets/help-docs/dashboards.md"
+description: "Create a new KIP widget, from the choice of its name and model to the schematic, registration, icon, tests and help."
 ---
 
 # KIP Widget Creation
 
 Use this skill when creating a new KIP widget or formalizing widget scaffold + post-generation workflow.
-Rules live in `CLAUDE.md` and `.claude/rules/`; this skill adds the creation workflow.
-
-Companion to `.claude/rules/widgets.md`. Device widgets (electrical, engine, tanks) also follow `.claude/rules/device-widgets.md`.
 
 ## Use This Skill When
 
@@ -37,7 +28,7 @@ Companion to `.claude/rules/widgets.md`. Device widgets (electrical, engine, tan
 
 Before creating or changing a widget, the agent should:
 
-1. Read `.claude/rules/widgets.md`, `docs/widget-styling.md` and the `kip-host2-widget` skill.
+1. Read `docs/widget-styling.md`, then open the widget it gives as a model for this kind: the widget rules load with it. Read the `kip-host2-widget` skill for the runtime and data wiring.
 2. Prefer schematic-first creation unless the task explicitly requires documented manual creation.
 3. Choose the widget name, title, description, icon ID, and registration category before generating files.
 4. Choose HTML or SVG, and the shared building blocks and model widget to start from (`docs/widget-styling.md`).
@@ -148,14 +139,5 @@ Stop and resolve the issue before proceeding if any of the following occur:
 ## Avoid
 
 - Reintroducing legacy base-widget inheritance.
-- Copying rule text from `CLAUDE.md` or `.claude/rules/` into skill docs.
 - Leaving generated tests at instantiation-only for non-trivial widget behavior.
 - Adding widget creation guidance in multiple places without cross-link ownership.
-
-## References
-
-- `.claude/rules/widgets.md`
-- `kip-host2-widget` skill
-- `docs/widget-styling.md`
-- `docs/widget-schematic.md`
-- `docs/architecture.md`

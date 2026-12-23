@@ -27,20 +27,7 @@ CI runs lint, app tests, schematic tests, plugin tests and the production build.
 - No new `reloadApp()` or `location.reload()`. A change of configuration, session or connection reaches the app through its services and their signals, and the app follows without restarting. The one that remains (`AppLifecycleService.reloadApp()`) is the last resort of `SessionScopeService`, when a change of identity fails.
 - Signal K v2 REST: call through `SignalKV2ApiService` and the API's client (`HistoryApiClientService`, `AutopilotApiClientService`, `NotificationsApiClientService`). No hardcoded `/signalk/v2/api` URL. No `HttpClient` in widgets, widget config or KIP UI.
 - Signal K types: `import type` from `@signalk/server-api` (`PathValue`, `AlarmStatus`, `AutopilotInfo`, `DiscoveryData`…); never import its values (CommonJS). Keep KIP's `ISkMetadata`, `States`, `Methods` and zone types. Do not write an interface that server-api already has.
-- History series: `DashboardService` → `DashboardHistorySeriesSyncService` → `KipSeriesApiClientService` → plugin `/plugins/kip/series/reconcile`.
-- Datasets are derived from the widgets, never saved: `WidgetDatasetOrchestratorService` computes the wanted list (by owner widget UUID, `uuid` and `uuid-*`, group children and the edit draft included) and `DatasetStreamService` follows it.
-- History values → chart datapoints: only in `HistoryToChartMapperService` (`DatasetStreamService` delegates to it).
-- Widgets use the Host2 contract (`WidgetHost2Component`, `WidgetRuntimeDirective`, `WidgetDataDirective`). `WidgetHost2Component` and `GroupWidgetComponent` extend gridstack's `BaseWidget`; that is expected. Do not bring back the old KIP base-widget inheritance in widgets.
-- Plugin config goes through `PluginConfigClientService`. Do not add plugin install/uninstall behaviour unless asked.
 - Keep Signal K and plugin API contracts stable unless the change is deliberate and coordinated on both sides.
-
-How the parts fit together and why: `docs/architecture.md`.
-
-## Types: `interfaces/` vs `contracts/`
-
-Both folders stay; do not merge them.
-- `src/app/core/interfaces/`: widget config shapes (`widgets-interface.ts`) and app-internal types.
-- `src/app/core/contracts/`: stable contracts shared between app modules or with the plugin. The series contract's source is in the plugin; the app re-exports it.
 
 ## Code rules
 
@@ -88,15 +75,7 @@ The repo holds only documentation that is true now and in use. Decision history 
   - `src/assets/help-docs/`: in-app user help (listed in `menu.json`).
   - `docs/`: contributor and architecture docs.
   - `kip-plugin/README.md`: the plugin.
-  - `CLAUDE.md`, `.claude/rules/`, `.claude/skills/`: rules and guides for AI assistants and contributors.
-
-## Area rules and skills
-
-Path-scoped rules in `.claude/rules/` load with the files they cover (widgets, widget config, device widgets, history and datasets, configuration, session and storage, plugin and contracts, Signal K APIs).
-
-Skills in `.claude/skills/`:
-- `kip-host2-widget`: change a widget's runtime or stream wiring.
-- `kip-widget-creation`: create a new widget.
-- `kip-dataset-orchestration`: derived datasets and their lifecycle.
-- `kip-history-series-reconcile`: series reconciliation, history mapping, history dialog.
-- `angular-developer`: Angular API reference (signals, DI, forms, routing, testing).
+  - `CLAUDE.md`: only what holds for every task.
+  - `.claude/rules/`: the constraints of one subject. Each loads with the files in its `paths`, and names the skill to use.
+  - `.claude/skills/`: how to do one kind of task. Its description says when to use it. A skill does not point back to the rules.
+- In these three, link to a section of a doc, and only where the task needs it; never to a whole doc "for reference".

@@ -24,22 +24,7 @@ Where a new component goes:
 
 A piece of the kit is easiest to reuse when it takes its values and colours as inputs and knows neither Signal K paths nor the widget's config. `bar-gauge` is the model.
 
-The services of `core/` are in one folder per subject, with their helpers and tests:
-
-| Folder | Subject |
-| --- | --- |
-| `display/` | The device that shows KIP: page visibility, screen, sounds, first touch, theme and night mode |
-| `signalk/` | The link to the server: connection, WebSocket stream, subscription, PUT requests, base of the REST calls, autopilot client |
-| `session/` | Startup, sign-in, SSO and device access |
-| `config/` | KIP's configuration and its files on the server. `upgrade/` converts the configurations saved by earlier versions |
-| `data/` | The values received: paths, units, AIS targets; and the timers |
-| `dashboard/` | Dashboards, the registry of the widgets, widget editing, remote control of dashboards |
-| `history/` | History API, series reconciliation, datasets |
-| `notifications/` | Signal K notifications and the alarm badge |
-| `plugin/` | Configuration of the server's plugins |
-| `ui/` | What opens or drives KIP's interface: dialogs, toasts, side bars, shortcuts |
-
-A new service goes in the folder of its subject, and so does the client of an API that serves one subject. The folder says nothing of a service's lifetime: `SESSION_SERVICES` lists those that belong to the session.
+The services of `core/` are in one folder per subject, with their helpers and tests. The list of the folders, and where a new service goes: `.claude/rules/core.md`.
 
 Helpers go with their subject, the same way: a function that only serves stale data display goes in `widget-kit/stale/`, one about devices in `widget-kit/devices/`, so whoever works on a subject finds all of it in one folder. `core/utils/` keeps what has no subject of its own (text measuring, number formatting, geometry). A function is not made a service to be easier to find: a service is for shared state or dependencies.
 
@@ -182,7 +167,7 @@ The events of a page in an iframe never reach KIP's window. `EmbeddedPageDirecti
 
 ## AI assistant setup (Claude Code)
 
-- `CLAUDE.md` holds the rules Claude always loads; `.claude/rules/` holds rules that load per area; `.claude/skills/` holds step-by-step guides.
+- `CLAUDE.md` holds the rules Claude always loads; `.claude/rules/` holds rules that load per area; `.claude/skills/` holds step-by-step guides. What goes in each: `CLAUDE.md`, Documentation.
 - The Angular rules in `CLAUDE.md` are adapted from Angular's best-practices guide (https://angular.dev/ai/develop-with-ai). They stay in `CLAUDE.md`, rather than being left to the MCP `get_best_practices` tool, because `CLAUDE.md` is always loaded and Kip differs from the generic guide in a few places (no `NgOptimizedImage`, external templates, Reactive forms kept).
 - `.claude/skills/angular-developer/` is a copy of the official skill from https://github.com/angular/skills, taken at Angular 22.
 - `.mcp.json` starts the Angular CLI MCP server (https://angular.dev/ai/mcp) in `--read-only` mode, mainly for `search_documentation`.

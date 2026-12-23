@@ -3,17 +3,18 @@ paths:
   - "src/app/widgets/**"
   - "src/app/widget-kit/**"
   - "src/app/kip-ui/widget-host/widget-host2/**"
+  - "src/app/kip-ui/widget-host/group-widget/**"
   - "src/app/core/directives/widget-*.ts"
   - "tools/schematics/**"
 ---
 
 # Widget rules (Host2)
 
-Implementation patterns: skill `kip-host2-widget`. New widgets: skill `kip-widget-creation`. Device widgets (electrical, engine, tanks) also follow `.claude/rules/device-widgets.md`.
+To change a widget's runtime or data wiring: skill `kip-host2-widget`. To create a widget: skill `kip-widget-creation`.
 
 ## Contract
 
-- Every widget is a Host2 widget: the host gives it config through `WidgetRuntimeDirective` (`runtime.options()`). No widget base class.
+- Every widget is a Host2 widget: the host gives it config through `WidgetRuntimeDirective` (`runtime.options()`). No widget base class. `WidgetHost2Component` and `GroupWidgetComponent` extend gridstack's `BaseWidget`; that is expected.
 - Data comes from `WidgetDataDirective` for every configured path, exact or wildcard (`self.propulsion.*` for discovery when paths are not known ahead): `observe(key, (update, path) => …)`. Each update carries the value, zone state, staleness (`update.staleness`) and Signal K metadata (`update.meta`; `metaOf(key)` gives it as a signal, for zones in a `computed()`), so a widget does not call `DataService`. A domain service only when one owns the data (AIS, notifications, timers); a chart reads its dataset with `observeDataset()` on the same directive, so its staleness counts too.
 - Stale data (how it works: `docs/architecture.md`, Stale data; its look: `docs/widget-styling.md`, Stale data):
   - All of a widget's data stale: the host shows it on the card. A widget with one path has nothing to do.

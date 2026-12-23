@@ -1,18 +1,11 @@
 ---
 name: kip-dataset-orchestration
-description: How KIP derives the datasets it records from the widgets (orchestrator wanted list, DatasetStreamService reconciling, widgets as readers), and how to add a dataset to a widget.
-paths:
-  - "src/app/core/history/widget-dataset-orchestrator.service*.ts"
-  - "src/app/core/history/dataset-stream.service*.ts"
-  - "src/app/core/history/dashboard-history-series-sync.service*.ts"
-  - "src/app/core/dashboard/dashboard.service*.ts"
-  - "src/app/kip-ui/dashboard/dashboard/**"
+description: "Change which datasets KIP records for its charts and trends, or give a chart, trend or minichart dataset to a widget (orchestrator, DatasetStreamService)."
 ---
 
 # KIP Dataset Orchestration
 
 Use this skill when changing which datasets KIP records, or how a widget gets its chart data.
-Rules live in `CLAUDE.md` and `.claude/rules/`; this skill adds implementation patterns.
 
 ## How it works
 
@@ -32,8 +25,3 @@ Rules live in `CLAUDE.md` and `.claude/rules/`; this skill adds implementation p
 - Starting, stopping or saving datasets from a widget, a dialog or a dashboard flow.
 - Cleanup code: a widget or dashboard that goes takes its datasets with it, through `wanted`.
 - Dataset ids that do not start with the owner widget's UUID.
-
-## References
-
-- `.claude/rules/history-and-datasets.md`
-- `docs/architecture.md` (History series and datasets)

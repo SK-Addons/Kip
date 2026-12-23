@@ -1,21 +1,11 @@
 ---
 name: kip-history-series-reconcile
-description: Apply KIP history-series reconciliation and mapping constraints across dashboard and chart/history flows.
-paths:
-  - "src/app/core/history/dashboard-history-series-sync.service*.ts"
-  - "src/app/core/history/kip-series-api-client.service*.ts"
-  - "src/app/core/history/history-*.ts"
-  - "src/app/kip-ui/widget-host/widget-history-chart-dialog/**"
-  - "src/app/core/contracts/electrical-history-chart.contract.ts"
-  - "src/app/core/contracts/kip-series-contract.ts"
-  - "kip-plugin/src/history-series.service.ts"
-  - "src/app/kip-ui/widget-host/widget-host2/**"
+description: "Change the history series KIP asks its plugin to record (reconcile), how history values become chart datapoints, or the widget history dialog."
 ---
 
 # KIP History Series Reconcile
 
 Use this skill when changing history-series reconciliation or history-to-chart mapping behavior.
-Rules live in `CLAUDE.md` and `.claude/rules/`; this skill adds implementation patterns.
 
 ## Use This Skill When
 
@@ -56,8 +46,3 @@ Use this checklist when changing widget history dialog behavior that affects his
 - Implementing ad hoc history mapping in chart consumers.
 - Bypassing sync service orchestration for reconciliation state.
 - Silent contract drift in reconcile payload structure.
-
-## References
-
-- `.claude/rules/history-and-datasets.md`
-- `docs/architecture.md` (history-series and mapping architecture)
