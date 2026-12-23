@@ -4,8 +4,6 @@ import { ConfigService } from '../config/config.service';
 import { DEFAULT_WIDGET_TITLE_SIZE, WIDGET_TITLE_SIZES } from '../interfaces/app-settings.interfaces';
 import { DataService } from '../data/data.service';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { browserName, osName } from './platform.util';
-import packageInfo from '../../../../package.json';
 
 /** The colours of the theme, and the CSS variable each one is read from. */
 const THEME_COLORS = {
@@ -52,8 +50,14 @@ function themeOf(read: (variable: string) => string): ITheme {
   return Object.fromEntries(Object.entries(THEME_COLORS).map(([name, variable]) => [name, read(variable)])) as ITheme;
 }
 
+/**
+ * How KIP looks for the signed-in user: the theme and its colours for what is not drawn with CSS, night mode (by hand,
+ * or following the sun), the brightness and the size of the widget titles.
+ *
+ * @example inject(ThemeService).toggleNightMode();
+ */
 @Service({ autoProvided: false })
-export class AppService {
+export class ThemeService {
   private readonly MODE_PATH: string = 'self.environment.mode';
   /** Sun phase from the Derived Data plugin: nauticalDawn, dawn, sunrise, day, sunset, dusk, nauticalDusk or night. */
   private readonly SUN_PATH: string = 'self.environment.sun';
@@ -85,10 +89,6 @@ export class AppService {
     this._environmentSun()?.data?.value != null || this._environmentMode()?.data?.value != null);
 
   private lastAutoPhase: string | null = null;
-
-  public readonly appVersion = signal<string>(packageInfo.version);
-  public readonly browserVersion = signal<string>(browserName(navigator));
-  public readonly osVersion = signal<string>(osName(navigator));
 
   constructor() {
     // Applies the theme classes and re-reads the colour roles whenever the theme, night mode,
@@ -138,8 +138,8 @@ export class AppService {
         }
         let phase: string | null = null;
         if (typeof sun === 'string') {
-          phase = AppService.NIGHT_SUN_PHASES.includes(sun) ? 'night'
-            : AppService.TWILIGHT_SUN_PHASES.includes(sun) ? 'twilight' : 'day';
+          phase = ThemeService.NIGHT_SUN_PHASES.includes(sun) ? 'night'
+            : ThemeService.TWILIGHT_SUN_PHASES.includes(sun) ? 'twilight' : 'day';
         } else if (typeof mode === 'string') {
           phase = mode === 'night' ? 'night' : 'day';
         }
@@ -151,12 +151,6 @@ export class AppService {
     });
 
     this.readThemeCssRoleVariables();
-
-    console.log("*********** KIP Version Information ***********");
-    console.log(`** App Version: ${this.appVersion()}`);
-    console.log(`** Browser Version: ${this.browserVersion()}`);
-    console.log(`** OS Version: ${this.osVersion()}`);
-    console.log("***********************************************");
   }
 
   private readThemeCssRoleVariables(): void {

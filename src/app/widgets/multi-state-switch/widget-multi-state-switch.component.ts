@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { ITheme } from '../../core/display/app-service';
+import { ITheme } from '../../core/theme/theme.service';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ISkPossibleValue } from '../../core/interfaces/signalk-interfaces';
 import { controlColors } from '../../widget-kit/controls/control-colors';

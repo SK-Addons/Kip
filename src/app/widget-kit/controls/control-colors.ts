@@ -1,5 +1,5 @@
-import type { ITheme } from '../../core/display/app-service';
-import { getColors } from '../../core/utils/theme-colors.util';
+import type { ITheme } from '../../core/theme/theme.service';
+import { getColors } from '../../core/theme/theme-colors.util';
 
 /** Colours of a panel control (switch panel, multi-state switch), from the KIP palette. */
 export interface IControlColors {

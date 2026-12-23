@@ -6,7 +6,7 @@ import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSour
 import { Subscription } from 'rxjs';
 import { UnitsService } from '../../core/data/units.service';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { ITheme } from '../../core/display/app-service';
+import { ITheme } from '../../core/theme/theme.service';
 
 import { Chart, ChartConfiguration, ChartData, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';

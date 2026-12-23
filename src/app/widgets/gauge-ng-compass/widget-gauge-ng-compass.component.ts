@@ -1,11 +1,11 @@
 import { Component, effect, input, inject, untracked, computed, signal } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { getColors, resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
+import { getColors, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { ITheme } from '../../core/display/app-service';
+import { ITheme } from '../../core/theme/theme.service';
 import { SvgCompassDialComponent } from '../../widget-kit/gauges/svg-compass-dial/svg-compass-dial.component';
 import { UnitsService } from '../../core/data/units.service';
 

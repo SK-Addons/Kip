@@ -1,5 +1,5 @@
 import { Component, inject, OnDestroy, OnInit, signal, computed, linkedSignal } from '@angular/core';
-import { AppService } from '../../../../core/display/app-service';
+import { ThemeService } from '../../../../core/theme/theme.service';
 import { ToastService } from '../../../../core/ui/toast.service';
 import { ConfigService } from '../../../../core/config/config.service';
 import { MIN_NIGHT_MODE_BRIGHTNESS } from '../../../../core/config/config-settings';
@@ -40,7 +40,7 @@ import { HistoryApiClientService, KIP_HISTORY_PROVIDER_ID } from '../../../../co
 })
 export class SettingsDisplayComponent implements OnInit, OnDestroy {
   private readonly LIGHT_THEME_NAME = "light-theme";
-  private readonly app = inject(AppService);
+  private readonly themeService = inject(ThemeService);
   private readonly toast = inject(ToastService);
   protected readonly config = inject(ConfigService);
   protected readonly settings = this.config.settings;
@@ -53,7 +53,7 @@ export class SettingsDisplayComponent implements OnInit, OnDestroy {
   protected readonly canWrite = this.auth.canWrite;
   /** On while its plugin requirement is checked; back off when it is not met. */
   protected readonly autoNightMode = linkedSignal(() => this.settings.autoNightMode());
-  protected hasDayNightSource = this.app.hasDayNightSource;
+  protected hasDayNightSource = this.themeService.hasDayNightSource;
   protected readonly minBrightness = MIN_NIGHT_MODE_BRIGHTNESS;
   protected readonly isLightTheme = computed(() => this.settings.themeName() === this.LIGHT_THEME_NAME);
   protected readonly widgetTitleSizes: { value: WidgetTitleSize; label: string }[] = [
@@ -79,7 +79,7 @@ export class SettingsDisplayComponent implements OnInit, OnDestroy {
     // Leaving the page does not blur the name field: what was typed is kept.
     this.saveRemoteControl();
     // A drag cut by leaving the page fires no change: the saved brightness applies again.
-    this.app.brightnessPreview.set(null);
+    this.themeService.brightnessPreview.set(null);
   }
 
   protected setLightTheme(light: boolean): void {
@@ -116,13 +116,13 @@ export class SettingsDisplayComponent implements OnInit, OnDestroy {
 
   /** While the slider moves: the brightness shows, in day mode too. */
   protected previewBrightness(value: number): void {
-    this.app.brightnessPreview.set(value);
+    this.themeService.brightnessPreview.set(value);
   }
 
   /** Once the slider is let go (by pointer, or a key): saved, and the preview ends. */
   protected saveBrightness(value: number): void {
     this.config.setSettings({ nightModeBrightness: value });
-    this.app.brightnessPreview.set(null);
+    this.themeService.brightnessPreview.set(null);
   }
 
   private async validateAndSaveAutoNightMode(seq: number): Promise<void> {

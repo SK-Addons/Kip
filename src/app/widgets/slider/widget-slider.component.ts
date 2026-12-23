@@ -6,7 +6,7 @@ import { SignalkRequestsService } from '../../core/signalk/signalk-requests.serv
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { ITheme } from '../../core/display/app-service';
+import { ITheme } from '../../core/theme/theme.service';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 

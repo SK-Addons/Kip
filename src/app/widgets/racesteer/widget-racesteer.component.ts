@@ -3,7 +3,7 @@ import { SvgRacesteerComponent } from './svg-racesteer/svg-racesteer.component';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IWidgetSvcConfig, IPathArray } from '../../core/interfaces/widgets-interface';
-import { ITheme } from '../../core/display/app-service';
+import { ITheme } from '../../core/theme/theme.service';
 import { UnitsService } from '../../core/data/units.service';
 import { interval, Subscription } from 'rxjs';
 import { normalizeAngle } from '../../core/utils/angle.util';

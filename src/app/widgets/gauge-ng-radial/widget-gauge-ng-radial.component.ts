@@ -3,13 +3,13 @@ import type { IWidgetPath, IWidgetSvcConfig, IDataHighlight } from '../../core/i
 import { adjustLinearScaleAndMajorTicks, IScale } from '../../core/utils/data-scales.util';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { getHighlights } from '../../core/utils/zones-highlight.util';
-import { getColors, resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
+import { getColors, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
-import { ITheme } from '../../core/display/app-service';
+import { ITheme } from '../../core/theme/theme.service';
 import { SvgDialGaugeComponent } from '../../widget-kit/gauges/svg-dial-gauge/svg-dial-gauge.component';
 
 @Component({

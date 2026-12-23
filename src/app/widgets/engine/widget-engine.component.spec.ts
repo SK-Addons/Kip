@@ -11,7 +11,7 @@ import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directi
 import { UnitsService } from '../../core/data/units.service';
 import { INotification, NotificationsService } from '../../core/notifications/notifications.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
-import type { ITheme } from '../../core/display/app-service';
+import type { ITheme } from '../../core/theme/theme.service';
 import type { EngineView } from './widget-engine.types';
 
 describe('WidgetEngineComponent', () => {

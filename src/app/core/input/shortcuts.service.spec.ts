@@ -2,11 +2,11 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppService } from '../display/app-service';
+import { ThemeService } from '../theme/theme.service';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { ShortcutsService } from './shortcuts.service';
 import { SidebarsService } from '../ui/sidebars.service';
-import { ScreenService } from '../display/screen.service';
+import { ScreenService } from '../platform/screen.service';
 
 /** Which action each key asks for, and where. Whether the action is allowed is tested with the service that does it. */
 describe('ShortcutsService', () => {
@@ -64,7 +64,7 @@ describe('ShortcutsService', () => {
         { provide: SidebarsService, useValue: { toggleActions, toggleNotifications, actionsOpen, notificationsOpen, close } },
         { provide: DashboardService, useValue: { ...dashboard, isDashboardPage } },
         { provide: ScreenService, useValue: { toggleFullScreen } },
-        { provide: AppService, useValue: { toggleNightMode } }
+        { provide: ThemeService, useValue: { toggleNightMode } }
       ]
     });
     TestBed.inject(ShortcutsService);
@@ -191,7 +191,7 @@ describe('ShortcutsService', () => {
           { provide: SidebarsService, useValue: { toggleActions, toggleNotifications, actionsOpen, notificationsOpen, close } },
           { provide: DashboardService, useValue: { ...dashboard, isDashboardPage } },
           { provide: ScreenService, useValue: { toggleFullScreen } },
-          { provide: AppService, useValue: { toggleNightMode } }
+          { provide: ThemeService, useValue: { toggleNightMode } }
         ]
       });
       TestBed.inject(ShortcutsService);

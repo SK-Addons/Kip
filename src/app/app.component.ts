@@ -6,9 +6,9 @@ import { SessionShellComponent } from './kip-ui/session/session-shell/session-sh
 import { SessionScopeService } from './core/session/session-scope.service';
 import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './core/signalk/connection-state-machine.service';
 import { ToastService } from './core/ui/toast.service';
-import { SoundService } from './core/display/sound.service';
-import { TActivationNeed, UserActivationService } from './core/display/user-activation.service';
-import { ScreenService } from './core/display/screen.service';
+import { SoundService } from './core/platform/sound.service';
+import { TActivationNeed, UserActivationService } from './core/platform/user-activation.service';
+import { ScreenService } from './core/platform/screen.service';
 import { blockBrowserSwipes } from './core/input/browser-swipes.util';
 
 /**

@@ -1,6 +1,6 @@
 import { ElementRef, Component, OnInit, OnDestroy, AfterViewInit, viewChild, inject, DestroyRef, computed, ChangeDetectorRef } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { AppService } from '../../../../core/display/app-service';
+import { browserName, KIP_VERSION, osName } from '../../../../core/platform/platform.util';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { SignalKConnectionService, IEndpointStatus } from '../../../../core/signalk/signalk-connection.service';
 import { IDeltaUpdate, DataService } from '../../../../core/data/data.service';
@@ -25,7 +25,7 @@ import { SettingsSessionComponent } from './session/session.component';
 })
 
 export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestroy {
-  protected readonly app = inject(AppService);
+  protected readonly versions = { kip: KIP_VERSION, browser: browserName(navigator), os: osName(navigator) };
   private readonly DataService = inject(DataService);
   private readonly signalKConnectionService = inject(SignalKConnectionService);
   private readonly internetReachability = inject(InternetReachabilityService);

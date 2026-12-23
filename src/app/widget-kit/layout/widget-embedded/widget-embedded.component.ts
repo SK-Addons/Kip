@@ -4,9 +4,9 @@ import { MatCardModule } from '@angular/material/card';
 import { IWidget, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import { WidgetDataDirective } from '../../../core/widget/widget-data.directive';
 import { WidgetRuntimeDirective } from '../../../core/widget/widget-runtime.directive';
-import { unitColorVar } from '../../../core/utils/theme-colors.util';
+import { unitColorVar } from '../../../core/theme/theme-colors.util';
 import { WidgetService } from '../../../core/dashboard/widget.service';
-import { AppService, ITheme } from '../../../core/display/app-service';
+import { ThemeService, ITheme } from '../../../core/theme/theme.service';
 import { Signal } from '@angular/core';
 
 // Base shape expected from view components
@@ -82,8 +82,8 @@ export class WidgetEmbeddedComponent implements OnInit, OnDestroy {
   private readonly _streams = inject(WidgetDataDirective, { optional: true });
   private readonly _runtime = inject(WidgetRuntimeDirective, { optional: true });
   private readonly _widgetService = inject(WidgetService);
-  private readonly _app = inject(AppService);
-  protected theme = toSignal(this._app.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
+  private readonly themeService = inject(ThemeService);
+  protected theme = toSignal(this.themeService.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
   /** Colour of the unit symbols in the widget: the dim shade of the widget colour. */
   protected readonly unitColor = computed(() => unitColorVar(this._runtime?.options()?.color));
   private childRef: ComponentRef<WidgetViewComponentBase> | null = null;

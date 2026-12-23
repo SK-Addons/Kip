@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 import { WidgetEmbeddedComponent } from './widget-embedded.component';
 import { WidgetService } from '../../../core/dashboard/widget.service';
-import { AppService } from '../../../core/display/app-service';
+import { ThemeService } from '../../../core/theme/theme.service';
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
 import type { IWidget } from '../../../core/interfaces/widgets-interface';
@@ -31,7 +31,7 @@ describe('WidgetEmbeddedComponent', () => {
       imports: [WidgetEmbeddedComponent],
       providers: [
         { provide: WidgetService, useValue: { getComponentType, getDefaultConfig: vi.fn().mockReturnValue(undefined) } },
-        { provide: AppService, useValue: { cssThemeColorRoles$: of({ contrast: '#fff' }) } },
+        { provide: ThemeService, useValue: { cssThemeColorRoles$: of({ contrast: '#fff' }) } },
         // Mocked so the streams/metadata host directives don't construct the real DataService chain.
         { provide: DataService, useValue: {} },
         { provide: UnitsService, useValue: { convertToUnit: (_u: string, v: unknown) => v } }

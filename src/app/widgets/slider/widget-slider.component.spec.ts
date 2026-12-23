@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
-import type { ITheme } from '../../core/display/app-service';
+import type { ITheme } from '../../core/theme/theme.service';
 import { IPathUpdate } from '../../core/data/data.service';
 import { SignalkRequestsService, skRequest } from '../../core/signalk/signalk-requests.service';
 import { WidgetSliderComponent } from './widget-slider.component';

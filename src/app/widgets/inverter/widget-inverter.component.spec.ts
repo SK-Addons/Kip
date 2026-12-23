@@ -9,7 +9,7 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { UnitsService } from '../../core/data/units.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
-import type { ITheme } from '../../core/display/app-service';
+import type { ITheme } from '../../core/theme/theme.service';
 import type { InverterView } from './widget-inverter.types';
 
 describe('WidgetInverterComponent', () => {

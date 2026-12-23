@@ -3,11 +3,11 @@ import { select, type Selection } from 'd3-selection';
 import type { IPathUpdate } from '../../core/data/data.service';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import type { ITheme } from '../../core/display/app-service';
+import type { ITheme } from '../../core/theme/theme.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { UnitsService } from '../../core/data/units.service';
-import { getColors, resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
+import { getColors, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
 import type { ElectricalCardDisplayMode } from '../../core/contracts/electrical-topology-card.contract';
 import {

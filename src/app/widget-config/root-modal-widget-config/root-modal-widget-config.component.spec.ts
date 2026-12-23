@@ -4,7 +4,7 @@ import { UntypedFormControl, UntypedFormGroup } from '@angular/forms';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RootModalWidgetConfigComponent } from './root-modal-widget-config.component';
 import { IConversionPathList, UnitsService } from '../../core/data/units.service';
-import { AppService } from '../../core/display/app-service';
+import { ThemeService } from '../../core/theme/theme.service';
 import { ensureTestIconsReady } from '../../../test-helpers/icon-test-utils';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 
@@ -21,7 +21,7 @@ describe('ModalWidgetComponent', () => {
   const unitsServiceStub: Pick<UnitsService, 'getConversionsForPath'> = {
     getConversionsForPath: (): IConversionPathList => ({ base: 'unitless', conversions: [] }),
   };
-  const appServiceStub: Pick<AppService, 'configurableThemeColors'> = {
+  const themeServiceStub: Pick<ThemeService, 'configurableThemeColors'> = {
     configurableThemeColors: []
   };
 
@@ -30,7 +30,7 @@ describe('ModalWidgetComponent', () => {
       imports: [RootModalWidgetConfigComponent],
       providers: [
         { provide: UnitsService, useValue: unitsServiceStub },
-        { provide: AppService, useValue: appServiceStub },
+        { provide: ThemeService, useValue: themeServiceStub },
         { provide: MAT_DIALOG_DATA, useValue: widgetConfig },
         { provide: MatDialogRef, useValue: dialogRefSpy },
       ],

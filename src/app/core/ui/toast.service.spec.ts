@@ -4,7 +4,7 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 
 import { ToastService } from './toast.service';
-import { SoundService } from '../display/sound.service';
+import { SoundService } from '../platform/sound.service';
 import { ToastSnackbarComponent } from '../../kip-ui/shared/toast-snackbar/toast-snackbar.component';
 
 /** A toast on the screen: the snack bar shows one at a time, and a new one closes the one shown. */

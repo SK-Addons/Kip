@@ -11,7 +11,8 @@ The services of `core/` are in one folder per subject, with their directives, gu
 
 | Folder | Subject |
 | --- | --- |
-| `display/` | The device that shows KIP: page visibility, screen, sounds, first touch, theme and night mode |
+| `platform/` | What KIP runs on, the browser, its system and its screen: page visibility, screen, sounds, first touch, versions |
+| `theme/` | How KIP looks: theme and its colours, night mode, brightness, size of the widget titles |
 | `signalk/` | The link to the server: connection, WebSocket stream, subscription, PUT requests, base of the REST calls, autopilot client |
 | `session/` | Startup, sign-in, SSO and device access |
 | `config/` | KIP's configuration and its files on the server. `upgrade/` converts the configurations saved by earlier versions |

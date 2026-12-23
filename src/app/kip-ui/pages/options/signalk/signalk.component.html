@@ -29,8 +29,8 @@
       <canvas class="activity-graph" #activityGraph></canvas>
     </div>
     <div class="info-container">
-      <pre>KIP: {{ app.appVersion() }}
-{{ app.browserVersion() }}, {{ app.osVersion() }}<br />
+      <pre>KIP: {{ versions.kip }}
+{{ versions.browser }}, {{ versions.os }}<br />
 {{ endpointServiceStatus.serverDescription }}
 {{ connectionStatus().message }}
 Internet: {{ internetAvailabilityLabel() }}</pre>

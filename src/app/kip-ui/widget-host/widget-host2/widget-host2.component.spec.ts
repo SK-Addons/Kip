@@ -14,7 +14,7 @@ import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import { DialogService } from '../../../core/ui/dialog.service';
 import { Dashboard, DashboardService } from '../../../core/dashboard/dashboard.service';
 import { WidgetService } from '../../../core/dashboard/widget.service';
-import { AppService } from '../../../core/display/app-service';
+import { ThemeService } from '../../../core/theme/theme.service';
 import { WidgetHistorySeriesService } from '../../../core/history/widget-history-series.service';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { ConfigService } from '../../../core/config/config.service';
@@ -127,7 +127,7 @@ describe('WidgetHost2Component', () => {
                     useValue: widgetServiceMock
                 },
                 {
-                    provide: AppService,
+                    provide: ThemeService,
                     useValue: {
                         cssThemeColorRoles$: of({})
                     }

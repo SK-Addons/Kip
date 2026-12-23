@@ -6,7 +6,7 @@ import type { PathValue } from '@signalk/server-api';
 import { SignalKSubscriptionService } from '../signalk/signalk-subscription.service';
 import { BehaviorSubject, map, Observable, Subscription } from 'rxjs';
 import { ConfigService } from '../config/config.service';
-import { ISoundLoop, SoundService, TSoundName } from '../display/sound.service';
+import { ISoundLoop, SoundService, TSoundName } from '../platform/sound.service';
 import { INotificationConfig } from '../interfaces/app-settings.interfaces';
 import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
 import { DataService } from '../data/data.service';

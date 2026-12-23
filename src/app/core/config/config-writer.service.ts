@@ -4,7 +4,7 @@ import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.int
 import type { IConfig } from '../interfaces/app-settings.interfaces';
 import { AuthenticationService } from '../session/authentication.service';
 import { ApplicationDataApiClientService } from './application-data-api-client.service';
-import { AppLifecycleService } from '../display/app-lifecycle.service';
+import { AppLifecycleService } from '../platform/app-lifecycle.service';
 import { ToastService } from '../ui/toast.service';
 import { configAccessFor, IConfigAccess, TConfigStorage } from './config-access';
 import { READ_ONLY_REFUSED_MESSAGE } from './config-file';

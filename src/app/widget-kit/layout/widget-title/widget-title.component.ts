@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { paletteColorVar } from '../../../core/utils/theme-colors.util';
+import { paletteColorVar } from '../../../core/theme/theme-colors.util';
 
 /**
  * The title of a widget: its font, colour and size, the same in every widget. The size is the user's choice

@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import type { IDynamicControl } from '../../../core/interfaces/widgets-interface';
-import type { ITheme } from '../../../core/display/app-service';
+import type { ITheme } from '../../../core/theme/theme.service';
 import { controlColors } from '../../../widget-kit/controls/control-colors';
 
 /**

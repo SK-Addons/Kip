@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { WidgetHistoryChartDialogComponent } from './widget-history-chart-dialog.component';
-import { AppService } from '../../../core/display/app-service';
+import { ThemeService } from '../../../core/theme/theme.service';
 import { WidgetHistorySeriesService } from '../../../core/history/widget-history-series.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
 import { UnitsService } from '../../../core/data/units.service';
@@ -81,7 +81,7 @@ describe('WidgetHistoryChartDialogComponent', () => {
           }
         },
         {
-          provide: AppService,
+          provide: ThemeService,
           useValue: {
             cssThemeColorRoles$: of(theme)
           }

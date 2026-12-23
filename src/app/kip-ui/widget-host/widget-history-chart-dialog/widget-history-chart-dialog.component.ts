@@ -16,7 +16,7 @@ import {
   TDualAxisWidgetType,
   transformDualAxisMetricValue
 } from './electrical-history-chart.contract';
-import { AppService, ITheme } from '../../../core/display/app-service';
+import { ThemeService, ITheme } from '../../../core/theme/theme.service';
 import { UnitsService } from '../../../core/data/units.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
 import { historyPath } from '../../../core/contracts/kip-series-contract';
@@ -49,7 +49,7 @@ export interface IWidgetHistoryChartDialogData {
 })
 export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly widgetHistory = inject(WidgetHistorySeriesService);
-  private readonly app = inject(AppService);
+  private readonly themeService = inject(ThemeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly units = inject(UnitsService);
   /** A session that may not change data records no history of its own dashboards: an empty chart says so. */
@@ -58,7 +58,7 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
 
   protected readonly chartCanvas = viewChild<ElementRef<HTMLCanvasElement>>('historyCanvas');
 
-  private theme = toSignal(this.app.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
+  private theme = toSignal(this.themeService.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
 
   protected loading = signal<boolean>(true);
   protected error = signal<string | null>(null);

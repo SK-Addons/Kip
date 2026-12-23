@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
-import { SoundService } from '../display/sound.service';
+import { SoundService } from '../platform/sound.service';
 import { ToastSnackbarComponent, type ToastSeverity, type ToastSnackbarData } from '../../kip-ui/shared/toast-snackbar/toast-snackbar.component';
 
 /** Volume of the toast sound, from 0 to 1. */

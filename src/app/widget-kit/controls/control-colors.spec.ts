@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ITheme } from '../../core/display/app-service';
+import type { ITheme } from '../../core/theme/theme.service';
 import { controlColors } from './control-colors';
 
 const theme = { contrast: '#fff', contrastDim: '#bbb', contrastDimmer: '#555', blue: '#29f', blueDim: '#16a', blueDimmer: '#035' } as unknown as ITheme;

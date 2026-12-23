@@ -14,7 +14,7 @@ import { BooleanMultiControlOptionsComponent, IAddNewPathObject } from '../boole
 import { DisplayChartOptionsComponent } from '../display-chart-options/display-chart-options.component';
 import { DatasetChartOptionsComponent } from '../dataset-chart-options/dataset-chart-options.component';
 import { IUnitGroup, UnitsService } from '../../core/data/units.service';
-import { AppService } from '../../core/display/app-service';
+import { ThemeService } from '../../core/theme/theme.service';
 import type { IDynamicControl, IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { PathsOptionsComponent } from '../paths-options/paths-options.component';
 import { IDeleteEventObj } from '../boolean-control-config/boolean-control-config.component';
@@ -51,7 +51,7 @@ export class RootModalWidgetConfigComponent implements OnInit {
   private dialogRef = inject<MatDialogRef<RootModalWidgetConfigComponent>>(MatDialogRef);
   private fb = inject(UntypedFormBuilder);
   private units = inject(UnitsService);
-  private app = inject(AppService);
+  private themeService = inject(ThemeService);
   private readonly destroyRef = inject(DestroyRef);
   protected widgetConfig = inject<IWidgetSvcConfig>(MAT_DIALOG_DATA);
   /**
@@ -89,7 +89,7 @@ export class RootModalWidgetConfigComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.saveDisabled.set(this.formMaster.invalid));
     queueMicrotask(() => this.saveDisabled.set(this.formMaster.invalid));
-    this.colors = this.app.configurableThemeColors;
+    this.colors = this.themeService.configurableThemeColors;
   }
 
   /** Racesteer: the waypoint VMG readout needs Next Waypoint. */

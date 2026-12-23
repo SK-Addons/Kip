@@ -1,9 +1,9 @@
 import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, ViewEncapsulation, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { select, type Selection } from 'd3-selection';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { ITheme } from '../../core/display/app-service';
+import { ITheme } from '../../core/theme/theme.service';
 import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';
-import { getColors } from '../../core/utils/theme-colors.util';
+import { getColors } from '../../core/theme/theme-colors.util';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { IKipResizeEvent, KipResizeObserverDirective } from '../../core/utils/kip-resize-observer.directive';
 import { MatButtonModule } from '@angular/material/button';

@@ -5,10 +5,10 @@ import { TimersService } from '../../core/data/timers.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { ITheme } from '../../core/display/app-service';
+import { ITheme } from '../../core/theme/theme.service';
 import { readingWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../../widget-kit/controls/control-colors';
-import { SoundService } from '../../core/display/sound.service';
+import { SoundService } from '../../core/platform/sound.service';
 
 @Component({
   selector: 'widget-racetimer',

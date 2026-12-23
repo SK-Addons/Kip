@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY, of } from 'rxjs';
 import { signal } from '@angular/core';
 import { ToastService } from '../../../../core/ui/toast.service';
-import { AppService } from '../../../../core/display/app-service';
+import { ThemeService } from '../../../../core/theme/theme.service';
 import { ConfigService } from '../../../../core/config/config.service';
 import { fakeConfigService, IFakeConfigService } from '../../../../../test-helpers/config.test-helper';
 import { HistoryApiClientService } from '../../../../core/history/history-api-client.service';
@@ -12,7 +12,7 @@ import { PluginConfigClientService } from '../../../../core/plugin/plugin-config
 
 import { SettingsDisplayComponent } from './display.component';
 
-class AppServiceMock {
+class ThemeServiceMock {
     public isNightMode = signal(false);
     public hasDayNightSource = signal(false);
     public brightnessPreview = signal<number | null>(null);
@@ -64,7 +64,7 @@ describe('SettingsDisplayComponent', () => {
         await TestBed.configureTestingModule({
             imports: [SettingsDisplayComponent],
             providers: [
-                { provide: AppService, useClass: AppServiceMock },
+                { provide: ThemeService, useClass: ThemeServiceMock },
                 { provide: ToastService, useClass: ToastServiceMock },
                 { provide: ConfigService, useValue: config },
                 { provide: PluginConfigClientService, useClass: PluginConfigClientServiceMock },
@@ -119,7 +119,7 @@ describe('SettingsDisplayComponent', () => {
     });
 
     it('previews the brightness while the slider moves, until it is let go or the page closes', () => {
-        const app = TestBed.inject(AppService) as unknown as AppServiceMock;
+        const app = TestBed.inject(ThemeService) as unknown as ThemeServiceMock;
         const thumb = fixture.nativeElement.querySelector('input[matSliderThumb]') as HTMLInputElement;
         thumb.value = '0.3';
 
@@ -268,7 +268,7 @@ describe('SettingsDisplayComponent', () => {
     });
 
     it('D16 saves Automatic Night Mode without checking plugins when sun data already arrives', async () => {
-        const app = TestBed.inject(AppService) as unknown as AppServiceMock;
+        const app = TestBed.inject(ThemeService) as unknown as ThemeServiceMock;
         app.hasDayNightSource.set(true);
         const pluginService = TestBed.inject(PluginConfigClientService) as unknown as PluginConfigClientServiceMock;
         pluginService.getPlugin.mockClear();

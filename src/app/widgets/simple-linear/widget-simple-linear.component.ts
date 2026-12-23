@@ -4,10 +4,10 @@
  */
 import { Component, effect, signal, inject, input, untracked, computed } from '@angular/core';
 import type { IDataHighlight, IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { ITheme } from '../../core/display/app-service';
+import { ITheme } from '../../core/theme/theme.service';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { getColors, resolveZoneAwareColor } from '../../core/utils/theme-colors.util';
+import { getColors, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { getHighlights } from '../../core/utils/zones-highlight.util';
 import { formatFixed } from '../../core/utils/number-format.util';

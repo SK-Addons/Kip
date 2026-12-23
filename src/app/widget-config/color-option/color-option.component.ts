@@ -1,5 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { AppService } from '../../core/display/app-service';
+import { ThemeService } from '../../core/theme/theme.service';
 
 /**
  * Theme colour name with a swatch in front, for the colour selects' options and trigger.
@@ -11,12 +11,12 @@ import { AppService } from '../../core/display/app-service';
   styleUrl: './color-option.component.scss'
 })
 export class ColorOptionComponent {
-  private readonly app = inject(AppService);
+  private readonly themeService = inject(ThemeService);
   /** Theme colour value, e.g. 'blue' or 'contrast' */
   public readonly value = input<string | null | undefined>();
 
   protected readonly label = computed(() =>
-    this.app.configurableThemeColors.find(c => c.value === this.value())?.label ?? this.value() ?? ''
+    this.themeService.configurableThemeColors.find(c => c.value === this.value())?.label ?? this.value() ?? ''
   );
   protected readonly swatchColor = computed(() => `var(--kip-${this.value()}-color)`);
 }
