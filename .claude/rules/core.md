@@ -20,7 +20,7 @@ The services of `core/` are in one folder per subject, with their directives, gu
 | `widget/` | What the host gives each widget: its options, its data, how stale it is |
 | `history/` | History API, series reconciliation, datasets |
 | `notifications/` | Signal K notifications and the alarm badge |
-| `plugin/` | Configuration of the server's plugins |
+| `plugin/` | Configuration of the server's plugins, and what KIP needs from one of them (Derived Data) |
 | `input/` | What the user does: gestures, keyboard shortcuts, the browser's own swipes |
 | `ui/` | What opens or drives KIP's interface: dialogs, toasts, side bars |
 

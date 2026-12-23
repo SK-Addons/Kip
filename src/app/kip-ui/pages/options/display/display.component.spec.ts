@@ -56,8 +56,7 @@ describe('SettingsDisplayComponent', () => {
         .querySelector('button') as HTMLButtonElement;
 
     const flushPromises = async (): Promise<void> => {
-        await Promise.resolve();
-        await Promise.resolve();
+        await new Promise(resolve => setTimeout(resolve));
     };
 
     beforeEach(async () => {
@@ -181,7 +180,7 @@ describe('SettingsDisplayComponent', () => {
         expect(component['autoNightMode']()).toBe(true);
         await flushPromises();
 
-        expect(toast.show).toHaveBeenCalledWith("To enable Automatic Night Mode, the Derived Data plugin must be enabled and the environment.sun path must be set to true. Do you wish to enable & and activate the path?", 0, false, 'issue', 'Ok');
+        expect(toast.show).toHaveBeenCalledWith("To enable Automatic Night Mode, the Derived Data plugin must be enabled and the environment.sun path must be set to true. Do you wish to enable the plugin and activate the path?", 0, false, 'issue', 'Ok');
     });
 
     it('shows prompt for enabling plugin only when plugin is disabled but sun flag is true', async () => {
@@ -228,6 +227,30 @@ describe('SettingsDisplayComponent', () => {
         await flushPromises();
 
         expect(toast.show).toHaveBeenCalledWith("To enable Automatic Night Mode, the environment.sun path in the Derived Data plugin must be activated. Do you wish to activate the path?", 0, false, 'issue', 'Ok');
+    });
+
+    describe('once the user accepts to turn the plugin on', () => {
+        beforeEach(() => toast.show.mockReturnValueOnce({ onAction: () => of(undefined), afterDismissed: () => of({ dismissedByAction: true }) }));
+
+        it('turns it on, then saves Automatic Night Mode', async () => {
+            const plugins = TestBed.inject(PluginConfigClientService) as unknown as PluginConfigClientServiceMock;
+            component['setAutoNightMode'](true);
+            await flushPromises();
+
+            expect(plugins.savePluginConfig).toHaveBeenCalledWith('derived-data', { configuration: { sun: true }, enabled: true });
+            expect(config.setSettings).toHaveBeenCalledWith({ autoNightMode: true });
+        });
+
+        it('says why when it fails, and leaves Automatic Night Mode off', async () => {
+            const plugins = TestBed.inject(PluginConfigClientService) as unknown as PluginConfigClientServiceMock;
+            plugins.savePluginConfig.mockResolvedValue({ ok: false, error: { message: 'Access forbidden' } });
+            component['setAutoNightMode'](true);
+            await flushPromises();
+
+            expect(toast.show).toHaveBeenLastCalledWith(expect.stringContaining('Access forbidden'), 0, false, 'problem');
+            expect(component['autoNightMode']()).toBe(false);
+            expect(config.setSettings).not.toHaveBeenCalled();
+        });
     });
 
     it('D16 greys remote control for a session that may not change data, and says why', async () => {
