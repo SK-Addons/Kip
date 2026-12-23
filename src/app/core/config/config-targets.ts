@@ -2,7 +2,7 @@ import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ApplicationDataApiClientService, IJsonPatchOperation } from '../services/application-data-api-client.service';
 import type { Dashboard } from '../services/dashboard.service';
-import { CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './config-file';
+import { CONFIG_FILE_VERSION, isKipConfiguration, SHARED_CONFIG_NAME, whyUnusable } from './config-file';
 import { settingPath, TSettingKey } from './config-settings';
 
 /** A change of one setting, for the configuration of `identity` (`AuthenticationService.identity`). */
@@ -37,13 +37,19 @@ export interface IConfigTarget {
    * Replaces the whole configuration.
    *
    * @param config The new configuration.
+   * @param replaced What it takes the place of, to keep a copy of, saved with the new one or not at all.
    * @returns The outcome.
    */
-  replace(config: IConfig): Promise<ISkHttpResult<unknown>>;
+  replace(config: IConfig, replaced?: unknown): Promise<ISkHttpResult<unknown>>;
 }
 
 const SAVED: ISkHttpResult<unknown> = { ok: true, statusCode: 200, data: null };
 const NOT_ALLOWED: ISkHttpResult<unknown> = { ok: false, error: { reason: 'forbidden', message: 'Read-only access cannot replace the configuration' } };
+
+/** The name a copy is kept under: no dot nor slash, which the server reads as a path. */
+function copyName(): string {
+  return `${SHARED_CONFIG_NAME}-copy-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}`;
+}
 
 /** The user's or device's configuration on the server (S1, S2): one JSON Patch request. */
 export class ServerTarget implements IConfigTarget {
@@ -59,7 +65,13 @@ export class ServerTarget implements IConfigTarget {
     return this.client.patch('user', CONFIG_FILE_VERSION, [...settings, ...changes]);
   }
 
-  public replace(config: IConfig): Promise<ISkHttpResult<unknown>> {
+  public replace(config: IConfig, replaced?: unknown): Promise<ISkHttpResult<unknown>> {
+    if (replaced !== undefined) {
+      return this.client.patch('user', CONFIG_FILE_VERSION, [
+        { op: 'add', path: `/${copyName()}`, value: replaced },
+        { op: 'add', path: `/${SHARED_CONFIG_NAME}`, value: config }
+      ]);
+    }
     return this.client.write('user', CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, config);
   }
 }
@@ -89,8 +101,9 @@ export class BrowserTarget implements IConfigTarget {
     });
   }
 
-  public replace(config: IConfig): Promise<ISkHttpResult<unknown>> {
+  public replace(config: IConfig, replaced?: unknown): Promise<ISkHttpResult<unknown>> {
     return inBrowser(() => {
+      if (replaced !== undefined) localStorage.setItem(copyName(), JSON.stringify(replaced));
       localStorage.setItem('appConfig', JSON.stringify(config.app));
       localStorage.setItem('dashboardsConfig', JSON.stringify(config.dashboards ?? []));
       localStorage.setItem('themeConfig', JSON.stringify(config.theme));
@@ -125,12 +138,12 @@ export function readBrowserConfig(): IConfig | null {
  * The configuration kept in this browser, when it has dashboards: from a time KIP ran without a user or device
  * signed in. A first sign-in offers to keep it.
  *
- * @returns It, or null when there is none worth keeping.
+ * @returns It, or null when there is none worth keeping, or none KIP can use.
  * @example if (keptBrowserConfig()) { offerToKeepIt(); }
  */
 export function keptBrowserConfig(): IConfig | null {
   const kept = readBrowserConfig();
-  return kept && kept.dashboards.length > 0 ? kept : null;
+  return kept && kept.dashboards.length > 0 && isKipConfiguration(kept) && !whyUnusable(kept) ? kept : null;
 }
 
 /**

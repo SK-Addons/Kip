@@ -53,6 +53,14 @@ describe('AuthenticationInterceptor', () => {
     expect(req.request.credentials).toBe('omit');
   });
 
+  it('R4 leaves alone a request made as someone else than this device', () => {
+    deviceTokenToSend.set('device-token');
+    http.get(`${server}/signalk/v1/api/`, { credentials: 'omit', headers: { authorization: 'JWT crew-token' } }).subscribe();
+    const req = httpMock.expectOne(`${server}/signalk/v1/api/`);
+    req.flush({});
+    expect(req.request.headers.get('authorization')).toBe('JWT crew-token');
+  });
+
   it('keeps the session cookie for a signed-in user', () => {
     http.get(`${server}/signalk/v1/api/`).subscribe();
     const req = httpMock.expectOne(`${server}/signalk/v1/api/`);

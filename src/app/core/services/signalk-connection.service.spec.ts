@@ -18,7 +18,6 @@ describe('SignalKConnectionService', () => {
         {
           provide: ConnectionStateMachine,
           useValue: {
-            setHTTPRetryCallback: vi.fn(),
             startHTTPDiscovery: vi.fn(),
             onHTTPDiscoverySuccess: vi.fn(),
             onHTTPDiscoveryError: vi.fn()

@@ -2,7 +2,7 @@ import { Component, createEnvironmentInjector, EnvironmentInjector, inject, Prov
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter, Router } from '@angular/router';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { loadDashboards } from '../../../test-helpers/config.test-helper';
 import { fakeAuthSignals, sessionOf } from '../../../test-helpers/session.test-helper';
@@ -42,7 +42,7 @@ describe('SessionScopeService', () => {
   let scope: SessionScopeService;
   const started = vi.fn().mockResolvedValue('start');
   const startup = {
-    startSession: started, bootstrapStatus$: new BehaviorSubject('ready'), startupStep: signal(''),
+    startSession: started, startupStep: signal(''),
     needsSignIn: vi.fn(() => false), signIn: vi.fn(async (): Promise<TSignInOutcome> => 'done'), endSession: vi.fn()
   };
 
@@ -331,6 +331,17 @@ describe('SessionScopeService', () => {
 
       expect(startup.signIn).not.toHaveBeenCalled();
       expect(started).toHaveBeenCalledTimes(2);
+    });
+
+    it('R4 goes back to the sign-in when the user does not start fresh, and takes no access away', async () => {
+      started.mockResolvedValueOnce('canceled');
+      startup.signIn.mockImplementation(async () => { auth.session.set(sessionOf('user', { name: 'crew' })); return 'done'; });
+
+      await scope.start();
+
+      expect(startup.signIn).toHaveBeenCalledExactlyOnceWith(undefined, 'user:skipper');
+      expect(auth.deviceAccessRefused).not.toHaveBeenCalled();
+      expect(scope.shown()).not.toBeNull();
     });
 
     it('shows nothing more once the page leaves for the SSO provider', async () => {

@@ -135,8 +135,8 @@ export class SessionScopeService {
       session.injector.destroy();
       // The server no longer takes this display: its access is forgotten, then the normal choice (E6).
       if (outcome === 'refused' && this.auth.isDeviceSession()) await this.auth.deviceAccessRefused();
-      // Refused, and still the same user: only a sign-in can change it.
-      refused = outcome === 'refused' && session.identity === this.auth.identity() ? session.identity : null;
+      // Nothing can open for them, and they are still there: only a sign-in can change it.
+      refused = outcome !== 'start' && session.identity === this.auth.identity() ? session.identity : null;
       previous = session;
     }
   }

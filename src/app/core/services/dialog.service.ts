@@ -18,6 +18,7 @@ import { ISignInDialogData, SignInDialogComponent, TSignInDialogResult } from '.
 import { DeviceAccessDialogComponent, IDeviceAccessDialogData } from '../../kip-ui/session/device-access-dialog/device-access-dialog.component';
 import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/dialog-choice/dialog-choice.component';
 import { firstStartPrompt, IFirstStartSituation } from '../../kip-ui/session/first-start-prompt';
+import { startFreshPrompt } from '../../kip-ui/session/start-fresh-prompt';
 import type { WidgetDescription } from './widget.service';
 
 /** A widget chosen in the widget list. The list stays open until `closeList()`. */
@@ -156,16 +157,61 @@ export class DialogService {
    * @example const waiting = dialogs.openDeviceAccessWaitDialog(); … waiting.close();
    */
   public openDeviceAccessWaitDialog(): MatDialogRef<DialogChoiceComponent, boolean> {
+    return this.openChoice({
+      title: 'Waiting for approval',
+      message: ['Approve this device in the Signal K Admin UI, under Security › Access Requests. KIP continues on its own as soon as it is approved.'],
+      primaryLabel: 'Cancel request'
+    }, true);
+  }
+
+  /**
+   * At startup, says that KIP cannot start for now, and offers to try again. Close it when KIP starts after all.
+   *
+   * @param told What failed, in one sentence.
+   * @returns The dialog; it closes with true for Try again.
+   * @example const problem = dialogs.openStartupProblemDialog('Cannot reach the Signal K server.'); … problem.close();
+   */
+  public openStartupProblemDialog(told: string): MatDialogRef<DialogChoiceComponent, boolean> {
+    return this.openChoice({
+      title: 'KIP cannot start',
+      message: [told, 'Check the Signal K server and your connection. KIP keeps checking, and starts as soon as it can.'],
+      primaryLabel: 'Try again'
+    }, true);
+  }
+
+  /**
+   * Asks whether to start fresh in place of a configuration KIP cannot use.
+   *
+   * @param why Why, in one sentence.
+   * @param place Where it is, and where a copy of it stays.
+   * @param startup KIP is starting: over the startup spinner. Else over KIP, like its other dialogs.
+   * @returns The dialog; it closes with true to start fresh, false to change nothing.
+   * @example const fresh = await firstValueFrom(dialogs.openStartFreshDialog(why, 'server').afterClosed());
+   */
+  public openStartFreshDialog(why: string, place: 'server' | 'browser', startup = false): MatDialogRef<DialogChoiceComponent, boolean> {
+    return this.openChoice(startFreshPrompt(why, place), startup);
+  }
+
+  /**
+   * At startup, tells about a configuration KIP cannot use, where there is nothing to choose.
+   *
+   * @param message What to tell.
+   * @param action The only button.
+   * @returns The dialog.
+   * @example dialogs.openUnsupportedConfigurationDialog([why, 'KIP cannot start with it.'], 'Try again');
+   */
+  public openUnsupportedConfigurationDialog(message: string[], action: string): MatDialogRef<DialogChoiceComponent, boolean> {
+    return this.openChoice({ title: 'Unsupported Configuration', message, primaryLabel: action }, true);
+  }
+
+  /** A question that needs its answer: no close button, no Escape. At startup, over the startup spinner. */
+  private openChoice(data: IDialogChoiceData, startup: boolean): MatDialogRef<DialogChoiceComponent, boolean> {
     return this.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
-      data: {
-        title: 'Waiting for approval',
-        message: ['Approve this device in the Signal K Admin UI, under Security › Access Requests. KIP continues on its own as soon as it is approved.'],
-        primaryLabel: 'Cancel request'
-      },
-      width: '420px',
+      data,
+      width: '520px',
       maxWidth: '90vw',
       disableClose: true,
-      ...STARTUP_DIALOG_PLACE
+      ...(startup ? STARTUP_DIALOG_PLACE : {})
     });
   }
 
@@ -198,13 +244,7 @@ export class DialogService {
   public openFirstStartDialog(situation: IFirstStartSituation): Observable<boolean> {
     const question = firstStartPrompt(situation);
     if (!question) return of(false);
-    return this.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
-      data: question,
-      width: '520px',
-      maxWidth: '90vw',
-      disableClose: true,
-      ...STARTUP_DIALOG_PLACE
-    }).afterClosed().pipe(map(answer => answer === true));
+    return this.openChoice(question, true).afterClosed().pipe(map(answer => answer === true));
   }
 
   /**
@@ -215,12 +255,7 @@ export class DialogService {
    * @example if (await firstValueFrom(dialogs.openChoiceDialog(question))) { … }
    */
   public openChoiceDialog(data: IDialogChoiceData): Observable<boolean> {
-    return this.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
-      data,
-      width: '520px',
-      maxWidth: '90vw',
-      disableClose: true
-    }).afterClosed().pipe(map(answer => answer === true));
+    return this.openChoice(data, false).afterClosed().pipe(map(answer => answer === true));
   }
 
   public openConfirmationDialog(data: DialogConfirmationData): Observable<boolean> {

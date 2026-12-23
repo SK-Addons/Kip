@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
-import { BrowserTarget, ReadOnlyTarget, ServerTarget } from './config-targets';
+import { BrowserTarget, keptBrowserConfig, ReadOnlyTarget, ServerTarget } from './config-targets';
 
 describe('config targets', () => {
   afterEach(() => localStorage.clear());
@@ -51,6 +52,29 @@ describe('config targets', () => {
     ]);
   });
 
+  it('R4 replaces a configuration and keeps a copy of it on the server, all or nothing', async () => {
+    const patch = vi.fn().mockResolvedValue({ ok: true, statusCode: 200, data: null });
+    const old = { app: { configVersion: 99 } };
+    const fresh = { app: { configVersion: 13 }, theme: null, dashboards: [] } as unknown as IConfig;
+
+    await new ServerTarget({ patch } as unknown as ApplicationDataApiClientService).replace(fresh, old);
+
+    expect(patch).toHaveBeenCalledExactlyOnceWith('user', 13, [
+      { op: 'add', path: expect.stringMatching(/^\/default-copy-[\dT-]+$/), value: old },
+      { op: 'add', path: '/default', value: fresh }
+    ]);
+  });
+
+  it('R4 keeps the copy in this browser when the configuration is there', async () => {
+    const old = { app: { configVersion: 99 } };
+
+    await new BrowserTarget().replace({ app: { configVersion: 13 }, theme: null, dashboards: [] } as unknown as IConfig, old);
+
+    const copy = Object.keys(localStorage).find(key => key.startsWith('default-copy-'));
+    expect(JSON.parse(localStorage.getItem(copy!)!)).toEqual(old);
+    expect(JSON.parse(localStorage.getItem('appConfig')!)).toEqual({ configVersion: 13 });
+  });
+
   it('S4 keeps this browser\'s dashboards as they are after the last change', async () => {
     await new BrowserTarget().write([], [
       { patch: [], dashboards: [{ id: 'a' }], identity: 'none' },
@@ -65,6 +89,13 @@ describe('config targets', () => {
 
     expect(await new BrowserTarget().write([], [{ patch: [], dashboards: [], identity: 'none' }])).toMatchObject({ ok: false });
     vi.restoreAllMocks();
+  });
+
+  it.each([[13, true], [11, true], [10, false], [99, false], [undefined, false]])('C2 offers to keep this browser\'s dashboards only when KIP can use them (version %s)', (configVersion, kept) => {
+    localStorage.setItem('appConfig', JSON.stringify({ configVersion }));
+    localStorage.setItem('dashboardsConfig', JSON.stringify([{ id: 'a', configuration: [] }]));
+
+    expect(keptBrowserConfig() !== null).toBe(kept);
   });
 
   it('S5 saves nothing for read-only access', async () => {

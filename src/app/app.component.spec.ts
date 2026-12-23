@@ -1,16 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BehaviorSubject } from 'rxjs';
-import { signal } from '@angular/core';
+import { Injector, signal } from '@angular/core';
 import { activationPromptMessage, AppComponent } from './app.component';
 import { AppNetworkInitService } from './core/services/app-initNetwork.service';
 import { provideRouter } from '@angular/router';
 import { ConnectionStateMachine } from './core/services/connection-state-machine.service';
 import { SoundService } from './core/services/sound.service';
+import { ToastService } from './core/services/toast.service';
+import { SessionScopeService } from './core/session/session-scope.service';
 
 describe('AppComponent', () => {
   const appNetworkInitServiceStub = {
-    bootstrapStatus$: new BehaviorSubject<'starting' | 'ready' | 'degraded'>('ready'),
     startupStep: signal('Waiting for sign-in...'),
   };
 
@@ -33,6 +33,8 @@ describe('AppComponent', () => {
   describe('connection chimes', () => {
     let machine: ConnectionStateMachine;
     let chime: ReturnType<typeof vi.spyOn>;
+    /** What `AppComponent` shows the session from; null while the startup screen shows. */
+    const shown = signal<Injector | null>(null);
 
     const connect = () => {
       machine.startHTTPDiscovery();
@@ -42,6 +44,8 @@ describe('AppComponent', () => {
 
     beforeEach(() => {
       vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      TestBed.overrideProvider(SessionScopeService, { useValue: { shown } });
+      shown.set(TestBed.inject(Injector));
       machine = TestBed.inject(ConnectionStateMachine);
       machine.enableWebSocketMode();
       chime = vi.spyOn(TestBed.inject(SoundService), 'chime').mockImplementation(() => undefined);
@@ -64,6 +68,26 @@ describe('AppComponent', () => {
       machine.onWebSocketConnected();
       TestBed.tick();
       expect(chime.mock.calls).toEqual([['disconnected'], ['connected']]);
+    });
+
+    it('adds no chime nor toast while there is no session: the startup tells, however long it lasts', () => {
+      connect();
+      TestBed.tick();
+      shown.set(null);
+      TestBed.tick();
+      const show = vi.spyOn(TestBed.inject(ToastService), 'show').mockImplementation(() => undefined as never);
+
+      for (let check = 0; check < 3; check++) {
+        machine.startHTTPDiscovery();
+        TestBed.tick();
+        machine.onHTTPDiscoveryError('no answer');
+        TestBed.tick();
+      }
+      connect();
+      TestBed.tick();
+
+      expect(chime).not.toHaveBeenCalled();
+      expect(show).not.toHaveBeenCalled();
     });
 
     it('stays silent when KIP shuts the connection down on purpose, and when it connects again', () => {

@@ -1,6 +1,6 @@
 import { NgComponentOutlet } from '@angular/common';
 import { Component, inject, effect, DestroyRef, untracked, computed } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { StartupScreenComponent } from './kip-ui/session/startup-screen/startup-screen.component';
 import { SessionShellComponent } from './kip-ui/session/session-shell/session-shell.component';
 import { SessionScopeService } from './core/session/session-scope.service';
@@ -9,7 +9,6 @@ import { ToastService } from './core/services/toast.service';
 import { SoundService } from './core/services/sound.service';
 import { TActivationNeed, UserActivationService } from './core/services/user-activation.service';
 import { ScreenService } from './core/services/screen.service';
-import { AppNetworkInitService } from './core/services/app-initNetwork.service';
 import { blockBrowserSwipes } from './core/utils/browser-swipes.util';
 
 /**
@@ -52,7 +51,6 @@ export class AppComponent {
   private readonly isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
   private readonly _destroyRef = inject(DestroyRef);
 
-  private readonly bootstrapStatus = toSignal(inject(AppNetworkInitService).bootstrapStatus$, { initialValue: 'starting' });
   /** True from the chime of a lost connection until the chime of its return. */
   private _connectionLossChimed = false;
   /**
@@ -91,8 +89,8 @@ export class AppComponent {
   }
 
   private displayConnectionsStatusNotification(connectionStatus: IConnectionStatus) {
+    if (!this.sessionInjector()) return; // the startup screen tells what happens
     const message = connectionStatus.message;
-    const silentDuringBootstrap = this.bootstrapStatus() !== 'ready';
     switch (connectionStatus.operation) {
       case 0:
         this.toast.show(message, 5000, true);
@@ -106,12 +104,8 @@ export class AppComponent {
       case 4:
         this.toast.show(message, 3000, true, 'feedback');
         break;
-      case 5:
-        this.toast.show(message, 0, true, 'disconnected');
-        break;
       default:
         console.error('[AppComponent] Unknown operation code:', connectionStatus.operation);
-        this.toast.show(`Unknown connection status: ${connectionStatus.state}`, 0, silentDuringBootstrap, 'problem');
     }
   }
 
@@ -121,6 +115,7 @@ export class AppComponent {
    */
   private chimeConnectionChange(lost: boolean): void {
     if (lost === this._connectionLossChimed) return;
+    if (lost && !this.sessionInjector()) return; // KIP starts or changes session: StartupRetryService tells
     if (lost && this._connectionStateMachine.currentState === ConnectionState.Disconnected) return;
     this._connectionLossChimed = lost;
     this._sound.chime(lost ? 'disconnected' : 'connected');

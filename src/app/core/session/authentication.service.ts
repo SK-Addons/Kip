@@ -15,8 +15,8 @@ const DEVICE_TOKEN_KEY = 'authorization_token';
 const PENDING_ACCESS_REQUEST_KEY = 'kipDeviceAccessRequest';
 /** sessionStorage flag: device access ended, to tell the user at the sign-in, or at the next start. */
 const DEVICE_ACCESS_ENDED_KEY = 'kipDeviceAccessEnded';
-const LOGIN_STATUS_PATH = '/skServer/loginStatus';
-const LOGIN_PATH = '/signalk/v1/auth/login';
+export const LOGIN_STATUS_PATH = '/skServer/loginStatus';
+export const LOGIN_PATH = '/signalk/v1/auth/login';
 const LOGOUT_PATH = '/signalk/v1/auth/logout';
 const ACCESS_REQUEST_PATH = '/signalk/v1/access/requests';
 /** How often KIP asks whether a device access request was answered. */

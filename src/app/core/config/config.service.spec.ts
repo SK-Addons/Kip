@@ -128,7 +128,7 @@ describe('ConfigService', () => {
     const restored = { app: app({ instanceName: 'Helm' }), theme: { themeName: 'light-theme' }, dashboards: [{ id: 'restored', configuration: [] }] };
 
     expect(await config.replaceDocument(restored)).toBe(true);
-    expect(writer.replace).toHaveBeenCalledWith(restored);
+    expect(writer.replace).toHaveBeenCalledWith(restored, undefined);
     expect(config.settings.instanceName()).toBe('Helm');
     expect(config.dashboards().map(({ id }) => id)).toEqual(['restored']);
     expect(config.replaced()).toBe(1);
@@ -148,7 +148,7 @@ describe('ConfigService', () => {
     access.set(configAccessFor(sessionOf('anonymous')));
 
     expect(await config.resetConfiguration()).toBe(true);
-    expect(writer.replace).toHaveBeenCalledWith(expect.objectContaining({ dashboards: [expect.objectContaining({ name: 'Dashboard 1' })] }));
+    expect(writer.replace).toHaveBeenCalledWith(expect.objectContaining({ dashboards: [expect.objectContaining({ name: 'Dashboard 1' })] }), undefined);
   });
 
   it('loads the demo configuration', async () => {
@@ -160,6 +160,54 @@ describe('ConfigService', () => {
     expect(await config.replaceDocument({ dashboards: [] } as never)).toBe(false);
     expect(writer.replace).not.toHaveBeenCalled();
     expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('not a KIP configuration'), 0, false, 'problem');
+  });
+
+  it('R4 leaves alone a configuration of a newer KIP: nothing is shown nor saved from it', async () => {
+    const read = TestBed.inject(ApplicationDataApiClientService).read as ReturnType<typeof vi.fn>;
+    vi.mocked(TestBed.inject(ApplicationDataApiClientService).waitUntilReady).mockResolvedValue(true);
+    read.mockResolvedValue({ ok: true, statusCode: 200, data: { app: { configVersion: 99 }, theme: null, dashboards: [{ id: 'newer', configuration: [] }] } });
+
+    expect(await config.loadForSession()).toMatchObject({
+      kind: 'unusable', why: expect.stringContaining('newer, unsupported version'), document: { app: { configVersion: 99 } }
+    });
+
+    expect(config.status()).toBe('loading');
+    expect(config.dashboards().map(({ id }) => id)).not.toContain('newer');
+    expect(writer.setActive).toHaveBeenLastCalledWith(false);
+  });
+
+  it('R4 starts fresh in place of what it cannot use, handed over to keep a copy', async () => {
+    vi.mocked(TestBed.inject(ApplicationDataApiClientService).read).mockResolvedValue({ ok: false, error: { reason: 'not-found', statusCode: 404, message: '' } });
+    const newer = { app: { configVersion: 99 } };
+
+    expect(await config.resetConfiguration(true, newer)).toBe(true);
+
+    expect(writer.replace).toHaveBeenCalledWith(expect.objectContaining({ dashboards: [expect.objectContaining({ name: 'Dashboard 1' })] }), newer);
+  });
+
+  it('R4 refuses to restore a configuration it cannot use, such as the copy it kept of one', async () => {
+    expect(await config.replaceDocument({ app: { ...app(), configVersion: 99 }, theme: null, dashboards: [] })).toBe(false);
+
+    expect(writer.replace).not.toHaveBeenCalled();
+    expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('newer, unsupported version'), 0, false, 'problem');
+  });
+
+  it('R4 shows a fresh configuration for a read-only visit, and saves nothing', async () => {
+    vi.mocked(TestBed.inject(ApplicationDataApiClientService).read).mockResolvedValue({ ok: false, error: { reason: 'not-found', statusCode: 404, message: '' } });
+
+    await config.visitFresh();
+
+    expect(config.dashboards().map(({ name }) => name)).toEqual(['Dashboard 1']);
+    expect(writer.replace).not.toHaveBeenCalled();
+  });
+
+  it('R1 keeps quiet about a first configuration that is not saved: the startup tries again, and tells', async () => {
+    writer.replace.mockResolvedValue({ ok: false, error: { reason: 'server', statusCode: 500, message: 'disk full' } });
+    vi.mocked(TestBed.inject(ApplicationDataApiClientService).read).mockResolvedValue({ ok: false, error: { reason: 'not-found', statusCode: 404, message: '' } });
+
+    expect(await config.resetConfiguration(true)).toBe(false);
+
+    expect(toastShow).not.toHaveBeenCalled();
   });
 
   it('says why a replace was not saved', async () => {
@@ -242,6 +290,19 @@ describe('ConfigService', () => {
 
       await vi.waitFor(() => expect(config.dashboards()).toEqual([dashboard('elsewhere')]));
       expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('changed on another device'), 0, false, 'issue');
+    });
+
+    it('R4 saves nothing more once a newer KIP took the configuration over on another device', async () => {
+      vi.mocked(TestBed.inject(ApplicationDataApiClientService).waitUntilReady).mockResolvedValue(true);
+      vi.mocked(TestBed.inject(ApplicationDataApiClientService).read).mockResolvedValue({ ok: true, statusCode: 200, data: { app: { configVersion: 99 }, theme: null, dashboards: [] } });
+      config.load({ app: app(), theme: null, dashboards: [dashboard('a')] });
+
+      conflicts.set(1);
+      TestBed.tick();
+
+      await vi.waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('no longer saved'), 0, false, 'problem'));
+      expect(writer.setActive).toHaveBeenLastCalledWith(false);
+      expect(config.dashboards()).toEqual([dashboard('a')]);
     });
 
     it('keeps what it shows, and saves again, when the configuration cannot be read after a conflict', async () => {

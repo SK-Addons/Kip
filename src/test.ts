@@ -251,9 +251,7 @@ function readTestIconsSvg(): string {
 class MatBottomSheetRefStub { dismiss(): void { /* noop */ } }
 class MatDialogRefStub { close(): void { /* noop */ } }
 class AppNetworkInitServiceStub {
-  private _bootstrapStatusSubject = new BehaviorSubject<'starting' | 'ready' | 'degraded'>('ready');
-
-  public bootstrapStatus$ = this._bootstrapStatusSubject.asObservable();
+  public startupStep = signal('');
 }
 class AuthenticationServiceStub {
   // Minimal stub surface for tests that inject AuthenticationService
@@ -294,7 +292,7 @@ class SignalKConnectionServiceStub {
     return this.serverServiceEndpoint$.asObservable();
   }
 }
-enum ConnectionStateStub { Idle = 0, WebSocketConnecting = 1, Connected = 2, Disconnected = 3, WebSocketError = 4, PermanentFailure = 5 }
+enum ConnectionStateStub { Idle = 0, WebSocketConnecting = 1, Connected = 2, Disconnected = 3, WebSocketError = 4 }
 class ConnectionStateMachineStub {
   public state$ = new BehaviorSubject<ConnectionStateStub>(ConnectionStateStub.Idle);
   // Minimal status$ stream matching the shape AppComponent expects to subscribe to
