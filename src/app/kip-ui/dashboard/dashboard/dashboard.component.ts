@@ -3,7 +3,7 @@ import { GestureDirective, GesturePoint, TOUCH_DOUBLE_TAP_MS } from '../../../co
 import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 import { GridstackComponent, NgGridStackNode, NgGridStackWidget, NgGridStackOptions, elementCB, GridItemCompHTMLElement, nodesCB } from 'gridstack/dist/angular';
 import { GridItemHTMLElement, GridStack, GridStackNode, GridStackOptions } from 'gridstack';
-import { Dashboard, DashboardService, widgetOperation } from '../../../core/dashboard/dashboard.service';
+import { Dashboard, DashboardService } from '../../../core/dashboard/dashboard.service';
 import { DashboardScrollerComponent } from "../dashboard-scroller/dashboard-scroller.component";
 import { UUID } from '../../../core/utils/uuid.util';
 import { ToastService } from '../../../core/ui/toast.service';
