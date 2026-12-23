@@ -1,7 +1,7 @@
 import { DestroyRef, effect, inject, signal, untracked, Service } from '@angular/core';
 import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
-import { BehaviorSubject, distinctUntilChanged, filter, map, shareReplay, skip, take } from 'rxjs';
+import { Subject, distinctUntilChanged, filter, map, shareReplay, skip, take } from 'rxjs';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { ConfigService } from '../config/config.service';
@@ -28,7 +28,7 @@ export class DashboardService {
   /** The saved dashboards (`ConfigService`). They change only through this service's methods. */
   public readonly dashboards = this._config.dashboards;
   public readonly activeDashboard = signal<number | null>(null);
-  private _widgetAction = new BehaviorSubject<widgetOperation | null>(null);
+  private readonly _widgetAction = new Subject<widgetOperation>();
   public widgetAction$ = this._widgetAction.asObservable();
   /** The active dashboard is being edited. Its widgets take no input: see `WidgetHost2Component`. */
   public isEditMode = signal<boolean>(false);

@@ -170,35 +170,33 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     this._gridstack().grid?.setAnimation(this._previousEditMode);
     this.syncGridEmptyState();
 
-    this.dashboard.widgetAction$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe((action: widgetOperation | null) => {
-      if (action) {
-        const gridCmp = this._gridstack();
-        if (!gridCmp.grid) return;
-        const item = findGridItem(gridCmp.grid, action.id);
-        if (!item) return;
-        switch (action.operation) {
-          case 'delete':
-            this.deleteWidget(item);
-            break;
-          case 'duplicate':
-            this.duplicateWidget(item);
-            break;
-          case 'copy':
-            this.copyWidget(item);
-            break;
-          case 'cut':
-            this.copyWidget(item);
-            this.deleteWidget(item);
-            break;
-          case 'add':
-          case 'paste':
-            this.fillGroup(item, action.operation, action.point);
-            break;
-          default:
-            break;
-        }
-        this.publishDraft();
+    this.dashboard.widgetAction$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe(action => {
+      const gridCmp = this._gridstack();
+      if (!gridCmp.grid) return;
+      const item = findGridItem(gridCmp.grid, action.id);
+      if (!item) return;
+      switch (action.operation) {
+        case 'delete':
+          this.deleteWidget(item);
+          break;
+        case 'duplicate':
+          this.duplicateWidget(item);
+          break;
+        case 'copy':
+          this.copyWidget(item);
+          break;
+        case 'cut':
+          this.copyWidget(item);
+          this.deleteWidget(item);
+          break;
+        case 'add':
+        case 'paste':
+          this.fillGroup(item, action.operation, action.point);
+          break;
+        default:
+          break;
       }
+      this.publishDraft();
     });
   }
 
