@@ -230,30 +230,9 @@ export class DataService implements OnDestroy {
     })
 
     // Observer router of Delta service Notification updates
-    this.delta.subscribeNotificationsUpdates().pipe(takeUntilDestroyed(this._destroyRef)).subscribe((msg: PathValue) => {
-      const cleanedPath = msg.path.replace('notifications.', 'self.');
-      // A notification is cleared by sending null.
-      const nextState = (msg.value as ISignalKNotification | null)?.state ?? States.Normal;
-
-      const pathItem = this._skData.get(cleanedPath);
-      if (pathItem && pathItem.state !== nextState) {
-        pathItem.state = nextState;
-
-        this._pathUpdates$.next({
-          fullPath: cleanedPath,
-          kind: 'state'
-        });
-
-        const pathRegisterItems = this._pathRegisterByPath.get(cleanedPath);
-        if (pathRegisterItems?.length) {
-          for (const registration of pathRegisterItems) {
-            registration._pathState$.next(pathItem.state);
-          }
-        }
-      } else if (!pathItem) {
-        this._pendingPathStates.set(cleanedPath, nextState);
-      }
-
+    this.delta.subscribeNotificationsUpdates().pipe(takeUntilDestroyed(this._destroyRef)).subscribe(msg => {
+      // Another vessel's notification says nothing of this vessel's paths.
+      if (msg.context === this._selfUrn) this.applyNotificationState(msg);
       this._skNotificationMsg$.next(msg);
     });
 
@@ -261,6 +240,26 @@ export class DataService implements OnDestroy {
     this.delta.subscribeSelfUpdates().pipe(takeUntilDestroyed(this._destroyRef)).subscribe(self => {
       this.setSelfUrn(self);
     });
+  }
+
+  /** Gives a path of this vessel the state of its notification: now, or once the path has a value. */
+  private applyNotificationState(msg: PathValue): void {
+    const fullPath = msg.path.replace('notifications.', `${SELFROOTDEF}.`);
+    // A notification is cleared by sending null.
+    const state = (msg.value as ISignalKNotification | null)?.state ?? States.Normal;
+
+    const pathItem = this._skData.get(fullPath);
+    if (!pathItem) {
+      this._pendingPathStates.set(fullPath, state);
+      return;
+    }
+    if (pathItem.state === state) return;
+
+    pathItem.state = state;
+    this._pathUpdates$.next({ fullPath, kind: 'state' });
+    for (const registration of this._pathRegisterByPath.get(fullPath) ?? []) {
+      registration._pathState$.next(state);
+    }
   }
 
   /**

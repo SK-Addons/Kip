@@ -208,8 +208,8 @@ describe('AisProcessingService target eviction (bounds unbounded growth)', () =>
   let service: AisProcessingService;
   const EVENT_TS = new Date('2026-06-24T00:00:00Z').getTime();
 
-  function makeEvent(fullPath: string, value: unknown): IPathUpdateWithPath {
-    return { path: fullPath, update: { data: { value, timestamp: new Date(EVENT_TS) }, state: 'normal' } } as IPathUpdateWithPath;
+  function makeEvent(fullPath: string, value: unknown, timestampMs = EVENT_TS): IPathUpdateWithPath {
+    return { path: fullPath, update: { data: { value, timestamp: new Date(timestampMs) }, state: 'normal' } } as IPathUpdateWithPath;
   }
   function push(fullPath: string, value: unknown): void {
     stream$.next(makeEvent(fullPath, value));
@@ -267,6 +267,16 @@ describe('AisProcessingService target eviction (bounds unbounded growth)', () =>
     const [track] = service.targets() as AisVessel[];
     expect(track.position).toEqual({ latitude: 45.5, longitude: -73.5 });
     expect(track.closestApproach?.distance).toBeUndefined();
+  });
+
+  it('keeps a target still heard from when one of its old values times out', () => {
+    const target = 'vessels.urn:mrn:imo:mmsi:123456789';
+    push(`${target}.navigation.position.latitude`, 45.5);
+    // Signal K gives a timed-out value the time of its last reading.
+    stream$.next(makeEvent(`${target}.navigation.destination.commonName`, null, EVENT_TS - 2 * internals().targetTtlMs));
+
+    internals().evictStaleTracks(EVENT_TS);
+    expect(internals().tracks.size).toBe(1);
   });
 
   it('keeps tracks that were updated within the TTL', () => {

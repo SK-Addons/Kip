@@ -1,10 +1,10 @@
 import { DestroyRef, inject, OnDestroy, Service } from '@angular/core';
-import type { PathValue, PathValueState } from '@signalk/server-api';
+import type { PathValueState } from '@signalk/server-api';
 import { filter, Observable, Subject } from 'rxjs';
 import { webSocket, WebSocketSubject } from 'rxjs/webSocket';
 
 import { ISignalKDeltaMessage, ISignalKMeta, ISignalKUpdateMessage } from '../interfaces/signalk-interfaces';
-import { IMeta, IPathValueData } from "../interfaces/app-interfaces";
+import { IMeta, INotificationDelta, IPathValueData } from "../interfaces/app-interfaces";
 import { SignalKConnectionService, IEndpointStatus } from './signalk-connection.service'
 import { AuthenticationService } from '../session/authentication.service';
 import { ConnectionStateMachine, ConnectionState } from './connection-state-machine.service';
@@ -26,7 +26,7 @@ export class SignalKDeltaService implements OnDestroy {
   // Signal K Requests message stream Observable
   private _skRequests$ = new Subject<ISignalKDeltaMessage>();
   // Signal K Notifications message stream Observable
-  private _skNotificationsMsg$ = new Subject<PathValue>();
+  private _skNotificationsMsg$ = new Subject<INotificationDelta>();
   // Signal K data path message stream Observable
   private _skValue$ = new Subject<IPathValueData>();
   // Signal K Metadata message stream Observer
@@ -238,7 +238,7 @@ export class SignalKDeltaService implements OnDestroy {
         const resolvedContext = this.resolveContext(context);
         update.values.forEach(item => {
           if (item.path.startsWith("notifications.")) {  // It's a notification message, pass to notification service
-            this._skNotificationsMsg$.next(item);
+            this._skNotificationsMsg$.next({ ...item, context: resolvedContext });
             return;
           }
 
@@ -406,7 +406,7 @@ export class SignalKDeltaService implements OnDestroy {
     return this._skRequests$.asObservable();
   }
 
-  public subscribeNotificationsUpdates(): Observable<PathValue> {
+  public subscribeNotificationsUpdates(): Observable<INotificationDelta> {
     return this._skNotificationsMsg$.asObservable();
   }
 

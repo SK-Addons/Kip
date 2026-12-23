@@ -38,7 +38,6 @@ export class WidgetRacerTimerComponent {
   public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
     supportAutomaticHistoricalSeries: false,
     displayName: 'TTS',
-    nextDashboard: 0,
     playBeeps: true,
     filterSelfPaths: true,
     paths: {

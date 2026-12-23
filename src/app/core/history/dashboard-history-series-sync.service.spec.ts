@@ -8,6 +8,7 @@ import { AuthenticationService } from '../session/authentication.service';
 import { DashboardHistorySeriesSyncService } from './dashboard-history-series-sync.service';
 import type { IKipSeriesDefinition } from '../contracts/kip-series-contract';
 import { KipSeriesApiClientService } from './kip-series-api-client.service';
+import { ConnectionStateMachine } from '../signalk/connection-state-machine.service';
 import { IEndpointStatus, SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { IWidget } from '../interfaces/widgets-interface';
 import { ConfigService, TConfigStatus } from '../config/config.service';
@@ -177,6 +178,7 @@ describe('DashboardHistorySeriesSyncService', () => {
     let configStatus: WritableSignal<TConfigStatus>;
     let canWrite: WritableSignal<boolean>;
     let recordingOff: WritableSignal<boolean>;
+    let connectionLoss: WritableSignal<{ lost: boolean; since: Date | null }>;
 
     beforeEach(() => {
         reconcileSpy = vi.fn().mockResolvedValue({
@@ -194,11 +196,13 @@ describe('DashboardHistorySeriesSyncService', () => {
         configStatus = signal<TConfigStatus>('ready');
         canWrite = signal(true);
         recordingOff = signal(false);
+        connectionLoss = signal({ lost: false, since: null });
         TestBed.configureTestingModule({
             providers: [
                 DashboardHistorySeriesSyncService,
                 { provide: DashboardService, useClass: DashboardServiceStub },
                 { provide: SignalKConnectionService, useClass: SignalKConnectionServiceStub },
+                { provide: ConnectionStateMachine, useValue: { dataStreamLost: connectionLoss } },
                 { provide: WidgetService, useValue: widgetServiceMock },
                 { provide: ConfigService, useValue: { status: configStatus } },
                 { provide: AuthenticationService, useValue: { canWrite } },
@@ -349,6 +353,61 @@ describe('DashboardHistorySeriesSyncService', () => {
         await vi.advanceTimersByTimeAsync(800);
 
         expect(reconcileSpy).not.toHaveBeenCalled();
+    });
+
+    describe('after a lost connection', () => {
+        const lose = (lost: boolean) => {
+            connectionLoss.set({ lost, since: lost ? new Date() : null });
+            TestBed.tick();
+        };
+        const start = async () => {
+            vi.useFakeTimers();
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            TestBed.inject(DashboardHistorySeriesSyncService);
+            connectionStub.serverServiceEndpoint$.next({
+                operation: 2, message: 'Connected', serverDescription: 'Signal K',
+                httpServiceUrl: 'http://localhost:3000/signalk/v1/api/', WsServiceUrl: 'ws://localhost:3000/signalk/v1/stream'
+            });
+            dashboardStub.dashboards.set([{ id: 'dash-1', name: 'Dashboard 1', icon: 'dashboard-dashboard', configuration: [createDataChartNode('chart-1', 'navigation.speedThroughWater')] }]);
+            await vi.advanceTimersByTimeAsync(800);
+        };
+
+        it('sends the series that failed again, once the connection is back', async () => {
+            reconcileSpy.mockResolvedValueOnce(null);
+            await start();
+            lose(true);
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(reconcileSpy).toHaveBeenCalledTimes(1);
+
+            lose(false);
+            await vi.advanceTimersByTimeAsync(800);
+            expect(reconcileSpy).toHaveBeenCalledTimes(2);
+            expect(reconcileSpy.mock.lastCall).toEqual(reconcileSpy.mock.calls[0]);
+        });
+
+        it('sends them again too when the failure is known only after the connection is back', async () => {
+            let fail!: (value: null) => void;
+            reconcileSpy.mockReturnValueOnce(new Promise(resolve => (fail = resolve)));
+            await start();
+            lose(true);
+            lose(false);
+            await vi.advanceTimersByTimeAsync(800);
+            expect(reconcileSpy).toHaveBeenCalledTimes(1);
+
+            fail(null);
+            await vi.advanceTimersByTimeAsync(0);
+            TestBed.tick();
+            await vi.advanceTimersByTimeAsync(800);
+            expect(reconcileSpy).toHaveBeenCalledTimes(2);
+        });
+
+        it('sends nothing again when the plugin has the series', async () => {
+            await start();
+            lose(true);
+            lose(false);
+            await vi.advanceTimersByTimeAsync(800);
+            expect(reconcileSpy).toHaveBeenCalledTimes(1);
+        });
     });
 
     it('should not reconcile dashboards that still have to be upgraded', async () => {

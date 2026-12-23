@@ -306,7 +306,8 @@ export class AisProcessingService {
   private applyAisUpdate(update: AisUpdate): void {
     const track = this.resolveTrack(update);
 
-    track.lastUpdateAt = update.timestampMs;
+    // A value Signal K times out comes with its old timestamp: it is no news of the target.
+    if (update.value !== null) track.lastUpdateAt = update.timestampMs;
     if (update.path.startsWith('navigation.closestApproach.') && this.isVesselLike(track) && !track.closestApproach) {
       track.closestApproach = {};
     }

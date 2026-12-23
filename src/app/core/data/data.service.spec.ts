@@ -14,7 +14,7 @@ describe('DataService', () => {
   let dataPathUpdates$: Subject<IPathValueData>;
   let metadataUpdates$: Subject<IMeta>;
   // Deltas arrive as JSON: plain strings where server-api types brand them (Path, Timestamp…).
-  let notificationUpdates$: Subject<{ path: string; value: unknown }>;
+  let notificationUpdates$: Subject<{ context: string; path: string; value: unknown }>;
   let selfUpdates$: Subject<string>;
 
   const subscription = signal<TSignalKSubscription>('all');
@@ -23,7 +23,7 @@ describe('DataService', () => {
     subscription.set('all');
     dataPathUpdates$ = new Subject<IPathValueData>();
     metadataUpdates$ = new Subject<IMeta>();
-    notificationUpdates$ = new Subject<{ path: string; value: unknown }>();
+    notificationUpdates$ = new Subject<{ context: string; path: string; value: unknown }>();
     selfUpdates$ = new Subject<string>();
 
     TestBed.configureTestingModule({
@@ -113,6 +113,7 @@ describe('DataService', () => {
     });
 
     notificationUpdates$.next({
+      context: 'self',
       path: 'notifications.electrical.batteries.10.capacity.stateOfCharge',
       value: {
         method: ['visual'],
@@ -135,16 +136,34 @@ describe('DataService', () => {
     dataPathUpdates$.next({ context: 'self', path: 'electrical.batteries.10.voltage', source: 'test-source', timestamp: '2026-01-01T00:00:01.000Z', value: 11 });
 
     const alarm = { method: ['visual'], state: States.Alarm, message: 'Low voltage' };
-    notificationUpdates$.next({ path: 'notifications.electrical.batteries.10.voltage', value: alarm });
+    notificationUpdates$.next({ context: 'self', path: 'notifications.electrical.batteries.10.voltage', value: alarm });
     expect(latest!.state).toBe(States.Alarm);
-    notificationUpdates$.next({ path: 'notifications.electrical.batteries.10.voltage', value: null });
+    notificationUpdates$.next({ context: 'self', path: 'notifications.electrical.batteries.10.voltage', value: null });
 
     expect(latest!.state).toBe(States.Normal);
     expect(received).toEqual([alarm, null]);
   });
 
+  it('keeps the state of our path when another vessel has a notification of the same name', () => {
+    const received: unknown[] = [];
+    let latest: IPathUpdate | undefined;
+    service.getNotificationMsgObservable().subscribe(message => received.push(message.value));
+    service.subscribePath('self.navigation.speedOverGround', 'default').subscribe(update => (latest = update));
+
+    const alarm = { method: ['visual'], state: States.Alarm, message: 'Too fast' };
+    const theirs = { context: 'vessels.urn:mrn:imo:mmsi:123456789', path: 'notifications.navigation.speedOverGround', value: alarm };
+    notificationUpdates$.next(theirs);
+    dataPathUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', source: 'test-source', timestamp: '2026-01-01T00:00:01.000Z', value: 3 });
+    notificationUpdates$.next(theirs);
+
+    expect(latest!.state).toBe(States.Normal);
+    // It still reaches the list of notifications.
+    expect(received).toEqual([alarm, alarm]);
+  });
+
   it('applies state when metadata is received before value and value arrives later', () => {
     notificationUpdates$.next({
+      context: 'self',
       path: 'notifications.electrical.batteries.10.current',
       value: {
         method: ['visual'],
