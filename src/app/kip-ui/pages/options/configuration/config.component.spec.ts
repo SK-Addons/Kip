@@ -7,7 +7,7 @@ import { StorageService } from '../../../../core/services/storage.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { ConfigService } from '../../../../core/config/config.service';
-import { SignInService } from '../../../../core/session/sign-in.service';
+import { SessionScopeService } from '../../../../core/session/session-scope.service';
 import { signal as storeSignal } from '@angular/core';
 
 const isSignedIn = signal(false);
@@ -39,7 +39,7 @@ describe('SettingsConfigComponent', () => {
     resetConfiguration: ReturnType<typeof vi.fn>;
     loadDemo: ReturnType<typeof vi.fn>;
   };
-  const signInIfExpected = vi.fn().mockResolvedValue(undefined);
+  const signInIfNeeded = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(async () => {
     isSignedIn.set(false);
@@ -65,7 +65,7 @@ describe('SettingsConfigComponent', () => {
       resetConfiguration: vi.fn().mockResolvedValue(true),
       loadDemo: vi.fn().mockResolvedValue(true)
     };
-    signInIfExpected.mockClear();
+    signInIfNeeded.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [SettingsConfigComponent],
@@ -77,7 +77,7 @@ describe('SettingsConfigComponent', () => {
         { provide: StorageService, useValue: storageMock },
         { provide: ToastService, useValue: toastMock },
         { provide: ConfigService, useValue: configMock },
-        { provide: SignInService, useValue: { signInIfExpected } }
+        { provide: SessionScopeService, useValue: { signInIfNeeded } }
       ]
     })
       .compileComponents();
@@ -109,7 +109,7 @@ describe('SettingsConfigComponent', () => {
       expect(localConfig.kipUUID()).not.toBe(id);
       expect(localConfig.signInExpected()).toBe(true);
       expect(toastMock.show).toHaveBeenCalledWith('Connection settings reset.', 3000, true, 'confirmation');
-      expect(signInIfExpected).toHaveBeenCalledOnce();
+      expect(signInIfNeeded).toHaveBeenCalledOnce();
     });
 
     it('D17 is greyed for a display with device access, which keeps its id', () => {

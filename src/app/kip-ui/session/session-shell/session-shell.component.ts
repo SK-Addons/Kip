@@ -5,6 +5,8 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { isAutoUpgradable } from '../../../core/config/config-file';
 import { ConfigService } from '../../../core/config/config.service';
+import { AuthenticationService } from '../../../core/session/authentication.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { ConfigurationUpgradeService } from '../../../core/config-upgrade/configuration-upgrade.service';
 import { DashboardHistorySeriesSyncService } from '../../../core/services/dashboard-history-series-sync.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
@@ -64,6 +66,18 @@ export class SessionShellComponent {
           .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe();
       }
+    });
+
+    // Where no sign-in showed to tell it (E6).
+    if (inject(AuthenticationService).consumeDeviceAccessEnded()) {
+      inject(ToastService).show('This display\'s device access was removed or has expired. Request it again in Settings › Connectivity, or sign in.', 0, false, 'issue');
+    }
+
+    // The whole configuration replaced while KIP shows it (Reset, Demo, Restore, an upgrade): it opens on its first
+    // dashboard. One replaced before (a first start) is the one the session opens with, on the page asked for.
+    const openedWith = this.config.replaced();
+    effect(() => {
+      if (this.config.replaced() !== openedWith) untracked(() => this.dashboard.openFirst());
     });
 
     // The upgrade's messages stay scrolled to the last one.

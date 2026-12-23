@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { createEnvironmentInjector, EnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import { AuthenticationService } from '../session/authentication.service';
 import { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
 import { ToastService } from '../services/toast.service';
 import { AppLifecycleService } from '../services/app-lifecycle.service';
+import type { IConfig } from '../interfaces/app-settings.interfaces';
 import { ConfigWriterService } from './config-writer.service';
 import type { IConfigOperation } from './config-targets';
 
@@ -240,9 +241,32 @@ describe('ConfigWriterService', () => {
     expect(sent).toEqual([0.3, 0.5]);
   });
 
-  it('writes each change in this browser before queue returns, so a reload right after keeps it', async () => {
+  /** A session of its own: a writer belongs to whoever it was created for. */
+  const startWithoutAccount = () => {
     session.set(sessionOf('anonymous'));
     identity.set('none');
+    writer = createEnvironmentInjector([ConfigWriterService], TestBed.inject(EnvironmentInjector)).get(ConfigWriterService);
+    writer.setActive(true);
+  };
+
+  it.each([
+    ['user:crew', 'user'],
+    ['none', 'anonymous']
+  ] as const)('replaces nothing once its user is gone: not the configuration of %s', async (next, kind) => {
+    localStorage.setItem('dashboardsConfig', '[{"id":"kept"}]');
+    session.set(sessionOf(kind));
+    identity.set(next);
+
+    const result = await writer.replace({ app: null, theme: null, dashboards: [] } as unknown as IConfig);
+
+    expect(result).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
+    expect(patch).not.toHaveBeenCalled();
+    expect(localStorage.getItem('dashboardsConfig')).toBe('[{"id":"kept"}]');
+    localStorage.clear();
+  });
+
+  it('writes each change in this browser before queue returns, so a reload right after keeps it', async () => {
+    startWithoutAccount();
     writer.queue([op('themeName', 'day', 'none')]);
     expect(JSON.parse(localStorage.getItem('themeConfig')!)).toEqual({ themeName: 'day' });
     await vi.advanceTimersByTimeAsync(0);
@@ -253,8 +277,7 @@ describe('ConfigWriterService', () => {
   });
 
   it('saves in this browser without an account', async () => {
-    session.set(sessionOf('anonymous'));
-    identity.set('none');
+    startWithoutAccount();
     writer.queue([op('themeName', 'night', 'none')]);
 
     await vi.advanceTimersByTimeAsync(500);

@@ -5,9 +5,6 @@ import { beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { DashboardService } from './dashboard.service';
 import { loadDashboards } from '../../../test-helpers/config.test-helper';
-import { ConfigService } from '../config/config.service';
-import { ConfigWriterService } from '../config/config-writer.service';
-import type { IAppConfig } from '../interfaces/app-settings.interfaces';
 
 describe('DashboardService', () => {
   let service: DashboardService;
@@ -94,19 +91,6 @@ describe('DashboardService', () => {
     service.delete('b');
     TestBed.tick();
     expect(service.activeDashboard()).toBe(1);
-  });
-
-  it('opens the first dashboard of a configuration that replaced the whole one', async () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    loadDashboards(['a', 'b'].map(id => ({ id, configuration: [] })));
-    service.activeDashboard.set(1);
-    vi.spyOn(TestBed.inject(ConfigWriterService), 'replace').mockResolvedValue({ ok: true, statusCode: 200, data: null });
-
-    await TestBed.inject(ConfigService).replaceDocument({ app: { configVersion: 13 } as IAppConfig, theme: null, dashboards: [{ id: 'c', configuration: [] }] });
-    TestBed.tick();
-
-    expect(service.activeDashboard()).toBe(0);
-    expect(navigate).toHaveBeenLastCalledWith(['/dashboard', 0]);
   });
 
   it('keeps its own copy of the widgets of a copied group', () => {

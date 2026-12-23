@@ -1,10 +1,10 @@
-import { inject, Injector, Service } from '@angular/core';
+import { DestroyRef, inject, Injector, Service } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { keptBrowserConfig } from '../config/config-targets';
 import { ConfigService } from '../config/config.service';
 import { SettingsSyncService } from '../config/settings-sync.service';
 import { ConfigurationUpgradeService } from '../config-upgrade/configuration-upgrade.service';
-import { AppNetworkInitService, TStartupOutcome } from '../services/app-initNetwork.service';
+import { AppNetworkInitService, TSessionStartOutcome } from '../services/app-initNetwork.service';
 import { DataService } from '../services/data.service';
 import { DatasetStreamService } from '../services/dataset-stream.service';
 import { DialogService } from '../services/dialog.service';
@@ -16,7 +16,7 @@ import { AuthenticationService } from './authentication.service';
  * first start of a user or device that has no configuration yet, then the handoff of the user's settings to the
  * sounds and the screen.
  *
- * @example if (await inject(SessionStartService).start() === 'restart') holdTheApp();
+ * @example const outcome = await session.get(SessionStartService).start();
  */
 @Service({ autoProvided: false })
 export class SessionStartService {
@@ -28,26 +28,30 @@ export class SessionStartService {
   private readonly upgrade = inject(ConfigurationUpgradeService);
   private readonly injector = inject(Injector);
 
+  /** Whom the session is for: the service is created with it. */
+  private readonly identity = this.auth.identity();
+
   constructor() {
     // The live data follow the server before the stream opens.
     inject(SignalKDeltaService);
     inject(DataService);
+    inject(DestroyRef).onDestroy(() => this.startup.endSession());
   }
 
   /**
    * Starts the session.
    *
-   * @returns 'restart' when KIP restarts: the page is going away. Else 'start'.
-   * @example if (await sessionStart.start() === 'restart') holdTheApp();
+   * @returns 'refused' when the server refused the configuration to this user or device. Else 'start'.
+   * @example if (await sessionStart.start() === 'refused') askToSignInAgain();
    */
-  public async start(): Promise<TStartupOutcome> {
+  public async start(): Promise<TSessionStartOutcome> {
     const outcome = await this.startup.startSession({
       config: this.config,
       firstStart: olderConfig => this.firstStart(olderConfig),
       datasets: this.datasets
     });
     // The configuration is read: the sounds and the screen start with the user's settings.
-    if (outcome !== 'restart') this.injector.get(SettingsSyncService);
+    if (outcome === 'start') this.injector.get(SettingsSyncService);
     return outcome;
   }
 
@@ -65,6 +69,8 @@ export class SessionStartService {
       browserConfig: keptBrowserConfig() !== null,
       device: this.auth.isDeviceSession()
     }));
+    // Someone else took over while the question waited: the answer is not theirs, and their own session starts next.
+    if (this.auth.identity() !== this.identity) return true;
     if (keep && olderConfig) {
       void this.upgrade.runUpgrade();
       return true;

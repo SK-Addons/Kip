@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  changeSpeedUnit, requestDeviceAccessAtStartup, restartsKip, sessionBlock, signInAsNewUser, speedUnit
+  changeSpeedUnit, requestDeviceAccessAtStartup, opensDashboard, sessionBlock, signInAsNewUser, speedUnit
 } from '../../support/kip';
 import { SignalKAdmin } from '../../support/signalk-admin';
 
@@ -36,7 +36,7 @@ test('D9 rights lowered while KIP runs: the server refuses the next save, and KI
 
 test('D9 a device lowered to read-only while KIP runs: the server refuses the next save, and KIP says so', async ({ page }) => {
   const clientId = await requestDeviceAccessAtStartup(page);
-  await restartsKip(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
+  await opensDashboard(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
 
   await admin.setDevicePermissions(clientId, 'readonly');
 

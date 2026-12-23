@@ -327,8 +327,8 @@ body {
 }
 
 /*************************************************************************
-*  Loading Spinner styles. Used during app bootstrap process (while
-*  executing app-initNetwork.service but before Angular has fully loaded)
+*  Loading Spinner styles. Used by index.html while KIP starts, before Angular runs,
+*  then by StartupScreenComponent between two sessions
 *************************************************************************/
 .loader-container {
   height: 100%;
@@ -349,7 +349,8 @@ body {
   transform-origin: bottom center;
 }
 
-#loader-status {
+#loader-status,
+.loader-status {
   position: absolute;
   bottom: 15dvh;
   left: 50%;

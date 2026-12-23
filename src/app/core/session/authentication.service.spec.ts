@@ -127,7 +127,7 @@ describe('AuthenticationService', () => {
       expect(service.session()).toMatchObject({ kind: 'user', name: 'captain' });
     });
 
-    it('restarts KIP when the first check got no answer and a later one finds a user', async () => {
+    it('tells a change of identity when the first check got no answer and a later one finds a user', async () => {
       let changes = 0;
       service.identityChanged$.subscribe(() => changes++);
 
@@ -265,6 +265,25 @@ describe('AuthenticationService', () => {
       expect(service.consumeDeviceAccessEnded()).toBe(false);
     });
 
+    it.each([
+      ['answers for the user of this browser', { status: 'loggedIn', username: 'skipper', userLevel: 'admin' }, 'user'],
+      ['gives no answer', null, 'signed-out']
+    ] as const)('E6 a refused device is one no more, even when the server %s', async (_case, status, kind) => {
+      storeDeviceToken(jwt({ device: 'kip-uuid' }));
+      create();
+      await answerStatus({ status: 'loggedIn', username: 'kip-uuid', userLevel: 'readwrite', readOnlyAccess: false });
+      expect(service.isDeviceSession()).toBe(true);
+
+      const refused = service.deviceAccessRefused();
+      const check = httpMock.expectOne(STATUS_URL);
+      if (status) check.flush(status);
+      else check.flush('Bad gateway', { status: 502, statusText: 'Bad Gateway' });
+      await refused;
+
+      expect(service.session().kind).toBe(kind);
+      expect(service.consumeDeviceAccessEnded()).toBe(true);
+    });
+
     describe('D12 request over HTTP', () => {
       const REQUESTS_URL = `${SERVER}/signalk/v1/access/requests`;
       const POLL_URL = `${SERVER}/signalk/v1/requests/r-1`;
@@ -294,10 +313,13 @@ describe('AuthenticationService', () => {
         expect(service.deviceAccessPending()).toBe(true);
         await answer({ state: 'PENDING' });
         await answer({ state: 'COMPLETED', accessRequest: { permission: 'APPROVED', token } });
+        await vi.advanceTimersByTimeAsync(0);
+        httpMock.expectOne(STATUS_URL).flush({ status: 'loggedIn', username: 'kip-uuid', userLevel: 'readwrite' });
+        // Approved means signed in: the session is checked first.
         expect(await outcome).toBe('approved');
+        expect(service.isDeviceSession()).toBe(true);
         expect(service.deviceAccessPending()).toBe(false);
         expect(service.deviceTokenToSend()).toBe(token);
-        httpMock.expectOne(STATUS_URL).flush({ status: 'loggedIn', username: 'kip-uuid', userLevel: 'readwrite' });
       });
 
       it('E7 reports a denied request', async () => {
@@ -360,6 +382,18 @@ describe('AuthenticationService', () => {
         expect(service.deviceAccessPending()).toBe(false);
         await vi.advanceTimersByTimeAsync(2000);
         expect(await outcome).toBe('cancelled');
+      });
+
+      it('keeps no token that arrives once cancelled: the display would sign in on its own', async () => {
+        const outcome = send();
+        await vi.advanceTimersByTimeAsync(2000);
+        const poll = httpMock.expectOne(POLL_URL);
+
+        service.cancelDeviceAccessRequest();
+        poll.flush({ state: 'COMPLETED', accessRequest: { permission: 'APPROVED', token: jwt({ device: 'kip-uuid' }) } });
+
+        expect(await outcome).toBe('cancelled');
+        expect(service.deviceTokenToSend()).toBeNull();
       });
     });
 

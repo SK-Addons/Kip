@@ -13,8 +13,7 @@ describe('SignInDialogComponent', () => {
   const session = signal<ISession>(sessionOf('signed-out'));
   const auth = {
     session,
-    login: vi.fn<(user: string, password: string) => Promise<ISkHttpError | null>>(),
-    consumeDeviceAccessEnded: vi.fn(() => false)
+    login: vi.fn<(user: string, password: string) => Promise<ISkHttpError | null>>()
   };
   const dialogRef = { close: vi.fn() };
 
@@ -30,7 +29,7 @@ describe('SignInDialogComponent', () => {
     }
   };
 
-  const open = (startup: boolean, kind: ISession['kind'] = 'signed-out', overrides: Partial<ISession> = {}): void => {
+  const open = (startup: boolean, kind: ISession['kind'] = 'signed-out', overrides: Partial<ISession> = {}, notice?: string): void => {
     session.set(sessionOf(kind, overrides));
     auth.login.mockReset();
     dialogRef.close.mockClear();
@@ -39,20 +38,15 @@ describe('SignInDialogComponent', () => {
       providers: [
         { provide: AuthenticationService, useValue: auth },
         { provide: MatDialogRef, useValue: dialogRef },
-        { provide: MAT_DIALOG_DATA, useValue: { startup } }
+        { provide: MAT_DIALOG_DATA, useValue: { startup, notice } }
       ]
     });
     fixture = TestBed.createComponent(SignInDialogComponent);
     fixture.detectChanges();
   };
 
-  it.each([
-    [true, true, true],
-    [true, false, false],
-    [false, true, false]
-  ])('E6 at startup %s, device access just ended %s: the dialog says why it shows (%s)', (startup, ended, shown) => {
-    auth.consumeDeviceAccessEnded.mockReturnValueOnce(ended);
-    open(startup);
+  it.each([['Your session has ended.', true], [undefined, false]] as const)('says why it shows, when there is a reason (%s)', (notice, shown) => {
+    open(true, 'signed-out', {}, notice);
 
     expect(element().querySelector('.sign-in-notice') !== null).toBe(shown);
   });

@@ -113,7 +113,6 @@ bootstrapApplication(AppComponent, {
     AuthenticationService,
     SignalKConnectionService,
     ConnectionStateMachine,
-    AppNetworkInitService,
     provideMarkdown(),
     provideHttpClient(withInterceptorsFromDi()),
     provideRouter(routes, withHashLocation()),
@@ -127,16 +126,15 @@ bootstrapApplication(AppComponent, {
     provideAppInitializer(() => {
       inject(MatIconRegistry).addSvgIconSet(inject(DomSanitizer).bypassSecurityTrustResourceUrl('assets/svg/icons.svg'));
     }),
-    // KIP's startup, under the startup spinner: the app's part (connection, session check, sign-in), then the
-    // session's (configuration, first start, datasets, live data).
+    // KIP's startup, under the startup spinner: the app's part (connection, session check), then the sign-in when
+    // needed and the session's part (configuration, first start, datasets, live data).
     provideAppInitializer(async () => {
       const appNetInitSvc = inject(AppNetworkInitService);
       const sessionScope = inject(SessionScopeService);
-      // KIP restarts (reload, SSO provider): hold Angular's start, so no app service is created
-      // and nothing reads or writes a configuration on a page that is going away.
-      const hold = () => new Promise<never>(() => undefined);
-      if (await appNetInitSvc.initNetworkServices() === 'restart') await hold();
-      if (await sessionScope.start() === 'restart') await hold();
+      await appNetInitSvc.initNetworkServices();
+      // The page leaves for the SSO provider: hold Angular's start, so nothing reads or writes a configuration on a
+      // page that is going away.
+      if (await sessionScope.start() === 'leaving') await new Promise<never>(() => undefined);
     }),
     // Ensure overlays (dialogs/bottom sheets) close on route navigation,
     // including standard routerLink clicks from overlay content.

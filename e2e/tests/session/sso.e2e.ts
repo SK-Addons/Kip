@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { bench } from '../../support/bench';
-import { action, openKip, restartsKip, sessionBlock, signIn, signInAtProvider } from '../../support/kip';
+import { action, openKip, opensDashboard, sessionBlock, signIn, signInAtProvider } from '../../support/kip';
 
 // A server with SSO and no anonymous read (M3−). The provider uses a self-signed certificate.
 test.use({ ignoreHTTPSErrors: true });
@@ -12,7 +12,7 @@ test.describe('SSO sign-in from the dialog', () => {
     await openKip(page);
 
     await action(page, 'sso').click();
-    await restartsKip(page, () => signInAtProvider(page, bench.ssoUsers.crew));
+    await opensDashboard(page, () => signInAtProvider(page, bench.ssoUsers.crew));
 
     const session = await sessionBlock(page);
     await expect(session.locator('h3')).toHaveText(`Signed in as: ${bench.ssoUsers.crew}`);
@@ -23,7 +23,7 @@ test.describe('SSO sign-in from the dialog', () => {
     await openKip(page);
 
     await action(page, 'use-account').click();
-    await restartsKip(page, () => signIn(page, bench.users.readWrite));
+    await opensDashboard(page, () => signIn(page, bench.users.readWrite));
 
     await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Signed in as: ${bench.users.readWrite}`);
   });
@@ -31,15 +31,32 @@ test.describe('SSO sign-in from the dialog', () => {
   test('D15 Sign out leaves Signal K only: the dialog shows, and the provider signs in again without its form', async ({ page }) => {
     await openKip(page);
     await action(page, 'sso').click();
-    await restartsKip(page, () => signInAtProvider(page, bench.ssoUsers.guest));
+    await opensDashboard(page, () => signInAtProvider(page, bench.ssoUsers.guest));
     await sessionBlock(page);
 
     await action(page, 'sign-out').click();
 
     await expect(action(page, 'sso')).toBeVisible({ timeout: 30_000 });
-    // The provider's session is still open: no form this time. KIP comes back to the page it left.
+    // The provider's session is still open: no form this time. After a Sign out, KIP opens its first dashboard.
+    await opensDashboard(page, () => action(page, 'sso').click());
+    await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Signed in as: ${bench.ssoUsers.guest}`);
+  });
+});
+
+test.describe('Switch user with SSO', () => {
+  test.use({ baseURL: bench.servers.sso });
+
+  test('L-B7 the provider sends KIP back to the page it left', async ({ page }) => {
+    await openKip(page);
+    await action(page, 'use-account').click();
+    await opensDashboard(page, () => signIn(page, bench.users.readWrite));
+    const session = await sessionBlock(page);
+
+    await action(page, 'switch-user').click();
     await action(page, 'sso').click();
-    await expect(page.locator('section[aria-label="Session"] h3')).toHaveText(`Signed in as: ${bench.ssoUsers.guest}`, { timeout: 30_000 });
+    await signInAtProvider(page, bench.ssoUsers.crew);
+
+    await expect(session.locator('h3')).toHaveText(`Signed in as: ${bench.ssoUsers.crew}`, { timeout: 30_000 });
   });
 });
 
@@ -49,14 +66,14 @@ test.describe('automatic SSO sign-in', () => {
   test('D14 at the first start KIP goes to the provider by itself', async ({ page }) => {
     await openKip(page);
 
-    await restartsKip(page, () => signInAtProvider(page, bench.ssoUsers.crew));
+    await opensDashboard(page, () => signInAtProvider(page, bench.ssoUsers.crew));
 
     await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Signed in as: ${bench.ssoUsers.crew}`);
   });
 
   test('D14 D15 after Sign out KIP does not go back to the provider by itself: the dialog shows', async ({ page }) => {
     await openKip(page);
-    await restartsKip(page, () => signInAtProvider(page, bench.ssoUsers.crew));
+    await opensDashboard(page, () => signInAtProvider(page, bench.ssoUsers.crew));
     await sessionBlock(page);
 
     await action(page, 'sign-out').click();
@@ -86,12 +103,12 @@ test.describe('automatic SSO sign-in', () => {
     // A session comes back (a local account here): the count starts over.
     await page.unroute(SSO_LOGIN);
     await action(page, 'use-account').click();
-    await restartsKip(page, () => signIn(page, bench.users.readWrite));
+    await opensDashboard(page, () => signIn(page, bench.users.readWrite));
 
     // The session ends (its cookie is gone): KIP goes to the provider by itself again.
     await page.context().clearCookies({ domain: 'localhost' });
     await openKip(page);
-    await restartsKip(page, () => signInAtProvider(page, bench.ssoUsers.crew));
+    await opensDashboard(page, () => signInAtProvider(page, bench.ssoUsers.crew));
     await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Signed in as: ${bench.ssoUsers.crew}`);
   });
 });

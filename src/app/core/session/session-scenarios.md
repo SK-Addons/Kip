@@ -103,8 +103,8 @@ load sample dashboards (for example on demo.signalk.org).
 
 - **Sign in, or continue without signing in** (sign-in dialog; "Continue without signing in" only when the
   server allows anonymous read). KIP remembers the choice in `connectionConfig.signInExpected`.
-- **Sign out** (KIP restarts without a user and does not ask again) or **Switch user** (the sign-in
-  dialog opens over KIP; signing in restarts KIP as that user, closing it changes nothing).
+- **Sign out** (KIP goes back to the startup sign-in) or **Switch user** (the sign-in dialog opens over
+  KIP; signing in shows the same page as that user, closing it changes nothing).
 - **Request device access** (only when nobody is signed in and the server accepts requests),
   **Cancel request**, **Remove device access**.
 - **Unsubscribe from remote sources** (`unsubscribeRemoteSources`, off by default): per display, applies at once (D19).
@@ -139,7 +139,7 @@ First start of a user or device with no configuration on the server yet (C2, C6)
   shows its progress, then the upgraded dashboards.
 
 A write of the active configuration the server refuses: KIP checks the session first. Signed out or
-another identity: KIP restarts (E4). Rights lowered: KIP keeps the changes in memory (S5) and tells the
+another identity: KIP follows it (§6). Rights lowered: KIP keeps the changes in memory (S5) and tells the
 user they are not saved. [ok]
 
 ## 4. Use cases
@@ -186,9 +186,9 @@ Check on device: B1 (continue, reload, no sign-in dialog), B3 with and without a
 - **U-C1 Everyone signed in at once on their own devices.** Each loads their own config. No one signs
   anyone else out. A crew member's change does not appear for the skipper. [ok]
 - **U-C2 Shared helm tablet.** Skipper signed in → Switch user → crew member signs in → the tablet
-  restarts with the crew member's config. [ok]
+  goes on with the crew member's config, on the same page (L-B1). [ok]
 - **U-C3 Admin UI in the same browser.** The skipper signs in to the Admin UI as another user in another
-  tab: KIP sees a new identity and restarts with that user's config. Never writes the old config to the
+  tab: KIP sees a new identity and goes on with that user's config (L-D1). Never writes the old config to the
   new user. [ok] On a device display, KIP ignores it and stays the device. [ok]
 - **U-C4 The skipper signs out on their phone.** The fixed display and the crew devices keep running. [ok]
 
@@ -256,8 +256,8 @@ What happens to a running KIP. Applies to every participant unless said.
 - **E2 Server restarts, network lost, at sea out of Wi-Fi range.** KIP keeps the last known session and
   reconnects; no sign-in dialog because of a failed check. [ok]
 - **E3 Back on the KIP tab, or the PWA resumes.** KIP checks the session again. [ok]
-- **E4 Cookie expired (device off for days).** P1/P2/P3: sign-in dialog at the next start or check, then
-  their own config. [ok]
+- **E4 Cookie expired (device off for days).** P1/P2/P3: startup sign-in at the next start or check, then
+  their own config (L-C3). [ok]
 - **E5 The user's or device's rights change in the Admin UI.** Applied at the next session check: the
   Session block shows the new level. What a save does then belongs to the configuration (D9). [ok]
 - **E6 Device token revoked or expired.** The token does not renew itself. KIP deletes it at once, tells
@@ -279,13 +279,60 @@ What happens to a running KIP. Applies to every participant unless said.
   cookie was not set on this address). With automatic SSO, KIP tries again; after 3 automatic attempts
   in this tab it shows the sign-in dialog instead. A session that comes back resets the count. [ok]
 
-## 6. Sign-in dialog
+## 6. Sign-in, and where KIP opens
+
+One question decides what the user sees: **is there still a session to show behind the sign-in?**
+
+**KIP starts.** The sign-in shows over the startup spinner, only when nobody is signed in and either the
+server requires it or this display expects a user (`signInExpected`). Then KIP opens the address it was
+given, else its first dashboard.
+
+- **L-A1** Already signed in, or an approved device: no sign-in. [ok]
+- **L-A2** Nobody signed in, sign-in expected or required: startup sign-in first. [ok]
+- **L-A3** "Continue without signing in" chosen before, or security off: no sign-in. [ok]
+- **L-A4** No configuration yet: the first start (§3), its question included, then the first dashboard. [ok]
+- **L-A5** The admin left a template (S3): as L-A4, on the template's first dashboard. [ok]
+- **L-A6** SSO: the provider, then KIP opens the same way. [ok]
+- **L-A7** An address with a route is followed (`#/dashboard/3`, `#/options`), after the sign-in when one is
+  needed, also when the page is reloaded. A page or a dashboard that does not exist opens the first
+  dashboard. The Chartplotter's place follows the user's own setting. An address gives no right. [ok]
+
+**The user acts inside KIP**: the sign-in dialog opens over KIP, and KIP comes back to the same page. The
+startup sign-in never shows.
+
+- **L-B1** Switch user. [ok]
+- **L-B2** Sign in, from KIP used without an account. [ok]
+- **L-B3** The dialog is closed: nothing changes. [ok]
+- **L-B4** Wrong password: the dialog stays, with the error. [ok]
+- **L-B5** The new user has no configuration: the first start, its question over the waiting screen, then the
+  same page. [ok]
+- **L-B6** The device access requested from the Session block is approved. [ok]
+- **L-B7** Switch user with SSO: the provider, then the same page. [ok]
+
+**No session is left**: KIP goes back to the startup sign-in, with nothing of the previous user behind it,
+then opens the first dashboard. "Continue without signing in" stays offered where the server allows reading.
+
+- **L-C1** Sign out. [ok]
+- **L-C2** Remove device access. [ok]
+- **L-C3** The session ended by itself (cookie expired, signed out in another tab, device access revoked): the
+  sign-in says why. [ok]
+- **L-C4** Reset connection, with nobody signed in and a server with security. [ok]
+
+**Someone else signs in, in another tab of this browser**:
+
+- **L-D1** KIP follows without asking and stays on its page; from a dashboard, it opens the new user's first
+  one. The startup sign-in, when it shows, gives way to them. [ok]
+
+In every case the page is not reloaded, except to go to the SSO provider. While a session is replaced, KIP
+shows its background, then the startup spinner if it takes long. If the change fails, KIP reloads the page.
+
+### The sign-in dialog
 
 - **At startup** (KIP still loading): the dialog shows over the startup spinner, without dimming it. It
   cannot be closed (no close button, no Escape). Its low-key action, left of Sign in, depends on the
   server: "Continue without signing in" when it allows anonymous read; else "Request device access"
   when it accepts device access requests (the only way for a fixed display to connect there); else
-  none. Signing in restarts KIP as that user. [ok]
+  none. A step back in the browser does not close it. [ok]
 - **Once KIP runs** (Sign in, Switch user): the dialog opens over KIP with KIP's usual dialog backdrop,
   closes with its close button or Escape, and shows neither the continue link nor the server line. [ok]
 - **Server with SSO (M3):** "Sign in with <provider>" comes first, with a line saying it opens the
@@ -349,8 +396,8 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   tab cannot keep the count. Otherwise the dialog shows, SSO button included.
 - **D15 Sign out with SSO.** Sign out signs out of Signal K only, as for a local account; the provider
   session stays open. Sign out sets `signInExpected` to false, so KIP does not go back to the provider
-  by itself (D14): in M3− the dialog shows, in M3+ KIP continues without signing in. Signing in as
-  someone else uses the form, or signing out at the provider.
+  by itself (D14): the startup sign-in shows (L-C1); reloaded there, it shows again in M3−, and KIP
+  starts without signing in in M3+. Signing in as someone else uses the form, or signing out at the provider.
 - **D16 What KIP offers follows the session's rights.** Changing data or KIP's records on the server
   (remote control, history series) needs Read/Write; reading or changing a plugin's configuration needs
   Admin; security off allows both. KIP skips what the rights forbid instead of getting a refusal, and
@@ -362,7 +409,7 @@ configuration is saved is not its subject: the Configuration page shows that (#1
 - **D18 Resetting the connection applies at once.** The display gets a new id, `signInExpected` is set
   again and remote sources come back, without restarting KIP: remote control leaves the old id and goes on
   under the new one, KIP stops waiting on a device access request sent under the old id and sends any new one
-  under the new id, and with no session KIP asks to sign in as a start would (D14, else the dialog over KIP).
+  under the new id, and with no session KIP goes back to the startup sign-in (L-C4).
 - **D19 Remote sources follow the choice at once.** Turned off, KIP drops what it received from other
   vessels and aids to navigation, then opens its WebSocket again for this vessel only; turned on, it opens
   it again for every context. Opening it again is not a lost connection. Without a connection, the choice

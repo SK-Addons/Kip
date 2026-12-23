@@ -1,11 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '../config/config.service';
 import { SettingsSyncService } from '../config/settings-sync.service';
 import { ConfigurationUpgradeService } from '../config-upgrade/configuration-upgrade.service';
-import { AppNetworkInitService, ISessionStartParts, TStartupOutcome } from '../services/app-initNetwork.service';
+import { AppNetworkInitService, ISessionStartParts, TSessionStartOutcome } from '../services/app-initNetwork.service';
 import { DataService } from '../services/data.service';
 import { DatasetStreamService } from '../services/dataset-stream.service';
 import { DialogService } from '../services/dialog.service';
@@ -14,21 +14,23 @@ import { AuthenticationService } from './authentication.service';
 import { SessionStartService } from './session-start.service';
 
 describe('SessionStartService', () => {
-  let startSession: ReturnType<typeof vi.fn<(parts: ISessionStartParts) => Promise<TStartupOutcome>>>;
+  let startSession: ReturnType<typeof vi.fn<(parts: ISessionStartParts) => Promise<TSessionStartOutcome>>>;
   let settingsSynced: ReturnType<typeof vi.fn<() => void>>;
   let openFirstStartDialog: ReturnType<typeof vi.fn>;
   let runUpgrade: ReturnType<typeof vi.fn>;
+  const endSession = vi.fn();
   const isDeviceSession = signal(false);
+  const identity = signal('user:skipper');
   const config = { loadForSession: vi.fn(), resetConfiguration: vi.fn(), replaceDocument: vi.fn() };
   const datasets = { waitUntilReady: vi.fn() };
 
-  const startWith = (outcome: TStartupOutcome): SessionStartService => {
+  const startWith = (outcome: TSessionStartOutcome): SessionStartService => {
     startSession.mockResolvedValue(outcome);
     return TestBed.inject(SessionStartService);
   };
 
   beforeEach(() => {
-    startSession = vi.fn<(parts: ISessionStartParts) => Promise<TStartupOutcome>>();
+    startSession = vi.fn<(parts: ISessionStartParts) => Promise<TSessionStartOutcome>>();
     settingsSynced = vi.fn<() => void>();
     openFirstStartDialog = vi.fn();
     runUpgrade = vi.fn().mockResolvedValue(undefined);
@@ -37,12 +39,12 @@ describe('SessionStartService', () => {
     isDeviceSession.set(false);
     TestBed.configureTestingModule({
       providers: [
-        { provide: AppNetworkInitService, useValue: { startSession } },
+        { provide: AppNetworkInitService, useValue: { startSession, endSession } },
         { provide: ConfigService, useValue: config },
         { provide: DatasetStreamService, useValue: datasets },
         { provide: SignalKDeltaService, useValue: {} },
         { provide: DataService, useValue: {} },
-        { provide: AuthenticationService, useValue: { isDeviceSession } },
+        { provide: AuthenticationService, useValue: { isDeviceSession, identity } },
         { provide: DialogService, useValue: { openFirstStartDialog } },
         { provide: ConfigurationUpgradeService, useValue: { runUpgrade } },
         { provide: SettingsSyncService, useFactory: () => { settingsSynced(); return {}; } }
@@ -68,10 +70,19 @@ describe('SessionStartService', () => {
     expect(settingsSynced).toHaveBeenCalledOnce();
   });
 
-  it('hands nothing on a page that restarts', async () => {
-    await startWith('restart').start();
+  it('hands nothing when the server refused the configuration', async () => {
+    await startWith('refused').start();
 
     expect(settingsSynced).not.toHaveBeenCalled();
+  });
+
+  it('ends what it opened when the session ends', () => {
+    startWith('start');
+    expect(endSession).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+
+    expect(endSession).toHaveBeenCalledOnce();
   });
 
   describe('first start on the server (C2, C6), during the startup', () => {
@@ -127,6 +138,24 @@ describe('SessionStartService', () => {
 
       expect(config.replaceDocument).not.toHaveBeenCalled();
       expect(config.resetConfiguration).toHaveBeenCalled();
+      expect(saved).toBe(true);
+    });
+
+    it('saves nothing when someone else signed in while the question waited', async () => {
+      const answer = new Subject<boolean>();
+      openFirstStartDialog.mockReturnValue(answer);
+      startSession.mockImplementation(async parts => {
+        saved = await parts.firstStart(true);
+        return 'start';
+      });
+      const started = TestBed.inject(SessionStartService).start();
+
+      identity.set('user:crew');
+      answer.next(false);
+      await started;
+      identity.set('user:skipper');
+
+      expect(config.resetConfiguration).not.toHaveBeenCalled();
       expect(saved).toBe(true);
     });
 

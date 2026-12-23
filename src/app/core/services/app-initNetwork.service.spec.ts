@@ -4,16 +4,16 @@ import { BehaviorSubject, Subject, of } from 'rxjs';
 
 import { LocalConfigService } from '../config/local-config.service';
 import { configAccessFor } from '../config/config-access';
-import { AppNetworkInitService, TStartupOutcome } from './app-initNetwork.service';
+import { AppNetworkInitService, TSessionStartOutcome } from './app-initNetwork.service';
 import { SignalKConnectionService } from './signalk-connection.service';
 import { AuthenticationService } from '../session/authentication.service';
 import { SsoSignInService } from '../session/sso-sign-in.service';
 import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './connection-state-machine.service';
 import { InternetReachabilityService } from './internet-reachability.service';
 import { DialogService } from './dialog.service';
-import { Injector, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import type { TSessionKind, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
-import { sessionOf } from '../../../test-helpers/session.test-helper';
+import { fakeAuthSignals, sessionOf } from '../../../test-helpers/session.test-helper';
 
 describe('AppNetworkInitService', () => {
     let service: AppNetworkInitService;
@@ -27,23 +27,18 @@ describe('AppNetworkInitService', () => {
         serverServiceEndpoint$: new BehaviorSubject({ operation: 0, httpServiceUrl: null })
     };
 
-    const isSignedIn = signal(false);
     const session = signal(sessionOf('unknown'));
     const mockAuth = {
-        isSignedIn,
-        session,
+        ...fakeAuthSignals(session),
         refreshLoginStatus: vi.fn(),
         requestDeviceAccess: vi.fn(),
         cancelDeviceAccessRequest: vi.fn(),
         logout: vi.fn().mockResolvedValue(undefined),
-        isDeviceSession: signal(false),
-        deviceAccessRefused: vi.fn(),
-        identity: signal('none'),
+        consumeDeviceAccessEnded: vi.fn(() => false),
         identityChanged$: new Subject<void>()
     };
     /** The session the server reports at startup. */
     const startWith = (kind: TSessionKind, level: TSkUserLevel | null = kind === 'user' || kind === 'device' ? 'readwrite' : null): void => {
-        isSignedIn.set(kind === 'user' || kind === 'device');
         session.set(sessionOf(kind, { level }));
         mockAuth.refreshLoginStatus.mockResolvedValue(sessionOf(kind, { level }));
     };
@@ -52,7 +47,8 @@ describe('AppNetworkInitService', () => {
         openSignInDialog: vi.fn(),
         openDeviceAccessDialog: vi.fn(),
         openDeviceAccessWaitDialog: vi.fn(),
-        openChoiceDialog: vi.fn().mockReturnValue(of(true))
+        openChoiceDialog: vi.fn().mockReturnValue(of(true)),
+        closeAll: vi.fn().mockResolvedValue(undefined)
     };
 
     const mockConnectionStateMachine = {
@@ -62,6 +58,7 @@ describe('AppNetworkInitService', () => {
         getHttpRetryWindowMs: vi.fn().mockReturnValue(4321),
         isHTTPConnected: vi.fn().mockReturnValue(false),
         enableWebSocketMode: vi.fn(),
+        stopWebSocket: vi.fn(),
         startWebSocketConnection: vi.fn()
     };
 
@@ -80,15 +77,6 @@ describe('AppNetworkInitService', () => {
     };
     /** The session's first start: here, it gives a configuration at once. */
     const firstStart = vi.fn().mockResolvedValue(true);
-
-    const mockInjector = {
-        get: vi.fn().mockImplementation((token: unknown) => {
-            if (token === DialogService) {
-                return mockDialogs;
-            }
-            return null;
-        })
-    };
 
     let fonts: PropertyDescriptor | undefined;
 
@@ -121,15 +109,28 @@ describe('AppNetworkInitService', () => {
             { provide: SsoSignInService, useValue: mockSso },
                 { provide: ConnectionStateMachine, useValue: mockConnectionStateMachine },
                 { provide: InternetReachabilityService, useValue: mockInternetReachability },
-                { provide: Injector, useValue: mockInjector }
+                { provide: DialogService, useValue: mockDialogs }
             ]
         });
         service = TestBed.inject(AppNetworkInitService);
     });
 
-    /** Runs the whole startup: the app's part, then the session's part, as the router starts it. */
-    const start = async (): Promise<TStartupOutcome> => {
-        if (await service.initNetworkServices() === 'restart') return 'restart';
+    /** Someone signs in while KIP waits. */
+    const become = (kind: 'user' | 'device') => {
+        session.set(sessionOf(kind, { name: 'someone', level: 'readwrite' }));
+        mockAuth.identityChanged$.next();
+    };
+
+    /** The user signs in with the dialog. */
+    const signsIn = () => {
+        become('user');
+        return of('signed-in');
+    };
+
+    /** Runs the whole startup, as SessionScopeService does: the app's part, the sign-in when needed, the session's part. */
+    const start = async (): Promise<TSessionStartOutcome | 'leaving'> => {
+        await service.initNetworkServices();
+        if (service.needsSignIn() && await service.signIn() === 'leaving') return 'leaving';
         return service.startSession({ config: mockConfig, firstStart, datasets: mockDatasetService });
     };
 
@@ -154,42 +155,72 @@ describe('AppNetworkInitService', () => {
             expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
         });
 
-        it('C5 asks to sign in over the startup spinner, then restarts as the user', async () => {
+        it('C5 L-A2 asks to sign in over the startup spinner, then goes on as the user', async () => {
             storeConnection(false);
             startWith('signed-out');
-            mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
-            const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
-            // The page reloads: the app does not start on it.
-            expect(await start()).toBe('restart');
-            expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
-            expect(reload).toHaveBeenCalled();
-            expect(mockConfig.loadForSession).not.toHaveBeenCalled();
-            expect(signedInExpected()).toBe(true);
-            // The page reloads: this startup does not open the WebSocket.
-            expect(mockConnectionStateMachine.enableWebSocketMode).not.toHaveBeenCalled();
+            mockDialogs.openSignInDialog.mockImplementation(() => signsIn());
+            expect(await start()).toBe('start');
+            expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true, undefined);
+            expect(mockConfig.loadForSession).toHaveBeenCalled();
+            expect(mockConnectionStateMachine.enableWebSocketMode).toHaveBeenCalled();
+        });
+
+        it('asks again, saying why, when the browser did not keep the sign-in', async () => {
+            storeConnection(true);
+            startWith('signed-out');
+            mockDialogs.openSignInDialog.mockReturnValueOnce(of('signed-in'))
+                .mockImplementation(() => signsIn());
+
+            expect(await start()).toBe('start');
+
+            expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(2);
+            expect(mockDialogs.openSignInDialog).toHaveBeenLastCalledWith(true, expect.stringContaining('cookies'));
+        });
+
+        it('connects first when KIP started before the server and a user signs in later', async () => {
+            startWith('open');
+            mockConnection.initializeConnection.mockRejectedValueOnce(new Error('no answer'));
+            mockConnectionStateMachine.currentState = ConnectionState.PermanentFailure;
+            await start();
+            mockConfig.loadForSession.mockClear();
+            mockConnection.initializeConnection.mockClear();
+
+            await service.startSession({ config: mockConfig, firstStart, datasets: mockDatasetService });
+
+            expect(mockConnection.initializeConnection).toHaveBeenCalledOnce();
+            expect(mockConfig.loadForSession).toHaveBeenCalledOnce();
+        });
+
+        it('asks again when the sign-in closes without an answer', async () => {
+            storeConnection(true);
+            startWith('signed-out');
+            mockDialogs.openSignInDialog.mockReturnValueOnce(of(undefined)).mockImplementation(() => signsIn());
+
+            expect(await start()).toBe('start');
+            expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(2);
         });
 
         it.each(['approved', 'denied'] as const)('D12 requests device access from the startup dialog (%s)', async outcome => {
             storeConnection(true);
             startWith('signed-out');
-            mockDialogs.openSignInDialog.mockReturnValueOnce(of('request-device')).mockReturnValue(of('signed-in'));
+            mockDialogs.openSignInDialog.mockReturnValueOnce(of('request-device')).mockImplementation(() => signsIn());
             mockDialogs.openDeviceAccessDialog.mockReturnValue(of(true));
             const waitClosed = new Subject<boolean>();
             mockDialogs.openDeviceAccessWaitDialog.mockReturnValue({ afterClosed: () => waitClosed, close: () => { waitClosed.next(true); waitClosed.complete(); } });
-            mockAuth.requestDeviceAccess.mockResolvedValue(outcome);
-            const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
+            mockAuth.requestDeviceAccess.mockImplementation(async () => {
+                if (outcome === 'approved') become('device');
+                return outcome;
+            });
 
             await start();
 
             expect(mockAuth.requestDeviceAccess).toHaveBeenCalledWith(TestBed.inject(LocalConfigService).kipUUID());
             if (outcome === 'approved') {
-                expect(reload).toHaveBeenCalledTimes(1);
                 expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(1);
             } else {
                 // Denied: told, then back to the sign-in dialog (signed in on the second try here).
                 expect(mockDialogs.openChoiceDialog).toHaveBeenCalledWith(expect.objectContaining({ title: 'Device access denied' }));
                 expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(2);
-                expect(reload).toHaveBeenCalledTimes(1);
             }
         });
 
@@ -211,7 +242,7 @@ describe('AppNetworkInitService', () => {
           startWithSso('signed-out', true);
           mockSso.autoSignIn.mockReturnValue('redirected');
           // The page leaves for the provider: the app does not start on it.
-          expect(await start()).toBe('restart');
+          expect(await start()).toBe('leaving');
           expect(mockSso.autoSignIn).toHaveBeenCalled();
           expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
           // The page is leaving: this startup does not go on.
@@ -222,34 +253,42 @@ describe('AppNetworkInitService', () => {
         it('D15 does not go to the provider by itself after a Sign out', async () => {
           storeConnection(false);
           startWithSso('signed-out', true);
-          mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
-          vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
+          mockDialogs.openSignInDialog.mockImplementation(() => signsIn());
           await start();
           expect(mockSso.autoSignIn).not.toHaveBeenCalled();
-          expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
+          expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true, undefined);
         });
 
         it.each(['exhausted', 'framed'] as const)('E11 shows the sign-in dialog when automatic SSO is refused (%s)', async outcome => {
           storeConnection(true);
           startWithSso('signed-out', true);
           mockSso.autoSignIn.mockReturnValue(outcome);
-          mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
-          vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
+          mockDialogs.openSignInDialog.mockImplementation(() => signsIn());
           await start();
-          expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
+          expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true, undefined);
         });
 
         it('D13 sends the page to the provider when the user chooses SSO, and remembers signing in', async () => {
           storeConnection(false);
           startWithSso('signed-out', false);
           mockDialogs.openSignInDialog.mockReturnValue(of('sso'));
-          const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
-          expect(await start()).toBe('restart');
+          expect(await start()).toBe('leaving');
           expect(mockSso.autoSignIn).not.toHaveBeenCalled();
           expect(mockSso.signIn).toHaveBeenCalledWith(expect.objectContaining({ providerName: 'SSO' }));
-          expect(reload).not.toHaveBeenCalled();
           expect(signedInExpected()).toBe(true);
           expect(mockConnectionStateMachine.enableWebSocketMode).not.toHaveBeenCalled();
+        });
+
+        it('D13 asks again, saying why, when the page around KIP does not let it leave', async () => {
+          storeConnection(false);
+          startWithSso('signed-out', false);
+          vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+          mockSso.signIn.mockImplementationOnce(() => { throw new Error('SecurityError'); });
+          mockDialogs.openSignInDialog.mockReturnValueOnce(of('sso')).mockImplementation(() => signsIn());
+
+          expect(await start()).toBe('start');
+
+          expect(mockDialogs.openSignInDialog).toHaveBeenLastCalledWith(true, expect.stringContaining('own tab'));
         });
 
         it('E11 starts the automatic attempts over once a user session comes back', async () => {
@@ -264,10 +303,8 @@ describe('AppNetworkInitService', () => {
             storeConnection(true);
             startWith('anonymous');
             mockDialogs.openSignInDialog.mockReturnValue(of('continue'));
-            const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
             expect(await start()).toBe('start');
-            expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
-            expect(reload).not.toHaveBeenCalled();
+            expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true, undefined);
             expect(signedInExpected()).toBe(false);
 
             mockDialogs.openSignInDialog.mockClear();
@@ -313,65 +350,83 @@ describe('AppNetworkInitService', () => {
             expect(mockConfig.loadForSession).toHaveBeenCalled();
         });
 
-        describe('when the server refuses the configuration (401) during startup', () => {
-            it('E4 asks to sign in, then restarts as that user', async () => {
+        describe('when the server refuses the configuration (401)', () => {
+            it('E4 E6 says so, and opens nothing for this user or device', async () => {
                 storeConnection(true);
                 startWith('user');
                 mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'error', status: 401 });
-                mockDialogs.openSignInDialog.mockReturnValue(of('signed-in'));
-                const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
 
-                await start();
+                expect(await start()).toBe('refused');
 
-                expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true);
-                expect(reload).toHaveBeenCalledTimes(1);
-                expect(mockAuth.logout).not.toHaveBeenCalled();
                 expect(mockConnectionStateMachine.enableWebSocketMode).not.toHaveBeenCalled();
             });
 
-            it('E6 forgets a device the server refuses, then restarts on the normal choice', async () => {
-                storeConnection(false);
-                startWith('device');
-                mockAuth.isDeviceSession.set(true);
-                mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'error', status: 401 });
-                const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
-
-                expect(await start()).toBe('restart');
-                mockAuth.isDeviceSession.set(false);
-
-                expect(mockAuth.deviceAccessRefused).toHaveBeenCalled();
-                expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
-                expect(reload).toHaveBeenCalledTimes(1);
-            });
-
-            it('starts degraded, without holding the startup, when signing out after a refusal fails too', async () => {
-            storeConnection(true);
-            startWith('user');
-            mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'error', status: 401 });
-            mockDialogs.openSignInDialog.mockReturnValue(of('continue'));
-            mockAuth.logout.mockRejectedValueOnce(new Error('server down'));
-            vi.spyOn(console, 'error').mockImplementation(() => undefined);
-
-            expect(await start()).toBe('start');
-
-            let status: unknown;
-            service.bootstrapStatus$.subscribe(value => status = value).unsubscribe();
-            expect(status).toBe('degraded');
-        });
-
-        it('E4 continuing without signing in leaves the refused session and restarts without an account', async () => {
-                storeConnection(true);
-                startWith('user');
-                mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'error', status: 401 });
+            it('E4 continuing without signing in leaves the refused user behind', async () => {
                 mockDialogs.openSignInDialog.mockReturnValue(of('continue'));
-                const reload = vi.spyOn(service as unknown as { reloadPage: () => void }, 'reloadPage').mockImplementation(() => undefined);
+                startWith('user');
 
-                await start();
+                await service.signIn('Your session has ended.', mockAuth.identity());
 
+                expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true, 'Your session has ended.');
                 expect(mockAuth.logout).toHaveBeenCalled();
-                expect(reload).toHaveBeenCalledTimes(1);
                 expect(signedInExpected()).toBe(false);
             });
+        });
+
+        it('L-D1 a sign-in in another tab ends the startup sign-in, also while the display waits for its approval', async () => {
+            storeConnection(true);
+            startWith('signed-out');
+            mockDialogs.openSignInDialog.mockReturnValueOnce(of('request-device'));
+            mockDialogs.openDeviceAccessDialog.mockReturnValue(of(true));
+            const waitClosed = new Subject<boolean>();
+            mockDialogs.openDeviceAccessWaitDialog.mockReturnValue({ afterClosed: () => waitClosed, close: vi.fn() });
+            mockDialogs.closeAll.mockImplementationOnce(async () => { waitClosed.next(false); waitClosed.complete(); });
+            let answer: (outcome: string) => void = () => undefined;
+            mockAuth.requestDeviceAccess.mockImplementation(() => new Promise(resolve => answer = resolve));
+            mockAuth.cancelDeviceAccessRequest.mockImplementationOnce(() => answer('cancelled'));
+            const signingIn = service.signIn();
+            await vi.waitFor(() => expect(mockAuth.requestDeviceAccess).toHaveBeenCalled());
+
+            become('user');
+
+            expect(await signingIn).toBe('done');
+            expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(1);
+        });
+
+        it('L-D1 asks nothing when someone signed in just before', async () => {
+            startWith('user');
+
+            expect(await service.signIn('Your session has ended.')).toBe('done');
+
+            expect(mockDialogs.openSignInDialog).not.toHaveBeenCalled();
+        });
+
+        it('L-D1 a refused user who signs in again in another tab ends the sign-in, once their session was gone', async () => {
+            startWith('user');
+            const dialog = new Subject<undefined>();
+            mockDialogs.openSignInDialog.mockReturnValue(dialog);
+            mockDialogs.closeAll.mockImplementationOnce(async () => { dialog.next(undefined); dialog.complete(); });
+            const signingIn = service.signIn(undefined, mockAuth.identity());
+
+            const { identityChanged$ } = mockAuth;
+            const user = session();
+            session.set(sessionOf('signed-out'));
+            identityChanged$.next();
+            session.set(user);
+            identityChanged$.next();
+
+            expect(await signingIn).toBe('done');
+            expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(1);
+        });
+
+        it('E6 says at the sign-in that the device access ended', async () => {
+            startWith('signed-out');
+            mockAuth.consumeDeviceAccessEnded.mockReturnValueOnce(true);
+            mockDialogs.openSignInDialog.mockImplementation(() => signsIn());
+
+            await start();
+
+            expect(mockDialogs.openSignInDialog).toHaveBeenCalledWith(true, expect.stringContaining('device access'));
         });
 
     });
@@ -431,7 +486,7 @@ describe('AppNetworkInitService', () => {
         it('waits for the last retry before it gives up and goes on degraded', async () => {
             failFirstAttempt();
 
-            let outcome: TStartupOutcome | undefined;
+            let outcome: TSessionStartOutcome | 'leaving' | undefined;
             const startup = start().then(value => outcome = value);
             await new Promise(resolve => setTimeout(resolve)); // let the failed attempt run its course
             expect(outcome).toBeUndefined();

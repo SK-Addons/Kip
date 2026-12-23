@@ -12,48 +12,38 @@ import { sessionOf } from '../../../test-helpers/session.test-helper';
 
 describe('SignInService', () => {
   const session = signal<ISession>(sessionOf('anonymous'));
-  const signInExpected = signal(true);
-  const openSignInDialog = vi.fn().mockReturnValue(of(undefined));
-  const autoSignIn = vi.fn().mockReturnValue('redirected');
-  let service: SignInService;
+  const setSignInExpected = vi.fn();
+  const openSignInDialog = vi.fn();
+  const ssoSignIn = vi.fn();
+
+  const signIn = (result: 'signed-in' | 'sso' | undefined): Promise<void> => {
+    openSignInDialog.mockReturnValue(of(result));
+    return TestBed.inject(SignInService).signIn();
+  };
 
   beforeEach(() => {
-    session.set(sessionOf('anonymous'));
-    signInExpected.set(true);
-    openSignInDialog.mockClear();
-    autoSignIn.mockClear();
+    vi.clearAllMocks();
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthenticationService, useValue: { session } },
-        { provide: LocalConfigService, useValue: { signInExpected, setSignInExpected: vi.fn() } },
+        { provide: LocalConfigService, useValue: { setSignInExpected } },
         { provide: DialogService, useValue: { openSignInDialog } },
-        { provide: SsoSignInService, useValue: { autoSignIn, signIn: vi.fn() } }
+        { provide: SsoSignInService, useValue: { signIn: ssoSignIn } }
       ]
     });
-    service = TestBed.inject(SignInService);
   });
 
-  it('D18 opens the sign-in dialog when nobody is signed in and this display expects a user', async () => {
-    await service.signInIfExpected();
+  it.each(['signed-in', undefined] as const)('L-B1 L-B3 opens the dialog over KIP, and leaves the rest to who follows the identity (%s)', async result => {
+    await signIn(result);
+
     expect(openSignInDialog).toHaveBeenCalledWith(false);
+    expect(ssoSignIn).not.toHaveBeenCalled();
   });
 
-  it('D18 asks nothing of a signed-in user, or of a display that continues without signing in', async () => {
-    session.set(sessionOf('user', { level: 'admin' }));
-    await service.signInIfExpected();
-    session.set(sessionOf('anonymous'));
-    signInExpected.set(false);
-    await service.signInIfExpected();
+  it('L-B7 D13 sends the page to the SSO provider when the user chooses it', async () => {
+    await signIn('sso');
 
-    expect(openSignInDialog).not.toHaveBeenCalled();
-  });
-
-  it('D14 goes to the provider by itself when the server asks for automatic SSO', async () => {
-    session.set(sessionOf('anonymous', { sso: { enabled: true, autoLogin: true, loginUrl: '/signalk/v1/auth/oidc/login', providerName: 'SSO' } }));
-
-    await service.signInIfExpected();
-
-    expect(autoSignIn).toHaveBeenCalled();
-    expect(openSignInDialog).not.toHaveBeenCalled();
+    expect(setSignInExpected).toHaveBeenCalledWith(true);
+    expect(ssoSignIn).toHaveBeenCalledWith(session().sso);
   });
 });

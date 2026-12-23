@@ -93,6 +93,43 @@ describe('ConnectionStateMachine', () => {
     });
   });
 
+  describe('when the session ends', () => {
+    const connect = () => {
+      service.startHTTPDiscovery();
+      service.onHTTPDiscoverySuccess();
+      service.enableWebSocketMode();
+      service.startWebSocketConnection();
+      service.onWebSocketConnected();
+    };
+
+    it('stops the live data without a loss, and connects again for the next session', () => {
+      connect();
+
+      service.stopWebSocket();
+      expect(service.currentState).toBe(ConnectionState.HTTPConnected);
+      expect(service.dataStreamLost().lost).toBe(false);
+
+      service.enableWebSocketMode();
+      service.startWebSocketConnection();
+      expect(service.currentState).toBe(ConnectionState.WebSocketConnecting);
+    });
+
+    it('drops a retry under way: nobody is there to connect', () => {
+      vi.useFakeTimers();
+      const retry = vi.fn();
+      service.setWebSocketRetryCallback(retry);
+      connect();
+      service.onWebSocketError('cut off');
+
+      service.stopWebSocket();
+      vi.advanceTimersByTime(60_000);
+      vi.useRealTimers();
+
+      expect(retry).not.toHaveBeenCalled();
+      expect(service.currentState).toBe(ConnectionState.HTTPConnected);
+    });
+  });
+
   describe('data stream loss guard', () => {
     const connect = () => {
       service.enableWebSocketMode();

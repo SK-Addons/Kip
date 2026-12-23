@@ -1,20 +1,17 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { signal } from '@angular/core';
 import { activationPromptMessage, AppComponent } from './app.component';
 import { AppNetworkInitService } from './core/services/app-initNetwork.service';
 import { provideRouter } from '@angular/router';
 import { ConnectionStateMachine } from './core/services/connection-state-machine.service';
 import { SoundService } from './core/services/sound.service';
-import { AuthenticationService } from './core/session/authentication.service';
-import { LocalConfigService } from './core/config/local-config.service';
-import { AppLifecycleService } from './core/services/app-lifecycle.service';
-import { ToastService } from './core/services/toast.service';
 
 describe('AppComponent', () => {
   const appNetworkInitServiceStub = {
     bootstrapStatus$: new BehaviorSubject<'starting' | 'ready' | 'degraded'>('ready'),
+    startupStep: signal('Waiting for sign-in...'),
   };
 
   beforeEach(async () => {
@@ -82,53 +79,12 @@ describe('AppComponent', () => {
     });
   });
 
-  describe('session', () => {
-    let identityChanged: Subject<void>;
-    let lifecycle: AppLifecycleService;
-    let localConfig: LocalConfigService;
-    let show: ReturnType<typeof vi.fn>;
+  it('shows the startup screen, with the step under way, while there is no session', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
 
-    /** Starts KIP with the session the server reports, and records what KIP does about it. */
-    const startApp = (session: { user?: boolean; accessEnded?: boolean } = {}): void => {
-      const auth = TestBed.inject(AuthenticationService);
-      identityChanged = new Subject<void>();
-      Object.defineProperty(auth, 'identityChanged$', { value: identityChanged });
-      Object.defineProperty(auth, 'isUserSession', { value: signal(session.user === true) });
-      vi.spyOn(auth, 'consumeDeviceAccessEnded').mockReturnValue(session.accessEnded === true);
-      lifecycle = TestBed.inject(AppLifecycleService);
-      localConfig = TestBed.inject(LocalConfigService);
-      vi.spyOn(localConfig, 'setSignInExpected').mockImplementation(() => undefined);
-      vi.spyOn(lifecycle, 'reloadApp').mockImplementation(() => undefined);
-      show = vi.spyOn(TestBed.inject(ToastService), 'show').mockImplementation(() => undefined as never) as unknown as ReturnType<typeof vi.fn>;
-      TestBed.createComponent(AppComponent).detectChanges();
-    };
-
-    beforeEach(() => vi.spyOn(console, 'log').mockImplementation(() => undefined));
-    afterEach(() => vi.restoreAllMocks());
-
-    it('E4 restarts on the same page when a user signs in, and remembers that this device signs in', () => {
-      startApp({ user: true });
-      identityChanged.next();
-      expect(localConfig.setSignInExpected).toHaveBeenCalledWith(true);
-      expect(lifecycle.reloadApp).toHaveBeenCalled();
-    });
-
-    it('E4 restarts on the same page when the user signs out or the session ends', () => {
-      startApp();
-      identityChanged.next();
-      expect(localConfig.setSignInExpected).not.toHaveBeenCalled();
-      expect(lifecycle.reloadApp).toHaveBeenCalled();
-    });
-
-    it('E6/D5 tells the user, after the restart, that the device access ended', () => {
-      startApp({ accessEnded: true });
-      expect(show).toHaveBeenCalledWith(expect.any(String), 0, false, 'issue');
-    });
-
-    it('E6 says nothing when the device access did not end', () => {
-      startApp();
-      expect(show).not.toHaveBeenCalledWith(expect.any(String), 0, false, 'issue');
-    });
+    expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toBe('Waiting for sign-in...');
+    expect(fixture.nativeElement.querySelector('kip-session-shell')).toBeNull();
   });
 });
 

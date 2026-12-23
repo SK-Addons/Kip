@@ -1,0 +1,15 @@
+:host {
+  display: contents;
+}
+
+// A session that is replaced quickly shows only the background: no spinner that flashes.
+#loader,
+.loader-status {
+  animation: startup-screen-appear 150ms 400ms both;
+}
+
+@keyframes startup-screen-appear {
+  from {
+    opacity: 0;
+  }
+}

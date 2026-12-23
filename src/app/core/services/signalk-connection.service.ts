@@ -37,7 +37,8 @@ export class SignalKConnectionService {
     // Register HTTP retry callback with the ConnectionStateMachine
     this.connectionStateMachine.setHTTPRetryCallback(() => {
       console.log(`[SignalKConnectionService] Retrying connection to ${this.serverUrl}`);
-      this.performHTTPDiscovery();
+      // A failure is told to the state machine, which decides on the next retry.
+      this.performHTTPDiscovery().catch(() => undefined);
     });
   }
 

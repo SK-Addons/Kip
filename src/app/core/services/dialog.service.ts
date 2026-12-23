@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { Observable, Subject, map, merge, of, take } from 'rxjs';
+import type { ComponentType } from '@angular/cdk/portal';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { MatDialog, MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
+import { Observable, Subject, firstValueFrom, map, merge, of, take } from 'rxjs';
 import { DialogComponentData, DialogConfirmationData, DialogNameData, DialogDashboardPageEditorData } from '../interfaces/dialog-data';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { DialogFrameComponent } from '../../kip-ui/shared/dialog-frame/dialog-frame.component';
@@ -12,7 +14,7 @@ import { UpgradeConfigComponent } from '../config-upgrade/upgrade-config/upgrade
 import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
 import { DialogAisTargetComponent } from '../../widgets/ais-radar/dialog-ais-target/dialog-ais-target.component';
 import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component';
-import { SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/session/sign-in-dialog/sign-in-dialog.component';
+import { ISignInDialogData, SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/session/sign-in-dialog/sign-in-dialog.component';
 import { DeviceAccessDialogComponent, IDeviceAccessDialogData } from '../../kip-ui/session/device-access-dialog/device-access-dialog.component';
 import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/dialog-choice/dialog-choice.component';
 import { firstStartPrompt, IFirstStartSituation } from '../../kip-ui/session/first-start-prompt';
@@ -31,8 +33,35 @@ const STARTUP_DIALOG_PLACE = { backdropClass: 'cdk-overlay-transparent-backdrop'
   providedIn: 'root'
 })
 export class DialogService {
-  private dialog = inject(MatDialog);
+  private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
+  /** The dialogs opened through this instance and still open. */
+  private readonly opened = new Set<MatDialogRef<unknown, unknown>>();
 
+  /** Opens a dialog, and remembers it for `closeAll()`. */
+  private open<T, D = unknown, R = unknown>(content: ComponentType<T>, config: MatDialogConfig<D>): MatDialogRef<T, R> {
+    const dialog = this.dialog.open<T, D, R>(content, config);
+    this.opened.add(dialog);
+    dialog.afterClosed().subscribe(() => this.opened.delete(dialog));
+    return dialog;
+  }
+
+  /**
+   * Closes the dialogs opened through this instance, as if the user canceled them, and the bottom sheet. The session
+   * has an instance of its own: its end closes its dialogs, not the sign-in's.
+   *
+   * @returns Settles once they are closed, their closing animation included.
+   * @example await session.get(DialogService).closeAll();
+   */
+  public async closeAll(): Promise<void> {
+    const dialogs = [...this.opened];
+    const sheet = this.bottomSheet._openedBottomSheetRef;
+    const closed = dialogs.map(dialog => firstValueFrom(dialog.afterClosed(), { defaultValue: undefined }));
+    if (sheet) closed.push(firstValueFrom(sheet.afterDismissed(), { defaultValue: undefined }));
+    dialogs.forEach(dialog => dialog.close());
+    sheet?.dismiss();
+    await Promise.all(closed);
+  }
 
   public openFrameDialog(data: DialogComponentData, fullscreen: boolean): Observable<boolean> {
     return this.openFrame(data, fullscreen).afterClosed();
@@ -73,7 +102,7 @@ export class DialogService {
         break;
     }
 
-    return this.dialog.open(DialogFrameComponent,
+    return this.open(DialogFrameComponent,
       {
         data: data,
         height: fullscreen ? "calc(100% - 30px)" : "",
@@ -85,7 +114,7 @@ export class DialogService {
   }
 
   public openAisDetailDialog(data: DialogComponentData): Observable<boolean> {
-    return this.dialog.open(DialogFrameComponent,
+    return this.open<DialogFrameComponent, DialogComponentData, boolean>(DialogFrameComponent,
       {
         panelClass: 'ais-dialog-panel',
         data: data,
@@ -94,7 +123,7 @@ export class DialogService {
         maxWidth: "",
         maxHeight: "",
       }
-    ).afterClosed();
+    ).afterClosed().pipe(map(answer => answer === true));
   }
 
   /**
@@ -102,12 +131,13 @@ export class DialogService {
    *
    * @param startup KIP is still starting: the dialog shows over the startup spinner without dimming it,
    * and cannot be closed (no close button, no Escape). Otherwise it opens over KIP like its other dialogs.
+   * @param notice At startup, why the user must sign in again.
    * @returns How it closed: `signed-in`, `continue` (without an account, at startup), or undefined.
    * @example const result = await firstValueFrom(dialogs.openSignInDialog(false));
    */
-  public openSignInDialog(startup: boolean): Observable<TSignInDialogResult> {
-    return this.dialog.open<SignInDialogComponent, { startup: boolean }, TSignInDialogResult>(SignInDialogComponent, {
-      data: { startup },
+  public openSignInDialog(startup: boolean, notice?: string): Observable<TSignInDialogResult> {
+    return this.open<SignInDialogComponent, ISignInDialogData, TSignInDialogResult>(SignInDialogComponent, {
+      data: { startup, notice },
       width: '420px',
       maxWidth: '90vw',
       disableClose: startup,
@@ -126,7 +156,7 @@ export class DialogService {
    * @example const waiting = dialogs.openDeviceAccessWaitDialog(); … waiting.close();
    */
   public openDeviceAccessWaitDialog(): MatDialogRef<DialogChoiceComponent, boolean> {
-    return this.dialog.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
+    return this.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
       data: {
         title: 'Waiting for approval',
         message: ['Approve this device in the Signal K Admin UI, under Security › Access Requests. KIP continues on its own as soon as it is approved.'],
@@ -147,7 +177,7 @@ export class DialogService {
    * @example if (await firstValueFrom(dialogs.openDeviceAccessDialog(false))) await auth.requestDeviceAccess(kipUUID);
    */
   public openDeviceAccessDialog(startup: boolean): Observable<boolean> {
-    return this.dialog.open<DeviceAccessDialogComponent, IDeviceAccessDialogData, boolean>(DeviceAccessDialogComponent, {
+    return this.open<DeviceAccessDialogComponent, IDeviceAccessDialogData, boolean>(DeviceAccessDialogComponent, {
       data: { startup },
       // A reading width on large screens, nearly the whole screen on a phone.
       width: '640px',
@@ -168,7 +198,7 @@ export class DialogService {
   public openFirstStartDialog(situation: IFirstStartSituation): Observable<boolean> {
     const question = firstStartPrompt(situation);
     if (!question) return of(false);
-    return this.dialog.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
+    return this.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
       data: question,
       width: '520px',
       maxWidth: '90vw',
@@ -185,7 +215,7 @@ export class DialogService {
    * @example if (await firstValueFrom(dialogs.openChoiceDialog(question))) { … }
    */
   public openChoiceDialog(data: IDialogChoiceData): Observable<boolean> {
-    return this.dialog.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
+    return this.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
       data,
       width: '520px',
       maxWidth: '90vw',
@@ -194,17 +224,17 @@ export class DialogService {
   }
 
   public openConfirmationDialog(data: DialogConfirmationData): Observable<boolean> {
-    return this.dialog.open(DialogConfirmationComponent,
+    return this.open<DialogConfirmationComponent, DialogConfirmationData, boolean>(DialogConfirmationComponent,
       {
         data: data,
         minWidth: "35vw",
         minHeight: "25vh",
       }
-    ).afterClosed();
+    ).afterClosed().pipe(map(answer => answer === true));
   }
 
   public openNameDialog(data: DialogNameData): MatDialogRef<DialogNameComponent> {
-    return this.dialog.open(DialogNameComponent,
+    return this.open(DialogNameComponent,
       {
         data: data,
         minWidth: "20vw",
@@ -215,7 +245,7 @@ export class DialogService {
   }
 
   public openDashboardPageEditorDialog(data: DialogDashboardPageEditorData): MatDialogRef<DialogDashboardPageEditorComponent> {
-    return this.dialog.open(DialogDashboardPageEditorComponent,
+    return this.open(DialogDashboardPageEditorComponent,
       {
         data: data,
         minWidth: "60vw",
@@ -236,7 +266,7 @@ export class DialogService {
    * const dialog = this.dialog.openWidgetOptions(config, 'Container Options');
    */
   public openWidgetOptions(config: IWidgetSvcConfig, title?: string): MatDialogRef<RootModalWidgetConfigComponent> {
-    const dialogRef = this.dialog.open(RootModalWidgetConfigComponent,
+    const dialogRef = this.open(RootModalWidgetConfigComponent,
       {
         data: config,
         minWidth: "50vw",
@@ -262,7 +292,7 @@ export class DialogService {
    */
   public async openWidgetHistoryDialog(data: IWidgetHistoryChartDialogData): Promise<MatDialogRef<WidgetHistoryChartDialogComponent>> {
     const { WidgetHistoryChartDialogComponent } = await import('../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component');
-    return this.dialog.open(WidgetHistoryChartDialogComponent,
+    return this.open(WidgetHistoryChartDialogComponent,
       {
         data,
         minWidth: '70vw',

@@ -6,10 +6,10 @@
     </button>
   }
 
-  @if (notice) {
+  @if (data.notice) {
     <div class="sign-in-notice" role="status">
       <mat-icon aria-hidden="true">warning</mat-icon>
-      <span>{{ notice }}</span>
+      <span>{{ data.notice }}</span>
     </div>
   }
 

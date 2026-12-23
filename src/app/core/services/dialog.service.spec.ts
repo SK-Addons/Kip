@@ -1,7 +1,7 @@
-import { signal } from '@angular/core';
+import { createEnvironmentInjector, EnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { DialogService, IWidgetChoice } from './dialog.service';
 import type { DialogComponentData } from '../interfaces/dialog-data';
@@ -25,11 +25,27 @@ describe('DialogService', () => {
     ['Container Options', 'Container Options']
   ])('opens the options of a widget with the title %s', (title, expected) => {
     const titleDialog = signal('Widget Options');
-    vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ componentInstance: { titleDialog } } as unknown as MatDialogRef<unknown>);
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ componentInstance: { titleDialog }, afterClosed: () => of(undefined) } as unknown as MatDialogRef<unknown>);
 
     service.openWidgetOptions({ displayName: 'Engines' }, title);
 
     expect(titleDialog()).toBe(expected);
+  });
+
+  it('closes the dialogs it opened, as canceled, and not the ones of another instance', async () => {
+    const dialogs = createEnvironmentInjector([DialogService], TestBed.inject(EnvironmentInjector)).get(DialogService);
+    const answers: unknown[] = [];
+    dialogs.openChoiceDialog({ title: 'Session', message: [], primaryLabel: 'OK' }).subscribe(answer => answers.push(answer));
+    service.openChoiceDialog({ title: 'App', message: [], primaryLabel: 'OK' }).subscribe(answer => answers.push(answer));
+    const open = TestBed.inject(MatDialog).openDialogs;
+    const appDialog = open[1];
+    TestBed.tick();
+
+    await dialogs.closeAll();
+
+    expect(answers).toEqual([false]);
+    expect(open).toEqual([appDialog]);
+    appDialog.close();
   });
 
   describe('the first start question', () => {

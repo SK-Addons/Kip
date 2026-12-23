@@ -114,12 +114,25 @@ describe('splitShellGuard', () => {
         expect(createUrlTreeMock).not.toHaveBeenCalled();
     });
 
-    it('allows unrelated routes', () => {
-        config.setSettings({ splitShellEnabled: true });
+    it('L-A7 keeps the dashboard asked for while the configuration could not be loaded', () => {
+        config.setSettings({ splitShellEnabled: false });
+        config.dashboards.set([{ id: 'blank', configuration: [] }]);
+        config.status.set('loading');
 
-        const result = runGuard(['settings']);
+        expect(runGuard(['dashboard', '3'])).toBe(true);
+    });
 
-        expect(result).toBe(true);
-        expect(createUrlTreeMock).not.toHaveBeenCalled();
+    it.each([
+        ['a page that does not exist', ['nowhere']],
+        ['a dashboard past the last one', ['dashboard', '10']],
+        ['a dashboard that is not a number', ['dashboard', 'helm']],
+        ['a negative dashboard', ['chartplotter', '-1']]
+    ])('L-A7 sends %s to the first dashboard', (_, segments) => {
+        for (const [splitShellEnabled, place] of [[false, 'dashboard'], [true, 'chartplotter']] as const) {
+            config.setSettings({ splitShellEnabled });
+
+            expect(runGuard(segments)).toBe(defaultTree);
+            expect(createUrlTreeMock).toHaveBeenLastCalledWith([place, '0']);
+        }
     });
 });
