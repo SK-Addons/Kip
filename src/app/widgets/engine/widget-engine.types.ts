@@ -1,5 +1,5 @@
 import type { TState } from '../../core/interfaces/signalk-interfaces';
-import type { IPathStaleness } from '../../core/services/data.service';
+import type { IPathStaleness } from '../../core/data/data.service';
 import type { StaleByKey } from '../../widget-kit/stale/stale-reading';
 import type { IDataHighlight } from '../../core/interfaces/widgets-interface';
 import type { ElectricalBand } from '../../widget-kit/devices/electrical-format';

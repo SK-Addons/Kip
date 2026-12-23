@@ -1,6 +1,6 @@
-import { IDatasetServiceDatasetConfig } from '../services/dataset-stream.service';
-import { IUnitDefaults } from '../services/units.service';
-import { Dashboard } from './../services/dashboard.service';
+import { IDatasetServiceDatasetConfig } from '../history/dataset-stream.service';
+import { IUnitDefaults } from '../data/units.service';
+import { Dashboard } from '../dashboard/dashboard.service';
 
 /** What KIP keeps in this browser to start: who this display is and how it connects. */
 export interface IConnectionConfig {

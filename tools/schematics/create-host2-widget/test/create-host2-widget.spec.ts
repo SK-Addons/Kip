@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 const collectionPath = path.join(__dirname, '..', '..', 'collection.json');
-const SERVICE = 'src/app/core/services/widget.service.ts';
+const SERVICE = 'src/app/core/dashboard/widget.service.ts';
 // The real service, so the test fails when its shape drifts from what the schematic edits.
 const serviceSource = readFileSync(path.join(__dirname, '..', '..', '..', '..', SERVICE), 'utf-8');
 const WIDGET = 'src/app/widgets/alpha/widget-alpha.component';

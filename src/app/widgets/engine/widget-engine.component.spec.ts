@@ -4,14 +4,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { WidgetEngineComponent } from './widget-engine.component';
-import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { UnitsService } from '../../core/services/units.service';
-import { INotification, NotificationsService } from '../../core/services/notifications.service';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { UnitsService } from '../../core/data/units.service';
+import { INotification, NotificationsService } from '../../core/notifications/notifications.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
-import type { ITheme } from '../../core/services/app-service';
+import type { ITheme } from '../../core/display/app-service';
 import type { EngineView } from './widget-engine.types';
 
 describe('WidgetEngineComponent', () => {

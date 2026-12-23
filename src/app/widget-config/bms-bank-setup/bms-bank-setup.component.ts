@@ -7,7 +7,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { PathDiscoveryService, PathDiscoveryToken } from '../../core/services/path-discovery.service';
+import { PathDiscoveryService, PathDiscoveryToken } from '../../core/data/path-discovery.service';
 import type { BmsBankConnectionMode } from '../../widgets/bms/widget.bms.types';
 import type { ElectricalGroupConfig, ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
 import { TitleCasePipe } from '@angular/common';

@@ -1,7 +1,7 @@
 import { inject, Service } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { LocalConfigService } from '../config/local-config.service';
-import { DialogService } from '../services/dialog.service';
+import { DialogService } from '../ui/dialog.service';
 import { AuthenticationService } from './authentication.service';
 import { SsoSignInService } from './sso-sign-in.service';
 

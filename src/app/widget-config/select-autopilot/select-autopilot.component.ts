@@ -26,8 +26,8 @@
  * - Integrates with Angular Reactive Forms and Material
  */
 import { Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
-import { PluginConfigClientService } from '../../core/services/plugin-config-client.service';
-import { AutopilotApiClientService, steeringModes, TAutopilotDevices } from '../../core/services/autopilot-api-client.service';
+import { PluginConfigClientService } from '../../core/plugin/plugin-config-client.service';
+import { AutopilotApiClientService, steeringModes, TAutopilotDevices } from '../../core/signalk/autopilot-api-client.service';
 import { FormGroupDirective, UntypedFormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatCheckboxModule } from '@angular/material/checkbox';

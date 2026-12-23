@@ -1,11 +1,11 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import type { IPathUpdate } from '../../core/services/data.service';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { UnitsService } from '../../core/services/units.service';
-import { NotificationsService, INotification } from '../../core/services/notifications.service';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import type { IPathUpdate } from '../../core/data/data.service';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { UnitsService } from '../../core/data/units.service';
+import { NotificationsService, INotification } from '../../core/notifications/notifications.service';
 import { EngineLayout, IDataHighlight, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ISkZone, States, TState } from '../../core/interfaces/signalk-interfaces';
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
@@ -23,7 +23,7 @@ import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directiv
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { shownValue, withStaleness } from '../../widget-kit/stale/stale-reading';
 import { ENGINE_ICONS, EngineIconKind, EngineIconPart } from './engine-icons';
-import type { ITheme } from '../../core/services/app-service';
+import type { ITheme } from '../../core/display/app-service';
 import type {
   EngineAlarm, EngineDialScale, EngineLamp, EngineReadingKind, EngineReadingView, EngineRpmDial, EngineSnapshot, EngineView
 } from './widget-engine.types';

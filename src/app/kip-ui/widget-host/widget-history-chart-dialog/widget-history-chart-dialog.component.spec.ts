@@ -5,13 +5,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { WidgetHistoryChartDialogComponent } from './widget-history-chart-dialog.component';
-import { AppService } from '../../../core/services/app-service';
-import { HistoryApiClientService } from '../../../core/services/history-api-client.service';
-import { HistoryToChartMapperService } from '../../../core/services/history-to-chart-mapper.service';
+import { AppService } from '../../../core/display/app-service';
+import { HistoryApiClientService } from '../../../core/history/history-api-client.service';
+import { HistoryToChartMapperService } from '../../../core/history/history-to-chart-mapper.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
-import { UnitsService } from '../../../core/services/units.service';
+import { UnitsService } from '../../../core/data/units.service';
 import { IWidget } from '../../../core/interfaces/widgets-interface';
-import { IKipSeriesDefinition } from '../../../core/services/kip-series-api-client.service';
+import { IKipSeriesDefinition } from '../../../core/history/kip-series-api-client.service';
 
 describe('WidgetHistoryChartDialogComponent', () => {
   let fixture: ComponentFixture<WidgetHistoryChartDialogComponent>;

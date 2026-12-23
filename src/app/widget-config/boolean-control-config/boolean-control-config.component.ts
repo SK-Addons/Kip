@@ -1,5 +1,5 @@
 import { Component, OnInit, input, output, inject } from '@angular/core';
-import { AppService } from './../../core/services/app-service';
+import { AppService } from '../../core/display/app-service';
 import { UntypedFormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatIconButton } from '@angular/material/button';
 import { MatOption } from '@angular/material/core';

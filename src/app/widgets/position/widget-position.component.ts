@@ -1,8 +1,8 @@
 import { Component, inject, effect, signal, untracked, input, computed } from '@angular/core';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { ITheme } from '../../core/services/app-service';
+import { ITheme } from '../../core/display/app-service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
 

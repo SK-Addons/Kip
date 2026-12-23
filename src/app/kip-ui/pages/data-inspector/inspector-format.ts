@@ -1,6 +1,6 @@
 import type { Clipboard } from '@angular/cdk/clipboard';
-import type { UnitsService } from '../../../core/services/units.service';
-import type { ToastService } from '../../../core/services/toast.service';
+import type { UnitsService } from '../../../core/data/units.service';
+import type { ToastService } from '../../../core/ui/toast.service';
 import { valueText } from './data-inspector.model';
 
 // Built once: a NumberFormat with options is not cached by the browser.

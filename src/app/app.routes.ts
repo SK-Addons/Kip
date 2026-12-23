@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { DashboardComponent } from './kip-ui/dashboard/dashboard/dashboard.component';
-import { splitShellGuard } from './core/guards/split-shell.guard';
+import { splitShellGuard } from './core/dashboard/split-shell.guard';
 
 export const routes: Routes = [
   {

@@ -1,11 +1,11 @@
 import { AuthenticationService } from '../../core/session/authentication.service';
 import { ConfigService } from '../../core/config/config.service';
-import { SignalKConnectionService } from '../../core/services/signalk-connection.service';
+import { SignalKConnectionService } from '../../core/signalk/signalk-connection.service';
 import { Component, ElementRef, effect, inject, input, viewChild, untracked } from '@angular/core';
-import { SafePipe } from "../../core/pipes/safe.pipe";
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { SafePipe } from "./safe.pipe";
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { AppService, ITheme } from '../../core/services/app-service';
+import { AppService, ITheme } from '../../core/display/app-service';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
 
 interface FreeboardCommandMessage {

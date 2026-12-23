@@ -5,11 +5,11 @@ import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { AuthenticationService, type TDeviceAccessOutcome } from '../../../../../core/session/authentication.service';
 import { LocalConfigService } from '../../../../../core/config/local-config.service';
-import { ToastService } from '../../../../../core/services/toast.service';
-import { DialogService } from '../../../../../core/services/dialog.service';
+import { ToastService } from '../../../../../core/ui/toast.service';
+import { DialogService } from '../../../../../core/ui/dialog.service';
 import { SignInService } from '../../../../../core/session/sign-in.service';
 import type { ISession, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
-import { ConnectionStateMachine } from '../../../../../core/services/connection-state-machine.service';
+import { ConnectionStateMachine } from '../../../../../core/signalk/connection-state-machine.service';
 
 type TSessionAction = 'sign-in' | 'sign-out' | 'switch-user' | 'request-device-access' | 'remove-device-access' | 'cancel-request';
 type TChipTone = 'elevated' | 'primary' | 'neutral' | 'tertiary';

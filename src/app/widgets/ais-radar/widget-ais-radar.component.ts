@@ -1,17 +1,17 @@
 import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, ViewEncapsulation, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { select, type Selection } from 'd3-selection';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { ITheme } from '../../core/services/app-service';
+import { ITheme } from '../../core/display/app-service';
 import { getColors } from '../../core/utils/themeColors.utils';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { IKipResizeEvent, KipResizeObserverDirective } from '../../core/directives/kip-resize-observer.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { IKipResizeEvent, KipResizeObserverDirective } from '../../core/utils/kip-resize-observer.directive';
 import { MatButtonModule } from '@angular/material/button';
-import { AisAton, AisProcessingService, AisSar, AisTrack, AisVessel, Position } from '../../core/services/ais-processing.service';
-import { DialogService } from '../../core/services/dialog.service';
+import { AisAton, AisProcessingService, AisSar, AisTrack, AisVessel, Position } from '../../core/data/ais-processing.service';
+import { DialogService } from '../../core/ui/dialog.service';
 import { DialogAisTargetComponent } from './dialog-ais-target/dialog-ais-target.component';
-import { UnitsService } from '../../core/services/units.service';
+import { UnitsService } from '../../core/data/units.service';
 import { LocalConfigService } from '../../core/config/local-config.service';
-import { ToastService } from '../../core/services/toast.service';
+import { ToastService } from '../../core/ui/toast.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -1055,13 +1055,13 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   private openTargetDialog(target: AisTrack, iconHref: string | null): void {
     this.selectedId.set(target.id);
     const targetSnapshot = this.snapshotAisTrack(target);
-    this.dialog.openAisDetailDialog({
+    this.dialog.openWidgetDialog({
       title: this.buildTargetTitle(targetSnapshot),
       iconHref: iconHref ?? undefined,
       component: 'ais-target',
       componentType: DialogAisTargetComponent,
       payload: { target: targetSnapshot }
-    }).subscribe();
+    }, 'ais-dialog-panel').subscribe();
   }
 
   private snapshotAisTrack(target: AisTrack): AisTrack {

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PageHeaderComponent } from './page-header.component';
-import { DashboardService } from '../../../core/services/dashboard.service';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { ensureTestIconsReady } from '../../../../test-helpers/icon-test-utils';
 
 describe('PageHeaderComponent', () => {

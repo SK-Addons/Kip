@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { SidebarsService } from '../../../core/services/sidebars.service';
+import { SidebarsService } from '../../../core/ui/sidebars.service';
 import { NotificationBadgeComponent } from './notification-badge.component';
 
 describe('NotificationBadgeComponent', () => {

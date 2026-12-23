@@ -1,5 +1,5 @@
 import type { TState } from '../../core/interfaces/signalk-interfaces';
-import type { IPathStaleness } from '../../core/services/data.service';
+import type { IPathStaleness } from '../../core/data/data.service';
 import type { StaleByKey } from '../../widget-kit/stale/stale-reading';
 
 /** Raw values for one tank (Signal K `tanks.<type>.<id>`), in SI units. */

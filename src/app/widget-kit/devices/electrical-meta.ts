@@ -1,5 +1,5 @@
-import type { UnitsService } from '../../core/services/units.service';
-import type { ITheme } from '../../core/services/app-service';
+import type { UnitsService } from '../../core/data/units.service';
+import type { ITheme } from '../../core/display/app-service';
 import type { ISkZone, TState } from '../../core/interfaces/signalk-interfaces';
 import { getHighlights } from '../../core/utils/zones-highlight.utils';
 import { type ElectricalBand, positiveOrNull, titleCase } from './electrical-format';

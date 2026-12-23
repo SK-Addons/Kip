@@ -8,18 +8,18 @@ import {
   signal,
   untracked
 } from '@angular/core';
-import {WidgetRuntimeDirective} from '../../core/directives/widget-runtime.directive';
-import {WidgetDataDirective} from '../../core/directives/widget-data.directive';
+import {WidgetRuntimeDirective} from '../../core/widget/widget-runtime.directive';
+import {WidgetDataDirective} from '../../core/widget/widget-data.directive';
 import type {IWidgetPath, IWidgetSvcConfig} from '../../core/interfaces/widgets-interface';
-import {SignalkRequestsService} from '../../core/services/signalk-requests.service';
+import {SignalkRequestsService} from '../../core/signalk/signalk-requests.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {ITheme} from '../../core/services/app-service';
+import {ITheme} from '../../core/display/app-service';
 import { readingWidthEm, textWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatClock, RACER_ERROR_LABEL } from '../../widget-kit/racing/racing';
-import { SoundService } from '../../core/services/sound.service';
+import { SoundService } from '../../core/display/sound.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { UnitsService } from '../../core/services/units.service';
+import { UnitsService } from '../../core/data/units.service';
 
 @Component({
   selector: 'widget-racer-line',

@@ -3,10 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cloneDeep, merge } from 'lodash-es';
 import { WidgetHorizonComponent } from './widget-horizon.component';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import type { IPathUpdate } from '../../core/services/data.service';
+import type { IPathUpdate } from '../../core/data/data.service';
 
 const THEME = {
   contrast: '#ffffff',

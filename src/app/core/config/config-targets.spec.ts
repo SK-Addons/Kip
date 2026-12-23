@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
-import type { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
+import type { ApplicationDataApiClientService } from './application-data-api-client.service';
 import { BrowserTarget, keptBrowserConfig, ReadOnlyTarget, ServerTarget } from './config-targets';
 
 describe('config targets', () => {

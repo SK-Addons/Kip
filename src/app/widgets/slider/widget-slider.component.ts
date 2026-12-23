@@ -2,11 +2,11 @@ import { Component, effect, ElementRef, inject, OnDestroy, OnInit, signal, viewC
 import { Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime } from 'rxjs/operators';
-import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
+import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { ITheme } from '../../core/services/app-service';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { ITheme } from '../../core/display/app-service';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 

@@ -1,9 +1,9 @@
 import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, input, untracked } from '@angular/core';
-import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../../core/services/dataset-stream.service';
-import { IDatasetServiceDatasetConfig } from '../../../core/services/dataset-stream.service';
+import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../../core/history/dataset-stream.service';
+import { IDatasetServiceDatasetConfig } from '../../../core/history/dataset-stream.service';
 import { Subscription } from 'rxjs';
-import { ITheme } from '../../../core/services/app-service';
-import { UnitsService } from '../../../core/services/units.service';
+import { ITheme } from '../../../core/display/app-service';
+import { UnitsService } from '../../../core/data/units.service';
 
 import { Chart, ChartConfiguration, ChartData, ScriptableContext, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';

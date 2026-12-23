@@ -1,12 +1,12 @@
 import { Component, ElementRef, inject, OnDestroy, viewChild } from '@angular/core';
-import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/directives/gesture.directive';
-import { Dashboard, DashboardService } from '../../../core/services/dashboard.service';
+import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/input/gesture.directive';
+import { Dashboard, DashboardService } from '../../../core/dashboard/dashboard.service';
 import { MatIconModule } from '@angular/material/icon';
-import { DialogService } from '../../../core/services/dialog.service';
+import { DialogService } from '../../../core/ui/dialog.service';
 import { CdkDropList, CdkDrag, CdkDragDrop, CdkDragMove } from '@angular/cdk/drag-drop';
 import { DashboardsBottomSheetComponent } from '../dashboards-bottom-sheet/dashboards-bottom-sheet.component';
 import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
-import { DragStateService } from '../../../core/services/drag-state.service';
+import { DragStateService } from '../../../core/dashboard/drag-state.service';
 
 /**
  * Hold (ms) before a finger moves a dashboard tile, as gridstack waits on the dashboard: a quick swipe

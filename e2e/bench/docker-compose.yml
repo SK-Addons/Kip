@@ -2,7 +2,8 @@
 # flowing as on a boat (the server's own sample NMEA 0183 log, replayed in a loop). One server per
 # server mode; each copies the common configuration, then its mode's files, at each start.
 # e2e/global-setup.ts starts the bench fresh for each run; e2e/global-teardown.ts removes it.
-# How to work with it: .claude/rules/e2e-tests.md.
+# This file says what each server is. How to run the tests, look at a server and add one:
+# .claude/rules/e2e-tests.md. Addresses and accounts, for the tests: e2e/support/bench.ts.
 name: kip-e2e
 
 x-signalk-environment: &signalk-environment

@@ -1,18 +1,14 @@
 ---
 paths:
-  - "src/app/core/services/dashboard*.ts"
-  - "src/app/core/services/dataset-stream.service*.ts"
-  - "src/app/core/services/history-*.ts"
-  - "src/app/core/services/kip-series-api-client.service*.ts"
-  - "src/app/core/services/widget-dataset-orchestrator.service*.ts"
+  - "src/app/core/history/**"
+  - "src/app/core/dashboard/dashboard.service*.ts"
   - "src/app/kip-ui/dashboard/dashboard/**"
   - "src/app/kip-ui/widget-host/widget-history-chart-dialog/**"
-  - "src/app/core/contracts/electrical-history-chart.contract.ts"
 ---
 
 # History series and dataset rules
 
-Implementation detail: skills `kip-dataset-orchestration` and `kip-history-series-reconcile`.
+To change which datasets KIP records, or give one to a widget: skill `kip-dataset-orchestration`. To change the reconcile, the history mapping or the history dialog: skill `kip-history-series-reconcile`.
 
 Datasets
 - Datasets are derived, not saved: `WidgetDatasetOrchestratorService.wanted` computes them from the widgets of all dashboards (group children included; the edited dashboard counts with its draft, `DashboardService.draft`), and `DatasetStreamService` starts, stops or restarts them to match. Nothing else starts or stops a dataset.
@@ -33,6 +29,6 @@ History mapping
 Widget history dialog
 - Read-only consumer: no dataset writes and no reconcile orchestration in the dialog.
 - Wildcard/template expansion is deterministic: repeated loads give the same dataset order.
-- Dual-axis charts (electrical widgets, see `electrical-history-chart.contract.ts`): metric → axis mapping is explicit; metric sets the colour, series order sets solid/dashed; line, legend and tooltip use the same stroke style; each axis title uses its metric colour.
+- Dual-axis charts (electrical widgets, see `electrical-history-chart.contract.ts`, beside the dialog): metric → axis mapping is explicit; metric sets the colour, series order sets solid/dashed; line, legend and tooltip use the same stroke style; each axis title uses its metric colour.
 - Adding dual-axis support to another widget type needs contract, dialog and regression tests together.
 - Fallback for unresolved or wildcard paths stays explicit and tested.

@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, linkedSignal, signal, ElementRef, viewChild, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ConfigService } from '../../../core/config/config.service';
-import { DashboardService } from '../../../core/services/dashboard.service';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { WidgetFreeboardskComponent } from '../../../widgets/freeboardsk/widget-freeboardsk.component';
 import { DashboardComponent } from '../dashboard/dashboard.component';
 import { MatButtonModule } from '@angular/material/button';

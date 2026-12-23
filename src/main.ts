@@ -6,20 +6,20 @@ import { MAT_RIPPLE_GLOBAL_OPTIONS } from '@angular/material/core';
 import { MAT_TOOLTIP_DEFAULT_OPTIONS } from '@angular/material/tooltip';
 import { withHashLocation, provideRouter } from '@angular/router';
 import { provideMarkdown } from 'ngx-markdown';
-import { SignalKConnectionService } from './app/core/services/signalk-connection.service';
+import { SignalKConnectionService } from './app/core/signalk/signalk-connection.service';
 import { AuthenticationService } from './app/core/session/authentication.service';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialogConfig } from '@angular/material/dialog';
 import { MAT_BOTTOM_SHEET_DEFAULT_OPTIONS } from '@angular/material/bottom-sheet';
 import { BrowserModule, DomSanitizer, bootstrapApplication } from '@angular/platform-browser';
 import { MatIconRegistry } from '@angular/material/icon';
-import { AppNetworkInitService } from './app/core/services/app-initNetwork.service';
-import { ConnectionStateMachine } from './app/core/services/connection-state-machine.service';
+import { AppNetworkInitService } from './app/core/session/app-initNetwork.service';
+import { ConnectionStateMachine } from './app/core/signalk/connection-state-machine.service';
 import { AuthenticationInterceptor } from './app/core/session/authentication-interceptor';
 import { HTTP_INTERCEPTORS, withInterceptorsFromDi, provideHttpClient } from '@angular/common/http';
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { AppOverlayContainer } from './app/core/utils/app-overlay-container';
-import { RouterOverlayNavigationService } from './app/core/services/router-overlay-navigation.service';
+import { AppOverlayContainer } from './app/core/ui/app-overlay-container';
+import { RouterOverlayNavigationService } from './app/core/ui/router-overlay-navigation.service';
 import { SessionScopeService } from './app/core/session/session-scope.service';
 import {
   Chart,

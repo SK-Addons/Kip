@@ -2,11 +2,11 @@ import { Component, OnDestroy, WritableSignal, inject, input, effect, untracked,
 import { Subscription, interval } from 'rxjs';
 import type { IPathArray, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { SvgWindsteerComponent } from './svg-windsteer/svg-windsteer.component';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { IPathUpdate } from '../../core/services/data.service';
-import { ITheme } from '../../core/services/app-service';
-import { UnitsService } from '../../core/services/units.service';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { IPathUpdate } from '../../core/data/data.service';
+import { ITheme } from '../../core/display/app-service';
+import { UnitsService } from '../../core/data/units.service';
 import { angleTurn, normalizeAngle } from '../../core/utils/widget-tween.util';
 
 @Component({

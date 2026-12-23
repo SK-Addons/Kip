@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { UntypedFormControl } from '@angular/forms';
 import { DatasetChartOptionsComponent } from './dataset-chart-options.component';
-import { DataService } from '../../core/services/data.service';
-import { UnitsService } from '../../core/services/units.service';
+import { DataService } from '../../core/data/data.service';
+import { UnitsService } from '../../core/data/units.service';
 
 describe('DatasetChartOptionsComponent', () => {
   let component: DatasetChartOptionsComponent;

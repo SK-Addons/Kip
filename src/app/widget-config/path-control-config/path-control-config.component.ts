@@ -1,7 +1,7 @@
 import { Component, OnInit, OnChanges, SimpleChange, input, inject, DestroyRef } from '@angular/core';
-import { DataService } from '../../core/services/data.service';
+import { DataService } from '../../core/data/data.service';
 import { IPathMetaData } from "../../core/interfaces/app-interfaces";
-import { IConversionPathList, ISkBaseUnit, UnitsService } from '../../core/services/units.service';
+import { IConversionPathList, ISkBaseUnit, UnitsService } from '../../core/data/units.service';
 import { UntypedFormGroup, UntypedFormControl, Validators, ValidatorFn, AbstractControl, ValidationErrors, FormsModule, ReactiveFormsModule, FormControl, FormGroup } from '@angular/forms';
 import { debounce, map, startWith } from 'rxjs/operators';
 import { BehaviorSubject, timer } from 'rxjs'
@@ -15,7 +15,7 @@ import { AsyncPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCard, MatCardContent } from '@angular/material/card';
 import { compare } from 'compare-versions';
-import { SignalKConnectionService } from '../../core/services/signalk-connection.service';
+import { SignalKConnectionService } from '../../core/signalk/signalk-connection.service';
 import { IDynamicControl } from '../../core/interfaces/widgets-interface';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfigService } from '../../core/config/config.service';

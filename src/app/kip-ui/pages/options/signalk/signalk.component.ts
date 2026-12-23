@@ -1,15 +1,15 @@
 import { ElementRef, Component, OnInit, OnDestroy, AfterViewInit, viewChild, inject, DestroyRef, computed, ChangeDetectorRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AppService } from '../../../../core/services/app-service';
+import { AppService } from '../../../../core/display/app-service';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
-import { SignalKConnectionService, IEndpointStatus } from '../../../../core/services/signalk-connection.service';
-import { IDeltaUpdate, DataService } from '../../../../core/services/data.service';
-import { SignalKDeltaService, IStreamStatus } from '../../../../core/services/signalk-delta.service';
+import { SignalKConnectionService, IEndpointStatus } from '../../../../core/signalk/signalk-connection.service';
+import { IDeltaUpdate, DataService } from '../../../../core/data/data.service';
+import { SignalKDeltaService, IStreamStatus } from '../../../../core/signalk/signalk-delta.service';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MatIcon } from '@angular/material/icon';
 import Chart from 'chart.js/auto';
 import 'chartjs-adapter-date-fns';
-import { InternetReachabilityService } from '../../../../core/services/internet-reachability.service';
+import { InternetReachabilityService } from '../../../../core/signalk/internet-reachability.service';
 import { SettingsSessionComponent } from './session/session.component';
 
 /**

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SettingsUnitsComponent } from './units.component';
-import { UnitsService } from '../../../../core/services/units.service';
+import { UnitsService } from '../../../../core/data/units.service';
 import { ConfigService } from '../../../../core/config/config.service';
 import { fakeConfigService, IFakeConfigService } from '../../../../../test-helpers/config.test-helper';
 

@@ -1,7 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
-import { KipResizeObserverDirective } from '../../../core/directives/kip-resize-observer.directive';
+import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 import { DEGREE_SCALE, FIT_FONT_WEIGHT, FIT_LINE_HEIGHT, fitBestTextLayout, fontsVersion, measureTextLines, textWidthEm, unitWidthEm } from '../../../core/utils/widget-text.util';
 
 /**

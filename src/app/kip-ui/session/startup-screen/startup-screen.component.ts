@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { AppNetworkInitService } from '../../../core/services/app-initNetwork.service';
+import { AppNetworkInitService } from '../../../core/session/app-initNetwork.service';
 
 /**
  * The startup spinner of index.html, with the step under way, while KIP runs without a session: another one starts, or

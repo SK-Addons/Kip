@@ -1,11 +1,11 @@
 import { Component, inject, input } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { ConfigService } from '../../core/config/config.service';
-import { DashboardService } from '../../core/services/dashboard.service';
+import { DashboardService } from '../../core/dashboard/dashboard.service';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { ITheme } from '../../core/services/app-service';
+import { ITheme } from '../../core/display/app-service';
 import { RouterLink } from '@angular/router';
-import { ToastService } from '../../core/services/toast.service';
+import { ToastService } from '../../core/ui/toast.service';
 
 @Component({
     selector: 'widget-tutorial',

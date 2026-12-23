@@ -1,11 +1,11 @@
 import { Component, ElementRef, inject, computed, viewChild, viewChildren } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { DashboardService } from '../../../core/services/dashboard.service';
-import { AppService } from '../../../core/services/app-service';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
+import { AppService } from '../../../core/display/app-service';
 import { LargeIconTile, TileLargeIconComponent } from '../../shared/tile-large-icon/tile-large-icon.component';
-import { ScreenService } from '../../../core/services/screen.service';
-import { SidebarsService } from '../../../core/services/sidebars.service';
+import { ScreenService } from '../../../core/display/screen.service';
+import { SidebarsService } from '../../../core/ui/sidebars.service';
 import { ConfigService } from '../../../core/config/config.service';
 import { Router } from '@angular/router';
 

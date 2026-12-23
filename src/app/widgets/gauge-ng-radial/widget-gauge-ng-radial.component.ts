@@ -6,10 +6,10 @@ import { getHighlights } from '../../core/utils/zones-highlight.utils';
 import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { formatFixed } from '../../core/utils/number-format.util';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { UnitsService } from '../../core/services/units.service';
-import { ITheme } from '../../core/services/app-service';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { UnitsService } from '../../core/data/units.service';
+import { ITheme } from '../../core/display/app-service';
 import { SvgDialGaugeComponent } from '../../widget-kit/gauges/svg-dial-gauge/svg-dial-gauge.component';
 
 @Component({

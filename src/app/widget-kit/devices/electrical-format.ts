@@ -1,4 +1,4 @@
-import type { UnitsService } from '../../core/services/units.service';
+import type { UnitsService } from '../../core/data/units.service';
 
 /** A zone band on a bar or arc, in percent of its length. */
 export interface ElectricalBand {

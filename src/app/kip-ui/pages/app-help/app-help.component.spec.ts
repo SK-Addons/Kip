@@ -10,7 +10,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { BehaviorSubject } from 'rxjs';
-import { DashboardService } from '../../../core/services/dashboard.service';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
 
 type NavArgs = [
     unknown

@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetTutorialComponent } from './widget-tutorial.component';
 import { ConfigService } from '../../core/config/config.service';
-import { ToastService } from '../../core/services/toast.service';
-import { DashboardService } from '../../core/services/dashboard.service';
+import { ToastService } from '../../core/ui/toast.service';
+import { DashboardService } from '../../core/dashboard/dashboard.service';
 
 describe('WidgetTutorialComponent', () => {
   let component: WidgetTutorialComponent;

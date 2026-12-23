@@ -3,7 +3,7 @@ const { strings } = require('@angular-devkit/core');
 const { updateComponentMap, insertDefinitionObject } = require('./utils/formatting');
 
 const WIDGETS_DIR = 'src/app/widgets';
-const WIDGET_SERVICE = 'src/app/core/services/widget.service.ts';
+const WIDGET_SERVICE = 'src/app/core/dashboard/widget.service.ts';
 
 function createHost2Widget(options) {
   return (tree, ctx) => {

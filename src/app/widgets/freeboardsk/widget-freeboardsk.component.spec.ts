@@ -1,9 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppService } from '../../core/services/app-service';
+import { AppService } from '../../core/display/app-service';
 import { ConfigService } from '../../core/config/config.service';
-import { SignalKConnectionService } from '../../core/services/signalk-connection.service';
+import { SignalKConnectionService } from '../../core/signalk/signalk-connection.service';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
 import { WidgetFreeboardskComponent } from './widget-freeboardsk.component';
 

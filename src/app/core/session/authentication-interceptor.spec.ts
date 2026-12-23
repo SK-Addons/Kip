@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, afterEach } from 'vitest';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { AuthenticationInterceptor } from './authentication-interceptor';
 import { AuthenticationService } from './authentication.service';
-import { SignalKConnectionService } from '../services/signalk-connection.service';
+import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 
 describe('AuthenticationInterceptor', () => {
   const server = 'http://boat.local:3000';

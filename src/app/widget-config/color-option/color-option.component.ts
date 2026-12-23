@@ -1,5 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { AppService } from '../../core/services/app-service';
+import { AppService } from '../../core/display/app-service';
 
 /**
  * Theme colour name with a swatch in front, for the colour selects' options and trigger.

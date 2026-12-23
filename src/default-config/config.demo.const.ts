@@ -1,4 +1,4 @@
-import { Dashboard } from "../app/core/services/dashboard.service"
+import { Dashboard } from "../app/core/dashboard/dashboard.service"
 import { IConfig, IAppConfig, IConnectionConfig, IThemeConfig } from "../app/core/interfaces/app-settings.interfaces"
 import { UUID } from "../app/core/utils/uuid.util"
 

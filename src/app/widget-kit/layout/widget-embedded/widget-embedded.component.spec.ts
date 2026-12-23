@@ -3,10 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 import { WidgetEmbeddedComponent } from './widget-embedded.component';
-import { WidgetService } from '../../../core/services/widget.service';
-import { AppService } from '../../../core/services/app-service';
-import { DataService } from '../../../core/services/data.service';
-import { UnitsService } from '../../../core/services/units.service';
+import { WidgetService } from '../../../core/dashboard/widget.service';
+import { AppService } from '../../../core/display/app-service';
+import { DataService } from '../../../core/data/data.service';
+import { UnitsService } from '../../../core/data/units.service';
 import type { IWidget } from '../../../core/interfaces/widgets-interface';
 
 // A trivial stand-in widget the embedded host will lazy-load and render.

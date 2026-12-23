@@ -1,11 +1,11 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { DataService } from '../../core/services/data.service';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { DataService } from '../../core/data/data.service';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { WidgetWindTrendsChartComponent } from './widget-windtrends-chart.component';
-import { DatasetStreamService } from '../../core/services/dataset-stream.service';
-import { UnitsService } from '../../core/services/units.service';
+import { DatasetStreamService } from '../../core/history/dataset-stream.service';
+import { UnitsService } from '../../core/data/units.service';
 
 describe('WidgetWindTrendsChartComponent', () => {
   let component: WidgetWindTrendsChartComponent;

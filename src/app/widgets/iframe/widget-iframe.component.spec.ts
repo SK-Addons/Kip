@@ -2,12 +2,12 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import type { ITheme } from '../../core/services/app-service';
-import { DashboardService } from '../../core/services/dashboard.service';
-import { ShortcutsService } from '../../core/services/shortcuts.service';
-import { SidebarsService } from '../../core/services/sidebars.service';
+import type { ITheme } from '../../core/display/app-service';
+import { DashboardService } from '../../core/dashboard/dashboard.service';
+import { ShortcutsService } from '../../core/input/shortcuts.service';
+import { SidebarsService } from '../../core/ui/sidebars.service';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
 import { WidgetIframeComponent } from './widget-iframe.component';
 

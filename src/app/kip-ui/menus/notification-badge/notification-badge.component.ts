@@ -3,8 +3,8 @@ import { Component, inject, ElementRef, viewChild, Signal } from '@angular/core'
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatBadgeModule } from '@angular/material/badge';
-import { INotificationInfo, NotificationsService } from '../../../core/services/notifications.service';
-import { SidebarsService } from '../../../core/services/sidebars.service';
+import { INotificationInfo, NotificationsService } from '../../../core/notifications/notifications.service';
+import { SidebarsService } from '../../../core/ui/sidebars.service';
 
 @Component({
   selector: 'notification-badge',

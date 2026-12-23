@@ -3,8 +3,8 @@ import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { DecimalPipe, TitleCasePipe } from '@angular/common';
 import type { DialogComponentData } from '../../../core/interfaces/dialog-data';
-import type { AisAton, AisBasestation, AisSar, AisTrack, AisVessel } from '../../../core/services/ais-processing.service';
-import { UnitsService } from '../../../core/services/units.service';
+import type { AisAton, AisBasestation, AisSar, AisTrack, AisVessel } from '../../../core/data/ais-processing.service';
+import { UnitsService } from '../../../core/data/units.service';
 
 interface AisDialogPayload {
   target: AisTrack;

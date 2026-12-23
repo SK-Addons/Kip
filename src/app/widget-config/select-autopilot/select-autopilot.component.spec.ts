@@ -4,8 +4,8 @@ import { UntypedFormControl, UntypedFormGroup, ReactiveFormsModule } from '@angu
 
 import { SelectAutopilotComponent } from './select-autopilot.component';
 import { Component } from '@angular/core';
-import { PluginConfigClientService } from '../../core/services/plugin-config-client.service';
-import { AutopilotApiClientService } from '../../core/services/autopilot-api-client.service';
+import { PluginConfigClientService } from '../../core/plugin/plugin-config-client.service';
+import { AutopilotApiClientService } from '../../core/signalk/autopilot-api-client.service';
 import { MatSelectChange } from '@angular/material/select';
 
 @Component({

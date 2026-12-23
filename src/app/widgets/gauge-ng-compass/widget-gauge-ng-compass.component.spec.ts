@@ -2,11 +2,11 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { WidgetGaugeNgCompassComponent } from './widget-gauge-ng-compass.component';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { UnitsService } from '../../core/services/units.service';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { UnitsService } from '../../core/data/units.service';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import type { IPathUpdate } from '../../core/services/data.service';
+import type { IPathUpdate } from '../../core/data/data.service';
 import { States, type TState } from '../../core/interfaces/signalk-interfaces';
 
 const THEME = {

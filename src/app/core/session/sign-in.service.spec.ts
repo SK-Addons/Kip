@@ -6,7 +6,7 @@ import { SignInService } from './sign-in.service';
 import { AuthenticationService } from './authentication.service';
 import { SsoSignInService } from './sso-sign-in.service';
 import { LocalConfigService } from '../config/local-config.service';
-import { DialogService } from '../services/dialog.service';
+import { DialogService } from '../ui/dialog.service';
 import type { ISession } from '../interfaces/signalk-auth.interfaces';
 import { sessionOf } from '../../../test-helpers/session.test-helper';
 

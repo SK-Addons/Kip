@@ -1,7 +1,7 @@
 import { ISkZone, States } from "../interfaces/signalk-interfaces";
 import { IDataHighlight } from "../interfaces/widgets-interface";
-import { ITheme } from "../services/app-service";
-import { UnitsService } from "../services/units.service";
+import { ITheme } from "../display/app-service";
+import { UnitsService } from "../data/units.service";
 
 /**
  * Generates an array of highlight segments for a gauge, based on defined zones, theme colors,

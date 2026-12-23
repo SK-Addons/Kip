@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRESH_STALENESS, type IPathStaleness, type IPathUpdate } from '../../core/services/data.service';
+import { FRESH_STALENESS, type IPathStaleness, type IPathUpdate } from '../../core/data/data.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { isStale, shownValue, withStaleness } from './stale-reading';
 

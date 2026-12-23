@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpHandler, HttpInterceptor, HttpRequest } from '@angular/common/http';
 import { AuthenticationService } from './authentication.service';
-import { SignalKConnectionService } from '../services/signalk-connection.service';
+import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 
 /**
  * Adds the device access token to requests to the Signal K server when no user is signed in.

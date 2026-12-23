@@ -1,9 +1,9 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import type { IPathUpdate } from '../../core/services/data.service';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { UnitsService } from '../../core/services/units.service';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import type { IPathUpdate } from '../../core/data/data.service';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { UnitsService } from '../../core/data/units.service';
 import { IWidgetSvcConfig, TankLayout } from '../../core/interfaces/widgets-interface';
 import { TState } from '../../core/interfaces/signalk-interfaces';
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
@@ -16,7 +16,7 @@ import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widg
 import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { shownValue, withStaleness } from '../../widget-kit/stale/stale-reading';
-import type { ITheme } from '../../core/services/app-service';
+import type { ITheme } from '../../core/display/app-service';
 import type { TankSnapshot, TankView } from './widget-tanks.types';
 
 /**

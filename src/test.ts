@@ -189,18 +189,18 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MatBottomSheetRef, MAT_BOTTOM_SHEET_DATA } from '@angular/material/bottom-sheet';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { AppNetworkInitService } from './app/core/services/app-initNetwork.service';
+import { AppNetworkInitService } from './app/core/session/app-initNetwork.service';
 import { AuthenticationService } from './app/core/session/authentication.service';
 import { ActivatedRoute } from '@angular/router';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { ReactiveFormsModule, FormGroupDirective, FormGroup } from '@angular/forms';
 // Note: Avoid globally providing directive stubs for Host2 directives because it breaks their own specs.
 // If a specific spec needs them, it should declare/provide local stubs in that spec.
-import { SignalKConnectionService } from './app/core/services/signalk-connection.service';
-import { ConnectionStateMachine } from './app/core/services/connection-state-machine.service';
-import { PluginConfigClientService } from './app/core/services/plugin-config-client.service';
-import { WidgetRuntimeDirective } from './app/core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from './app/core/directives/widget-data.directive';
+import { SignalKConnectionService } from './app/core/signalk/signalk-connection.service';
+import { ConnectionStateMachine } from './app/core/signalk/connection-state-machine.service';
+import { PluginConfigClientService } from './app/core/plugin/plugin-config-client.service';
+import { WidgetRuntimeDirective } from './app/core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from './app/core/widget/widget-data.directive';
 import { ENVIRONMENT_INITIALIZER, signal, inject as diInject, provideZonelessChangeDetection } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig } from './app/core/interfaces/widgets-interface';
 import type {

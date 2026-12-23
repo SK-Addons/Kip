@@ -1,4 +1,4 @@
-import type { IPathStaleness, IPathUpdate } from '../../core/services/data.service';
+import type { IPathStaleness, IPathUpdate } from '../../core/data/data.service';
 
 /** What `[kipStale]` and the helpers accept: an update's staleness, or a plain flag. */
 export type StaleInput = IPathStaleness | boolean | null | undefined;

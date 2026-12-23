@@ -8,7 +8,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
-import { DashboardService } from '../../../core/services/dashboard.service';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
 
 // Prism (code highlighting) and ClipboardJS (code copy buttons) are used ONLY by the markdown
 // help pages. They are imported here, in this lazily-loaded route component, so they ship in the

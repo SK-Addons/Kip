@@ -5,7 +5,7 @@ The `create-host2-widget` schematic scaffolds a Host2 widget that shows one Sign
 See also:
 - Rules: `.claude/rules/widgets.md`
 - Styles, theme and shared building blocks: `docs/widget-styling.md`
-- Guides: `.claude/skills/kip-widget-creation/SKILL.md`, `.claude/skills/kip-host2-widget/SKILL.md`
+- Guide: `.claude/skills/kip-widget-creation/SKILL.md`
 
 ### Command
 
@@ -61,7 +61,7 @@ The component follows `.claude/rules/widgets.md`: a complete `DEFAULT_CONFIG` wi
 
 The spec renders the widget with fake runtime and stream directives and checks the placeholder, that no stream is observed without a path, the displayed value and, with zones, the zone colour and `ignoreZones`.
 
-Unless `registerWidget` is `No`, the schematic also updates `src/app/core/services/widget.service.ts`:
+Unless `registerWidget` is `No`, the schematic also updates `src/app/core/dashboard/widget.service.ts`:
 1. Adds a lazy loader to `_componentTypeMap`: `WidgetXComponent: () => import('../../widgets/x/widget-x.component').then(m => m.WidgetXComponent)`. There is no static import, so the widget ships in its own chunk.
 2. Adds the definition to `_widgetDefinition`, after the last entry of its category (or at the end).
 

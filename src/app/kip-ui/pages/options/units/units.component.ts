@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { ConfigService } from '../../../../core/config/config.service';
-import { UnitsService, IUnit } from '../../../../core/services/units.service';
+import { UnitsService, IUnit } from '../../../../core/data/units.service';
 import { MatOption } from '@angular/material/core';
 import { MatSelect } from '@angular/material/select';
 import { MatFormField, MatLabel } from '@angular/material/form-field';

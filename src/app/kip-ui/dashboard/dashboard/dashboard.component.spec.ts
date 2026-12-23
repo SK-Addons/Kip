@@ -8,16 +8,16 @@ import { provideRouter } from '@angular/router';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 
 import { DashboardComponent } from './dashboard.component';
-import { Dashboard, DashboardService } from '../../../core/services/dashboard.service';
-import { ToastService } from '../../../core/services/toast.service';
-import { PluginConfigClientService } from '../../../core/services/plugin-config-client.service';
-import { DialogService } from '../../../core/services/dialog.service';
-import { DragStateService } from '../../../core/services/drag-state.service';
-import { WidgetService } from '../../../core/services/widget.service';
-import { WidgetEditService } from '../../../core/services/widget-edit.service';
+import { Dashboard, DashboardService } from '../../../core/dashboard/dashboard.service';
+import { ToastService } from '../../../core/ui/toast.service';
+import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
+import { DialogService } from '../../../core/ui/dialog.service';
+import { DragStateService } from '../../../core/dashboard/drag-state.service';
+import { WidgetService } from '../../../core/dashboard/widget.service';
+import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import type { IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
-import type { GesturePoint } from '../../../core/directives/gesture.directive';
-import { KipResizeObserverDirective } from '../../../core/directives/kip-resize-observer.directive';
+import type { GesturePoint } from '../../../core/input/gesture.directive';
+import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
 

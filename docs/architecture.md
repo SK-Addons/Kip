@@ -8,7 +8,7 @@ How KIP's main parts fit together and why the rules in `CLAUDE.md` and `.claude/
 
 | Folder | Holds | May import |
 | --- | --- | --- |
-| `core/` | The foundation: services, contracts, interfaces, directives, utilities. `config-upgrade/` converts the configurations saved by earlier versions, with its screen | `core/` |
+| `core/` | The foundation: one folder per subject (services, directives, guards), contracts, interfaces, utilities | `core/` |
 | `widget-kit/` | The pieces a widget is built from: components, SCSS partials and helpers | `core/`, `widget-kit/` |
 | `widgets/` | One folder per widget | `core/`, `widget-kit/` |
 | `widget-config/` | The controls of the widget options dialog | all but `kip-ui/` |
@@ -23,6 +23,8 @@ Where a new component goes:
 3. It only makes sense in one widget: a subfolder of that widget, such as `widgets/windsteer/svg-windsteer/`.
 
 A piece of the kit is easiest to reuse when it takes its values and colours as inputs and knows neither Signal K paths nor the widget's config. `bar-gauge` is the model.
+
+The services of `core/` are in one folder per subject, with their helpers and tests. The list of the folders, and where a new service goes: `.claude/rules/core.md`.
 
 Helpers go with their subject, the same way: a function that only serves stale data display goes in `widget-kit/stale/`, one about devices in `widget-kit/devices/`, so whoever works on a subject finds all of it in one folder. `core/utils/` keeps what has no subject of its own (text measuring, number formatting, geometry). A function is not made a service to be easier to find: a service is for shared state or dependencies.
 
@@ -87,7 +89,7 @@ The supported scenarios (who connects, server modes, where configurations are st
 - `WidgetEditService` opens the widget menu and the options, for the host and for groups (`GroupWidgetComponent`). It is the one place that checks edit mode and keeps a second menu or dialog from opening. Groups are not hosted: they take the gestures on their title and empty areas themselves.
 - Widgets render in HTML or SVG with shared KIP tokens, the KIP widget title and zone colours. Which one to use, and the shared building blocks: `docs/widget-styling.md`.
 - Each `widget-host2` is a layout boundary: a widget's size comes from the grid only. A widget that sizes itself from its content, or draws outside its box, makes every update lay out the whole dashboard. Outside edit mode the grid does not animate: a window resize would otherwise resize and refit every widget frame by frame.
-- New widgets start from the Host2 schematic (`npm run generate:widget`, see `docs/widget-schematic.md`). Manual creation is kept for widgets with non-standard runtime or stream wiring. The workflow is in the `kip-widget-creation` skill; Host2 runtime patterns are in the `kip-host2-widget` skill.
+- New widgets start from the Host2 schematic (`npm run generate:widget`, see `docs/widget-schematic.md`). Manual creation is kept for widgets with non-standard runtime or stream wiring. The workflow is in the `kip-widget-creation` skill.
 - Device widgets (electrical families, engines, tanks) share one framework: shared config contracts and family descriptors, a shared device setup UI, and shared helpers for formatting, Signal K metadata and colours. Each family keeps its own parsing and rendering, so a family can change its layout without touching the others, and a fix in the shared framework reaches every family.
 
 ## Stale data
@@ -96,7 +98,7 @@ KIP never times data out itself: Signal K server's Stale Data Detection does (se
 
 - **Signal K → `DataService`.** A timed-out value arrives as `null` with `state.timedOut`. `SignalKDeltaService` reads it (a timed-out object times out its flattened leaves); `DataService` stores it per path and per source and exposes `IPathUpdate.staleness { stale, since, lastValue }` next to the value, so a widget tells a stale `null` from a `null` the sensor sent; `lastValue` is the last good value, in the path's display unit, for a widget that keeps showing it marked as stale. The next normal delta clears it. Fresh updates share one frozen object: nothing is allocated for them.
 - **Connection loss.** `ConnectionStateMachine.dataStreamLost` is one signal, set when a live connection drops and cleared when the WebSocket is back; `DataService` passes it through. Nothing walks the paths. The dashboard shows it once: a pale grey veil over the whole dashboard (`DashboardComponent`), with the connection toast explaining; widgets do not show it one by one. On reconnect, Signal K sends its cached values, stale ones included.
-- **`WidgetDataDirective` → the widget's level.** The directive counts (through `WidgetStalenessTracker`, `core/utils/`), per widget, the paths it uses and which are stale (`staleness()`: `none`, `partial`, `all`, and for `all` the last good reading). A path counts once the widget's callback has taken it without returning `false`; a widget returns `false` for a path it does not show or a value that never changes (a name, a rating). When the callback changes (new options), the directive replays each path's last update so the widget decides again. Counts change only when a path flips; the hot path allocates nothing.
+- **`WidgetDataDirective` → the widget's level.** The directive counts (through `WidgetStalenessTracker`, `core/widget/`), per widget, the paths it uses and which are stale (`staleness()`: `none`, `partial`, `all`, and for `all` the last good reading). A path counts once the widget's callback has taken it without returning `false`; a widget returns `false` for a path it does not show or a value that never changes (a name, a rating). When the callback changes (new options), the directive replays each path's last update so the widget decides again. Counts change only when a path flips; the hot path allocates nothing.
 - **`WidgetHost2Component` → the card.** When the level is `all`, the host marks the card, outside the widget's content: it greys the content (the same rule as `[kipStale]`), and `WidgetStaleOverlayComponent` draws the stale marker along the card's edge and one line in the card's bottom padding, *No data · 14 min ago*. The host provides the widget's outermost `StaleGroup`, marked at that level, so the markers inside step back and the card carries the only one. The edit veil stays on top, and touches pass through. A widget shows `partial` itself, path by path, from `update.staleness`.
 - **Partial: a stale reading among fresh ones** (`widget-kit/stale/`). The widget keeps the last good value (`shownValue(update)`) and marks the element that shows it with `[kipStale]="staleness"`; the element and everything in it take Material's disabled colour and a marker in the error colour shows beside it. `kipStaleGroup` on a container (a device row, a card) takes the marker when all the readings in it are stale, so one marker shows for the smallest part that is all stale. Groups are found through dependency injection (`StaleGroup`), not the DOM: a reading joins its nearest group, across child components too, and groups nest up to the host's. So a template's readings join the group where the template is declared, unless `ngTemplateOutlet` gets the group's injector. The look is tokens and rules on Material roles in `styles-common/_stale-data.scss` (`docs/widget-styling.md`, Stale data). A device widget keeps each reading's staleness in its snapshot with `withStaleness()`.
 - **Charts.** `DatasetStreamService` adds no point while a value has no reading (`null`), is stale, or the stream is lost: the chart leaves a gap. A chart widget reads its dataset with `WidgetDataDirective.observeDataset()`, which also counts the dataset's source path, so a chart whose data is all stale gets the stale card like any widget.
@@ -165,7 +167,7 @@ The events of a page in an iframe never reach KIP's window. `EmbeddedPageDirecti
 
 ## AI assistant setup (Claude Code)
 
-- `CLAUDE.md` holds the rules Claude always loads; `.claude/rules/` holds rules that load per area; `.claude/skills/` holds step-by-step guides.
+- `CLAUDE.md` holds the rules Claude always loads; `.claude/rules/` holds rules that load per area; `.claude/skills/` holds step-by-step guides. What goes in each: `CLAUDE.md`, Documentation.
 - The Angular rules in `CLAUDE.md` are adapted from Angular's best-practices guide (https://angular.dev/ai/develop-with-ai). They stay in `CLAUDE.md`, rather than being left to the MCP `get_best_practices` tool, because `CLAUDE.md` is always loaded and Kip differs from the generic guide in a few places (no `NgOptimizedImage`, external templates, Reactive forms kept).
 - `.claude/skills/angular-developer/` is a copy of the official skill from https://github.com/angular/skills, taken at Angular 22.
 - `.mcp.json` starts the Angular CLI MCP server (https://angular.dev/ai/mcp) in `--read-only` mode, mainly for `search_documentation`.

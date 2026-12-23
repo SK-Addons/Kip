@@ -15,7 +15,7 @@ const folders = (names) => `(^|/)(${names})/`;
 const OWN_WIDGET_ONLY = "A widget does not import another widget: move the shared part to widget-kit/.";
 // Widgets read their data through WidgetDataDirective (exact or wildcard paths). Specs may still
 // provide a DataService stand-in.
-const NO_DATA_SERVICE = ["(^|/)core/services/data\\.service$", "A widget reads its data through WidgetDataDirective (exact or wildcard paths), not DataService.", ["DataService"]];
+const NO_DATA_SERVICE = ["(^|/)core/data/data\\.service$", "A widget reads its data through WidgetDataDirective (exact or wildcard paths), not DataService.", ["DataService"]];
 const SPECS = ["**/*.spec.ts"];
 /** The same import rules for a folder's code and specs; the code also may not import DataService. */
 const widgetCode = (files, ...patterns) => [
@@ -63,7 +63,7 @@ module.exports = tseslint.config(
   {
     files: ["src/app/core/**/*.ts"],
     // These services open a part of the KIP interface.
-    ignores: ["dialog", "toast", "notification-overlay", "widget-edit"].map(name => `src/app/core/services/${name}.service*.ts`),
+    ignores: ["ui/dialog", "ui/toast", "notifications/notification-overlay", "dashboard/widget-edit"].map(name => `src/app/core/${name}.service*.ts`),
     rules: forbidImports([folders("widget-kit|widgets|widget-config|kip-ui"), "core/ only imports from core/."]),
   },
   ...widgetCode(["src/app/widget-kit/**/*.ts"],

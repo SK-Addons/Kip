@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS, IKipSettings, TSettingKey } from '../app/core/config/
 import { ConfigService, type TConfigStatus } from '../app/core/config/config.service';
 import { LATEST_CONFIG_VERSION } from '../app/core/config/config-file';
 import type { IAppConfig } from '../app/core/interfaces/app-settings.interfaces';
-import type { Dashboard } from '../app/core/services/dashboard.service';
+import type { Dashboard } from '../app/core/dashboard/dashboard.service';
 
 /** The part of `ConfigService` that the settings' consumers use, for tests. */
 export interface IFakeConfigService {

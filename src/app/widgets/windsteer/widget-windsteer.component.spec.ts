@@ -2,12 +2,12 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import type { ITheme } from '../../core/services/app-service';
-import type { IPathUpdate } from '../../core/services/data.service';
-import { UnitsService } from '../../core/services/units.service';
+import type { ITheme } from '../../core/display/app-service';
+import type { IPathUpdate } from '../../core/data/data.service';
+import { UnitsService } from '../../core/data/units.service';
 import { SvgWindsteerComponent } from './svg-windsteer/svg-windsteer.component';
 import { trueWindToBow, WidgetWindComponent } from './widget-windsteer.component';
 

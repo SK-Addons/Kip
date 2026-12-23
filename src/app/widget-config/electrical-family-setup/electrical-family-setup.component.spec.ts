@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { FormGroupDirective, UntypedFormArray, UntypedFormControl, UntypedFormGroup } from '@angular/forms';
 import { ElectricalFamilySetupComponent } from './electrical-family-setup.component';
-import { PathDiscoveryService } from '../../core/services/path-discovery.service';
-import { DataService } from '../../core/services/data.service';
+import { PathDiscoveryService } from '../../core/data/path-discovery.service';
+import { DataService } from '../../core/data/data.service';
 
 interface FamilyCase {
   formGroupName: 'charger' | 'inverter' | 'alternator' | 'ac';

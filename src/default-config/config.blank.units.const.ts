@@ -1,4 +1,4 @@
-import { IUnitDefaults } from '../app/core/services/units.service';
+import { IUnitDefaults } from '../app/core/data/units.service';
 
 
 export const DefaultUnitsConfig: IUnitDefaults = {

@@ -9,10 +9,10 @@ import { IKipDisplayInfo, IKipDisplayScreen } from '../../../core/interfaces/app
 import { LocalConfigService } from '../../../core/config/local-config.service';
 import { TileLargeIconComponent } from '../../shared/tile-large-icon/tile-large-icon.component';
 import { MatIconModule } from '@angular/material/icon';
-import { DataService } from '../../../core/services/data.service';
+import { DataService } from '../../../core/data/data.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
-import { SignalkRequestsService } from '../../../core/services/signalk-requests.service';
+import { SignalkRequestsService } from '../../../core/signalk/signalk-requests.service';
 
 @Component({
   selector: 'remote-control',

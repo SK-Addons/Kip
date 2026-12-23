@@ -33,7 +33,7 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 ## Config
 
 - Device selection is `trackedDevices`, one `{ id }` per device; empty means "show every discovered device". Group members are device ids. Read saved selections and groups through `normalizeTrackedDevices()` / `normalizeMemberIds()` (`core/utils/tracked-devices.util.ts`): KIP 4.8 saved `{ id, source, key }` per source and `<id>||<source>` members; the v13 config upgrade reduces them, and the helpers still read them.
-- One complete `DEFAULT_CONFIG` and one normalization step per widget.
+- One normalization step per widget.
 - Layout choices are widget options; the options are defined in the shared config types.
 
 ## Data flow
@@ -45,15 +45,13 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 - Ratings, ranges, names and zones come from `update.meta` (a metadata change arrives as an update of the path) and go through the shared metadata helper.
 - Stale readings (`.claude/rules/widgets.md`, Stale data): apply `shownValue(update)` and keep each metric's staleness in the snapshot with `withStaleness()`; the view model carries it to `[kipStale]`, and each device's row, column or card is a `kipStaleGroup`. Engine and Tanks are the models.
 
-## Rendering and colours
+## Rendering
 
-- Each widget keeps its own component, template, styles, types and spec.
-- Colours come from theme roles and the shared colour and zone helpers, honouring `ignoreZones`. No hex values.
 - Effects that render read every signal they depend on before any early return.
 
 ## History
 
-- History capture belongs to dashboard sync and the plugin series API, never to the widget or the history dialog. The family descriptor tells history which roots and expansion to use.
+- The family descriptor tells history which roots and expansion to use.
 
 ## Setup UI
 

@@ -2,9 +2,9 @@
 paths:
   - "kip-plugin/**"
   - "src/app/core/contracts/**"
-  - "src/app/core/services/plugin-config-client.service*.ts"
-  - "src/app/core/services/kip-series-api-client.service*.ts"
-  - "src/app/core/services/history-api-client.service*.ts"
+  - "src/app/core/plugin/**"
+  - "src/app/core/history/kip-series-api-client.service*.ts"
+  - "src/app/core/history/history-api-client.service*.ts"
 ---
 
 # Plugin and contract rules
@@ -26,8 +26,7 @@ paths:
 - The series contract has one source: `kip-plugin/src/kip-series-contract.ts`. The app re-exports it from `src/app/core/contracts/`. Edit the plugin file, then run both `npm test` and `npm run test:plugin`.
 - Plugin tests run against the built `plugin/` output, so `test:plugin` builds first.
 
-## Types and boundaries
+## Boundaries
 
-- `contracts/` holds stable contracts shared between app modules or across the app/plugin boundary (series contract, electrical family and chart contracts). `interfaces/` holds widget config shapes and app-internal types.
-- Plugin configuration from the app goes through `PluginConfigClientService`.
+- Plugin configuration from the app goes through `PluginConfigClientService`. Do not add plugin install/uninstall behaviour unless asked.
 - The app avoids new CommonJS dependencies unless `angular.json` allows them on purpose. This does not apply to the plugin, which is CommonJS by design.

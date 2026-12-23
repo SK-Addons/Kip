@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsComponent } from './settings.component';
 import { Router } from '@angular/router';
-import { DashboardService } from '../../../core/services/dashboard.service';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { ensureTestIconsReady } from '../../../../test-helpers/icon-test-utils';
 
 describe('SettingsComponent', () => {
