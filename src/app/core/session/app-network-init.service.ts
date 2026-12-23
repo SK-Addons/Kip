@@ -10,7 +10,6 @@ import { LocalConfigService } from '../config/local-config.service';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../ui/dialog.service';
 import { ConnectionStateMachine } from '../signalk/connection-state-machine.service';
-import { InternetReachabilityService } from '../signalk/internet-reachability.service';
 import type { DatasetStreamService } from '../history/dataset-stream.service';
 
 /** Id of the status line under the startup spinner, in index.html. */
@@ -55,7 +54,7 @@ export interface ISessionStartParts {
    */
   firstStart(): Promise<() => Promise<boolean>>;
   /**
-   * Asks what to do about the configuration of an older KIP: upgrade it, or start fresh.
+   * Asks what to do about the configuration of an older KIP: upgrade it, or start fresh. Read-only access saves neither.
    *
    * @param found What was read.
    * @returns 'upgrade' to go on with it, or how to start fresh in its place, which can be tried again.
@@ -90,7 +89,6 @@ export class AppNetworkInitService {
   private readonly localConfig = inject(LocalConfigService);
   private readonly sso = inject(SsoSignInService);
   private readonly connectionStateMachine = inject(ConnectionStateMachine);
-  private readonly internetReachability = inject(InternetReachabilityService);
   private readonly dialogs = inject(DialogService);
   private readonly retry = inject(StartupRetryService);
   private readonly _startupStep = signal('');
@@ -105,7 +103,6 @@ export class AppNetworkInitService {
    */
   public async initNetworkServices(): Promise<void> {
     this.preloadFonts();
-    this.internetReachability.start();
     await this.retry.untilDone(() => this.connect(), step => this.showStartupStep(step));
   }
 
@@ -182,8 +179,7 @@ export class AppNetworkInitService {
   private async readConfiguration(session: ISessionStartParts): Promise<TConfigurationRead> {
     this.showStartupStep('Loading configuration...');
     const found = await session.config.loadForSession();
-    // Read-only access cannot choose: nothing can be saved.
-    if (found.kind === 'loaded' && session.config.status() === 'upgrade-required' && session.config.access().canReplace) return { ...found, kind: 'older' };
+    if (found.kind === 'loaded' && session.config.status() === 'upgrade-required') return { ...found, kind: 'older' };
     if (found.kind !== 'error') return found;
     if (found.status === 401) {
       console.warn('[AppInit Network Service] The server refused the configuration to this user or device.');
