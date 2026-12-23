@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { WidgetGaugeNgCompassComponent } from './widget-gauge-ng-compass.component';
+import { DEFAULT_CONFIG } from './widget-gauge-ng-compass.config';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
@@ -21,7 +22,7 @@ const THEME = {
 };
 
 function configWith(overrides: Partial<IWidgetSvcConfig> = {}): IWidgetSvcConfig {
-  const base = WidgetGaugeNgCompassComponent.DEFAULT_CONFIG;
+  const base = DEFAULT_CONFIG;
   const paths = base.paths as Record<string, object>;
   return {
     ...base,

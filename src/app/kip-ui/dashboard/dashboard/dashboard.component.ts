@@ -14,13 +14,15 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
-import { WidgetDescription, WidgetService } from '../../../core/dashboard/widget.service';
-import { blockingPlugins } from '../../../core/dashboard/widget-plugins.util';
+import { WidgetService } from '../../../core/widget/widget.service';
+import type { WidgetDefinition } from '../../../core/widget/widget-definition';
+import { blockingPlugins } from '../../../core/widget/widget-plugins.util';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import type { IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { Router } from '@angular/router';
 import { WidgetHost2Component } from '../../widget-host/widget-host2/widget-host2.component';
+import { groupWidget } from '../../widget-host/group-widget/group-widget.definition';
 import { GroupWidgetComponent } from '../../widget-host/group-widget/group-widget.component';
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
 import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, GroupGridEngine, syncGroupCellHeight } from '../../../core/dashboard/gridstack.util';
@@ -489,7 +491,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private async tryAddWidgetWithDependencyChecks(grid: GridStack, widget: WidgetDescription, x: number, y: number): Promise<void> {
+  private async tryAddWidgetWithDependencyChecks(grid: GridStack, widget: WidgetDefinition, x: number, y: number): Promise<void> {
     const needsPlugins = (widget.requiredPlugins?.length ?? 0) + (widget.anyOfPlugins?.length ?? 0) > 0;
     const states = needsPlugins ? await this._pluginConfig.getPluginStates() : null;
     const blocking = blockingPlugins(widget, states);
@@ -515,7 +517,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     return false;
   }
 
-  private notifyAnyOfPluginsRequireManualActivation(widget: WidgetDescription, installedAnyOfPlugins: string[]): void {
+  private notifyAnyOfPluginsRequireManualActivation(widget: WidgetDefinition, installedAnyOfPlugins: string[]): void {
     const pluginLabel = installedAnyOfPlugins.join(', ');
     this.toast.show(
       `Cannot add "${widget.name}" yet. Any-of plugin${installedAnyOfPlugins.length > 1 ? 's are' : ' is'} installed (${pluginLabel}) but none ${installedAnyOfPlugins.length > 1 ? 'are' : 'is'} active. Please manually activate and configure one or all in Signal K Plugin Config, then come back and add the widget.`,
@@ -525,7 +527,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     );
   }
 
-  private promptEnableRequiredPlugins(grid: GridStack, widget: WidgetDescription, x: number, y: number, disabledRequiredPlugins: string[]): void {
+  private promptEnableRequiredPlugins(grid: GridStack, widget: WidgetDefinition, x: number, y: number, disabledRequiredPlugins: string[]): void {
     const pluginLabel = disabledRequiredPlugins.join(', ');
     const plural = disabledRequiredPlugins.length > 1;
     const message = `Cannot add "${widget.name}" widget until required plugin${plural ? 's are' : ' is'} enabled: ${pluginLabel}.`;
@@ -542,7 +544,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       });
   }
 
-  private async enableRequiredPluginsAndAddWidget(grid: GridStack, widget: WidgetDescription, x: number, y: number, pluginIds: string[]): Promise<void> {
+  private async enableRequiredPluginsAndAddWidget(grid: GridStack, widget: WidgetDefinition, x: number, y: number, pluginIds: string[]): Promise<void> {
     const failedPlugins = await this._pluginConfig.enablePlugins(pluginIds);
     if (failedPlugins.length > 0) {
       this.toast.show(
@@ -568,13 +570,13 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
    * Opens the options of the chosen widget before it exists: Save adds it, configured, around the pressed cell;
    * Cancel adds nothing. A dashboard without room for it says so before the options open.
    */
-  private async addWidgetToGrid(grid: GridStack, widget: WidgetDescription, x: number, y: number): Promise<void> {
+  private async addWidgetToGrid(grid: GridStack, widget: WidgetDefinition, x: number, y: number): Promise<void> {
     if (!this.findWidgetPlace(grid, widget, x, y)) {
       this.showNoPlaceFor(widget);
       return;
     }
 
-    const isGroup = widget.selector === 'group-widget';
+    const isGroup = widget.selector === groupWidget.selector;
     const config = await this.getNewWidgetConfig(widget, isGroup);
     if (!config) {
       this.toast.show(`The "${widget.name}" widget could not be loaded. Please try again.`, 0, false, 'problem');
@@ -594,33 +596,33 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     }, isGroup ? 'Container Options' : undefined);
   }
 
-  /** The config the options of a new widget start from: its type's defaults. */
-  private async getNewWidgetConfig(widget: WidgetDescription, isGroup: boolean): Promise<IWidgetSvcConfig | undefined> {
-    if (isGroup) return { ...GroupWidgetComponent.DEFAULT_CONFIG, displayName: 'Group', color: 'contrast' };
-    await this._widgets.getComponentType(widget.selector); // loads the widget's code, and with it its defaults
-    return this._widgets.getDefaultConfig(widget.selector);
+  /** The config the options of a new widget start from: its type's defaults; undefined when its code cannot be loaded. */
+  private async getNewWidgetConfig(widget: WidgetDefinition, isGroup: boolean): Promise<IWidgetSvcConfig | undefined> {
+    if (isGroup) return { ...widget.defaultConfig, displayName: 'Group' };
+    // Loads the widget's code first: options are no use for a widget that cannot be shown.
+    return await this._widgets.getComponentType(widget.selector) ? widget.defaultConfig : undefined;
   }
 
-  private createNewWidget(widget: WidgetDescription, isGroup: boolean, place: { x: number; y: number; w: number; h: number }, config: IWidgetSvcConfig): NgGridStackWidget {
+  private createNewWidget(widget: WidgetDefinition, isGroup: boolean, place: { x: number; y: number; w: number; h: number }, config: IWidgetSvcConfig): NgGridStackWidget {
     const id = UUID.create();
     return {
       ...place,
       minW: widget.minWidth,
       minH: widget.minHeight,
       id,
-      component: isGroup ? 'group-widget' : 'widget-host2',
+      component: isGroup ? groupWidget.selector : 'widget-host2',
       props: { widgetProperties: { type: widget.selector, uuid: id, config } },
       ...(isGroup && { subGridOpts: { children: [] } })
     };
   }
 
-  private findWidgetPlace(grid: GridStack, widget: WidgetDescription, x: number, y: number): { x: number; y: number; w: number; h: number } | null {
+  private findWidgetPlace(grid: GridStack, widget: WidgetDefinition, x: number, y: number): { x: number; y: number; w: number; h: number } | null {
     const minW = Number(widget.minWidth ?? 1);
     const minH = Number(widget.minHeight ?? 2);
     return this.findBestWidgetPlace(grid, x, y, minW, minH, Number(widget.defaultWidth ?? minW), Number(widget.defaultHeight ?? minH));
   }
 
-  private showNoPlaceFor(widget: WidgetDescription): void {
+  private showNoPlaceFor(widget: WidgetDefinition): void {
     this.toast.show(`Not enough free space to add "${widget.name}" widget at the selected location. Please reorganize the dashboard to free up space or try a larger empty area.`, 0, false, 'problem');
   }
 

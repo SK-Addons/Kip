@@ -15,6 +15,7 @@ import { UnitsService } from '../../core/data/units.service';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { BarGaugeComponent } from '../../widget-kit/gauges/bar-gauge/bar-gauge.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { DEFAULT_CONFIG } from './widget-simple-linear.config';
 
 @Component({
   selector: 'widget-simple-linear',
@@ -26,30 +27,6 @@ export class WidgetSimpleLinearComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    supportAutomaticHistoricalSeries: true,
-    displayName: 'Gauge Label',
-    filterSelfPaths: true,
-    paths: {
-      'gaugePath': {
-        description: 'Numeric Data',
-        path: null,
-        source: null,
-        pathType: 'number',
-        isPathConfigurable: true,
-        showPathSkUnitsFilter: true,
-        pathSkUnitsFilter: 'V',
-        convertUnitTo: 'V',
-        sampleTime: 500
-      }
-    },
-    displayScale: { lower: 0, upper: 15, type: 'linear' },
-    gauge: { type: 'simpleLinear', unitLabelFormat: 'full' },
-    numInt: 1,
-    numDecimal: 2,
-    ignoreZones: false,
-    color: 'contrast'
-  };
 
   // Inject directives/services
   protected readonly runtime = inject(WidgetRuntimeDirective);
@@ -61,7 +38,7 @@ export class WidgetSimpleLinearComponent {
   protected readonly shouldRenderGauge = computed(() => this.value() !== undefined);
   private readonly currentState = signal<string>(States.Normal);
 
-  protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetSimpleLinearComponent.DEFAULT_CONFIG);
+  protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
   protected readonly displayName = computed(() => this.cfg().displayName ?? 'Gauge Label');
   protected readonly min = computed(() => this.cfg().displayScale?.lower ?? 0);
   protected readonly max = computed(() => this.cfg().displayScale?.upper ?? 15);

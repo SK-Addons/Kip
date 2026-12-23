@@ -1,7 +1,7 @@
 import { Component, effect, inject, input, signal, untracked, computed } from '@angular/core';
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
 import { ITheme } from '../../core/theme/theme.service';
-import { IWidgetSvcConfig, IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
+import { IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { BooleanControlComponent } from '../../widget-kit/controls/boolean-control/boolean-control.component';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
@@ -18,19 +18,6 @@ export class WidgetBooleanSwitchComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-
-  // Static default config consumed by runtime merge
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    displayName: 'Switch Panel Label',
-    showLabel: true,
-    filterSelfPaths: true,
-    // Each control uses a matching path entry by pathID. For Host2 we preserve existing shape.
-    paths: [],
-    color: 'contrast',
-    zonesOnlyPaths: false,
-    putEnable: true,
-    multiChildCtrls: []
-  };
 
   protected readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
   private readonly streams = inject(WidgetDataDirective, { optional: true });

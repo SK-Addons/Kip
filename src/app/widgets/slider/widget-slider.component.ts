@@ -9,6 +9,7 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { ITheme } from '../../core/theme/theme.service';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { DEFAULT_CONFIG } from './widget-slider.config';
 
 /** Keyboard step as a share of the range. */
 const KEY_STEP = 0.01;
@@ -26,40 +27,12 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    supportAutomaticHistoricalSeries: false,
-    displayName: 'Slider Label',
-    filterSelfPaths: true,
-    paths: {
-      'gaugePath': {
-        description: 'PUT Supported Numeric Path. IMPORTANT: Format must be set to (base)',
-        path: null,
-        source: null,
-        pathType: 'number',
-        isPathConfigurable: true,
-        showPathSkUnitsFilter: false,
-        pathSkUnitsFilter: null,
-        showConvertUnitTo: false,
-        convertUnitTo: undefined,
-        supportsPut: true,
-        sampleTime: 500
-      }
-    },
-    displayScale: {
-      lower: 0,
-      upper: 1,
-      type: 'linear'
-    },
-    sliderValueDisplay: 'percent',
-    numDecimal: 2,
-    color: 'contrast'
-  };
   protected readonly runtime = inject(WidgetRuntimeDirective); // public for template access
   private readonly streams = inject(WidgetDataDirective);
   private readonly signalkRequestsService = inject(SignalkRequestsService);
   private readonly track = viewChild.required<ElementRef<HTMLElement>>('track');
 
-  protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetSliderComponent.DEFAULT_CONFIG);
+  protected readonly cfg = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
   private readonly gaugePathConfig = computed<IWidgetPath | undefined>(() => {
     const paths = this.cfg().paths as Record<string, IWidgetPath> | undefined;
     return paths?.gaugePath;

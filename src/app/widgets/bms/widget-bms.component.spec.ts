@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetBmsComponent } from './widget-bms.component';
+import { DEFAULT_CONFIG } from './widget-bms.config';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
@@ -108,7 +109,7 @@ describe('WidgetBmsComponent', () => {
             makeUpdate('self.electrical.batteries.bat2.voltage', 12.6)
         ]);
 
-        expect(WidgetBmsComponent.DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.electrical.batteries.*', isPathConfigurable: false } });
+        expect(DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.electrical.batteries.*', isPathConfigurable: false } });
         expect(streams.observed).toContain('devices');
         const discovered = () => (component as unknown as { discoveredBatteryIds: () => string[] }).discoveredBatteryIds();
         expect(discovered()).toEqual(['bat1', 'bat2']);

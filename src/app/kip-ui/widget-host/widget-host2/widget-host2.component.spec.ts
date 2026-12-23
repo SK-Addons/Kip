@@ -13,7 +13,7 @@ import { StaleGroup } from '../../../widget-kit/stale/stale-group';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import { DialogService } from '../../../core/ui/dialog.service';
 import { Dashboard, DashboardService } from '../../../core/dashboard/dashboard.service';
-import { WidgetService } from '../../../core/dashboard/widget.service';
+import { WidgetService } from '../../../core/widget/widget.service';
 import { ThemeService } from '../../../core/theme/theme.service';
 import { WidgetHistorySeriesService } from '../../../core/history/widget-history-series.service';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
@@ -31,7 +31,6 @@ class TestHost2ChildComponent {
     public id = input<string>();
     public type = input<string>();
     public theme = input<unknown>();
-    public static readonly DEFAULT_CONFIG = {};
 }
 
 function createPointerUpTouchEvent(init: PointerEventInit): PointerEvent {
@@ -75,6 +74,7 @@ describe('WidgetHost2Component', () => {
     };
     let widgetServiceMock: {
         getComponentType: Mock;
+        getDefaultConfig: Mock;
     };
     let testWidget: IWidget;
 
@@ -101,7 +101,8 @@ describe('WidgetHost2Component', () => {
             ])
         };
         widgetServiceMock = {
-            getComponentType: vi.fn().mockReturnValue(undefined)
+            getComponentType: vi.fn().mockReturnValue(undefined),
+            getDefaultConfig: vi.fn().mockReturnValue({})
         };
 
         await TestBed.configureTestingModule({

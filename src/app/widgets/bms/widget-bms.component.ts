@@ -8,11 +8,10 @@ import type { IPathUpdate } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
 import { TState } from '../../core/interfaces/signalk-interfaces';
-import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
 import type { BmsBankSummary, BmsBatterySnapshot, BmsReadingStates } from './widget.bms.types';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { ITheme } from '../../core/theme/theme.service';
 import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 
@@ -23,8 +22,6 @@ import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/trac
   imports: [WidgetLayoutComponent]
 })
 export class WidgetBmsComponent {
-  private static readonly BMS_DESCRIPTOR = getElectricalWidgetFamilyDescriptor('widget-bms');
-  private static readonly ROOT_PATTERN = `${WidgetBmsComponent.BMS_DESCRIPTOR?.selfRootPath ?? 'self.electrical.batteries'}.*`;
   /** Live battery readings applyBatteryValue reads: their staleness counts for the widget. */
   private static readonly READING_KEYS: ReadonlySet<string> = new Set([
     'voltage', 'current', 'temperature', 'capacity.remaining', 'capacity.stateOfCharge', 'capacity.timeRemaining'
@@ -37,18 +34,6 @@ export class WidgetBmsComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetBmsComponent.ROOT_PATTERN, 'Batteries') },
-    color: 'contrast',
-    ignoreZones: false,
-    bmsLayout: 'rows',
-    bms: {
-      trackedDevices: [],
-      groups: [],
-      banks: []
-    }
-  };
 
   private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);

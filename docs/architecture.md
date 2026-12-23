@@ -32,8 +32,9 @@ A subject of KIP's own gets a folder of its own, so its rules apply to the whole
 
 A widget's folder is its name without `widget-` (`widgets/numeric/`). Its files, class and selector keep the prefix (`widget-numeric.component.ts`). Saved dashboards hold the selector: it never changes.
 
-ESLint checks the imports (`eslint.config.js`). Widget and kit code may not import `DataService`: a widget reads its paths, exact or wildcard, through `WidgetDataDirective`, and each update carries the value, zone state, staleness and metadata. Two kinds of links go from `core/` to the folders above it:
-- `WidgetService` is the registry of the widgets and loads each one on first use.
+A widget describes itself. In its folder, `widget-<name>.definition.ts` holds its name, description, icon, category, sizes, plugins and how to load its component, and `widget-<name>.config.ts` its default config. `widgets/widget-registry.ts` lists the definitions, group included, and `main.ts` gives the list to `WidgetService` (`WIDGET_DEFINITIONS`), so the service names no widget. The registry also imports the group's definition, from `kip-ui/`: the dashboard grid creates the group itself. The definitions and default configs are part of the first download; each component is a chunk of its own, loaded when the widget is first shown. So a definition or a config never imports the component.
+
+ESLint checks the imports (`eslint.config.js`). Widget and kit code may not import `DataService`: a widget reads its paths, exact or wildcard, through `WidgetDataDirective`, and each update carries the value, zone state, staleness and metadata. One kind of link goes from `core/` to the folders above it:
 - `DialogService`, `ToastService`, `NotificationOverlayService` and `WidgetEditService` open a part of the interface.
 
 ## One server: the one that serves KIP

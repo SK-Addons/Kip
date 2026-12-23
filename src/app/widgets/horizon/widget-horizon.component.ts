@@ -10,6 +10,7 @@ import { gaugeTweenMs, interpolateValue, stopTween, tweenTo } from '../../core/u
 import { DIAL_CX, DIAL_CY, range, ringArc, rotate } from '../../widget-kit/gauges/dial-geometry';
 import { ARC_SCALE, IArcScale, buildArcScale } from '../../widget-kit/gauges/arc-scale';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { DEFAULT_CONFIG } from './widget-horizon.config';
 
 type Axis = 'pitch' | 'roll';
 
@@ -140,52 +141,10 @@ export class WidgetHorizonComponent implements OnDestroy {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    supportAutomaticHistoricalSeries: true,
-    displayName: 'Pitch & Heel',
-    filterSelfPaths: true,
-    paths: {
-      gaugePitchPath: {
-        description: 'Attitude Pitch Data',
-        path: 'self.navigation.attitude.pitch',
-        source: 'default',
-        pathType: 'number',
-        pathRequired: false,
-        isPathConfigurable: false,
-        showPathSkUnitsFilter: false,
-        pathSkUnitsFilter: 'rad',
-        convertUnitTo: 'deg',
-        sampleTime: 1000
-      },
-      gaugeRollPath: {
-        description: 'Attitude Roll Data',
-        path: 'self.navigation.attitude.roll',
-        source: 'default',
-        pathType: 'number',
-        pathRequired: false,
-        isPathConfigurable: false,
-        showPathSkUnitsFilter: false,
-        pathSkUnitsFilter: 'rad',
-        convertUnitTo: 'deg',
-        sampleTime: 1000
-      }
-    },
-    gauge: {
-      type: 'horizon',
-      showPitch: true,
-      showRoll: true,
-      readoutPosition: 'bottom',
-      sideLabel: true,
-      invertPitch: false,
-      invertRoll: false
-    },
-    color: 'contrast'
-  };
-
   private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly config = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetHorizonComponent.DEFAULT_CONFIG);
+  private readonly config = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
   private readonly paths = computed(() => (this.config().paths as Record<string, IWidgetPath> | undefined) ?? {});
 
   protected readonly scales = SCALES;

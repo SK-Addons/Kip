@@ -25,7 +25,7 @@ To create a widget: skill `kip-widget-creation`.
   - A lost connection is shown once, on the dashboard.
 - No REST call in a widget: use a `core/` API client (e.g. `AutopilotApiClientService`).
 - One source per path, from the config (`default` or a specific source); an update carries no source and a widget never arbitrates between sources. Why: `docs/architecture.md`, Widgets, Sources.
-- A static, complete `DEFAULT_CONFIG` declares every config key the widget uses. The options dialog only shows controls for keys that exist in the config, so a missing key means a missing option.
+- A complete `DEFAULT_CONFIG`, in the widget's `.config.ts`, declares every config key the widget uses. The options dialog only shows controls for keys that exist in the config, so a missing key means a missing option.
 
 ## Behaviour
 
@@ -51,5 +51,7 @@ To create a widget: skill `kip-widget-creation`.
 
 ## Registration and tests
 
-- The entry in `widget.service.ts` (lazy-loaded component, icon in `src/assets/svg/icons.svg`, description, category) matches the widget.
+- The widget's `.definition.ts` describes it (name, description, icon of `src/assets/svg/icons.svg`, category, sizes, plugins, loader). Adding a widget changes nothing else but `widgets/widget-registry.ts`: its import and its entry.
+- `.definition.ts` and `.config.ts` are loaded at startup: they never import the component, nor a heavy library.
+- A selector never changes: saved dashboards hold it.
 - Tests go past "it creates": cover path/config handling and at least one domain behaviour.

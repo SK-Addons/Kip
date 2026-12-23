@@ -1,6 +1,5 @@
 import { Component, effect, inject, signal, input } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { ITheme } from '../../core/theme/theme.service';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
@@ -20,12 +19,6 @@ export class WidgetIframeComponent {
   // Runtime directive (config merge done by container)
   protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly _sanitizer = inject(DomSanitizer);
-
-  // Static default config (legacy parity)
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    widgetUrl: undefined,
-    allowInput: false
-  };
 
   protected widgetUrl = signal<SafeResourceUrl | null>(null);
 

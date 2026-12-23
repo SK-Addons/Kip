@@ -18,8 +18,8 @@ Run `npm run generate:widget`. The flags are in `docs/widget-schematic.md`; do n
 
 ## 3. Complete
 
-- **Config:** every path, unit (`convertUnitTo`), sample time and option in `DEFAULT_CONFIG`.
-- **Registration:** component, icon ID, description and category in `widget.service.ts`.
+- **Config:** every path, unit (`convertUnitTo`), sample time and option in `DEFAULT_CONFIG` (`.config.ts`).
+- **Definition:** name, description, icon ID, category, sizes and plugins in `.definition.ts`, and the widget in `widgets/widget-registry.ts`.
 - **Icon:** a new one goes in `src/assets/svg/icons.svg`.
 - **Options, if any:** their controls in `src/app/widget-config/`, with the existing validators and path config conventions.
 - **History, if supported:** a series exists for the widget's path (`GET /plugins/kip/series`), and the history dialog shows the right series, in a stable order.

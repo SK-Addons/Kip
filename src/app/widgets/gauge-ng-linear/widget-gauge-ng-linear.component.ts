@@ -18,6 +18,7 @@ import { UnitsService } from '../../core/data/units.service';
 import { ITheme } from '../../core/theme/theme.service';
 import { BarGaugeComponent } from '../../widget-kit/gauges/bar-gauge/bar-gauge.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { DEFAULT_CONFIG } from './widget-gauge-ng-linear.config';
 
 @Component({
   selector: 'widget-gauge-ng-linear',
@@ -36,46 +37,13 @@ export class WidgetGaugeNgLinearComponent {
   private readonly streams = inject(WidgetDataDirective);
   private readonly unitsService = inject(UnitsService);
 
-  // Static default config (legacy parity)
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    supportAutomaticHistoricalSeries: true,
-    displayName: 'Gauge Label',
-    filterSelfPaths: true,
-    paths: {
-      gaugePath: {
-        description: 'Numeric Data',
-        path: null,
-        source: null,
-        pathType: 'number',
-        suppressBootstrapNull: true,
-        isPathConfigurable: true,
-        showPathSkUnitsFilter: true,
-        pathSkUnitsFilter: null,
-        convertUnitTo: 'unitless',
-        sampleTime: 500
-      }
-    },
-    displayScale: { lower: 0, upper: 100, type: 'linear' },
-    gauge: {
-      type: 'ngLinear',
-      subType: 'vertical', // vertical | horizontal
-      highlightsWidth: 5,
-      enableTicks: true,
-      enableNeedle: false
-    },
-    numInt: 1,
-    numDecimal: 0,
-    color: 'contrast',
-    ignoreZones: false
-  };
-
   // Reactive presentation
   /** Clamped value; undefined until the first datapoint arrives, null when the path has no value. */
   protected value = signal<number | null | undefined>(undefined);
   protected shouldRenderGauge = computed(() => this.value() !== undefined);
   private currentState = signal<string>(States.Normal);
 
-  protected normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetGaugeNgLinearComponent.DEFAULT_CONFIG);
+  protected normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
   private gaugePathConfig = computed<IWidgetPath | undefined>(() => {
     const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;
     return paths?.gaugePath;

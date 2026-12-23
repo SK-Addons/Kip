@@ -1,6 +1,5 @@
 import { Component, inject, input } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/theme/theme.service';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
 
@@ -17,10 +16,6 @@ export class WidgetHoekensAnchorAlarmComponent {
   public theme = input.required<ITheme>();
 
   private readonly _sanitizer = inject(DomSanitizer);
-
-  // Static default config (legacy parity)
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-  };
 
   protected widgetUrl: SafeResourceUrl | null = null;
 

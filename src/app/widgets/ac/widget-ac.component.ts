@@ -4,7 +4,7 @@ import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directi
 import type { IPathUpdate } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
-import { AcLayout, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import { AcLayout } from '../../core/interfaces/widgets-interface';
 import { TState } from '../../core/interfaces/signalk-interfaces';
 import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
@@ -14,7 +14,7 @@ import { controlColors } from '../../widget-kit/controls/control-colors';
 import { autoScale, clamp01, formatNumber, formatPower, titleCase } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta, ValueAliases } from '../../widget-kit/devices/electrical-meta';
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { AcLine, AcLineSnapshot, AcLineView, AcSnapshot, AcView } from './widget-ac.types';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 
@@ -34,19 +34,6 @@ export class WidgetAcComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-
-  private static readonly ROOT_PATTERN = 'self.electrical.ac.*';
-
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetAcComponent.ROOT_PATTERN, 'AC sources') },
-    color: 'blue',
-    ignoreZones: false,
-    acLayout: 'rows',
-    ac: {
-      trackedDevices: [],
-      optionsById: {}
-    }
-  };
 
   /** Below this a source counts as having no supply. */
   private static readonly OFF_VOLTS = 50;

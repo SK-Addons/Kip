@@ -4,7 +4,7 @@ import type { NgGridStackWidget } from 'gridstack/dist/angular';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { datasetsForWidget, WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 import { Dashboard, DashboardService } from '../dashboard/dashboard.service';
-import { WidgetService } from '../dashboard/widget.service';
+import { WidgetService } from '../widget/widget.service';
 import { ConfigService, TConfigStatus } from '../config/config.service';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 

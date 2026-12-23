@@ -4,7 +4,6 @@ import { Subscription } from 'rxjs';
 import { TimersService } from '../../core/data/timers.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/theme/theme.service';
 import { readingWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../../widget-kit/controls/control-colors';
@@ -28,13 +27,6 @@ export class WidgetRaceTimerComponent {
   private readonly destroyRef = inject(DestroyRef);
   /** Active subscription to the shared race timer; replaced on re-arm, torn down on destroy. */
   private timerSub?: Subscription;
-
-  // Static config
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    timerLength: -300,
-    color: 'contrast',
-    playBeeps: true
-  };
 
   private readonly dataValue = signal<number | null>(null);
   /** Normal, then Warn in the final 30 s and Alarm in the final 10 s (the tile flashes, see the SCSS). */

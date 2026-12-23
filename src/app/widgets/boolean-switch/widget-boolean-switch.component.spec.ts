@@ -6,12 +6,13 @@ import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../core/theme/theme.service';
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
 import { WidgetBooleanSwitchComponent } from './widget-boolean-switch.component';
+import { DEFAULT_CONFIG } from './widget-boolean-switch.config';
 
 describe('WidgetBooleanSwitchComponent', () => {
   const create = (config: Partial<IWidgetSvcConfig>) => {
     const putRequest = vi.fn();
     const options = signal({
-      ...WidgetBooleanSwitchComponent.DEFAULT_CONFIG,
+      ...DEFAULT_CONFIG,
       displayName: 'Cabin',
       paths: [{ pathID: 'a', path: 'self.light.state' }, { pathID: 'b', path: 'self.pump.state' }],
       multiChildCtrls: [

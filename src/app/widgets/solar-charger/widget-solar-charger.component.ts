@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
-import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
@@ -15,7 +15,6 @@ import type { ITheme } from '../../core/theme/theme.service';
 import { TState } from '../../core/interfaces/signalk-interfaces';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { SolarChargerSnapshot, SolarOptionConfig, SolarWidgetConfig } from './widget.solar-charger.types';
-import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
 import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { sameItems } from '../../widget-kit/devices/device-discovery';
 
@@ -26,13 +25,6 @@ import { sameItems } from '../../widget-kit/devices/device-discovery';
   imports: [NgTemplateOutlet, WidgetLayoutComponent]
 })
 export class WidgetSolarChargerComponent {
-  private static readonly SOLAR_DESCRIPTOR = getElectricalWidgetFamilyDescriptor('widget-solar-charger');
-  private static readonly SELF_ROOT_PATH = (() => {
-    const root = WidgetSolarChargerComponent.SOLAR_DESCRIPTOR?.selfRootPath;
-    if (!root) throw new Error('[WidgetSolarChargerComponent] Descriptor missing or selfRootPath not set; check widget registration.');
-    return root;
-  })();
-  private static readonly ROOT_PATTERN = `${WidgetSolarChargerComponent.SELF_ROOT_PATH}.*`;
   /** Live readings applyChargerValue reads (after normalizeSolarMetricKey): their staleness counts for the widget. */
   private static readonly READING_KEYS: ReadonlySet<string> = new Set([
     'voltage', 'current', 'power', 'temperature', 'chargingMode', 'controllerMode', 'panelVoltage', 'panelCurrent',
@@ -50,17 +42,6 @@ export class WidgetSolarChargerComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath(WidgetSolarChargerComponent.ROOT_PATTERN, 'Solar chargers') },
-    color: 'contrast',
-    ignoreZones: false,
-    solarLayout: 'flow',
-    solarCharger: {
-      trackedDevices: [],
-      optionsById: {},
-    }
-  };
 
   protected readonly runtime = inject(WidgetRuntimeDirective);
   private readonly streams = inject(WidgetDataDirective);

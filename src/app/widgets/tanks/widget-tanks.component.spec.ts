@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetTanksComponent } from './widget-tanks.component';
+import { DEFAULT_CONFIG } from './widget-tanks.config';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
@@ -86,7 +87,7 @@ describe('WidgetTanksComponent', () => {
 
   it('discovers tanks and orders them fuel, water, grey, black', async () => {
     await create(boat);
-    expect(WidgetTanksComponent.DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.tanks.*', isPathConfigurable: false } });
+    expect(DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.tanks.*', isPathConfigurable: false } });
     expect(streams.observed).toContain('devices');
     expect(views().map(t => t.id)).toEqual(['fuel.0', 'fuel.1', 'freshWater.0', 'blackWater.0']);
   });

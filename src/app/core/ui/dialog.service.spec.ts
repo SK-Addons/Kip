@@ -5,7 +5,7 @@ import { firstValueFrom, of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { DialogService, IWidgetChoice } from './dialog.service';
 import type { DialogComponentData } from '../interfaces/dialog-data';
-import type { WidgetDescription } from '../dashboard/widget.service';
+import type { WidgetDefinition } from '../widget/widget-definition';
 import type { IWidgetListPayload } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
 
 describe('DialogService', () => {
@@ -103,7 +103,7 @@ describe('DialogService', () => {
   });
 
   describe('the widget list', () => {
-    const text = { name: 'Text', selector: 'widget-text' } as WidgetDescription;
+    const text = { name: 'Text', selector: 'widget-text' } as WidgetDefinition;
     let afterClosed: Subject<unknown>;
     let list: { close: Mock };
     let payload: IWidgetListPayload;

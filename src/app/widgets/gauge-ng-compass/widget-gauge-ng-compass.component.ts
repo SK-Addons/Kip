@@ -1,5 +1,5 @@
 import { Component, effect, input, inject, untracked, computed, signal } from '@angular/core';
-import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { getColors, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
@@ -8,6 +8,7 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { ITheme } from '../../core/theme/theme.service';
 import { SvgCompassDialComponent } from '../../widget-kit/gauges/svg-compass-dial/svg-compass-dial.component';
 import { UnitsService } from '../../core/data/units.service';
+import { DEFAULT_CONFIG } from './widget-gauge-ng-compass.config';
 
 function convertNegToPortDegree(degree: number) {
   if (degree < 0) {
@@ -33,37 +34,6 @@ export class WidgetGaugeNgCompassComponent {
   private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
 
-  // Static DEFAULT_CONFIG for Host2
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    displayName: 'Gauge Label',
-    filterSelfPaths: true,
-    paths: {
-      gaugePath: {
-        description: 'Numeric Data',
-        path: null,
-        source: null,
-        pathType: 'number',
-        suppressBootstrapNull: true,
-        isPathConfigurable: true,
-        showPathSkUnitsFilter: false,
-        pathSkUnitsFilter: 'rad',
-        showConvertUnitTo: false,
-        convertUnitTo: 'deg',
-        sampleTime: 500
-      }
-    },
-      supportAutomaticHistoricalSeries: true,
-      gauge: {
-      type: 'ngRadial',
-      subType: 'baseplateCompass', // marineCompass, baseplateCompass
-      enableTicks: true,
-      compassUseNumbers: false,
-      showValueBox: false
-    },
-    color: "contrast",
-    ignoreZones: false
-  };
-
   // Data/state
   /** Angle in degrees; undefined until the first datapoint arrives. */
   protected value = signal<number | null | undefined>(undefined);
@@ -81,7 +51,7 @@ export class WidgetGaugeNgCompassComponent {
     "self.performance.optimumWindAngle"
   ];
 
-  protected cfg = computed(() => this.runtime.options() ?? WidgetGaugeNgCompassComponent.DEFAULT_CONFIG);
+  protected cfg = computed(() => this.runtime.options() ?? DEFAULT_CONFIG);
   protected displayName = computed(() => this.cfg().displayName ?? '');
   private gaugePathConfig = computed(() => (this.cfg().paths as Record<string, IWidgetPath> | undefined)?.['gaugePath']);
   protected mode = computed(() => this.cfg().gauge?.subType === 'marineCompass' ? 'card' : 'needle');

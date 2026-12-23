@@ -8,6 +8,7 @@ import { ConnectionStateMachine } from './core/signalk/connection-state-machine.
 import { SoundService } from './core/platform/sound.service';
 import { ToastService } from './core/ui/toast.service';
 import { SessionScopeService } from './core/session/session-scope.service';
+import { WIDGET_DEFINITIONS } from './core/widget/widget-definition';
 
 describe('AppComponent', () => {
   const appNetworkInitServiceStub = {
@@ -18,6 +19,7 @@ describe('AppComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
+        { provide: WIDGET_DEFINITIONS, useValue: [] },
         { provide: AppNetworkInitService, useValue: appNetworkInitServiceStub },
         provideRouter([]),
       ],

@@ -12,6 +12,7 @@ import { UnitsService } from '../../core/data/units.service';
 import { fontsVersion, readingPattern, textWidthEm } from '../../core/utils/widget-text.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
+import { DEFAULT_CONFIG } from './widget-numeric.config';
 
 /** Units shown without a unit label (percent values carry their own '%'). */
 const NO_UNIT_LABEL = ['unitless', 'percent', 'percentraw', 'ratio', 'latitudeSec', 'latitudeMin', 'longitudeSec', 'longitudeMin'];
@@ -32,35 +33,6 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    supportAutomaticHistoricalSeries: true,
-    displayName: 'Gauge Label',
-    filterSelfPaths: true,
-    paths: {
-      "numericPath": {
-        description: "Numeric Data",
-        path: null,
-        source: null,
-        pathType: "number",
-        suppressBootstrapNull: true,
-        isPathConfigurable: true,
-        convertUnitTo: "unitless",
-        showPathSkUnitsFilter: true,
-        pathSkUnitsFilter: null,
-        sampleTime: 500
-      }
-    },
-    showMax: false,
-    showMin: false,
-    numDecimal: 1,
-    showMiniChart: false,
-    yScaleMin: 0,
-    yScaleMax: 10,
-    inverseYAxis: false,
-    verticalChart: false,
-    color: 'contrast',
-    ignoreZones: false
-  };
   private readonly runtime = inject(WidgetRuntimeDirective);
   private readonly stream = inject(WidgetDataDirective);
   private readonly datasetStream = inject(DatasetStreamService);
@@ -76,7 +48,7 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   private streamRegistered = false;
   private isDestroyed = false;
   private lastSubscriptionSignature: string | null = null;
-  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetNumericComponent.DEFAULT_CONFIG);
+  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
   private readonly numericPathConfig = computed<IWidgetPath | undefined>(() => {
     const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;
     return paths?.numericPath;

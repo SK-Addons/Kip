@@ -5,6 +5,7 @@ import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widget
 import { ITheme } from '../../core/theme/theme.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
+import { DEFAULT_CONFIG } from './widget-position.config';
 
 @Component({
   selector: 'widget-position',
@@ -25,40 +26,8 @@ export class WidgetPositionComponent {
   // Value state
   protected readonly latPos = signal('');
   protected readonly longPos = signal('');
-  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetPositionComponent.DEFAULT_CONFIG);
+  private readonly normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
   private readonly positionPaths = computed<Record<string, IWidgetPath>>(() => (this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined) ?? {});
-
-  // Static default config cloned from legacy implementation
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    supportAutomaticHistoricalSeries: false,
-    displayName: 'Position',
-    filterSelfPaths: true,
-    paths: {
-      longPath: {
-        description: 'Longitude',
-        path: 'self.navigation.position.longitude',
-        source: 'default',
-        pathType: 'number',
-        isPathConfigurable: true,
-        convertUnitTo: 'longitudeMin',
-        showPathSkUnitsFilter: true,
-        pathSkUnitsFilter: null,
-        sampleTime: 500
-      },
-      latPath: {
-        description: 'Latitude',
-        path: 'self.navigation.position.latitude',
-        source: 'default',
-        pathType: 'number',
-        isPathConfigurable: true,
-        convertUnitTo: 'latitudeMin',
-        showPathSkUnitsFilter: true,
-        pathSkUnitsFilter: null,
-        sampleTime: 500
-      }
-    },
-    color: 'contrast'
-  };
 
   protected readonly displayName = computed(() => this.normalizedConfig().displayName || 'Position');
   /** Name of the widget's colour. */

@@ -16,11 +16,11 @@ import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/di
 import { firstStartPrompt, IFirstStartSituation } from '../../kip-ui/session/first-start-prompt';
 import { startFreshPrompt } from '../../kip-ui/session/start-fresh-prompt';
 import { readOnlyUpgradePrompt, upgradePrompt } from '../../kip-ui/session/upgrade-prompt';
-import type { WidgetDescription } from '../dashboard/widget.service';
+import type { WidgetDefinition } from '../widget/widget-definition';
 
 /** A widget chosen in the widget list. The list stays open until `closeList()`. */
 export interface IWidgetChoice {
-  widget: WidgetDescription;
+  widget: WidgetDefinition;
   closeList: () => void;
 }
 
@@ -74,7 +74,7 @@ export class DialogService {
    * });
    */
   public openSelectWidgetDialog(): Observable<IWidgetChoice | undefined> {
-    const chosen = new Subject<WidgetDescription>();
+    const chosen = new Subject<WidgetDefinition>();
     const payload: IWidgetListPayload = { choose: widget => chosen.next(widget) };
     const list = this.open<DialogFrameComponent, DialogComponentData>(DialogFrameComponent, {
       data: { title: 'Add Widget', componentType: WidgetsListComponent, payload },

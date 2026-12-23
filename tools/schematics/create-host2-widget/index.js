@@ -1,25 +1,24 @@
 const { apply, url, template, move, mergeWith, chain, noop } = require('@angular-devkit/schematics');
 const { strings } = require('@angular-devkit/core');
-const { updateComponentMap, insertDefinitionObject } = require('./utils/formatting');
+const { registerInRegistry } = require('./utils/registry');
 
 const WIDGETS_DIR = 'src/app/widgets';
-const WIDGET_SERVICE = 'src/app/core/dashboard/widget.service.ts';
+const WIDGET_REGISTRY = `${WIDGETS_DIR}/widget-registry.ts`;
 
 function createHost2Widget(options) {
   return (tree, ctx) => {
     const debug = !!options.debugLogging;
     if (debug) ctx.logger.info('[widget-schematic] Raw options input: ' + JSON.stringify(options));
     if (debug) ctx.logger.info('[widget-schematic] Using schema x-prompt only (no inquirer).');
-    // Normalize registerWidget (case-insensitive). 'no' => skip service update.
-    const rawReg = (options.registerWidget || '').trim();
-    const lower = rawReg.toLowerCase();
-    const skip = lower === 'no';
-    const normalizedCategory = skip ? 'no' : capitalizeCategory(lower);
-    if (debug) ctx.logger.info(`[widget-schematic] registerWidget raw='${rawReg}' lower='${lower}' => normalized='${normalizedCategory}' skip=${skip}`);
+    // 'No' leaves the widget out of the registry. Its definition still needs a category.
+    const skip = options.registerWidget === 'No';
+    const category = skip ? 'Core' : options.registerWidget;
 
+    if (!/^[a-z]/i.test(options.name)) throw new Error('The name must start with a letter: it names the widget in the code');
     const nameDashed = strings.dasherize(options.name);
     const selector = `widget-${nameDashed}`;
     const className = `Widget${strings.classify(options.name)}Component`;
+    const definitionName = `${strings.camelize(options.name)}Widget`;
     const widgetFolder = `${WIDGETS_DIR}/${nameDashed}`;
     if (tree.exists(`${widgetFolder}/${selector}.component.ts`)) {
       throw new Error(`Widget already exists: ${selector}`);
@@ -31,6 +30,10 @@ function createHost2Widget(options) {
       nameDashed,
       selector,
       className,
+      definitionName,
+      category,
+      description: options.description || 'TODO: Describe the widget for the Add Widget dialog.',
+      icon: options.icon || 'placeholder-icon',
       sq: singleQuoted,
       zonesSupport: !!options.zonesSupport,
       todoBlock: options.todoBlock !== false,
@@ -47,52 +50,23 @@ function createHost2Widget(options) {
       mergeWith(tplSource),
       specSource ? mergeWith(specSource) : noop(),
       stripTemplateSuffixRule(widgetFolder),
-      !skip ? updateWidgetService(selector, className, { ...options, category: normalizedCategory, debugLogging: debug }) : noop(),
-      logSummary(selector, className, normalizedCategory)
+      skip ? noop() : addToRegistry(definitionName, nameDashed),
+      logSummary(selector, className, skip)
     ])(tree, ctx);
   };
 }
 
-function logSummary(selector, className, registerMode) {
+function logSummary(selector, className, skipped) {
   return (_t, ctx) => {
     ctx.logger.info(`✔ Created ${selector} (${className})`);
-    if (registerMode !== 'no') ctx.logger.info('✔ WidgetService updated');
-    else ctx.logger.info('ℹ Skipped WidgetService update (registerWidget=no)');
+    ctx.logger.info(skipped ? 'ℹ Not added to widget-registry.ts (registerWidget=no)' : '✔ Added to widget-registry.ts');
   };
 }
 
-function capitalizeCategory(lower) {
-  switch (lower) {
-    case 'core': return 'Core';
-    case 'gauge': return 'Gauge';
-    case 'component': return 'Component';
-    case 'racing': return 'Racing';
-    default: return lower; // includes 'no' or any unexpected value
-  }
-}
-
-function updateWidgetService(selector, className, opts) {
-  return (tree, ctx) => {
-    if (!tree.exists(WIDGET_SERVICE)) {
-      ctx.logger.warn('WidgetService not found; skipping auto-registration');
-      return tree;
-    }
-    if (opts.debugLogging) ctx.logger.info('[widget-schematic] Updating WidgetService for ' + className);
-    let updated = tree.read(WIDGET_SERVICE).toString('utf-8');
-    updated = updateComponentMap(updated, selector, className);
-    if (opts.debugLogging) ctx.logger.info('[widget-schematic] After component map update.');
-    updated = insertDefinitionObject(updated, selector, className, {
-      title: opts.title || opts.name || className,
-      description: opts.description || 'TODO: Describe the widget for the Add Widget dialog.',
-      icon: opts.icon || 'placeholder-icon',
-      category: opts.category || 'Core',
-      minWidth: 1,
-      minHeight: 1,
-      defaultWidth: 4,
-      defaultHeight: 6,
-    });
-    if (opts.debugLogging) ctx.logger.info('[widget-schematic] After definition insertion.');
-    tree.overwrite(WIDGET_SERVICE, updated);
+function addToRegistry(definitionName, folder) {
+  return (tree) => {
+    if (!tree.exists(WIDGET_REGISTRY)) throw new Error(`${WIDGET_REGISTRY} not found`);
+    tree.overwrite(WIDGET_REGISTRY, registerInRegistry(tree.read(WIDGET_REGISTRY).toString('utf-8'), definitionName, folder));
     return tree;
   };
 }

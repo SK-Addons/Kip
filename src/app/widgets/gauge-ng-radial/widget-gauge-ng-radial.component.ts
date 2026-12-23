@@ -11,6 +11,7 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
 import { ITheme } from '../../core/theme/theme.service';
 import { SvgDialGaugeComponent } from '../../widget-kit/gauges/svg-dial-gauge/svg-dial-gauge.component';
+import { DEFAULT_CONFIG } from './widget-gauge-ng-radial.config';
 
 @Component({
   selector: 'widget-gauge-ng-radial',
@@ -29,50 +30,13 @@ export class WidgetGaugeNgRadialComponent {
   private readonly streams = inject(WidgetDataDirective);
   private readonly unitsService = inject(UnitsService);
 
-  // Static default configuration (legacy parity)
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    supportAutomaticHistoricalSeries: true,
-    displayName: 'Gauge Label',
-    filterSelfPaths: true,
-    paths: {
-      gaugePath: {
-        description: 'Numeric Data',
-        path: null,
-        source: null,
-        pathType: 'number',
-        suppressBootstrapNull: true,
-        isPathConfigurable: true,
-        showPathSkUnitsFilter: true,
-        pathSkUnitsFilter: null,
-        convertUnitTo: 'unitless',
-        sampleTime: 500
-      }
-    },
-    displayScale: { lower: 0, upper: 100, type: 'linear' },
-    gauge: {
-      type: 'ngRadial',
-      subType: 'measuring',
-      highlightsWidth: 5,
-      scaleStart: 180,
-      barStartPosition: 'left',
-      enableTicks: true,
-      enableProgressbar: true,
-      enableNeedle: true,
-      needleStyle: 'floating'
-    },
-    numInt: 1,
-    numDecimal: 0,
-    color: 'contrast',
-    ignoreZones: false
-  };
-
   // Reactive state
   /** Raw (clamped) value; undefined until the first datapoint arrives. */
   protected value = signal<number | null | undefined>(undefined);
   protected shouldRenderGauge = computed(() => this.value() !== undefined);
   private pathDataState = signal<States | null>(null);
 
-  protected normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? WidgetGaugeNgRadialComponent.DEFAULT_CONFIG);
+  protected normalizedConfig = computed<IWidgetSvcConfig>(() => this.runtime.options() ?? DEFAULT_CONFIG);
   private gaugePathConfig = computed<IWidgetPath | undefined>(() => {
     const paths = this.normalizedConfig().paths as Record<string, IWidgetPath> | undefined;
     return paths?.gaugePath;

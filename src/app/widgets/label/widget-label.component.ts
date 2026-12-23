@@ -1,6 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/theme/theme.service';
 import { getColors } from '../../core/theme/theme-colors.util';
 import { wrapCandidates } from '../../core/utils/widget-text.util';
@@ -20,15 +19,6 @@ export class WidgetLabelComponent {
 
   // Runtime directive
   protected readonly runtime = inject(WidgetRuntimeDirective);
-
-  // Static default config (legacy parity)
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    displayName: 'Static Label',
-    color: 'green',
-    bgColor: 'grey',
-    noBgColor: true,
-    wordWrap: false
-  };
 
   // Text and colours follow the configuration and the theme as they change.
   protected readonly text = computed(() => this.runtime.options()?.displayName || '');

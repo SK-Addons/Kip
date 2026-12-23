@@ -1,6 +1,5 @@
 import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, input, untracked, signal, computed } from '@angular/core';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/history/dataset-stream.service';
 import { Subscription } from 'rxjs';
 import { UnitsService } from '../../core/data/units.service';
@@ -35,12 +34,6 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   public theme = input.required<ITheme>();
   // Runtime directive (merged config) provided by Host2
   private readonly runtime = inject(WidgetRuntimeDirective, { optional: true });
-  // Static default config consumed by Host2 runtime merge
-  public static readonly DEFAULT_CONFIG: IWidgetSvcConfig = {
-    filterSelfPaths: true,
-    color: 'contrast',
-    timeScale: 'Last 30 Minutes'
-  };
   private readonly ngZone = inject(NgZone);
   private readonly _dataset = inject(DatasetStreamService);
   private readonly streams = inject(WidgetDataDirective);

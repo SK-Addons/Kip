@@ -1,0 +1,16 @@
+import type { WidgetDefinition } from '../../core/widget/widget-definition';
+import { DEFAULT_CONFIG } from './<%= selector %>.config';
+
+export const <%= definitionName %>: WidgetDefinition = {
+  selector: '<%= selector %>',
+  name: <%= sq(title) %>,
+  description: <%= sq(description) %>,
+  icon: <%= sq(icon) %>,
+  category: '<%= category %>',
+  minWidth: 1,
+  minHeight: 1,
+  defaultWidth: 4,
+  defaultHeight: 6,
+  defaultConfig: DEFAULT_CONFIG,
+  load: () => import('./<%= selector %>.component').then(m => m.<%= className %>),
+};

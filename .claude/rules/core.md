@@ -17,8 +17,8 @@ The services of `core/` are in one folder per subject, with their directives, gu
 | `session/` | Startup, sign-in, SSO and device access |
 | `config/` | KIP's configuration and its files on the server. `upgrade/` converts the configurations saved by earlier versions |
 | `data/` | The values received: paths, units, AIS targets; and the timers |
-| `dashboard/` | Dashboards, the registry of the widgets, widget editing, remote control of dashboards |
-| `widget/` | What the host gives each widget: its options, its data, how stale it is |
+| `dashboard/` | Dashboards, widget editing, remote control of dashboards |
+| `widget/` | What a widget declares (`WidgetDefinition`), the service that lists and loads the widgets, what the host gives each one: its options, its data, how stale it is |
 | `history/` | History API, series reconciliation, datasets |
 | `notifications/` | Signal K notifications and the alarm badge |
 | `plugin/` | Configuration of the server's plugins, and what KIP needs from one of them (Derived Data) |

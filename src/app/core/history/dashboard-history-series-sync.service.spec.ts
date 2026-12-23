@@ -12,7 +12,7 @@ import { ConnectionStateMachine } from '../signalk/connection-state-machine.serv
 import { IEndpointStatus, SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { IWidget } from '../interfaces/widgets-interface';
 import { ConfigService, TConfigStatus } from '../config/config.service';
-import { WidgetService } from '../dashboard/widget.service';
+import { WidgetService } from '../widget/widget.service';
 
 class DashboardServiceStub {
     public dashboards = signal<Dashboard[]>([]);

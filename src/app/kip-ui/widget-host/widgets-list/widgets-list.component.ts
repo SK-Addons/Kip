@@ -1,6 +1,7 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { MatButtonToggleChange, MatButtonToggleModule } from '@angular/material/button-toggle';
-import { WidgetDescriptionWithPluginStatus, WidgetService, WidgetDescription } from '../../../core/dashboard/widget.service';
+import { WidgetWithPluginStatus, WidgetService } from '../../../core/widget/widget.service';
+import type { WidgetDefinition } from '../../../core/widget/widget-definition';
 import { WidgetListCardComponent } from '../widget-list-card/widget-list-card.component';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import type { DialogComponentData } from '../../../core/interfaces/dialog-data';
@@ -8,7 +9,7 @@ import type { DialogComponentData } from '../../../core/interfaces/dialog-data';
 /** What the widget list gets in its dialog's `payload`: where it hands over the chosen widget. */
 export interface IWidgetListPayload {
   /** Gets the chosen widget. The list stays open: whoever opened it closes it. */
-  choose: (widget: WidgetDescription) => void;
+  choose: (widget: WidgetDefinition) => void;
 }
 
 @Component({
@@ -21,8 +22,8 @@ export class WidgetsListComponent implements OnInit {
   private readonly _payload: IWidgetListPayload = inject<DialogComponentData>(MAT_DIALOG_DATA).payload;
   private _chosen = false;
   protected _widgets = inject(WidgetService);
-  private _widgetsList: WidgetDescriptionWithPluginStatus[] = [];
-  protected filteredWidgetsList = signal<WidgetDescriptionWithPluginStatus[]>([]);
+  private _widgetsList: WidgetWithPluginStatus[] = [];
+  protected filteredWidgetsList = signal<WidgetWithPluginStatus[]>([]);
   protected _widgetCategory = signal<string>("Core");
   protected isDependencyValid = signal<boolean>(true);
 
@@ -40,40 +41,10 @@ export class WidgetsListComponent implements OnInit {
     this._widgetCategory.set(category.value);
   }
 
-  protected onSelectWidget(selectedWidget: WidgetDescriptionWithPluginStatus): void {
+  protected onSelectWidget(selectedWidget: WidgetWithPluginStatus): void {
     // A disabled card can be activated with the keyboard; a second choice can come before the list closes.
     if (!selectedWidget.isDependencyValid || this._chosen) return;
     this._chosen = true;
-    const {
-      name,
-      description,
-      icon,
-      minWidth,
-      minHeight,
-      defaultWidth,
-      defaultHeight,
-      category,
-      requiredPlugins,
-      anyOfPlugins,
-      selector,
-      componentClassName
-    } = selectedWidget;
-
-    const widget: WidgetDescription = {
-      name,
-      description,
-      icon,
-      minWidth,
-      minHeight,
-      defaultWidth,
-      defaultHeight,
-      category,
-      requiredPlugins,
-      // Only include anyOfPlugins if present
-      ...(anyOfPlugins ? { anyOfPlugins } : {}),
-      selector,
-      componentClassName
-    };
-    this._payload.choose(widget);
+    this._payload.choose(selectedWidget);
   }
 }

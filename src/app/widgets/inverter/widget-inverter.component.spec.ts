@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject, filter } from 'rxjs';
 import { WidgetInverterComponent } from './widget-inverter.component';
+import { DEFAULT_CONFIG } from './widget-inverter.config';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
@@ -119,7 +120,7 @@ describe('WidgetInverterComponent', () => {
 
   it('discovers inverters and uses the published name', async () => {
     await create(boat);
-    expect(WidgetInverterComponent.DEFAULT_CONFIG.paths).toMatchObject({
+    expect(DEFAULT_CONFIG.paths).toMatchObject({
       devices: { path: 'self.electrical.inverters.*', isPathConfigurable: false },
       chargers: { path: 'self.electrical.chargers.*', isPathConfigurable: false },
       pvInverter: { path: 'self.electrical.pvinverter.*', isPathConfigurable: false },

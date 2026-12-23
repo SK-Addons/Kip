@@ -10,6 +10,7 @@ import { UnitsService } from '../../core/data/units.service';
 import { DatasetStreamService, IDatasetServiceDatasetConfig } from '../../core/history/dataset-stream.service';
 import { MinichartComponent } from '../../widget-kit/charts/minichart/minichart.component';
 import { WidgetNumericComponent } from './widget-numeric.component';
+import { DEFAULT_CONFIG } from './widget-numeric.config';
 
 const startChart = vi.fn();
 
@@ -28,9 +29,9 @@ describe('WidgetNumericComponent', () => {
   const text = (selector: string): string | undefined => fixture.nativeElement.querySelector(selector)?.textContent.trim();
 
   const show = (convertUnitTo: string, config: IWidgetSvcConfig = {}): void => {
-    const { numericPath } = WidgetNumericComponent.DEFAULT_CONFIG.paths as Record<string, IWidgetPath>;
+    const { numericPath } = DEFAULT_CONFIG.paths as Record<string, IWidgetPath>;
     options.set({
-      ...WidgetNumericComponent.DEFAULT_CONFIG,
+      ...DEFAULT_CONFIG,
       ...config,
       paths: { numericPath: { ...numericPath, path: 'self.test', convertUnitTo } }
     });

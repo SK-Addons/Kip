@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 import { WidgetEmbeddedComponent } from './widget-embedded.component';
-import { WidgetService } from '../../../core/dashboard/widget.service';
+import { WidgetService } from '../../../core/widget/widget.service';
 import { ThemeService } from '../../../core/theme/theme.service';
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
@@ -19,7 +19,6 @@ class TestLazyWidgetComponent {
   public id = input<string>();
   public type = input<string>();
   public theme = input<unknown>();
-  public static readonly DEFAULT_CONFIG = { displayName: 'Test' };
 }
 
 describe('WidgetEmbeddedComponent', () => {
@@ -30,7 +29,7 @@ describe('WidgetEmbeddedComponent', () => {
     await TestBed.configureTestingModule({
       imports: [WidgetEmbeddedComponent],
       providers: [
-        { provide: WidgetService, useValue: { getComponentType, getDefaultConfig: vi.fn().mockReturnValue(undefined) } },
+        { provide: WidgetService, useValue: { getComponentType } },
         { provide: ThemeService, useValue: { cssThemeColorRoles$: of({ contrast: '#fff' }) } },
         // Mocked so the streams/metadata host directives don't construct the real DataService chain.
         { provide: DataService, useValue: {} },

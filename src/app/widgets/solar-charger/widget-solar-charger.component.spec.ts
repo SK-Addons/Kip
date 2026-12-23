@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetSolarChargerComponent } from './widget-solar-charger.component';
+import { DEFAULT_CONFIG } from './widget-solar-charger.config';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
@@ -106,7 +107,7 @@ describe('WidgetSolarChargerComponent', () => {
   it('paints the initial cached paths at once, then applies each live update', () => {
     fixture.detectChanges();
 
-    expect(WidgetSolarChargerComponent.DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.electrical.solar.*', isPathConfigurable: false } });
+    expect(DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.electrical.solar.*', isPathConfigurable: false } });
     expect(streams.observed).toContain('devices');
     const discovered = () => (component as unknown as { discoveredSolarIds: () => string[] }).discoveredSolarIds();
     expect(discovered()).toEqual(['sc1', 'sc2']);

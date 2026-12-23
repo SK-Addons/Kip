@@ -76,6 +76,20 @@ module.exports = tseslint.config(
     [folders("widget-config|kip-ui"), "A widget only imports from core/ and widget-kit/."],
     ["^\\.\\./\\.\\./(?!\\.\\./)", OWN_WIDGET_ONLY],
   ),
+  // Loaded at startup, unlike the components: they stay light. Replaces the rule above for these files.
+  {
+    files: ["src/app/widgets/*/*.definition.ts", "src/app/widgets/*/*.config.ts"],
+    rules: forbidImports(
+      ["^(?!\\.\\.?/)", "A definition or a config is loaded at startup: it imports no library."],
+      ["\\.component$", "A definition or a config is loaded at startup: only `load` imports the component, with import()."],
+      [folders("widget-config|kip-ui"), "A widget only imports from core/ and widget-kit/."],
+      ["^\\.\\./(?!\\.\\./)", OWN_WIDGET_ONLY],
+    ),
+  },
+  {
+    files: ["src/app/widgets/widget-registry.ts"],
+    rules: forbidImports(["^(?!.*(\\.definition|/widget-definition)$)", "The registry only imports widget definitions."]),
+  },
   {
     files: ["src/app/widget-config/**/*.ts"],
     rules: forbidImports([folders("kip-ui"), "widget-config/ does not import from kip-ui/."]),

@@ -10,6 +10,7 @@ import type { IPathUpdate } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
 import { SvgWindsteerComponent } from './svg-windsteer/svg-windsteer.component';
 import { trueWindToBow, WidgetWindComponent } from './widget-windsteer.component';
+import { DEFAULT_CONFIG } from './widget-windsteer.config';
 
 const ANGLE = 'self.environment.wind.angleTrueWater';
 const DIRECTION = 'self.environment.wind.directionTrue';
@@ -32,9 +33,9 @@ describe('WidgetWindComponent', () => {
   /** The widget with a true wind path, the values sent to it, and what its dial is given. */
   const create = (trueWindPath: string, config: IWidgetSvcConfig) => {
     const callbacks: Record<string, (update: IPathUpdate) => void> = {};
-    const { trueWindAngle, ...paths } = WidgetWindComponent.DEFAULT_CONFIG.paths as Record<string, IWidgetPath>;
+    const { trueWindAngle, ...paths } = DEFAULT_CONFIG.paths as Record<string, IWidgetPath>;
     const options = signal<IWidgetSvcConfig>({
-      ...WidgetWindComponent.DEFAULT_CONFIG, ...config, paths: { ...paths, trueWindAngle: { ...trueWindAngle, path: trueWindPath } }
+      ...DEFAULT_CONFIG, ...config, paths: { ...paths, trueWindAngle: { ...trueWindAngle, path: trueWindPath } }
     });
     TestBed.configureTestingModule({
       imports: [WidgetWindComponent],
