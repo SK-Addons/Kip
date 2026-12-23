@@ -76,29 +76,17 @@ export class DialogService {
   public openSelectWidgetDialog(): Observable<IWidgetChoice | undefined> {
     const chosen = new Subject<WidgetDescription>();
     const payload: IWidgetListPayload = { choose: widget => chosen.next(widget) };
-    const list = this.openFrame({ title: 'Add Widget', component: 'select-widget', payload }, true);
+    const list = this.open<DialogFrameComponent, DialogComponentData>(DialogFrameComponent, {
+      data: { title: 'Add Widget', componentType: WidgetsListComponent, payload },
+      height: 'calc(100% - 30px)',
+      width: 'calc(100% - 30px)',
+      maxWidth: '100%',
+      maxHeight: '100%'
+    });
     return merge(
       chosen.pipe(map(widget => ({ widget, closeList: () => list.close() }))),
       list.afterClosed().pipe(map(() => undefined))
     ).pipe(take(1));
-  }
-
-  private openFrame(data: DialogComponentData, fullscreen: boolean): MatDialogRef<DialogFrameComponent> {
-    switch (data.component) {
-      case 'select-widget':
-        data.componentType = WidgetsListComponent;
-        break;
-    }
-
-    return this.open(DialogFrameComponent,
-      {
-        data: data,
-        height: fullscreen ? "calc(100% - 30px)" : "",
-        width: fullscreen ? "calc(100% - 30px)" : "",
-        maxWidth: fullscreen ? "100%" : "",
-        maxHeight: fullscreen ? "100%" : "",
-      }
-    );
   }
 
   /**
@@ -108,7 +96,7 @@ export class DialogService {
    * @param panelClass CSS class of the dialog's panel, for the widget's own styles.
    * @returns True if the dialog closed with a positive answer.
    * @example
-   * this.dialog.openWidgetDialog({ title, component: 'ais-target', componentType: DialogAisTargetComponent, payload }, 'ais-dialog-panel').subscribe();
+   * this.dialog.openWidgetDialog({ title, componentType: DialogAisTargetComponent, payload }, 'ais-dialog-panel').subscribe();
    */
   public openWidgetDialog(data: DialogComponentData, panelClass: string): Observable<boolean> {
     return this.open<DialogFrameComponent, DialogComponentData, boolean>(DialogFrameComponent,

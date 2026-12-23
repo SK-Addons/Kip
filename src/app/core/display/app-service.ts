@@ -4,88 +4,56 @@ import { ConfigService } from '../config/config.service';
 import { DEFAULT_WIDGET_TITLE_SIZE, WIDGET_TITLE_SIZES } from '../interfaces/app-settings.interfaces';
 import { DataService } from '../data/data.service';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { browserName, osName } from './platform.util';
 import packageInfo from '../../../../package.json';
 
-/**
- * Kip theme hex colors
- *
- * @export
- * @interface ITheme
- */
-export interface ITheme {
-  blue: string,
-  blueDim: string,
-  blueDimmer: string,
-  green: string,
-  greenDim: string,
-  greenDimmer: string,
-  purple: string,
-  purpleDim: string,
-  purpleDimmer: string,
-  yellow: string,
-  yellowDim: string,
-  yellowDimmer: string,
-  pink: string,
-  pinkDim: string,
-  pinkDimmer: string,
-  orange: string,
-  orangeDim: string,
-  orangeDimmer: string,
-  contrast: string,
-  contrastDim: string,
-  contrastDimmer: string,
-  grey: string,
-  greyDim: string,
-  greyDimmer: string,
-  port: string,
-  starboard: string,
-  zoneNominal: string,
-  zoneAlert: string,
-  zoneWarn: string,
-  zoneAlarm: string,
-  zoneEmergency: string,
-  background: string,
-  cardColor: string,
+/** The colours of the theme, and the CSS variable each one is read from. */
+const THEME_COLORS = {
+  background: '--mat-sys-background',
+  cardColor: '--kip-widget-card-background-color',
+  blue: '--kip-blue-color',
+  blueDim: '--kip-blue-dim-color',
+  blueDimmer: '--kip-blue-dimmer-color',
+  green: '--kip-green-color',
+  greenDim: '--kip-green-dim-color',
+  greenDimmer: '--kip-green-dimmer-color',
+  grey: '--kip-grey-color',
+  greyDim: '--kip-grey-dim-color',
+  greyDimmer: '--kip-grey-dimmer-color',
+  orange: '--kip-orange-color',
+  orangeDim: '--kip-orange-dim-color',
+  orangeDimmer: '--kip-orange-dimmer-color',
+  pink: '--kip-pink-color',
+  pinkDim: '--kip-pink-dim-color',
+  pinkDimmer: '--kip-pink-dimmer-color',
+  purple: '--kip-purple-color',
+  purpleDim: '--kip-purple-dim-color',
+  purpleDimmer: '--kip-purple-dimmer-color',
+  contrast: '--kip-contrast-color',
+  contrastDim: '--kip-contrast-dim-color',
+  contrastDimmer: '--kip-contrast-dimmer-color',
+  yellow: '--kip-yellow-color',
+  yellowDim: '--kip-yellow-dim-color',
+  yellowDimmer: '--kip-yellow-dimmer-color',
+  port: '--kip-port-color',
+  starboard: '--kip-starboard-color',
+  zoneNominal: '--kip-zone-nominal-color',
+  zoneAlert: '--kip-zone-alert-color',
+  zoneWarn: '--kip-zone-warn-color',
+  zoneAlarm: '--kip-zone-alarm-color',
+  zoneEmergency: '--kip-zone-emergency-color'
+} as const;
+
+/** The colours of the theme shown now, for what is not drawn with CSS: hex values, or as the variable gives them. */
+export type ITheme = Record<keyof typeof THEME_COLORS, string>;
+
+/** Reads every colour of the theme with `read`, given its CSS variable. */
+function themeOf(read: (variable: string) => string): ITheme {
+  return Object.fromEntries(Object.entries(THEME_COLORS).map(([name, variable]) => [name, read(variable)])) as ITheme;
 }
 
 @Service({ autoProvided: false })
 export class AppService {
-  private static readonly EMPTY_THEME: ITheme = {
-    blue: '',
-    blueDim: '',
-    blueDimmer: '',
-    green: '',
-    greenDim: '',
-    greenDimmer: '',
-    purple: '',
-    purpleDim: '',
-    purpleDimmer: '',
-    yellow: '',
-    yellowDim: '',
-    yellowDimmer: '',
-    pink: '',
-    pinkDim: '',
-    pinkDimmer: '',
-    orange: '',
-    orangeDim: '',
-    orangeDimmer: '',
-    contrast: '',
-    contrastDim: '',
-    contrastDimmer: '',
-    grey: '',
-    greyDim: '',
-    greyDimmer: '',
-    port: '',
-    starboard: '',
-    zoneNominal: '',
-    zoneAlert: '',
-    zoneWarn: '',
-    zoneAlarm: '',
-    zoneEmergency: '',
-    background: '',
-    cardColor: ''
-  };
-
   private readonly MODE_PATH: string = 'self.environment.mode';
   /** Sun phase from the Derived Data plugin: nauticalDawn, dawn, sunrise, day, sunset, dusk, nauticalDusk or night. */
   private readonly SUN_PATH: string = 'self.environment.sun';
@@ -101,7 +69,7 @@ export class AppService {
     {label: "Purple", value: "purple"},
     {label: "Grey", value: "grey"}
   ];
-  public readonly cssThemeColorRoles$ = new BehaviorSubject<ITheme>(AppService.EMPTY_THEME);
+  public readonly cssThemeColorRoles$ = new BehaviorSubject<ITheme>(themeOf(() => ''));
   private readonly _settings = inject(ConfigService).settings;
   private readonly _data = inject(DataService);
   public isNightMode = signal<boolean>(false);
@@ -119,8 +87,8 @@ export class AppService {
   private lastAutoPhase: string | null = null;
 
   public readonly appVersion = signal<string>(packageInfo.version);
-  public readonly browserVersion = signal<string>('Unknown');
-  public readonly osVersion = signal<string>('Unknown');
+  public readonly browserVersion = signal<string>(browserName(navigator));
+  public readonly osVersion = signal<string>(osName(navigator));
 
   constructor() {
     // Applies the theme classes and re-reads the colour roles whenever the theme, night mode,
@@ -184,9 +152,6 @@ export class AppService {
 
     this.readThemeCssRoleVariables();
 
-    this.browserVersion.set(this.getBrowserVersion());
-    this.osVersion.set(this.getOSVersion());
-
     console.log("*********** KIP Version Information ***********");
     console.log(`** App Version: ${this.appVersion()}`);
     console.log(`** Browser Version: ${this.browserVersion()}`);
@@ -195,44 +160,8 @@ export class AppService {
   }
 
   private readThemeCssRoleVariables(): void {
-    const root = document.body;
-    const computedStyle = getComputedStyle(root);
-    const cssThemeRolesColor: ITheme = {
-      background: computedStyle.getPropertyValue('--mat-sys-background').trim(),
-      cardColor: computedStyle.getPropertyValue('--kip-widget-card-background-color').trim(),
-      blue: computedStyle.getPropertyValue('--kip-blue-color').trim(),
-      blueDim: computedStyle.getPropertyValue('--kip-blue-dim-color').trim(),
-      blueDimmer: computedStyle.getPropertyValue('--kip-blue-dimmer-color').trim(),
-      green: computedStyle.getPropertyValue('--kip-green-color').trim(),
-      greenDim: computedStyle.getPropertyValue('--kip-green-dim-color').trim(),
-      greenDimmer: computedStyle.getPropertyValue('--kip-green-dimmer-color').trim(),
-      grey: computedStyle.getPropertyValue('--kip-grey-color').trim(),
-      greyDim: computedStyle.getPropertyValue('--kip-grey-dim-color').trim(),
-      greyDimmer: computedStyle.getPropertyValue('--kip-grey-dimmer-color').trim(),
-      orange: computedStyle.getPropertyValue('--kip-orange-color').trim(),
-      orangeDim: computedStyle.getPropertyValue('--kip-orange-dim-color').trim(),
-      orangeDimmer: computedStyle.getPropertyValue('--kip-orange-dimmer-color').trim(),
-      pink: computedStyle.getPropertyValue('--kip-pink-color').trim(),
-      pinkDim: computedStyle.getPropertyValue('--kip-pink-dim-color').trim(),
-      pinkDimmer: computedStyle.getPropertyValue('--kip-pink-dimmer-color').trim(),
-      purple: computedStyle.getPropertyValue('--kip-purple-color').trim(),
-      purpleDim: computedStyle.getPropertyValue('--kip-purple-dim-color').trim(),
-      purpleDimmer: computedStyle.getPropertyValue('--kip-purple-dimmer-color').trim(),
-      contrast: computedStyle.getPropertyValue('--kip-contrast-color').trim(),
-      contrastDim: computedStyle.getPropertyValue('--kip-contrast-dim-color').trim(),
-      contrastDimmer: computedStyle.getPropertyValue('--kip-contrast-dimmer-color').trim(),
-      yellow: computedStyle.getPropertyValue('--kip-yellow-color').trim(),
-      yellowDim: computedStyle.getPropertyValue('--kip-yellow-dim-color').trim(),
-      yellowDimmer: computedStyle.getPropertyValue('--kip-yellow-dimmer-color').trim(),
-      port: computedStyle.getPropertyValue('--kip-port-color').trim(),
-      starboard: computedStyle.getPropertyValue('--kip-starboard-color').trim(),
-      zoneNominal: computedStyle.getPropertyValue('--kip-zone-nominal-color').trim(),
-      zoneAlert: computedStyle.getPropertyValue('--kip-zone-alert-color').trim(),
-      zoneWarn: computedStyle.getPropertyValue('--kip-zone-warn-color').trim(),
-      zoneAlarm: computedStyle.getPropertyValue('--kip-zone-alarm-color').trim(),
-      zoneEmergency: computedStyle.getPropertyValue('--kip-zone-emergency-color').trim(),
-    };
-    this.cssThemeColorRoles$.next(cssThemeRolesColor);
+    const style = getComputedStyle(document.body);
+    this.cssThemeColorRoles$.next(themeOf(variable => style.getPropertyValue(variable).trim()));
   }
 
   private setBrightness(brightness: number, applyNightFilters = false): void {
@@ -265,57 +194,5 @@ export class AppService {
     document.body.classList.toggle('light-theme', !afterDark && this._settings.themeName() === 'light-theme');
 
     this.readThemeCssRoleVariables();
-  }
-
-  /**
-   * Helper method to get the browser version.
-   */
-  private getBrowserVersion(): string {
-    const userAgent = navigator.userAgent;
-    let browser = 'Unknown';
-
-    if (userAgent.includes('Edg')) {
-      browser = `Edge ${userAgent.match(/Edg\/(\d+)/)?.[1]}`;
-    } else if (userAgent.includes('Chrome') && !userAgent.includes('Edg') && !userAgent.includes('Chromium')) {
-      browser = `Chrome ${userAgent.match(/Chrome\/(\d+)/)?.[1]}`;
-    } else if (userAgent.includes('Chromium')) {
-      browser = `Chromium ${userAgent.match(/Chromium\/(\d+)/)?.[1]}`;
-    } else if (userAgent.includes('Firefox')) {
-      browser = `Firefox ${userAgent.match(/Firefox\/(\d+)/)?.[1]}`;
-    } else if (userAgent.includes('Safari') && !userAgent.includes('Chrome') && !userAgent.includes('Chromium')) {
-      browser = `Safari ${userAgent.match(/Version\/(\d+)/)?.[1]}`;
-    } else if (userAgent.includes('Opera') || userAgent.includes('OPR')) {
-      browser = `Opera ${userAgent.match(/(Opera|OPR)\/(\d+)/)?.[2]}`;
-    }
-
-    return browser;
-  }
-
-  /**
-   * Helper method to get the OS version.
-   */
-  private getOSVersion(): string {
-    const platform = navigator.platform;
-    const userAgent = navigator.userAgent;
-
-    if (platform.startsWith('Mac')) {
-      return 'macOS';
-    } else if (platform.startsWith('Win')) {
-      return 'Windows';
-    } else if (/Linux/.test(platform)) {
-      // Check for Raspberry Pi identifiers in the userAgent or platform
-      if (
-        userAgent.includes('ARM') ||
-        userAgent.includes('aarch64') ||
-        userAgent.includes('Raspberry') ||
-        platform.includes('armv7l') ||
-        platform.includes('armv8l')
-      ) {
-        return 'Raspberry Pi';
-      }
-      return 'Linux';
-    } else {
-      return 'Unknown OS';
-    }
   }
 }

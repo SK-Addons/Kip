@@ -1,6 +1,7 @@
-import { ISkZone, States } from "../interfaces/signalk-interfaces";
+import { ISkZone } from "../interfaces/signalk-interfaces";
 import { IDataHighlight } from "../interfaces/widgets-interface";
 import { ITheme } from "../display/app-service";
+import { resolveZoneAwareColor } from './themeColors.utils';
 import { UnitsService } from "../data/units.service";
 
 /**
@@ -20,8 +21,6 @@ import { UnitsService } from "../data/units.service";
  * @param {UnitsService} unitsService - Service used to convert zone bounds to the target unit.
  * @param {number} lowerScale - The minimum value of the gauge's display range.
  * @param {number} upperScale - The maximum value of the gauge's display range.
- * @param {boolean} [invert=false] When true, the gauge's scale is inverted (lowerScale > upperScale).
- * The function normalizes internally so returned highlight ranges are always in ascending numeric order.
  * @returns {IDataHighlight[]} Array of highlight objects, each with a from, to, and color property.
  *
  * @example
@@ -35,34 +34,15 @@ import { UnitsService } from "../data/units.service";
  * );
  * // highlights: [{from: 0, to: 5, color: '#00ff00'}, ...]
  */
-export function getHighlights(zones: ISkZone[], theme: ITheme, convertUnitTo: string, unitsService: UnitsService, lowerScale: number, upperScale: number, invert = false): IDataHighlight[] {
-  let gaugeZonesHighlight: IDataHighlight[] = [];
+export function getHighlights(zones: ISkZone[], theme: ITheme, convertUnitTo: string, unitsService: UnitsService, lowerScale: number, upperScale: number): IDataHighlight[] {
+  const gaugeZonesHighlight: IDataHighlight[] = [];
   // Sort zones based on lower value
   const sortedZones = [...zones].sort((a, b) => (a.lower ?? -Infinity) - (b.lower ?? -Infinity));
   for (const zone of sortedZones) {
     let lower = lowerScale;
     let upper = upperScale;
 
-    let color: string;
-    switch (zone.state) {
-      case States.Emergency:
-        color = theme.zoneEmergency;
-        break;
-      case States.Alarm:
-        color = theme.zoneAlarm;
-        break;
-      case States.Warn:
-        color = theme.zoneWarn;
-        break;
-      case States.Alert:
-        color = theme.zoneAlert;
-        break;
-      case States.Nominal:
-        color = theme.zoneNominal;
-        break;
-      default:
-        color = "rgba(0,0,0,0)";
-    }
+    const color = resolveZoneAwareColor(zone.state, 'rgba(0,0,0,0)', theme, false);
 
     // Signal K metadata zones may omit bounds:
     // - missing lower => (-infinity .. upper)
@@ -101,10 +81,5 @@ export function getHighlights(zones: ISkZone[], theme: ITheme, convertUnitTo: st
 
     gaugeZonesHighlight.push({from: lower, to: upper, color: color});
   };
-  // If the scale is inverted, swap from/to for each highlight segment
-  if (invert) {
-    gaugeZonesHighlight = gaugeZonesHighlight.map(h => ({ from: upperScale - h.to, to: upperScale - h.from, color: h.color }));
-  }
-
   return gaugeZonesHighlight;
 }

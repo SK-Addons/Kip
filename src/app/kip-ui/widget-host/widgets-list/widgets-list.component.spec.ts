@@ -14,7 +14,7 @@ describe('WidgetsListComponent', () => {
     await TestBed.configureTestingModule({
       imports: [WidgetsListComponent],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: { title: 'Add Widget', component: 'select-widget', payload: { choose } } },
+        { provide: MAT_DIALOG_DATA, useValue: { title: 'Add Widget', payload: { choose } } },
         { provide: WidgetService, useValue: { getKipWidgetsWithStatus: vi.fn().mockResolvedValue([]) } }
       ]
     })

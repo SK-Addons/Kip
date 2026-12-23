@@ -41,4 +41,14 @@ describe('UnitsService', () => {
     expect(units.getSymbol('ratio')).toBe('');
     expect(units.getSymbol(null)).toBe('');
   });
+
+  it.each([
+    ['latitudeMin', 45.508333, "45° 30.50' N"],
+    ['latitudeMin', -5.05, "5° 03.00' S"],
+    ['longitudeMin', -73.25, "73° 15.00' W"],
+    ['latitudeSec', -45.508333, "45° 30' 30.00\" S"],
+    ['longitudeSec', 2.5, "2° 30' 00.00\" E"]
+  ])('shows a position in %s', (unit, value, expected) => {
+    expect(TestBed.inject(UnitsService).convertToUnit(unit, value)).toBe(expected);
+  });
 });

@@ -6,7 +6,7 @@ import { IWidgetSvcConfig, IPathArray } from '../../core/interfaces/widgets-inte
 import { ITheme } from '../../core/display/app-service';
 import { UnitsService } from '../../core/data/units.service';
 import { interval, Subscription } from 'rxjs';
-import { normalizeAngle } from '../../core/utils/widget-tween.util';
+import { normalizeAngle } from '../../core/utils/angle.util';
 
 interface IWindDirSample { timestamp: number; windDirection: number; }
 

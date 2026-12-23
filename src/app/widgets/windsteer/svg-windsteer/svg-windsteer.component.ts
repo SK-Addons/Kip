@@ -1,6 +1,7 @@
 import { Component, ElementRef, input, viewChild, signal, effect, untracked, OnDestroy, afterRenderEffect, computed, inject } from '@angular/core';
 import { SvgValueLayout, widgetCardPadding } from '../../../core/utils/widget-text.util';
-import { angleTurn, interpolateAngle, normalizeAngle, stopTween, tweenTo, tweenValue } from '../../../core/utils/widget-tween.util';
+import { angleTurn, interpolateAngle, normalizeAngle } from '../../../core/utils/angle.util';
+import { stopTween, tweenTo, tweenValue } from '../../../core/utils/widget-tween.util';
 import { ringArc, rotate } from '../../../widget-kit/gauges/dial-geometry';
 import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../../../widget-kit/gauges/corner-readout';
 import { DecimalPipe } from '@angular/common';

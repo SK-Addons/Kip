@@ -2,7 +2,8 @@ import { Component, ElementRef, input, viewChild, signal, effect, computed, untr
 import { DecimalPipe } from '@angular/common';
 import { interpolateRgb } from 'd3-interpolate';
 import { textWidthEm, unitWidthEm, widgetCardPadding } from '../../../core/utils/widget-text.util';
-import { angleTurn, interpolateAngle, interpolateValue, normalizeAngle, stopTween, tweenTo, tweenValue } from '../../../core/utils/widget-tween.util';
+import { angleTurn, interpolateAngle, normalizeAngle } from '../../../core/utils/angle.util';
+import { interpolateValue, stopTween, tweenTo, tweenValue } from '../../../core/utils/widget-tween.util';
 import { ringArc, rotate } from '../../../widget-kit/gauges/dial-geometry';
 import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../../../widget-kit/gauges/corner-readout';
 
