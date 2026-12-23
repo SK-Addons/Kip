@@ -53,6 +53,16 @@ async function readOwn(client: TClient): Promise<TConfigLoad | null> {
   return own.error.statusCode === 404 ? null : failed(own.error);
 }
 
+/**
+ * The user's or device's configuration in the file of KIP 3 and 4: `null` when there is none to upgrade. Only a missing
+ * file means that: one that cannot be read now must not be taken for a first start.
+ */
+async function readPrevious(client: TClient): Promise<TConfigLoad | null> {
+  const previous = await client.read<IConfig>('user', PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, READ_TIMEOUT_MS);
+  if (previous.ok) return isAutoUpgradable(previous.data?.app?.configVersion) ? { kind: 'loaded', document: previous.data, previousFile: true } : null;
+  return previous.error.statusCode === 404 ? null : failed(previous.error);
+}
+
 /** A read that failed: its HTTP status, 0 when the server did not answer. */
 function failed(error: ISkHttpError): TConfigLoad {
   return { kind: 'error', status: error.statusCode ?? 0 };
@@ -103,23 +113,22 @@ export async function loadFromServer(client: TClient): Promise<TConfigLoad> {
   const own = await readOwn(client);
   if (own) return own;
 
-  const previous = await client.read<IConfig>('user', PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, READ_TIMEOUT_MS);
-  if (previous.ok && isAutoUpgradable(previous.data?.app?.configVersion)) return { kind: 'loaded', document: previous.data, previousFile: true };
-  // Only a missing file means a first start: an older configuration that cannot be read now must not be lost.
-  if (!previous.ok && previous.error.statusCode !== 404) return failed(previous.error);
+  const previous = await readPrevious(client);
+  if (previous) return previous;
   const legacy = await client.read<IConfig>('user', LEGACY_FILE_VERSION, SHARED_CONFIG_NAME, READ_TIMEOUT_MS);
   return legacy.ok && legacy.data?.app?.configVersion === 10 ? { kind: 'unusable', why: TOO_OLD_REASON, document: undefined } : { kind: 'missing' };
 }
 
 /**
  * The configuration of a read-only account or device (C3, C7, D1, D8): its own, when an admin placed one on
- * the server, else the template, else the blank configuration. It cannot save, so no first start and no upgrade.
+ * the server, else the one an older KIP left (E9), else the template, else the blank configuration. It cannot save, so no
+ * first start.
  *
  * @param client The applicationData client.
  * @returns What was found.
  */
 export async function loadReadOnly(client: TClient): Promise<TConfigLoad> {
-  return await readOwn(client) ?? { kind: 'loaded', document: await startingConfig(client) };
+  return await readOwn(client) ?? await readPrevious(client) ?? { kind: 'loaded', document: await startingConfig(client) };
 }
 
 /**

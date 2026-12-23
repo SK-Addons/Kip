@@ -27,11 +27,12 @@ describe('SessionStartService', () => {
   const kind = signal<ISession['kind']>('user');
   const session = () => ({ kind: kind() });
   const access = signal<Pick<IConfigAccess, 'storage' | 'canReplace'>>({ storage: 'server', canReplace: true });
-  const config = { loadForSession: vi.fn(), resetConfiguration: vi.fn(), replaceDocument: vi.fn(), visitFresh: vi.fn(), access };
+  const config = { loadForSession: vi.fn(), resetConfiguration: vi.fn(), replaceDocument: vi.fn(), visitFresh: vi.fn(), load: vi.fn(), access };
   const signInCheck = { takeAgreement: vi.fn<(identity: string) => boolean>() };
   const openStartFreshDialog = vi.fn();
   const openUnsupportedConfigurationDialog = vi.fn();
   const openUpgradeDialog = vi.fn();
+  const openReadOnlyUpgradeDialog = vi.fn();
   /** The dialogs are only passed on: the answers are given here. */
   const answer = vi.fn<() => Promise<boolean>>();
   const datasets = { waitUntilReady: vi.fn() };
@@ -56,7 +57,7 @@ describe('SessionStartService', () => {
         { provide: SignalKDeltaService, useValue: {} },
         { provide: DataService, useValue: {} },
         { provide: AuthenticationService, useValue: { isDeviceSession, identity, session } },
-        { provide: DialogService, useValue: { openFirstStartDialog, openStartFreshDialog, openUnsupportedConfigurationDialog, openUpgradeDialog } },
+        { provide: DialogService, useValue: { openFirstStartDialog, openStartFreshDialog, openUnsupportedConfigurationDialog, openUpgradeDialog, openReadOnlyUpgradeDialog } },
         { provide: StartupRetryService, useValue: { answer } },
         { provide: SignInCheckService, useValue: signInCheck },
         { provide: SettingsSyncService, useFactory: () => { settingsSynced(); return {}; } }
@@ -170,8 +171,8 @@ describe('SessionStartService', () => {
     const document = { app: { configVersion: 12 }, theme: null, dashboards: [] } as unknown as IConfig;
     let next: Awaited<ReturnType<ISessionStartParts['olderFound']>>;
 
-    const olderFound = async (upgrade: boolean, previousFile?: true): Promise<void> => {
-      access.set({ storage: 'server', canReplace: true });
+    const olderFound = async (upgrade: boolean, previousFile?: true, canReplace = true): Promise<void> => {
+      access.set({ storage: canReplace ? 'server' : 'server-read-only', canReplace });
       answer.mockReset().mockResolvedValue(upgrade);
       startSession.mockImplementation(async parts => {
         next = await parts.olderFound({ kind: 'older', document, previousFile });
@@ -179,6 +180,21 @@ describe('SessionStartService', () => {
       });
       await TestBed.inject(SessionStartService).start();
     };
+
+    it.each([true, false])('shows a read-only user a converted copy or a fresh configuration, and saves nothing (convert: %s)', async convert => {
+      config.load.mockReset();
+      config.visitFresh.mockReset();
+      openUpgradeDialog.mockClear();
+      await olderFound(convert, true, false);
+      expect(typeof next === 'function' && await next()).toBe(true);
+
+      expect(openReadOnlyUpgradeDialog).toHaveBeenCalled();
+      expect(openUpgradeDialog).not.toHaveBeenCalled();
+      expect(config.load.mock.calls).toEqual(convert ? [[{ ...document, app: { configVersion: 13 } }]] : []);
+      expect(config.visitFresh).toHaveBeenCalledTimes(convert ? 0 : 1);
+      expect(config.resetConfiguration).not.toHaveBeenCalled();
+      expect(config.replaceDocument).not.toHaveBeenCalled();
+    });
 
     it('asks, and goes on with the upgrade', async () => {
       await olderFound(true, true);

@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { keptBrowserConfig } from '../config/config-targets';
 import type { TConfigLoad } from '../config/config-loader';
 import { ConfigService } from '../config/config.service';
+import { upgradeConfig } from '../config/upgrade/upgrade-config.util';
 import { SettingsSyncService } from '../config/settings-sync.service';
 import { AppNetworkInitService, TOlderConfig, TSessionStartOutcome } from './app-network-init.service';
 import { DataService } from '../data/data.service';
@@ -81,10 +82,20 @@ export class SessionStartService {
 
   /**
    * What to do about the configuration of an older KIP (E9). An accepted upgrade goes on once the session shows, on its
-   * upgrade screen. Starting fresh keeps a copy of it, unless the older KIP's file does.
+   * upgrade screen. Starting fresh keeps a copy of it, unless the older KIP's file does. A read-only session saves
+   * nothing: it takes a converted copy, or a fresh configuration, for the visit.
    */
   private async olderFound({ document, previousFile }: TOlderConfig): Promise<(() => Promise<boolean>) | 'upgrade'> {
-    const place = this.config.access().storage === 'browser' ? 'browser' : 'server';
+    const { canReplace, storage } = this.config.access();
+    if (!canReplace) {
+      const convert = await this.retry.answer(this.dialog.openReadOnlyUpgradeDialog());
+      return async () => {
+        if (convert) this.config.load(upgradeConfig(document));
+        else await this.config.visitFresh();
+        return true;
+      };
+    }
+    const place = storage === 'browser' ? 'browser' : 'server';
     if (await this.retry.answer(this.dialog.openUpgradeDialog(place, previousFile === true))) return 'upgrade';
     return () => this.config.resetConfiguration(true, previousFile ? undefined : document);
   }
