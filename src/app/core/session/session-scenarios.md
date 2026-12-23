@@ -328,8 +328,8 @@ then opens the first dashboard. "Continue without signing in" stays offered wher
 has the user's configuration: on an empty dashboard, nothing would be saved. It shows no toast.
 
 - **R1** The server does not answer, or fails to read or save the configuration: the startup screen says so, and
-  KIP tries again after 3, 5 then 10 seconds. A first start's question is not asked again, and KIP looks again
-  before it saves again: dashboards made meanwhile on another display stay. [ok]
+  KIP tries again after 3, 5 then 10 seconds. A first start's question is not asked again. KIP looks again before
+  each save: dashboards made on another display while the question or the server waited stay. [ok]
 - **R2** Still nothing: a message says what failed and to check the Signal K server and the connection, with Try
   again. Behind it, KIP checks every 30 seconds, and at once when KIP comes back to the screen or the device to its
   network. It goes on by itself as soon as it can. One sound when the message shows, one when KIP goes on: the

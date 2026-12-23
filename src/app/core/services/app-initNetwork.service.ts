@@ -193,21 +193,18 @@ export class AppNetworkInitService {
   }
 
   /**
-   * The step that saves the configuration a session starts from. A new try looks again first: meanwhile, the same user
-   * may have started on another display, whose dashboards must stay, or have lost their access.
+   * The step that saves the configuration a session starts from. It looks again first, at each try: while the
+   * question or the server waited, the same user may have started on another display, whose dashboards must stay, or have
+   * lost their access.
    *
    * @returns The step. It gives 'saved', or what it found instead of what the save was for.
    */
   private savingFirst(save: () => Promise<boolean>, was: 'missing' | 'older' | 'unusable', session: ISessionStartParts): () => Promise<TConfigurationRead | 'saved'> {
     const storage = session.config.access().storage;
-    let tried = false;
     return async () => {
-      if (tried) {
-        await this.auth.refreshLoginStatus();
-        const now = await this.readConfiguration(session);
-        if (now === 'refused' || now.kind !== was || session.config.access().storage !== storage) return now;
-      }
-      tried = true;
+      await this.auth.refreshLoginStatus();
+      const now = await this.readConfiguration(session);
+      if (now === 'refused' || now.kind !== was || session.config.access().storage !== storage) return now;
       this.showStartupStep('Preparing the configuration...');
       if (await save()) return 'saved';
       throw new StartupProblem(CONFIGURATION_NOT_SAVED);

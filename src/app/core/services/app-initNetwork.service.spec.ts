@@ -337,7 +337,7 @@ describe('AppNetworkInitService', () => {
         it('C2/C6 runs the first start during the startup when the server has no configuration for the user or device yet', async () => {
             storeConnection(true);
             startWith('user');
-            mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'missing' });
+            mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'missing' }).mockResolvedValueOnce({ kind: 'missing' });
             let firstStartDone = false;
             firstStart.mockResolvedValueOnce(async () => { firstStartDone = true; return true; });
             mockDatasetService.waitUntilReady.mockImplementationOnce(async () => expect(firstStartDone).toBe(true));
@@ -350,7 +350,7 @@ describe('AppNetworkInitService', () => {
         it('R1 tries again to save the first configuration, without asking its question again', async () => {
             startWith('user');
             const missing = { kind: 'missing' };
-            mockConfig.loadForSession.mockResolvedValueOnce(missing).mockResolvedValueOnce(missing);
+            mockConfig.loadForSession.mockResolvedValueOnce(missing).mockResolvedValueOnce(missing).mockResolvedValueOnce(missing);
             const save = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
             firstStart.mockResolvedValueOnce(save);
 
@@ -361,18 +361,18 @@ describe('AppNetworkInitService', () => {
             expect(problems).toEqual([expect.stringContaining('could not save')]);
         });
 
-        it('R1 keeps the dashboards made on another display while the first configuration could not be saved', async () => {
+        it('R1 keeps the dashboards made on another display while the question waited', async () => {
             startWith('user');
             mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'missing' }); // then 'loaded'
-            const save = vi.fn().mockResolvedValue(false);
+            const save = vi.fn().mockResolvedValue(true);
             firstStart.mockResolvedValueOnce(save);
 
             expect(await start()).toBe('start');
 
-            expect(save).toHaveBeenCalledOnce();
+            expect(save).not.toHaveBeenCalled();
         });
 
-        it('E4 follows an access lost while the first configuration could not be saved', async () => {
+        it('E4 follows an access lost while the question waited', async () => {
             startWith('user');
             mockConfig.loadForSession
                 .mockResolvedValueOnce({ kind: 'missing' })
@@ -559,13 +559,13 @@ describe('AppNetworkInitService', () => {
             expect(save).toHaveBeenCalledOnce();
         });
 
-        it('leaves the configuration another display upgraded while the fresh one could not be saved', async () => {
-            const save = vi.fn(async () => { configStatus.set('ready'); return false; });
-            olderFound.mockResolvedValueOnce(save);
+        it('leaves the configuration another display upgraded while the question waited', async () => {
+            const save = vi.fn().mockResolvedValue(true);
+            olderFound.mockImplementationOnce(async () => { configStatus.set('ready'); return save; });
 
             expect(await start()).toBe('start');
 
-            expect(save).toHaveBeenCalledOnce();
+            expect(save).not.toHaveBeenCalled();
         });
 
         it('asks nothing to a read-only user, who can save nothing', async () => {
@@ -587,6 +587,7 @@ describe('AppNetworkInitService', () => {
         });
 
         it('starts on the fresh configuration, once it is saved', async () => {
+            mockConfig.loadForSession.mockResolvedValueOnce(unusable);
             const save = vi.fn().mockResolvedValue(true);
             startFresh.mockResolvedValueOnce(save);
 
