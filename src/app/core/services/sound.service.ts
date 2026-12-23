@@ -1,7 +1,8 @@
-import { computed, DestroyRef, inject, Service } from '@angular/core';
+import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppLifecycleService } from './app-lifecycle.service';
-import { ConfigService } from '../config/config.service';
+import { DEFAULT_SETTINGS } from '../config/config-settings';
+import type { INotificationConfig } from '../interfaces/app-settings.interfaces';
 import { UserActivationService } from './user-activation.service';
 
 /** A sound file of KIP: `src/assets/<name>.mp3`. */
@@ -9,6 +10,9 @@ export type TSoundName = 'notification' | 'alert' | 'warn' | 'alarm' | 'emergenc
 
 /** A short synthesized sound of KIP: a few notes, played one after the other. */
 export type TChimeName = 'connected' | 'disconnected';
+
+/** The settings the sounds follow: all sounds off, app sounds muted. */
+export type TSoundSettings = Pick<INotificationConfig['sound'], 'disableSound' | 'muteApp'>;
 
 /** A sound that repeats until it is stopped. */
 export interface ISoundLoop {
@@ -51,6 +55,8 @@ type NavigatorWithAudioSession = Navigator & { audioSession?: { type: string } }
  *   disables all sounds or mutes the app sounds.
  * - Alarm sounds (`loop()`): the caller decides when they play.
  *
+ * The service outlives the user's session: the session hands it its settings (`applySettings()`).
+ *
  * Browsers play sounds only after the user touched the page. When the browser holds the audio back, the service asks
  * `UserActivationService` for a touch and starts the audio during it: the loops then play, the short sounds asked for
  * before are dropped. Sound files load at their first use, once.
@@ -64,12 +70,11 @@ type NavigatorWithAudioSession = Navigator & { audioSession?: { type: string } }
 @Service()
 export class SoundService {
   private readonly activation = inject(UserActivationService);
-  private readonly config = inject(ConfigService).settings.notificationConfig;
+  private readonly settings = signal<TSoundSettings>(DEFAULT_SETTINGS.notificationConfig.sound);
+  /** True unless the user disabled all sounds. */
+  public readonly soundOn = computed(() => !this.settings().disableSound);
   /** True when the app sounds play: sounds on, and app sounds not muted. */
-  public readonly appSoundsOn = computed(() => {
-    const sound = this.config().sound;
-    return !sound.disableSound && !sound.muteApp;
-  });
+  public readonly appSoundsOn = computed(() => this.soundOn() && !this.settings().muteApp);
 
   private context: AudioContext | null = null;
   private readonly buffers = new Map<TSoundName, Promise<AudioBuffer | null>>();
@@ -85,6 +90,16 @@ export class SoundService {
       else context.resume().catch(() => undefined);
     });
     inject(DestroyRef).onDestroy(() => this.context?.close().catch(() => undefined));
+  }
+
+  /**
+   * Follows the user's sound settings.
+   *
+   * @param settings All sounds off, app sounds muted.
+   * @example sound.applySettings({ disableSound: false, muteApp: true });
+   */
+  public applySettings(settings: TSoundSettings): void {
+    this.settings.set({ disableSound: settings.disableSound, muteApp: settings.muteApp });
   }
 
   /**
@@ -204,7 +219,7 @@ export class SoundService {
    * another reason: no new ask.
    */
   private startDuringTouch(): void {
-    if (!this.context && this.config().sound.disableSound) return;
+    if (!this.context && !this.soundOn()) return;
     const context = this.getContext();
     if (!context || context.state === 'running') return;
     context.resume().catch(() => undefined);

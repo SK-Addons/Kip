@@ -88,12 +88,14 @@ export class SignalKDeltaService implements OnDestroy {
     'displays.',
   ];
 
+  private readonly retryCallback = (): void => {
+    console.log('[Delta Service] Executing WebSocket retry via callback');
+    this.retryWebSocketConnection();
+  };
+
   constructor() {
     // Register WebSocket retry callback with ConnectionStateMachine
-    this.connectionStateMachine.setWebSocketRetryCallback(() => {
-      console.log('[Delta Service] Executing WebSocket retry via callback');
-      this.retryWebSocketConnection();
-    });
+    this.connectionStateMachine.setWebSocketRetryCallback(this.retryCallback);
 
     // Monitor Connection Service Endpoint Status for WebSocket URL
     this.server.serverServiceEndpoint$
@@ -538,6 +540,8 @@ export class SignalKDeltaService implements OnDestroy {
   * @memberof SignalKDeltaService
   */
   ngOnDestroy(): void {
+    // The state machine outlives this service: a retry must not open a socket for it.
+    this.connectionStateMachine.clearWebSocketRetryCallback(this.retryCallback);
     this.closeWS("App terminated");
 
     // Complete all the Observables

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, linkedSignal, signal, untracked, viewChild, ViewContainerRef } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Clipboard } from '@angular/cdk/clipboard';
@@ -51,6 +51,7 @@ export class DataInspectorComponent {
   private readonly dataService = inject(DataService);
   private readonly units = inject(UnitsService);
   private readonly bottomSheet = inject(MatBottomSheet);
+  private readonly viewContainerRef = inject(ViewContainerRef);
   private readonly clipboard = inject(Clipboard);
   private readonly toast = inject(ToastService);
   private readonly tableScroll = viewChild<ElementRef<HTMLElement>>('tableScroll');
@@ -261,8 +262,9 @@ export class DataInspectorComponent {
       conversions: this.selectedConversions,
       setUnit: unit => this.setUnit(unit),
     };
-    // KIP's bottom sheet, as the widget and dashboard menus open it; focus on the sheet, not its first field.
-    this.sheetRef = this.bottomSheet.open(PathDetailsSheetComponent, { data, ariaLabel: 'Path details', autoFocus: 'dialog' });
+    // KIP's bottom sheet, as the widget and dashboard menus open it; focus on the sheet, not its first field. Opened
+    // from this page's view: its content injects the services this page sees.
+    this.sheetRef = this.bottomSheet.open(PathDetailsSheetComponent, { data, ariaLabel: 'Path details', autoFocus: 'dialog', viewContainerRef: this.viewContainerRef });
     const ref = this.sheetRef;
     // Closed by the user: no path chosen any more. Closed by the code (see the constructor): sheetRef is
     // already cleared, and the choice stays.

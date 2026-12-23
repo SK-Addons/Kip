@@ -2,7 +2,7 @@ import { effect, inject, OnDestroy, Service, signal, untracked } from '@angular/
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import screenfull from 'screenfull';
 import { ScreenWakeLock } from '../utils/screen-wake-lock.util';
-import { ConfigService } from '../config/config.service';
+import { DEFAULT_SETTINGS } from '../config/config-settings';
 import { AppLifecycleService } from './app-lifecycle.service';
 import { UserActivationService } from './user-activation.service';
 
@@ -37,6 +37,8 @@ export function isInstalledApp(win: Pick<Window, 'matchMedia' | 'navigator'> = w
  * iPhone), where the user has no other way to ask for it. In an iframe, the page around KIP decides. The browser may refuse until the user touches the screen (Safari): `UserActivationService` then asks the
  * user, and KIP tries again at the touch. The browser also takes the lock back when KIP is hidden: KIP asks again when
  * it comes back.
+ *
+ * The service outlives the user's session: the session hands it the wake lock setting (`setWakeLockDisabled()`).
  */
 @Service()
 export class ScreenService implements OnDestroy {
@@ -48,6 +50,7 @@ export class ScreenService implements OnDestroy {
   public readonly autoWakeLock = signal<boolean>(false);
   private readonly embedded = isEmbeddedInIframe();
   private installed = false;
+  private readonly wakeLockDisabled = signal<boolean>(DEFAULT_SETTINGS.wakeLockDisabled);
   private readonly wakeLock = new ScreenWakeLock(() => this.onWakeLockLost());
   private readonly fullscreenChangeHandler = () => {
     this.fullscreenStatus.set(screenfull.isFullscreen);
@@ -76,9 +79,8 @@ export class ScreenService implements OnDestroy {
 
     this.installed = isInstalledApp();
     console.log('[Screen Service] Installed as an app:', this.installed);
-    const wakeLockDisabled = inject(ConfigService).settings.wakeLockDisabled;
     effect(() => {
-      const disabled = wakeLockDisabled();
+      const disabled = this.wakeLockDisabled();
       untracked(() => {
         this.autoWakeLock.set(!disabled && !this.embedded && (this.installed || !screenfull.isEnabled));
         void this.syncWakeLock();
@@ -90,6 +92,16 @@ export class ScreenService implements OnDestroy {
     this.activation.activated$
       .pipe(takeUntilDestroyed())
       .subscribe(() => void this.syncWakeLock(true));
+  }
+
+  /**
+   * Follows the user's wake lock setting.
+   *
+   * @param disabled True when the user turned off keeping the screen on by itself.
+   * @example screen.setWakeLockDisabled(true);
+   */
+  public setWakeLockDisabled(disabled: boolean): void {
+    this.wakeLockDisabled.set(disabled);
   }
 
   /** Whether KIP should keep the screen on now. */

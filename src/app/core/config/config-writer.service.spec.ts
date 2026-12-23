@@ -93,6 +93,34 @@ describe('ConfigWriterService', () => {
     expect(writer.pendingWrites()).toBe(0);
   });
 
+  it('drops what waits when the session ends: no timer sends it later', async () => {
+    writer.queue([op('nightModeBrightness', 0.2)]);
+    await vi.advanceTimersByTimeAsync(1);
+    writer.queue([op('nightModeBrightness', 0.3)]);
+
+    TestBed.resetTestingModule();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(patch).toHaveBeenCalledTimes(1);
+  });
+
+  it('when the session ends, takes its notice away and tells nothing of a write still under way', async () => {
+    patch.mockResolvedValue(failure('network'));
+    writer.queue([op('instanceName', 'Helm')]);
+    await vi.advanceTimersByTimeAsync(5_000 + 15_000 + 60_000 + 500);
+    expect(toastShow).toHaveBeenCalledTimes(1);
+    let answer: (result: ISkHttpResult<unknown>) => void = () => undefined;
+    patch.mockReturnValue(new Promise(resolve => answer = resolve));
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    TestBed.resetTestingModule();
+    answer(failure('server', 500));
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(toastShow.mock.results[0].value.dismiss).toHaveBeenCalled();
+    expect(toastShow).toHaveBeenCalledTimes(1);
+  });
+
   it('saves nothing while paused, then what waited', async () => {
     writer.setActive(false);
     writer.queue([op('instanceName', 'Helm')]);

@@ -1,6 +1,4 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { MatIconRegistry } from '@angular/material/icon';
-import { DomSanitizer } from '@angular/platform-browser';
 import { BehaviorSubject } from 'rxjs';
 import { ConfigService } from '../config/config.service';
 import { DEFAULT_WIDGET_TITLE_SIZE, WIDGET_TITLE_SIZES } from '../interfaces/app-settings.interfaces';
@@ -109,8 +107,6 @@ export class AppService {
   private _cssThemeColorRoles: ITheme = AppService.EMPTY_THEME;
   private readonly _settings = inject(ConfigService).settings;
   private readonly _data = inject(DataService);
-  private readonly _iconRegistry = inject(MatIconRegistry);
-  private readonly _sanitizer = inject(DomSanitizer);
   public isNightMode = signal<boolean>(false);
   /** Auto mode between day and night (sunset, dusk, dawn): the Dark theme without the night tint. */
   private readonly isTwilight = signal<boolean>(false);
@@ -130,11 +126,6 @@ export class AppService {
   public readonly osVersion = signal<string>('Unknown');
 
   constructor() {
-    // Register SVG icon set globally (only once)
-    this._iconRegistry.addSvgIconSet(
-      this._sanitizer.bypassSecurityTrustResourceUrl('assets/svg/icons.svg')
-    );
-
     // Applies the theme classes and re-reads the colour roles whenever the theme, night mode,
     // twilight or red night mode changes, so widgets drawing with ITheme values follow along.
     effect(() => {

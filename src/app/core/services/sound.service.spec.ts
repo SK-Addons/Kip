@@ -1,7 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConfigService } from '../config/config.service';
-import { fakeConfigService, IFakeConfigService } from '../../../test-helpers/config.test-helper';
 import { SoundService } from './sound.service';
 import { UserActivationService } from './user-activation.service';
 
@@ -56,11 +54,7 @@ class FakeAudioContext {
 
 
 describe('SoundService', () => {
-  let config: IFakeConfigService;
-  const setSound = (sound: { disableSound: boolean; muteApp?: boolean }) => {
-    const current = config.settings.notificationConfig();
-    config.setSettings({ notificationConfig: { ...current, sound: { ...current.sound, ...sound } } });
-  };
+  const setSound = (sound: { disableSound: boolean; muteApp?: boolean }) => service.applySettings({ muteApp: false, ...sound });
   let service: SoundService;
   let activation: UserActivationService;
 
@@ -73,12 +67,8 @@ describe('SoundService', () => {
     browser.allowsAudio = true;
     vi.stubGlobal('AudioContext', FakeAudioContext);
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) })));
-    config = fakeConfigService();
-    setSound({ disableSound: false, muteApp: false });
-    TestBed.configureTestingModule({
-      providers: [{ provide: ConfigService, useValue: config }]
-    });
     service = TestBed.inject(SoundService);
+    setSound({ disableSound: false, muteApp: false });
     activation = TestBed.inject(UserActivationService);
   });
 

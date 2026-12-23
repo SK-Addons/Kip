@@ -1,4 +1,4 @@
-import { computed, effect, inject, Injector, Service, signal, untracked } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Service, signal, untracked } from '@angular/core';
 import type { MatSnackBarRef } from '@angular/material/snack-bar';
 import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
@@ -59,8 +59,7 @@ function mayPassLater({ reason, statusCode }: ISkHttpError): boolean {
 export class ConfigWriterService {
   private readonly auth = inject(AuthenticationService);
   private readonly client = inject(ApplicationDataApiClientService);
-  // ToastService needs SoundService, which reads the settings: it is taken when a message is shown.
-  private readonly injector = inject(Injector);
+  private readonly toast = inject(ToastService);
 
   /** What the session may do with the configuration. */
   public readonly access = computed<IConfigAccess>(() => configAccessFor(this.auth.session()));
@@ -89,8 +88,15 @@ export class ConfigWriterService {
   private notSavedNotice: MatSnackBarRef<unknown> | null = null;
   /** Counts `discard()` calls: a failed batch sent before one is not tried again. */
   private discards = 0;
+  private destroyed = false;
 
   constructor() {
+    // The session ends: what waits belongs to it and is dropped (the next one reads its own configuration).
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      clearTimeout(this.timer);
+      this.notSavedNotice?.dismiss();
+    });
     const lifecycle = inject(AppLifecycleService);
     // Hidden: what waits leaves before the page may freeze or end. Shown again: it leaves without waiting.
     effect(() => {
@@ -107,7 +113,7 @@ export class ConfigWriterService {
     effect(() => {
       const now = this.access().storage;
       if (storage === 'server' && now === 'server-read-only') {
-        untracked(() => this.injector.get(ToastService).show(READ_ONLY_REFUSED_MESSAGE, 0, false, 'issue'));
+        untracked(() => this.toast.show(READ_ONLY_REFUSED_MESSAGE, 0, false, 'issue'));
       }
       storage = now;
     });
@@ -195,6 +201,7 @@ export class ConfigWriterService {
 
   private schedule(delay: number): void {
     clearTimeout(this.timer);
+    if (this.destroyed) return;
     this.timer = setTimeout(() => void this.flush(), delay);
   }
 
@@ -215,6 +222,7 @@ export class ConfigWriterService {
     } finally {
       this.sending.set(0);
     }
+    if (this.destroyed) return; // the session ended meanwhile: nothing more to do or tell
 
     if (result.ok) {
       this.saved();
@@ -247,7 +255,7 @@ export class ConfigWriterService {
       if (configAccessFor(session).storage !== 'server') return false;
     }
     console.error('[Config Writer] The server refused the settings', error.message);
-    this.injector.get(ToastService).show(REFUSED_MESSAGE, 0, false, 'problem');
+    this.toast.show(REFUSED_MESSAGE, 0, false, 'problem');
     return false;
   }
 
@@ -270,7 +278,7 @@ export class ConfigWriterService {
     this.ordered.update(ordered => [...dashboards, ...ordered]);
     this.failingSince ??= Date.now();
     if (!this.notSavedNotice && Date.now() - this.failingSince >= NOT_SAVED_NOTICE_AFTER_MS) {
-      this.notSavedNotice = this.injector.get(ToastService).show(NOT_SAVED_MESSAGE, 0, false, 'issue');
+      this.notSavedNotice = this.toast.show(NOT_SAVED_MESSAGE, 0, false, 'issue');
     }
     this.schedule(RETRY_DELAYS_MS[Math.min(this.failures++, RETRY_DELAYS_MS.length - 1)]);
   }

@@ -1,4 +1,4 @@
-import { computed, effect, inject, Injector, untracked } from '@angular/core';
+import { computed, effect, inject, untracked } from '@angular/core';
 import { patchState, signalStore, withComputed, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
 import { isEqual, omit } from 'lodash-es';
@@ -68,8 +68,7 @@ export const ConfigService = signalStore(
       _writer: writer,
       _auth: inject(AuthenticationService),
       _client: inject(ApplicationDataApiClientService),
-      // ToastService needs SoundService, which reads the settings: it is taken when a message is shown.
-      _injector: inject(Injector),
+      _toast: inject(ToastService),
       /** What the session may do with the configuration. */
       access: writer.access,
       /** Changes not saved yet. */
@@ -93,7 +92,7 @@ export const ConfigService = signalStore(
       browser: () => loadFromBrowser(store._client, store._auth.session().kind === 'anonymous')
     };
     // A refused or failed replace: nothing was saved.
-    const tell = (message: string): void => { store._injector.get(ToastService).show(message, 0, false, 'problem'); };
+    const tell = (message: string): void => { store._toast.show(message, 0, false, 'problem'); };
     const identity = (): string => store.loadedFor() ?? store._auth.identity();
 
     /**
@@ -316,15 +315,14 @@ export const ConfigService = signalStore(
         untracked(() => {
           const before = store.status();
           void store.loadForSession().then(found => {
-            const toast = store._injector.get(ToastService);
             if (found.kind === 'loaded') {
-              toast.show(CONFLICT_MESSAGE, 0, false, 'issue');
+              store._toast.show(CONFLICT_MESSAGE, 0, false, 'issue');
               return;
             }
             // Not read: KIP keeps what it shows and saves again; the next change meets the conflict again if it lasts.
             patchState(store, { status: before });
             store._writer.setActive(before === 'ready');
-            toast.show(CONFLICT_NOT_READ_MESSAGE, 0, false, 'problem');
+            store._toast.show(CONFLICT_NOT_READ_MESSAGE, 0, false, 'problem');
           });
         });
       });

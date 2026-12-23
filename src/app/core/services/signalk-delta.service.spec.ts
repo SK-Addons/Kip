@@ -1,3 +1,4 @@
+import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed, inject } from '@angular/core/testing';
 import type { PathValue, SourceRef, Timestamp } from '@signalk/server-api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +17,18 @@ describe('SignalkDeltaService', () => {
   it('should be created', inject([SignalKDeltaService], (service: SignalKDeltaService) => {
     expect(service).toBeTruthy();
   }));
+
+  it('takes back its retry callback when it is destroyed: the state machine outlives it', () => {
+    const machine = TestBed.inject(ConnectionStateMachine);
+    const set = vi.spyOn(machine, 'setWebSocketRetryCallback');
+    const clear = vi.spyOn(machine, 'clearWebSocketRetryCallback');
+    const session = createEnvironmentInjector([SignalKDeltaService], TestBed.inject(EnvironmentInjector));
+    session.get(SignalKDeltaService);
+
+    session.destroy();
+
+    expect(clear).toHaveBeenCalledExactlyOnceWith(set.mock.calls[0][0]);
+  });
 
   describe('Signal K stale data detection', () => {
     const SELF = 'vessels.urn:mrn:signalk:uuid:self';

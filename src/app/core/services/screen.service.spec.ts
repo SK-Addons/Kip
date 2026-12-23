@@ -4,8 +4,6 @@ import { Subject } from 'rxjs';
 import screenfull from 'screenfull';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppLifecycleService, IAppResume } from './app-lifecycle.service';
-import { ConfigService } from '../config/config.service';
-import { fakeConfigService, IFakeConfigService } from '../../../test-helpers/config.test-helper';
 import { UserActivationService } from './user-activation.service';
 import { isEmbeddedInIframe, isInstalledApp, ScreenService } from './screen.service';
 
@@ -26,7 +24,6 @@ describe('ScreenService', () => {
   const original = { ...screenfull };
   const fake = { isEnabled: true, isFullscreen: false, on: vi.fn(), off: vi.fn(), request: vi.fn(), exit: vi.fn() };
   const lifecycle = { visible: signal(true), resumed$: new Subject<IAppResume>() };
-  let config: IFakeConfigService;
   let sentinels: FakeSentinel[];
   /** Like Safari: a request is refused outside a tap or a key press. */
   let needsGesture: boolean;
@@ -66,11 +63,9 @@ describe('ScreenService', () => {
       return Promise.resolve(sentinel);
     });
     Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
-    config = fakeConfigService({ wakeLockDisabled: false });
     TestBed.configureTestingModule({
       providers: [
-        { provide: AppLifecycleService, useValue: lifecycle },
-        { provide: ConfigService, useValue: config }
+        { provide: AppLifecycleService, useValue: lifecycle }
       ]
     });
     Object.assign(screenfull, fake);
@@ -156,8 +151,8 @@ describe('ScreenService', () => {
   });
 
   it('lets the device sleep when the user disabled the wake lock, but not in fullscreen', async () => {
-    config.setSettings({ wakeLockDisabled: true });
     const service = create({ installed: true });
+    service.setWakeLockDisabled(true);
     await settle();
     expect(service.autoWakeLock()).toBe(false);
     expect(request).not.toHaveBeenCalled();
@@ -171,10 +166,10 @@ describe('ScreenService', () => {
     await vi.waitFor(() => expect(held()).toBe(1));
     expect(service.autoWakeLock()).toBe(true);
 
-    config.setSettings({ wakeLockDisabled: true });
+    service.setWakeLockDisabled(true);
     await vi.waitFor(() => expect(held()).toBe(0));
 
-    config.setSettings({ wakeLockDisabled: false });
+    service.setWakeLockDisabled(false);
     await vi.waitFor(() => expect(held()).toBe(1));
   });
 

@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthenticationService } from '../session/authentication.service';
 import { ApplicationDataApiClientService } from './application-data-api-client.service';
@@ -14,16 +14,16 @@ describe('ApplicationDataApiClientService', () => {
   let http: HttpTestingController;
   let endpoint$: BehaviorSubject<{ operation: number; httpServiceUrl: string | null }>;
   let isSignedIn: ReturnType<typeof signal<boolean>>;
-  let identityChanged$: Subject<void>;
+  let identity: ReturnType<typeof signal<string>>;
 
   beforeEach(() => {
     endpoint$ = new BehaviorSubject<{ operation: number; httpServiceUrl: string | null }>({ operation: 2, httpServiceUrl: 'http://boat/signalk/v1/api/' });
     isSignedIn = signal(true);
-    identityChanged$ = new Subject<void>();
+    identity = signal('user:skipper');
     TestBed.configureTestingModule({
       providers: [
         { provide: SignalKConnectionService, useValue: { serverServiceEndpoint$: endpoint$ } },
-        { provide: AuthenticationService, useValue: { isSignedIn, identityChanged$ } }
+        { provide: AuthenticationService, useValue: { isSignedIn, identity } }
       ]
     });
     client = TestBed.inject(ApplicationDataApiClientService);
@@ -103,8 +103,21 @@ describe('ApplicationDataApiClientService', () => {
     const waiting = client.patch('user', 13, [{ op: 'add', path: '/b', value: 2 }]);
     await Promise.resolve();
 
-    identityChanged$.next();
+    identity.set('user:crew');
     http.expectOne(`${BASE}user/kip/13`).flush(null);
+
+    expect(await sent).toMatchObject({ ok: true });
+    expect(await waiting).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
+  });
+
+  it('drops the writes still waiting when it is destroyed', async () => {
+    const sent = client.patch('user', 13, [{ op: 'add', path: '/a', value: 1 }]);
+    const waiting = client.patch('user', 13, [{ op: 'add', path: '/b', value: 2 }]);
+    await Promise.resolve();
+
+    const request = http.expectOne(`${BASE}user/kip/13`);
+    TestBed.resetTestingModule();
+    request.flush(null);
 
     expect(await sent).toMatchObject({ ok: true });
     expect(await waiting).toMatchObject({ ok: false, error: { reason: 'cancelled' } });

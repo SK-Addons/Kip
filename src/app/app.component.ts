@@ -110,7 +110,6 @@ export class AppComponent implements OnDestroy {
   private missingConfigPromptShown = false;
   /** True from the chime of a lost connection until the chime of its return. */
   private _connectionLossChimed = false;
-  private readonly soundOn = computed(() => !this.config.settings.notificationConfig().sound.disableSound);
   /**
    * On a phone or a tablet, before the first touch, what the browser will block: the sounds, when they are on, and the
    * screen, when KIP keeps it on by itself. On a computer, KIP waits for a service to be refused: a display without
@@ -119,7 +118,7 @@ export class AppComponent implements OnDestroy {
   private readonly startupNeeds = computed<TActivationNeed[]>(() => {
     if (!this.isTouchDevice || this._activation.hasBeenActive()) return [];
     return [
-      ...(this.soundOn() ? ['sound' as const] : []),
+      ...(this._sound.soundOn() ? ['sound' as const] : []),
       ...(this._screen.autoWakeLock() ? ['screen' as const] : [])
     ];
   });
