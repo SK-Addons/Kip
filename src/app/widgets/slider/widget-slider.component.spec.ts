@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
-import type { ITheme } from '../../core/services/app-service';
-import { IPathUpdate } from '../../core/services/data.service';
-import { SignalkRequestsService, skRequest } from '../../core/services/signalk-requests.service';
+import type { ITheme } from '../../core/display/app-service';
+import { IPathUpdate } from '../../core/data/data.service';
+import { SignalkRequestsService, skRequest } from '../../core/signalk/signalk-requests.service';
 import { WidgetSliderComponent } from './widget-slider.component';
 
 describe('WidgetSliderComponent', () => {

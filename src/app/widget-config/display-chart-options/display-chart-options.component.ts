@@ -1,5 +1,5 @@
 import { Component, OnInit, input, inject } from '@angular/core';
-import { AppService } from '../../core/services/app-service';
+import { AppService } from '../../core/display/app-service';
 import { MatCardModule } from '@angular/material/card';
 import { MatOptionModule } from '@angular/material/core';
 import { MatSelectModule } from '@angular/material/select';

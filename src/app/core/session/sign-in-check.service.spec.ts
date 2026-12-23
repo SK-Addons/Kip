@@ -4,8 +4,8 @@ import { HttpTestingController, type TestRequest } from '@angular/common/http/te
 import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
-import { DialogService } from '../services/dialog.service';
-import { SignalKConnectionService } from '../services/signalk-connection.service';
+import { DialogService } from '../ui/dialog.service';
+import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { AuthenticationService } from './authentication.service';
 import { SignInCheckService, type TCheckedSignIn } from './sign-in-check.service';
 import { StartupRetryService } from './startup-retry.service';

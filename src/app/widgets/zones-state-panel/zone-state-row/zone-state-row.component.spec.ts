@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ITheme } from '../../../core/services/app-service';
+import type { ITheme } from '../../../core/display/app-service';
 import { ZoneStateRowComponent } from './zone-state-row.component';
 
 describe('ZoneStateRowComponent', () => {

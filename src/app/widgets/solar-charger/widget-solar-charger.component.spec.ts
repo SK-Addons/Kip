@@ -2,13 +2,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetSolarChargerComponent } from './widget-solar-charger.component';
-import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/services/data.service';
+import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { UnitsService } from '../../core/services/units.service';
+import { UnitsService } from '../../core/data/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import type { ITheme } from '../../core/services/app-service';
+import type { ITheme } from '../../core/display/app-service';
 
 describe('WidgetSolarChargerComponent', () => {
   let fixture: ComponentFixture<WidgetSolarChargerComponent>;

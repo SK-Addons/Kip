@@ -26,13 +26,13 @@ import { Component, OnInit, OnDestroy, inject, signal, untracked, DestroyRef, co
 import { TitleCasePipe } from '@angular/common';
 import { IWidget, IWidgetSvcConfig, IPathArray } from '../../core/interfaces/widgets-interface';
 import { SvgAutopilotComponent } from './svg-autopilot/svg-autopilot.component';
-import { SignalkRequestsService, skRequest } from '../../core/services/signalk-requests.service';
+import { SignalkRequestsService, skRequest } from '../../core/signalk/signalk-requests.service';
 import { isEqual } from 'lodash-es';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { IV1CommandDefinition, V1CommandsMap, TApMode } from '../../core/interfaces/signalk-autopilot-interfaces';
-import { AutopilotApiClientService, steeringModes } from '../../core/services/autopilot-api-client.service';
+import { AutopilotApiClientService, steeringModes } from '../../core/signalk/autopilot-api-client.service';
 import type { ISkHttpResult } from '../../core/interfaces/signalk-http.interfaces';
-import { ITheme } from '../../core/services/app-service';
+import { ITheme } from '../../core/display/app-service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { WidgetEmbeddedComponent } from '../../widget-kit/layout/widget-embedded/widget-embedded.component';

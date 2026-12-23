@@ -2,12 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { EMPTY } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apModeKind, WidgetAutopilotComponent } from './widget-autopilot.component';
-import { AutopilotApiClientService } from '../../core/services/autopilot-api-client.service';
+import { AutopilotApiClientService } from '../../core/signalk/autopilot-api-client.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
-import { UnitsService } from '../../core/services/units.service';
-import { DataService } from '../../core/services/data.service';
+import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
+import { UnitsService } from '../../core/data/units.service';
+import { DataService } from '../../core/data/data.service';
 
 describe('WidgetAutopilotComponent', () => {
   let component: WidgetAutopilotComponent;

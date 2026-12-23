@@ -5,9 +5,9 @@ import { BehaviorSubject } from 'rxjs';
 import { IDynamicControl } from '../../core/interfaces/widgets-interface';
 
 import { PathControlConfigComponent } from './path-control-config.component';
-import { SignalKConnectionService } from '../../core/services/signalk-connection.service';
-import { DataService } from '../../core/services/data.service';
-import { UnitsService } from '../../core/services/units.service';
+import { SignalKConnectionService } from '../../core/signalk/signalk-connection.service';
+import { DataService } from '../../core/data/data.service';
+import { UnitsService } from '../../core/data/units.service';
 
 describe('PathControlConfigComponent', () => {
   let component: PathControlConfigComponent;

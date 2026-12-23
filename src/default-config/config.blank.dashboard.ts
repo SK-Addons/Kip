@@ -1,4 +1,4 @@
-import { Dashboard } from '../app/core/services/dashboard.service';
+import { Dashboard } from '../app/core/dashboard/dashboard.service';
 
 export const DefaultDashboard: Dashboard[] = [
     {

@@ -8,7 +8,7 @@ How KIP's main parts fit together and why the rules in `CLAUDE.md` and `.claude/
 
 | Folder | Holds | May import |
 | --- | --- | --- |
-| `core/` | The foundation: services, contracts, interfaces, directives, utilities. `config-upgrade/` converts the configurations saved by earlier versions, with its screen | `core/` |
+| `core/` | The foundation: services (one folder per subject), contracts, interfaces, directives, utilities | `core/` |
 | `widget-kit/` | The pieces a widget is built from: components, SCSS partials and helpers | `core/`, `widget-kit/` |
 | `widgets/` | One folder per widget | `core/`, `widget-kit/` |
 | `widget-config/` | The controls of the widget options dialog | all but `kip-ui/` |
@@ -23,6 +23,23 @@ Where a new component goes:
 3. It only makes sense in one widget: a subfolder of that widget, such as `widgets/windsteer/svg-windsteer/`.
 
 A piece of the kit is easiest to reuse when it takes its values and colours as inputs and knows neither Signal K paths nor the widget's config. `bar-gauge` is the model.
+
+The services of `core/` are in one folder per subject, with their helpers and tests:
+
+| Folder | Subject |
+| --- | --- |
+| `display/` | The device that shows KIP: page visibility, screen, sounds, first touch, theme and night mode |
+| `signalk/` | The link to the server: connection, WebSocket stream, subscription, PUT requests, base of the REST calls, autopilot client |
+| `session/` | Startup, sign-in, SSO and device access |
+| `config/` | KIP's configuration and its files on the server. `upgrade/` converts the configurations saved by earlier versions |
+| `data/` | The values received: paths, units, AIS targets; and the timers |
+| `dashboard/` | Dashboards, the registry of the widgets, widget editing, remote control of dashboards |
+| `history/` | History API, series reconciliation, datasets |
+| `notifications/` | Signal K notifications and the alarm badge |
+| `plugin/` | Configuration of the server's plugins |
+| `ui/` | What opens or drives KIP's interface: dialogs, toasts, side bars, shortcuts |
+
+A new service goes in the folder of its subject, and so does the client of an API that serves one subject. The folder says nothing of a service's lifetime: `SESSION_SERVICES` lists those that belong to the session.
 
 Helpers go with their subject, the same way: a function that only serves stale data display goes in `widget-kit/stale/`, one about devices in `widget-kit/devices/`, so whoever works on a subject finds all of it in one folder. `core/utils/` keeps what has no subject of its own (text measuring, number formatting, geometry). A function is not made a service to be easier to find: a service is for shared state or dependencies.
 

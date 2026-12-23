@@ -5,11 +5,11 @@ import { SessionShellComponent } from './session-shell.component';
 import { LATEST_CONFIG_VERSION } from '../../../core/config/config-file';
 import { ConfigService } from '../../../core/config/config.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
-import { ToastService } from '../../../core/services/toast.service';
+import { ToastService } from '../../../core/ui/toast.service';
 import { ConfigWriterService } from '../../../core/config/config-writer.service';
 import type { IAppConfig } from '../../../core/interfaces/app-settings.interfaces';
-import { SidebarsService } from '../../../core/services/sidebars.service';
-import { NotificationOverlayService } from '../../../core/services/notification-overlay.service';
+import { SidebarsService } from '../../../core/ui/sidebars.service';
+import { NotificationOverlayService } from '../../../core/notifications/notification-overlay.service';
 
 describe('SessionShellComponent', () => {
   beforeEach(async () => {

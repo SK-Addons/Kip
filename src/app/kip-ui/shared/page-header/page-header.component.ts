@@ -2,7 +2,7 @@ import { Component, inject, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
-import { DashboardService } from '../../../core/services/dashboard.service';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
 
 @Component({
   selector: 'page-header',

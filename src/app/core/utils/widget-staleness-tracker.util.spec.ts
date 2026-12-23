@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WidgetStalenessTracker } from './widget-staleness-tracker.util';
-import { FRESH_STALENESS, type IPathUpdate } from '../services/data.service';
+import { FRESH_STALENESS, type IPathUpdate } from '../data/data.service';
 
 const fresh = (): IPathUpdate => ({ data: { value: 1, timestamp: new Date('2026-01-01T10:00:00Z') }, state: 'normal', staleness: FRESH_STALENESS, meta: null });
 const stale = (lastReading: string): IPathUpdate =>

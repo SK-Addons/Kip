@@ -2,13 +2,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY, of } from 'rxjs';
 import { signal } from '@angular/core';
-import { ToastService } from '../../../../core/services/toast.service';
-import { AppService } from '../../../../core/services/app-service';
+import { ToastService } from '../../../../core/ui/toast.service';
+import { AppService } from '../../../../core/display/app-service';
 import { ConfigService } from '../../../../core/config/config.service';
 import { fakeConfigService, IFakeConfigService } from '../../../../../test-helpers/config.test-helper';
-import { HistoryApiClientService } from '../../../../core/services/history-api-client.service';
+import { HistoryApiClientService } from '../../../../core/history/history-api-client.service';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
-import { PluginConfigClientService } from '../../../../core/services/plugin-config-client.service';
+import { PluginConfigClientService } from '../../../../core/plugin/plugin-config-client.service';
 
 import { SettingsDisplayComponent } from './display.component';
 

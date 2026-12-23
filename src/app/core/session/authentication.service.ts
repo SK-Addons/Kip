@@ -2,9 +2,9 @@ import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Subject, lastValueFrom, timeout } from 'rxjs';
-import { SignalKConnectionService } from '../services/signalk-connection.service';
-import { AppLifecycleService } from '../services/app-lifecycle.service';
-import { skHttpRequest } from '../services/signalk-http-request.util';
+import { SignalKConnectionService } from '../signalk/signalk-connection.service';
+import { AppLifecycleService } from '../display/app-lifecycle.service';
+import { skHttpRequest } from '../signalk/signalk-http-request.util';
 import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
 import type {
   IDeviceAccessToken, ISession, ISkLoginStatus, TSessionKind, TSkUserLevel

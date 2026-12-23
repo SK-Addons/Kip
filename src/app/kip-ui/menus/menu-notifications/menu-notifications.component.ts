@@ -1,6 +1,6 @@
 import { DatePipe, SlicePipe } from '@angular/common';
 import { Component, inject, Signal } from '@angular/core';
-import { NotificationsService } from '../../../core/services/notifications.service';
+import { NotificationsService } from '../../../core/notifications/notifications.service';
 import { Methods, States } from '../../../core/interfaces/signalk-interfaces';
 import { INotificationConfig } from '../../../core/interfaces/app-settings.interfaces';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -10,9 +10,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map, combineLatest } from 'rxjs';
 import isEqual from 'lodash-es/isEqual';
-import { INotification } from '../../../core/services/notifications.service';
-import { NotificationsApiClientService, notificationActions } from '../../../core/services/notifications-api-client.service';
-import { ToastService } from '../../../core/services/toast.service';
+import { INotification } from '../../../core/notifications/notifications.service';
+import { NotificationsApiClientService, notificationActions } from '../../../core/notifications/notifications-api-client.service';
+import { ToastService } from '../../../core/ui/toast.service';
 import type { ISkHttpResult } from '../../../core/interfaces/signalk-http.interfaces';
 
 @Component({

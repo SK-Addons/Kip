@@ -1,10 +1,7 @@
 ---
 paths:
-  - "src/app/core/services/dashboard*.ts"
-  - "src/app/core/services/dataset-stream.service*.ts"
-  - "src/app/core/services/history-*.ts"
-  - "src/app/core/services/kip-series-api-client.service*.ts"
-  - "src/app/core/services/widget-dataset-orchestrator.service*.ts"
+  - "src/app/core/history/**"
+  - "src/app/core/dashboard/dashboard.service*.ts"
   - "src/app/kip-ui/dashboard/dashboard/**"
   - "src/app/kip-ui/widget-host/widget-history-chart-dialog/**"
   - "src/app/core/contracts/electrical-history-chart.contract.ts"

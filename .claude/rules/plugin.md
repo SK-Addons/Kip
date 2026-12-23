@@ -2,9 +2,9 @@
 paths:
   - "kip-plugin/**"
   - "src/app/core/contracts/**"
-  - "src/app/core/services/plugin-config-client.service*.ts"
-  - "src/app/core/services/kip-series-api-client.service*.ts"
-  - "src/app/core/services/history-api-client.service*.ts"
+  - "src/app/core/plugin/**"
+  - "src/app/core/history/kip-series-api-client.service*.ts"
+  - "src/app/core/history/history-api-client.service*.ts"
 ---
 
 # Plugin and contract rules

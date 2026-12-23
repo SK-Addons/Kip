@@ -4,11 +4,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { StartupScreenComponent } from './kip-ui/session/startup-screen/startup-screen.component';
 import { SessionShellComponent } from './kip-ui/session/session-shell/session-shell.component';
 import { SessionScopeService } from './core/session/session-scope.service';
-import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './core/services/connection-state-machine.service';
-import { ToastService } from './core/services/toast.service';
-import { SoundService } from './core/services/sound.service';
-import { TActivationNeed, UserActivationService } from './core/services/user-activation.service';
-import { ScreenService } from './core/services/screen.service';
+import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './core/signalk/connection-state-machine.service';
+import { ToastService } from './core/ui/toast.service';
+import { SoundService } from './core/display/sound.service';
+import { TActivationNeed, UserActivationService } from './core/display/user-activation.service';
+import { ScreenService } from './core/display/screen.service';
 import { blockBrowserSwipes } from './core/utils/browser-swipes.util';
 
 /**

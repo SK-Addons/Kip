@@ -1,5 +1,5 @@
-import { ITheme } from '../services/app-service';
-import { TValidSkUnits } from '../services/units.service';
+import { ITheme } from '../display/app-service';
+import { TValidSkUnits } from '../data/units.service';
 import { TFormat, TPolicy, TScaleType } from './signalk-interfaces';
 import type { IElectricalCardModeConfig } from '../contracts/electrical-topology-card.contract';
 

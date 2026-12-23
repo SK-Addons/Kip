@@ -1,12 +1,12 @@
 import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, input, untracked, signal, computed } from '@angular/core';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/services/dataset-stream.service';
+import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/history/dataset-stream.service';
 import { Subscription } from 'rxjs';
-import { UnitsService } from '../../core/services/units.service';
+import { UnitsService } from '../../core/data/units.service';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { ITheme } from '../../core/services/app-service';
-import { IDatasetServiceDatasetConfig, TimeScaleFormat } from '../../core/services/dataset-stream.service';
+import { ITheme } from '../../core/display/app-service';
+import { IDatasetServiceDatasetConfig, TimeScaleFormat } from '../../core/history/dataset-stream.service';
 
 import { Chart, ChartConfiguration, ChartData, ChartArea, Scale } from 'chart.js';
 import 'chartjs-adapter-date-fns';

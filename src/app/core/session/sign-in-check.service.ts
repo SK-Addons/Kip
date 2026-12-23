@@ -3,10 +3,10 @@ import { inject, Service } from '@angular/core';
 import { checked, loadFromServer } from '../config/config-loader';
 import type { ISkLoginStatus, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
 import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
-import { applicationDataUrl } from '../services/application-data-api-client.service';
-import { DialogService } from '../services/dialog.service';
-import { SignalKConnectionService } from '../services/signalk-connection.service';
-import { skHttpRequest } from '../services/signalk-http-request.util';
+import { applicationDataUrl } from '../config/application-data-api-client.service';
+import { DialogService } from '../ui/dialog.service';
+import { SignalKConnectionService } from '../signalk/signalk-connection.service';
+import { skHttpRequest } from '../signalk/signalk-http-request.util';
 import { AuthenticationService, levelCanWrite, LOGIN_PATH, LOGIN_STATUS_PATH } from './authentication.service';
 import { StartupRetryService } from './startup-retry.service';
 

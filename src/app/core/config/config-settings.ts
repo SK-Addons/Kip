@@ -1,6 +1,6 @@
 import type { IAppConfig, INotificationConfig, IThemeConfig, THistoryProviderChoice, WidgetTitleSize } from '../interfaces/app-settings.interfaces';
 import { WIDGET_TITLE_SIZES } from '../interfaces/app-settings.interfaces';
-import type { IUnitDefaults } from '../services/units.service';
+import type { IUnitDefaults } from '../data/units.service';
 import { DefaultAppConfig, DefaultThemeConfig } from '../../../default-config/config.blank.const';
 
 /**

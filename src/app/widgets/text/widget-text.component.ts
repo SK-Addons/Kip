@@ -2,8 +2,8 @@ import { Component, effect, inject, signal, input, untracked, computed } from '@
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { IPathUpdate } from '../../core/services/data.service';
-import { ITheme } from '../../core/services/app-service';
+import { IPathUpdate } from '../../core/data/data.service';
+import { ITheme } from '../../core/display/app-service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { wrapCandidates } from '../../core/utils/widget-text.util';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';

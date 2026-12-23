@@ -5,9 +5,9 @@ import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.u
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { ITheme } from '../../core/services/app-service';
+import { ITheme } from '../../core/display/app-service';
 import { SvgCompassDialComponent } from '../../widget-kit/gauges/svg-compass-dial/svg-compass-dial.component';
-import { UnitsService } from '../../core/services/units.service';
+import { UnitsService } from '../../core/data/units.service';
 
 function convertNegToPortDegree(degree: number) {
   if (degree < 0) {

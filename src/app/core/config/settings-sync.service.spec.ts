@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeConfigService, IFakeConfigService } from '../../../test-helpers/config.test-helper';
-import { ScreenService } from '../services/screen.service';
-import { SoundService } from '../services/sound.service';
+import { ScreenService } from '../display/screen.service';
+import { SoundService } from '../display/sound.service';
 import { ConfigService } from './config.service';
 import { SettingsSyncService } from './settings-sync.service';
 

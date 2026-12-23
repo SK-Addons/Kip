@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthenticationService } from '../session/authentication.service';
 import { ConfigService } from './config.service';
 import { ConfigWriterService } from './config-writer.service';
-import { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
+import { ApplicationDataApiClientService } from './application-data-api-client.service';
 import { DEFAULT_SETTINGS } from './config-settings';
 import { sessionOf } from '../../../test-helpers/session.test-helper';
 import type { IAppConfig } from '../interfaces/app-settings.interfaces';
-import { ToastService } from '../services/toast.service';
+import { ToastService } from '../ui/toast.service';
 import { configAccessFor, IConfigAccess } from './config-access';
 
 describe('ConfigService', () => {

@@ -1,4 +1,4 @@
-import { toStaleness, type IPathStaleness } from '../../../core/services/data.service';
+import { toStaleness, type IPathStaleness } from '../../../core/data/data.service';
 import type { ISkPathData } from '../../../core/interfaces/app-interfaces';
 import type { ISkMetadata } from '../../../core/interfaces/signalk-interfaces';
 import { formatStaleAge } from '../../../widget-kit/stale/stale-age';

@@ -1,6 +1,6 @@
 import { Component, Signal, inject } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA } from '@angular/material/bottom-sheet';
-import type { IConversionPathList } from '../../../../core/services/units.service';
+import type { IConversionPathList } from '../../../../core/data/units.service';
 import type { InspectorPath } from '../data-inspector.model';
 import { PathDetailsComponent } from './path-details.component';
 

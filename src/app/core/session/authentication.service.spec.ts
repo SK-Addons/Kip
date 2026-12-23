@@ -5,8 +5,8 @@ import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthenticationService, needsSignInPage } from './authentication.service';
 import { sessionOf } from '../../../test-helpers/session.test-helper';
-import { SignalKConnectionService } from '../services/signalk-connection.service';
-import { AppLifecycleService } from '../services/app-lifecycle.service';
+import { SignalKConnectionService } from '../signalk/signalk-connection.service';
+import { AppLifecycleService } from '../display/app-lifecycle.service';
 import type { ISkLoginStatus, TSessionKind, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
 
 const SERVER = 'http://boat.local:3000';

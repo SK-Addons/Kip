@@ -5,7 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { Chart, ChartConfiguration, ChartDataset, Color, LegendItem } from 'chart.js';
 import 'chartjs-adapter-date-fns';
 import { IPathArray, IWidget, IWidgetPath } from '../../../core/interfaces/widgets-interface';
-import { IKipSeriesDefinition } from '../../../core/services/kip-series-api-client.service';
+import { IKipSeriesDefinition } from '../../../core/history/kip-series-api-client.service';
 import { isKipTemplateSeriesDefinition, type IKipTemplateSeriesDefinition } from '../../../core/contracts/kip-series-contract';
 import {
   describeElectricalDualAxisSeries,
@@ -18,11 +18,11 @@ import {
   TDualAxisWidgetType,
   transformDualAxisMetricValue
 } from '../../../core/contracts/electrical-history-chart.contract';
-import { HistoryToChartMapperService } from '../../../core/services/history-to-chart-mapper.service';
-import { AppService, ITheme } from '../../../core/services/app-service';
-import { UnitsService } from '../../../core/services/units.service';
+import { HistoryToChartMapperService } from '../../../core/history/history-to-chart-mapper.service';
+import { AppService, ITheme } from '../../../core/display/app-service';
+import { UnitsService } from '../../../core/data/units.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
-import { HistoryApiClientService, withHistorySource } from '../../../core/services/history-api-client.service';
+import { HistoryApiClientService, withHistorySource } from '../../../core/history/history-api-client.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { FormsModule} from '@angular/forms';

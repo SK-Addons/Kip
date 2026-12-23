@@ -4,16 +4,16 @@ import { mostSevereState } from '../../core/utils/zone-state.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { BmsBankConfig, BmsBankConnectionMode, BmsWidgetConfig, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import type { IPathUpdate } from '../../core/services/data.service';
+import type { IPathUpdate } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { UnitsService } from '../../core/services/units.service';
+import { UnitsService } from '../../core/data/units.service';
 import { TState } from '../../core/interfaces/signalk-interfaces';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
 import type { BmsBankSummary, BmsBatterySnapshot, BmsReadingStates } from './widget.bms.types';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath, isDeviceShown } from '../../widget-kit/devices/device-discovery';
-import type { ITheme } from '../../core/services/app-service';
+import type { ITheme } from '../../core/display/app-service';
 import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 
 @Component({

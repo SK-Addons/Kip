@@ -2,12 +2,12 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { UntypedFormBuilder, UntypedFormGroup, Validators, FormsModule, ReactiveFormsModule }    from '@angular/forms';
 
 import { AuthenticationService } from '../../../../core/session/authentication.service';
-import { ToastService } from '../../../../core/services/toast.service';
+import { ToastService } from '../../../../core/ui/toast.service';
 import { ConfigService } from '../../../../core/config/config.service';
 import { SessionScopeService } from '../../../../core/session/session-scope.service';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { IConfig } from '../../../../core/interfaces/app-settings.interfaces';
-import { StorageService } from '../../../../core/services/storage.service';
+import { StorageService } from '../../../../core/config/storage.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatInput, MatInputModule } from '@angular/material/input';
 import { MatOption } from '@angular/material/core';

@@ -6,9 +6,9 @@ import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DialogDashboardPageEditorData } from '../../../core/interfaces/dialog-data';
-import { DashboardService } from '../../../core/services/dashboard.service';
-import { DialogService } from '../../../core/services/dialog.service';
-import { DragStateService } from '../../../core/services/drag-state.service';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
+import { DialogService } from '../../../core/ui/dialog.service';
+import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { autoScrollStep, DashboardsEditorComponent } from './dashboards-editor.component';
 import { loadDashboards } from '../../../../test-helpers/config.test-helper';
 

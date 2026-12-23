@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import type { IPathUpdate } from '../services/data.service';
+import type { IPathUpdate } from '../data/data.service';
 
 /** What the host shows about a widget's stale data. */
 export interface IWidgetStaleness {

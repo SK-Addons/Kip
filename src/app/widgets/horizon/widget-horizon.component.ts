@@ -2,8 +2,8 @@ import { Component, ElementRef, OnDestroy, WritableSignal, afterRenderEffect, co
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { IPathUpdate } from '../../core/services/data.service';
-import { ITheme } from '../../core/services/app-service';
+import { IPathUpdate } from '../../core/data/data.service';
+import { ITheme } from '../../core/display/app-service';
 import { formatFixed } from '../../core/utils/number-format.util';
 import { paletteColorVar } from '../../core/utils/themeColors.utils';
 import { gaugeTweenMs, interpolateValue, stopTween, tweenTo } from '../../core/utils/widget-tween.util';

@@ -1,6 +1,6 @@
 import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
-import type { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
+import type { ApplicationDataApiClientService } from './application-data-api-client.service';
 import { defaultConfig } from '../../../default-config/config.blank.const';
 import { CONFIG_FILE_VERSION, isAutoUpgradable, isKipConfiguration, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, TOO_OLD_REASON, whyUnusable } from './config-file';
 import { BrowserTarget, readBrowserConfig } from './config-targets';

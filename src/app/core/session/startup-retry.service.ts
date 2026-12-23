@@ -1,9 +1,9 @@
 import { inject, Service } from '@angular/core';
 import type { MatDialogRef } from '@angular/material/dialog';
 import { firstValueFrom, fromEvent, map, merge, Observable, timer } from 'rxjs';
-import { AppLifecycleService } from '../services/app-lifecycle.service';
-import { DialogService } from '../services/dialog.service';
-import { SoundService } from '../services/sound.service';
+import { AppLifecycleService } from '../display/app-lifecycle.service';
+import { DialogService } from '../ui/dialog.service';
+import { SoundService } from '../display/sound.service';
 import { AuthenticationService } from './authentication.service';
 
 /** Waits before each new try, under the startup spinner. */

@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { IPathStaleness } from '../../core/services/data.service';
+import type { IPathStaleness } from '../../core/data/data.service';
 import { StaleGroupDirective } from './stale-group.directive';
 import { StaleReadingDirective } from './stale-reading.directive';
 import { OuterStaleGroup, StaleGroup } from './stale-group';

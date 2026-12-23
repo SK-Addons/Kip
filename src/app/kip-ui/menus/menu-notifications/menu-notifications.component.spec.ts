@@ -2,9 +2,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MenuNotificationsComponent } from './menu-notifications.component';
-import { INotification, NotificationsService } from '../../../core/services/notifications.service';
-import { NotificationsApiClientService } from '../../../core/services/notifications-api-client.service';
-import { ToastService } from '../../../core/services/toast.service';
+import { INotification, NotificationsService } from '../../../core/notifications/notifications.service';
+import { NotificationsApiClientService } from '../../../core/notifications/notifications-api-client.service';
+import { ToastService } from '../../../core/ui/toast.service';
 import { DefaultNotificationConfig } from '../../../../default-config/config.blank.notification.const';
 import { ISignalKNotification, States } from '../../../core/interfaces/signalk-interfaces';
 

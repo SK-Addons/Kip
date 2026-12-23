@@ -2,14 +2,14 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { NgTemplateOutlet } from '@angular/common';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import type { IPathUpdate } from '../../core/services/data.service';
-import { UnitsService } from '../../core/services/units.service';
+import type { IPathUpdate } from '../../core/data/data.service';
+import { UnitsService } from '../../core/data/units.service';
 import { InverterLayout, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import type { ITheme } from '../../core/services/app-service';
+import type { ITheme } from '../../core/display/app-service';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { chargeStageStep } from '../../widget-kit/devices/charge-stage';
 import { autoScale, clamp01, formatNumber, formatPower, formatTemperature, positiveOrNull, ratingOf, titleCase } from '../../widget-kit/devices/electrical-format';

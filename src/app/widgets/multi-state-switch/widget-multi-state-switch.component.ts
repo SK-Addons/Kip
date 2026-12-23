@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { ITheme } from '../../core/services/app-service';
+import { ITheme } from '../../core/display/app-service';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ISkPossibleValue } from '../../core/interfaces/signalk-interfaces';
 import { controlColors } from '../../widget-kit/controls/control-colors';
@@ -7,7 +7,7 @@ import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.dir
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { MatIconModule } from '@angular/material/icon';
-import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
+import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
 import { createSwipeGuard } from '../../core/utils/pointer-swipe-guard.util';
 
 interface NumComparable {

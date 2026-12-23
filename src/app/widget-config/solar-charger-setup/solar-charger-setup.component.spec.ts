@@ -3,8 +3,8 @@ import { UntypedFormControl, UntypedFormGroup, FormGroupDirective } from '@angul
 import { Subject } from 'rxjs';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { SolarChargerSetupComponent } from './solar-charger-setup.component';
-import { PathDiscoveryService } from '../../core/services/path-discovery.service';
-import { DataService } from '../../core/services/data.service';
+import { PathDiscoveryService } from '../../core/data/path-discovery.service';
+import { DataService } from '../../core/data/data.service';
 
 describe('SolarChargerSetupComponent', () => {
   let fixture: ComponentFixture<SolarChargerSetupComponent>;

@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { of } from 'rxjs';
 
 import { MinichartComponent } from './minichart.component';
-import { DatasetStreamService } from '../../../core/services/dataset-stream.service';
-import { UnitsService } from '../../../core/services/units.service';
+import { DatasetStreamService } from '../../../core/history/dataset-stream.service';
+import { UnitsService } from '../../../core/data/units.service';
 
 describe('MinichartComponent', () => {
   let component: MinichartComponent;

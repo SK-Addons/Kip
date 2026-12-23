@@ -1,9 +1,7 @@
 ---
 paths:
   - "src/app/core/config/**"
-  - "src/app/core/config-upgrade/**"
-  - "src/app/core/services/dashboard.service*.ts"
-  - "src/app/core/services/storage.service*.ts"
+  - "src/app/core/dashboard/dashboard.service*.ts"
   - "src/app/kip-ui/pages/options/**"
   - "src/test-helpers/config.test-helper.ts"
 ---

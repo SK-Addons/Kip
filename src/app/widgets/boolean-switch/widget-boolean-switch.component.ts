@@ -1,6 +1,6 @@
 import { Component, effect, inject, input, signal, untracked, computed } from '@angular/core';
-import { SignalkRequestsService } from '../../core/services/signalk-requests.service';
-import { ITheme } from '../../core/services/app-service';
+import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
+import { ITheme } from '../../core/display/app-service';
 import { IWidgetSvcConfig, IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { BooleanControlComponent } from '../../widget-kit/controls/boolean-control/boolean-control.component';

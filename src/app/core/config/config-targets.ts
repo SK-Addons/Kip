@@ -1,7 +1,7 @@
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
-import type { ApplicationDataApiClientService, IJsonPatchOperation } from '../services/application-data-api-client.service';
-import type { Dashboard } from '../services/dashboard.service';
+import type { ApplicationDataApiClientService, IJsonPatchOperation } from './application-data-api-client.service';
+import type { Dashboard } from '../dashboard/dashboard.service';
 import { CONFIG_FILE_VERSION, isKipConfiguration, SHARED_CONFIG_NAME, whyUnusable } from './config-file';
 import { settingPath, TSettingKey } from './config-settings';
 

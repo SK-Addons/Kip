@@ -1,5 +1,5 @@
 import { Component, effect, input, signal } from '@angular/core';
-import { Dashboard } from '../../../core/services/dashboard.service';
+import { Dashboard } from '../../../core/dashboard/dashboard.service';
 
 
 @Component({

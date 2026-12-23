@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TabsComponent } from './tabs.component';
-import { UnitsService } from '../../../../core/services/units.service';
+import { UnitsService } from '../../../../core/data/units.service';
 
 describe('SettingsTabsComponent', () => {
   let component: TabsComponent;

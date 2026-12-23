@@ -4,9 +4,9 @@ import { By } from '@angular/platform-browser';
 import { GridStackNode } from 'gridstack';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../../core/directives/widget-runtime.directive';
-import { DashboardService } from '../../../core/services/dashboard.service';
-import { ToastService } from '../../../core/services/toast.service';
-import { WidgetEditService } from '../../../core/services/widget-edit.service';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
+import { ToastService } from '../../../core/ui/toast.service';
+import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import { GroupWidgetComponent } from './group-widget.component';
 
 describe('GroupWidgetComponent', () => {

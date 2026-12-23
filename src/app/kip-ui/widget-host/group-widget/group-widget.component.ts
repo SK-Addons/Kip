@@ -1,12 +1,12 @@
 import { afterNextRender, Component, ElementRef, inject, input, OnInit } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { WidgetTitleComponent } from '../../../widget-kit/layout/widget-title/widget-title.component';
-import { DashboardService } from '../../../core/services/dashboard.service';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { GestureDirective, GesturePoint, WIDGET_EDIT_LONG_PRESS_MS } from "../../../core/directives/gesture.directive";
 import { IWidget, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import { WidgetRuntimeDirective } from '../../../core/directives/widget-runtime.directive';
-import { ToastService } from '../../../core/services/toast.service';
-import { WidgetEditService } from '../../../core/services/widget-edit.service';
+import { ToastService } from '../../../core/ui/toast.service';
+import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import { cloneDeep } from 'lodash-es';
 import type { GridItemHTMLElement, GridStack, GridStackNode } from 'gridstack';
 import { BaseWidget, NgCompInputs, NgGridStackNode, NgGridStackWidget } from 'gridstack/dist/angular';

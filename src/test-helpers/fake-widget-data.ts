@@ -1,5 +1,5 @@
 import { Observable, Subscription } from 'rxjs';
-import { FRESH_STALENESS, type IPathUpdate, type IPathUpdateWithPath } from '../app/core/services/data.service';
+import { FRESH_STALENESS, type IPathUpdate, type IPathUpdateWithPath } from '../app/core/data/data.service';
 import { States, type ISkMetadata, type TState } from '../app/core/interfaces/signalk-interfaces';
 import type { PathUpdateCallback } from '../app/core/directives/widget-data.directive';
 

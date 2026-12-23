@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetsListComponent } from './widgets-list.component';
-import { WidgetDescriptionWithPluginStatus, WidgetService } from '../../../core/services/widget.service';
+import { WidgetDescriptionWithPluginStatus, WidgetService } from '../../../core/dashboard/widget.service';
 
 describe('WidgetsListComponent', () => {
   let component: WidgetsListComponent;

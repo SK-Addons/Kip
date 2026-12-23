@@ -4,7 +4,7 @@ import { GaugeSteelComponent } from './gauge-steel/gauge-steel.component';
 import { ISkZone } from '../../core/interfaces/signalk-interfaces';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { ITheme } from '../../core/services/app-service';
+import { ITheme } from '../../core/display/app-service';
 
 @Component({
   selector: 'widget-gauge-steel',

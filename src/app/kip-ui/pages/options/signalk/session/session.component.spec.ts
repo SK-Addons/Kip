@@ -4,13 +4,13 @@ import { of } from 'rxjs';
 import { signal } from '@angular/core';
 import { AuthenticationService } from '../../../../../core/session/authentication.service';
 import { LocalConfigService } from '../../../../../core/config/local-config.service';
-import { ToastService } from '../../../../../core/services/toast.service';
-import { DialogService } from '../../../../../core/services/dialog.service';
+import { ToastService } from '../../../../../core/ui/toast.service';
+import { DialogService } from '../../../../../core/ui/dialog.service';
 import { SsoSignInService } from '../../../../../core/session/sso-sign-in.service';
 import { SettingsSessionComponent, sessionView } from './session.component';
 import type { ISession, TSessionKind, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
 import { sessionOf } from '../../../../../../test-helpers/session.test-helper';
-import { ConnectionStateMachine } from '../../../../../core/services/connection-state-machine.service';
+import { ConnectionStateMachine } from '../../../../../core/signalk/connection-state-machine.service';
 
 const session = (kind: TSessionKind, level: TSkUserLevel | null = null, extra: Partial<ISession> = {}): ISession =>
   sessionOf(kind, { name: kind === 'user' ? 'captain' : kind === 'device' ? 'helm-display' : null, level, deviceAccessRequestsAllowed: true, ...extra });

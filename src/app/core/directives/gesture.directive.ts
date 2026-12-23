@@ -1,5 +1,5 @@
 import { booleanAttribute, DestroyRef, Directive, ElementRef, inject, input, output } from '@angular/core';
-import { DragStateService } from '../services/drag-state.service';
+import { DragStateService } from '../dashboard/drag-state.service';
 
 /**
  * Touch long-press duration (ms) for widgets being edited. Gridstack arms a touch drag after a

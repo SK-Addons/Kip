@@ -1,11 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router } from '@angular/router';
-import { AppService } from '../../../core/services/app-service';
-import { DashboardService } from '../../../core/services/dashboard.service';
+import { AppService } from '../../../core/display/app-service';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { ConfigService } from '../../../core/config/config.service';
-import { SidebarsService } from '../../../core/services/sidebars.service';
-import { ScreenService } from '../../../core/services/screen.service';
+import { SidebarsService } from '../../../core/ui/sidebars.service';
+import { ScreenService } from '../../../core/display/screen.service';
 import { MenuActionsComponent } from './menu-actions.component';
 import { loadDashboards } from '../../../../test-helpers/config.test-helper';
 

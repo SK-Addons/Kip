@@ -1,14 +1,14 @@
 import { Component, inject, effect, signal, computed, input, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
-import { TimersService } from '../../core/services/timers.service';
+import { TimersService } from '../../core/data/timers.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import { ITheme } from '../../core/services/app-service';
+import { ITheme } from '../../core/display/app-service';
 import { readingWidthEm } from '../../core/utils/widget-text.util';
 import { controlColors } from '../../widget-kit/controls/control-colors';
-import { SoundService } from '../../core/services/sound.service';
+import { SoundService } from '../../core/display/sound.service';
 
 @Component({
   selector: 'widget-racetimer',

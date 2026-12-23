@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRaceTimerComponent } from './widget-race-timer.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { TimersService } from '../../core/services/timers.service';
-import type { ITheme } from '../../core/services/app-service';
+import { TimersService } from '../../core/data/timers.service';
+import type { ITheme } from '../../core/display/app-service';
 
 const themeMock = {
   contrast: '#fff', dim: '#ccc', dimmer: '#999', color: '#fff',

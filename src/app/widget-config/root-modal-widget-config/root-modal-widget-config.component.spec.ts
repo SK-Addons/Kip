@@ -3,8 +3,8 @@ import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { UntypedFormControl, UntypedFormGroup } from '@angular/forms';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RootModalWidgetConfigComponent } from './root-modal-widget-config.component';
-import { IConversionPathList, UnitsService } from '../../core/services/units.service';
-import { AppService } from '../../core/services/app-service';
+import { IConversionPathList, UnitsService } from '../../core/data/units.service';
+import { AppService } from '../../core/display/app-service';
 import { ensureTestIconsReady } from '../../../test-helpers/icon-test-utils';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 

@@ -1,9 +1,9 @@
 import { Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DashboardService } from '../../core/services/dashboard.service';
-import { ShortcutsService } from '../../core/services/shortcuts.service';
-import { SidebarsService } from '../../core/services/sidebars.service';
+import { DashboardService } from '../../core/dashboard/dashboard.service';
+import { ShortcutsService } from '../../core/ui/shortcuts.service';
+import { SidebarsService } from '../../core/ui/sidebars.service';
 import { EmbeddedPageDirective } from './embedded-page.directive';
 
 @Component({

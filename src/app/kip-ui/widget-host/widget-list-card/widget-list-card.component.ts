@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
-import type { IWidgetPluginStatus } from '../../../core/services/widget.service';
+import type { IWidgetPluginStatus } from '../../../core/dashboard/widget.service';
 
 @Component({
   selector: 'widget-list-card',

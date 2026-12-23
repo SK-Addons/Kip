@@ -3,9 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import type { MatDialogRef } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppLifecycleService } from '../services/app-lifecycle.service';
-import { DialogService } from '../services/dialog.service';
-import { SoundService } from '../services/sound.service';
+import { AppLifecycleService } from '../display/app-lifecycle.service';
+import { DialogService } from '../ui/dialog.service';
+import { SoundService } from '../display/sound.service';
 import { AuthenticationService } from './authentication.service';
 import { StartupProblem, StartupRetryService } from './startup-retry.service';
 

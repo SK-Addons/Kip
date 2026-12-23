@@ -5,8 +5,8 @@ import { IWidget, IWidgetSvcConfig } from '../../../core/interfaces/widgets-inte
 import { WidgetDataDirective } from '../../../core/directives/widget-data.directive';
 import { WidgetRuntimeDirective } from '../../../core/directives/widget-runtime.directive';
 import { unitColorVar } from '../../../core/utils/themeColors.utils';
-import { WidgetService } from '../../../core/services/widget.service';
-import { AppService, ITheme } from '../../../core/services/app-service';
+import { WidgetService } from '../../../core/dashboard/widget.service';
+import { AppService, ITheme } from '../../../core/display/app-service';
 import { Signal } from '@angular/core';
 
 // Base shape expected from view components

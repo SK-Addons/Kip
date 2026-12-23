@@ -2,9 +2,10 @@
 name: kip-dataset-orchestration
 description: How KIP derives the datasets it records from the widgets (orchestrator wanted list, DatasetStreamService reconciling, widgets as readers), and how to add a dataset to a widget.
 paths:
-  - "src/app/core/services/widget-dataset-orchestrator.service*.ts"
-  - "src/app/core/services/dataset-stream.service*.ts"
-  - "src/app/core/services/dashboard*.ts"
+  - "src/app/core/history/widget-dataset-orchestrator.service*.ts"
+  - "src/app/core/history/dataset-stream.service*.ts"
+  - "src/app/core/history/dashboard-history-series-sync.service*.ts"
+  - "src/app/core/dashboard/dashboard.service*.ts"
   - "src/app/kip-ui/dashboard/dashboard/**"
 ---
 

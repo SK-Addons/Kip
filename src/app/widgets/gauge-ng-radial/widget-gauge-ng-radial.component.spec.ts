@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { WidgetGaugeNgRadialComponent } from './widget-gauge-ng-radial.component';
 import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
-import { UnitsService } from '../../core/services/units.service';
+import { UnitsService } from '../../core/data/units.service';
 import type { IPathArray, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
-import type { IPathUpdate } from '../../core/services/data.service';
+import type { IPathUpdate } from '../../core/data/data.service';
 import { States, type TState } from '../../core/interfaces/signalk-interfaces';
 
 const THEME = {

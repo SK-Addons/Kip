@@ -1,9 +1,9 @@
 import { computed, Directive, DestroyRef, inject, Injector, OnDestroy, Signal, signal, WritableSignal } from '@angular/core';
-import { DatasetStreamService, IDatasetServiceDatapoint } from '../services/dataset-stream.service';
+import { DatasetStreamService, IDatasetServiceDatapoint } from '../history/dataset-stream.service';
 import { IWidgetStaleness, WidgetStalenessTracker } from '../utils/widget-staleness-tracker.util';
 import { isWildcardPath } from '../utils/wildcard-path.util';
-import { DataService, emptyPathUpdate, IPathUpdate } from '../services/data.service';
-import { UnitsService } from '../services/units.service';
+import { DataService, emptyPathUpdate, IPathUpdate } from '../data/data.service';
+import { UnitsService } from '../data/units.service';
 import { IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { ISkMetadata } from '../interfaces/signalk-interfaces';
 import { Observable, Observer, filter, map, sampleTime, take, merge, Subscription } from 'rxjs';

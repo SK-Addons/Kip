@@ -3,19 +3,19 @@ import { GestureDirective, GesturePoint, TOUCH_DOUBLE_TAP_MS } from '../../../co
 import { KipResizeObserverDirective } from '../../../core/directives/kip-resize-observer.directive';
 import { GridstackComponent, NgGridStackNode, NgGridStackWidget, NgGridStackOptions, elementCB, GridItemCompHTMLElement, nodesCB } from 'gridstack/dist/angular';
 import { GridItemHTMLElement, GridStack, GridStackNode, GridStackOptions } from 'gridstack';
-import { Dashboard, DashboardService, widgetOperation } from '../../../core/services/dashboard.service';
+import { Dashboard, DashboardService, widgetOperation } from '../../../core/dashboard/dashboard.service';
 import { DashboardScrollerComponent } from "../dashboard-scroller/dashboard-scroller.component";
 import { UUID } from '../../../core/utils/uuid.util';
-import { ToastService } from '../../../core/services/toast.service';
+import { ToastService } from '../../../core/ui/toast.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
-import { DialogService } from '../../../core/services/dialog.service';
+import { DialogService } from '../../../core/ui/dialog.service';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
-import { DragStateService } from '../../../core/services/drag-state.service';
-import { WidgetDescription, WidgetService } from '../../../core/services/widget.service';
-import { WidgetEditService } from '../../../core/services/widget-edit.service';
+import { DragStateService } from '../../../core/dashboard/drag-state.service';
+import { WidgetDescription, WidgetService } from '../../../core/dashboard/widget.service';
+import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import type { IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { Router } from '@angular/router';
@@ -24,9 +24,9 @@ import { GroupWidgetComponent } from '../../widget-host/group-widget/group-widge
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
 import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, GroupGridEngine, syncGroupCellHeight } from '../../../core/utils/gridstack.util';
 import { hideHandlesAround, isTooSmallForHandles, showHandlesAround } from '../../../core/utils/handles-out.util';
-import { PluginConfigClientService } from '../../../core/services/plugin-config-client.service';
+import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
-import { DataService } from '../../../core/services/data.service';
+import { DataService } from '../../../core/data/data.service';
 
 /** Marks the group under a moved widget when it has no room for it, see `_grid-edit.scss`. */
 const FULL_GROUP_CLASS = 'kip-group-full';

@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { DatasetStreamService, IDatasetServiceDatapoint } from '../services/dataset-stream.service';
+import { DatasetStreamService, IDatasetServiceDatapoint } from '../history/dataset-stream.service';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject, Subject, Observable } from 'rxjs';
 import { WidgetDataDirective } from './widget-data.directive';
-import { DataService, IPathUpdate } from '../services/data.service';
-import { SignalKDeltaService } from '../services/signalk-delta.service';
-import { UnitsService } from '../services/units.service';
-import { IDataStreamLoss } from '../services/connection-state-machine.service';
+import { DataService, IPathUpdate } from '../data/data.service';
+import { SignalKDeltaService } from '../signalk/signalk-delta.service';
+import { UnitsService } from '../data/units.service';
+import { IDataStreamLoss } from '../signalk/connection-state-machine.service';
 import { createEnvironmentInjector, EnvironmentInjector, signal } from '@angular/core';
 import { IWidgetSvcConfig, IWidgetPath } from '../interfaces/widgets-interface';
 import { IMeta, IPathValueData } from '../interfaces/app-interfaces';

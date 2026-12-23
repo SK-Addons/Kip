@@ -1,9 +1,9 @@
 import { Component, inject, OnDestroy, OnInit, signal, computed, linkedSignal } from '@angular/core';
-import { AppService } from '../../../../core/services/app-service';
-import { ToastService } from '../../../../core/services/toast.service';
+import { AppService } from '../../../../core/display/app-service';
+import { ToastService } from '../../../../core/ui/toast.service';
 import { ConfigService } from '../../../../core/config/config.service';
 import { MIN_NIGHT_MODE_BRIGHTNESS } from '../../../../core/config/config-settings';
-import { PluginConfigClientService } from '../../../../core/services/plugin-config-client.service';
+import { PluginConfigClientService } from '../../../../core/plugin/plugin-config-client.service';
 import { IPluginApiFailure, ISignalkPlugin } from '../../../../core/interfaces/signalk-plugin-config.interfaces';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,7 +16,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { WidgetTitleComponent } from '../../../../widget-kit/layout/widget-title/widget-title.component';
 import type { WidgetTitleSize } from '../../../../core/interfaces/app-settings.interfaces';
-import { HistoryApiClientService, KIP_HISTORY_PROVIDER_ID } from '../../../../core/services/history-api-client.service';
+import { HistoryApiClientService, KIP_HISTORY_PROVIDER_ID } from '../../../../core/history/history-api-client.service';
 
 
 /**

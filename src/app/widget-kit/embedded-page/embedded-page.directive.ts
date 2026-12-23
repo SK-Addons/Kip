@@ -1,9 +1,9 @@
 import { DestroyRef, Directive, ElementRef, inject, input, signal } from '@angular/core';
 import { swipeLimitsFor } from '../../core/directives/gesture.directive';
 import { blockBrowserSwipes } from '../../core/utils/browser-swipes.util';
-import { DashboardService } from '../../core/services/dashboard.service';
-import { ShortcutsService } from '../../core/services/shortcuts.service';
-import { SidebarsService } from '../../core/services/sidebars.service';
+import { DashboardService } from '../../core/dashboard/dashboard.service';
+import { ShortcutsService } from '../../core/ui/shortcuts.service';
+import { SidebarsService } from '../../core/ui/sidebars.service';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
 

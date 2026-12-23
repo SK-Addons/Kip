@@ -2,10 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { signal } from '@angular/core';
 import { SplitShellComponent } from './split-shell.component';
-import { DashboardService, widgetOperation } from '../../../core/services/dashboard.service';
+import { DashboardService, widgetOperation } from '../../../core/dashboard/dashboard.service';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { BehaviorSubject, of } from 'rxjs';
-import { RemoteDashboardsService } from '../../../core/services/remote-dashboards.service';
+import { RemoteDashboardsService } from '../../../core/dashboard/remote-dashboards.service';
 import { ConfigService } from '../../../core/config/config.service';
 import { fakeConfigService } from '../../../../test-helpers/config.test-helper';
 

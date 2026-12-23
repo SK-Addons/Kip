@@ -7,11 +7,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { PathDiscoveryService, PathDiscoveryToken } from '../../core/services/path-discovery.service';
+import { PathDiscoveryService, PathDiscoveryToken } from '../../core/data/path-discovery.service';
 import type { ElectricalGroupConfig, SolarOptionConfig } from '../../widgets/solar-charger/widget.solar-charger.types';
 import type { BmsBankConnectionMode, ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
 import { TitleCasePipe } from '@angular/common';
-import { DataService } from '../../core/services/data.service';
+import { DataService } from '../../core/data/data.service';
 import { normalizeMemberIds, normalizeTrackedDevices } from '../../core/utils/tracked-devices.util';
 
 @Component({

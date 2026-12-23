@@ -2,9 +2,9 @@
 name: kip-history-series-reconcile
 description: Apply KIP history-series reconciliation and mapping constraints across dashboard and chart/history flows.
 paths:
-  - "src/app/core/services/dashboard-history-series-sync.service*.ts"
-  - "src/app/core/services/kip-series-api-client.service*.ts"
-  - "src/app/core/services/history-*.ts"
+  - "src/app/core/history/dashboard-history-series-sync.service*.ts"
+  - "src/app/core/history/kip-series-api-client.service*.ts"
+  - "src/app/core/history/history-*.ts"
   - "src/app/kip-ui/widget-host/widget-history-chart-dialog/**"
   - "src/app/core/contracts/electrical-history-chart.contract.ts"
   - "src/app/core/contracts/kip-series-contract.ts"

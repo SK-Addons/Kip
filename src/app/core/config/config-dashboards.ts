@@ -1,8 +1,8 @@
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
 import { isEqual } from 'lodash-es';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
-import type { IJsonPatchOperation } from '../services/application-data-api-client.service';
-import type { Dashboard } from '../services/dashboard.service';
+import type { IJsonPatchOperation } from './application-data-api-client.service';
+import type { Dashboard } from '../dashboard/dashboard.service';
 import { UUID } from '../utils/uuid.util';
 import { DefaultDashboard } from '../../../default-config/config.blank.dashboard';
 

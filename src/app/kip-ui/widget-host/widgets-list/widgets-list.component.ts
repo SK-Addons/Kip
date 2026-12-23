@@ -1,6 +1,6 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { MatButtonToggleChange, MatButtonToggleModule } from '@angular/material/button-toggle';
-import { WidgetDescriptionWithPluginStatus, WidgetService, WidgetDescription } from '../../../core/services/widget.service';
+import { WidgetDescriptionWithPluginStatus, WidgetService, WidgetDescription } from '../../../core/dashboard/widget.service';
 import { WidgetListCardComponent } from '../widget-list-card/widget-list-card.component';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import type { DialogComponentData } from '../../../core/interfaces/dialog-data';

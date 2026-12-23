@@ -61,7 +61,7 @@ The component follows `.claude/rules/widgets.md`: a complete `DEFAULT_CONFIG` wi
 
 The spec renders the widget with fake runtime and stream directives and checks the placeholder, that no stream is observed without a path, the displayed value and, with zones, the zone colour and `ignoreZones`.
 
-Unless `registerWidget` is `No`, the schematic also updates `src/app/core/services/widget.service.ts`:
+Unless `registerWidget` is `No`, the schematic also updates `src/app/core/dashboard/widget.service.ts`:
 1. Adds a lazy loader to `_componentTypeMap`: `WidgetXComponent: () => import('../../widgets/x/widget-x.component').then(m => m.WidgetXComponent)`. There is no static import, so the widget ships in its own chunk.
 2. Adds the definition to `_widgetDefinition`, after the last entry of its category (or at the end).
 
