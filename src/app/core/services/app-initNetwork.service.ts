@@ -39,19 +39,28 @@ export type TSignInOutcome = 'done' | 'leaving';
  */
 export type TSessionStartOutcome = 'start' | 'refused' | 'canceled';
 
+/** The configuration of an older KIP, which this one can upgrade. */
+export type TOlderConfig = Omit<Extract<TConfigLoad, { kind: 'loaded' }>, 'kind'> & { kind: 'older' };
+
 /** What reading the configuration gave. 'refused': the server refused it (401). */
-type TConfigurationRead = Exclude<TConfigLoad, { kind: 'error' }> | 'refused';
+type TConfigurationRead = Exclude<TConfigLoad, { kind: 'error' }> | TOlderConfig | 'refused';
 
 /** What the session's start needs from the session: its configuration, its first start and its datasets. */
 export interface ISessionStartParts {
-  config: Pick<InstanceType<typeof ConfigService>, 'loadForSession' | 'access'>;
+  config: Pick<InstanceType<typeof ConfigService>, 'loadForSession' | 'access' | 'status'>;
   /**
    * Gives a user or device that has no configuration on the server yet its first one.
    *
-   * @param olderConfig An older KIP configuration is on the server.
    * @returns How to save the configuration it gives: false when it could not be. It can be tried again.
    */
-  firstStart(olderConfig: boolean): Promise<() => Promise<boolean>>;
+  firstStart(): Promise<() => Promise<boolean>>;
+  /**
+   * Asks what to do about the configuration of an older KIP: upgrade it, or start fresh.
+   *
+   * @param found What was read.
+   * @returns 'upgrade' to go on with it, or how to start fresh in its place, which can be tried again.
+   */
+  olderFound(found: TOlderConfig): Promise<(() => Promise<boolean>) | 'upgrade'>;
   /**
    * Asks what to do about a configuration KIP cannot use.
    *
@@ -147,10 +156,9 @@ export class AppNetworkInitService {
       if (found === 'refused') return 'refused';
       if (found.kind === 'loaded') break;
       show('');
-      const next: Awaited<ReturnType<ISessionStartParts['startFresh']>> = found.kind === 'missing'
-        ? await session.firstStart(found.legacyUpgradeAvailable)
-        : await session.startFresh(found);
+      const next = await this.ask(session, found);
       if (next === 'canceled') return 'canceled';
+      if (next === 'upgrade') break; // the session shows its progress
       found = await this.retry.untilDone(next === 'again' ? read : this.savingFirst(next, found.kind, session), show, identity);
     }
 
@@ -162,9 +170,20 @@ export class AppNetworkInitService {
     return 'start';
   }
 
+  /** The question of the session's start for what was found. */
+  private ask(session: ISessionStartParts, found: Exclude<TConfigurationRead, 'refused' | { kind: 'loaded' }>): Promise<(() => Promise<boolean>) | 'upgrade' | 'canceled' | 'again'> {
+    switch (found.kind) {
+      case 'missing': return session.firstStart();
+      case 'older': return session.olderFound(found);
+      case 'unusable': return session.startFresh(found);
+    }
+  }
+
   private async readConfiguration(session: ISessionStartParts): Promise<TConfigurationRead> {
     this.showStartupStep('Loading configuration...');
     const found = await session.config.loadForSession();
+    // Read-only access cannot choose: nothing can be saved.
+    if (found.kind === 'loaded' && session.config.status() === 'upgrade-required' && session.config.access().canReplace) return { ...found, kind: 'older' };
     if (found.kind !== 'error') return found;
     if (found.status === 401) {
       console.warn('[AppInit Network Service] The server refused the configuration to this user or device.');
@@ -174,21 +193,18 @@ export class AppNetworkInitService {
   }
 
   /**
-   * The step that saves the configuration a session starts from. A new try looks again first: meanwhile, the same user
-   * may have started on another display, whose dashboards must stay, or have lost their access.
+   * The step that saves the configuration a session starts from. It looks again first, at each try: while the
+   * question or the server waited, the same user may have started on another display, whose dashboards must stay, or have
+   * lost their access.
    *
    * @returns The step. It gives 'saved', or what it found instead of what the save was for.
    */
-  private savingFirst(save: () => Promise<boolean>, was: 'missing' | 'unusable', session: ISessionStartParts): () => Promise<TConfigurationRead | 'saved'> {
+  private savingFirst(save: () => Promise<boolean>, was: 'missing' | 'older' | 'unusable', session: ISessionStartParts): () => Promise<TConfigurationRead | 'saved'> {
     const storage = session.config.access().storage;
-    let tried = false;
     return async () => {
-      if (tried) {
-        await this.auth.refreshLoginStatus();
-        const now = await this.readConfiguration(session);
-        if (now === 'refused' || now.kind !== was || session.config.access().storage !== storage) return now;
-      }
-      tried = true;
+      await this.auth.refreshLoginStatus();
+      const now = await this.readConfiguration(session);
+      if (now === 'refused' || now.kind !== was || session.config.access().storage !== storage) return now;
       this.showStartupStep('Preparing the configuration...');
       if (await save()) return 'saved';
       throw new StartupProblem(CONFIGURATION_NOT_SAVED);

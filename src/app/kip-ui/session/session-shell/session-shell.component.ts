@@ -1,5 +1,5 @@
 import { Component, DestroyRef, ElementRef, effect, inject, untracked, viewChild } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterOutlet } from '@angular/router';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -46,7 +46,6 @@ export class SessionShellComponent {
 
   private readonly upgradeMessagesRef = viewChild<ElementRef<HTMLUListElement> | undefined>('upgradeMessages');
   private readonly notificationsInfo = toSignal(inject(NotificationsService).observerNotificationsInfo());
-  private upgradeShown = false;
   private scheduledBadgeOpen: number | null = null;
 
   constructor() {
@@ -60,12 +59,6 @@ export class SessionShellComponent {
       if (this.config.status() !== 'upgrade-required') return;
       const liveVersion = untracked(this.config.document)?.app?.configVersion;
       if (isAutoUpgradable(liveVersion)) untracked(() => void this.upgrade.runUpgrade(liveVersion));
-      if (!liveVersion && !this.upgradeShown) {
-        this.upgradeShown = true;
-        this.dialog.openFrameDialog({ title: 'Upgrade Instructions', component: 'upgrade-config' }, true)
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe();
-      }
     });
 
     // Where no sign-in showed to tell it (E6).

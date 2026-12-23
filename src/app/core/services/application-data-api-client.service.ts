@@ -3,28 +3,26 @@ import { computed, DestroyRef, effect, inject, Injector, Service } from '@angula
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import type { ISkHttpFailure, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
-import { CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from '../config/config-file';
 import { AuthenticationService } from '../session/authentication.service';
 import { SignalKConnectionService } from './signalk-connection.service';
 import { joinUrl, skHttpRequest, urlBesideV1Api } from './signalk-http-request.util';
 
 /** KIP's application id in applicationData. */
 const APP_ID = 'kip';
-/** The path of a user's or device's own configuration: KIP's application id, the file and the configuration's name. */
-export const OWN_CONFIGURATION_PATH = `${APP_ID}/${CONFIG_FILE_VERSION}/${SHARED_CONFIG_NAME}`;
 
 /**
- * An address of the applicationData API.
+ * An address of the applicationData API, for KIP's application id.
  *
  * @param v1Url The v1 API URL that discovery gives.
  * @param scope Where the file is.
- * @param path What to reach in it, from the application id.
+ * @param version The file's version.
+ * @param path The part to reach; the whole file when left out.
  * @returns The address, or null before the server is discovered.
- * @example applicationDataUrl(v1Url, 'user', OWN_CONFIGURATION_PATH)
+ * @example applicationDataUrl(v1Url, 'user', 13, 'default')
  */
-export function applicationDataUrl(v1Url: string | null, scope: TApplicationDataScope, path: string): string | null {
+export function applicationDataUrl(v1Url: string | null, scope: TApplicationDataScope, version: number | string, path = ''): string | null {
   const base = urlBesideV1Api(v1Url, '/v1/applicationData/');
-  return base ? joinUrl(base, `${scope}/${path}`) : null;
+  return base ? joinUrl(base, [scope, APP_ID, String(version), path].filter(Boolean).join('/')) : null;
 }
 
 /** Longest wait for a write's answer: a request the server never answers must not hold the writes behind it. */
@@ -160,7 +158,7 @@ export class ApplicationDataApiClientService {
   }
 
   private url(scope: TApplicationDataScope, version: number | string, path = ''): string | null {
-    return applicationDataUrl(this.discovery().v1Url, scope, [APP_ID, String(version), path].filter(Boolean).join('/'));
+    return applicationDataUrl(this.discovery().v1Url, scope, version, path);
   }
 
   private enqueue<T>(send: () => Promise<ISkHttpResult<T>>): Promise<ISkHttpResult<T>> {

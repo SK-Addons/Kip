@@ -4,9 +4,9 @@ import { of, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IConfigAccess } from '../config/config-access';
 import { ConfigService } from '../config/config.service';
+import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ISession } from '../interfaces/signalk-auth.interfaces';
 import { SettingsSyncService } from '../config/settings-sync.service';
-import { ConfigurationUpgradeService } from '../config-upgrade/configuration-upgrade.service';
 import { AppNetworkInitService, ISessionStartParts, TSessionStartOutcome } from '../services/app-initNetwork.service';
 import { DataService } from '../services/data.service';
 import { DatasetStreamService } from '../services/dataset-stream.service';
@@ -21,7 +21,6 @@ describe('SessionStartService', () => {
   let startSession: ReturnType<typeof vi.fn<(parts: ISessionStartParts) => Promise<TSessionStartOutcome>>>;
   let settingsSynced: ReturnType<typeof vi.fn<() => void>>;
   let openFirstStartDialog: ReturnType<typeof vi.fn>;
-  let runUpgrade: ReturnType<typeof vi.fn>;
   const endSession = vi.fn();
   const isDeviceSession = signal(false);
   const identity = signal('user:skipper');
@@ -32,6 +31,7 @@ describe('SessionStartService', () => {
   const signInCheck = { takeAgreement: vi.fn<(identity: string) => boolean>() };
   const openStartFreshDialog = vi.fn();
   const openUnsupportedConfigurationDialog = vi.fn();
+  const openUpgradeDialog = vi.fn();
   /** The dialogs are only passed on: the answers are given here. */
   const answer = vi.fn<() => Promise<boolean>>();
   const datasets = { waitUntilReady: vi.fn() };
@@ -45,7 +45,6 @@ describe('SessionStartService', () => {
     startSession = vi.fn<(parts: ISessionStartParts) => Promise<TSessionStartOutcome>>();
     settingsSynced = vi.fn<() => void>();
     openFirstStartDialog = vi.fn();
-    runUpgrade = vi.fn().mockResolvedValue(undefined);
     config.resetConfiguration.mockReset().mockResolvedValue(true);
     config.replaceDocument.mockReset().mockResolvedValue(true);
     isDeviceSession.set(false);
@@ -57,10 +56,9 @@ describe('SessionStartService', () => {
         { provide: SignalKDeltaService, useValue: {} },
         { provide: DataService, useValue: {} },
         { provide: AuthenticationService, useValue: { isDeviceSession, identity, session } },
-        { provide: DialogService, useValue: { openFirstStartDialog, openStartFreshDialog, openUnsupportedConfigurationDialog } },
+        { provide: DialogService, useValue: { openFirstStartDialog, openStartFreshDialog, openUnsupportedConfigurationDialog, openUpgradeDialog } },
         { provide: StartupRetryService, useValue: { answer } },
         { provide: SignInCheckService, useValue: signInCheck },
-        { provide: ConfigurationUpgradeService, useValue: { runUpgrade } },
         { provide: SettingsSyncService, useFactory: () => { settingsSynced(); return {}; } }
       ]
     });
@@ -104,7 +102,7 @@ describe('SessionStartService', () => {
     let saved: boolean | undefined;
 
     /** The startup found no configuration on the server: it runs the first start the service gives it. */
-    const firstStart = async (olderConfig: boolean, answer: boolean, browserDashboards = false): Promise<void> => {
+    const firstStart = async (answer: boolean, browserDashboards = false): Promise<void> => {
       // A browser used without an account keeps its dashboards.
       if (browserDashboards) {
         localStorage.setItem('appConfig', JSON.stringify({ configVersion: 13 }));
@@ -112,43 +110,29 @@ describe('SessionStartService', () => {
       }
       openFirstStartDialog.mockReturnValue(of(answer));
       startSession.mockImplementation(async parts => {
-        saved = await (await parts.firstStart(olderConfig))();
+        saved = await (await parts.firstStart())();
         return 'start';
       });
       await TestBed.inject(SessionStartService).start();
     };
 
-    it('asks with what KIP found: an older configuration, this browser\'s dashboards, a device', async () => {
+    it('asks with what KIP found: this browser\'s dashboards, a device', async () => {
       isDeviceSession.set(true);
 
-      await firstStart(false, false, true);
+      await firstStart(false, true);
 
-      expect(openFirstStartDialog).toHaveBeenCalledWith({ olderConfig: false, browserConfig: true, device: true });
-    });
-
-    it('upgrades an older KIP configuration when the user accepts', async () => {
-      await firstStart(true, true);
-
-      expect(runUpgrade).toHaveBeenCalled();
-      expect(config.resetConfiguration).not.toHaveBeenCalled();
-    });
-
-    it('starts fresh when the user does not upgrade', async () => {
-      await firstStart(true, false);
-
-      expect(runUpgrade).not.toHaveBeenCalled();
-      expect(config.resetConfiguration).toHaveBeenCalled();
+      expect(openFirstStartDialog).toHaveBeenCalledWith({ browserConfig: true, device: true });
     });
 
     it('C2/C6 keeps the dashboards of this browser when asked', async () => {
-      await firstStart(false, true, true);
+      await firstStart(true, true);
 
       expect(config.replaceDocument).toHaveBeenCalledWith(expect.objectContaining({ dashboards: [{ id: 'kept', configuration: [] }] }), true);
       expect(config.resetConfiguration).not.toHaveBeenCalled();
     });
 
     it('D7 starts fresh, from the template else blank, when the user does not keep them, or nothing was asked', async () => {
-      await firstStart(false, false, true);
+      await firstStart(false, true);
 
       expect(config.replaceDocument).not.toHaveBeenCalled();
       expect(config.resetConfiguration).toHaveBeenCalled();
@@ -159,7 +143,7 @@ describe('SessionStartService', () => {
       const answer = new Subject<boolean>();
       openFirstStartDialog.mockReturnValue(answer);
       startSession.mockImplementation(async parts => {
-        saved = await (await parts.firstStart(true))();
+        saved = await (await parts.firstStart())();
         return 'start';
       });
       const started = TestBed.inject(SessionStartService).start();
@@ -176,9 +160,41 @@ describe('SessionStartService', () => {
     it('tells the startup when the configuration it gives could not be saved', async () => {
       config.resetConfiguration.mockResolvedValue(false);
 
-      await firstStart(false, false);
+      await firstStart(false);
 
       expect(saved).toBe(false);
+    });
+  });
+
+  describe('E9 the configuration of an older KIP', () => {
+    const document = { app: { configVersion: 12 }, theme: null, dashboards: [] } as unknown as IConfig;
+    let next: Awaited<ReturnType<ISessionStartParts['olderFound']>>;
+
+    const olderFound = async (upgrade: boolean, previousFile?: true): Promise<void> => {
+      access.set({ storage: 'server', canReplace: true });
+      answer.mockReset().mockResolvedValue(upgrade);
+      startSession.mockImplementation(async parts => {
+        next = await parts.olderFound({ kind: 'older', document, previousFile });
+        return 'start';
+      });
+      await TestBed.inject(SessionStartService).start();
+    };
+
+    it('asks, and goes on with the upgrade', async () => {
+      await olderFound(true, true);
+
+      expect(openUpgradeDialog).toHaveBeenCalledWith('server', true);
+      expect(next).toBe('upgrade');
+    });
+
+    it.each([
+      ['keeps a copy of it', undefined, document],
+      ['makes no copy of one that stays in the older KIP\'s file', true, undefined]
+    ] as const)('starts fresh when asked to, and %s', async (_, previousFile, copied) => {
+      await olderFound(false, previousFile);
+      if (typeof next === 'function') await next();
+
+      expect(config.resetConfiguration).toHaveBeenCalledExactlyOnceWith(true, copied);
     });
   });
 

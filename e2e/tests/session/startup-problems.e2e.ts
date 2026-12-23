@@ -10,7 +10,7 @@ const DISCOVERY = /\/signalk\/?$/;
 const CONFIGURATION = '**/signalk/v1/applicationData/user/kip/13/default';
 
 const fail = (page: Page, url: string | RegExp, status = 502) => page.route(url, route => route.fulfill({ status, body: 'Bad gateway' }));
-const problem = (page: Page) => page.getByRole('dialog').filter({ hasText: 'KIP cannot start' });
+const problem = (page: Page) => page.getByRole('dialog').filter({ hasText: 'KIP Cannot Start' });
 /** KIP checks at once when the device is back on its network. */
 const backOnNetwork = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('online')));
 

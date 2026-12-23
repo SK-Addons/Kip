@@ -2,7 +2,7 @@ import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
 import type { ApplicationDataApiClientService } from '../services/application-data-api-client.service';
 import { defaultConfig } from '../../../default-config/config.blank.const';
-import { CONFIG_FILE_VERSION, isAutoUpgradable, isKipConfiguration, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from './config-file';
+import { CONFIG_FILE_VERSION, isAutoUpgradable, isKipConfiguration, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, TOO_OLD_REASON, whyUnusable } from './config-file';
 import { BrowserTarget, readBrowserConfig } from './config-targets';
 import { withStartingDashboard } from './config-dashboards';
 
@@ -12,24 +12,38 @@ export const DEFAULT_CONFIG_TEMPLATE_NAME = 'defaultConfigTemplate';
 const READ_TIMEOUT_MS = 30_000;
 /** Longest wait for the default configuration template: startup must not hang on it. */
 const TEMPLATE_TIMEOUT_MS = 5000;
-/** The file of KIP versions before 3, read only to offer the upgrade of its configuration. */
+/** The file of KIP 2, whose configuration KIP does not upgrade: read only to tell the user (R4). */
 const LEGACY_FILE_VERSION = 9;
 
 /**
  * What loading the configuration found:
- * - `loaded`: a configuration, maybe of an older version (then it waits for its upgrade);
- * - `missing`: none yet on the server, a first start (`legacyUpgradeAvailable`: an older KIP's one can be upgraded);
+ * - `loaded`: a configuration, maybe of an older version, which waits for its upgrade (`previousFile`: read from the
+ *   file KIP 3 and 4 use, which keeps it);
+ * - `missing`: none yet on the server, a first start;
  * - `unusable`: KIP cannot use what it read (`why`: the reason, for the user). Nothing was changed in it;
- *   `document` is what it read, to keep a copy of.
+ *   `document` is what it read, to keep a copy of; undefined when it is in a file KIP never writes.
  * - `error`: it could not be read (`status`: the HTTP status, 0 without an answer).
  */
 export type TConfigLoad =
-  | { kind: 'loaded'; document: IConfig }
-  | { kind: 'missing'; legacyUpgradeAvailable: boolean }
+  | { kind: 'loaded'; document: IConfig; previousFile?: true }
+  | { kind: 'missing' }
   | { kind: 'unusable'; why: string; document: unknown }
   | { kind: 'error'; status: number | undefined };
 
-type TClient = Pick<ApplicationDataApiClientService, 'read' | 'waitUntilReady'>;
+/**
+ * Tells a configuration KIP cannot use from the others.
+ *
+ * @param found What loading found.
+ * @returns The same, or `unusable` with the reason.
+ * @example const found = checked(await loadFromServer(client));
+ */
+export function checked(found: TConfigLoad): TConfigLoad {
+  const why = found.kind === 'loaded' ? whyUnusable(found.document) : null;
+  return found.kind === 'loaded' && why ? { kind: 'unusable', why, document: found.document } : found;
+}
+
+/** What reading the server's configuration takes from the applicationData client. */
+export type TClient = Pick<ApplicationDataApiClientService, 'read' | 'waitUntilReady'>;
 
 /** The user's or device's own configuration: `null` when it has none (404). */
 async function readOwn(client: TClient): Promise<TConfigLoad | null> {
@@ -80,7 +94,7 @@ export function blankConfig(): IConfig {
 
 /**
  * The configuration of a user or device who may save (C2, C6). On the first start after an update from KIP 3
- * or 4 it is only in the previous file: KIP then starts with that one, and upgrades it.
+ * or 4 it is only in the previous file: KIP then starts with that one, to upgrade it. One of KIP 2 cannot be used.
  *
  * @param client The applicationData client.
  * @returns What was found.
@@ -90,11 +104,11 @@ export async function loadFromServer(client: TClient): Promise<TConfigLoad> {
   if (own) return own;
 
   const previous = await client.read<IConfig>('user', PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, READ_TIMEOUT_MS);
-  if (previous.ok && isAutoUpgradable(previous.data?.app?.configVersion)) return { kind: 'loaded', document: previous.data };
+  if (previous.ok && isAutoUpgradable(previous.data?.app?.configVersion)) return { kind: 'loaded', document: previous.data, previousFile: true };
   // Only a missing file means a first start: an older configuration that cannot be read now must not be lost.
   if (!previous.ok && previous.error.statusCode !== 404) return failed(previous.error);
   const legacy = await client.read<IConfig>('user', LEGACY_FILE_VERSION, SHARED_CONFIG_NAME, READ_TIMEOUT_MS);
-  return { kind: 'missing', legacyUpgradeAvailable: legacy.ok && legacy.data?.app?.configVersion === 10 };
+  return legacy.ok && legacy.data?.app?.configVersion === 10 ? { kind: 'unusable', why: TOO_OLD_REASON, document: undefined } : { kind: 'missing' };
 }
 
 /**

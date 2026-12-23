@@ -11,6 +11,7 @@ import { SsoSignInService } from '../session/sso-sign-in.service';
 import { StartupProblem, StartupRetryService } from '../session/startup-retry.service';
 import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './connection-state-machine.service';
 import { InternetReachabilityService } from './internet-reachability.service';
+import type { TConfigStatus } from '../config/config.service';
 import { DialogService } from './dialog.service';
 import { computed, signal } from '@angular/core';
 import type { TSessionKind, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
@@ -63,7 +64,9 @@ describe('AppNetworkInitService', () => {
     };
 
     /** The configuration ConfigService finds for the session: here, one that loads. */
+    const configStatus = signal<TConfigStatus>('ready');
     const mockConfig = {
+        status: configStatus,
         access: computed(() => configAccessFor(session())),
         loadForSession: vi.fn().mockResolvedValue({ kind: 'loaded', document: {} })
     };
@@ -77,6 +80,7 @@ describe('AppNetworkInitService', () => {
     };
     /** The session's first start: here, it gives a configuration at once. */
     const firstStart = vi.fn().mockResolvedValue(async () => true);
+    const olderFound = vi.fn();
     const startFresh = vi.fn();
 
     /** Tries again at once, and keeps what failed: the waits and the message have their own spec. */
@@ -111,7 +115,9 @@ describe('AppNetworkInitService', () => {
         mockConnection.initializeConnection.mockReset().mockResolvedValue(undefined);
         mockDatasetService.waitUntilReady.mockClear();
         firstStart.mockClear();
+        olderFound.mockReset();
         startFresh.mockReset();
+        configStatus.set('ready');
         fonts = Object.getOwnPropertyDescriptor(document, 'fonts');
         Object.defineProperty(document, 'fonts', { configurable: true, value: { load: vi.fn().mockResolvedValue([]) } });
         mockConnectionStateMachine.isHTTPConnected.mockClear();
@@ -149,7 +155,7 @@ describe('AppNetworkInitService', () => {
     const start = async (): Promise<TSessionStartOutcome | 'leaving'> => {
         await service.initNetworkServices();
         if (service.needsSignIn() && await service.signIn() === 'leaving') return 'leaving';
-        return service.startSession({ config: mockConfig, firstStart, startFresh, datasets: mockDatasetService });
+        return service.startSession({ config: mockConfig, firstStart, olderFound, startFresh, datasets: mockDatasetService });
     };
 
     it('should be created', () => {
@@ -331,20 +337,20 @@ describe('AppNetworkInitService', () => {
         it('C2/C6 runs the first start during the startup when the server has no configuration for the user or device yet', async () => {
             storeConnection(true);
             startWith('user');
-            mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'missing', legacyUpgradeAvailable: true });
+            mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'missing' }).mockResolvedValueOnce({ kind: 'missing' });
             let firstStartDone = false;
             firstStart.mockResolvedValueOnce(async () => { firstStartDone = true; return true; });
             mockDatasetService.waitUntilReady.mockImplementationOnce(async () => expect(firstStartDone).toBe(true));
 
             expect(await start()).toBe('start');
 
-            expect(firstStart).toHaveBeenCalledExactlyOnceWith(true);
+            expect(firstStart).toHaveBeenCalledOnce();
         });
 
         it('R1 tries again to save the first configuration, without asking its question again', async () => {
             startWith('user');
-            const missing = { kind: 'missing', legacyUpgradeAvailable: false };
-            mockConfig.loadForSession.mockResolvedValueOnce(missing).mockResolvedValueOnce(missing);
+            const missing = { kind: 'missing' };
+            mockConfig.loadForSession.mockResolvedValueOnce(missing).mockResolvedValueOnce(missing).mockResolvedValueOnce(missing);
             const save = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
             firstStart.mockResolvedValueOnce(save);
 
@@ -355,21 +361,21 @@ describe('AppNetworkInitService', () => {
             expect(problems).toEqual([expect.stringContaining('could not save')]);
         });
 
-        it('R1 keeps the dashboards made on another display while the first configuration could not be saved', async () => {
+        it('R1 keeps the dashboards made on another display while the question waited', async () => {
             startWith('user');
-            mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'missing', legacyUpgradeAvailable: false }); // then 'loaded'
-            const save = vi.fn().mockResolvedValue(false);
+            mockConfig.loadForSession.mockResolvedValueOnce({ kind: 'missing' }); // then 'loaded'
+            const save = vi.fn().mockResolvedValue(true);
             firstStart.mockResolvedValueOnce(save);
 
             expect(await start()).toBe('start');
 
-            expect(save).toHaveBeenCalledOnce();
+            expect(save).not.toHaveBeenCalled();
         });
 
-        it('E4 follows an access lost while the first configuration could not be saved', async () => {
+        it('E4 follows an access lost while the question waited', async () => {
             startWith('user');
             mockConfig.loadForSession
-                .mockResolvedValueOnce({ kind: 'missing', legacyUpgradeAvailable: false })
+                .mockResolvedValueOnce({ kind: 'missing' })
                 .mockResolvedValueOnce({ kind: 'error', status: 401 });
             firstStart.mockResolvedValueOnce(vi.fn().mockResolvedValue(false));
 
@@ -519,15 +525,61 @@ describe('AppNetworkInitService', () => {
             startWith('user');
             retry.untilDone.mockResolvedValueOnce(null);
 
-            expect(await service.startSession({ config: mockConfig, firstStart, startFresh, datasets: mockDatasetService })).toBe('start');
+            expect(await service.startSession({ config: mockConfig, firstStart, olderFound, startFresh, datasets: mockDatasetService })).toBe('start');
 
             expect(mockConnectionStateMachine.startWebSocketConnection).not.toHaveBeenCalled();
         });
     });
 
+    describe('E9 the configuration of an older KIP', () => {
+        const older = { kind: 'loaded', document: { app: { configVersion: 12 } }, previousFile: true };
+        const start = () => service.startSession({ config: mockConfig, firstStart, olderFound, startFresh, datasets: mockDatasetService });
+
+        beforeEach(() => {
+            startWith('user');
+            configStatus.set('upgrade-required');
+            mockConfig.loadForSession.mockResolvedValueOnce(older);
+        });
+
+        it('goes on with it when the user upgrades: the session does the upgrade', async () => {
+            olderFound.mockResolvedValueOnce('upgrade');
+
+            expect(await start()).toBe('start');
+
+            expect(olderFound).toHaveBeenCalledExactlyOnceWith({ ...older, kind: 'older' });
+            expect(mockConfig.loadForSession).toHaveBeenCalledOnce();
+        });
+
+        it('starts on the fresh configuration, once it is saved', async () => {
+            const save = vi.fn().mockResolvedValue(true);
+            olderFound.mockResolvedValueOnce(save);
+
+            expect(await start()).toBe('start');
+
+            expect(save).toHaveBeenCalledOnce();
+        });
+
+        it('leaves the configuration another display upgraded while the question waited', async () => {
+            const save = vi.fn().mockResolvedValue(true);
+            olderFound.mockImplementationOnce(async () => { configStatus.set('ready'); return save; });
+
+            expect(await start()).toBe('start');
+
+            expect(save).not.toHaveBeenCalled();
+        });
+
+        it('asks nothing to a read-only user, who can save nothing', async () => {
+            startWith('user', 'readonly');
+
+            expect(await start()).toBe('start');
+
+            expect(olderFound).not.toHaveBeenCalled();
+        });
+    });
+
     describe('R4 a configuration KIP cannot use', () => {
         const unusable = { kind: 'unusable', why: 'Your configuration comes from a newer, unsupported version of KIP.', document: {} };
-        const start = () => service.startSession({ config: mockConfig, firstStart, startFresh, datasets: mockDatasetService });
+        const start = () => service.startSession({ config: mockConfig, firstStart, olderFound, startFresh, datasets: mockDatasetService });
 
         beforeEach(() => {
             startWith('user');
@@ -535,6 +587,7 @@ describe('AppNetworkInitService', () => {
         });
 
         it('starts on the fresh configuration, once it is saved', async () => {
+            mockConfig.loadForSession.mockResolvedValueOnce(unusable);
             const save = vi.fn().mockResolvedValue(true);
             startFresh.mockResolvedValueOnce(save);
 

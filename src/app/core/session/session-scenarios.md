@@ -127,16 +127,13 @@ configuration, in order. "Default" is KIP's blank configuration.
 | C8 | P5 | M1 | Never | Same as C1 (no token needed, device access not offered) | S4 | Same as C1 [ok] |
 
 First start of a user or device with no configuration on the server yet (C2, C6) [ok]:
-- An older KIP configuration (before KIP 4) is on the server: KIP asks, **Upgrade** or **Don't upgrade**
-  (start fresh). The original stays on the server.
-- Else, this browser already has dashboards: KIP asks, **Keep these dashboards** (saved on the server for
+- This browser already has dashboards: KIP asks, **Keep these dashboards** (saved on the server for
   this user or device) or **Start fresh**.
 - Else, no question.
 - Starting fresh is the S3 template, else KIP's blank configuration, saved on the server. The question
   has no close button: both answers lead to a usable configuration, which KIP shows without restarting.
 - The first start is part of the startup: the question shows over the startup spinner, like the sign-in
-  dialog before it, and KIP opens on the first dashboard of the configuration it gives. An accepted upgrade
-  shows its progress, then the upgraded dashboards.
+  dialog before it, and KIP opens on the first dashboard of the configuration it gives.
 
 A write of the active configuration the server refuses: KIP checks the session first. Signed out or
 another identity: KIP follows it (§6). Rights lowered: KIP keeps the changes in memory (S5) and tells the
@@ -267,10 +264,14 @@ What happens to a running KIP. Applies to every participant unless said.
 - **E8 Connection lost while a device access request waits.** KIP keeps waiting on the same request and
   reads the answer once the server is back; a reload waits on it again. A server restart forgets the
   request: KIP says so, and Request device access sends a new one. [ok]
-- **E9 Update from KIP 4.**
+- **E9 Update from KIP 3 or KIP 4.** KIP starts and finds their configuration: it always asks, **Upgrade** or
+  **Start fresh**, during the startup. The question has no close button. An accepted upgrade shows its progress, then
+  the upgraded dashboards. Start fresh gives a new configuration, as a first start does. The original stays: in the
+  older KIP's file on the server, else as a copy beside the new one when starting fresh. A read-only account is not
+  asked. [ok]
   - KIP 4 signed in (config on the server): sign-in dialog once (KIP no longer stores the password), then
-    the KIP 4 config is upgraded into the KIP 5 file. [ok]
-  - KIP 4 local (config in the browser): the browser config is upgraded in place; no sign-in dialog in
+    the question; the KIP 4 config is upgraded into the KIP 5 file. [ok]
+  - KIP 4 local (config in the browser): the question, then the browser config is upgraded in place; no sign-in dialog in
     M1 / M2+; sign-in dialog in M2− / M3−. [ok]
   - KIP 4 "connected to another server": not supported; KIP talks only to the server that serves it. [ok]
 - **E10 Remote access through an HTTPS tunnel (Victron VRM) or reverse proxy.** Same behaviour as on
@@ -327,8 +328,8 @@ then opens the first dashboard. "Continue without signing in" stays offered wher
 has the user's configuration: on an empty dashboard, nothing would be saved. It shows no toast.
 
 - **R1** The server does not answer, or fails to read or save the configuration: the startup screen says so, and
-  KIP tries again after 3, 5 then 10 seconds. A first start's question is not asked again, and KIP looks again
-  before it saves again: dashboards made meanwhile on another display stay. [ok]
+  KIP tries again after 3, 5 then 10 seconds. A first start's question is not asked again. KIP looks again before
+  each save: dashboards made on another display while the question or the server waited stay. [ok]
 - **R2** Still nothing: a message says what failed and to check the Signal K server and the connection, with Try
   again. Behind it, KIP checks every 30 seconds, and at once when KIP comes back to the screen or the device to its
   network. It goes on by itself as soon as it can. One sound when the message shows, one when KIP goes on: the
@@ -339,13 +340,16 @@ has the user's configuration: on an empty dashboard, nothing would be saved. It 
   its default. [ok]
   - Start fresh: a new configuration (the admin's template, else KIP's blank one) takes its place. A copy of the old one
     stays beside it, named `default-copy-<date and time>`: saved together with the new one, or not at all.
-  - Cancel at startup: nothing changes, and KIP goes back to the sign-in, also with automatic SSO. Where nobody else can sign in (a device, a
-    server without security), a message stays, with Try again.
+  - Cancel at startup: nothing changes, and KIP goes back to the sign-in, also with automatic SSO.
+    Where nobody else can sign in (a device, a server without security), a message stays, with Try again.
   - Someone is signed in and another user signs in, in KIP: KIP asks before it changes the session. Cancel leaves the
     user who was there signed in, on the same page. Start fresh leads where that change leads, without asking again.
     With SSO, or a sign-in in another tab, the session has already changed: as at startup.
   - A read-only user has nothing to replace: KIP says so, and shows a new configuration for the visit.
-  - KIP refuses to restore or upload such a configuration, the copy included, and does not offer to keep one found in
+  - An older configuration KIP can upgrade (KIP 3 or 4) is not one of them. Found at startup: E9. Restored or
+    uploaded while KIP runs: KIP takes it and upgrades it, without a question.
+  - KIP 2's configuration is too old. Its file on the server stays as it is.
+  - KIP refuses to restore or upload a configuration it cannot use, the copy included, and does not offer to keep one found in
     this browser.
   - Another display with a newer KIP takes the configuration over while this one runs: KIP writes nothing more in it
     once it finds out, and says so.
