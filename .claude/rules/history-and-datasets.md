@@ -25,7 +25,7 @@ History reads
 - A widget's specific source goes as `|sourceRef` through `withHistorySource()`; `default` sends none.
 
 History mapping
-- History values → chart datapoints only in `HistoryToChartMapperService`. No ad hoc mapping in chart consumers.
+- History values → chart datapoints only in `historyPoints()`. No ad hoc mapping in chart consumers.
 
 Widget history dialog
 - Read-only consumer: no dataset writes and no reconcile orchestration in the dialog.

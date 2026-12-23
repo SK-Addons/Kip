@@ -1,39 +1,15 @@
 import { DestroyRef, effect, inject, Service } from '@angular/core';
-import { isWildcardPath } from '../utils/wildcard-path.util';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NgGridStackWidget } from 'gridstack/dist/angular';
-import { Dashboard, DashboardService } from '../dashboard/dashboard.service';
-import { IWidget, IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
-import { IKipSeriesDefinition, KipSeriesApiClientService } from './kip-series-api-client.service';
-import { IElectricalTrackedDeviceRef, IKipConcreteSeriesDefinition, IKipTemplateSeriesDefinition, TElectricalFamilyKey } from '../contracts/kip-series-contract';
+import { DashboardService } from '../dashboard/dashboard.service';
+import { widgetsOf } from '../dashboard/dashboard-widgets.util';
+import type { IWidget } from '../interfaces/widgets-interface';
+import type { IKipSeriesDefinition } from '../contracts/kip-series-contract';
+import { KipSeriesApiClientService } from './kip-series-api-client.service';
+import { seriesForWidget } from './widget-series.util';
 import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { ConfigService } from '../config/config.service';
 import { WidgetService } from '../dashboard/widget.service';
 import { AuthenticationService } from '../session/authentication.service';
-import { getElectricalWidgetFamilyDescriptor } from '../contracts/electrical-widget-family.contract';
-import { deviceIdOf, normalizeTrackedDevices } from '../utils/tracked-devices.util';
-
-interface IBmsBankLike {
-  memberIds?: unknown;
-  batteryIds?: unknown;
-}
-
-interface IFamilyConfigLike {
-  trackedDevices?: unknown;
-  groups?: unknown;
-  banks?: unknown;
-}
-
-type TFamilyConfigProperty = 'bms' | 'solarCharger' | 'charger' | 'inverter' | 'alternator' | 'ac';
-
-const FAMILY_CONFIG_PROPERTY: Record<TElectricalFamilyKey, TFamilyConfigProperty> = {
-  batteries: 'bms',
-  solar: 'solarCharger',
-  chargers: 'charger',
-  inverters: 'inverter',
-  alternators: 'alternator',
-  ac: 'ac',
-};
 
 @Service({ autoProvided: false })
 export class DashboardHistorySeriesSyncService {
@@ -50,7 +26,6 @@ export class DashboardHistorySeriesSyncService {
   });
 
   private readonly RECONCILE_DEBOUNCE_MS = 750;
-  private readonly AUTO_RETENTION_MS = 24 * 60 * 60 * 1000;
   private reconcileTimer: number | null = null;
   private lastSubmittedSignature: string | null = null;
   private pendingSignature: string | null = null;
@@ -77,7 +52,10 @@ export class DashboardHistorySeriesSyncService {
       }
 
       try {
-        const desiredSeries = this.extractSeriesFromDashboards(dashboards);
+        const desiredSeries = dashboards
+          .flatMap(dashboard => widgetsOf(dashboard.configuration))
+          .flatMap(widget => this.resolveSeriesForWidget(widget))
+          .sort((left, right) => left.seriesId.localeCompare(right.seriesId));
         this.scheduleReconcile(desiredSeries);
       } catch (error) {
         console.error('[DashboardHistorySeriesSyncService] Error extracting series from dashboards:', error);
@@ -93,7 +71,7 @@ export class DashboardHistorySeriesSyncService {
   }
 
   private scheduleReconcile(seriesDefinitions: IKipSeriesDefinition[]): void {
-    const signature = this.getCanonicalSeriesSignature(seriesDefinitions);
+    const signature = JSON.stringify(seriesDefinitions);
     if (this.reconcileTimer !== null) {
       clearTimeout(this.reconcileTimer);
       this.reconcileTimer = null;
@@ -135,363 +113,15 @@ export class DashboardHistorySeriesSyncService {
     if (this.lastSubmittedSignature === nextSignature) this.lastSubmittedSignature = null;
   }
 
-  private extractSeriesFromDashboards(dashboards: Dashboard[]): IKipSeriesDefinition[] {
-    const definitions: IKipSeriesDefinition[] = [];
-
-    dashboards.forEach(dashboard => {
-      const topLevelNodes = this.coerceNodeList(dashboard.configuration);
-      this.collectSeriesFromNodes(topLevelNodes, definitions);
-    });
-
-    return definitions
-      .sort((left, right) => left.seriesId.localeCompare(right.seriesId));
-  }
-
   /**
-   * Resolves the historical series definitions for a single widget based on current
-   * sync rules (dedicated widget mappings + automatic numeric path mapping).
+   * The history series KIP records for a widget (`seriesForWidget()`), with the defaults of its type. Those come with
+   * the widget's code: until it is loaded, the saved config alone counts, and a later reconcile completes it.
    *
-   * @param {IWidget | null | undefined} widget Widget definition to evaluate.
-   * @returns {IKipSeriesDefinition[]} Historical series definitions for the widget.
-   *
-   * @example
-   * const series = service.resolveSeriesForWidget(widget);
+   * @param widget The widget, with its config.
+   * @returns The series; empty when there is nothing to record.
+   * @example const series = sync.resolveSeriesForWidget(widget);
    */
   public resolveSeriesForWidget(widget: IWidget | null | undefined): IKipSeriesDefinition[] {
-    const widgetType = widget?.type;
-    const widgetUuid = widget?.uuid;
-    const cfg = this.resolveWidgetConfig(widgetType, widget?.config);
-
-    if (!widgetType || !widgetUuid || cfg?.supportAutomaticHistoricalSeries === false) {
-      return [];
-    }
-
-    if (widgetType === 'widget-data-chart') {
-      const series = this.mapDataChartWidget(widgetUuid, widgetType, cfg);
-      return series ? [series] : [];
-    }
-
-    if (widgetType === 'widget-windtrends-chart') {
-      return this.mapWindTrendsWidget(widgetUuid, widgetType, cfg);
-    }
-
-    const electricalDescriptor = getElectricalWidgetFamilyDescriptor(widgetType);
-    if (electricalDescriptor?.templateExpansionMode) {
-      const mappedSeries = this.mapElectricalTemplateWidget(widgetUuid, cfg, electricalDescriptor);
-      if (mappedSeries) {
-        return [mappedSeries];
-      }
-    }
-
-    return this.mapAutomaticHistorySeries(widgetUuid, widgetType, cfg);
-  }
-
-  private resolveWidgetConfig(widgetType: string | undefined, cfg: IWidgetSvcConfig | undefined): IWidgetSvcConfig | undefined {
-    if (!widgetType) {
-      return cfg;
-    }
-
-    const defaultCfg = this.getDefaultConfigForType(widgetType);
-    if (!defaultCfg) {
-      return cfg;
-    }
-
-    if (!cfg) {
-      return defaultCfg;
-    }
-
-    return {
-      ...defaultCfg,
-      ...cfg,
-      paths: cfg.paths ?? defaultCfg.paths
-    };
-  }
-
-  private getDefaultConfigForType(widgetType: string): IWidgetSvcConfig | undefined {
-    // Reads the widget's static DEFAULT_CONFIG from WidgetService's cache, which is populated when
-    // the widget component is lazy-loaded (i.e. rendered). Returns undefined for widgets whose chunk
-    // has not been fetched yet; the saved config alone is then used, and a later reconcile picks up
-    // the defaults once the widget has loaded.
-    return this.widgetService.getDefaultConfig(widgetType);
-  }
-
-  private collectSeriesFromNodes(nodes: NgGridStackWidget[], sink: IKipSeriesDefinition[]): void {
-    nodes.forEach(node => {
-      const widget = node?.props?.widgetProperties as IWidget | undefined;
-      sink.push(...this.resolveSeriesForWidget(widget));
-
-      const children = this.coerceNodeList(node?.subGridOpts?.children);
-      if (children.length > 0) {
-        this.collectSeriesFromNodes(children, sink);
-      }
-    });
-  }
-
-  private mapDataChartWidget(widgetUuid: string, widgetType: string, cfg: IWidgetSvcConfig | undefined): IKipConcreteSeriesDefinition | null {
-    const path = this.normalizeString(cfg?.datachartPath);
-    if (!path) {
-      return null;
-    }
-
-    return {
-      seriesId: `${widgetUuid}:datachart`,
-      datasetUuid: widgetUuid,
-      ownerWidgetUuid: widgetUuid,
-      ownerWidgetSelector: widgetType,
-      path,
-      context: null,
-      source: this.normalizeString(cfg?.datachartSource),
-      timeScale: this.normalizeString(cfg?.timeScale),
-      period: this.normalizeNumber(cfg?.period),
-      retentionDurationMs: null,
-      sampleTime: null,
-      enabled: true,
-    };
-  }
-
-  private mapWindTrendsWidget(widgetUuid: string, widgetType: string, cfg: IWidgetSvcConfig | undefined): IKipConcreteSeriesDefinition[] {
-    const shared = {
-      ownerWidgetUuid: widgetUuid,
-      ownerWidgetSelector: widgetType,
-      context: null,
-      source: 'default',
-      timeScale: this.normalizeString(cfg?.timeScale),
-      period: 30,
-      retentionDurationMs: null,
-      sampleTime: null,
-      enabled: true,
-    };
-
-    return [
-      {
-        ...shared,
-        seriesId: `${widgetUuid}:wind-direction`,
-        datasetUuid: `${widgetUuid}-twd`,
-        path: 'self.environment.wind.directionTrue',
-      },
-      {
-        ...shared,
-        seriesId: `${widgetUuid}:wind-speed`,
-        datasetUuid: `${widgetUuid}-tws`,
-        path: 'self.environment.wind.speedTrue',
-      }
-    ];
-  }
-
-  private mapElectricalTemplateWidget(
-    widgetUuid: string,
-    cfg: IWidgetSvcConfig | undefined,
-    descriptor: NonNullable<ReturnType<typeof getElectricalWidgetFamilyDescriptor>>
-  ): IKipTemplateSeriesDefinition | null {
-    const expansionMode = descriptor.templateExpansionMode;
-    if (!expansionMode) {
-      return null;
-    }
-
-    const allowedIds = this.resolveElectricalAllowedIds(cfg, descriptor.familyKey);
-    const trackedDevices = this.resolveTrackedDevices(cfg, descriptor.familyKey);
-    const suffix = descriptor.familyKey;
-    return {
-      seriesId: `${widgetUuid}:${suffix}-template`,
-      datasetUuid: `${widgetUuid}:${suffix}-template`,
-      ownerWidgetUuid: widgetUuid,
-      ownerWidgetSelector: descriptor.selector,
-      path: `${descriptor.selfRootPath}.*`,
-      expansionMode,
-      familyKey: descriptor.familyKey,
-      allowedIds: allowedIds.length > 0 ? [...allowedIds] : null,
-      trackedDevices: trackedDevices.length > 0 ? [...trackedDevices] : null,
-      context: null,
-      source: 'default',
-      timeScale: this.normalizeString(cfg?.timeScale),
-      period: this.normalizeNumber(cfg?.period),
-      retentionDurationMs: this.AUTO_RETENTION_MS,
-      sampleTime: null,
-      enabled: true,
-    };
-  }
-
-  private resolveElectricalAllowedIds(cfg: IWidgetSvcConfig | undefined, familyKey: TElectricalFamilyKey): string[] {
-    const familyCfg = this.resolveFamilyConfig(cfg, familyKey);
-    if (!familyCfg) {
-      return [];
-    }
-
-    const tracked = this.resolveTrackedDevices(cfg, familyKey);
-
-    if (tracked.length === 0) {
-      return [];
-    }
-
-    const trackedSet = new Set<string>();
-    const ids = new Set<string>();
-    const trackedIds = tracked.map(device => device.id);
-    this.collectStringIdsIntoSet(trackedSet, trackedIds);
-    this.collectStringIdsIntoSet(ids, trackedIds);
-
-    const groups = Array.isArray(familyCfg.groups) ? familyCfg.groups as IBmsBankLike[] : [];
-    groups.forEach(group => {
-      this.collectStringIdsIntoSet(ids, group.memberIds, trackedSet);
-      this.collectStringIdsIntoSet(ids, group.batteryIds, trackedSet);
-    });
-
-    const banks = Array.isArray(familyCfg.banks) ? familyCfg.banks as IBmsBankLike[] : [];
-    banks.forEach(bank => {
-      this.collectStringIdsIntoSet(ids, bank.memberIds, trackedSet);
-      this.collectStringIdsIntoSet(ids, bank.batteryIds, trackedSet);
-    });
-
-    return [...ids].sort((left, right) => left.localeCompare(right));
-  }
-
-  private resolveFamilyConfig(cfg: IWidgetSvcConfig | undefined, familyKey: TElectricalFamilyKey): IFamilyConfigLike | null {
-    if (!cfg) {
-      return null;
-    }
-
-    const record = cfg as Record<string, unknown>;
-    const familyProperty = record[FAMILY_CONFIG_PROPERTY[familyKey]];
-
-    if (familyProperty && typeof familyProperty === 'object') {
-      return familyProperty as IFamilyConfigLike;
-    }
-
-    return null;
-  }
-
-  /** Devices by id: their data comes from the widget's one source (the template's), never per device. */
-  private resolveTrackedDevices(cfg: IWidgetSvcConfig | undefined, familyKey: TElectricalFamilyKey): IElectricalTrackedDeviceRef[] {
-    return normalizeTrackedDevices(this.resolveFamilyConfig(cfg, familyKey)?.trackedDevices);
-  }
-
-  private collectStringIdsIntoSet(target: Set<string>, input: unknown, allowedIds?: ReadonlySet<string>): void {
-    if (!Array.isArray(input)) {
-      return;
-    }
-
-    input.forEach(value => {
-      const id = deviceIdOf(value);
-      if (id && (!allowedIds || allowedIds.has(id))) {
-        target.add(id);
-      }
-    });
-  }
-
-  private mapAutomaticHistorySeries(widgetUuid: string, widgetType: string, cfg: IWidgetSvcConfig | undefined): IKipConcreteSeriesDefinition[] {
-    const paths = this.extractWidgetPaths(cfg?.paths);
-    const seriesBySignature = new Map<string, IKipConcreteSeriesDefinition>();
-
-    paths.forEach(pathCfg => {
-      if (pathCfg.pathType !== 'number') {
-        return;
-      }
-
-      const path = this.normalizeString(pathCfg.path);
-      // A wildcard (a device widget's discovery path) is no single series.
-      if (!path || isWildcardPath(path)) {
-        return;
-      }
-
-      const source = this.normalizeString(pathCfg.source);
-      const signature = `${path}|${source ?? 'default'}`;
-      if (seriesBySignature.has(signature)) {
-        return;
-      }
-
-      const pathKey = this.slugify(path);
-      const sourceKey = this.slugify(source ?? 'default');
-      const sampleTime = this.normalizeNumber(pathCfg.sampleTime);
-
-      seriesBySignature.set(signature, {
-        seriesId: `${widgetUuid}:auto:${pathKey}:${sourceKey}`,
-        datasetUuid: `${widgetUuid}:${pathKey}:${sourceKey}`,
-        ownerWidgetUuid: widgetUuid,
-        ownerWidgetSelector: widgetType,
-        path,
-        context: null,
-        source,
-        timeScale: this.normalizeString(cfg?.timeScale),
-        period: this.normalizeNumber(cfg?.period),
-        retentionDurationMs: this.AUTO_RETENTION_MS,
-        sampleTime,
-        enabled: true,
-      });
-    });
-
-    return [...seriesBySignature.values()];
-  }
-
-  private extractWidgetPaths(paths: IWidgetSvcConfig['paths'] | undefined): IWidgetPath[] {
-    if (!paths) {
-      return [];
-    }
-
-    if (Array.isArray(paths)) {
-      return paths;
-    }
-
-    return Object.values(paths);
-  }
-
-  private slugify(value: string): string {
-    return value
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  }
-
-  private normalizeString(value: unknown): string | null {
-    if (typeof value !== 'string') {
-      return null;
-    }
-
-    const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : null;
-  }
-
-  private normalizeNumber(value: unknown): number | null {
-    if (typeof value !== 'number' || !Number.isFinite(value)) {
-      return null;
-    }
-    return value;
-  }
-
-  private coerceNodeList(nodes: unknown): NgGridStackWidget[] {
-    if (!Array.isArray(nodes)) {
-      return [];
-    }
-
-    return nodes as NgGridStackWidget[];
-  }
-
-  /**
-   * Creates a canonical signature for series definitions using field-by-field comparison.
-   * Normalizes arrays (sorting) and null/undefined values to ensure stable comparison
-   * independent of insertion order or property mutations.
-   *
-   * Mirrors the plugin's robust comparator logic for consistency.
-   */
-  private getCanonicalSeriesSignature(series: IKipSeriesDefinition[]): string {
-    const normalized = series.map(s => ({
-      seriesId: s.seriesId,
-      datasetUuid: s.datasetUuid,
-      ownerWidgetUuid: s.ownerWidgetUuid,
-      ownerWidgetSelector: s.ownerWidgetSelector,
-      path: s.path,
-      expansionMode: s.expansionMode ?? null,
-      familyKey: s.familyKey ?? null,
-      allowedIds: Array.isArray(s.allowedIds) ? [...s.allowedIds].sort() : null,
-      trackedDevices: Array.isArray(s.trackedDevices)
-        ? s.trackedDevices.map(device => device.id).sort()
-        : null,
-      context: s.context ?? null,
-      source: s.source ?? null,
-      timeScale: s.timeScale ?? null,
-      period: s.period ?? null,
-      retentionDurationMs: s.retentionDurationMs ?? null,
-      sampleTime: s.sampleTime ?? null,
-      enabled: s.enabled,
-    }));
-    return JSON.stringify(normalized);
+    return seriesForWidget(widget, widget?.type ? this.widgetService.getDefaultConfig(widget.type) : undefined);
   }
 }

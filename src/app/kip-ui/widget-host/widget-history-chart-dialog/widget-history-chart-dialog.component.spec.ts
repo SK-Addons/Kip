@@ -10,7 +10,7 @@ import { WidgetHistorySeriesService } from '../../../core/history/widget-history
 import { AuthenticationService } from '../../../core/session/authentication.service';
 import { UnitsService } from '../../../core/data/units.service';
 import { IWidget } from '../../../core/interfaces/widgets-interface';
-import { IKipSeriesDefinition } from '../../../core/history/kip-series-api-client.service';
+import { IKipSeriesDefinition } from '../../../core/contracts/kip-series-contract';
 
 describe('WidgetHistoryChartDialogComponent', () => {
   let fixture: ComponentFixture<WidgetHistoryChartDialogComponent>;
@@ -63,7 +63,7 @@ describe('WidgetHistoryChartDialogComponent', () => {
 
   beforeEach(async () => {
     valuesOfMock = vi.fn().mockImplementation(({ path }: IKipSeriesDefinition) =>
-      Promise.resolve([{ timestamp: 1000, data: { value: path.includes('stateOfCharge') ? 0.62 : 14.5 } }]));
+      Promise.resolve([{ timestamp: 1000, value: path.includes('stateOfCharge') ? 0.62 : 14.5 }]));
 
     convertToUnitMock = vi.fn().mockImplementation((_unit: string, value: number) => value);
 
@@ -267,7 +267,7 @@ describe('WidgetHistoryChartDialogComponent', () => {
 
   it('classifies solar panelPower/current on dual axes, converts power W to kW, and keeps first-entity lines solid', async () => {
     valuesOfMock.mockImplementation(({ path }: IKipSeriesDefinition) =>
-      Promise.resolve([{ timestamp: 1000, data: { value: path.includes('panelPower') ? 8200 : 12.5 } }]));
+      Promise.resolve([{ timestamp: 1000, value: path.includes('panelPower') ? 8200 : 12.5 }]));
 
     const panelPowerSeries: IKipSeriesDefinition = {
       seriesId: 'widget-solar-1:solar:charger-1:panelPower:default',

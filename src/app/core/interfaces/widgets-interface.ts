@@ -357,7 +357,7 @@ export interface IWidgetSvcConfig {
   datachartPath?: string | null,
   /** Datachart widget Dataset option: Source for the dataset */
   datachartSource?: string | null,
-  /** Specifies which average data points property the chart dataset will be built with. Values can be: avg, sma, ema, ema */
+  /** Specifies which average data points property the chart dataset will be built with. Values can be: avg, sma */
   datasetAverageArray?: string;
   /** Display chart dataset as data points */
   showDataPoints?: boolean;
@@ -367,7 +367,7 @@ export interface IWidgetSvcConfig {
   period?: number;
   /** Specifies if the chart should track against the average dataset instead of the value (default setting) */
   trackAgainstAverage?: boolean;
-  /** Specifies which average data points property (1=avg, 2=ema or 3=dema) the chart dataset will be built with */
+  /** Shows the average line of the chart */
   showAverageData?: boolean;
   /** Display chart dataset minimum value line */
   showDatasetMinimumValueLine?: boolean;

@@ -2,13 +2,13 @@ import { inject, linkedSignal, Signal, Service } from '@angular/core';
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
 import type { IDatasetServiceDatasetConfig } from './dataset-stream.service';
 import type { TimeScaleFormat } from './time-scale.util';
-import type { IWidget, IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { ConfigService } from '../config/config.service';
 import { DashboardService } from '../dashboard/dashboard.service';
+import { widgetsOf } from '../dashboard/dashboard-widgets.util';
 
 /** A dataset a widget wants: its configuration, without the path's base unit, read when it starts. */
 export type TDatasetSpec = Omit<IDatasetServiceDatasetConfig, 'baseUnit'>;
-
 
 /**
  * Same recording: a dataset starts again when any of its wanted settings changes.
@@ -105,21 +105,12 @@ export class WidgetDatasetOrchestratorService {
     computation: ({ status, nodes }, previous) => {
       if (status === 'loading' && previous) return previous.value;
       if (status !== 'ready') return [];
-      const wanted = new Map<string, TDatasetSpec>();
-      this.collect(nodes, wanted);
-      return [...wanted.values()];
+      const wanted = widgetsOf(nodes)
+        .filter(widget => widget.type && widget.uuid)
+        .flatMap(widget => datasetsForWidget(widget.uuid, widget.type, widget.config ?? {} as IWidgetSvcConfig));
+      return [...new Map(wanted.map(dataset => [dataset.uuid, dataset])).values()];
     },
     // Moving a widget, or a change of another one, wants the same datasets: nothing to follow.
     equal: (a, b) => a.length === b.length && a.every((spec, i) => spec.uuid === b[i].uuid && sameSpec(spec, b[i]))
   });
-
-  private collect(nodes: readonly NgGridStackWidget[] | undefined, sink: Map<string, TDatasetSpec>): void {
-    for (const node of nodes ?? []) {
-      const widget = node?.props?.widgetProperties as IWidget | undefined;
-      if (widget?.type && widget.uuid) {
-        for (const dataset of datasetsForWidget(widget.uuid, widget.type, widget.config ?? {} as IWidgetSvcConfig)) sink.set(dataset.uuid, dataset);
-      }
-      this.collect(node?.subGridOpts?.children as NgGridStackWidget[] | undefined, sink);
-    }
-  }
 }

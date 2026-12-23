@@ -21,7 +21,7 @@ interface IDataSetRow {
   y: number
 }
 
-type AverageDatasetType = 'sma' | 'ema' | 'dema' | 'avg';
+type AverageDatasetType = 'sma' | 'avg';
 
 @Component({
   selector: 'minichart',
@@ -616,34 +616,12 @@ export class MinichartComponent implements OnDestroy {
     const convert = (v: number) =>
       this.unitsService.convertToUnit(this.convertUnitTo ?? '', v) ?? v;
     const verticalChart = this.verticalChart === true;
-    const avgKey = this.config.datasetAverageArray;
+    const average = ({ sma, lastAverage }: IDatasetServiceDatapoint['data']) =>
+      ({ sma, avg: lastAverage })[this.config.datasetAverageArray as 'sma' | 'avg'];
 
-    return rows.map(row => {
-      if (verticalChart) {
-        if (datasetType === 0) {
-          return { x: convert(row.data.value), y: row.timestamp };
-        } else {
-          const avgMap = {
-            sma: row.data.sma,
-            ema: row.data.ema,
-            dema: row.data.doubleEma,
-            avg: row.data.lastAverage
-          };
-          return { x: convert(avgMap[avgKey] ?? row.data.value), y: row.timestamp };
-        }
-      } else {
-        if (datasetType === 0) {
-          return { x: row.timestamp, y: convert(row.data.value) };
-        } else {
-          const avgMap = {
-            sma: row.data.sma,
-            ema: row.data.ema,
-            dema: row.data.doubleEma,
-            avg: row.data.lastAverage
-          };
-          return { x: row.timestamp, y: convert(avgMap[avgKey] ?? row.data.value) };
-        }
-      }
+    return rows.map(({ timestamp, data }) => {
+      const value = convert((datasetType === 0 ? undefined : average(data)) ?? data.value);
+      return verticalChart ? { x: value, y: timestamp } : { x: timestamp, y: value };
     });
   }
 

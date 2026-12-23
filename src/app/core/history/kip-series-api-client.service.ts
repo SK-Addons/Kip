@@ -5,13 +5,6 @@ import { firstValueFrom } from 'rxjs';
 import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 import type { IKipSeriesDefinition } from '../contracts/kip-series-contract';
 
-export type {
-  IKipConcreteSeriesDefinition,
-  IKipSeriesDefinition,
-  IKipTemplateSeriesDefinition,
-  THistoryMethod
-} from '../contracts/kip-series-contract';
-
 /**
  * Reconcile summary returned by the KIP plugin `/plugins/kip/series/reconcile` endpoint.
  */

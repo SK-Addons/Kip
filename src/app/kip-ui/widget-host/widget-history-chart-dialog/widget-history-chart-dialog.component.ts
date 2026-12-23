@@ -5,7 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { Chart, ChartConfiguration, ChartDataset, Color, LegendItem } from 'chart.js';
 import 'chartjs-adapter-date-fns';
 import { IPathArray, IWidget, IWidgetPath } from '../../../core/interfaces/widgets-interface';
-import { IKipSeriesDefinition } from '../../../core/history/kip-series-api-client.service';
+import { IKipSeriesDefinition } from '../../../core/contracts/kip-series-contract';
 import {
   describeElectricalDualAxisSeries,
   getAxisConfigsForWidget,
@@ -27,7 +27,8 @@ import { FormsModule} from '@angular/forms';
 
 interface ChartPoint {
   x: number;
-  y: number;
+  /** Null: a gap in the line. */
+  y: number | null;
 }
 type HistoryChartDataset = ChartDataset<'line', ChartPoint[]>;
 
@@ -194,8 +195,8 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
 
     // Apply conversion based on dual-axis metric metadata first, then optional widget-level override.
     const chartPoints = datapoints.map(point => {
-      let y = point.data.value as number;
-      if (typeof y === 'number' && Number.isFinite(y)) {
+      let y = point.value;
+      if (y !== null) {
         if (dualAxisSeries) {
           y = transformDualAxisMetricValue(dualAxisSeries, y);
         } else if (convertUnitTo) {
