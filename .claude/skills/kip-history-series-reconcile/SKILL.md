@@ -9,10 +9,10 @@ description: "Change the history series KIP asks its plugin to record (reconcile
 
 | To change | Edit |
 | --- | --- |
-| Which series are recorded | `DashboardHistorySeriesSyncService` |
+| Which series are recorded | `seriesForWidget()` (`widget-series.util.ts`); when they are sent, `DashboardHistorySeriesSyncService` |
 | How they are sent to the plugin | `KipSeriesApiClientService`; a change of the contract is made in the app and the plugin together |
 | Which series a widget's history shows, how a template or wildcard becomes one series per device, and how their values are read | `WidgetHistorySeriesService`; the metrics of each electrical family in `electrical-widget-family.contract.ts` |
-| How history values become datapoints | `HistoryToChartMapperService` |
+| How history values become datapoints | `historyPoints()` (`history-points.util.ts`) |
 | How the history dialog draws them | the dialog; axes and metrics in `electrical-history-chart.contract.ts`, beside it |
 
 Keep the dialog's style and series order in one place, used for every widget type.

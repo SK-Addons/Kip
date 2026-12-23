@@ -1,14 +1,28 @@
 import { TestBed, inject } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
-import { DatasetStreamService, IDatasetServiceDatasetConfig } from './dataset-stream.service';
+import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDatasetConfig, IDatasetServiceDataSourceInfo } from './dataset-stream.service';
 import type { TimeScaleFormat } from './time-scale.util';
 import { TDatasetSpec, WidgetDatasetOrchestratorService } from './widget-dataset-orchestrator.service';
 import { DataService, FRESH_STALENESS, IPathUpdate } from '../data/data.service';
 import { HistoryApiClientService } from './history-api-client.service';
 import { IDataStreamLoss } from '../signalk/connection-state-machine.service';
-import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, NEVER, of } from 'rxjs';
 
+
+interface IInternals {
+    samplingOf(config: IDatasetServiceDatasetConfig): IDatasetServiceDataSourceInfo;
+    start(config: IDatasetServiceDatasetConfig): Promise<void>;
+    stop(uuid: string): void;
+    resolveAngleDomain(path: string, unit: string): string;
+}
+const internals = (service: DatasetStreamService) => service as unknown as IInternals;
+const samplingOf = (service: DatasetStreamService, config: IDatasetServiceDatasetConfig) => internals(service).samplingOf(config);
+const start = (service: DatasetStreamService, config: IDatasetServiceDatasetConfig) => internals(service).start(config);
+const stop = (service: DatasetStreamService, uuid: string) => internals(service).stop(uuid);
+/** The datapoints a dataset holds. */
+const pointsOf = async (service: DatasetStreamService, uuid: string) =>
+    await firstValueFrom(service.getDatasetBatchThenLiveObservable(uuid)!) as IDatasetServiceDatapoint[];
 
 describe('DatasetStreamService', () => {
     let historyServiceMock: { getValues: ReturnType<typeof vi.fn> };
@@ -56,20 +70,17 @@ describe('DatasetStreamService', () => {
             label: 'test'
         });
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const lastMinute = (service as any).createDataSourceConfiguration(mk('Last Minute', 1));
+        const lastMinute = samplingOf(service, mk('Last Minute', 1));
         expect(lastMinute.maxDataPoints).toBe(120);
         expect(lastMinute.sampleTime).toBe(500);
         expect(lastMinute.smoothingPeriod).toBe(30);
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const lastFive = (service as any).createDataSourceConfiguration(mk('Last 5 Minutes', 1));
+        const lastFive = samplingOf(service, mk('Last 5 Minutes', 1));
         expect(lastFive.maxDataPoints).toBe(120);
         expect(lastFive.sampleTime).toBe(2500);
         expect(lastFive.smoothingPeriod).toBe(30);
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const sixtyHours = (service as any).createDataSourceConfiguration(mk('hour', 60));
+        const sixtyHours = samplingOf(service, mk('hour', 60));
         expect(sixtyHours.maxDataPoints).toBe(120);
         expect(sixtyHours.sampleTime).toBe(1800000);
         expect(sixtyHours.smoothingPeriod).toBe(30);
@@ -86,8 +97,7 @@ describe('DatasetStreamService', () => {
             label: 'test'
         };
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const cfg = (service as any).createDataSourceConfiguration(ds);
+        const cfg = samplingOf(service, ds);
         expect(cfg.sampleTime).toBe(100);
         expect(cfg.maxDataPoints).toBe(10);
         expect(cfg.smoothingPeriod).toBe(2);
@@ -105,18 +115,12 @@ describe('DatasetStreamService', () => {
             sampleTime: 500
         };
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const cfg = (service as any).createDataSourceConfiguration(ds);
+        const cfg = samplingOf(service, ds);
         expect(cfg.sampleTime).toBe(500);
         expect(cfg.maxDataPoints).toBe(24);
     }));
 
     it('skips history seeding when sampleTime is below one second', inject([DatasetStreamService], async (service: DatasetStreamService) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        expect((service as any).shouldSeedHistory(999)).toBe(false);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        expect((service as any).shouldSeedHistory(1000)).toBe(true);
-
         const config = {
             uuid: 'ds-sec-1',
             path: 'navigation.headingTrue',
@@ -126,8 +130,7 @@ describe('DatasetStreamService', () => {
             period: 1,
             label: 'test-sec'
         };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (service as any).start(config);
+        await start(service, config);
 
         expect(historyServiceMock.getValues).not.toHaveBeenCalled();
         service.ngOnDestroy();
@@ -154,8 +157,7 @@ describe('DatasetStreamService', () => {
             period: 1,
             label: 'test-last-5'
         };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (service as any).start(config);
+        await start(service, config);
 
         expect(historyServiceMock.getValues).toHaveBeenCalled();
         const request = (vi.mocked(historyServiceMock.getValues).mock.lastCall?.[0] ?? {}) as {
@@ -166,7 +168,7 @@ describe('DatasetStreamService', () => {
         service.ngOnDestroy();
     }));
 
-    it('sends a specific dataset source with each history aggregation', inject([DatasetStreamService], async (service: DatasetStreamService) => {
+    it('reads the averages of the path of the dataset, from its source', inject([DatasetStreamService], async (service: DatasetStreamService) => {
         historyServiceMock.getValues.mockClear();
         const config = {
             uuid: 'ds-source-can0-115',
@@ -178,13 +180,10 @@ describe('DatasetStreamService', () => {
             label: 'test-source'
         };
 
-        const internals = service as unknown as { start(config: IDatasetServiceDatasetConfig): Promise<void> };
-        await internals.start(config);
+        await start(service, config);
 
         const request = (vi.mocked(historyServiceMock.getValues).mock.lastCall?.[0] ?? {}) as { paths: string };
-        const specs = request.paths.split(',');
-        expect(specs.map(spec => spec.split('|')[0].split(':')[1])).toEqual(['sma', 'avg', 'min', 'max']);
-        expect(specs.every(spec => spec.endsWith('|can0.115'))).toBe(true);
+        expect(request.paths).toBe('navigation.speedThroughWater:avg|can0.115');
         service.ngOnDestroy();
     }));
 
@@ -200,12 +199,10 @@ describe('DatasetStreamService', () => {
             label: 'test-source'
         };
 
-        const internals = service as unknown as { start(config: IDatasetServiceDatasetConfig): Promise<void> };
-        await internals.start(config);
+        await start(service, config);
 
         const request = (vi.mocked(historyServiceMock.getValues).mock.lastCall?.[0] ?? {}) as { paths: string };
-        expect(request.paths.split(',')).toHaveLength(4);
-        expect(request.paths).not.toContain('|');
+        expect(request.paths).toBe('navigation.speedThroughWater:avg');
         service.ngOnDestroy();
     }));
 
@@ -236,17 +233,9 @@ describe('DatasetStreamService', () => {
             period: 1,
             label: 'test-hydrate-history'
         };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (service as any).start(config);
+        await start(service, config);
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const dataSource = (service as any)._svcDataSource.find((entry: {
-            uuid: string;
-        }) => entry.uuid === config.uuid);
-        expect(dataSource).toBeTruthy();
-        expect(dataSource.historicalData[0]).toBe(2);
-        expect(dataSource.historicalData[1]).toBe(4);
-        expect(dataSource.historicalData[2]).toBe(6);
+        expect((await pointsOf(service, config.uuid)).slice(0, 3).map(point => point.data.value)).toEqual([2, 4, 6]);
 
         service.ngOnDestroy();
     }));
@@ -260,17 +249,12 @@ describe('DatasetStreamService', () => {
                 to: '2026-02-16T00:05:00.000Z'
             },
             values: [
-                { path: 'navigation.speedThroughWater', method: 'sma' },
-                { path: 'navigation.speedThroughWater', method: 'avg' },
-                { path: 'navigation.speedThroughWater', method: 'min' },
-                { path: 'navigation.speedThroughWater', method: 'max' }
+                { path: 'navigation.speedThroughWater', method: 'avg' }
             ],
-            // Intentionally make returned SMA equal to value to emulate backend/provider behavior
-            // that collapses the historical SMA column.
             data: [
-                ['2026-02-16T00:00:00.000Z', 2, 2, 2, 2],
-                ['2026-02-16T00:01:00.000Z', 4, 4, 4, 4],
-                ['2026-02-16T00:02:00.000Z', 6, 6, 6, 6]
+                ['2026-02-16T00:00:00.000Z', 2],
+                ['2026-02-16T00:01:00.000Z', 4],
+                ['2026-02-16T00:02:00.000Z', 6]
             ]
         });
 
@@ -283,17 +267,9 @@ describe('DatasetStreamService', () => {
             period: 1,
             label: 'test-seeded-sma'
         };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (service as any).start(config);
+        await start(service, config);
 
-        const batchOrLive = await firstValueFrom(service.getDatasetBatchThenLiveObservable(config.uuid)!);
-        expect(Array.isArray(batchOrLive)).toBe(true);
-        const batch = batchOrLive as unknown as {
-            data: {
-                value: number;
-                sma: number;
-            };
-        }[];
+        const batch = await pointsOf(service, config.uuid);
 
         // First 3 points are seeded history values (a first live point is emitted afterwards).
         expect(batch[0].data.value).toBe(2);
@@ -323,16 +299,11 @@ describe('DatasetStreamService', () => {
         };
 
         await expect(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (service as any).start(config)).resolves.not.toThrow();
+        start(service, config)).resolves.not.toThrow();
 
-        // Data source should still be active for live updates
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const dataSource = (service as any)._svcDataSource.find((entry: {
-            uuid: string;
-        }) => entry.uuid === config.uuid);
-        expect(dataSource).toBeTruthy();
-        expect(dataSource.pathObserverSubscription.closed).toBe(false);
+        // It records live values.
+        expect((await pointsOf(service, config.uuid)).map(point => point.data.value)).toEqual([1]);
+        expect(dataServiceMock.unsubscribePath).not.toHaveBeenCalled();
 
         service.ngOnDestroy();
     }));
@@ -347,13 +318,11 @@ describe('DatasetStreamService', () => {
             period: 1,
             label: 'test-stop-release'
         };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (service as any).start(config);
+        await start(service, config);
 
         expect(dataServiceMock.unsubscribePath).not.toHaveBeenCalled();
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (service as any).stop(config.uuid);
+        stop(service, config.uuid);
 
         expect(dataServiceMock.unsubscribePath).toHaveBeenCalledWith('navigation.speedThroughWater', 'test-source');
     }));
@@ -371,14 +340,12 @@ describe('DatasetStreamService', () => {
             period: 1,
             label: 'test-race'
         };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const startPromise = (service as any).start(config);
+        const startPromise = start(service, config);
 
         // stop() runs while start() is still awaiting the history response: the
         // dataSource entry exists (path/pathSource are already set) but
         // DataService.subscribePath() has not been called yet.
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (service as any).stop(config.uuid);
+        stop(service, config.uuid);
 
         expect(dataServiceMock.unsubscribePath).not.toHaveBeenCalled();
 
@@ -391,99 +358,36 @@ describe('DatasetStreamService', () => {
         expect(dataServiceMock.unsubscribePath).not.toHaveBeenCalled();
     }));
 
-    it('sets dataset stats only on final history datapoint using datapoint values', inject([DatasetStreamService], (service: DatasetStreamService) => {
-        const response = {
+    it('uses circular statistics for an angle', inject([DatasetStreamService], async (service: DatasetStreamService) => {
+        dataServiceMock.subscribePath.mockReturnValue(NEVER);
+        historyServiceMock.getValues.mockResolvedValue({
             context: 'vessels.self',
-            range: {
-                from: '2026-02-16T00:00:00.000Z',
-                to: '2026-02-16T00:03:00.000Z'
-            },
-            values: [
-                { path: 'navigation.speedThroughWater', method: 'avg' },
-                { path: 'navigation.speedThroughWater', method: 'min' },
-                { path: 'navigation.speedThroughWater', method: 'max' }
-            ],
-            data: [
-                ['2026-02-16T00:00:00.000Z', 2, 50, 80],
-                ['2026-02-16T00:01:00.000Z', 4, 55, 85],
-                ['2026-02-16T00:02:00.000Z', 6, 60, 90]
-            ]
-        };
-
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const datapoints = (service as any).convertHistoryToDatapoints(response, 'number', 'scalar');
-
-        expect(datapoints.length).toBe(3);
-        expect(datapoints[0].data.lastAverage).toBeNull();
-        expect(datapoints[0].data.lastMinimum).toBeNull();
-        expect(datapoints[0].data.lastMaximum).toBeNull();
-        expect(datapoints[1].data.lastAverage).toBeNull();
-        expect(datapoints[1].data.lastMinimum).toBeNull();
-        expect(datapoints[1].data.lastMaximum).toBeNull();
-
-        // Must be computed from datapoint.value series [2,4,6], not min/max columns.
-        expect(datapoints[2].data.lastAverage).toBe(4);
-        expect(datapoints[2].data.lastMinimum).toBe(2);
-        expect(datapoints[2].data.lastMaximum).toBe(6);
-    }));
-
-    it('maps history method average as avg for datapoint value extraction', inject([DatasetStreamService], (service: DatasetStreamService) => {
-        const response = {
-            context: 'vessels.self',
-            range: {
-                from: '2026-02-16T00:00:00.000Z',
-                to: '2026-02-16T00:03:00.000Z'
-            },
-            values: [
-                { path: 'environment.wind.angleApparent', method: 'average' }
-            ],
-            data: [
-                ['2026-02-16T00:00:00.000Z', 0.5],
-                ['2026-02-16T00:01:00.000Z', 0.6]
-            ]
-        };
-
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const datapoints = (service as any).convertHistoryToDatapoints(response, 'number', 'scalar');
-
-        expect(datapoints.length).toBe(2);
-        expect(datapoints[0].data.value).toBe(0.5);
-        expect(datapoints[1].data.value).toBe(0.6);
-    }));
-
-    it('uses circular stats for final history datapoint in rad direction domain', inject([DatasetStreamService], (service: DatasetStreamService) => {
-        const response = {
-            context: 'vessels.self',
-            range: {
-                from: '2026-02-16T00:00:00.000Z',
-                to: '2026-02-16T00:03:00.000Z'
-            },
-            values: [
-                { path: 'environment.wind.angleTrueWater', method: 'avg' }
-            ],
+            range: { from: '2026-02-16T00:00:00.000Z', to: '2026-02-16T00:03:00.000Z' },
+            values: [{ path: 'environment.wind.directionTrue', method: 'avg' }],
             data: [
                 ['2026-02-16T00:00:00.000Z', 6.19591884457987], // 355°
-                ['2026-02-16T00:01:00.000Z', 0.08726646259971647], // 5°
-                ['2026-02-16T00:02:00.000Z', 0.05235987755982989] // 3°
+                ['2026-02-16T00:01:00.000Z', null],
+                ['2026-02-16T00:02:00.000Z', 0.08726646259971647], // 5°
+                ['2026-02-16T00:03:00.000Z', 0.05235987755982989] // 3°
             ]
-        };
+        });
+        await start(service, {
+            uuid: 'ds-angle', path: 'environment.wind.directionTrue', pathSource: 'default', baseUnit: 'rad',
+            timeScaleFormat: 'Last 5 Minutes', period: 1, label: 'ds-angle'
+        });
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const datapoints = (service as any).convertHistoryToDatapoints(response, 'rad', 'direction');
-
-        expect(datapoints.length).toBe(3);
-        expect(datapoints[0].data.lastAverage).toBeNull();
-        expect(datapoints[1].data.lastAverage).toBeNull();
-
-        const final = datapoints[2].data;
-        expect(final.lastAverage).toBeCloseTo(0.0174959160, 6); // circular mean (~1.0024°)
-        expect(final.lastMinimum).toBeCloseTo(6.1959188446, 6); // 355°
-        expect(final.lastMaximum).toBeCloseTo(0.0872664626, 6); // 5°
+        const points = await pointsOf(service, 'ds-angle');
+        expect(points).toHaveLength(3);
+        const final = points[2];
+        expect(final.timestamp).toBe(Date.parse('2026-02-16T00:03:00.000Z'));
+        expect(final.data.lastAverage).toBeCloseTo(0.0174959160, 6); // circular mean (~1.0024°)
+        expect(final.data.lastMinimum).toBeCloseTo(6.1959188446, 6); // 355°
+        expect(final.data.lastMaximum).toBeCloseTo(0.0872664626, 6); // 5°
+        service.ngOnDestroy();
     }));
 
     it('treats the advancedwind wind-shift path as a signed angle, while its fast/slow trend siblings stay compass directions (#1070)', inject([DatasetStreamService], (service: DatasetStreamService) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const resolve = (path: string, unit: string) => (service as any).resolveAngleDomain(path, unit);
+        const resolve = (path: string, unit: string) => internals(service).resolveAngleDomain(path, unit);
 
         // advancedwind publishes the wind SHIFT (fast−slow delta) in −π..π; it must keep its sign
         // instead of wrapping into the 0..2π compass domain (the #1070 discontinuity).
@@ -502,7 +406,10 @@ describe('DatasetStreamService', () => {
             wanted.set([spec('kept'), spec('changed'), spec('gone')]);
             await service.waitUntilReady();
             const kept = service.getDatasetConfig('kept');
-            const keptStream = service.getDatasetObservable('kept');
+            const keptEnded = vi.fn();
+            const changedEnded = vi.fn();
+            service.getDatasetBatchThenLiveObservable('kept')!.subscribe({ complete: keptEnded });
+            service.getDatasetBatchThenLiveObservable('changed')!.subscribe({ complete: changedEnded });
 
             wanted.set([spec('kept'), spec('changed', { period: 30 }), spec('new')]);
             TestBed.tick();
@@ -510,10 +417,11 @@ describe('DatasetStreamService', () => {
 
             expect([...service.datasets().keys()]).toEqual(['kept', 'changed', 'new']);
             expect(service.getDatasetConfig('kept')).toBe(kept);
-            expect(service.getDatasetObservable('kept')).toEqual(keptStream);
+            expect(keptEnded).not.toHaveBeenCalled();
+            expect(changedEnded).toHaveBeenCalled();
             expect(service.getDatasetConfig('changed')?.period).toBe(30);
             expect(service.getDataSourceInfo('gone')).toBeUndefined();
-            expect(service.getDatasetObservable('gone')).toBeNull();
+            expect(service.getDatasetBatchThenLiveObservable('gone')).toBeNull();
             service.ngOnDestroy();
         }));
 
@@ -521,7 +429,7 @@ describe('DatasetStreamService', () => {
             (dataServiceMock as { getPathUnitType: unknown }).getPathUnitType = vi.fn().mockReturnValueOnce(undefined).mockReturnValue('number');
             wanted.set([spec('now', { sampleTime: 500, timeScaleFormat: 'Last Minute' })]);
             await service.waitUntilReady();
-            expect(await firstValueFrom(service.getDatasetObservable('now')!)).toBeDefined();
+            expect(await pointsOf(service, 'now')).toHaveLength(1);
 
             wanted.set([]);
             TestBed.tick();
@@ -565,36 +473,33 @@ describe('DatasetStreamService', () => {
             period: 10,
             label: 'ds-stale'
         };
-        const privateApi = service as unknown as {
-            start: (config: IDatasetServiceDatasetConfig) => Promise<void>;
-            _svcDataSource: { uuid: string; historicalData: number[]; sampleTime: number }[];
-        };
-        await privateApi.start(config);
-        const dataSource = privateApi._svcDataSource.find(entry => entry.uuid === config.uuid)!;
-        const tick = () => vi.advanceTimersByTimeAsync(dataSource.sampleTime);
+        await start(service, config);
+        const sampleTime = service.getDataSourceInfo(config.uuid)!.sampleTime;
+        const values = async () => (await pointsOf(service, config.uuid)).map(point => point.data.value);
+        const tick = () => vi.advanceTimersByTimeAsync(sampleTime);
 
         await tick();
-        const beforeStale = dataSource.historicalData.length;
+        const beforeStale = (await values()).length;
 
         path$.next({ data: { value: null, timestamp: null }, state: 'normal', staleness: { stale: true, since: new Date(), lastValue: null }, meta: null });
         await tick();
         await tick();
-        expect(dataSource.historicalData.length).toBe(beforeStale);
+        expect((await values()).length).toBe(beforeStale);
 
         path$.next(fresh(6));
         await tick();
-        expect(dataSource.historicalData.at(-1)).toBe(6);
+        expect((await values()).at(-1)).toBe(6);
 
         // A sensor null (no reading) is a gap too, not a repeat of the last value.
-        const beforeNull = dataSource.historicalData.length;
+        const beforeNull = (await values()).length;
         path$.next({ data: { value: null, timestamp: null }, state: 'normal', staleness: FRESH_STALENESS, meta: null });
         await tick();
         await tick();
-        expect(dataSource.historicalData.length).toBe(beforeNull);
+        expect((await values()).length).toBe(beforeNull);
 
         path$.next(fresh(7));
         await tick();
-        expect(dataSource.historicalData.at(-1)).toBe(7);
+        expect((await values()).at(-1)).toBe(7);
 
         service.ngOnDestroy();
         vi.useRealTimers();
@@ -611,24 +516,21 @@ describe('DatasetStreamService', () => {
             period: 10,
             label: 'ds-loss'
         };
-        const privateApi = service as unknown as {
-            start: (config: IDatasetServiceDatasetConfig) => Promise<void>;
-            _svcDataSource: { uuid: string; historicalData: number[]; sampleTime: number }[];
-        };
-        await privateApi.start(config);
-        const dataSource = privateApi._svcDataSource.find(entry => entry.uuid === config.uuid)!;
-        const tick = () => vi.advanceTimersByTimeAsync(dataSource.sampleTime);
+        await start(service, config);
+        const sampleTime = service.getDataSourceInfo(config.uuid)!.sampleTime;
+        const values = async () => (await pointsOf(service, config.uuid)).map(point => point.data.value);
+        const tick = () => vi.advanceTimersByTimeAsync(sampleTime);
         await tick();
-        const beforeLoss = dataSource.historicalData.length;
+        const beforeLoss = (await values()).length;
 
         dataStreamLost.set({ lost: true, since: new Date() });
         await tick();
         await tick();
-        expect(dataSource.historicalData.length).toBe(beforeLoss);
+        expect((await values()).length).toBe(beforeLoss);
 
         dataStreamLost.set({ lost: false, since: null });
         await tick();
-        expect(dataSource.historicalData.length).toBe(beforeLoss + 1);
+        expect((await values()).length).toBe(beforeLoss + 1);
 
         service.ngOnDestroy();
         vi.useRealTimers();

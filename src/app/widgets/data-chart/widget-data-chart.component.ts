@@ -60,7 +60,7 @@ export class WidgetDataChartComponent implements OnDestroy {
     period: 10,
     numDecimal: 1,
     inverseYAxis: false,
-    datasetAverageArray: 'sma', // sma | ema | dema | avg
+    datasetAverageArray: 'sma', // sma | avg
     showDataPoints: false,
     showAverageData: true,
     trackAgainstAverage: false,
@@ -709,7 +709,7 @@ export class WidgetDataChartComponent implements OnDestroy {
         const valueRows = this.transformDatasetRows(dsPointOrBatch, 0);
         this.chart.data.datasets[0].data.push(...valueRows);
         if (cfg.showAverageData && this.lineChartData.datasets[1]) {
-          const avgDatasetType = (cfg.datasetAverageArray ?? 'sma') as 'sma' | 'ema' | 'dema' | 'avg';
+          const avgDatasetType = (cfg.datasetAverageArray ?? 'sma') as 'sma' | 'avg';
           const avgRows = this.transformDatasetRows(dsPointOrBatch, avgDatasetType);
           this.chart.data.datasets[1].data.push(...avgRows);
         }
@@ -725,7 +725,7 @@ export class WidgetDataChartComponent implements OnDestroy {
           this.chart.data.datasets[0].data.shift();
         } */
         if (cfg.showAverageData && this.lineChartData.datasets[1]) {
-          const avgDatasetType = (cfg.datasetAverageArray ?? 'sma') as 'sma' | 'ema' | 'dema' | 'avg';
+          const avgDatasetType = (cfg.datasetAverageArray ?? 'sma') as 'sma' | 'avg';
           const avgRow = this.transformDatasetRows([dsPointOrBatch], avgDatasetType)[0];
           this.chart.data.datasets[1].data.push(avgRow);
           /* if (this.chart.data.datasets[1].data.length > (this.dataSourceInfo?.maxDataPoints ?? 0)) {
@@ -821,7 +821,7 @@ export class WidgetDataChartComponent implements OnDestroy {
     }
   }
 
-  private transformDatasetRows(rows: IDatasetServiceDatapoint[], datasetType: 0 | 'sma' | 'ema' | 'dema' | 'avg'): IDataSetRow[] {
+  private transformDatasetRows(rows: IDatasetServiceDatapoint[], datasetType: 0 | 'sma' | 'avg'): IDataSetRow[] {
     const cfg = this.runtime.options();
     if (!cfg) {
       return [];
@@ -829,34 +829,12 @@ export class WidgetDataChartComponent implements OnDestroy {
 
     const convert = (v: number) => this.unitsService.convertToUnit(cfg.convertUnitTo ?? '', v) ?? v;
     const verticalChart = cfg.verticalChart === true;
-    const avgKey = cfg.datasetAverageArray as 'sma' | 'ema' | 'dema' | 'avg';
+    const average = ({ sma, lastAverage }: IDatasetServiceDatapoint['data']) =>
+      ({ sma, avg: lastAverage })[cfg.datasetAverageArray as 'sma' | 'avg'];
 
-    return rows.map(row => {
-      if (verticalChart) {
-        if (datasetType === 0) {
-          return { x: convert(row.data.value), y: row.timestamp };
-        } else {
-          const avgMap = {
-            sma: row.data.sma,
-            ema: row.data.ema,
-            dema: row.data.doubleEma,
-            avg: row.data.lastAverage
-          };
-          return { x: convert(avgMap[avgKey] ?? row.data.value), y: row.timestamp };
-        }
-      } else {
-        if (datasetType === 0) {
-          return { x: row.timestamp, y: convert(row.data.value) };
-        } else {
-          const avgMap = {
-            sma: row.data.sma,
-            ema: row.data.ema,
-            dema: row.data.doubleEma,
-            avg: row.data.lastAverage
-          };
-          return { x: row.timestamp, y: convert(avgMap[avgKey] ?? row.data.value) };
-        }
-      }
+    return rows.map(({ timestamp, data }) => {
+      const value = convert((datasetType === 0 ? undefined : average(data)) ?? data.value);
+      return verticalChart ? { x: value, y: timestamp } : { x: timestamp, y: value };
     });
   }
 

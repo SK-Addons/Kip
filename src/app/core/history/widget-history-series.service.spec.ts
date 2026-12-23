@@ -198,7 +198,7 @@ describe('WidgetHistorySeriesService', () => {
         duration: 'PT1H',
         resolution: 30
       });
-      expect(points.map(({ timestamp, data }) => [timestamp, data.value])).toEqual([
+      expect(points.map(({ timestamp, value }) => [timestamp, value])).toEqual([
         [Date.parse('2026-01-01T00:00:00Z'), 3.2],
         [Date.parse('2026-01-01T00:00:30Z'), null]
       ]);

@@ -10,7 +10,7 @@ import {
 import type { IWidget, IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { DashboardHistorySeriesSyncService } from './dashboard-history-series-sync.service';
 import { HistoryApiClientService, withHistorySource } from './history-api-client.service';
-import { HistoryToChartMapperService, type IHistoryChartDatapoint } from './history-to-chart-mapper.service';
+import { historyPoints, type IHistoryPoint } from './history-points.util';
 import { KipSeriesApiClientService } from './kip-series-api-client.service';
 
 /** The periods a widget's history can be shown for, as the History API names them, and their length in seconds. */
@@ -31,7 +31,6 @@ export class WidgetHistorySeriesService {
   private readonly sync = inject(DashboardHistorySeriesSyncService);
   private readonly kipSeries = inject(KipSeriesApiClientService);
   private readonly historyApi = inject(HistoryApiClientService);
-  private readonly mapper = inject(HistoryToChartMapperService);
 
   /**
    * The history series of a widget. For an electrical widget, the plugin's list gives one series per device and
@@ -94,7 +93,7 @@ export class WidgetHistorySeriesService {
    * @returns The values in SI units, oldest first; empty when there are none or they cannot be read.
    * @example const points = await widgetHistory.valuesOf(series, 'PT1H');
    */
-  public async valuesOf(series: IKipSeriesDefinition, period: THistoryPeriod): Promise<IHistoryChartDatapoint[]> {
+  public async valuesOf(series: IKipSeriesDefinition, period: THistoryPeriod): Promise<IHistoryPoint[]> {
     const path = historyPath(series.path);
     if (!path) {
       return [];
@@ -106,7 +105,7 @@ export class WidgetHistorySeriesService {
       duration: period,
       resolution: Math.round(HISTORY_PERIODS[period] / POINTS_PER_PERIOD)
     });
-    return response ? this.mapper.mapValuesToChartDatapoints(response, { unit: 'number', domain: 'scalar' }) : [];
+    return historyPoints(response);
   }
 
   /** Replaces the template series by the ones the plugin made from them; keeps them when its list cannot be read. */
