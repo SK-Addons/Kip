@@ -1,4 +1,4 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { inject, signal, Service } from '@angular/core';
 import { toSkHttpError } from './signalk-http-request.util';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -22,9 +22,7 @@ export interface IKipSeriesReconcileResult {
   total: number;
 }
 
-@Injectable({
-  providedIn: 'root'
-})
+@Service({ autoProvided: false })
 export class KipSeriesApiClientService {
   private readonly http = inject(HttpClient);
   private readonly connection = inject(SignalKConnectionService);

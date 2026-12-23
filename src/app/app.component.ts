@@ -1,6 +1,8 @@
+import { NgComponentOutlet } from '@angular/common';
 import { Component, inject, effect, DestroyRef, untracked, computed } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { SessionShellComponent } from './kip-ui/session/session-shell/session-shell.component';
+import { SessionScopeService } from './core/session/session-scope.service';
 import { AuthenticationService } from './core/session/authentication.service';
 import { LocalConfigService } from './core/config/local-config.service';
 import { AppLifecycleService } from './core/services/app-lifecycle.service';
@@ -33,14 +35,16 @@ export function activationPromptMessage(needs: readonly TActivationNeed[]): stri
 /**
  * KIP's root: what lasts as long as the app, whoever is signed in. The browser's swipes kept away, the change of
  * identity, the message that asks for a touch, the connection's toasts and chimes. What the user's session shows is
- * in `SessionShellComponent`.
+ * in `SessionShellComponent`, created from the session's injector: everything in it injects the session's services.
  */
 @Component({
   selector: 'app-root',
   templateUrl: './app.component.html',
-  imports: [SessionShellComponent]
+  imports: [NgComponentOutlet]
 })
 export class AppComponent {
+  protected readonly sessionInjector = inject(SessionScopeService).injector;
+  protected readonly sessionShell = SessionShellComponent;
   private readonly _connectionStateMachine = inject(ConnectionStateMachine);
   private readonly authenticationService = inject(AuthenticationService);
   private readonly localConfig = inject(LocalConfigService);

@@ -1,6 +1,6 @@
 import { cloneDeep } from 'lodash-es';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { IConfig } from "../interfaces/app-settings.interfaces";
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { ApplicationDataApiClientService, TApplicationDataScope } from './application-data-api-client.service';
@@ -15,9 +15,7 @@ export interface Config {
  * KIP's configuration files on the server (applicationData), through `ApplicationDataApiClientService`:
  * the named configurations of the Configuration page and the upgrade. Every write goes through the client's single queue.
  */
-@Injectable({
-  providedIn: 'root'
-})
+@Service({ autoProvided: false })
 export class StorageService {
   private readonly client = inject(ApplicationDataApiClientService);
 

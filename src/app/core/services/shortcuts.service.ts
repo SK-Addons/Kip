@@ -44,7 +44,7 @@ const TEXT_FIELDS = 'textarea, [contenteditable], input:not([type=range], [type=
  * It listens from its creation: `AppComponent` injects it. A page in an iframe has its own key events: what listens to
  * them gives them to `handle()`.
  */
-@Service()
+@Service({ autoProvided: false })
 export class ShortcutsService {
   private readonly sidebars = inject(SidebarsService);
   private readonly dashboard = inject(DashboardService);

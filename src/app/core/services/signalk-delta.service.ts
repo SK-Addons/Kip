@@ -1,4 +1,4 @@
-import { DestroyRef, inject, Injectable, OnDestroy } from '@angular/core';
+import { DestroyRef, inject, OnDestroy, Service } from '@angular/core';
 import type { PathValue, PathValueState } from '@signalk/server-api';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { webSocket, WebSocketSubject } from 'rxjs/webSocket';
@@ -35,9 +35,7 @@ interface ITimedOutEmit {
   lastValue: unknown;
 }
 
-@Injectable({
-    providedIn: 'root'
-  })
+@Service({ autoProvided: false })
 export class SignalKDeltaService implements OnDestroy {
   private readonly _destroyRef = inject(DestroyRef); // Inject DestroyRef
 

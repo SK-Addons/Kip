@@ -39,9 +39,7 @@ test('C3 a read-only user is told it cannot change the boat data', async ({ page
 
 test('a wrong password keeps the sign-in dialog open with an error', async ({ page }) => {
   await openKip(page);
-  await page.locator('input[formcontrolname="username"]').fill(bench.users.readWrite);
-  await page.locator('input[formcontrolname="password"]').fill('wrong-password');
-  await action(page, 'sign-in').click();
+  await signIn(page, bench.users.readWrite, 'wrong-password');
 
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(action(page, 'sign-in')).toBeVisible();

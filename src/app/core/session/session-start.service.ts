@@ -18,7 +18,7 @@ import { AuthenticationService } from './authentication.service';
  *
  * @example if (await inject(SessionStartService).start() === 'restart') holdTheApp();
  */
-@Service()
+@Service({ autoProvided: false })
 export class SessionStartService {
   private readonly startup = inject(AppNetworkInitService);
   private readonly config = inject(ConfigService);

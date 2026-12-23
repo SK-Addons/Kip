@@ -11,6 +11,7 @@
   },
   "files": [
     "test.ts",
+    "test-providers.ts",
     "polyfills.ts"
   ],
   "include": [

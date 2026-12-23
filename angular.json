@@ -104,7 +104,8 @@
           "options": {
             "tsConfig": "src/tsconfig.spec.json",
             "buildTarget": "kip:build:test",
-            "runnerConfig": "vitest.config.ts"
+            "runnerConfig": "vitest.config.ts",
+            "providersFile": "src/test-providers.ts"
           }
         },
         "lint": {

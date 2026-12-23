@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { compare } from 'compare-versions';
 import type { AggregateMethod, TimeRangeQueryParams } from '@signalk/server-api/history';
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
@@ -77,9 +77,7 @@ export function withHistorySource(pathExpression: string, source: string | null 
  * - KIP: reads ask for the KIP plugin's provider (`provider=kip`), whatever the server default, when it is registered.
  * - Server default, or KIP not registered: reads leave `provider` out and the server's default provider answers.
  */
-@Injectable({
-  providedIn: 'root'
-})
+@Service({ autoProvided: false })
 export class HistoryApiClientService {
   private readonly v2 = inject(SignalKV2ApiService);
   private readonly connection = inject(SignalKConnectionService);

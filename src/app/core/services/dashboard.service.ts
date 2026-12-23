@@ -1,4 +1,4 @@
-import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { DestroyRef, effect, inject, signal, untracked, Service } from '@angular/core';
 import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { BehaviorSubject, distinctUntilChanged, filter, map, shareReplay, skip, take } from 'rxjs';
@@ -20,9 +20,7 @@ export type widgetOperation =
   /** `point`: where, in pixels from the top left corner of the window. */
   | { id: string; operation: 'add' | 'paste'; point: { x: number; y: number } };
 
-@Injectable({
-  providedIn: 'root'
-})
+@Service({ autoProvided: false })
 export class DashboardService {
   private readonly _config = inject(ConfigService);
   private readonly _router = inject(Router);

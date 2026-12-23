@@ -6,7 +6,8 @@ const bootstrapApplicationMock = vi.fn(() => Promise.resolve({}));
 
 describe('main startup chart plugin registration', () => {
   beforeEach(() => {
-    vi.resetModules();
+    // No vi.resetModules(): specs share their worker, and the ones that run next would get new copies of the
+    // services' classes, unknown to the test environment (test-providers.ts).
     bootstrapApplicationMock.mockClear();
     vi.doMock('@angular/platform-browser', async () => {
       const actual = await vi.importActual<typeof import('@angular/platform-browser')>('@angular/platform-browser');
@@ -18,6 +19,7 @@ describe('main startup chart plugin registration', () => {
   });
 
   afterEach(() => {
+    vi.doUnmock('@angular/platform-browser');
     vi.restoreAllMocks();
   });
 

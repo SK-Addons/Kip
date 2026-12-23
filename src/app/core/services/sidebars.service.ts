@@ -14,7 +14,7 @@ import { ConfigService } from '../config/config.service';
  * @example
  * inject(SidebarsService).toggleNotifications();
  */
-@Service()
+@Service({ autoProvided: false })
 export class SidebarsService {
   private readonly _dashboard = inject(DashboardService);
   private readonly _drag = inject(DragStateService);

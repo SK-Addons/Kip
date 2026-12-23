@@ -1,4 +1,4 @@
-import { inject, Injectable, linkedSignal, Signal } from '@angular/core';
+import { inject, linkedSignal, Signal, Service } from '@angular/core';
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
 import type { IDatasetServiceDatasetConfig, TimeScaleFormat } from './dataset-stream.service';
 import type { IWidget, IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
@@ -85,9 +85,7 @@ export function datasetsForWidget(uuid: string, type: string, cfg: IWidgetSvcCon
  *
  * @example const wanted = inject(WidgetDatasetOrchestratorService).wanted();
  */
-@Injectable({
-  providedIn: 'root'
-})
+@Service({ autoProvided: false })
 export class WidgetDatasetOrchestratorService {
   private readonly config = inject(ConfigService);
   private readonly dashboard = inject(DashboardService);

@@ -12,7 +12,7 @@ import { DragStateService } from './drag-state.service';
  * What edit mode does with a widget or a group: opens its menu or its options. Only one is open at a time, and
  * none on a locked dashboard.
  */
-@Service()
+@Service({ autoProvided: false })
 export class WidgetEditService {
   private readonly _bottomSheet = inject(MatBottomSheet);
   private readonly _dialog = inject(DialogService);

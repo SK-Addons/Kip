@@ -1,4 +1,4 @@
-import { DestroyRef, effect, inject, Injectable } from '@angular/core';
+import { DestroyRef, effect, inject, Service } from '@angular/core';
 import { isWildcardPath } from '../utils/wildcard-path.util';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
@@ -38,9 +38,7 @@ const FAMILY_CONFIG_PROPERTY: Record<ElectricalFamilyKey, TFamilyConfigProperty>
   ac: 'ac',
 };
 
-@Injectable({
-  providedIn: 'root'
-})
+@Service({ autoProvided: false })
 export class DashboardHistorySeriesSyncService {
   private readonly dashboard = inject(DashboardService);
   private readonly kipSeries = inject(KipSeriesApiClientService);

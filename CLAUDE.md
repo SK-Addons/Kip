@@ -56,7 +56,7 @@ Angular (v22)
 - Signals for state, `computed()` for derived state, `linkedSignal()` for state that derives from a source but can also be set locally; `set`/`update` (never `mutate`).
 - Native control flow (`@if`, `@for`, `@switch`); `[class.x]` / `[style.x]` bindings, not `ngClass` / `ngStyle`.
 - Import only the directives and pipes a component uses, not `CommonModule`.
-- New singleton services: `@Service()`; existing `@Injectable({ providedIn: 'root' })` is fine.
+- New singleton services: `@Service()`; existing `@Injectable({ providedIn: 'root' })` is fine. A service that holds something of the signed-in user or device (configuration, live data, dashboards) belongs to the session: `@Service({ autoProvided: false })`, listed in `SESSION_SERVICES` (`core/session/session-providers.ts`).
 - Forms: most are Reactive, some are template-driven (`ngModel`). Keep a form's existing style; a new form is Reactive or Signal Forms.
 - Lazy-load routed pages with `loadComponent`.
 - Components use external template and style files (`templateUrl`, `styleUrl`).

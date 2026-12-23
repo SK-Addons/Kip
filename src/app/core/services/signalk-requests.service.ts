@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { Observable , Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -29,9 +29,7 @@ export interface skRequest {
   errorLabel?: string;
 }
 
-@Injectable({
-  providedIn: 'root'
-})
+@Service({ autoProvided: false })
 export class SignalkRequestsService {
   private signalKDeltaService = inject(SignalKDeltaService);
   private toast = inject(ToastService);

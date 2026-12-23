@@ -1,20 +1,12 @@
-import { enableProdMode, importProvidersFrom, provideAppInitializer, provideCheckNoChangesConfig, provideZonelessChangeDetection, inject, Injector } from '@angular/core';
+import { enableProdMode, importProvidersFrom, provideAppInitializer, provideCheckNoChangesConfig, provideZonelessChangeDetection, inject } from '@angular/core';
 import { routes } from './app/app.routes';
 import { environment } from './environments/environment';
 import { AppComponent } from './app/app.component';
 import { MAT_RIPPLE_GLOBAL_OPTIONS } from '@angular/material/core';
 import { MAT_TOOLTIP_DEFAULT_OPTIONS } from '@angular/material/tooltip';
 import { withHashLocation, provideRouter } from '@angular/router';
-import { StorageService } from './app/core/services/storage.service';
 import { provideMarkdown } from 'ngx-markdown';
-import { TimersService } from './app/core/services/timers.service';
-import { NotificationsService } from './app/core/services/notifications.service';
-import { UnitsService } from './app/core/services/units.service';
-import { DashboardService } from './app/core/services/dashboard.service';
-import { DatasetStreamService } from './app/core/services/dataset-stream.service';
-import { SignalKDeltaService } from './app/core/services/signalk-delta.service';
 import { SignalKConnectionService } from './app/core/services/signalk-connection.service';
-import { DataService } from './app/core/services/data.service';
 import { AuthenticationService } from './app/core/session/authentication.service';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialogConfig } from '@angular/material/dialog';
@@ -28,7 +20,7 @@ import { HTTP_INTERCEPTORS, withInterceptorsFromDi, provideHttpClient } from '@a
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { AppOverlayContainer } from './app/core/utils/app-overlay-container';
 import { RouterOverlayNavigationService } from './app/core/services/router-overlay-navigation.service';
-import { SessionStartService } from './app/core/session/session-start.service';
+import { SessionScopeService } from './app/core/session/session-scope.service';
 import {
   Chart,
   CategoryScale,
@@ -119,17 +111,9 @@ bootstrapApplication(AppComponent, {
       useValue: { disabled: true },
     },
     AuthenticationService,
-    DataService,
     SignalKConnectionService,
-    SignalKDeltaService,
     ConnectionStateMachine,
-    DatasetStreamService,
-    DashboardService,
-    UnitsService,
     AppNetworkInitService,
-    NotificationsService,
-    TimersService,
-    StorageService,
     provideMarkdown(),
     provideHttpClient(withInterceptorsFromDi()),
     provideRouter(routes, withHashLocation()),
@@ -147,12 +131,12 @@ bootstrapApplication(AppComponent, {
     // session's (configuration, first start, datasets, live data).
     provideAppInitializer(async () => {
       const appNetInitSvc = inject(AppNetworkInitService);
-      const injector = inject(Injector);
+      const sessionScope = inject(SessionScopeService);
       // KIP restarts (reload, SSO provider): hold Angular's start, so no app service is created
       // and nothing reads or writes a configuration on a page that is going away.
       const hold = () => new Promise<never>(() => undefined);
       if (await appNetInitSvc.initNetworkServices() === 'restart') await hold();
-      if (await injector.get(SessionStartService).start() === 'restart') await hold();
+      if (await sessionScope.start() === 'restart') await hold();
     }),
     // Ensure overlays (dialogs/bottom sheets) close on route navigation,
     // including standard routerLink clicks from overlay content.

@@ -189,7 +189,6 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MatBottomSheetRef, MAT_BOTTOM_SHEET_DATA } from '@angular/material/bottom-sheet';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { UnitsService } from './app/core/services/units.service';
 import { AppNetworkInitService } from './app/core/services/app-initNetwork.service';
 import { AuthenticationService } from './app/core/session/authentication.service';
 import { ActivatedRoute } from '@angular/router';
@@ -253,11 +252,8 @@ class MatBottomSheetRefStub { dismiss(): void { /* noop */ } }
 class MatDialogRefStub { close(): void { /* noop */ } }
 class AppNetworkInitServiceStub {
   private _bootstrapStatusSubject = new BehaviorSubject<'starting' | 'ready' | 'degraded'>('ready');
-  private _bootstrapIssueSubject = new BehaviorSubject<{ reason: 'none' | 'missing-shared-config' | 'network-unreachable' | 'unauthorized' | 'unknown'; statusCode?: number; sharedConfigName?: string; legacyUpgradeAvailable?: boolean }>({ reason: 'none' });
 
   public bootstrapStatus$ = this._bootstrapStatusSubject.asObservable();
-  public bootstrapIssue$ = this._bootstrapIssueSubject.asObservable();
-  public completeFirstStart(): void { this._bootstrapIssueSubject.next({ reason: 'none' }); this._bootstrapStatusSubject.next('ready'); }
 }
 class AuthenticationServiceStub {
   // Minimal stub surface for tests that inject AuthenticationService
@@ -425,7 +421,6 @@ const GLOBAL_PROVIDERS: GlobalProvider[] = [
   provideHttpClient(withInterceptorsFromDi()),
   provideHttpClientTesting(),
   { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
-  UnitsService,
   { provide: MAT_DIALOG_DATA, useValue: {} },
   { provide: MatBottomSheetRef, useClass: MatBottomSheetRefStub },
   { provide: MatDialogRef, useClass: MatDialogRefStub },

@@ -57,7 +57,6 @@ interface IConfigState {
  *   config.setSettings({ autoNightMode: true });
  */
 export const ConfigService = signalStore(
-  { providedIn: 'root' },
   withState<IConfigState>({
     // KIP always shows a dashboard, a configuration loaded or not.
     settings: DEFAULT_SETTINGS, dashboards: [blankDashboard()], dashboardsInFile: 'absent', disablePathValidation: false, status: 'loading', loadedFor: null, document: null, replaced: 0

@@ -12,7 +12,7 @@ import { ConfigService } from './config.service';
  *
  * @example injector.get(SettingsSyncService);
  */
-@Service()
+@Service({ autoProvided: false })
 export class SettingsSyncService {
   constructor() {
     const settings = inject(ConfigService).settings;
