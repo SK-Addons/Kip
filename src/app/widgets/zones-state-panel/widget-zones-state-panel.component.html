@@ -1,7 +1,7 @@
 <widget-layout [titleText]="showTitle() ? displayName() : ''" [color]="colorRole()">
-  <div class="controls" [style.--rows]="zonesControls().length || 1" role="list" [attr.aria-label]="displayName()">
-    @for (ctrl of zonesControls(); track ctrl.pathID) {
-      <zone-state-row class="control" role="listitem" [control]="ctrl" [theme]="theme()" />
+  <div class="controls" [style.--rows]="rows().length || 1" role="list" [attr.aria-label]="displayName()">
+    @for (row of rows(); track row.id) {
+      <zone-state-row class="control" role="listitem" [control]="row" [theme]="theme()" />
     }
   </div>
 </widget-layout>

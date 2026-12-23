@@ -16,7 +16,8 @@ const SPLIT_SHELL_DEFAULTS: Partial<IAppConfig> = {
 /**
  * Converts a saved configuration to the current version, one step after the other:
  * - 11 (KIP 3) -> 12: 24-column grid, Host2 widgets, datasets kept in the Data Charts
- * - 12 (KIP 4) -> 13: gridstack's widget format, `selector`/`input` become `component`/`props`
+ * - 12 (KIP 4) -> 13: gridstack's widget format, `selector`/`input` become `component`/`props`, and
+ *   the controls of the Switch and Zones State panels hold their path
  *
  * @param config The configuration, of version 11 or 12. It does not change.
  * @param log Told what each step changed.
@@ -98,10 +99,43 @@ function toVersion13(widgets: TLegacyWidget[]): NgGridStackWidget[] {
     // KIP 4.8 saved a device selection per device and source, and charger and alternator groups by
     // `<id>||<source>`: a device is now one id, read from the widget's one source.
     normalizeDeviceSelections((converted.props as { widgetProperties?: { config?: unknown } } | undefined)?.widgetProperties?.config);
+    convertPanelControls((converted.props as TLegacyWidget['input'])?.widgetProperties);
     const children = converted.subGridOpts?.children;
     if (Array.isArray(children)) {
       converted.subGridOpts = { ...converted.subGridOpts, children: toVersion13(children as TLegacyWidget[]) };
     }
     return converted;
   });
+}
+
+/** A panel as KIP 4 and older saved it: its controls, and their paths in a list of its own, linked by `pathID`. */
+interface ILegacyPanelConfig {
+  multiChildCtrls?: { ctrlLabel?: string; type?: string; pathID?: string; color?: string; isNumeric?: boolean }[];
+  paths?: unknown;
+  zonesOnlyPaths?: boolean;
+  controls?: object[];
+}
+
+const CONTROL_TYPES: Record<string, string> = { 1: 'toggle', 2: 'push', 3: 'indicator' };
+
+function convertPanelControls(widget: { type?: string; config?: unknown } | undefined): void {
+  const isSwitch = widget?.type === 'widget-boolean-switch';
+  if (!isSwitch && widget?.type !== 'widget-zones-state-panel') return;
+  const config = widget.config as ILegacyPanelConfig | undefined;
+  if (!config || !Array.isArray(config.multiChildCtrls)) return;
+
+  const paths = (Array.isArray(config.paths) ? config.paths : []) as { pathID?: string; path?: string; source?: string; sampleTime?: number | string }[];
+  config.controls = config.multiChildCtrls.map((control, index) => {
+    const path = paths.find(({ pathID }) => pathID !== undefined && pathID === control.pathID);
+    return {
+      id: control.pathID || `control-${index}`,
+      label: control.ctrlLabel ?? '',
+      color: control.color || 'contrast',
+      ...(isSwitch && { type: CONTROL_TYPES[control.type ?? ''] ?? 'toggle', numeric: control.isNumeric === true }),
+      path: { path: path?.path ?? null, source: path?.source ?? 'default', sampleTime: Number(path?.sampleTime) || 500 }
+    };
+  });
+  delete config.multiChildCtrls;
+  delete config.paths;
+  delete config.zonesOnlyPaths;
 }

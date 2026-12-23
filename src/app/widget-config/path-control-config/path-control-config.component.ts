@@ -14,7 +14,6 @@ import { MatFormField, MatLabel, MatPrefix, MatSuffix, MatError, MatHint } from 
 import { AsyncPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCard, MatCardContent } from '@angular/material/card';
-import { IDynamicControl } from '../../core/interfaces/widgets-interface';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfigService } from '../../core/config/config.service';
 
@@ -56,7 +55,6 @@ export class PathControlConfigComponent implements OnInit, OnChanges {
   private readonly _destroyRef = inject(DestroyRef);
 
   readonly pathFormGroup = input.required<UntypedFormGroup>();
-  readonly multiCTRLArray = input.required<IDynamicControl[]>();
   readonly filterSelfPaths = input.required<boolean>();
 
   public availablePaths: IPathMetaData[] = [];
@@ -164,23 +162,8 @@ export class PathControlConfigComponent implements OnInit, OnChanges {
   private getPaths(): IPathMetaData[] {
     const pathType = this.pathFormGroup().controls['pathType'].value;
     const filterSelfPaths = this.filterSelfPaths();
-    let supportsPUT = false;
     const pathFormGroup = this.pathFormGroup();
-    if (pathFormGroup.value.supportsPut) {
-      let isMultiCTRLTypeLight = false;
-      if (this.multiCTRLArray().length > 0) {
-        isMultiCTRLTypeLight = this.multiCTRLArray().some((ctrlItem: IDynamicControl) =>
-            ctrlItem.pathID === this.pathFormGroup().value.pathID && ctrlItem.type === '3' // type 3 = light
-          );
-      }
-
-      if (isMultiCTRLTypeLight) {
-        supportsPUT = false;
-      } else {
-        supportsPUT = pathFormGroup.value.supportsPut;
-      }
-    }
-
+    const supportsPUT = pathFormGroup.value.supportsPut ?? false;
     const zonesOnlyPaths = pathFormGroup.value.zonesOnlyPaths ?? false;
     return this._data.getPathsAndMetaByType(pathType, supportsPUT, zonesOnlyPaths, filterSelfPaths).sort();
   }

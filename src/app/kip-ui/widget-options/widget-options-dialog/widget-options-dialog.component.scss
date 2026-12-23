@@ -23,9 +23,16 @@
   padding-bottom: 5px;
 }
 
-// A tab whose options have an error, as Material's stepper shows a step in error: an error icon before the label,
-// both in the error role, so the user sees which tab to open from any other.
-.tab-label {
+// What the path is for: the group heading of its card (`.options-section-title`'s role).
+.path-title {
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+  color: var(--mat-sys-primary);
+}
+
+// A tab or a path with an error, as Material's stepper shows a step in error: an error icon before the label, both in
+// the error role, so the user sees which tab to open, then which card, then the field Material shows in error.
+.error-label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -35,7 +42,7 @@
   }
 }
 
-.tab-label-icon {
+.error-icon {
   width: 18px;
   height: 18px;
   font-size: 18px;

@@ -117,7 +117,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     const merged = this.runtime?.options();
     if (merged) this.widgetProperties().config = merged;
     // Initial diff-based streams wiring (registrations occur when child calls observe)
-    this.streams?.applyDataConfigDiff?.(merged);
+    this.followPaths(merged);
 
     if (this.outlet) {
       this.childRef = this.outlet.createComponent(component, {
@@ -171,7 +171,12 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       this.widgetProperties().config = runtimeCfg;
     }
 
-    this.streams?.applyDataConfigDiff?.(runtimeCfg);
+    this.followPaths(runtimeCfg);
+  }
+
+  /** Has the live data follow the paths of the config, those of its lists included. */
+  private followPaths(config: IWidgetSvcConfig | undefined): void {
+    this.streams?.applyDataConfigDiff?.(config && this.widgetService.withListPaths(this.widgetProperties().type, config));
   }
 
   /**
@@ -185,7 +190,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       this.runtime?.initialize?.(defaultCfg, cloneDeep(saved));
       const merged = this.runtime?.options();
       if (merged) this.widgetProperties().config = merged;
-      this.streams?.applyDataConfigDiff?.(merged);
+      this.followPaths(merged);
       // console.debug('[Host2] cancel revert applied', this.widgetProperties().uuid, { found: !!saved });
     } catch (error) {
       console.error('[Host2] failed to reinitialize saved config', {

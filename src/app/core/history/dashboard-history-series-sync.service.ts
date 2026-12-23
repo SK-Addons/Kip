@@ -135,6 +135,8 @@ export class DashboardHistorySeriesSyncService {
    * @example const series = sync.resolveSeriesForWidget(widget);
    */
   public resolveSeriesForWidget(widget: IWidget | null | undefined): IKipSeriesDefinition[] {
-    return seriesForWidget(widget, widget?.type ? this.widgetService.getDefaultConfig(widget.type) : undefined);
+    if (!widget?.type) return [];
+    const config = widget.config && this.widgetService.withListPaths(widget.type, widget.config);
+    return seriesForWidget({ ...widget, config }, this.widgetService.getDefaultConfig(widget.type));
   }
 }

@@ -1,5 +1,5 @@
 @switch (type()) {
-  @case ('2') {
+  @case ('push') {
     <button
       type="button"
       class="push"
@@ -17,13 +17,13 @@
       (keyup.space)="onButtonKeyUp()"
       (blur)="onButtonPointerEnd()"
       (contextmenu)="$event.preventDefault()">
-      <span class="push-label">{{ control().ctrlLabel }}</span>
+      <span class="push-label">{{ control().label }}</span>
     </button>
   }
-  @case ('3') {
+  @case ('indicator') {
     <div class="row light-row" [class.on]="isOn()" [style.--ctrl-color]="colors().color" role="status"
-      [attr.aria-label]="control().ctrlLabel + (hasReading() ? (isOn() ? ' on' : ' off') : ' no reading')">
-      <span class="label">{{ control().ctrlLabel }}</span>
+      [attr.aria-label]="control().label + (hasReading() ? (isOn() ? ' on' : ' off') : ' no reading')">
+      <span class="label">{{ control().label }}</span>
       <span class="state">{{ hasReading() ? (isOn() ? 'On' : 'Off') : '--' }}</span>
       <span class="led" aria-hidden="true"></span>
     </div>
@@ -43,7 +43,7 @@
       (pointercancel)="onTogglePointerCancel($event)"
       (keydown.enter)="onToggleKey($event)"
       (keydown.space)="onToggleKey($event)">
-      <span class="label">{{ control().ctrlLabel }}</span>
+      <span class="label">{{ control().label }}</span>
       <span class="switch" aria-hidden="true"><span class="knob"></span></span>
     </button>
   }

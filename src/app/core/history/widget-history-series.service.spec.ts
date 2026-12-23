@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ELECTRICAL_WIDGET_FAMILY_DESCRIPTORS } from '../contracts/electrical-widget-family.contract';
 import type { IKipSeriesDefinition, IKipTemplateSeriesDefinition } from '../contracts/kip-series-contract';
-import type { IWidget } from '../interfaces/widgets-interface';
+import type { IWidget, IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import { WidgetService } from '../widget/widget.service';
 import { DashboardHistorySeriesSyncService } from './dashboard-history-series-sync.service';
 import { HistoryApiClientService } from './history-api-client.service';
 import { KipSeriesApiClientService } from './kip-series-api-client.service';
@@ -39,15 +40,18 @@ describe('WidgetHistorySeriesService', () => {
   let getSeriesDefinitions: Mock;
   let getPaths: Mock;
   let getValues: Mock;
+  let withListPaths: Mock;
 
   beforeEach(() => {
     resolveSeriesForWidget = vi.fn().mockReturnValue([]);
     getSeriesDefinitions = vi.fn().mockResolvedValue([]);
     getPaths = vi.fn().mockResolvedValue([]);
     getValues = vi.fn().mockResolvedValue(null);
+    withListPaths = vi.fn((_type: string, config: IWidgetSvcConfig) => config);
     TestBed.configureTestingModule({
       providers: [
         { provide: DashboardHistorySeriesSyncService, useValue: { resolveSeriesForWidget } },
+        { provide: WidgetService, useValue: { withListPaths } },
         { provide: KipSeriesApiClientService, useValue: { getSeriesDefinitions } },
         { provide: HistoryApiClientService, useValue: { getPaths, getValues } }
       ]
@@ -68,11 +72,12 @@ describe('WidgetHistorySeriesService', () => {
       expect(getSeriesDefinitions).not.toHaveBeenCalled();
     });
 
-    it('reads paths saved as a list too', async () => {
+    it('reads the paths of the items of a list too', async () => {
       const series = [concrete('self.navigation.speedThroughWater')];
       resolveSeriesForWidget.mockReturnValue(series);
+      withListPaths.mockReturnValueOnce({ paths: { row: { path: 'self.navigation.speedThroughWater', pathType: 'number' } } });
 
-      expect(await service.seriesOf(widget({ paths: [{ path: 'self.navigation.speedThroughWater', pathType: 'number' }] }))).toEqual(series);
+      expect(await service.seriesOf(widget({}))).toEqual(series);
     });
 
     it.each([

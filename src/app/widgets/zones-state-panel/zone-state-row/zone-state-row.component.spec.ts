@@ -6,8 +6,8 @@ import { ZoneStateRowComponent } from './zone-state-row.component';
 describe('ZoneStateRowComponent', () => {
   let fixture: ComponentFixture<ZoneStateRowComponent>;
 
-  const make = (notificationState?: string, notificationMessage?: string): void => {
-    fixture.componentRef.setInput('control', { ctrlLabel: 'Bilge', type: '4', pathID: 'p', color: 'contrast', notificationState, notificationMessage });
+  const make = (state?: string, message?: string): void => {
+    fixture.componentRef.setInput('control', { label: 'Bilge', color: 'contrast', state, message });
     fixture.detectChanges();
   };
   const el = (s: string): HTMLElement | null => fixture.nativeElement.querySelector(s);

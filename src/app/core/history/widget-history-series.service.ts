@@ -11,6 +11,7 @@ import type { IWidget, IWidgetSvcConfig } from '../interfaces/widgets-interface'
 import { DashboardHistorySeriesSyncService } from './dashboard-history-series-sync.service';
 import { HistoryApiClientService, withHistorySource } from './history-api-client.service';
 import { historyPoints, type IHistoryPoint } from './history-points.util';
+import { WidgetService } from '../widget/widget.service';
 import { KipSeriesApiClientService } from './kip-series-api-client.service';
 
 /** The periods a widget's history can be shown for, as the History API names them, and their length in seconds. */
@@ -30,6 +31,7 @@ const POINTS_PER_PERIOD = 120;
 export class WidgetHistorySeriesService {
   private readonly sync = inject(DashboardHistorySeriesSyncService);
   private readonly kipSeries = inject(KipSeriesApiClientService);
+  private readonly widgets = inject(WidgetService);
   private readonly historyApi = inject(HistoryApiClientService);
 
   /**
@@ -46,7 +48,7 @@ export class WidgetHistorySeriesService {
     }
 
     const series = await this.withPluginSeries(widget.uuid, this.sync.resolveSeriesForWidget(widget));
-    return hasHistoryToShow(widget, series) ? series : [];
+    return hasHistoryToShow({ ...widget, config: this.widgets.withListPaths(widget.type, widget.config) }, series) ? series : [];
   }
 
   /**

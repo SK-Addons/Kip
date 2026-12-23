@@ -4,7 +4,7 @@ import { IWidgetStaleness, WidgetStalenessTracker } from './widget-staleness-tra
 import { isWildcardPath } from '../utils/wildcard-path.util';
 import { DataService, emptyPathUpdate, IPathUpdate } from '../data/data.service';
 import { UnitsService } from '../data/units.service';
-import { IWidgetPath, IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 import { ISkMetadata } from '../interfaces/signalk-interfaces';
 import { Observable, Observer, filter, map, sampleTime, take, merge, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -181,33 +181,6 @@ export class WidgetDataDirective implements OnDestroy {
     return trimmed.length ? trimmed : undefined;
   }
 
-  private getPathKeys(paths: IWidgetSvcConfig['paths']): string[] {
-    if (!paths) return [];
-    if (Array.isArray(paths)) {
-      return paths.map((pathCfg, index) => {
-        const id = typeof pathCfg.pathID === 'string' ? pathCfg.pathID.trim() : '';
-        return id || String(index);
-      });
-    }
-    return Object.keys(paths);
-  }
-
-  private getPathConfig(paths: IWidgetSvcConfig['paths'], pathKey: string): IWidgetPath | undefined {
-    if (!paths) return undefined;
-    if (Array.isArray(paths)) {
-      const byId = paths.find((pathCfg) => typeof pathCfg.pathID === 'string' && pathCfg.pathID.trim() === pathKey);
-      if (byId) {
-        return byId;
-      }
-      const index = Number(pathKey);
-      if (Number.isInteger(index) && index >= 0) {
-        return paths[index];
-      }
-      return undefined;
-    }
-    return paths[pathKey];
-  }
-
   /** Subscribes a path key, whose path is already trimmed, in place of what it read before. */
   private open(pathKey: string, next: PathUpdateCallback, pathCfg: IStreamPathConfig): void {
     const { path } = pathCfg;
@@ -348,7 +321,7 @@ export class WidgetDataDirective implements OnDestroy {
     this.dataConfig = cfg;
 
     // If no previous config just exit (widget view will call observe and build on demand)
-    if (!prevCfg || !prevCfg.paths || !this.getPathKeys(prevCfg.paths).length) return;
+    if (!prevCfg || !prevCfg.paths || !Object.keys(prevCfg.paths).length) return;
     if (!cfg || !cfg.paths) {
       // All removed
       for (const pathKey of [...this.openPaths.keys()]) this.close(pathKey);
@@ -356,15 +329,15 @@ export class WidgetDataDirective implements OnDestroy {
       this.callbacks.clear();
       return;
     }
-    const oldPaths = this.getPathKeys(prevCfg.paths);
-    const newPaths = this.getPathKeys(cfg.paths);
+    const oldPaths = Object.keys(prevCfg.paths);
+    const newPaths = Object.keys(cfg.paths);
     const removed = oldPaths.filter(p => !newPaths.includes(p));
     for (const r of removed) {
       this.close(r);
       this.callbacks.delete(r);
     }
     for (const p of newPaths) {
-      const pathCfg = this.getPathConfig(cfg.paths, p);
+      const pathCfg = cfg.paths[p];
       const path = this.normalizePath(pathCfg?.path);
       const next = this.callbacks.get(p);
       const open = this.openPaths.get(p);
@@ -472,7 +445,7 @@ export class WidgetDataDirective implements OnDestroy {
     const previous = this.callbacks.get(pathName);
     this.callbacks.set(pathName, next);
 
-    const pathCfg = this.getPathConfig(this.dataConfig?.paths, pathName);
+    const pathCfg = this.dataConfig?.paths?.[pathName];
     const path = this.normalizePath(pathCfg?.path);
     if (!pathCfg || !path) {
       this.close(pathName);

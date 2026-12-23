@@ -1,7 +1,7 @@
 <widget-layout [titleText]="showTitle() ? displayName() : ''" [color]="colorRole()">
-  <div class="controls" [style.--rows]="switchControls().length || 1" role="group" [attr.aria-label]="displayName()">
-    @for (ctrl of switchControls(); track ctrl.pathID) {
-      <boolean-control class="control" [control]="ctrl" [theme]="theme()" (toggleClick)="toggle($event)" />
+  <div class="controls" [style.--rows]="controls().length || 1" role="group" [attr.aria-label]="displayName()">
+    @for (control of controls(); track control.id) {
+      <boolean-control class="control" [control]="control" [theme]="theme()" (toggleClick)="operate(control, $event)" />
     }
   </div>
 </widget-layout>

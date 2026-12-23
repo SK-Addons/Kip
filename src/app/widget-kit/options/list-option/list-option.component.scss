@@ -1,0 +1,62 @@
+:host {
+  display: block;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px;
+  align-items: start;
+  gap: 10px;
+}
+
+.fields {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: start;
+  gap: 10px;
+}
+
+.field {
+  flex: 1 1 140px;
+
+  &.text {
+    flex-grow: 2;
+  }
+
+  // An option declared `wide`.
+  &.options-grid-span2 {
+    flex-basis: 100%;
+  }
+}
+
+.path {
+  flex-basis: 100%;
+}
+
+// Up above down, and delete beside them.
+.actions {
+  display: grid;
+  grid-template-columns: 40px 40px;
+  grid-template-rows: 40px 40px;
+  grid-template-areas:
+    "up delete"
+    "down delete";
+  place-items: center;
+}
+
+.up {
+  grid-area: up;
+}
+
+.down {
+  grid-area: down;
+}
+
+.delete {
+  grid-area: delete;
+}
+
+.add {
+  display: block;
+  margin: 10px auto 0;
+}

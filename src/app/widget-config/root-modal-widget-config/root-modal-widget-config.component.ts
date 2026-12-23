@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal, DestroyRef } from '@angular/core';
-import { UntypedFormGroup, UntypedFormControl, Validators, UntypedFormBuilder, UntypedFormArray, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { UntypedFormGroup, UntypedFormControl, Validators, UntypedFormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatDialogRef, MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -10,14 +10,12 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 
-import { BooleanMultiControlOptionsComponent, IAddNewPathObject } from '../boolean-multicontrol-options/boolean-multicontrol-options.component';
 import { DisplayChartOptionsComponent } from '../display-chart-options/display-chart-options.component';
 import { DatasetChartOptionsComponent } from '../dataset-chart-options/dataset-chart-options.component';
 import { IUnitGroup, UnitsService } from '../../core/data/units.service';
 import { ThemeService } from '../../core/theme/theme.service';
-import type { IDynamicControl, IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
+import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { PathsOptionsComponent } from '../paths-options/paths-options.component';
-import { IDeleteEventObj } from '../boolean-control-config/boolean-control-config.component';
 import { DisplayDatetimeComponent } from '../display-datetime/display-datetime.component';
 import { SelectAutopilotComponent } from '../select-autopilot/select-autopilot.component';
 import { BmsBankSetupComponent } from '../bms-bank-setup/bms-bank-setup.component';
@@ -37,11 +35,10 @@ import { InvalidErrorStateMatcher } from '../../widget-kit/options/invalid-error
   styleUrls: ['./root-modal-widget-config.component.scss'],
   // Errors show at once: see InvalidErrorStateMatcher.
   providers: [{ provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher }],
-  imports: [FormsModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatTabsModule, MatCheckboxModule, MatSelectModule, MatDividerModule, MatButtonModule, MatIconModule, DisplayDatetimeComponent, DisplayChartOptionsComponent, DatasetChartOptionsComponent, BooleanMultiControlOptionsComponent, PathsOptionsComponent, SelectAutopilotComponent, AisTargetOptionsComponent, BmsBankSetupComponent, SolarChargerSetupComponent, ElectricalFamilySetupComponent, ColorLabelComponent]
+  imports: [FormsModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatTabsModule, MatCheckboxModule, MatSelectModule, MatDividerModule, MatButtonModule, MatIconModule, DisplayDatetimeComponent, DisplayChartOptionsComponent, DatasetChartOptionsComponent, PathsOptionsComponent, SelectAutopilotComponent, AisTargetOptionsComponent, BmsBankSetupComponent, SolarChargerSetupComponent, ElectricalFamilySetupComponent, ColorLabelComponent]
 })
 export class RootModalWidgetConfigComponent implements OnInit {
   // Property name constants to avoid magic strings
-  private static readonly KEY_MULTI_CHILD_CTRLS = 'multiChildCtrls';
   private static readonly KEY_DISPLAY_SCALE = 'displayScale';
   private static readonly KEY_GAUGE = 'gauge';
   private static readonly KEY_AUTOPILOT = 'autopilot';
@@ -64,10 +61,6 @@ export class RootModalWidgetConfigComponent implements OnInit {
   public readonly titleDialog = signal('Widget Options');
   public formMaster!: UntypedFormGroup;
   public unitList: { default?: string, conversions?: IUnitGroup[] } = {};
-  public isPathArray = false;
-  public addPathEvent?: IAddNewPathObject;
-  public delPathEvent?: string;
-  public updatePathEvent?: IDynamicControl[];
   public colors: readonly { label: string; value: string }[] = [];
   protected readonly saveDisabled = signal(true);
 
@@ -186,13 +179,7 @@ export class RootModalWidgetConfigComponent implements OnInit {
       const value = (formData as Record<string, unknown>)[key];
       // handle Objects (plain objects or arrays explicitly handled below)
       if (value !== null && (Array.isArray(value) || this.isPlainObject(value))) {
-        if (key === RootModalWidgetConfigComponent.KEY_MULTI_CHILD_CTRLS) {
-          groups.addControl(key, this.fb.array([]));
-          const fa = groups.get(key) as UntypedFormArray;
-          (value as IDynamicControl[]).forEach((ctrl: IDynamicControl) => {
-            fa.push(this.generateCtrlArray(ctrl));
-          });
-        } else if (key === RootModalWidgetConfigComponent.KEY_DISPLAY_SCALE) {
+        if (key === RootModalWidgetConfigComponent.KEY_DISPLAY_SCALE) {
           groups.addControl(key, this.generateFormGroups(value, key));
         } else if (key === RootModalWidgetConfigComponent.KEY_GAUGE) {
           groups.addControl(key, this.generateFormGroups(value, key));
@@ -202,34 +189,18 @@ export class RootModalWidgetConfigComponent implements OnInit {
           groups.addControl(key, this.generateFormGroups(value, key));
         } else if (key === RootModalWidgetConfigComponent.KEY_PATHS) {
           const pathsValue = value as Record<string, unknown>;
-          if (this.widgetConfig.multiChildCtrls !== undefined) {
-            this.isPathArray = true;
-            groups.addControl(key, this.fb.array([]));
-            const fa = groups.get(key) as UntypedFormArray;
-            Object.keys(pathsValue).forEach(pathKey => {
-              const pathObj = pathsValue[pathKey] as IWidgetPath;
-              if (pathObj) {
-                const pathGroup = this.generatePathArray(pathKey, pathObj);
-                if (pathObj.isPathConfigurable === false) {
-                  pathGroup.disable(); // disables validation, but value is kept in getRawValue()
-                }
-                fa.push(pathGroup);
+          const pathsGroup = this.fb.group({});
+          Object.keys(pathsValue).forEach(pathKey => {
+            const pathObj = pathsValue[pathKey] as IWidgetPath;
+            if (pathObj) {
+              const pathGroup = this.generateFormGroups(pathObj, pathKey);
+              if (pathObj.isPathConfigurable === false) {
+                pathGroup.disable(); // disables validation,
               }
-            });
-          } else {
-            const pathsGroup = this.fb.group({});
-            Object.keys(pathsValue).forEach(pathKey => {
-              const pathObj = pathsValue[pathKey] as IWidgetPath;
-              if (pathObj) {
-                const pathGroup = this.generateFormGroups(pathObj, pathKey);
-                if (pathObj.isPathConfigurable === false) {
-                  pathGroup.disable(); // disables validation,
-                }
-                pathsGroup.addControl(pathKey, pathGroup);
-              }
-            });
-            groups.addControl(key, pathsGroup);
-          }
+              pathsGroup.addControl(pathKey, pathGroup);
+            }
+          });
+          groups.addControl(key, pathsGroup);
         } else if (Array.isArray(value)) {
           groups.addControl(key, new UntypedFormControl(value));
         } else {
@@ -270,84 +241,6 @@ export class RootModalWidgetConfigComponent implements OnInit {
     return groups;
   }
 
-  private generatePathArray(pathKey: string, formData: IWidgetPath): UntypedFormGroup {
-    // use addControl for formGroup and addControl for formControl
-    const fg = new UntypedFormGroup({});
-    Object.keys(formData).forEach(key => {
-      const pathKeyName = key as keyof IWidgetPath;
-      fg.addControl(key, this.generatePathFields(pathKeyName, formData[pathKeyName]));
-    });
-    return fg;
-  }
-
-  private generatePathFields(key: keyof IWidgetPath, value: unknown): UntypedFormControl {
-    let ctrl = new UntypedFormControl(value);
-
-    switch (key) {
-      case "path": ctrl = new UntypedFormControl(value);
-        break;
-
-      case "source": ctrl = new UntypedFormControl(value, Validators.required);
-        break;
-
-      case "sampleTime": ctrl = new UntypedFormControl(value, Validators.required);
-        break;
-
-      default: ctrl = new UntypedFormControl(value);
-        break;
-    }
-    return ctrl;
-  }
-
-  private generateCtrlArray(formData: IDynamicControl): UntypedFormGroup {
-    const fg = this.fb.group(formData);
-    const ctrlLabel = fg.get('ctrlLabel');
-    ctrlLabel?.addValidators(Validators.required);
-    return fg;
-  }
-
-  public addPathGroup(e: IAddNewPathObject): void {
-    this.addPathEvent = e;
-  }
-
-  public updatePath(ctrlUpdates: IDynamicControl[]): void {
-    ctrlUpdates.forEach(ctrl => {
-      const pathsFormArray = this.formMaster.get('paths') as UntypedFormArray;
-
-      pathsFormArray.controls.forEach(control => {
-        const fg = control as UntypedFormGroup;
-        const pathIDCtrl = fg.get('pathID') as UntypedFormControl;
-        if (pathIDCtrl.value == ctrl.pathID) {
-          fg.controls['description'].setValue(ctrl.ctrlLabel);
-          fg.controls['pathType'].setValue(ctrl.isNumeric ? 'number' : 'boolean');
-          this.updatePathEvent = ctrlUpdates;
-        }
-      });
-    });
-  }
-
-  public deletePath(e: IDeleteEventObj): void {
-    const pathsFormArray = this.formMaster.get('paths') as UntypedFormArray;
-    let i = 0;
-    pathsFormArray.controls.forEach(control => {
-      const fg = control as UntypedFormGroup;
-      const pathIDCtrl = fg.get('pathID') as UntypedFormControl;
-      if (pathIDCtrl.value == e.pathID) {
-        pathsFormArray.removeAt(i);
-      } else {
-        i++
-      }
-    });
-
-    const multiCtrlFormArray = this.formMaster.get('multiChildCtrls') as UntypedFormArray;
-    multiCtrlFormArray.removeAt(e.ctrlIndex);
-
-    this.delPathEvent = e.pathID;
-
-    // Explicitly update the form's value object
-    this.formMaster.updateValueAndValidity();
-  }
-
   get datachartPathControl(): UntypedFormControl {
     return this.formMaster.get('datachartPath') as UntypedFormControl;
   }
@@ -377,14 +270,12 @@ export class RootModalWidgetConfigComponent implements OnInit {
   }
 
   /**
-   * Whether the Paths tab has something to set: a path list (paths are added from another tab) or at
-   * least one configurable path. A widget whose paths are all fixed, such as a device widget's
+   * Whether the Paths tab has something to set: at least one configurable path. A widget whose paths are all fixed, such as a device widget's
    * discovery path, has no Paths tab.
    */
   get hasConfigurablePaths(): boolean {
     const paths = this.widgetConfig?.paths;
     if (!paths) return false;
-    if (Array.isArray(paths)) return true;
     return Object.values(paths).some(path => path?.isPathConfigurable !== false);
   }
 
@@ -477,10 +368,6 @@ export class RootModalWidgetConfigComponent implements OnInit {
 
   get dateFormatToControl(): UntypedFormControl {
     return this.formMaster.get('dateFormat') as UntypedFormControl;
-  }
-
-  get multiChildCtrlsToControl(): UntypedFormArray {
-    return this.formMaster.get('multiChildCtrls') as UntypedFormArray;
   }
 
   submitConfig() {

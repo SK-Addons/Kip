@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Chart, ChartConfiguration, ChartDataset, Color, LegendItem } from 'chart.js';
 import 'chartjs-adapter-date-fns';
-import { IPathArray, IWidget, IWidgetPath } from '../../../core/interfaces/widgets-interface';
+import { IWidget, IWidgetPath } from '../../../core/interfaces/widgets-interface';
 import { IKipSeriesDefinition } from '../../../core/contracts/kip-series-contract';
 import {
   describeElectricalDualAxisSeries,
@@ -455,11 +455,7 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
   }
 
   private getWidgetPathConfig(widget: IWidget | null | undefined, pathKey: string): IWidgetPath | undefined {
-    const paths = widget?.config?.paths;
-    if (!paths || Array.isArray(paths)) {
-      return undefined;
-    }
-    return (paths as IPathArray)[pathKey];
+    return widget?.config?.paths?.[pathKey];
   }
 
   private resolveConvertUnitTo(rawPath?: string): string | null {
@@ -468,7 +464,7 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
       return null;
     }
 
-    if (widgetConfig.paths && !Array.isArray(widgetConfig.paths)) {
+    if (widgetConfig.paths) {
       if (rawPath) {
         for (const key of Object.keys(widgetConfig.paths)) {
           const pathCfg = this.getWidgetPathConfig(this.data.widget, key);

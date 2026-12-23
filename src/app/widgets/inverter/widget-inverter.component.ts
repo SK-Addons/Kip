@@ -88,9 +88,7 @@ export class WidgetInverterComponent {
   protected readonly pvManual = signal<number | null>(null);
   protected readonly showAcPv = computed(() => this.runtime.options()?.inverterShowAcPv === true);
   private readonly pvManualPath = computed(() => {
-    const paths = this.runtime.options()?.paths;
-    const path = paths && !Array.isArray(paths) ? (paths as Record<string, { path?: unknown } | undefined>)['acPvPower']?.path : undefined;
-    return typeof path === 'string' && path.trim() ? path.trim() : null;
+    return this.runtime.options()?.paths?.['acPvPower']?.path?.trim() || null;
   });
   /** Power path(s) of each PV inverter found, for their display ranges: the total, else per line. */
   private readonly pvPaths = new Map<string, { total?: string; lines: Record<string, string> }>();

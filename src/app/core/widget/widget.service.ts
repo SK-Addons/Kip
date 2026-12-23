@@ -2,6 +2,7 @@ import { inject, Injectable, Type } from '@angular/core';
 import { PluginConfigClientService } from '../plugin/plugin-config-client.service';
 import { AuthenticationService } from '../session/authentication.service';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import { withListPaths } from './widget-options';
 import { WIDGET_CATEGORIES, WIDGET_DEFINITIONS, type WidgetDefinition } from './widget-definition';
 
 /** A plugin a widget needs, as the widget list shows it. */
@@ -78,6 +79,18 @@ export class WidgetService {
   /** The definition of a widget type; undefined when it is unknown. */
   public getDefinition(selector: string): WidgetDefinition | undefined {
     return this._definitions.find(widget => widget.selector === selector);
+  }
+
+  /**
+   * The config of a widget with all the paths it follows in `paths`, those of its lists included (`withListPaths()`).
+   *
+   * @param selector The widget's type.
+   * @param config Its config.
+   * @returns The config to follow, not to save.
+   * @example this.streams.applyDataConfigDiff(widgetService.withListPaths('widget-boolean-switch', config));
+   */
+  public withListPaths(selector: string, config: IWidgetSvcConfig): IWidgetSvcConfig {
+    return withListPaths(config, this.getDefinition(selector)?.options);
   }
 
   /**

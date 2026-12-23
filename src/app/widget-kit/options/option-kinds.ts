@@ -1,12 +1,13 @@
 import type { Type } from '@angular/core';
 import { disabled, type FieldTree, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
-import type { WidgetOption } from '../../core/widget/widget-options';
+import { valueAt, type WidgetOption } from '../../core/widget/widget-options';
 import { ColorOptionComponent } from './color-option/color-option.component';
 import { colorRules } from './color-option/color-rules';
 import { NumberOptionComponent } from './number-option/number-option.component';
 import { numberRules } from './number-option/number-rules';
 import { SelectOptionComponent } from './select-option/select-option.component';
 import { TextOptionComponent } from './text-option/text-option.component';
+import { textRules } from './text-option/text-rules';
 import { ToggleOptionComponent } from './toggle-option/toggle-option.component';
 
 interface OptionKind<O extends WidgetOption> {
@@ -21,41 +22,36 @@ interface OptionKind<O extends WidgetOption> {
  * `core/widget/widget-options.ts` and its line in this list.
  */
 export const OPTION_KINDS: { [K in WidgetOption['kind']]: OptionKind<Extract<WidgetOption, { kind: K }>> } = {
-  text: { control: TextOptionComponent },
+  text: { control: TextOptionComponent, rules: textRules },
   number: { control: NumberOptionComponent, rules: numberRules },
   toggle: { control: ToggleOptionComponent },
   select: { control: SelectOptionComponent },
   color: { control: ColorOptionComponent, rules: colorRules }
 };
 
-/** The part of a form or of its schema that a key such as `gauge.showPitch` names. */
-function at(root: unknown, key: string): unknown {
-  return key.split('.').reduce((part, name) => (part as Record<string, unknown>)[name], root);
-}
-
 /**
  * The field of the form that an option sets.
  *
- * @param form The form on the widget's config.
+ * @param form The form on the widget's config, or the part of it on an item of a list.
  * @param option The option.
  * @returns Its field.
  * @example fieldOf(this.form, { kind: 'toggle', key: 'gauge.showPitch', label: 'Show Pitch' })
  */
-export function fieldOf(form: object, option: WidgetOption): FieldTree<unknown> {
-  return at(form, option.key) as FieldTree<unknown>;
+export function fieldOf(form: object, option: { key: string }): FieldTree<unknown> {
+  return valueAt(form, option.key);
 }
 
 /**
  * The rules of the form that come from the options: those of each kind, and what can be changed now. To call in the
  * form's schema.
  *
- * @param config The root of the schema: the widget's config.
+ * @param config The widget's config in the schema, or an item of a list.
  * @param options The widget's options, groups opened (`flatOptions`).
  * @example form(this.config, config => widgetOptionRules(config, flatOptions(OPTIONS)))
  */
 export function widgetOptionRules<C extends object>(config: SchemaPathTree<C>, options: readonly WidgetOption[]): void {
   for (const option of options) {
-    const field = at(config, option.key) as SchemaPath<unknown>;
+    const field = valueAt<SchemaPath<unknown>>(config, option.key);
     if (option.enabledWhen) {
       disabled(field, { when: ({ valueOf }) => !option.enabledWhen!(valueOf(config as SchemaPath<C>)) });
     }

@@ -1,0 +1,33 @@
+@for (item of items(); track item.id) {
+  <mat-card appearance="filled" class="form-card">
+    <mat-card-content class="item">
+      <div class="fields">
+        @for (entry of item.entries; track $index) {
+          @if (entry.kind === 'path') {
+            <path-option class="path" [field]="entry.field" [spec]="entry.spec" [choice]="choice()" />
+          } @else {
+            <widget-option class="field" [class.text]="entry.option.kind === 'text'" [option]="entry.option" [field]="entry.field" />
+          }
+        }
+      </div>
+      <div class="actions">
+        @if (!$first) {
+          <button mat-icon-button class="up" type="button" [attr.aria-label]="'Move ' + option().itemLabel + ' up in the list'" (click)="move($index, -1)">
+            <mat-icon>arrow_drop_up</mat-icon>
+          </button>
+        }
+        @if (!$last) {
+          <button mat-icon-button class="down" type="button" [attr.aria-label]="'Move ' + option().itemLabel + ' down in the list'" (click)="move($index, 1)">
+            <mat-icon>arrow_drop_down</mat-icon>
+          </button>
+        }
+        <button mat-icon-button class="delete" type="button" [attr.aria-label]="'Delete ' + option().itemLabel" (click)="remove($index)">
+          <mat-icon>delete</mat-icon>
+        </button>
+      </div>
+    </mat-card-content>
+  </mat-card>
+}
+<button class="add" type="button" mat-mini-fab [attr.aria-label]="'Add ' + option().itemLabel" (click)="add()">
+  <mat-icon>add</mat-icon>
+</button>

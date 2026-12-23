@@ -1,7 +1,7 @@
 import { reflectComponentType } from '@angular/core';
 import { describe, expect, it } from 'vitest';
 import { get } from 'lodash-es';
-import { flatOptions } from '../core/widget/widget-options';
+import { flatOptions, listOptions } from '../core/widget/widget-options';
 import { WIDGET_REGISTRY } from './widget-registry';
 
 describe('WIDGET_REGISTRY', () => {
@@ -19,7 +19,11 @@ describe('WIDGET_REGISTRY', () => {
   });
 
   it.each(WIDGET_REGISTRY.filter(widget => widget.options))('$selector has a default value for each of its options', widget => {
-    const missing = flatOptions(widget.options!).map(option => option.key).filter(key => get(widget.defaultConfig, key) === undefined);
+    const lists = listOptions(widget.options!);
+    const missing = [
+      ...[...flatOptions(widget.options!), ...lists].map(option => option.key).filter(key => get(widget.defaultConfig, key) === undefined),
+      ...lists.flatMap(list => list.options.map(option => option.key).filter(key => get(list.newItem, key) === undefined))
+    ];
 
     expect(missing).toEqual([]);
   });

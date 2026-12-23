@@ -21,26 +21,37 @@
           </div>
         </div>
       </mat-tab>
+      @for (list of lists; track list.option.key) {
+        <mat-tab [label]="list.option.label">
+          <ng-template mat-tab-label>
+            <ng-container *ngTemplateOutlet="tabLabel; context: { $implicit: list.option.label, invalid: list.field().invalid() }" />
+          </ng-template>
+          <div class="paths">
+            <list-option [option]="list.option" [field]="list.field" [choice]="pathChoice()" />
+            <ng-container *ngTemplateOutlet="ownPaths" />
+          </div>
+        </mat-tab>
+      }
       @if (pathFields.length) {
         <mat-tab label="Paths">
           <ng-template mat-tab-label>
-            <span class="tab-label" [class.invalid]="pathsInvalid()">
-              @if (pathsInvalid()) {
-                <mat-icon class="tab-label-icon" aria-hidden="true">error</mat-icon>
-              }
-              Paths
-              @if (pathsInvalid()) {
-                <span class="cdk-visually-hidden">(has errors)</span>
-              }
-            </span>
+            <ng-container *ngTemplateOutlet="tabLabel; context: { $implicit: 'Paths', invalid: pathsInvalid() }" />
           </ng-template>
           <div class="paths">
             @for (path of pathFields; track path.key) {
-              <path-option [field]="path.field" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
+              <mat-card appearance="filled" class="form-card">
+                <mat-card-content>
+                  <span class="error-label path-title" [class.invalid]="path.field().invalid()">
+                    @if (path.field().invalid()) {
+                      <mat-icon class="error-icon" aria-hidden="true">error</mat-icon>
+                    }
+                    {{ path.field().value().description }}
+                  </span>
+                  <path-option [field]="settingsOf(path.field)" [spec]="path.field().value()" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
+                </mat-card-content>
+              </mat-card>
             }
-            @if (ownPathsField) {
-              <mat-checkbox [formField]="ownPathsField">Restrict to own vessel</mat-checkbox>
-            }
+            <ng-container *ngTemplateOutlet="ownPaths" />
           </div>
         </mat-tab>
       }
@@ -52,3 +63,21 @@
     <button type="submit" mat-flat-button [disabled]="form().invalid()">Save</button>
   </mat-dialog-actions>
 </form>
+
+<ng-template #tabLabel let-label let-invalid="invalid">
+  <span class="error-label" [class.invalid]="invalid">
+    @if (invalid) {
+      <mat-icon class="error-icon" aria-hidden="true">error</mat-icon>
+    }
+    {{ label }}
+    @if (invalid) {
+      <span class="cdk-visually-hidden">(has errors)</span>
+    }
+  </span>
+</ng-template>
+
+<ng-template #ownPaths>
+  @if (ownPathsField) {
+    <mat-checkbox [formField]="ownPathsField">Restrict to own vessel</mat-checkbox>
+  }
+</ng-template>

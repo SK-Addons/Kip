@@ -1,17 +1,17 @@
 import { Directive, computed, signal } from '@angular/core';
 import { cloneDeep, merge } from 'lodash-es';
-import type { IPathArray, IWidgetSvcConfig } from '../interfaces/widgets-interface';
+import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
 
 /**
  * A path the widget declares not configurable (`isPathConfigurable: false`) belongs to the code:
  * its default replaces whatever a saved config holds, so a changed root or sample time in the code
- * reaches widgets saved before. List paths (`IWidgetPath[]`) are the user's and are left alone.
+ * reaches widgets saved before.
  */
 function withFixedPaths(merged: IWidgetSvcConfig, base: IWidgetSvcConfig): IWidgetSvcConfig {
   const defaults = base.paths;
-  if (!defaults || Array.isArray(defaults) || !merged.paths || Array.isArray(merged.paths)) return merged;
+  if (!defaults || !merged.paths) return merged;
   for (const [key, path] of Object.entries(defaults)) {
-    if (path?.isPathConfigurable === false) (merged.paths as IPathArray)[key] = cloneDeep(path);
+    if (path?.isPathConfigurable === false) merged.paths[key] = cloneDeep(path);
   }
   return merged;
 }
