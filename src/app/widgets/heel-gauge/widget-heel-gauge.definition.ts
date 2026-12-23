@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-heel-gauge.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-heel-gauge.config';
 
 export const heelGaugeWidget: WidgetDefinition = {
   selector: 'widget-heel-gauge',
@@ -12,5 +12,6 @@ export const heelGaugeWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Gauge',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-heel-gauge.component').then(m => m.WidgetHeelGaugeComponent),
 };

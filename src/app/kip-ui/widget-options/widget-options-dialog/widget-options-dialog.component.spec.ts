@@ -21,6 +21,8 @@ import type { WidgetOptions } from '../../../core/widget/widget-options';
 import * as horizon from '../../../widgets/horizon/widget-horizon.config';
 import * as numeric from '../../../widgets/numeric/widget-numeric.config';
 import * as switchPanel from '../../../widgets/boolean-switch/widget-boolean-switch.config';
+import * as radial from '../../../widgets/gauge-ng-radial/widget-gauge-ng-radial.config';
+import * as steel from '../../../widgets/gauge-steel/widget-gauge-steel.config';
 import * as windsteer from '../../../widgets/windsteer/widget-windsteer.config';
 import { ensureTestIconsReady } from '../../../../test-helpers/icon-test-utils';
 import { WidgetOptionsDialogComponent, type WidgetOptionsDialogData } from './widget-options-dialog.component';
@@ -92,7 +94,7 @@ describe('WidgetOptionsDialogComponent', () => {
           provide: DataService, useValue: {
             getPathsAndMetaByType: (type: string, putOnly: boolean, _zones: boolean, ownOnly: boolean) => Object.entries(PATHS)
               .filter(([path, known]) => (known.type ?? 'number') === type && (!putOnly || known.put) && (!ownOnly || path.startsWith('self.')))
-             .map(([path, { meta }]) => ({ path, meta })),
+              .map(([path, { meta }]) => ({ path, meta })),
             getPathObject: (path: string) => PATHS[path] ? { sources: Object.fromEntries(PATHS[path].sources.map(source => [source, {}])) } : null,
             getPathMeta: (path: string) => PATHS[path]?.meta ?? null
           }
@@ -269,6 +271,33 @@ describe('WidgetOptionsDialogComponent', () => {
       expect(await Promise.all((await field.getOptions()).map(option => option.getText()))).toEqual([expect.stringContaining(DEPTH)]);
       expect(await filter.getValueText()).toBe('Length: m');
     });
+  });
+
+  it('shows and checks an option only while it has a meaning, and keeps its value', async () => {
+    const labels = async () => Promise.all((await loader.getAllHarnesses(MatFormFieldHarness)).map(field => field.getLabel()));
+    await open(radial, { paths: { gaugePath: { path: DEPTH, source: 'default', convertUnitTo: 'm' } }, gauge: { ...radial.DEFAULT_CONFIG.gauge!, subType: 'capacity', scaleStart: 400 } });
+    expect(await labels()).toContain('Progress Bar Start Angle');
+    expect(await labels()).not.toContain('Progress Bar Start Position');
+    expect(await errorsOf('Progress Bar Start Angle')).toEqual(['Enter a number from 1 to 360.']);
+
+    const type = await select('Gauge Type');
+    await type.open();
+    await type.clickOptions({ text: 'Measuring' });
+
+    expect(await labels()).toContain('Progress Bar Start Position');
+    expect(await labels()).not.toContain('Progress Bar Start Angle');
+    expect((await save())?.gauge).toMatchObject({ subType: 'measuring', scaleStart: 400 });
+  });
+
+  it('gives options a tab of their own', async () => {
+    await open(steel, { paths: { gaugePath: { path: DEPTH, source: 'default', convertUnitTo: 'm' } } });
+
+    await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: 'Settings' });
+    const size = await select('Dial Size');
+    await size.open();
+    await size.clickOptions({ text: '1/4' });
+
+    expect((await save())?.gauge?.radialSize).toBe('quarter');
   });
 
   describe('list of items', () => {

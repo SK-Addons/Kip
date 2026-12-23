@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-windtrends-chart.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-windtrends-chart.config';
 
 export const windtrendsChartWidget: WidgetDefinition = {
   selector: 'widget-windtrends-chart',
@@ -12,5 +12,6 @@ export const windtrendsChartWidget: WidgetDefinition = {
   defaultHeight: 8,
   category: 'Racing',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-windtrends-chart.component').then(m => m.WidgetWindTrendsChartComponent),
 };

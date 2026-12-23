@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-simple-linear.config';
+import { DEFAULT_CONFIG, OPTIONS } from './widget-simple-linear.config';
 
 export const simpleLinearWidget: WidgetDefinition = {
   selector: 'widget-simple-linear',
@@ -12,5 +12,6 @@ export const simpleLinearWidget: WidgetDefinition = {
   defaultHeight: 6,
   category: 'Gauge',
   defaultConfig: DEFAULT_CONFIG,
+  options: OPTIONS,
   load: () => import('./widget-simple-linear.component').then(m => m.WidgetSimpleLinearComponent),
 };

@@ -15,7 +15,7 @@ How the options work: `docs/architecture.md`, "Folders".
 - An option is an entry of `OPTIONS` in the widget's `.config.ts`, with a value for its key in `DEFAULT_CONFIG`. The dialog names no widget: nothing to add there.
 - A new kind of option: its type in `core/widget/widget-options.ts`, its control (and its rules, if any) in a folder of `widget-kit/options/`, its line in `option-kinds.ts`. A number input takes `kipNumberField`.
 - Items the user adds (`kind: 'list'`) hold everything of their own, path included, in one object. Do not add a second array or map matched by id.
-- An option that another one makes useless is disabled (`enabledWhen`), not hidden: its value is kept.
+- An option that another one makes useless is disabled (`enabledWhen`). One that has no meaning for the type the user chose is not shown (`shownWhen`). Both keep its value.
 
 ## Dialog of the other widgets (`widget-config/`)
 
