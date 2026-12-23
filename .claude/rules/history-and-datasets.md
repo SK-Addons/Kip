@@ -4,7 +4,6 @@ paths:
   - "src/app/core/dashboard/dashboard.service*.ts"
   - "src/app/kip-ui/dashboard/dashboard/**"
   - "src/app/kip-ui/widget-host/widget-history-chart-dialog/**"
-  - "src/app/core/contracts/electrical-history-chart.contract.ts"
 ---
 
 # History series and dataset rules
@@ -30,6 +29,6 @@ History mapping
 Widget history dialog
 - Read-only consumer: no dataset writes and no reconcile orchestration in the dialog.
 - Wildcard/template expansion is deterministic: repeated loads give the same dataset order.
-- Dual-axis charts (electrical widgets, see `electrical-history-chart.contract.ts`): metric → axis mapping is explicit; metric sets the colour, series order sets solid/dashed; line, legend and tooltip use the same stroke style; each axis title uses its metric colour.
+- Dual-axis charts (electrical widgets, see `electrical-history-chart.contract.ts`, beside the dialog): metric → axis mapping is explicit; metric sets the colour, series order sets solid/dashed; line, legend and tooltip use the same stroke style; each axis title uses its metric colour.
 - Adding dual-axis support to another widget type needs contract, dialog and regression tests together.
 - Fallback for unresolved or wildcard paths stays explicit and tested.

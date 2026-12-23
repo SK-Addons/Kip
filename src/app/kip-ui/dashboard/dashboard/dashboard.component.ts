@@ -23,7 +23,7 @@ import { WidgetHost2Component } from '../../widget-host/widget-host2/widget-host
 import { GroupWidgetComponent } from '../../widget-host/group-widget/group-widget.component';
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
 import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, GroupGridEngine, syncGroupCellHeight } from '../../../core/dashboard/gridstack.util';
-import { hideHandlesAround, isTooSmallForHandles, showHandlesAround } from '../../../core/dashboard/handles-out.util';
+import { hideHandlesAround, isTooSmallForHandles, showHandlesAround } from './handles-out.util';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
 import { DataService } from '../../../core/data/data.service';

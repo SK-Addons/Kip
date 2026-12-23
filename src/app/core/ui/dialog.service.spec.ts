@@ -32,6 +32,15 @@ describe('DialogService', () => {
     expect(titleDialog()).toBe(expected);
   });
 
+  it('opens a dialog of a widget with the component and the panel class the widget gives', () => {
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(false) } as unknown as MatDialogRef<unknown>);
+    class WidgetDialog {}
+
+    service.openWidgetDialog({ title: 'Target', component: 'ais-target', componentType: WidgetDialog }, 'ais-dialog-panel').subscribe();
+
+    expect(open.mock.calls[0][1]).toMatchObject({ panelClass: 'ais-dialog-panel', data: { componentType: WidgetDialog } });
+  });
+
   it('closes the dialogs it opened, as canceled, and not the ones of another instance', async () => {
     const dialogs = createEnvironmentInjector([DialogService], TestBed.inject(EnvironmentInjector)).get(DialogService);
     const answers: unknown[] = [];

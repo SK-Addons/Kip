@@ -37,4 +37,4 @@ A new service goes in the folder of its subject, and so does the client of an AP
 
 Both folders stay; do not merge them.
 - `interfaces/`: widget config shapes (`widgets-interface.ts`) and app-internal types.
-- `contracts/`: stable contracts shared between app modules or with the plugin (series contract, electrical family and chart contracts).
+- `contracts/`: stable contracts shared between app modules or with the plugin (series contract, electrical family contracts).

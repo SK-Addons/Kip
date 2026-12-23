@@ -17,7 +17,7 @@ import {
   TDualAxisMetric,
   TDualAxisWidgetType,
   transformDualAxisMetricValue
-} from '../../../core/contracts/electrical-history-chart.contract';
+} from './electrical-history-chart.contract';
 import { HistoryToChartMapperService } from '../../../core/history/history-to-chart-mapper.service';
 import { AppService, ITheme } from '../../../core/display/app-service';
 import { UnitsService } from '../../../core/data/units.service';

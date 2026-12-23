@@ -12,7 +12,7 @@ description: "Change the history series KIP asks its plugin to record (reconcile
 | Which series are recorded | `DashboardHistorySeriesSyncService` |
 | How they are sent to the plugin | `KipSeriesApiClientService`; a change of the contract is made in the app and the plugin together |
 | How history values become datapoints | `HistoryToChartMapperService` |
-| What the history dialog shows | the dialog, which only reads history; axes and metrics in the shared chart contract |
+| What the history dialog shows | the dialog, which only reads history; axes and metrics in `electrical-history-chart.contract.ts`, beside it |
 
 Keep the dialog's style and series order in one place, used for every widget type.
 

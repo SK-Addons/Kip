@@ -11,7 +11,6 @@ import { DialogNameComponent } from '../../kip-ui/shared/dialog-name/dialog-name
 import { RootModalWidgetConfigComponent } from '../../widget-config/root-modal-widget-config/root-modal-widget-config.component';
 import { IWidgetListPayload, WidgetsListComponent } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
 import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
-import { DialogAisTargetComponent } from '../../widgets/ais-radar/dialog-ais-target/dialog-ais-target.component';
 import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component';
 import { ISignInDialogData, SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/session/sign-in-dialog/sign-in-dialog.component';
 import { DeviceAccessDialogComponent, IDeviceAccessDialogData } from '../../kip-ui/session/device-access-dialog/device-access-dialog.component';
@@ -95,9 +94,6 @@ export class DialogService {
       case 'select-widget':
         data.componentType = WidgetsListComponent;
         break;
-      case 'ais-target':
-        data.componentType = DialogAisTargetComponent;
-        break;
     }
 
     return this.open(DialogFrameComponent,
@@ -111,10 +107,19 @@ export class DialogService {
     );
   }
 
-  public openAisDetailDialog(data: DialogComponentData): Observable<boolean> {
+  /**
+   * Opens a dialog of a widget: its content is a component of the widget, in KIP's dialog frame (title, close button).
+   *
+   * @param data The title, the widget's component (`componentType`) and what the component reads (`payload`).
+   * @param panelClass CSS class of the dialog's panel, for the widget's own styles.
+   * @returns True if the dialog closed with a positive answer.
+   * @example
+   * this.dialog.openWidgetDialog({ title, component: 'ais-target', componentType: DialogAisTargetComponent, payload }, 'ais-dialog-panel').subscribe();
+   */
+  public openWidgetDialog(data: DialogComponentData, panelClass: string): Observable<boolean> {
     return this.open<DialogFrameComponent, DialogComponentData, boolean>(DialogFrameComponent,
       {
-        panelClass: 'ais-dialog-panel',
+        panelClass,
         data: data,
         height: "",
         width: "",

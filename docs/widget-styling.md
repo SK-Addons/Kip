@@ -97,7 +97,7 @@ To change how edit mode looks, change `_grid-edit.scss` only. It draws over the 
 The code only adds what the styles cannot know:
 
 - `GroupWidgetComponent` has the element that only moves a group. Its title row and its empty areas also open the menu and the options.
-- `DashboardComponent` marks a group without room for the widget over it, and the small widget that the user pressed. The styles decide which widgets are too small for their resize controls; `core/dashboard/handles-out.util.ts` shows these around the pressed one and keeps them on the dashboard.
+- `DashboardComponent` marks a group without room for the widget over it, and the small widget that the user pressed. The styles decide which widgets are too small for their resize controls; `handles-out.util.ts`, beside it, shows these around the pressed one and keeps them on the dashboard.
 
 ## Stale data
 
