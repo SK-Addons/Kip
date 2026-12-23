@@ -10,7 +10,6 @@ import { DialogConfirmationComponent } from '../../kip-ui/shared/dialog-confirma
 import { DialogNameComponent } from '../../kip-ui/shared/dialog-name/dialog-name.component';
 import { RootModalWidgetConfigComponent } from '../../widget-config/root-modal-widget-config/root-modal-widget-config.component';
 import { IWidgetListPayload, WidgetsListComponent } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
-import { UpgradeConfigComponent } from '../config-upgrade/upgrade-config/upgrade-config.component';
 import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
 import { DialogAisTargetComponent } from '../../widgets/ais-radar/dialog-ais-target/dialog-ais-target.component';
 import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component';
@@ -19,6 +18,7 @@ import { DeviceAccessDialogComponent, IDeviceAccessDialogData } from '../../kip-
 import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/dialog-choice/dialog-choice.component';
 import { firstStartPrompt, IFirstStartSituation } from '../../kip-ui/session/first-start-prompt';
 import { startFreshPrompt } from '../../kip-ui/session/start-fresh-prompt';
+import { upgradePrompt } from '../../kip-ui/session/upgrade-prompt';
 import type { WidgetDescription } from './widget.service';
 
 /** A widget chosen in the widget list. The list stays open until `closeList()`. */
@@ -94,9 +94,6 @@ export class DialogService {
     switch (data.component) {
       case 'select-widget':
         data.componentType = WidgetsListComponent;
-        break;
-      case 'upgrade-config':
-        data.componentType = UpgradeConfigComponent;
         break;
       case 'ais-target':
         data.componentType = DialogAisTargetComponent;
@@ -180,6 +177,18 @@ export class DialogService {
   }
 
   /**
+   * At startup, asks what to do about the configuration of an older KIP.
+   *
+   * @param place Where it is.
+   * @param originalStays The older KIP's file keeps the original.
+   * @returns The dialog; it closes with true to upgrade, false to start fresh.
+   * @example const upgrade = await firstValueFrom(dialogs.openUpgradeDialog('server', true).afterClosed());
+   */
+  public openUpgradeDialog(place: 'server' | 'browser', originalStays: boolean): MatDialogRef<DialogChoiceComponent, boolean> {
+    return this.openChoice(upgradePrompt(place, originalStays), true);
+  }
+
+  /**
    * Asks whether to start fresh in place of a configuration KIP cannot use.
    *
    * @param why Why, in one sentence.
@@ -234,12 +243,11 @@ export class DialogService {
 
   /**
    * At startup, asks a user or device that has no configuration on the server yet what to start from, over the
-   * startup spinner: upgrade an older KIP configuration, or keep this browser's dashboards. Nothing to choose:
-   * no question.
+   * startup spinner: keep this browser's dashboards, or start fresh. Nothing to choose: no question.
    *
    * @param situation What KIP found.
-   * @returns True to upgrade or keep, false to start fresh (also when there was nothing to ask).
-   * @example const keep = await firstValueFrom(dialogs.openFirstStartDialog({ olderConfig, browserConfig, device }));
+   * @returns True to keep, false to start fresh (also when there was nothing to ask).
+   * @example const keep = await firstValueFrom(dialogs.openFirstStartDialog({ browserConfig, device }));
    */
   public openFirstStartDialog(situation: IFirstStartSituation): Observable<boolean> {
     const question = firstStartPrompt(situation);

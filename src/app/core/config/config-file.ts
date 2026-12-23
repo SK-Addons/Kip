@@ -10,7 +10,7 @@ export const CONFIG_FILE_VERSION = 13;
 export const PREVIOUS_CONFIG_FILE_VERSION = 11;
 /** Current `configVersion` of a saved configuration (app, dashboards, theme). Older ones go through ConfigurationUpgradeService. */
 export const LATEST_CONFIG_VERSION = 13;
-/** True for the saved configuration versions that KIP upgrades by itself at startup. */
+/** True for the saved configuration versions that KIP can upgrade: 11 (KIP 3) and 12 (KIP 4). */
 export function isAutoUpgradable(version: number | undefined): version is number {
   return version === 11 || version === 12;
 }
@@ -22,6 +22,10 @@ export const SHARED_CONFIG_NAME = 'default';
 export const READ_ONLY_REFUSED_MESSAGE = 'The server no longer lets you save the configuration. Your changes last until KIP reloads.';
 export const READ_ONLY_SAVE_MESSAGE = 'Read-only access cannot save a configuration on the server.';
 export const NOT_A_CONFIGURATION_MESSAGE = 'This is not a KIP configuration: it needs its settings (app, with configVersion) and dashboards.';
+
+/** Why KIP cannot use the configuration of KIP 2, or of one before. */
+export const TOO_OLD_REASON = 'Your configuration comes from a version of KIP that is too old.';
+const NOT_KIP_REASON = 'Your saved configuration is not a KIP configuration.';
 
 /**
  * Why KIP cannot use a configuration it read. A missing or invalid setting is not a reason: it takes its default.
@@ -35,13 +39,14 @@ export function whyUnusable(value: unknown): string | null {
   const isObject = (part: unknown): boolean => !!part && typeof part === 'object' && !Array.isArray(part);
   if (!config || !isObject(config) || (Object.keys(config).length > 0 && !config.app && !config.theme && !Array.isArray(config.dashboards))
     || (Array.isArray(config.dashboards) && !config.dashboards.every(isObject))) {
-    return 'Your saved configuration is not a KIP configuration.';
+    return NOT_KIP_REASON;
   }
   const version = config.app?.configVersion;
-  if (typeof version !== 'number' || version === LATEST_CONFIG_VERSION || isAutoUpgradable(version)) return null;
+  if (config.app && typeof version !== 'number') return NOT_KIP_REASON;
+  if (version === undefined || version === LATEST_CONFIG_VERSION || isAutoUpgradable(version)) return null;
   return version > LATEST_CONFIG_VERSION
     ? 'Your configuration comes from a newer, unsupported version of KIP.'
-    : 'Your configuration comes from a version of KIP that is too old.';
+    : TOO_OLD_REASON;
 }
 
 /**

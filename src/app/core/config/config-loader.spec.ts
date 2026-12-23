@@ -58,15 +58,17 @@ describe('config loader', () => {
     it('starts with the configuration of the previous file, to upgrade it', async () => {
       const previous = { ...mine, app: { configVersion: 12 } };
       files({ 'user/11/default': ok(previous) });
-      expect(await loadFromServer(api())).toEqual({ kind: 'loaded', document: previous });
+      expect(await loadFromServer(api())).toEqual({ kind: 'loaded', document: previous, previousFile: true });
     });
 
-    it.each([
-      ['a configuration of a KIP before 3 to upgrade', { 'user/9/default': ok({ app: { configVersion: 10 } }) }, true],
-      ['nothing to upgrade', {}, false]
-    ])('finds a first start, with %s', async (_, answers, legacyUpgradeAvailable) => {
-      files(answers);
-      expect(await loadFromServer(api())).toEqual({ kind: 'missing', legacyUpgradeAvailable });
+    it('finds a first start when there is nothing', async () => {
+      files({});
+      expect(await loadFromServer(api())).toEqual({ kind: 'missing' });
+    });
+
+    it('R4 cannot use the configuration of KIP 2', async () => {
+      files({ 'user/9/default': ok({ app: { configVersion: 10 } }) });
+      expect(await loadFromServer(api())).toEqual({ kind: 'unusable', why: expect.stringContaining('too old'), document: undefined });
     });
 
     it('says when the configuration cannot be read', async () => {

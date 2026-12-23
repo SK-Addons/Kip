@@ -1,11 +1,9 @@
 import { inject, signal, Service } from '@angular/core';
-import { cloneDeep } from 'lodash-es';
-import { StorageService, Config } from '../services/storage.service';
+import { StorageService } from '../services/storage.service';
 import { ConfigService } from '../config/config.service';
 import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from '../config/config-file';
 import { readStoredJson } from '../config/config-targets';
-import { IAppConfig, IConfig, IThemeConfig } from '../interfaces/app-settings.interfaces';
-import { v10IConfig, v10IThemeConfig } from './v10-config-interface';
+import { IAppConfig, IConfig } from '../interfaces/app-settings.interfaces';
 import { GridStackWidget } from 'gridstack';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { Dashboard } from '../services/dashboard.service';
@@ -30,8 +28,7 @@ export const LOCAL_V12_BACKUP_KEY = 'configBackupV12';
 
 /**
  * Upgrades saved configurations to the current version, one step after the other:
- * - 10 (KIP 2, file version 9) -> 12
- * - 11 -> 12: 24-column grid, Host2 widgets
+ * - 11 (KIP 3) -> 12: 24-column grid, Host2 widgets
  * - 12 (KIP 4) -> 13: gridstack's widget format, `selector`/`input` become `component`/`props`
  *
  * Shared configurations go from the previous file to the current one, which leaves the originals for the older
@@ -47,84 +44,22 @@ export class ConfigurationUpgradeService {
   public error = signal<string | null>(null);
   public messages = signal<string[]>([]);
 
-  // Source versions we support upgrading FROM (remote file version & app.configVersion)
-  private readonly legacyFileVersion = 9;
-  private readonly legacyConfigVersion = 10;
-
-  // Static mapping of old widget.type to new selector values
-  private static readonly widgetTypeToSelectorMap: Record<string, string> = {
-    'WidgetNumeric': 'widget-numeric',
-    'WidgetTextGeneric': 'widget-text',
-    'WidgetDateGeneric': 'widget-datetime',
-    'WidgetBooleanSwitch': 'widget-boolean-switch',
-    'WidgetBlank': 'widget-blank',
-    'WidgetStateComponent': 'widget-button',
-    'WidgetSimpleLinearComponent': 'widget-simple-linear',
-    'WidgetGaugeNgLinearComponent': 'widget-gauge-ng-linear',
-    'WidgetGaugeNgRadialComponent': 'widget-gauge-ng-radial',
-    'WidgetGaugeNgCompassComponent': 'widget-gauge-ng-compass',
-    'WidgetGaugeComponent': 'widget-gauge-steel',
-    'WidgetWindComponent': 'widget-wind-steer',
-    'WidgetFreeboardskComponent': 'widget-freeboardsk',
-    'WidgetAutopilotComponent': 'widget-autopilot',
-    'WidgetDataChart': 'widget-data-chart',
-    'WidgetRaceTimerComponent': 'widget-racetimer',
-    'WidgetIframeComponent': 'widget-iframe',
-    'WidgetTutorial': 'widget-tutorial'
-  };
-
   /**
    * Triggers the configuration upgrade flow for local or remote storage.
    *
-   * @param {number | undefined} version Optional current config version. Omit to run legacy remote migration discovery.
+   * @param {number} version The version of the active configuration: 11 or 12.
    * @returns {Promise<void>} Resolves when the selected upgrade flow has completed.
    *
    * @example
    * await this.upgradeService.runUpgrade(12);
-   *
-   * @example
-   * await this.upgradeService.runUpgrade();
    */
-  public async runUpgrade(version?: number): Promise<void> {
+  public async runUpgrade(version: number): Promise<void> {
     this.error.set(null);
     this.upgrading.set(true);
     this.messages.set([]);
 
 
-    if (version === undefined) {
-      // Remote (Signal K) configs
-      try {
-        const rootConfigs = await this._storage.listConfigs(this.legacyFileVersion);
-        for (const rootConfig of rootConfigs) {
-          const transformedConfig = await this.transformConfig(rootConfig);
-          if (!transformedConfig) continue; // skip if not eligible
-
-          try {
-            // Write upgraded config to current active file version
-            await this._storage.setConfig(
-              transformedConfig.scope,
-              transformedConfig.name,
-              transformedConfig.newConfiguration
-            );
-            // Retire legacy set in legacy file version
-            await this._storage.setConfig(
-              transformedConfig.scope,
-              transformedConfig.name,
-              transformedConfig.oldConfiguration,
-              this.legacyFileVersion
-            );
-            this.pushMsg(`[Upgrade] Configuration ${transformedConfig.scope}/${transformedConfig.name} upgraded to version ${LATEST_CONFIG_VERSION}. Old configuration patched to version 0.`);
-          } catch (error) {
-            this.pushError(`[Upgrade] Error saving configuration for ${rootConfig.name}: ${(error as Error).message}`);
-          }
-        }
-        // After processing remote configs, reload
-        void this.applyUpgrade();
-      } catch (error) {
-        this.pushError('Error fetching configuration data: ' + (error as Error).message);
-      }
-
-    } else if (isAutoUpgradable(version) && this._config.access().storage !== 'browser') {
+    if (isAutoUpgradable(version) && this._config.access().storage !== 'browser') {
       await this.upgradeSharedConfigs();
 
     } else if (version === 12) {
@@ -151,39 +86,6 @@ export class ConfigurationUpgradeService {
       localStorage.setItem('appConfig', JSON.stringify(upgradedConfig.app));
       localStorage.setItem('dashboardsConfig', JSON.stringify(upgradedConfig.dashboards));
       localStorage.setItem('themeConfig', JSON.stringify(upgradedConfig.theme));
-      void this.applyUpgrade();
-    } else {
-      // LocalStorage upgrade path for config version 10
-      const localStorageConfig = {} as v10IConfig;
-      localStorageConfig.app = this.fromBrowser('appConfig');
-      localStorageConfig.widget = this.fromBrowser('widgetConfig');
-      localStorageConfig.layout = this.fromBrowser('layoutConfig');
-      localStorageConfig.theme = this.fromBrowser('themeConfig');
-
-      const transformedApp = this.transformApp(localStorageConfig.app as IAppConfig);
-      if (!transformedApp) {
-        this.pushError('[Upgrade] Invalid local app configuration. Aborting migration.');
-        this.upgrading.set(false);
-        return;
-      }
-      const datasetInfo = this.extractAppDatasets(transformedApp);
-      const transformedTheme = this.transformTheme(localStorageConfig.theme);
-      const rootSplits = localStorageConfig.layout?.rootSplits || [];
-      const splitSets = localStorageConfig.layout?.splitSets || [];
-      const widgets = localStorageConfig.widget?.widgets || [];
-
-      const dashboards: Dashboard[] = rootSplits.map((rootSplitUUID: string, i: number) => {
-        const configuration = this.extractWidgetsFromSplitSets(splitSets, widgets, rootSplitUUID);
-        return { id: rootSplitUUID, name: `Dashboard ${i + 1}`, configuration };
-      });
-
-      this.migrateDatasetsToDataCharts(datasetInfo, dashboards);
-      this.migrateUseNeedleToEnableNeedle(dashboards);
-      const upgraded = this.convertV12ToV13({ app: transformedApp, theme: transformedTheme, dashboards });
-
-      localStorage.setItem('appConfig', JSON.stringify(upgraded.app));
-      localStorage.setItem('dashboardsConfig', JSON.stringify(upgraded.dashboards));
-      localStorage.setItem('themeConfig', JSON.stringify(transformedTheme));
       void this.applyUpgrade();
     }
   }
@@ -299,92 +201,6 @@ export class ConfigurationUpgradeService {
     });
   }
 
-  /** Retire old configs without migrating (start fresh) */
-  public startFresh(): void {
-    this.error.set(null);
-    this.upgrading.set(true);
-
-    // This browser, or a first start on the server: the older configurations are retired, then KIP starts fresh.
-    if (this._config.access().storage === 'browser' || this._config.document() === null) {
-      this._storage.listConfigs(this.legacyFileVersion)
-        .then(async (rootConfigs: Config[]) => {
-          for (const rootConfig of rootConfigs) {
-            const oldConfiguration = await this._storage.getConfig(rootConfig.scope, rootConfig.name, this.legacyFileVersion) as unknown as IConfig;
-            if (oldConfiguration.app) {
-              oldConfiguration.app.configVersion = 0; // retire
-            }
-            try {
-              // Await the retire write for BOTH scopes so it completes before the
-              // finally() block starts fresh. Mirror the awaited setConfig pattern used by runUpgrade().
-              await this._storage.setConfig(rootConfig.scope, rootConfig.name, oldConfiguration, this.legacyFileVersion);
-              this.pushMsg(`[Retired] Configuration ${rootConfig.scope}/${rootConfig.name} patched to version 0.`);
-            } catch {
-              this.pushError(`[Upgrade] Error saving configuration for ${rootConfig.name}.`);
-            }
-          }
-        })
-        .catch(error => this.pushError('Error fetching configuration data: ' + (error as Error).message))
-        .finally(() => {
-          this.upgrading.set(false);
-          void this._config.resetConfiguration();
-          // close handled by component dialog
-        });
-    } else {
-      const localStorageConfig: IConfig = { app: null, dashboards: [], theme: null };
-      localStorageConfig.app = this.fromBrowser('appConfig');
-      localStorageConfig.theme = this.fromBrowser('themeConfig');
-      if (localStorageConfig.app) {
-        localStorageConfig.app.configVersion = LATEST_CONFIG_VERSION; // baseline fresh
-        localStorageConfig.app.nightModeBrightness = 0.27;
-      }
-      if (localStorageConfig.theme) {
-        localStorageConfig.theme.themeName = '';
-      }
-      localStorage.setItem('appConfig', JSON.stringify(localStorageConfig.app));
-      localStorage.setItem('themeConfig', JSON.stringify(localStorageConfig.theme));
-      localStorage.removeItem('widgetConfig');
-      localStorage.removeItem('layoutConfig');
-      this.upgrading.set(false);
-    }
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private async transformConfig(rootConfig: Config): Promise<any> {
-    const config = await this._storage.getConfig(rootConfig.scope, rootConfig.name, this.legacyFileVersion) as unknown as v10IConfig;
-    if (!config.app) {
-      this.pushError(`[Upgrade Service] ${rootConfig.scope}/${rootConfig.name} is missing app config. Skipping.`);
-      return null;
-    }
-    if (config.app.configVersion !== this.legacyConfigVersion) {
-      this.pushError(`[Upgrade Service] ${rootConfig.scope}/${rootConfig.name} is not an upgradable version ${this.legacyConfigVersion} config. Skipping.`);
-      return null;
-    }
-    const transformedApp = this.transformApp(config.app as IAppConfig);
-    if (!transformedApp) {
-      this.pushError(`[Upgrade Service] ${rootConfig.scope}/${rootConfig.name} failed to transform app config. Skipping.`);
-      return null;
-    }
-    const datasetInfo = this.extractAppDatasets(transformedApp);
-    const transformedTheme = this.transformTheme(config.theme);
-    const rootSplits = config.layout?.rootSplits || [];
-    const splitSets = config.layout?.splitSets || [];
-    const widgets = config.widget?.widgets || [];
-    const dashboards: Dashboard[] = rootSplits.map((rootSplitUUID: string, i: number) => {
-      const configuration = this.extractWidgetsFromSplitSets(splitSets, widgets, rootSplitUUID);
-      return { id: rootSplitUUID, name: `Dashboard ${i + 1}`, configuration };
-    });
-    this.migrateDatasetsToDataCharts(datasetInfo, dashboards);
-    this.migrateUseNeedleToEnableNeedle(dashboards);
-    const oldConf: v10IConfig = cloneDeep(config);
-    oldConf.app.configVersion = 0; // retired
-    return {
-      scope: rootConfig.scope,
-      name: rootConfig.name,
-      newConfiguration: this.convertV12ToV13({ app: transformedApp, theme: transformedTheme, dashboards }),
-      oldConfiguration: oldConf
-    };
-  }
-
   private extractAppDatasets(transformedApp: IAppConfig): DataChartConfigUpdate[] {
     if (!transformedApp || !Array.isArray(transformedApp.dataSets)) return [];
     let updatedDatasetCount = 0;
@@ -449,46 +265,6 @@ export class ConfigurationUpgradeService {
         }
       }
     });
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private transformWidget(config: any, widgetType: string): any {
-    if (config.color === 'white') config.color = 'contrast';
-    if (config.textColor) {
-      switch (config.textColor) {
-        case 'text': config.color = 'contrast'; break;
-        case 'primary': config.color = 'blue'; break;
-        case 'accent': config.color = 'yellow'; break;
-        case 'warn': config.color = 'purple'; break;
-        case 'nobar':
-          if (widgetType === 'WidgetGaugeNgLinearComponent') {
-            config.color = 'blue';
-            config.gauge = config.gauge || {};
-            config.gauge.useNeedle = false;
-          }
-          break;
-        default: config.color = config.textColor;
-      }
-      delete config.textColor;
-    }
-    return config;
-  }
-
-  private transformApp(app: IAppConfig): IAppConfig | null {
-    if (!app) return null;
-    const clone = cloneDeep(app);
-    clone.nightModeBrightness = 0.27;
-    clone.splitShellEnabled = false;
-    clone.splitShellSide = "left";
-    clone.splitShellWidth = 0.2;
-    clone.splitShellSwipeDisabled = false;
-    return clone;
-  }
-
-  private transformTheme(theme: v10IThemeConfig): IThemeConfig | null {
-    if (!theme) return null;
-    const themeConfig: IThemeConfig = { themeName: '' };
-    return themeConfig;
   }
 
   private upgradeV11Config(config: IConfig): IConfig {
@@ -645,40 +421,6 @@ export class ConfigurationUpgradeService {
     if (dimensionUpdatedCount) {
       this.pushMsg(`[Upgrade] Doubled grid metrics for ${dimensionUpdatedCount} non-zero (w/h/x/y) entries.`);
     }
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private extractWidgetsFromSplitSets(splitSets: any[], widgets: any[], rootSplitUUID: string): ILegacyGridWidget[] {
-    const widgetMap = new Map(widgets.map(widget => [widget.uuid, widget]));
-    const extractedWidgets: ILegacyGridWidget[] = [];
-    const issues: string[] = [];
-    let x = 0; let y = 0; // grid cursor
-    const gridWidth = 24; const gridHeight = 24; const widgetWidth = 3; const widgetHeight = 3;
-    const traverseSplitSets = (splitSetUUID: string) => {
-      const splitSet = splitSets.find(set => set.uuid === splitSetUUID);
-      if (!splitSet) { issues.push(`Missing splitSet with UUID: ${splitSetUUID}`); return; }
-      splitSet.splitAreas.forEach((area: { type: string; uuid: string }) => {
-        if (area.type === 'widget') {
-          const widget = widgetMap.get(area.uuid);
-          if (widget) {
-            if (widget.type === 'WidgetBlank') { return; }
-            if (y + widgetHeight > gridHeight) { issues.push(`No space left for widget: ${widget.uuid}`); return; }
-            const selector = ConfigurationUpgradeService.widgetTypeToSelectorMap[widget.type] || 'widget-unknown';
-            const transformedConfig = this.transformWidget(widget.config, widget.type);
-            extractedWidgets.push({
-              id: widget.uuid,
-              selector: 'widget-host2',
-              input: { widgetProperties: { type: selector, uuid: widget.uuid, config: transformedConfig } },
-              x, y, w: widgetWidth, h: widgetHeight
-            });
-            x += widgetWidth; if (x >= gridWidth) { x = 0; y += widgetHeight; }
-          } else { issues.push(`Missing widget with UUID: ${area.uuid}`); }
-        } else if (area.type === 'splitSet') { traverseSplitSets(area.uuid); }
-      });
-    };
-    traverseSplitSets(rootSplitUUID);
-    if (issues.length) { this.pushMsg('Transformation Issues: ' + issues.join('; ')); }
-    return extractedWidgets;
   }
 
   /** KIP takes the upgraded configuration, as it is saved, without reloading, and opens its first dashboard. */

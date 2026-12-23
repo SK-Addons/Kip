@@ -9,7 +9,7 @@ import { ToastService } from '../services/toast.service';
 import type { Dashboard } from '../services/dashboard.service';
 import { isKipConfiguration, LATEST_CONFIG_VERSION, NOT_A_CONFIGURATION_MESSAGE, READ_ONLY_SAVE_MESSAGE, whyUnusable } from './config-file';
 import type { TConfigStorage } from './config-access';
-import { blankConfig, loadFromBrowser, loadFromServer, loadReadOnly, startingConfig, TConfigLoad } from './config-loader';
+import { checked, blankConfig, loadFromBrowser, loadFromServer, loadReadOnly, startingConfig, TConfigLoad } from './config-loader';
 import { DemoAppConfig, DemoDashboardsConfig, DemoThemeConfig } from '../../../default-config/config.demo.const';
 import { DEFAULT_SETTINGS, IKipSettings, normalizeSettings, settingsOf, TSettingKey } from './config-settings';
 import { ConfigWriterService } from './config-writer.service';
@@ -183,10 +183,8 @@ export const ConfigService = signalStore(
       async loadForSession(): Promise<TConfigLoad> {
         patchState(store, { status: 'loading' });
         store._writer.setActive(false);
-        const found = await loaders[store.access().storage]();
+        const found = checked(await loaders[store.access().storage]());
         if (found.kind !== 'loaded') return found;
-        const why = whyUnusable(found.document);
-        if (why) return { kind: 'unusable', why, document: found.document };
         load(found.document);
         return found;
       },

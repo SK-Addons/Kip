@@ -19,8 +19,7 @@ describe('ConfigurationUpgradeService', () => {
     const mockConfig = {
         access: () => ({ storage: storage() }),
         document: signal<IConfig | null>(null),
-        loadReplaced: vi.fn().mockResolvedValue({ kind: 'loaded' }),
-        resetConfiguration: vi.fn().mockResolvedValue(true)
+        loadReplaced: vi.fn().mockResolvedValue({ kind: 'loaded' })
     };
 
     beforeEach(() => {
@@ -30,7 +29,6 @@ describe('ConfigurationUpgradeService', () => {
         storage.set('server');
         mockConfig.document.set(null);
         mockConfig.loadReplaced.mockClear();
-        mockConfig.resetConfiguration.mockClear();
 
         TestBed.configureTestingModule({
             providers: [
@@ -44,34 +42,6 @@ describe('ConfigurationUpgradeService', () => {
 
     it('should be created', () => {
         expect(service).toBeTruthy();
-    });
-
-    it('should support calling runUpgrade without a version argument', async () => {
-        await service.runUpgrade();
-
-        expect(mockStorage.listConfigs).toHaveBeenCalledWith(9);
-        expect(service.error()).toBeNull();
-    });
-
-    it('startFresh retires BOTH global and user legacy configs via an awaited write before resetting', async () => {
-        // No configuration loaded (ConfigService still waits): a first start on the server.
-        mockStorage.listConfigs.mockResolvedValueOnce([
-            { scope: 'global', name: 'gconf' },
-            { scope: 'user', name: 'uconf' }
-        ]);
-        mockStorage.getConfig.mockImplementation(async () => ({ app: { configVersion: 10 } }));
-
-        service.startFresh();
-
-        // The reset (which reloads the page) must run only after retiring completes.
-        await vi.waitFor(() => expect(mockConfig.resetConfiguration).toHaveBeenCalled());
-
-        // Global must be retired via an awaited setConfig (not a deferred fire-and-forget),
-        // to legacy file version 9 with configVersion 0 — same as the user scope.
-        expect(mockStorage.setConfig).toHaveBeenCalledWith(
-            'global', 'gconf', expect.objectContaining({ app: expect.objectContaining({ configVersion: 0 }) }), 9);
-        expect(mockStorage.setConfig).toHaveBeenCalledWith(
-            'user', 'uconf', expect.objectContaining({ app: expect.objectContaining({ configVersion: 0 }) }), 9);
     });
 
     const v12Widget = (id: string, selector = 'widget-host2') => ({
@@ -234,27 +204,6 @@ describe('ConfigurationUpgradeService', () => {
             expect(service.error()).toContain('was not upgraded');
             expect(service.upgrading()).toBe(true);
             expect(mockConfig.loadReplaced).not.toHaveBeenCalled();
-        });
-
-        it('takes a version 10 configuration to the current version', async () => {
-            serverHas({ 9: {
-                'user/default': {
-                    app: { configVersion: 10, dataSets: [] },
-                    theme: { themeName: '' },
-                    widget: { widgets: [{ uuid: 'w-1', type: 'WidgetNumeric', config: { displayName: 'SOG' } }] },
-                    layout: { rootSplits: ['s-1'], splitSets: [{ uuid: 's-1', splitAreas: [{ type: 'widget', uuid: 'w-1' }] }] }
-                }
-            } });
-
-            await service.runUpgrade();
-
-            const upgraded = mockStorage.setConfig.mock.calls[0][2];
-            expect(upgraded.app.configVersion).toBe(13);
-            expect(upgraded.dashboards[0].configuration).toEqual([{
-                id: 'w-1', x: 0, y: 0, w: 3, h: 3,
-                component: 'widget-host2',
-                props: { widgetProperties: { type: 'widget-numeric', uuid: 'w-1', config: { displayName: 'SOG' } } }
-            }]);
         });
     });
 

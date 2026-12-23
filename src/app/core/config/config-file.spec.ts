@@ -6,7 +6,6 @@ describe('whyUnusable (R4 in session-scenarios.md)', () => {
     ['the current version', { app: { configVersion: LATEST_CONFIG_VERSION }, dashboards: [] }],
     ['a version KIP upgrades by itself', { app: { configVersion: LATEST_CONFIG_VERSION - 1 }, dashboards: [] }],
     ['dashboards without settings', { dashboards: [] }],
-    ['settings without a version', { app: {} }],
     ['nothing in it yet', {}]
   ])('KIP can use %s', (_, document) => {
     expect(whyUnusable(document)).toBeNull();
@@ -16,6 +15,7 @@ describe('whyUnusable (R4 in session-scenarios.md)', () => {
     ['a newer version', { app: { configVersion: LATEST_CONFIG_VERSION + 1 }, dashboards: [] }, 'newer, unsupported version of KIP'],
     ['a version that is too old', { app: { configVersion: 9 }, dashboards: [] }, 'too old'],
     ['something else', { hello: 'world' }, 'not a KIP configuration'],
+    ['settings without a version', { app: {}, dashboards: [] }, 'not a KIP configuration'],
     ['a list', [], 'not a KIP configuration'],
     ['a text', 'broken', 'not a KIP configuration'],
     ['damaged dashboards', { app: { configVersion: LATEST_CONFIG_VERSION }, dashboards: [null] }, 'not a KIP configuration']

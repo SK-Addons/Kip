@@ -1,9 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import { whyUnusable } from '../config/config-file';
+import { checked, loadFromServer } from '../config/config-loader';
 import type { ISkLoginStatus, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
 import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
-import { applicationDataUrl, OWN_CONFIGURATION_PATH } from '../services/application-data-api-client.service';
+import { applicationDataUrl } from '../services/application-data-api-client.service';
 import { DialogService } from '../services/dialog.service';
 import { SignalKConnectionService } from '../services/signalk-connection.service';
 import { skHttpRequest } from '../services/signalk-http-request.util';
@@ -81,16 +81,20 @@ export class SignInCheckService {
     const token = login.ok ? login.data?.token : null;
     if (!token) return null;
 
-    const url = applicationDataUrl(this.connection.serverServiceEndpoint$.value.httpServiceUrl, 'user', OWN_CONFIGURATION_PATH);
-    const own = await skHttpRequest<unknown>(this.http, 'GET', url, { as: token, timeout: LOOK_TIMEOUT_MS, absent: `nothing there for ${username}` });
-    const why = own.ok ? whyUnusable(own.data) : null;
-    if (!why) return null;
+    // What the session's start would find, read as the new user.
+    const v1Url = this.connection.serverServiceEndpoint$.value.httpServiceUrl;
+    const found = checked(await loadFromServer({
+      waitUntilReady: () => Promise.resolve(true),
+      read: (scope, version, path) => skHttpRequest(this.http, 'GET', applicationDataUrl(v1Url, scope, version, path),
+        { as: token, timeout: LOOK_TIMEOUT_MS, absent: `nothing there for ${username}` })
+    }));
+    if (found.kind !== 'unusable') return null;
 
     const status = await skHttpRequest<ISkLoginStatus>(this.http, 'GET', this.connection.serverUrl + LOGIN_STATUS_PATH, { as: token, timeout: LOOK_TIMEOUT_MS });
     // Read-only: there is nothing to replace, and nothing to agree to.
     if (!status.ok || !levelCanWrite((status.data?.userLevel ?? null) as TSkUserLevel | null)) return null;
     const identity = `user:${status.data?.username ?? username}`;
     // The user already there: signing in again starts no other session.
-    return identity === this.auth.identity() ? null : { why, identity };
+    return identity === this.auth.identity() ? null : { why: found.why, identity };
   }
 }

@@ -23,7 +23,7 @@ describe('RouterOverlayNavigationService', () => {
     ['keeps the startup dialogs, which wait for an answer', false, 1]
   ])('when the page changes, %s', async (_, session, open) => {
     shown.set(session);
-    dialogs.openFirstStartDialog({ olderConfig: true, browserConfig: false, device: false }).subscribe();
+    dialogs.openFirstStartDialog({ browserConfig: true, device: false }).subscribe();
     const { openDialogs } = TestBed.inject(MatDialog);
     const [dialog] = openDialogs;
 

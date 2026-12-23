@@ -12,7 +12,8 @@ import { StartupRetryService } from './startup-retry.service';
 
 const SERVER = 'http://boat.local:3000';
 const LOGIN = `${SERVER}/signalk/v1/auth/login`;
-const CONFIGURATION = `${SERVER}/signalk/v1/applicationData/user/kip/13/default`;
+const fileOf = (version: number) => `${SERVER}/signalk/v1/applicationData/user/kip/${version}/default`;
+const CONFIGURATION = fileOf(13);
 const STATUS = `${SERVER}/skServer/loginStatus`;
 const NEWER = { app: { configVersion: 99 }, theme: null, dashboards: [] };
 
@@ -112,9 +113,27 @@ describe('SignInCheckService (R4 in session-scenarios.md)', () => {
     expect(openStartFreshDialog).not.toHaveBeenCalled();
   });
 
-  it.each([404, 500])('leaves the rest to the sign-in when there is nothing to look at (%i)', async status => {
+  it('asks about a configuration of KIP 2 too', async () => {
+    answers(false);
     await signedInOnTheSide();
-    (await request(CONFIGURATION)).flush('', { status, statusText: 'no' });
+    for (const file of [13, 11]) (await request(fileOf(file))).flush('', { status: 404, statusText: 'none' });
+    (await request(fileOf(9))).flush({ app: { configVersion: 10 } });
+    (await request(STATUS)).flush({ status: 'loggedIn', username: 'crew', userLevel: 'readwrite' });
+
+    expect(await result).toBe('canceled');
+    expect(openStartFreshDialog).toHaveBeenCalledWith(expect.stringContaining('too old'), 'server');
+  });
+
+  it('leaves the rest to the sign-in when the user has no configuration', async () => {
+    await signedInOnTheSide();
+    for (const file of [13, 11, 9]) (await request(fileOf(file))).flush('', { status: 404, statusText: 'none' });
+
+    expect(await result).toBe('signed-in');
+  });
+
+  it('leaves the rest to the sign-in when the configuration cannot be read', async () => {
+    await signedInOnTheSide();
+    (await request(CONFIGURATION)).flush('', { status: 500, statusText: 'no' });
 
     expect(await result).toBe('signed-in');
   });

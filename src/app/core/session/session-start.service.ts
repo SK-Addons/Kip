@@ -4,8 +4,7 @@ import { keptBrowserConfig } from '../config/config-targets';
 import type { TConfigLoad } from '../config/config-loader';
 import { ConfigService } from '../config/config.service';
 import { SettingsSyncService } from '../config/settings-sync.service';
-import { ConfigurationUpgradeService } from '../config-upgrade/configuration-upgrade.service';
-import { AppNetworkInitService, TSessionStartOutcome } from '../services/app-initNetwork.service';
+import { AppNetworkInitService, TOlderConfig, TSessionStartOutcome } from '../services/app-initNetwork.service';
 import { DataService } from '../services/data.service';
 import { DatasetStreamService } from '../services/dataset-stream.service';
 import { DialogService } from '../services/dialog.service';
@@ -28,7 +27,6 @@ export class SessionStartService {
   private readonly datasets = inject(DatasetStreamService);
   private readonly auth = inject(AuthenticationService);
   private readonly dialog = inject(DialogService);
-  private readonly upgrade = inject(ConfigurationUpgradeService);
   private readonly injector = inject(Injector);
   private readonly retry = inject(StartupRetryService);
   private readonly signInCheck = inject(SignInCheckService);
@@ -52,7 +50,8 @@ export class SessionStartService {
   public async start(): Promise<TSessionStartOutcome> {
     const outcome = await this.startup.startSession({
       config: this.config,
-      firstStart: olderConfig => this.firstStart(olderConfig),
+      firstStart: () => this.firstStart(),
+      olderFound: found => this.olderFound(found),
       startFresh: found => this.startFresh(found),
       datasets: this.datasets
     });
@@ -63,27 +62,31 @@ export class SessionStartService {
 
   /**
    * First start of a signed-in user or device that has no configuration on the server yet (C2, C6), during the
-   * startup: the session opens on the configuration it gives. With a choice to make (an older KIP configuration,
-   * or dashboards in this browser), KIP asks; otherwise it starts from the admin's default configuration template,
-   * else from its blank configuration. An accepted upgrade goes on once the session shows, on its upgrade screen.
+   * startup: the session opens on the configuration it gives. With dashboards in this browser, KIP asks whether to
+   * keep them; otherwise it starts from the admin's default configuration template, else from its blank configuration.
    *
    * @returns How to save the configuration it gives: false when it could not be. The question is asked once, the save
    *   can be tried again.
    */
-  private async firstStart(olderConfig: boolean): Promise<() => Promise<boolean>> {
+  private async firstStart(): Promise<() => Promise<boolean>> {
     const keep = await firstValueFrom(this.dialog.openFirstStartDialog({
-      olderConfig,
       browserConfig: keptBrowserConfig() !== null,
       device: this.auth.isDeviceSession()
     }));
     // Someone else took over while the question waited: the answer is not theirs, and their own session starts next.
     if (this.auth.identity() !== this.identity) return () => Promise.resolve(true);
-    if (keep && olderConfig) {
-      void this.upgrade.runUpgrade();
-      return () => Promise.resolve(true);
-    }
     const kept = keep ? keptBrowserConfig() : null;
     return () => kept ? this.config.replaceDocument(kept, true) : this.config.resetConfiguration(true);
+  }
+
+  /**
+   * What to do about the configuration of an older KIP (E9). An accepted upgrade goes on once the session shows, on its
+   * upgrade screen. Starting fresh keeps a copy of it, unless the older KIP's file does.
+   */
+  private async olderFound({ document, previousFile }: TOlderConfig): Promise<(() => Promise<boolean>) | 'upgrade'> {
+    const place = this.config.access().storage === 'browser' ? 'browser' : 'server';
+    if (await this.retry.answer(this.dialog.openUpgradeDialog(place, previousFile === true))) return 'upgrade';
+    return () => this.config.resetConfiguration(true, previousFile ? undefined : document);
   }
 
   /**
