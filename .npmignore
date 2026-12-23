@@ -13,6 +13,7 @@ tsconfig.json
 tslint.json
 protractor.conf.js
 CLAUDE.md
+AGENTS.md
 .claude/
 eslint.config.js
 rm-npmjs-beta.sh

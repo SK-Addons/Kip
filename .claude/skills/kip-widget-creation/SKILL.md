@@ -8,7 +8,7 @@ description: "Create a new KIP widget, from the choice of its name and model to 
 ## 1. Decide
 
 - Read `docs/widget-styling.md`. Choose HTML or SVG, the shared building blocks, and the model widget it gives for this kind. Open the model: the widget rules load with it.
-- Choose the name, title, description, category and icon. Reuse an icon ID of `src/assets/svg/icons.svg`, or plan a new one.
+- Choose the name, title, description, category, and what the icon shows.
 - Decide whether the widget has its own options, supports the history dialog (numeric paths), and shows Signal K zones. Ask if the options or the meaning of the zones are not clear.
 - Use the schematic. Create the widget by hand only when it needs non-standard runtime or stream wiring; the same files and registration are then expected.
 
@@ -19,8 +19,8 @@ Run `npm run generate:widget`. The flags are in `docs/widget-schematic.md`; do n
 ## 3. Complete
 
 - **Config:** every path, unit (`convertUnitTo`), sample time and option in `DEFAULT_CONFIG` (`.config.ts`). The config type comes from it (`ConfigOf<typeof DEFAULT_CONFIG>`), and the component reads the config with `widgetConfig(DEFAULT_CONFIG)`.
-- **Definition:** name, description, icon ID, category, sizes and plugins in `.definition.ts`, and the widget in `widgets/widget-registry.ts`.
-- **Icon:** a new one goes in `src/assets/svg/icons.svg`.
+- **Definition:** name, description, category, sizes and plugins in `.definition.ts`, and the widget in `widgets/widget-registry.ts`.
+- **Icon:** draw it in the widget's `.icon.svg`, with `currentColor`, and `var(--mat-sys-primary)` for the accent. Model: `widgets/horizon/`.
 - **Options, if any:** `OPTIONS` in `.config.ts` and `options: OPTIONS` in the definition. The kinds of options are in `core/widget/widget-options.ts`; model: `widgets/horizon/`. The config describes an option (label, choices, limits, conditions). An option that changes other values, fetches something or needs a look of its own is a control of the widget (`kind: 'own'`, in a `*-option/` folder).
 - **History, if supported:** a series exists for the widget's path (`GET /plugins/kip/series`), and the history dialog shows the right series, in a stable order.
 - **Zones, if shown:** the zone state sets the theme's colour roles, and `ignoreZones` turns it off.
@@ -28,6 +28,7 @@ Run `npm run generate:widget`. The flags are in `docs/widget-schematic.md`; do n
 
 ## 4. Check
 
+- The change holds only the widget's folder, its line in the registry and its help. If KIP itself must change (`core/`, `widget-kit/`, `kip-ui/`), ask first; a piece for the kit follows the `kip-widget-kit-piece` skill.
 - Tests cover the config and its paths, a missing path, at least one behaviour of the widget's subject, and the options, history and zones it supports.
 - `npm run lint`, `npm test` and `npm run build:dev` pass.
 - Tell the user what is left to see on a screen: the icon in the Add Widget dialog, the options once saved, and the light, dark and night themes, with and without the red night mode.

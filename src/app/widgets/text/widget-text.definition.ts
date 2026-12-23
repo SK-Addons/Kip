@@ -1,11 +1,12 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
 import { DEFAULT_CONFIG, OPTIONS } from './widget-text.config';
+import icon from './widget-text.icon.svg';
 
 export const textWidget: WidgetDefinition = {
   selector: 'widget-text',
   name: 'Text',
   description: 'Displays text data with a customizable color formatting option.',
-  icon: 'textWidget',
+  icon,
   minWidth: 1,
   minHeight: 2,
   defaultWidth: 4,

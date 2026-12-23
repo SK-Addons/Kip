@@ -1,4 +1,6 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
+import { MatIconRegistry } from '@angular/material/icon';
 import { MatButtonToggleChange, MatButtonToggleModule } from '@angular/material/button-toggle';
 import { WidgetWithPluginStatus, WidgetService } from '../../../core/widget/widget.service';
 import type { WidgetDefinition } from '../../../core/widget/widget-definition';
@@ -20,6 +22,8 @@ export interface IWidgetListPayload {
 })
 export class WidgetsListComponent implements OnInit {
   private readonly _payload: IWidgetListPayload = inject<DialogComponentData>(MAT_DIALOG_DATA).payload;
+  private readonly iconRegistry = inject(MatIconRegistry);
+  private readonly sanitizer = inject(DomSanitizer);
   private _chosen = false;
   protected _widgets = inject(WidgetService);
   private _widgetsList: WidgetWithPluginStatus[] = [];
@@ -33,6 +37,10 @@ export class WidgetsListComponent implements OnInit {
 
   private async loadWidgets(): Promise<void> {
     this._widgetsList = await this._widgets.getKipWidgetsWithStatus();
+    // The icons are in the definitions, part of KIP's own code: safe to show as they are.
+    for (const { selector, icon } of this._widgetsList) {
+      this.iconRegistry.addSvgIconLiteral(selector, this.sanitizer.bypassSecurityTrustHtml(icon));
+    }
     this.filteredWidgetsList.set(this._widgetsList.filter(widget => widget.category === this._widgetCategory()));
   }
 

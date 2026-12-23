@@ -1,11 +1,12 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
 import { DEFAULT_CONFIG, OPTIONS } from './widget-position.config';
+import icon from './widget-position.icon.svg';
 
 export const positionWidget: WidgetDefinition = {
   selector: 'widget-position',
   name: 'Position',
   description: 'Displays latitude and longitude for location tracking and navigation.',
-  icon: 'positionWidget',
+  icon,
   minWidth: 1,
   minHeight: 2,
   defaultWidth: 4,

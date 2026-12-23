@@ -39,16 +39,17 @@ describe('create-host2-widget schematic', () => {
     }
     expect(tree.exists(CONFIG)).toBe(true);
     expect(tree.exists(DEFINITION)).toBe(true);
+    expect(tree.exists('src/app/widgets/alpha/widget-alpha.icon.svg')).toBe(true);
     expect(tree.files.some(f => f.includes('widget-alpha') && (f.endsWith('.template') || f.endsWith('README.md')))).toBe(false);
   });
 
   it('describes the widget in its definition, which loads the component on first use', async () => {
-    const definition = read(await run({ description: "Shows the boat's alpha", icon: 'numericWidget', registerWidget: 'Gauge' }), DEFINITION);
+    const definition = read(await run({ description: "Shows the boat's alpha", registerWidget: 'Gauge' }), DEFINITION);
     expect(definition).toContain('export const alphaWidget: WidgetDefinition');
     expect(definition).toContain("selector: 'widget-alpha'");
     expect(definition).toContain("name: 'Alpha'");
     expect(definition).toContain("description: 'Shows the boat\\'s alpha'");
-    expect(definition).toContain("icon: 'numericWidget'");
+    expect(definition).toContain("import icon from './widget-alpha.icon.svg';");
     expect(definition).toContain("category: 'Gauge'");
     expect(definition).toContain("load: () => import('./widget-alpha.component').then(m => m.WidgetAlphaComponent)");
     expect(definition).not.toMatch(/^import .*component'/m);

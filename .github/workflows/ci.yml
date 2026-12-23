@@ -29,6 +29,20 @@ jobs:
     - name: Lint
       run: ng lint
 
+  # Warns only: a new widget sometimes has a good reason to change KIP itself.
+  widget-scope:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout the pull request and its base
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 2
+
+    - name: Check what a new widget changes
+      run: node scripts/check-widget-scope.mjs
+
   angular-vitest:
     runs-on: ubuntu-latest
 

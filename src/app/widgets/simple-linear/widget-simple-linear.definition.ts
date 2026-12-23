@@ -1,11 +1,12 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
 import { DEFAULT_CONFIG, OPTIONS } from './widget-simple-linear.config';
+import icon from './widget-simple-linear.icon.svg';
 
 export const simpleLinearWidget: WidgetDefinition = {
   selector: 'widget-simple-linear',
   name: "Compact Linear",
   description: "A simple horizontal linear gauge with a large value label offering a clean, compact modern look.",
-  icon: 'simpleLinearGauge',
+  icon,
   minWidth: 1,
   minHeight: 2,
   defaultWidth: 4,

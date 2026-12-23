@@ -11,11 +11,13 @@ export type TWidgetCategories = typeof WIDGET_CATEGORIES[number];
  * does, when the widget is first shown.
  *
  * @example
+ * import icon from './widget-text.icon.svg';
+ *
  * export const textWidget: WidgetDefinition = {
  *   selector: 'widget-text',
  *   name: 'Text',
  *   description: 'Displays text data with a customizable color formatting option.',
- *   icon: 'textWidget',
+ *   icon,
  *   category: 'Core',
  *   minWidth: 1,
  *   minHeight: 2,
@@ -32,7 +34,7 @@ export interface WidgetDefinition {
   name: string;
   /** What it does, for the Add Widget dialog. */
   description: string;
-  /** The id of its icon in `src/assets/svg/icons.svg`. */
+  /** Its icon in the Add Widget dialog: the text of the `.icon.svg` file of its folder, imported by the definition. */
   icon: string;
   /** Its tab in the Add Widget dialog. */
   category: TWidgetCategories;

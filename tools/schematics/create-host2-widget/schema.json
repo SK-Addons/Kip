@@ -22,11 +22,6 @@
       "description": "One-line description shown in the Add Widget dialog.",
       "default": "TODO: Describe the widget for the Add Widget dialog."
     },
-    "icon": {
-      "type": "string",
-      "description": "Icon symbol id from src/assets/svg/icons.svg for the Add Widget dialog.",
-      "default": "placeholder-icon"
-    },
     "registerWidget": {
       "type": "string",
       "description": "Register widget and make it available in the widget Add Options dialog",

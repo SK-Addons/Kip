@@ -211,7 +211,9 @@ Run one simple command (example):
 ```
 npm run generate:widget
 ```
-or ask your AI assistant to create one: the project includes Claude Code instructions and skills (`CLAUDE.md`, `.claude/`).
+or ask your AI assistant to create one: the project includes instructions and skills for coding agents (`AGENTS.md`, `CLAUDE.md`, `.claude/`).
+
+A new widget is a folder of its own in `src/app/widgets/`, plus its line in `src/app/widgets/widget-registry.ts`.
 
 ### Why this separation matters
 
@@ -265,11 +267,11 @@ Once done with your work, from your fork's working branch, make a GitHub pull re
 
 ## Development Instructions & Guidelines Documentation
 
-The project's coding rules and AI assistant setup are written for Claude Code, and are just as useful to read yourself:
+The project's coding rules and AI assistant setup are written for Claude Code. Other coding agents find them through [AGENTS.md](./AGENTS.md), and they are just as useful to read yourself:
 
 - **[CLAUDE.md](./CLAUDE.md)**: commands, architecture anchors, Angular 22 and TypeScript rules.
 - **[.claude/rules/](./.claude/rules/)**: rules for specific areas (widgets, dashboards, KIP's interface, live data, configuration, session, Signal K APIs, plugin and more).
-- **[.claude/skills/](./.claude/skills/)**: step-by-step guides (widget creation, dataset orchestration, history series).
+- **[.claude/skills/](./.claude/skills/)**: step-by-step guides (widget creation, widget kit, dataset orchestration, history series).
 - **[docs/architecture.md](./docs/architecture.md)**: how the main parts fit together and why the rules hold.
 
 ### Widget Creation Workflow

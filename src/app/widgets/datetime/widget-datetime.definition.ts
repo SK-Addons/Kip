@@ -1,11 +1,12 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
 import { DEFAULT_CONFIG, OPTIONS } from './widget-datetime.config';
+import icon from './widget-datetime.icon.svg';
 
 export const datetimeWidget: WidgetDefinition = {
   selector: 'widget-datetime',
   name: 'Date & Time',
   description: 'Displays date and time data with fully custom formatting options and timezone correction.',
-  icon: 'datetimeWidget',
+  icon,
   minWidth: 1,
   minHeight: 2,
   defaultWidth: 4,
