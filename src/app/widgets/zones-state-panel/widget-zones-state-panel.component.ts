@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { ITheme } from '../../core/display/app-service';
 import { IWidgetSvcConfig, IDynamicControl, IWidgetPath } from '../../core/interfaces/widgets-interface';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { ZoneStateRowComponent } from './zone-state-row/zone-state-row.component';
 import { INotification, NotificationsService } from '../../core/notifications/notifications.service';
 import { toSignal } from '@angular/core/rxjs-interop';

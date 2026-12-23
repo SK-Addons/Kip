@@ -1,11 +1,11 @@
 import { IDatasetServiceDatasetConfig } from '../../core/history/dataset-stream.service';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, input, untracked, computed, signal } from '@angular/core';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/history/dataset-stream.service';
 import { Subscription } from 'rxjs';
 import { UnitsService } from '../../core/data/units.service';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { ITheme } from '../../core/display/app-service';
 
 import { Chart, ChartConfiguration, ChartData, TimeUnit } from 'chart.js';

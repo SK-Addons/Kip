@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { GridStackNode } from 'gridstack';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WidgetRuntimeDirective } from '../../../core/directives/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../../core/widget/widget-runtime.directive';
 import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { ToastService } from '../../../core/ui/toast.service';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';

@@ -1,6 +1,6 @@
 import { computed, Directive, DestroyRef, inject, Injector, OnDestroy, Signal, signal, WritableSignal } from '@angular/core';
 import { DatasetStreamService, IDatasetServiceDatapoint } from '../history/dataset-stream.service';
-import { IWidgetStaleness, WidgetStalenessTracker } from '../utils/widget-staleness-tracker.util';
+import { IWidgetStaleness, WidgetStalenessTracker } from './widget-staleness-tracker.util';
 import { isWildcardPath } from '../utils/wildcard-path.util';
 import { DataService, emptyPathUpdate, IPathUpdate } from '../data/data.service';
 import { UnitsService } from '../data/units.service';

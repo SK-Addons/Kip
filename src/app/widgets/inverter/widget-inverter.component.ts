@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { IPathUpdate } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
 import { InverterLayout, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';

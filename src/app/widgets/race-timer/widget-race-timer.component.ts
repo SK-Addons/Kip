@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { TimersService } from '../../core/data/timers.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/display/app-service';
 import { readingWidthEm } from '../../core/utils/widget-text.util';

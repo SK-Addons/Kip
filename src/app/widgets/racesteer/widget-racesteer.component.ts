@@ -1,7 +1,7 @@
 import { Component, effect, signal, computed, inject, input, untracked, OnDestroy } from '@angular/core';
 import { SvgRacesteerComponent } from './svg-racesteer/svg-racesteer.component';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IWidgetSvcConfig, IPathArray } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/display/app-service';
 import { UnitsService } from '../../core/data/units.service';

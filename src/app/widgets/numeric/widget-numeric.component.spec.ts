@@ -1,8 +1,8 @@
 import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../core/display/app-service';
 import { IPathUpdate } from '../../core/data/data.service';

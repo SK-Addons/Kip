@@ -1,5 +1,5 @@
 import { Component, ElementRef, inject, OnDestroy, viewChild } from '@angular/core';
-import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/directives/gesture.directive';
+import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/input/gesture.directive';
 import { Dashboard, DashboardService } from '../../../core/dashboard/dashboard.service';
 import { MatIconModule } from '@angular/material/icon';
 import { DialogService } from '../../../core/ui/dialog.service';

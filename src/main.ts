@@ -18,7 +18,7 @@ import { ConnectionStateMachine } from './app/core/signalk/connection-state-mach
 import { AuthenticationInterceptor } from './app/core/session/authentication-interceptor';
 import { HTTP_INTERCEPTORS, withInterceptorsFromDi, provideHttpClient } from '@angular/common/http';
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { AppOverlayContainer } from './app/core/utils/app-overlay-container';
+import { AppOverlayContainer } from './app/core/ui/app-overlay-container';
 import { RouterOverlayNavigationService } from './app/core/ui/router-overlay-navigation.service';
 import { SessionScopeService } from './app/core/session/session-scope.service';
 import {

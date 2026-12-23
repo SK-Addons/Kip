@@ -3,8 +3,8 @@ import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widget
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { getColors, resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { ITheme } from '../../core/display/app-service';
 import { SvgCompassDialComponent } from '../../widget-kit/gauges/svg-compass-dial/svg-compass-dial.component';
 import { UnitsService } from '../../core/data/units.service';

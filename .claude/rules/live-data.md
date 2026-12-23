@@ -5,7 +5,7 @@ paths:
   - "src/app/core/signalk/signalk-subscription*"
   - "src/app/core/signalk/signalk-requests*"
   - "src/app/core/signalk/connection-state-machine*"
-  - "src/app/core/directives/widget-data.directive*"
+  - "src/app/core/widget/widget-data.directive*"
 ---
 
 # Live data rules

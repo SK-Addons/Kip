@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppService } from '../display/app-service';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { ShortcutsService } from './shortcuts.service';
-import { SidebarsService } from './sidebars.service';
+import { SidebarsService } from '../ui/sidebars.service';
 import { ScreenService } from '../display/screen.service';
 
 /** Which action each key asks for, and where. Whether the action is allowed is tested with the service that does it. */

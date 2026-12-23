@@ -33,8 +33,8 @@ import { IV1CommandDefinition, V1CommandsMap, TApMode } from '../../core/interfa
 import { AutopilotApiClientService, steeringModes } from '../../core/signalk/autopilot-api-client.service';
 import type { ISkHttpResult } from '../../core/interfaces/signalk-http.interfaces';
 import { ITheme } from '../../core/display/app-service';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { WidgetEmbeddedComponent } from '../../widget-kit/layout/widget-embedded/widget-embedded.component';
 
 interface MenuItem {

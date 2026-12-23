@@ -7,9 +7,9 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { resolveZoneAwareColor } from '../../core/utils/themeColors.utils';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import type { IPathUpdate } from '../../core/data/data.service';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
 import type { ITheme } from '../../core/display/app-service';
 import { TState } from '../../core/interfaces/signalk-interfaces';

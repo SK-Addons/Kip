@@ -1,8 +1,8 @@
 import { Component, OnDestroy, AfterViewInit, inject, signal, viewChild, effect, untracked, input, computed } from '@angular/core';
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { MinichartComponent } from '../../widget-kit/charts/minichart/minichart.component';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { IPathUpdate } from '../../core/data/data.service';
 import { DatasetStreamService } from '../../core/history/dataset-stream.service';
 import { ITheme } from '../../core/display/app-service';

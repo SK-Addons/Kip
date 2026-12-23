@@ -20,7 +20,7 @@ import { NotificationOverlayService } from '../notifications/notification-overla
 import { NotificationsService } from '../notifications/notifications.service';
 import { PathDiscoveryService } from '../data/path-discovery.service';
 import { RemoteDashboardsService } from '../dashboard/remote-dashboards.service';
-import { ShortcutsService } from '../ui/shortcuts.service';
+import { ShortcutsService } from '../input/shortcuts.service';
 import { SidebarsService } from '../ui/sidebars.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { SignalkRequestsService } from '../signalk/signalk-requests.service';

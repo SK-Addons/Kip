@@ -3,12 +3,12 @@ import { ITheme } from '../../core/display/app-service';
 import type { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ISkPossibleValue } from '../../core/interfaces/signalk-interfaces';
 import { controlColors } from '../../widget-kit/controls/control-colors';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { MatIconModule } from '@angular/material/icon';
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
-import { createSwipeGuard } from '../../core/utils/pointer-swipe-guard.util';
+import { createSwipeGuard } from '../../core/input/pointer-swipe-guard.util';
 
 interface NumComparable {
   kind: 'num';

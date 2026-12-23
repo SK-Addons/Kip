@@ -8,8 +8,8 @@ import {
   signal,
   untracked
 } from '@angular/core';
-import {WidgetRuntimeDirective} from '../../core/directives/widget-runtime.directive';
-import {WidgetDataDirective} from '../../core/directives/widget-data.directive';
+import {WidgetRuntimeDirective} from '../../core/widget/widget-runtime.directive';
+import {WidgetDataDirective} from '../../core/widget/widget-data.directive';
 import type {IWidgetPath, IWidgetSvcConfig} from '../../core/interfaces/widgets-interface';
 import {SignalkRequestsService} from '../../core/signalk/signalk-requests.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';

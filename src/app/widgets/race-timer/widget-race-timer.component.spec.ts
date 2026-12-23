@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRaceTimerComponent } from './widget-race-timer.component';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { TimersService } from '../../core/data/timers.service';
 import type { ITheme } from '../../core/display/app-service';
 

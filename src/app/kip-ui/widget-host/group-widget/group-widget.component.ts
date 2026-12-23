@@ -2,15 +2,15 @@ import { afterNextRender, Component, ElementRef, inject, input, OnInit } from '@
 import { MatIcon } from '@angular/material/icon';
 import { WidgetTitleComponent } from '../../../widget-kit/layout/widget-title/widget-title.component';
 import { DashboardService } from '../../../core/dashboard/dashboard.service';
-import { GestureDirective, GesturePoint, WIDGET_EDIT_LONG_PRESS_MS } from "../../../core/directives/gesture.directive";
+import { GestureDirective, GesturePoint, WIDGET_EDIT_LONG_PRESS_MS } from "../../../core/input/gesture.directive";
 import { IWidget, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
-import { WidgetRuntimeDirective } from '../../../core/directives/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../../core/widget/widget-runtime.directive';
 import { ToastService } from '../../../core/ui/toast.service';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import { cloneDeep } from 'lodash-es';
 import type { GridItemHTMLElement, GridStack, GridStackNode } from 'gridstack';
 import { BaseWidget, NgCompInputs, NgGridStackNode, NgGridStackWidget } from 'gridstack/dist/angular';
-import type { GroupGridEngine } from '../../../core/utils/gridstack.util';
+import type { GroupGridEngine } from '../../../core/dashboard/gridstack.util';
 
 /** Where a widget is in the group's grid: the cell of its top left corner. */
 interface Cell { x: number; y: number }

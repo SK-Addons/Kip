@@ -9,7 +9,7 @@ import { ToastService } from './core/ui/toast.service';
 import { SoundService } from './core/display/sound.service';
 import { TActivationNeed, UserActivationService } from './core/display/user-activation.service';
 import { ScreenService } from './core/display/screen.service';
-import { blockBrowserSwipes } from './core/utils/browser-swipes.util';
+import { blockBrowserSwipes } from './core/input/browser-swipes.util';
 
 /**
  * The message that asks the user to touch the screen, or null when nothing waits for it.

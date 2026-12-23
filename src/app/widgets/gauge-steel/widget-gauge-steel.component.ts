@@ -2,8 +2,8 @@ import { Component, effect, signal, input, inject, untracked, computed } from '@
 import type { IWidgetPath, IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { GaugeSteelComponent } from './gauge-steel/gauge-steel.component';
 import { ISkZone } from '../../core/interfaces/signalk-interfaces';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { ITheme } from '../../core/display/app-service';
 
 @Component({

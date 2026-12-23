@@ -1,5 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { IWidgetSvcConfig } from '../../core/interfaces/widgets-interface';
 import { ITheme } from '../../core/display/app-service';
 import { getColors } from '../../core/utils/themeColors.utils';

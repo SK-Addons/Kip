@@ -15,9 +15,9 @@ import { DialogService } from '../../../core/ui/dialog.service';
 import { NotificationOverlayService } from '../../../core/notifications/notification-overlay.service';
 import { NotificationsService } from '../../../core/notifications/notifications.service';
 import { RemoteDashboardsService } from '../../../core/dashboard/remote-dashboards.service';
-import { ShortcutsService } from '../../../core/ui/shortcuts.service';
+import { ShortcutsService } from '../../../core/input/shortcuts.service';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
-import { GestureDirective } from '../../../core/directives/gesture.directive';
+import { GestureDirective } from '../../../core/input/gesture.directive';
 import { MenuActionsComponent } from '../../menus/menu-actions/menu-actions.component';
 import { MenuNotificationsComponent } from '../../menus/menu-notifications/menu-notifications.component';
 

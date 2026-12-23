@@ -1,7 +1,7 @@
 import { effect, inject, OnDestroy, Service, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import screenfull from 'screenfull';
-import { ScreenWakeLock } from '../utils/screen-wake-lock.util';
+import { ScreenWakeLock } from './screen-wake-lock.util';
 import { AppLifecycleService } from './app-lifecycle.service';
 import { UserActivationService } from './user-activation.service';
 

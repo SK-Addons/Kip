@@ -4,7 +4,7 @@ paths:
   - "src/app/widget-kit/**"
   - "src/app/kip-ui/widget-host/widget-host2/**"
   - "src/app/kip-ui/widget-host/group-widget/**"
-  - "src/app/core/directives/widget-*.ts"
+  - "src/app/core/widget/**"
   - "tools/schematics/**"
 ---
 

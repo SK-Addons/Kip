@@ -12,7 +12,7 @@ import type { ISession, TSessionKind } from '../interfaces/signalk-auth.interfac
 import { AppLifecycleService } from '../display/app-lifecycle.service';
 import { AuthenticationService } from './authentication.service';
 import { AppComponent } from '../../app.component';
-import { splitShellGuard } from '../guards/split-shell.guard';
+import { splitShellGuard } from '../dashboard/split-shell.guard';
 import { AppNetworkInitService, TSignInOutcome } from './app-initNetwork.service';
 import { ConnectionStateMachine } from '../signalk/connection-state-machine.service';
 import { DataService } from '../data/data.service';

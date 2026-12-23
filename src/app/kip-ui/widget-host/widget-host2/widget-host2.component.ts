@@ -3,13 +3,13 @@ import { WidgetStaleOverlayComponent } from '../widget-stale-overlay/widget-stal
 import { OuterStaleGroup, StaleGroup } from '../../../widget-kit/stale/stale-group';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
-import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/directives/gesture.directive';
-import { TwoFingerTapDirective } from '../../../core/directives/two-finger-tap.directive';
+import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/input/gesture.directive';
+import { TwoFingerTapDirective } from '../../../core/input/two-finger-tap.directive';
 import { IWidget, IWidgetPath, IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
 import type { NgCompInputs, NgGridStackWidget } from 'gridstack/dist/angular';
 import { BaseWidget } from 'gridstack/dist/angular';
-import { WidgetDataDirective } from '../../../core/directives/widget-data.directive';
-import { WidgetRuntimeDirective } from '../../../core/directives/widget-runtime.directive';
+import { WidgetDataDirective } from '../../../core/widget/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../../core/widget/widget-runtime.directive';
 import { unitColorVar } from '../../../core/utils/themeColors.utils';
 import { DialogService } from '../../../core/ui/dialog.service';
 import { DashboardService } from '../../../core/dashboard/dashboard.service';

@@ -2,7 +2,7 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { computed, DestroyRef, effect, inject, Service, signal } from '@angular/core';
 import { AppService } from '../display/app-service';
 import { DashboardService } from '../dashboard/dashboard.service';
-import { SidebarsService } from './sidebars.service';
+import { SidebarsService } from '../ui/sidebars.service';
 import { ScreenService } from '../display/screen.service';
 
 /** A key that asks for an action, always with Ctrl. */

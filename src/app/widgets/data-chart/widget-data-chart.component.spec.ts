@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { WidgetDataDirective } from '../../core/directives/widget-data.directive';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { DataService } from '../../core/data/data.service';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
@@ -47,7 +47,7 @@ vi.doMock('chart.js', () => {
 import type { WidgetDataChartComponent as WidgetDataChartComponentType } from './widget-data-chart.component';
 import { DatasetStreamService } from '../../core/history/dataset-stream.service';
 import { UnitsService } from '../../core/data/units.service';
-import { WidgetRuntimeDirective } from '../../core/directives/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 
 describe('WidgetDataChartComponent', () => {
   let WidgetDataChartComponent: typeof WidgetDataChartComponentType;

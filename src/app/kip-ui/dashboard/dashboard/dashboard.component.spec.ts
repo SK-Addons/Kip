@@ -16,8 +16,8 @@ import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { WidgetService } from '../../../core/dashboard/widget.service';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import type { IWidgetSvcConfig } from '../../../core/interfaces/widgets-interface';
-import type { GesturePoint } from '../../../core/directives/gesture.directive';
-import { KipResizeObserverDirective } from '../../../core/directives/kip-resize-observer.directive';
+import type { GesturePoint } from '../../../core/input/gesture.directive';
+import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
 

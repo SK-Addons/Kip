@@ -7,7 +7,7 @@ paths:
 
 ## Services
 
-The services of `core/` are in one folder per subject, with their helpers and tests:
+The services of `core/` are in one folder per subject, with their directives, guards, helpers and tests:
 
 | Folder | Subject |
 | --- | --- |
@@ -17,10 +17,14 @@ The services of `core/` are in one folder per subject, with their helpers and te
 | `config/` | KIP's configuration and its files on the server. `upgrade/` converts the configurations saved by earlier versions |
 | `data/` | The values received: paths, units, AIS targets; and the timers |
 | `dashboard/` | Dashboards, the registry of the widgets, widget editing, remote control of dashboards |
+| `widget/` | What the host gives each widget: its options, its data, how stale it is |
 | `history/` | History API, series reconciliation, datasets |
 | `notifications/` | Signal K notifications and the alarm badge |
 | `plugin/` | Configuration of the server's plugins |
-| `ui/` | What opens or drives KIP's interface: dialogs, toasts, side bars, shortcuts |
+| `input/` | What the user does: gestures, keyboard shortcuts, the browser's own swipes |
+| `ui/` | What opens or drives KIP's interface: dialogs, toasts, side bars |
+
+No folder is named after a kind of Angular file (`directives/`, `pipes/`, `guards/`). `utils/` keeps only what has no subject.
 
 A new service goes in the folder of its subject, and so does the client of an API that serves one subject. The folder says nothing of a service's lifetime: `SESSION_SERVICES` lists those that belong to the session.
 

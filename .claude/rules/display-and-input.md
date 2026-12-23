@@ -1,12 +1,8 @@
 ---
 paths:
   - "src/app/core/display/**"
-  - "src/app/core/ui/shortcuts*"
+  - "src/app/core/input/**"
   - "src/app/core/ui/sidebars*"
-  - "src/app/core/directives/gesture*"
-  - "src/app/core/directives/two-finger-tap*"
-  - "src/app/core/utils/browser-swipes*"
-  - "src/app/core/utils/screen-wake-lock*"
   - "src/app/widget-kit/embedded-page/**"
 ---
 
