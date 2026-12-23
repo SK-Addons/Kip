@@ -1,4 +1,5 @@
-import { Component, ElementRef, input, viewChild, effect, computed, untracked, signal, OnDestroy } from '@angular/core';
+import { Component, ElementRef, inject, input, viewChild, effect, computed, untracked, signal, OnDestroy } from '@angular/core';
+import { UnitsService } from '../../../core/data/units.service';
 import { interpolateAngle, normalizeAngle } from '../../../core/utils/angle.util';
 import { interpolateValue, stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
 import { rotate } from '../../../widget-kit/gauges/dial-geometry';
@@ -33,6 +34,8 @@ export class SvgAutopilotComponent implements OnDestroy {
   protected readonly appWindAngle = input.required<number | null>();
   protected readonly rudderAngle = input.required<number | null>();
 
+  private readonly units = inject(UnitsService);
+
   /** Heading readout: the latest rounded heading; null with no reading. The dial stays where it was. */
   protected readonly compassAngle = signal<number | null>(null);
   /** The AWA marker shows only with a reading. */
@@ -58,7 +61,7 @@ export class SvgAutopilotComponent implements OnDestroy {
         const direction = xteValue < 0 ? ' Port' : xteValue > 0 ? ' Stbd' : '';
         const xte = Math.abs(xteValue);
         return xte > 185
-          ? { value: (xte / 1852).toFixed(1), unit: 'nm', side: '', direction }
+          ? { value: this.units.convertToUnit('nm', xte)?.toFixed(1) ?? '', unit: 'nm', side: '', direction }
           : { value: xte.toFixed(0), unit: 'm', side: '', direction };
       }
       case "wind": {

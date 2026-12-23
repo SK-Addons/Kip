@@ -34,7 +34,7 @@ To create a widget: skill `kip-widget-creation`.
 - Observe streams from effects that react to config, inside `untracked()`, never from lifecycle hooks. Keep the wiring in one place in the component.
 - Transient UI state in signals; never mutate the merged config object.
 - Edit mode belongs to the host: `WidgetHost2Component` makes the widget `inert`, so no touch, click or key reaches it. Do not add overlays or edit mode checks to a widget. Read `DashboardService.isEditMode` only to show other content in edit mode.
-- Units and number formatting through `UnitsService` and the existing format helpers, not hand-written conversions.
+- Convert units with `UnitsService.convertToUnit()`, never with a factor in the widget (`/ 1852`, `* 60`). A unit it lacks is added there. An exception needs a good reason and the user's approval. Format numbers with the existing format helpers.
 - A widget that keeps chart or trend datasets declares them in `datasetsForWidget()` (`WidgetDatasetOrchestratorService`) and only reads them: they follow its config. The widget UUID owns its datasets and must stay stable.
 
 ## Rendering

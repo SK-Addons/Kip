@@ -656,11 +656,8 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   }
 
   private formatRevolutions(value: number | null | undefined): string {
-    if (value == null || Number.isNaN(value)) {
-      return '-';
-    }
-
-    return Math.round(value * 60).toString();
+    const rpm = value == null ? null : this.units.convertToUnit('rpm', value);
+    return rpm == null || Number.isNaN(rpm) ? '-' : Math.round(rpm).toString();
   }
 
   private formatPercent(value: number | null | undefined): string {

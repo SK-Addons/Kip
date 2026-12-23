@@ -820,7 +820,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       if (motionEnabled && typeof target.sog === 'number' && typeof target.cog === 'number') {
         const motionAngle = normalizeAngle(target.cog - viewRotation);
         const tip = this.offsetPoint(target.x, target.y, motionAngle, tipOffset);
-        const distanceNm = (target.sog * durationSeconds) / 1852;
+        const distanceNm = this.toNauticalMiles(target.sog * durationSeconds);
         const vectorLength = Math.max(0, (distanceNm / rangeNm) * radius - tipOffset);
         if (vectorLength <= 0) continue;
         const end = this.offsetPoint(tip.x, tip.y, motionAngle, vectorLength);
@@ -860,7 +860,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    const distanceNm = (ownSog * durationSeconds) / 1852;
+    const distanceNm = this.toNauticalMiles(ownSog * durationSeconds);
     const vectorLength = Math.max(0, (distanceNm / rangeNm) * radius - tipOffset);
     if (vectorLength <= 0) {
       this.ownShipVectorCache = null;
@@ -1409,8 +1409,11 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     const sinDL = Math.sin(dLambda / 2);
     const h = sinDP * sinDP + Math.cos(phi1) * Math.cos(phi2) * sinDL * sinDL;
     const c = 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-    const meters = R * c;
-    return meters / 1852;
+    return this.toNauticalMiles(R * c);
+  }
+
+  private toNauticalMiles(metres: number): number {
+    return this.units.convertToUnit('nm', metres) ?? 0;
   }
 
   ngOnDestroy(): void {

@@ -76,8 +76,7 @@ export class DialogAisTargetComponent implements OnInit, OnDestroy {
   protected formatRateOfTurn(value: number | null | undefined): string {
     if (value === null || value === undefined || !Number.isFinite(value)) return '--';
     const direction = value >= 0 ? 'Stb' : 'Port';
-    const degreesPerMinute = Math.abs(value) * (180 / Math.PI) * 60;
-    return `${direction} ${degreesPerMinute.toFixed(0)}°/min`;
+    return `${direction} ${this.units.convertToUnit('deg/min', Math.abs(value))?.toFixed(0)}°/min`;
   }
 
   protected formatLatLon(value: number | null | undefined, d : "latitudeMin" | "longitudeMin"): string {
