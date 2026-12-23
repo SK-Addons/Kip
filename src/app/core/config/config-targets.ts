@@ -104,9 +104,17 @@ export class BrowserTarget implements IConfigTarget {
   public replace(config: IConfig, replaced?: unknown): Promise<ISkHttpResult<unknown>> {
     return inBrowser(() => {
       if (replaced !== undefined) localStorage.setItem(copyName(), JSON.stringify(replaced));
-      localStorage.setItem('appConfig', JSON.stringify(config.app));
-      localStorage.setItem('dashboardsConfig', JSON.stringify(config.dashboards ?? []));
-      localStorage.setItem('themeConfig', JSON.stringify(config.theme));
+      const keys = ['dashboardsConfig', 'themeConfig', 'appConfig'];
+      const before = keys.map(key => localStorage.getItem(key));
+      const values = [config.dashboards ?? [], config.theme, config.app];
+      try {
+        keys.forEach((key, index) => localStorage.setItem(key, JSON.stringify(values[index])));
+      } catch (error) {
+        // All or nothing: dashboards of one version with the settings of another would be converted wrongly.
+        keys.forEach(key => localStorage.removeItem(key));
+        keys.forEach((key, index) => { if (before[index] !== null) localStorage.setItem(key, before[index]); });
+        throw error;
+      }
     });
   }
 }

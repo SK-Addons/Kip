@@ -75,6 +75,23 @@ describe('config targets', () => {
     expect(JSON.parse(localStorage.getItem('appConfig')!)).toEqual({ configVersion: 13 });
   });
 
+  it('keeps the configuration of this browser as it was when the new one does not fit', async () => {
+    const target = new BrowserTarget();
+    const config = (name: string) => ({ app: { configVersion: 13, instanceName: name }, theme: null, dashboards: [{ id: name }] }) as unknown as IConfig;
+    await target.replace(config('old'));
+    const before = { ...localStorage };
+    const setItem = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === 'appConfig' && value.includes('new')) throw new Error('quota');
+      setItem.call(this, key, value);
+    });
+
+    expect((await target.replace(config('new'))).ok).toBe(false);
+
+    full.mockRestore();
+    expect({ ...localStorage }).toEqual(before);
+  });
+
   it('S4 keeps this browser\'s dashboards as they are after the last change', async () => {
     await new BrowserTarget().write([], [
       { patch: [], dashboards: [{ id: 'a' }], identity: 'none' },

@@ -16,10 +16,12 @@ describe('ConfigurationUpgradeService', () => {
     };
 
     const storage = signal<'server' | 'browser'>('server');
+    const canWriteGlobal = signal(true);
     const mockConfig = {
-        access: () => ({ storage: storage() }),
+        access: () => ({ storage: storage(), canWriteGlobal: canWriteGlobal() }),
         document: signal<IConfig | null>(null),
-        loadReplaced: vi.fn().mockResolvedValue({ kind: 'loaded' })
+        loadReplaced: vi.fn().mockResolvedValue({ kind: 'loaded' }),
+        replaceDocument: vi.fn().mockResolvedValue(true)
     };
 
     beforeEach(() => {
@@ -27,6 +29,8 @@ describe('ConfigurationUpgradeService', () => {
         mockStorage.getConfig.mockClear();
         mockStorage.setConfig.mockReset().mockResolvedValue(undefined);
         storage.set('server');
+        canWriteGlobal.set(true);
+        mockConfig.replaceDocument.mockReset().mockResolvedValue(true);
         mockConfig.document.set(null);
         mockConfig.loadReplaced.mockClear();
 
@@ -104,6 +108,16 @@ describe('ConfigurationUpgradeService', () => {
                 ['global', 'shared', v13Config(), 13]
             ]);
             expect(mockConfig.loadReplaced).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves the global configurations to an administrator', async () => {
+            canWriteGlobal.set(false);
+            serverHas({ 11: { 'user/default': v12Config(), 'global/shared': v12Config() } });
+
+            await service.runUpgrade(12);
+
+            expect(mockStorage.setConfig.mock.calls).toEqual([['user', 'default', v13Config(), 13]]);
+            expect(service.error()).toBeNull();
         });
 
         it('keeps a global configuration that another user already upgraded', async () => {
@@ -208,52 +222,53 @@ describe('ConfigurationUpgradeService', () => {
     });
 
     describe('local configuration', () => {
-        const saved = (key: string) => JSON.parse(localStorage.getItem(key) ?? 'null');
+        const copy = () => JSON.parse(localStorage.getItem(LOCAL_V12_BACKUP_KEY) ?? 'null');
 
         beforeEach(() => {
-            vi.useFakeTimers();
             storage.set('browser');
-            const config = v12Config();
-            localStorage.setItem('appConfig', JSON.stringify(config.app));
-            localStorage.setItem('dashboardsConfig', JSON.stringify(config.dashboards));
-            localStorage.setItem('themeConfig', JSON.stringify(config.theme));
+            mockConfig.document.set(v12Config() as unknown as IConfig);
         });
-        afterEach(() => {
-            vi.useRealTimers();
-            localStorage.clear();
-        });
+        afterEach(() => localStorage.clear());
 
         it('keeps a copy, converts version 12 and starts with it without reloading', async () => {
-            service.upgrading.set(true);
             await service.runUpgrade(12);
-            await vi.advanceTimersByTimeAsync(0);
 
-            expect(saved('appConfig')).toEqual(v13Config().app);
-            expect(saved('dashboardsConfig')).toEqual(v13Config().dashboards);
-            expect(saved(LOCAL_V12_BACKUP_KEY)).toEqual(v12Config());
-            expect(mockConfig.loadReplaced).toHaveBeenCalledTimes(1);
+            expect(mockConfig.replaceDocument).toHaveBeenCalledExactlyOnceWith(v13Config(), true);
+            expect(copy()).toEqual(v12Config());
             expect(service.upgrading()).toBe(false);
         });
 
-        it('says so, and stays, when the upgraded configuration cannot be read', async () => {
-            mockConfig.loadReplaced.mockResolvedValueOnce({ kind: 'error', status: 0 });
-            service.upgrading.set(true);
+        it('converts version 11', async () => {
+            const config = v12Config();
+            config.app.configVersion = 11;
+            config.dashboards[0].configuration = [v12Widget('w-1', 'widget-numeric')];
+            mockConfig.document.set(config as unknown as IConfig);
+
+            await service.runUpgrade(11);
+
+            const [upgraded] = mockConfig.replaceDocument.mock.calls[0];
+            expect(upgraded.app.configVersion).toBe(13);
+            expect(upgraded.dashboards[0].configuration).toEqual([{ ...v13Widget('w-1'), x: 2, y: 4, w: 6, h: 8 }]);
+            expect(service.upgrading()).toBe(false);
+        });
+
+        it('says so, and stays, when the upgraded configuration cannot be saved', async () => {
+            mockConfig.replaceDocument.mockResolvedValue(false);
 
             await service.runUpgrade(12);
-            await vi.advanceTimersByTimeAsync(0);
 
-            expect(service.error()).toContain('could not be read');
+            expect(service.error()).toContain('could not be saved');
             expect(service.upgrading()).toBe(true);
         });
 
         it('does not replace the copy when it runs again', async () => {
             await service.runUpgrade(12);
-            localStorage.setItem('appConfig', JSON.stringify({ configVersion: 12, instanceName: 'Imported' }));
+            mockConfig.document.set({ ...v12Config(), app: { configVersion: 12, instanceName: 'Imported' } } as unknown as IConfig);
 
             await service.runUpgrade(12);
 
-            expect(saved('appConfig')).toEqual({ configVersion: 13, instanceName: 'Imported' });
-            expect(saved(LOCAL_V12_BACKUP_KEY)).toEqual(v12Config());
+            expect(mockConfig.replaceDocument.mock.lastCall?.[0].app.instanceName).toBe('Imported');
+            expect(copy()).toEqual(v12Config());
         });
     });
 });
