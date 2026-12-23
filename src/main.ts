@@ -35,17 +35,15 @@ import {
   Title,
   Tooltip,
 } from 'chart.js';
-import annotationPlugin from 'chartjs-plugin-annotation';
-import ChartStreaming from '@aziham/chartjs-plugin-streaming';
+import { registerChartPlugins } from './app/widget-kit/charts/chart-plugins';
 
 if (environment.production) {
   enableProdMode();
 }
 
 // Register Chart.js building blocks and plugins once at startup, before any chart instance is created.
+registerChartPlugins();
 Chart.register(
-  annotationPlugin,
-  ChartStreaming,
   CategoryScale,
   Filler,
   Legend,
