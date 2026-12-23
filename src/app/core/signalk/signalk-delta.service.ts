@@ -1,6 +1,6 @@
 import { DestroyRef, inject, OnDestroy, Service } from '@angular/core';
 import type { PathValue, PathValueState } from '@signalk/server-api';
-import { BehaviorSubject, Observable, Subject } from 'rxjs';
+import { filter, Observable, Subject } from 'rxjs';
 import { webSocket, WebSocketSubject } from 'rxjs/webSocket';
 
 import { ISignalKDeltaMessage, ISignalKMeta, ISignalKUpdateMessage } from '../interfaces/signalk-interfaces';
@@ -10,22 +10,6 @@ import { AuthenticationService } from '../session/authentication.service';
 import { ConnectionStateMachine, ConnectionState } from './connection-state-machine.service';
 import { SignalKSubscriptionService } from './signalk-subscription.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-
-
-/**
- * Operation value represent connection statuses.
- * @usageNotes `operation` field describes the type of operation being
- * performed on the connections.
- * `0 = Stopped
- * `1 = Connecting (connection being set up/under execution)
- * `2 = Connected
- * `3 = Error connecting
- * `4 = Resetting
- */
-export interface IStreamStatus {
-  operation: number;
-  message: string;
-}
 
 /** What `emitValue` adds for a value Signal K timed out. */
 interface ITimedOutEmit {
@@ -52,13 +36,6 @@ export class SignalKDeltaService implements OnDestroy {
   // local self URN to filter data based on root node (self or others)
   private _selfUrn?: string;
 
-  // Delta Service Endpoint status publishing
-  public streamEndpoint: IStreamStatus = {
-    operation: 0,
-    message: "Not connected",
-  }
-  public streamEndpoint$: BehaviorSubject<IStreamStatus> = new BehaviorSubject<IStreamStatus>(this.streamEndpoint);
-
   // Websocket config
   private endpointWS: string | null = null;
   private readonly WS_CONNECTION_SUBSCRIBE = "?subscribe=";
@@ -68,8 +45,6 @@ export class SignalKDeltaService implements OnDestroy {
   private _socketGeneration = 0;
   /** Generation of the last socket KIP closed itself (closeWS). */
   private _closedOnPurposeGeneration = 0;
-  public socketWSCloseEvent$ = new Subject<CloseEvent>();
-  public socketWSOpenEvent$ = new Subject<Event>();
 
   private server = inject(SignalKConnectionService);
   private auth = inject(AuthenticationService);
@@ -87,8 +62,7 @@ export class SignalKDeltaService implements OnDestroy {
   ];
 
   private readonly retryCallback = (): void => {
-    console.log('[Delta Service] Executing WebSocket retry via callback');
-    this.retryWebSocketConnection();
+    this.openSocket('WebSocket retry attempt');
   };
 
   constructor() {
@@ -104,48 +78,30 @@ export class SignalKDeltaService implements OnDestroy {
         }
       });
 
-    // Monitor ConnectionStateMachine state changes
+    // The state machine decides when the socket opens
     this.connectionStateMachine.state$
-      .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe((state: ConnectionState) => {
-        switch (state) {
-          case ConnectionState.WebSocketConnecting:
-            this.handleWebSocketConnecting();
-            break;
-          case ConnectionState.Connected:
-            // Connection handled by WebSocket open event
-            break;
-          case ConnectionState.Disconnected:
-          case ConnectionState.WebSocketError:
-            this.handleDisconnection();
-            break;
-        }
-      });
-
-    // WebSocket Open Event Handling
-    this.socketWSOpenEvent$
-      .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe(() => {
-        this.streamEndpoint.message = "Connected";
-        this.streamEndpoint.operation = 2;
-        console.log("[Delta Service] WebSocket connected");
-        this.streamEndpoint$.next(this.streamEndpoint);
-
-        // Notify ConnectionStateMachine of successful WebSocket connection
-        this.connectionStateMachine.onWebSocketConnected();
-
-        // A session that changed while the socket was down (expired, or another user signed in in this browser) shows
-        // now. The first open follows the startup's own check.
-        this.socketOpen = true;
-        if (this.checkSessionOnOpen) void this.auth.refreshLoginStatus();
-      });
-
+      .pipe(filter(state => state === ConnectionState.WebSocketConnecting), takeUntilDestroyed(this._destroyRef))
+      .subscribe(() => this.openSocket('ConnectionStateMachine request'));
   }
 
   /** The current socket opened, and has not been lost since. */
   private socketOpen = false;
   /** A connection was lost since startup: the next open checks the session again. */
   private checkSessionOnOpen = false;
+
+  /** Handles the opening of the socket of a given generation. One that KIP closed or replaced meanwhile is ignored. */
+  private handleSocketOpened(generation: number): void {
+    if (generation !== this._socketGeneration || generation === this._closedOnPurposeGeneration) {
+      return;
+    }
+    console.log('[Delta Service] WebSocket connected');
+    this.connectionStateMachine.onWebSocketConnected();
+
+    // A session that changed while the socket was down (expired, or another user signed in in this browser) shows
+    // now. The first open follows the startup's own check.
+    this.socketOpen = true;
+    if (this.checkSessionOnOpen) void this.auth.refreshLoginStatus();
+  }
 
   /**
    * Handles the close of the socket of a given generation. Only a close KIP asked for (closeWS)
@@ -154,42 +110,34 @@ export class SignalKDeltaService implements OnDestroy {
    * socket KIP already replaced is ignored.
    */
   private handleSocketClosed(event: CloseEvent, generation: number): void {
-    this.socketWSCloseEvent$.next(event);
     if (generation !== this._socketGeneration) {
       return;
     }
     if (generation === this._closedOnPurposeGeneration) {
       console.log('[Delta Service] WebSocket closed');
-      this.streamEndpoint.message = "WebSocket closed";
-      this.streamEndpoint.operation = 0;
-    } else {
-      console.log(`[Delta Service] WebSocket ${event.wasClean ? 'closed by the server' : 'terminated due to socket error'}`);
-      this.streamEndpoint.message = "WebSocket error";
-      this.streamEndpoint.operation = 3;
-
-      // Notify ConnectionStateMachine of WebSocket error
-      this.connectionStateMachine.onWebSocketError('WebSocket connection lost');
-
-      // The server may have dropped the socket because the session ended. Checked once per lost connection: a socket
-      // that never opened (a retry during an outage) asks nothing.
-      if (this.socketOpen) {
-        this.socketOpen = false;
-        this.checkSessionOnOpen = true;
-        void this.auth.refreshLoginStatus();
-      }
+      return;
     }
-    this.streamEndpoint$.next(this.streamEndpoint);
+    console.log(`[Delta Service] WebSocket ${event.wasClean ? 'closed by the server' : 'terminated due to socket error'}`);
+    this.connectionStateMachine.onWebSocketError('WebSocket connection lost');
+
+    // The server may have dropped the socket because the session ended. Checked once per lost connection: a socket
+    // that never opened (a retry during an outage) asks nothing.
+    if (this.socketOpen) {
+      this.socketOpen = false;
+      this.checkSessionOnOpen = true;
+      void this.auth.refreshLoginStatus();
+    }
   }
 
-  /**
-   * Connect WebSocket to server. Called by ConnectionStateMachine.
-   * No retry logic - that's handled by ConnectionStateMachine.
-   */
-  public connectWS(reason: string): void {
-    this.streamEndpoint.message = "Connecting";
-    this.streamEndpoint.operation = 1;
+  /** Opens the WebSocket, in place of the one open. When to try, and try again, is `ConnectionStateMachine`'s job. */
+  private openSocket(reason: string): void {
+    if (!this.endpointWS) {
+      console.warn('[Delta Service] No WebSocket endpoint available');
+      this.connectionStateMachine.onWebSocketError('No WebSocket endpoint available');
+      return;
+    }
+    this.closeWS('Starting new connection');
     console.log(`[Delta Service] ${reason}: WebSocket opening...`);
-    this.streamEndpoint$.next(this.streamEndpoint);
 
     this.socketWS$ = this.getNewWebSocket();
 
@@ -202,55 +150,6 @@ export class SignalKDeltaService implements OnDestroy {
           // to avoid duplicate error reports for the same connection failure
         }
       });
-  }
-
-  /**
-   * Retry WebSocket connection without changing ConnectionStateMachine state
-   */
-  private retryWebSocketConnection(): void {
-    console.log('[Delta Service] Retrying WebSocket connection');
-    if (!this.endpointWS) {
-      console.warn('[Delta Service] No WebSocket endpoint available for retry');
-      this.connectionStateMachine.onWebSocketError('No WebSocket endpoint available');
-      return;
-    }
-
-    // Close existing connection if any
-    if (this.socketWS$) {
-      this.closeWS('Retrying connection');
-    }
-
-    // Start new WebSocket connection
-    this.connectWS('WebSocket retry attempt');
-  }
-
-  private handleWebSocketConnecting(): void {
-    if (!this.endpointWS) {
-      console.warn('[Delta Service] No WebSocket endpoint available');
-      this.connectionStateMachine.onWebSocketError('No WebSocket endpoint available');
-      return;
-    }
-
-    // Close existing connection if any
-    if (this.socketWS$) {
-      this.closeWS('Starting new connection');
-    }
-
-    // Start new WebSocket connection
-    this.connectWS('ConnectionStateMachine request');
-  }
-
-  /**
-   * Handle disconnection states from ConnectionStateMachine
-   */
-  private handleDisconnection(): void {
-    if (this.socketWS$) {
-      this.closeWS('ConnectionStateMachine disconnection');
-    }
-
-    this.streamEndpoint.message = "Not connected";
-    this.streamEndpoint.operation = 0;
-    this.streamEndpoint$.next(this.streamEndpoint);
   }
 
   /**
@@ -268,7 +167,7 @@ export class SignalKDeltaService implements OnDestroy {
     return webSocket({
       url: this.endpointWS + args,
       closeObserver: { next: (event: CloseEvent) => this.handleSocketClosed(event, generation) },
-      openObserver: this.socketWSOpenEvent$
+      openObserver: { next: () => this.handleSocketOpened(generation) }
     })
   }
 
@@ -278,7 +177,6 @@ export class SignalKDeltaService implements OnDestroy {
   public closeWS(reason: string) {
     if (this.socketWS$) {
       this._closedOnPurposeGeneration = this._socketGeneration;
-      this.streamEndpoint.operation = 4; // closing status. Internal - no need to push to Observers
       console.log("[Delta Service] " + reason + ": WebSocket closing...");
       this.socketWS$.complete();
     }
@@ -504,11 +402,6 @@ export class SignalKDeltaService implements OnDestroy {
     return context ?? this._selfUrn ?? 'vessels.self';
   }
 
-  // WebSocket Stream Status observable
-  public getDataStreamStatusAsO() {
-    return this.streamEndpoint$.asObservable();
-  }
-
   public subscribeRequestUpdates(): Observable<ISignalKDeltaMessage> {
     return this._skRequests$.asObservable();
   }
@@ -548,9 +441,6 @@ export class SignalKDeltaService implements OnDestroy {
     this._skMetadata$.complete();
 
     this._vesselSelfUrn$.complete();
-    this.streamEndpoint$.complete();
-    this.socketWSOpenEvent$.complete();
-    this.socketWSCloseEvent$.complete();
     this.socketWS$?.complete();
   }
 }

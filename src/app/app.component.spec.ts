@@ -52,7 +52,7 @@ describe('AppComponent', () => {
       TestBed.createComponent(AppComponent).detectChanges();
     });
 
-    afterEach(() => machine.shutdown()); // clears the retry timers
+    afterEach(() => machine.stopWebSocket()); // clears the retry timer
 
     it('chimes once when the connection drops, whatever the retries, and once when it is back', () => {
       connect();
@@ -88,18 +88,6 @@ describe('AppComponent', () => {
 
       expect(chime).not.toHaveBeenCalled();
       expect(show).not.toHaveBeenCalled();
-    });
-
-    it('stays silent when KIP shuts the connection down on purpose, and when it connects again', () => {
-      connect();
-      TestBed.tick();
-
-      machine.shutdown('Configuration changed');
-      TestBed.tick();
-      connect();
-      TestBed.tick();
-
-      expect(chime).not.toHaveBeenCalled();
     });
   });
 

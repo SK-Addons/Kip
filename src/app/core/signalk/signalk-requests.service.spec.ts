@@ -99,4 +99,12 @@ describe('SignalkRequestsService', () => {
     expect(answers).toEqual([expect.objectContaining({ statusCode: 403 })]);
   });
 
+  it.each([
+    [400, 'Bad value', 'Bad value'],
+    [502, 'No answer', 'Unknown Request Status Code received: 502 - Something went wrong carrying out the request on the server. - No answer']
+  ])('tells the user a refusal no caller handles: %i', (statusCode, message, expected) => {
+    answer(service.putRequest('self.lights.state', true, 'widget-1'), statusCode, message);
+
+    expect(shown()).toEqual([expected]);
+  });
 });
