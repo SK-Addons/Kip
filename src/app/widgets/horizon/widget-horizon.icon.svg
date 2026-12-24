@@ -7,7 +7,7 @@
   </g>
   <!-- Small sailboat seen from astern, heeling -->
   <g transform="rotate(12 12 13)">
-    <path fill="var(--mat-sys-primary)" fill-opacity="0.4" stroke="var(--mat-sys-primary)" stroke-linejoin="round" stroke-width="1.2" d="M8 13h8q-.4 3-4 3.4q-3.6-.4-4-3.4z" />
-    <path fill="none" stroke="var(--mat-sys-primary)" stroke-linecap="round" stroke-width="1.3" d="M12 13V5.5M12 16.4v2.6" />
+    <path fill="var(--kip-icon-accent-color)" fill-opacity="0.4" stroke="var(--kip-icon-accent-color)" stroke-linejoin="round" stroke-width="1.2" d="M8 13h8q-.4 3-4 3.4q-3.6-.4-4-3.4z" />
+    <path fill="none" stroke="var(--kip-icon-accent-color)" stroke-linecap="round" stroke-width="1.3" d="M12 13V5.5M12 16.4v2.6" />
   </g>
 </svg>

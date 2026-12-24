@@ -13,8 +13,8 @@
     <path d="M8 14.5v-.9" stroke-width=".7"/>
     <path d="M12 14.5v-.9" stroke-width=".7"/>
     <!-- Dual chart-like vertical traces: primary jagged, secondary smooth -->
-    <path stroke="var(--mat-sys-primary)" d="M5 13 L6.2 11 L3.8 9 L6.4 7 L3.6 5 L5 3" stroke-width="1.2"/>
-    <path stroke="var(--mat-sys-primary)" d="M10 13 C 7.8 11, 8.4 8.5, 10.6 6.8 S 12.8 4.2, 10 3" stroke-opacity="0.5" stroke-width="1.2"/>
+    <path stroke="var(--kip-icon-accent-color)" d="M5 13 L6.2 11 L3.8 9 L6.4 7 L3.6 5 L5 3" stroke-width="1.2"/>
+    <path stroke="var(--kip-icon-accent-color)" d="M10 13 C 7.8 11, 8.4 8.5, 10.6 6.8 S 12.8 4.2, 10 3" stroke-opacity="0.5" stroke-width="1.2"/>
     <!-- Small data points to enhance chart feel -->
     <g fill="currentColor" stroke="none">
       <circle cx="5" cy="13" r=".45"/>

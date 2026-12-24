@@ -59,6 +59,16 @@ These are in `src/app/widget-kit/`, except the paths that start with `core/`. Wh
 - Zone states: `resolveZoneAwareColor()`, which also handles `ignoreZones`. Zones colour the value; titles and unit symbols keep the widget colour.
 - Tile background: `--kip-widget-card-background-color`. Group background: `--kip-group-background-color`. Unfilled part of a bar or ring: `--mat-sys-background`.
 
+## Icon
+
+A widget's icon, for the Add Widget dialog, is `widget-<name>.icon.svg` in its folder: a plain SVG with a `viewBox`, in two tones that follow the theme.
+
+- `currentColor` for the drawing: the colour of the text around it. `var(--kip-icon-accent-color)` for the accent. `none` for what is not painted. No other colour; `fill-opacity` and `stroke-opacity` give the lighter shades.
+- A gap or a hole shows what is behind the icon, never a background colour: a shape with a hole (`fill-rule="evenodd"`), or a `mask`, where `white` shows and `black` cuts out. Models: `racesteer`, `charger`.
+- Shapes, groups and masks only: no text, image, gradient, `style` or `class`. An `id` starts with the widget's name.
+
+`widgets/widget-icons.spec.ts` checks every icon.
+
 ## Units
 
 The unit after a main reading has one style, in `src/styles.scss`: `.kip-degree` for `°` (raised), `.kip-unit` for all others (on the baseline).

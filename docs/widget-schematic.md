@@ -66,7 +66,7 @@ Unless `registerWidget` is `No`, the schematic also adds the widget to `src/app/
 
 ### After Generation Checklist
 
-- Draw the icon in `widget-<name>.icon.svg`.
+- Draw the icon in `widget-<name>.icon.svg` (`docs/widget-styling.md`, Icon).
 - Replace the TODO description if `--description` was not given.
 - Add paths to `DEFAULT_CONFIG` as needed (observe new paths in the same effect), and options to both `DEFAULT_CONFIG` and `OPTIONS`.
 - Extend the spec with the widget's own behaviour.

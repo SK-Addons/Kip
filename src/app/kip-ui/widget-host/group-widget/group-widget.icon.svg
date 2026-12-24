@@ -9,5 +9,5 @@
     fill-opacity="0.3"
     stroke="currentColor"
     stroke-width="3" />
-  <path fill="var(--mat-sys-primary)" d="M6 8h10v2H6zM6 13h9v11H6zM17 13h9v5h-9zM17 20h9v4h-9z" />
+  <path fill="var(--kip-icon-accent-color)" d="M6 8h10v2H6zM6 13h9v11H6zM17 13h9v5h-9zM17 20h9v4h-9z" />
 </svg>

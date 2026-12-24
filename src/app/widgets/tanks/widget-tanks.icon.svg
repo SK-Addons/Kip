@@ -2,7 +2,7 @@
   <rect x="2.5" y="3" width="5" height="18" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" />
   <rect x="9.5" y="3" width="5" height="18" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" />
   <rect x="16.5" y="3" width="5" height="18" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" />
-  <rect x="3.5" y="14" width="3" height="6" rx="0.8" fill="var(--mat-sys-primary)" />
-  <rect x="10.5" y="8" width="3" height="12" rx="0.8" fill="var(--mat-sys-primary)" />
-  <rect x="17.5" y="11" width="3" height="9" rx="0.8" fill="var(--mat-sys-primary)" />
+  <rect x="3.5" y="14" width="3" height="6" rx="0.8" fill="var(--kip-icon-accent-color)" />
+  <rect x="10.5" y="8" width="3" height="12" rx="0.8" fill="var(--kip-icon-accent-color)" />
+  <rect x="17.5" y="11" width="3" height="9" rx="0.8" fill="var(--kip-icon-accent-color)" />
 </svg>

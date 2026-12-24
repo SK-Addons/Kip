@@ -25,6 +25,8 @@
   --kip-nightModeBrightness: 1;
   --kip-widget-card-background-color: #{dark.$kip-widget-card-background-color};
   --kip-group-background-color: var(--mat-sys-surface-container-high);
+  // The second tone of the widget icons; the first is currentColor.
+  --kip-icon-accent-color: var(--mat-sys-primary);
   --kip-widget-card-border-color: #{dark.$kip-widget-card-border-color};
   --kip-widget-card-border-style: solid;
   --kip-widget-card-border-width: 2px;
@@ -92,6 +94,7 @@ body.light-theme {
   --mat-sys-background: #{light.$background};
   --kip-widget-card-background-color: #{light.$kip-widget-card-background-color};
   --kip-group-background-color: var(--mat-sys-surface-container-high);
+  --kip-icon-accent-color: var(--mat-sys-primary);
   --kip-widget-card-border-color: #{light.$kip-widget-card-border-color};
 
   --kip-contrast-color: #{light.$contrast};
@@ -132,6 +135,7 @@ body.night-theme {
   --mat-sys-background: #{night.$background};
   --kip-widget-card-background-color: #{night.$kip-widget-card-background-color};
   --kip-group-background-color: var(--mat-sys-surface-container-lowest); /* darker than the red text on it */
+  --kip-icon-accent-color: var(--mat-sys-primary);
   --kip-widget-card-border-color: #{night.$kip-widget-card-border-color};
 
   --kip-contrast-color: #{night.$contrast};
