@@ -750,14 +750,15 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     const scale = scales['x'];
     if (!scale) return;
     const { port, starboard, contrast } = this.theme();
-    const slices = Math.min(22, Math.max(6, Math.round(chartArea.height / 16)));
+    // Numbers that share the 120 readings of the window equally.
+    const slices = [20, 15, 12, 10, 8].find(count => chartArea.height / count >= 14) ?? 6;
     const step = chartArea.height / slices;
     const gap = Math.min(4, step * 0.2);
     const tip = this.fontPx(5);
     const center = scale.getPixelForValue((scale.min + scale.max) / 2);
-    const points = (data.datasets[0]?.data ?? []) as IDataSetRow[];
+    const readings = (data.datasets[0]?.data ?? []) as IDataSetRow[];
     ctx.save();
-    for (const { slice, mean } of directionBars(points, this.getWindowMs(this.datasetConfig?.timeScaleFormat), slices)) {
+    for (const { slice, mean } of directionBars(readings, Date.now(), this.getWindowMs(this.datasetConfig?.timeScaleFormat), slices)) {
       const end = Math.min(scale.right, Math.max(scale.left, scale.getPixelForValue(mean)));
       const top = chartArea.top + slice * step + gap / 2;
       ctx.globalAlpha = 1 - 0.5 * slice / slices;
