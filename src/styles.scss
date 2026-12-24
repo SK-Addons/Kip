@@ -218,6 +218,11 @@ html {
     typography: Roboto,
     density: 0
   ));
+
+  // Material's line under the tabs (surface-variant) is nearly the colour of the light background.
+  @include mat.tabs-overrides((
+    divider-color: var(--mat-sys-outline-variant),
+  ));
 }
 
 .night-theme {
