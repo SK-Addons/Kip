@@ -70,4 +70,15 @@ describe('registerChartPlugins', () => {
     expect((chart as unknown as { $streaming: { annotationPlugin: unknown } }).$streaming.annotationPlugin).toBe(annotationPlugin);
     expect(limit.$streaming).toEqual({ y: { axisId: 'y' }, y2: { axisId: 'y' } });
   });
+
+  it("gives the charts the app's font", () => {
+    const before = Chart.defaults.font.family;
+    document.documentElement.style.setProperty('--mat-sys-body-medium-font', 'Trial');
+
+    openChart();
+    expect(Chart.defaults.font.family).toBe('Trial, sans-serif');
+
+    document.documentElement.style.removeProperty('--mat-sys-body-medium-font');
+    Chart.defaults.font.family = before;
+  });
 });

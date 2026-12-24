@@ -77,8 +77,6 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   private _chartUpdateRafId: number | null = null;
   private datasetConfig: IDatasetServiceDatasetConfig | null = null;
   private dataSourceInfo: IDatasetServiceDataSourceInfo | null = null;
-  /** Text on the canvas uses the app font. */
-  private readonly fontFamily = 'Roboto, sans-serif';
   /**
    * Font size for a full-width chart (about 500 px), scaled down with narrower charts, gently
    * (square root of the width ratio) so labels stay readable in small tiles. No minimum.
@@ -776,7 +774,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     ctx.fillStyle = contrastDim;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `600 ${this.fontPx(18)}px ${this.fontFamily}`;
+    ctx.font = `600 ${this.fontPx(18)}px ${Chart.defaults.font.family}`;
     ctx.fillText('Data acquisition...', x + width / 2, y + height / 2);
     ctx.restore();
   }
@@ -796,7 +794,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   /** Three lines across the chart, with how long ago they are. They stay in place while the data moves. */
   private drawTimeAxis({ ctx, chartArea }: Chart): void {
     ctx.save();
-    ctx.font = `${this.yTickFontPx()}px ${this.fontFamily}`;
+    ctx.font = `${this.yTickFontPx()}px ${Chart.defaults.font.family}`;
     ctx.textAlign = 'right';
     ctx.lineWidth = 1;
     ctx.strokeStyle = this.theme().contrastDimmer;
@@ -824,7 +822,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     ctx.save();
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = align;
-    ctx.font = `${average ? 'bold' : 'normal'} ${this.axisFontPx()}px ${this.fontFamily}`;
+    ctx.font = `${average ? 'bold' : 'normal'} ${this.axisFontPx()}px ${Chart.defaults.font.family}`;
     ctx.fillStyle = average ? this.theme().contrast : this.theme().contrastDim;
     ctx.fillText(text, px, scales['x'].top + this.axisFontPx());
     ctx.restore();
