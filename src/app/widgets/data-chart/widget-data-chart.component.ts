@@ -7,35 +7,45 @@ import { UnitsService } from '../../core/data/units.service';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { ITheme } from '../../core/theme/theme.service';
 
-import { Chart, ChartConfiguration, ChartData, TimeUnit } from 'chart.js';
+import { Chart, ChartConfiguration, ChartData, ChartDataset, Scale, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { readingWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
+import { getColors } from '../../core/theme/theme-colors.util';
+import { gradientFill, withAlpha } from '../../widget-kit/charts/gradient-fill';
+import { chartMarks, drawingScale } from './chart-marks';
 import { DEFAULT_CONFIG, type DataChartConfig } from './widget-data-chart.config';
 
 interface AnnPlugin {
   annotation?: {
-    annotations?: Record<string, { value?: number; display?: boolean; label?: { display?: boolean; content?: string } }>
+    annotations?: Record<string, { value?: number; display?: boolean }>
   }
-}
-interface IChartColors {
-  valueLine: string,
-  valueFill: string,
-  averageLine: string,
-  averageFill: string,
-  averageChartLine: string,
-  chartLabel: string,
-  chartValue: string
 }
 interface IDataSetRow { x: number, y: number }
 
 /** Whether the average is the main line: only while it is shown. */
 const tracksAverage = (config: DataChartConfig): boolean => !!config.showAverageData && !!config.trackAgainstAverage;
 
-/** What is filled under the main line. The other line has no fill. */
-function fillsOf(config: DataChartConfig): { value: string | boolean; average: string | boolean } {
-  const main = config.inverseYAxis ? 'start' : true;
-  return tracksAverage(config) ? { value: main, average: false } : { value: false, average: main };
+/** What every line has. Unlike a tension, 'monotone' does not dip before a rise or go past the values. */
+const COMMON_STYLE = {
+  parsing: false, cubicInterpolationMode: 'monotone', borderCapStyle: 'round', borderJoinStyle: 'round',
+  pointHoverRadius: 0, pointHitRadius: 0
+} as const;
+
+/** What the options give a line: its place, its points or its stroke, and its fill. */
+type LineStyle = Pick<ChartDataset<'line'>, 'order' | 'pointRadius' | 'borderWidth' | 'fill'>;
+
+/** The main line is thick and drawn on top, as points or as a stroke, with the fill under it. The other one is thin. */
+function lineStyles(config: DataChartConfig): Record<'value' | 'average', LineStyle> {
+  const main: LineStyle = {
+    order: 0,
+    pointRadius: config.showDataPoints ? ({ chart }) => 2.5 * drawingScale(chart) : 0,
+    borderWidth: config.showDataPoints ? 0 : ({ chart }) => 5 * drawingScale(chart),
+    // Down to the bottom, or to the low side of a vertical chart: a value far below any scale, cut at the chart's edge.
+    fill: config.verticalChart ? { value: Number.MIN_SAFE_INTEGER } : 'start'
+  };
+  const behind: LineStyle = { order: 1, pointRadius: 0, borderWidth: ({ chart }) => 1.5 * drawingScale(chart), fill: false };
+  return tracksAverage(config) ? { value: behind, average: main } : { value: main, average: behind };
 }
 
 @Component({
@@ -69,10 +79,11 @@ export class WidgetDataChartComponent implements OnDestroy {
   private dsServiceSub: Subscription | null = null;
   private datasetConfig: IDatasetServiceDatasetConfig | null = null;
   private dataSourceInfo: IDatasetServiceDataSourceInfo | null = null;
-  private lastVerticalChart: boolean | null = null;
+  /** The config the chart was built with. */
+  private builtWith: DataChartConfig | null = null;
+  /** The last point received, whose reading is in the header. */
+  private lastPoint: IDatasetServiceDatapoint | null = null;
   private lastAverageValue: number | null = null;
-  private lastMinimumValue: number | null = null;
-  private lastMaximumValue: number | null = null;
   // Header (title, current value, unit) is HTML so it scales with the tile like the other widgets.
   protected readonly valueText = signal('--');
   protected readonly displayName = computed(() => this.config().displayName ?? '');
@@ -94,6 +105,22 @@ export class WidgetDataChartComponent implements OnDestroy {
     const cfg = this.config();
     return !!cfg.datachartPath;
   });
+  /** Its highest and lowest points, and the dot on its current value. */
+  private readonly marks = chartMarks(() => {
+    const cfg = this.config();
+    const theme = this.theme();
+    return {
+      mainLine: tracksAverage(cfg) ? 1 : 0,
+      maximum: cfg.showDatasetMaximumValueLine,
+      minimum: cfg.showDatasetMinimumValueLine,
+      decimals: cfg.numDecimal ?? 1,
+      color: this.colors().color,
+      contrast: theme.contrast,
+      background: theme.cardColor
+    };
+  });
+  /** The widget's colour and its softer shades. */
+  private readonly colors = computed(() => getColors(this.colorRole(), this.theme()));
   /** The widget's dataset, as `WidgetDatasetOrchestratorService` derives it from its config: a new one when it starts again. */
   private readonly dataset = computed(() => this.dsService.datasets().get(this.id()));
 
@@ -115,19 +142,17 @@ export class WidgetDataChartComponent implements OnDestroy {
       const theme = this.theme();
       if (!theme) return;
       untracked(() => {
-        const verticalChanged = this.lastVerticalChart !== null && this.lastVerticalChart !== cfg.verticalChart;
-        if (verticalChanged) {
-          this.lastVerticalChart = cfg.verticalChart ?? false;
+        if (!this.chart) return;
+        // The rows of a line depend on these two: the chart is built again, with the history of its dataset.
+        if (this.builtWith?.verticalChart !== cfg.verticalChart || this.builtWith.showAverageData !== cfg.showAverageData) {
           this.rebuildForDataset(cfg);
-        } else if (this.chart) {
-          // Styling / axis / annotation toggles / showAverageData
-          this.ensureAverageDatasetPresence();
-          this.updateAnnotationVisibility();
-          this.applyDynamicTrackAverageStyling();
-          this.setChartOptions(cfg);
-          this.setDatasetsColors();
-          this.ngZone.runOutsideAngular(() => this.chart?.update('none'));
+          return;
         }
+        this.setChartOptions(cfg);
+        this.setLineStyles(cfg);
+        this.setDatasetsColors();
+        if (this.lastPoint) this.showReading(this.lastPoint, cfg);
+        this.ngZone.runOutsideAngular(() => this.chart?.update('none'));
       });
     });
 
@@ -143,6 +168,7 @@ export class WidgetDataChartComponent implements OnDestroy {
     this.datasetConfig = this.dsService.getDatasetConfig(this.id()) ?? null;
     this.dataSourceInfo = this.dsService.getDataSourceInfo(this.id()) ?? null;
     if (!this.datasetConfig) return; // dataset not ready yet
+    this.builtWith = cfg;
     this.createDatasets(cfg);
     this.setChartOptions(cfg);
     // Always recreate chart instance on rebuild to ensure orientation/scale axis changes apply
@@ -156,7 +182,8 @@ export class WidgetDataChartComponent implements OnDestroy {
     this.chart = new Chart<'line', IDataSetRow[]>(ctx, {
       type: this.lineChartType,
       data: this.lineChartData,
-      options: this.lineChartOptions
+      options: this.lineChartOptions,
+      plugins: [this.marks]
     });
     this.startStreaming();
     this.ngZone.runOutsideAngular(() => this.chart?.update());
@@ -179,6 +206,17 @@ export class WidgetDataChartComponent implements OnDestroy {
       min: fixed ? (cfg.yScaleMin ?? undefined) : undefined,
       max: fixed ? (cfg.yScaleMax ?? undefined) : undefined
     };
+    const showScale = cfg.showYScale;
+    // The lines across the chart: at the numbers of the scale, or only three when it shows none.
+    const valueLines = {
+      // Room for the numbers of the highest and lowest points.
+      grace: !fixed && (cfg.showDatasetMaximumValueLine || cfg.showDatasetMinimumValueLine) ? '12%' : 0,
+      afterBuildTicks: (scale: Scale) => {
+        if (!showScale) scale.ticks = [scale.min, (scale.min + scale.max) / 2, scale.max].map(value => ({ value }));
+      },
+      border: { display: false },
+      grid: { display: true, drawTicks: showScale, color: this.theme().contrastDimmer }
+    };
     if (cfg.verticalChart) {
       this.lineChartOptions.scales = {
         y: {
@@ -191,7 +229,7 @@ export class WidgetDataChartComponent implements OnDestroy {
             display: true,
             text: `Last ${datasetConfig.period} ${datasetConfig.timeScaleFormat}`,
             align: "center",
-            color: this.getThemeColors().averageChartLine
+            color: this.colors().dim
           },
           time: {
             unit: datasetConfig.timeScaleFormat as TimeUnit,
@@ -208,19 +246,16 @@ export class WidgetDataChartComponent implements OnDestroy {
           },
           ticks: {
             autoSkip: true,
-            color: this.getThemeColors().averageChartLine,
+            color: this.colors().dim,
             major: {
               enabled: true
             }
           },
-          grid: {
-            display: true,
-            color: this.theme().contrastDimmer
-          }
+          grid: { display: false }
         },
         x: {
           type: "linear",
-          display: cfg.showYScale,
+          display: true,
           position: cfg.verticalChart ? "top" : "bottom",
           ...limits,
           beginAtZero: cfg.startScaleAtZero,
@@ -229,20 +264,18 @@ export class WidgetDataChartComponent implements OnDestroy {
             display: false,
             text: "Value Axis",
             align: "center",
-            color: this.getThemeColors().averageChartLine
+            color: this.colors().dim
           },
           ticks: {
+            display: cfg.showYScale,
             maxTicksLimit: 8,
             precision: cfg.numDecimal,
-            color: this.getThemeColors().averageChartLine,
+            color: this.colors().dim,
             major: {
               enabled: true,
             }
           },
-          grid: {
-            display: true,
-            color: this.theme().contrastDimmer,
-          }
+          ...valueLines
         }
       }
     } else {
@@ -254,7 +287,7 @@ export class WidgetDataChartComponent implements OnDestroy {
             display: true,
             text: `Last ${datasetConfig.period} ${datasetConfig.timeScaleFormat}`,
             align: "center",
-            color: this.getThemeColors().averageChartLine
+            color: this.colors().dim
           },
           time: {
             unit: datasetConfig.timeScaleFormat as TimeUnit,
@@ -271,18 +304,15 @@ export class WidgetDataChartComponent implements OnDestroy {
           },
           ticks: {
             autoSkip: true,
-            color: this.getThemeColors().averageChartLine,
+            color: this.colors().dim,
             major: {
               enabled: true
             }
           },
-          grid: {
-            display: true,
-            color: this.theme().contrastDimmer
-          }
+          grid: { display: false }
         },
         y: {
-          display: cfg.showYScale,
+          display: true,
           position: "right",
           ...limits,
           beginAtZero: cfg.startScaleAtZero,
@@ -291,78 +321,52 @@ export class WidgetDataChartComponent implements OnDestroy {
             display: false,
             text: "Value Axis",
             align: "center",
-            color: this.getThemeColors().averageChartLine
+            color: this.colors().dim
           },
           ticks: {
+            display: cfg.showYScale,
             maxTicksLimit: 8,
             precision: cfg.numDecimal,
-            color: this.getThemeColors().averageChartLine,
+            color: this.colors().dim,
             major: {
               enabled: true,
             }
           },
-          grid: {
-            display: true,
-            color: this.theme().contrastDimmer,
-          }
+          ...valueLines
         }
       }
     }
+    // Room for the dot on the current value, at the edge where the time scale starts.
+    this.lineChartOptions.layout = {
+      padding: ({ chart }) => ({ [cfg.verticalChart ? 'top' : 'right']: 8 * drawingScale(chart) })
+    };
     this.lineChartOptions.plugins = {
       // The label and current value are in the HTML header (see the template).
       annotation: {
         annotations: {
-          minimumLine: {
-            type: 'line',
-            scaleID: cfg.verticalChart ? 'x' : 'y',
-            display: cfg.showDatasetMinimumValueLine && this.lastMinimumValue !== null,
-            value: this.lastMinimumValue ?? 0,
-            drawTime: 'afterDatasetsDraw',
-            label: {
-              display: cfg.showDatasetMinimumValueLine && this.lastMinimumValue !== null,
-              content: this.lastMinimumValue !== null ? `${this.lastMinimumValue.toFixed(cfg.numDecimal ?? 1)}` : '',
-              position: "start",
-              yAdjust: 12,
-              padding: 4,
-              color: this.getThemeColors().averageChartLine,
-              backgroundColor: 'rgba(63,63,63,0.0)'
-            }
-          },
-          maximumLine: {
-            type: 'line',
-            scaleID: cfg.verticalChart ? 'x' : 'y',
-            display: cfg.showDatasetMaximumValueLine && this.lastMaximumValue !== null,
-            value: this.lastMaximumValue ?? 0,
-            drawTime: 'afterDatasetsDraw',
-            label: {
-              display: cfg.showDatasetMaximumValueLine && this.lastMaximumValue !== null,
-              content: this.lastMaximumValue !== null ? `${this.lastMaximumValue.toFixed(cfg.numDecimal ?? 1)}` : '',
-              position: "start",
-              yAdjust: -12,
-              padding: 4,
-              color: this.getThemeColors().averageChartLine,
-              backgroundColor: 'rgba(63,63,63,0.0)'
-            }
-          },
           averageLine: {
             type: 'line',
             scaleID: cfg.verticalChart ? 'x' : 'y',
-            display: cfg.showDatasetAverageValueLine && this.lastAverageValue !== null,
-            value: this.lastAverageValue ?? 0,
-            borderDash: [6, 6],
-            borderColor: this.getThemeColors().averageChartLine,
+            ...this.averageShown(cfg),
+            borderDash: [3, 6],
+            borderWidth: 2,
+            borderColor: this.theme().contrastDim,
             drawTime: 'afterDatasetsDraw',
             label: {
-              display: cfg.showDatasetAverageValueLine && this.lastAverageValue !== null,
-              content: this.lastAverageValue !== null ? `${this.lastAverageValue.toFixed(cfg.numDecimal ?? 1)}` : '',
-              position: "start",
-              padding: 4,
-              color: this.getThemeColors().chartValue,
-              backgroundColor: 'rgba(63,63,63,0.7)'
+              display: true,
+              content: () => this.lastAverageValue?.toFixed(this.config().numDecimal ?? 1) ?? '',
+              position: 'start',
+              padding: { x: 8, y: 3 },
+              borderRadius: 14,
+              font: ({ chart }) => ({ size: 18 * drawingScale(chart), weight: 'bold' }),
+              color: this.theme().cardColor,
+              backgroundColor: this.theme().contrastDim
             }
           }
         }
       },
+      // Every fill goes under both lines.
+      filler: { drawTime: 'beforeDatasetsDraw' },
       legend: {
         display: false
       },
@@ -374,289 +378,50 @@ export class WidgetDataChartComponent implements OnDestroy {
     }
   }
 
+  /** The average line's place, and whether it shows: as chosen, once there is an average. */
+  private averageShown(cfg: DataChartConfig): { display: boolean, value: number } {
+    return { display: cfg.showDatasetAverageValueLine && this.lastAverageValue !== null, value: this.lastAverageValue ?? 0 };
+  }
+
   private createDatasets(cfg: DataChartConfig): void {
-    const onAverage = tracksAverage(cfg);
-    const fills = fillsOf(cfg);
-
-    this.lineChartData.datasets = [];
-    this.lineChartData.datasets.push(
-      {
-        label: 'Value',
-        data: [],
-        order: onAverage ? 1 : 0,
-        parsing: false,
-        tension: 0,
-        pointRadius: cfg.showDataPoints ? (onAverage ? 0 : 1.5) : 0,
-        pointHoverRadius: 0,
-        pointHitRadius: 0,
-        borderWidth: onAverage ? 0 : (cfg.showDataPoints ? 0 : 3),
-        fill: fills.value,
-      }
-    );
-
+    this.lineChartData.datasets = [
+      { label: 'Value', data: [], ...COMMON_STYLE }
+    ];
     if (cfg.showAverageData) {
       this.lineChartData.datasets.push(
-        {
-          label: 'Average',
-          data: [],
-          order: onAverage ? 0 : 1,
-          parsing: false,
-          // Unlike a tension, it does not dip before a rise or go past the values.
-          cubicInterpolationMode: 'monotone',
-          pointRadius: cfg.showDataPoints ? (onAverage ? 1.5 : 0) : 0,
-          pointHoverRadius: 0,
-          pointHitRadius: 0,
-          borderWidth: onAverage ? (cfg.showDataPoints ? 0 : 3) : 0,
-          fill: fills.average,
-        }
+        { label: 'Average', data: [], ...COMMON_STYLE }
       );
     }
+    this.setLineStyles(cfg);
     this.setDatasetsColors();
   }
 
+  private setLineStyles(cfg: DataChartConfig): void {
+    const { value, average } = lineStyles(cfg);
+    this.lineChartData.datasets.forEach(dataset => Object.assign(dataset, dataset.label === 'Average' ? average : value));
+  }
+
   private setDatasetsColors(): void {
-    this.lineChartData.datasets.forEach((dataset) => {
-      if (dataset.label === 'Value') {
-        dataset.borderColor = this.getThemeColors().valueLine;
-        dataset.backgroundColor = this.getThemeColors().valueFill;
-      } else if (dataset.label === 'Average') {
-        dataset.borderColor = this.getThemeColors().averageLine;
-        dataset.backgroundColor = this.getThemeColors().averageFill;
-      }
+    const { color } = this.colors();
+    const main = tracksAverage(this.config()) ? 'Average' : 'Value';
+    this.lineChartData.datasets.forEach(dataset => {
+      const line = dataset.label === main ? color : withAlpha(color, 0.55);
+      dataset.borderColor = line;
+      dataset.backgroundColor = gradientFill(color, { curve: 0.5, edge: 0.02 });
+      dataset.pointBackgroundColor = line;
     });
   }
 
-  // Ensure average dataset added or removed when showAverageData toggles without full rebuild
-  private ensureAverageDatasetPresence(): void {
-    const cfg = this.config();
-    if (!this.chart) return;
-    const hasAverage = this.lineChartData.datasets.some(d => d.label === 'Average');
-    if (cfg.showAverageData && !hasAverage) {
-      // Insert average dataset maintaining order semantics
-      const valueIdx = this.lineChartData.datasets.findIndex(d => d.label === 'Value');
-      if (valueIdx >= 0) {
-        const onAverage = tracksAverage(cfg);
-        this.lineChartData.datasets.push({
-          label: 'Average', data: [], order: onAverage ? 0 : 1, parsing: false, cubicInterpolationMode: 'monotone',
-          pointRadius: 0, pointHoverRadius: 0, pointHitRadius: 0, borderWidth: onAverage ? 3 : 0, fill: fillsOf(cfg).average
-        });
-      }
-    } else if (!cfg.showAverageData && hasAverage) {
-      this.lineChartData.datasets = this.lineChartData.datasets.filter(d => d.label !== 'Average');
-    }
-  }
-
-  // Recompute mutable dataset styling that depends on trackAgainstAverage + inverseYAxis without full rebuild
-  private applyDynamicTrackAverageStyling(): void {
-    const cfg = this.config();
-    const valueDs = this.lineChartData.datasets.find(d => d.label === 'Value');
-    const avgDs = this.lineChartData.datasets.find(d => d.label === 'Average');
-    const onAverage = tracksAverage(cfg);
-    const fills = fillsOf(cfg);
-    if (valueDs) {
-      valueDs.order = onAverage ? 1 : 0;
-      valueDs.borderWidth = onAverage ? 0 : 3;
-      valueDs.fill = fills.value;
-    }
-    if (avgDs) {
-      avgDs.order = onAverage ? 0 : 1;
-      avgDs.borderWidth = onAverage ? 3 : 0;
-      avgDs.fill = fills.average;
-    }
-  }
-
-  private updateAnnotationVisibility(): void {
-    const cfg = this.config();
-    if (!this.chart) return;
-    const annCfg = (this.chart.options.plugins as unknown as { annotation?: { annotations?: Record<string, { display?: boolean; label?: { display?: boolean } }> } }).annotation?.annotations;
-    if (!annCfg) return;
-    if (annCfg.minimumLine) {
-      const show = cfg.showDatasetMinimumValueLine && this.lastMinimumValue !== null;
-      annCfg.minimumLine.display = show;
-      if (annCfg.minimumLine.label) annCfg.minimumLine.label.display = show;
-    }
-    if (annCfg.maximumLine) {
-      const show = cfg.showDatasetMaximumValueLine && this.lastMaximumValue !== null;
-      annCfg.maximumLine.display = show;
-      if (annCfg.maximumLine.label) annCfg.maximumLine.label.display = show;
-    }
-    if (annCfg.averageLine) {
-      const show = cfg.showDatasetAverageValueLine && this.lastAverageValue !== null;
-      annCfg.averageLine.display = show;
-      if (annCfg.averageLine.label) annCfg.averageLine.label.display = show;
-    }
-  }
-
-  private getThemeColors(): IChartColors {
-    const widgetColor = this.config().color;
-    const colors: IChartColors = {
-      valueLine: '',
-      valueFill: '',
-      averageLine: '',
-      averageFill: '',
-      averageChartLine: '',
-      chartLabel: '',
-      chartValue: ''
-    };
-
-    const onAverage = tracksAverage(this.config());
-    switch (widgetColor) {
-      case "contrast":
-        if (onAverage) {
-          colors.valueLine = this.theme().contrastDimmer;
-          colors.valueFill = this.theme().contrastDimmer;
-          colors.averageLine = this.theme().contrast;
-          colors.averageFill = this.theme().contrast;
-          colors.chartValue = colors.averageLine;
-        } else {
-          colors.valueLine = this.theme().contrast;
-          colors.valueFill = this.theme().contrast;
-          colors.averageLine = this.theme().contrastDimmer;
-          colors.averageFill = this.theme().contrastDimmer;
-          colors.chartValue = this.theme().contrast;
-        }
-        colors.averageChartLine = this.theme().contrastDim;
-        colors.chartLabel = this.theme().contrastDim;
-        break;
-
-      case "blue":
-        if (onAverage) {
-          colors.valueLine = this.theme().blueDimmer;
-          colors.valueFill = this.theme().blueDimmer;
-          colors.averageLine = this.theme().blue;
-          colors.averageFill = this.theme().blue;
-          colors.chartValue = colors.averageLine;
-        } else {
-          colors.valueLine = this.theme().blue;
-          colors.valueFill = this.theme().blue;
-          colors.averageLine = this.theme().blueDimmer;
-          colors.averageFill = this.theme().blueDimmer;
-          colors.chartValue = colors.valueFill;
-        }
-        colors.averageChartLine = this.theme().blueDim;
-        colors.chartLabel = this.theme().contrastDim;
-        break;
-
-      case "green":
-        if (onAverage) {
-          colors.valueLine = this.theme().greenDimmer;
-          colors.valueFill = this.theme().greenDimmer;
-          colors.averageLine = this.theme().green;
-          colors.averageFill = this.theme().green;
-          colors.chartValue = colors.averageLine;
-        } else {
-          colors.valueLine = this.theme().green;
-          colors.valueFill = this.theme().green;
-          colors.averageLine = this.theme().greenDimmer;
-          colors.averageFill = this.theme().greenDimmer;
-          colors.chartValue = colors.valueFill;
-        }
-        colors.averageChartLine = this.theme().greenDim;
-        colors.chartLabel = this.theme().contrastDim;
-        break;
-
-      case "pink":
-        if (onAverage) {
-          colors.valueLine = this.theme().pinkDimmer;
-          colors.valueFill = this.theme().pinkDimmer;
-          colors.averageLine = this.theme().pink;
-          colors.averageFill = this.theme().pink;
-          colors.chartValue = colors.averageLine;
-        } else {
-          colors.valueLine = this.theme().pink;
-          colors.valueFill = this.theme().pink;
-          colors.averageLine = this.theme().pinkDimmer;
-          colors.averageFill = this.theme().pinkDimmer;
-          colors.chartValue = colors.valueFill;
-        }
-        colors.averageChartLine = this.theme().pinkDim;
-        colors.chartLabel = this.theme().contrastDim;
-        break;
-
-      case "orange":
-        if (onAverage) {
-          colors.valueLine = this.theme().orangeDimmer;
-          colors.valueFill = this.theme().orangeDimmer;
-          colors.averageLine = this.theme().orange;
-          colors.averageFill = this.theme().orange;
-          colors.chartValue = colors.averageLine;
-        } else {
-          colors.valueLine = this.theme().orange;
-          colors.valueFill = this.theme().orange;
-          colors.averageLine = this.theme().orangeDimmer;
-          colors.averageFill = this.theme().orangeDimmer;
-          colors.chartValue = colors.valueFill;
-        }
-        colors.averageChartLine = this.theme().orangeDim;
-        colors.chartLabel = this.theme().contrastDim;
-        break;
-
-      case "purple":
-        if (onAverage) {
-          colors.valueLine = this.theme().purpleDimmer;
-          colors.valueFill = this.theme().purpleDimmer;
-          colors.averageLine = this.theme().purple;
-          colors.averageFill = this.theme().purple;
-          colors.chartValue = colors.averageLine;
-        } else {
-          colors.valueLine = this.theme().purple;
-          colors.valueFill = this.theme().purple;
-          colors.averageLine = this.theme().purpleDimmer;
-          colors.averageFill = this.theme().purpleDimmer;
-          colors.chartValue = colors.valueFill;
-        }
-        colors.averageChartLine = this.theme().purpleDim;
-        colors.chartLabel = this.theme().contrastDim;
-        break;
-
-      case "grey":
-        if (onAverage) {
-          colors.valueLine = this.theme().greyDimmer;
-          colors.valueFill = this.theme().greyDimmer;
-          colors.averageLine = this.theme().grey;
-          colors.averageFill = this.theme().grey;
-          colors.chartValue = colors.averageLine;
-        } else {
-          colors.valueLine = this.theme().grey;
-          colors.valueFill = this.theme().grey;
-          colors.averageLine = this.theme().greyDimmer;
-          colors.averageFill = this.theme().greyDimmer;
-          colors.chartValue = colors.valueFill;
-        }
-        colors.averageChartLine = this.theme().greyDim;
-        colors.chartLabel = this.theme().contrastDim;
-        break;
-
-      case "yellow":
-        if (onAverage) {
-          colors.valueLine = this.theme().yellowDimmer;
-          colors.valueFill = this.theme().yellowDimmer;
-          colors.averageLine = this.theme().yellow;
-          colors.averageFill = this.theme().yellow;
-          colors.chartValue = colors.averageLine;
-        } else {
-          colors.valueLine = this.theme().yellow;
-          colors.valueFill = this.theme().yellow;
-          colors.averageLine = this.theme().yellowDimmer;
-          colors.averageFill = this.theme().yellowDimmer;
-          colors.chartValue = colors.valueFill;
-        }
-        colors.averageChartLine = this.theme().yellowDim;
-        colors.chartLabel = this.theme().contrastDim;
-        break;
-    }
-    return colors;
-  }
-
   private startStreaming(): void {
-    const cfg = this.config();
-    if (!cfg.datachartPath) return;
+    if (!this.config().datachartPath) return;
     this.dsServiceSub?.unsubscribe();
-    // A new stream (path, unit or decimals changed) starts without a reading until its first point.
+    this.lastPoint = null;
+    // A new stream (another path or unit, or the chart built again) starts without a reading until its first point.
     this.valueText.set('--');
     // Through the data directive: the dataset's staleness reaches the widget's stale indicator.
     this.dsServiceSub = this.streams.observeDataset(this.id(), dsPointOrBatch => {
       if (!this.chart) return;
+      const cfg = this.config();
       if (Array.isArray(dsPointOrBatch)) {
         const valueRows = this.transformDatasetRows(dsPointOrBatch, 0);
         this.chart.data.datasets[0].data.push(...valueRows);
@@ -695,81 +460,23 @@ export class WidgetDataChartComponent implements OnDestroy {
       return;
     }
 
-    const convertUnitTo = cfg.convertUnitTo ?? '';
-    const decimals = cfg.numDecimal ?? 1;
-    const trackValue: number = tracksAverage(cfg) ? (point.data.sma ?? point.data.value) : point.data.value;
-    const convertedTrack = this.unitsService.convertToUnit(convertUnitTo, trackValue);
-    if (convertedTrack != null && Number.isFinite(convertedTrack)) {
-      this.valueText.set(convertedTrack.toFixed(decimals));
-    }
+    this.lastPoint = point;
+    this.showReading(point, cfg);
+    const average = point.data.lastAverage != null
+      ? this.unitsService.convertToUnit(cfg.convertUnitTo ?? '', point.data.lastAverage)
+      : null;
+    this.lastAverageValue = average != null && Number.isFinite(average) ? average : null;
 
-    const lastAverage = point.data.lastAverage != null
-      ? (this.unitsService.convertToUnit(convertUnitTo, point.data.lastAverage) ?? undefined)
-      : undefined;
-    const lastMinimum = point.data.lastMinimum != null
-      ? (this.unitsService.convertToUnit(convertUnitTo, point.data.lastMinimum) ?? undefined)
-      : undefined;
-    const lastMaximum = point.data.lastMaximum != null
-      ? (this.unitsService.convertToUnit(convertUnitTo, point.data.lastMaximum) ?? undefined)
-      : undefined;
+    const line = (this.chart.options.plugins as unknown as AnnPlugin).annotation?.annotations?.['averageLine'];
+    if (line) Object.assign(line, this.averageShown(cfg));
+  }
 
-    const plugins = this.chart.options.plugins as unknown as AnnPlugin;
-    const ann = plugins.annotation?.annotations;
-    if (!ann) return;
-
-    this.lastAverageValue = lastAverage != null && Number.isFinite(lastAverage) ? lastAverage : null;
-    this.lastMinimumValue = lastMinimum != null && Number.isFinite(lastMinimum) ? lastMinimum : null;
-    this.lastMaximumValue = lastMaximum != null && Number.isFinite(lastMaximum) ? lastMaximum : null;
-
-    if (ann.averageLine) {
-      if (this.lastAverageValue !== null) {
-        ann.averageLine.value = this.lastAverageValue;
-        ann.averageLine.display = cfg.showDatasetAverageValueLine;
-        if (ann.averageLine.label) {
-          ann.averageLine.label.display = cfg.showDatasetAverageValueLine;
-          ann.averageLine.label.content = `${this.lastAverageValue.toFixed(decimals)}`;
-        }
-      } else {
-        ann.averageLine.display = false;
-        if (ann.averageLine.label) {
-          ann.averageLine.label.display = false;
-          ann.averageLine.label.content = '';
-        }
-      }
-    }
-
-    if (ann.minimumLine) {
-      if (this.lastMinimumValue !== null) {
-        ann.minimumLine.value = this.lastMinimumValue;
-        ann.minimumLine.display = cfg.showDatasetMinimumValueLine;
-        if (ann.minimumLine.label) {
-          ann.minimumLine.label.display = cfg.showDatasetMinimumValueLine;
-          ann.minimumLine.label.content = `${this.lastMinimumValue.toFixed(decimals)}`;
-        }
-      } else {
-        ann.minimumLine.display = false;
-        if (ann.minimumLine.label) {
-          ann.minimumLine.label.display = false;
-          ann.minimumLine.label.content = '';
-        }
-      }
-    }
-
-    if (ann.maximumLine) {
-      if (this.lastMaximumValue !== null) {
-        ann.maximumLine.value = this.lastMaximumValue;
-        ann.maximumLine.display = cfg.showDatasetMaximumValueLine;
-        if (ann.maximumLine.label) {
-          ann.maximumLine.label.display = cfg.showDatasetMaximumValueLine;
-          ann.maximumLine.label.content = `${this.lastMaximumValue.toFixed(decimals)}`;
-        }
-      } else {
-        ann.maximumLine.display = false;
-        if (ann.maximumLine.label) {
-          ann.maximumLine.label.display = false;
-          ann.maximumLine.label.content = '';
-        }
-      }
+  /** Shows a point's reading in the header: its average when the chart tracks it, else its value. */
+  private showReading(point: IDatasetServiceDatapoint, cfg: DataChartConfig): void {
+    const reading = tracksAverage(cfg) ? (point.data.sma ?? point.data.value) : point.data.value;
+    const converted = this.unitsService.convertToUnit(cfg.convertUnitTo ?? '', reading);
+    if (converted != null && Number.isFinite(converted)) {
+      this.valueText.set(converted.toFixed(cfg.numDecimal ?? 1));
     }
   }
 

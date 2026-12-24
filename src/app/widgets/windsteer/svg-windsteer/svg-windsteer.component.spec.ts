@@ -43,7 +43,10 @@ describe('SvgWindsteerComponent', () => {
         component = fixture.componentInstance;
     });
 
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
 
     it('renders first values without rotation animation', () => {
         // Set up component with initial values
@@ -258,5 +261,27 @@ describe('SvgWindsteerComponent', () => {
         // Drawn relative to the heading (15° in these inputs) in the fixed indicator layer: -15, drawn as 345.
         const wptElement = component['wptIndicator']().nativeElement;
         expect(wptElement.getAttribute('transform')).toMatch(/rotate\(345 /);
+    });
+
+    it('is drawn at the size of its tile as soon as the browser gives it, without waiting for a change detection', () => {
+        let measured!: (contentRect: { width: number; height: number }) => void;
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback: ResizeObserverCallback) {
+                measured = contentRect => callback([{ contentRect } as ResizeObserverEntry], this as unknown as ResizeObserver);
+            }
+            observe(): void { /* measured by the test */ }
+            disconnect(): void { /* nothing to stop */ }
+        });
+        fixture.destroy(); // its observer was made before the stub
+        fixture = TestBed.createComponent(SvgWindsteerComponent);
+        component = fixture.componentInstance;
+        setRequiredInputs();
+        fixture.detectChanges();
+
+        measured({ width: 400, height: 300 });
+
+        const corner = fixture.nativeElement.querySelector('.corner.aws') as HTMLElement;
+        expect(parseFloat(corner.style.fontSize)).toBeCloseTo(component['cornerSizes']().aws);
+        expect(parseFloat(corner.style.fontSize)).toBeGreaterThan(0);
     });
 });

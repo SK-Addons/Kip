@@ -1,6 +1,6 @@
 import { DestroyRef, inject, OnDestroy, Service } from '@angular/core';
 import type { PathValue } from '@signalk/server-api';
-import { Observable, BehaviorSubject, ReplaySubject, Subject, map, combineLatest, interval, Subscription, filter, skip } from 'rxjs';
+import { Observable, BehaviorSubject, Subject, map, combineLatest, Subscription, filter, skip } from 'rxjs';
 import { ISkPathData, IPathValueData, IPathMetaData, IMeta, IPathUpdateEvent, INotificationDelta } from "../interfaces/app-interfaces";
 import { ISkMetadata, ISignalKNotification, States, TState } from '../interfaces/signalk-interfaces'
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
@@ -152,11 +152,6 @@ interface IPathRegistration {
   combinedSub?: Subscription; // explicit subscription for combined$ to allow manual teardown
 }
 
-export interface IDeltaUpdate {
-  value: number;
-  timestamp: number;
-}
-
 export interface IPathUpdateWithPath {
   path: string;
   update: IPathUpdate;
@@ -171,10 +166,6 @@ export class DataService implements OnDestroy {
    * lost its live data stream. Combine it with `IPathUpdate.staleness` to know if a value is current.
    */
   public readonly dataStreamLost = inject(ConnectionStateMachine).dataStreamLost;
-
-  // Performance stats
-  private _deltaUpdatesCounter = 0;
-  private _deltaUpdatesSubject = new ReplaySubject<IDeltaUpdate>(10);
 
   // Full skData updates for data-browser component
   private _isSkDataFullTreeActive = false;
@@ -211,13 +202,6 @@ export class DataService implements OnDestroy {
     toObservable(inject(SignalKSubscriptionService).subscription)
       .pipe(skip(1), filter(subscription => subscription === 'self'), takeUntilDestroyed(this._destroyRef))
       .subscribe(() => this.removeRemoteContexts());
-
-    // Emit Delta message update counter every second (RxJS based)
-    interval(1000).pipe(takeUntilDestroyed(this._destroyRef)).subscribe(() => {
-      const update: IDeltaUpdate = { timestamp: Date.now(), value: this._deltaUpdatesCounter };
-      this._deltaUpdatesSubject.next(update);
-      this._deltaUpdatesCounter = 0;
-    });
 
     // Observer of Delta service data path updates
     this.delta.subscribeDataPathsUpdates().pipe(takeUntilDestroyed(this._destroyRef)).subscribe((dataPath: IPathValueData) => {
@@ -260,19 +244,6 @@ export class DataService implements OnDestroy {
     for (const registration of this._pathRegisterByPath.get(fullPath) ?? []) {
       registration._pathState$.next(state);
     }
-  }
-
-  /**
-   * Returns an Observable emitting the total amount of the Signal K Delta messages received
-   * every second. Upon subscription, the Observable will automatically return
-   * the last 60 seconds of captured data, followed by live data updates every seconds.
-   *
-   *
-   * @return {*}  {Observable<number>} Count of delta messages received in the last second.
-   * @memberof SignalKDataService
-   */
-  public getSignalkDeltaUpdateStatistics(): Observable<IDeltaUpdate> {
-    return this._deltaUpdatesSubject.asObservable();
   }
 
   /**
@@ -556,7 +527,6 @@ export class DataService implements OnDestroy {
    * happened.
   */
   private updatePathData(dataPath: IPathValueData): void {
-    this._deltaUpdatesCounter++;
     const updatePath = this.setPathContext(dataPath.context, dataPath.path);
     // Find the path item in _skData or create a new one if it doesn't exist
     let pathItem = this._skData.get(updatePath);
@@ -945,7 +915,6 @@ export class DataService implements OnDestroy {
       clearTimeout(this._skDataEmitTimer);
       this._skDataEmitTimer = null;
     }
-    this._deltaUpdatesSubject?.complete();
     this._skNotificationMsg$?.complete();
     this._skNotificationMeta$?.complete();
     this._skDataSubject$?.complete();

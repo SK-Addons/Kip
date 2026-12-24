@@ -103,6 +103,15 @@ describe('DatasetStreamService', () => {
         expect(cfg.smoothingPeriod).toBe(2);
     }));
 
+    it('uses the smoothing of the dataset when it has one', inject([DatasetStreamService], (service: DatasetStreamService) => {
+        const ds = {
+            uuid: 'ds-4', path: 'environment.wind.directionTrue', pathSource: 'test', baseUnit: 'rad',
+            timeScaleFormat: 'Last 30 Minutes' as const, period: 30, label: 'test', smoothingPeriod: 4
+        };
+
+        expect(samplingOf(service, ds)).toEqual({ sampleTime: 15000, maxDataPoints: 120, smoothingPeriod: 4 });
+    }));
+
     it('uses the sampling interval of the dataset when it has one', inject([DatasetStreamService], (service: DatasetStreamService) => {
         const ds = {
             uuid: 'ds-3',

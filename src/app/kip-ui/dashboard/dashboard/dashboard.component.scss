@@ -137,11 +137,21 @@
   margin-bottom: 1rem;
 }
 
+// A finger has no hover: the press lights the button as much, and a short tap stays lit until its action (`tap()`).
+.empty-state-button.tapped {
+  background-color: color-mix(in srgb, var(--mat-sys-primary-fixed-dim) 70%, var(--mat-sys-outline-variant));
+}
+
+.empty-state-help-button.tapped {
+  background-color: color-mix(in srgb, var(--mat-sys-primary-fixed-dim) 70%, transparent);
+}
+
 .empty-state-button {
   @include mat.button-overrides((
-    filled-label-text-color: var(--kip-widget-card-background-color),
+    filled-label-text-color: var(--mat-sys-background),
     filled-container-color: var(--mat-sys-outline-variant),
     filled-hover-state-layer-opacity: 0.7,
+    filled-pressed-state-layer-opacity: 0.7,
     filled-state-layer-color: var(--mat-sys-primary-fixed-dim)
   ));
 }
@@ -150,6 +160,7 @@
   @include mat.button-overrides((
     text-label-text-color: var(--mat-sys-outline-variant),
     text-hover-state-layer-opacity: 0.7,
+    text-pressed-state-layer-opacity: 0.7,
     text-state-layer-color: var(--mat-sys-primary-fixed-dim)
   ));
 }

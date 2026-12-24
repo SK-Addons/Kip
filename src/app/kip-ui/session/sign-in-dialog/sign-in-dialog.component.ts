@@ -100,11 +100,13 @@ export class SignInDialogComponent {
     afterNextRender(() => this.usernameInput()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  private messageFor(failure: ISkHttpError): string {
-    switch (failure.reason) {
-      case 'unauthorized': return 'Wrong user or password. Try again.';
-      case 'network': return 'Cannot reach the Signal K server.';
-      default: return failure.message || 'Sign-in failed.';
+  private messageFor({ reason, statusCode = 0, message }: ISkHttpError): string {
+    if (reason === 'unauthorized') return 'Wrong user or password. Try again.';
+    // 502 and 504 come from a proxy in front of the server, which got no answer from it either.
+    if (reason === 'network' || statusCode === 502 || statusCode === 504) {
+      return 'Cannot reach the Signal K server. Check that it is running, then try again.';
     }
+    if (statusCode >= 500) return 'The Signal K server has a problem and could not sign you in. Try again in a moment.';
+    return message || 'Sign-in failed.';
   }
 }

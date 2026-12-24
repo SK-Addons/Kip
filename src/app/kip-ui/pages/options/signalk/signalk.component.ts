@@ -1,16 +1,15 @@
-import { ElementRef, Component, OnInit, OnDestroy, AfterViewInit, viewChild, inject, DestroyRef, computed, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, DestroyRef, computed, ChangeDetectorRef } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { browserName, KIP_VERSION, osName } from '../../../../core/platform/platform.util';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { SignalKConnectionService, IEndpointStatus } from '../../../../core/signalk/signalk-connection.service';
-import { IDeltaUpdate, DataService } from '../../../../core/data/data.service';
+import { DataService } from '../../../../core/data/data.service';
 import { ConnectionStateMachine } from '../../../../core/signalk/connection-state-machine.service';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MatIcon } from '@angular/material/icon';
-import Chart from 'chart.js/auto';
-import 'chartjs-adapter-date-fns';
 import { InternetReachabilityService } from '../../../../core/signalk/internet-reachability.service';
 import { SettingsSessionComponent } from './session/session.component';
+import { SettingsSignalkTrafficComponent } from './traffic/traffic.component';
 
 /**
  * Settings › Connectivity: the session on the server that serves KIP, the stream subscription
@@ -21,19 +20,16 @@ import { SettingsSessionComponent } from './session/session.component';
   providers: [InternetReachabilityService],
   templateUrl: './signalk.component.html',
   styleUrls: ['./signalk.component.scss'],
-  imports: [MatIcon, MatSlideToggle, SettingsSessionComponent]
+  imports: [MatIcon, MatSlideToggle, SettingsSessionComponent, SettingsSignalkTrafficComponent]
 })
 
-export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestroy {
+export class SettingsSignalkComponent implements OnInit {
   protected readonly versions = { kip: KIP_VERSION, browser: browserName(navigator), os: osName(navigator) };
   private readonly DataService = inject(DataService);
   private readonly signalKConnectionService = inject(SignalKConnectionService);
   private readonly internetReachability = inject(InternetReachabilityService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
-
-
-  protected readonly activityGraph = viewChild<ElementRef<HTMLCanvasElement>>('activityGraph');
 
   private readonly localConfig = inject(LocalConfigService);
   protected readonly unsubscribeRemoteSources = this.localConfig.unsubscribeRemoteSources;
@@ -59,9 +55,6 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
     return 'Unknown';
   });
 
-  private _chart: Chart | null = null;
-  private textColor = ''; // Store the computed text color for chart styling
-
   ngOnInit(): void {
     // get Signal K connection status
     this.signalKConnectionService.serverServiceEndpoint$.pipe(
@@ -72,112 +65,10 @@ export class SettingsSignalkComponent implements OnInit, AfterViewInit, OnDestro
     });
   }
 
-  ngAfterViewInit(): void {
-    const graph = this.activityGraph();
-    if (!graph) {
-      return;
-    }
-
-    this.textColor = window.getComputedStyle(graph.nativeElement).color;
-    this._chart?.destroy();
-    this.startChart();
-
-    // Get real-time WebSocket Delta update statistics for chart
-    this.DataService.getSignalkDeltaUpdateStatistics().pipe(
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe((update: IDeltaUpdate) => {
-      if (!this._chart) {
-        return;
-      }
-      this._chart.data.datasets[0].data.push({ x: update.timestamp, y: update.value });
-      if (this._chart.data.datasets[0].data.length > 10) {
-        this._chart.data.datasets[0].data.shift();
-      }
-      this._chart?.update("none");
-    });
-  }
-
   /**
    * Saves the subscription option; `SignalKSubscriptionService` applies it at once.
    */
   protected setUnsubscribeRemoteSources(unsubscribe: boolean): void {
     this.localConfig.setUnsubscribeRemoteSources(unsubscribe);
-  }
-
-  /**
-   * Initializes the Chart.js line chart for displaying WebSocket delta statistics.
-   * Creates a time-series chart showing data update frequency over time.
-   */
-  private startChart() {
-    const graph = this.activityGraph();
-    const context = graph?.nativeElement.getContext('2d');
-    if (!context) {
-      return;
-    }
-
-    this._chart = new Chart(context, {
-      type: 'line',
-      data: {
-        datasets: [
-          {
-            data: [],
-            fill: true,
-            borderColor: this.textColor
-          },
-        ]
-      },
-      options: {
-        maintainAspectRatio: false,
-        animation: false,
-        parsing: false,
-        scales: {
-          x: {
-            type: "time",
-            display: true,
-            time: {
-              unit: "minute",
-              minUnit: "second",
-              round: "second",
-              displayFormats: {
-                // eslint-disable-next-line no-useless-escape
-                hour: `k:mm\''`,
-                // eslint-disable-next-line no-useless-escape
-                minute: `mm\''`,
-                second: `mm ss"`,
-                millisecond: "SSS"
-              }
-            },
-            position: 'bottom',
-            ticks: {
-              display: false,
-            },
-            grid: {
-              display: true
-            }
-          },
-          y: {
-            beginAtZero: true,
-            type: 'linear',
-            position: 'right',
-            title: {
-              text: "Delta / Sec",
-              display: true
-            }
-          }
-        },
-        plugins: {
-          legend: {
-            display: false,
-            labels: {
-              color: this.textColor,
-            }
-          }
-        }
-      }
-    });
-  }
-
-  ngOnDestroy() {
-    this._chart?.destroy();
   }
 }

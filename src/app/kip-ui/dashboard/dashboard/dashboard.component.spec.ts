@@ -156,6 +156,23 @@ describe('DashboardComponent', () => {
         expect(gridMock.grid.setAnimation).toHaveBeenLastCalledWith(false);
     });
 
+    it('lights a button of the empty dashboard before its action takes it away', () => {
+        vi.useFakeTimers();
+        try {
+            const buttons = component as unknown as { tap(button: 'edit' | 'help'): void; tapped(): string | null };
+
+            buttons.tap('edit');
+            expect(buttons.tapped()).toBe('edit');
+            expect(mockDashboardService.setEditMode).not.toHaveBeenCalled();
+
+            vi.runAllTimers();
+            expect(buttons.tapped()).toBeNull();
+            expect(mockDashboardService.setEditMode).toHaveBeenCalledExactlyOnceWith(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('should create', () => {
         expect(component).toBeTruthy();
     });

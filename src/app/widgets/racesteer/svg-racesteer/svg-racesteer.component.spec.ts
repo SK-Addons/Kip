@@ -15,6 +15,12 @@ describe('SvgRacesteerComponent layout', () => {
 
     beforeEach(async () => {
         await TestBed.configureTestingModule({ imports: [SvgRacesteerComponent] }).compileComponents();
+        createComponent();
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    const createComponent = () => {
         fixture = TestBed.createComponent(SvgRacesteerComponent);
         component = fixture.componentInstance;
         Object.entries({
@@ -23,7 +29,7 @@ describe('SvgRacesteerComponent layout', () => {
             targetVMG: 5.4, VMG: 4.8, driftEnabled: false, waypointEnabled: true, vmgToWaypoint: 4.8, vmgToWaypointUnit: 'kn',
             gradianColor: { start: 'blue', stop: 'green' },
         }).forEach(([key, value]) => fixture.componentRef.setInput(key, value));
-    });
+    };
 
     const layoutAt = (width: number, height: number) => {
         component['tileSize'].set({ width, height });
@@ -43,6 +49,26 @@ describe('SvgRacesteerComponent layout', () => {
 
         expect(l.dialRadius).toBeCloseTo(300 / 2 - PADDING);
         expect(l.dialCenterY - l.dialRadius - (l.headingTop + BASELINE_EM * l.headingSize)).toBeCloseTo(HEADING_DIAL_GAP);
+    });
+
+    it('is drawn at the size of its tile as soon as the browser gives it, without waiting for a change detection', () => {
+        let measured!: (contentRect: { width: number; height: number }) => void;
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback: ResizeObserverCallback) {
+                measured = contentRect => callback([{ contentRect } as ResizeObserverEntry], this as unknown as ResizeObserver);
+            }
+            observe(): void { /* measured by the test */ }
+            disconnect(): void { /* nothing to stop */ }
+        });
+        createComponent();
+        fixture.detectChanges();
+
+        const band = () => parseFloat((fixture.nativeElement.querySelector('svg') as SVGElement).style.getPropertyValue('--heading-band'));
+        const before = band();
+        measured({ width: 400, height: 300 });
+
+        expect(band()).toBeGreaterThan(before);
+        expect(band()).toBeCloseTo(component['layout']().band);
     });
 });
 

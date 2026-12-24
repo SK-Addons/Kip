@@ -5,8 +5,9 @@ import { Subscription } from 'rxjs';
 import { ITheme } from '../../../core/theme/theme.service';
 import { UnitsService } from '../../../core/data/units.service';
 
-import { Chart, ChartConfiguration, ChartData, ScriptableContext, TimeUnit } from 'chart.js';
+import { Chart, ChartConfiguration, ChartData, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';
+import { gradientFill } from '../gradient-fill';
 
 interface IChartColors {
   valueLine: string,
@@ -348,65 +349,11 @@ export class MinichartComponent implements OnDestroy {
     this.lineChartData.datasets.forEach((dataset) => {
       dataset.borderColor = this.getThemeColors().averageLine;
       // Fill from the widget colour itself (the dim fill shade is too dark to fade from).
-      dataset.backgroundColor = this.gradientFill(fillColor);
+      dataset.backgroundColor = gradientFill(fillColor);
       // Points are hidden: a static colour keeps their options shared, instead of resolving the
       // scriptable fill (point colours default to the dataset's backgroundColor) for every point.
       dataset.pointBackgroundColor = fillColor;
     });
-  }
-
-  /**
-   * Area fill that fades out away from the line: the colour at 35% at the curve's furthest point
-   * from the fill edge, fading to 2% at that edge (the bottom of a horizontal chart, the
-   * scale's minimum side of a vertical one). Chart.js' scriptable colour: the gradient is built once
-   * per update and reused while the chart area, the value scale and the data stay the same.
-   */
-  private gradientFill(color: string): (ctx: ScriptableContext<'line'>) => CanvasGradient | string {
-    const channels = colorChannels(color);
-    let cacheKey = '';
-    let cached: CanvasGradient | string = color;
-    return (ctx: ScriptableContext<'line'>) => {
-      const chart = ctx.chart;
-      const vertical = chart.options.indexAxis === 'y';
-      const scale = chart.scales[vertical ? 'x' : 'y'];
-      const area = chart.chartArea;
-      if (!area || !scale || !channels) return color;
-      const rows = (ctx.dataset?.data ?? []) as unknown as IDataSetRow[];
-      const first = rows[0];
-      const last = rows[rows.length - 1];
-      const key = [area.left, area.top, area.right, area.bottom, scale.min, scale.max, vertical ? 1 : 0,
-        rows.length, vertical ? first?.y : first?.x, vertical ? last?.y : last?.x].join('|');
-      if (key === cacheKey) return cached;
-      cacheKey = key;
-      cached = color;
-
-      // From the curve's furthest point from the fill edge to that edge, so the fade spans the
-      // filled area whatever its height. The fill ends at the bottom of a horizontal chart (also
-      // with an inverted scale), and at the scale's minimum side of a vertical one.
-      const to = vertical ? scale.getPixelForValue(scale.min) : area.bottom;
-      // Pixels follow values monotonically: the furthest point is the lowest or the highest value.
-      let min = Number.POSITIVE_INFINITY;
-      let max = Number.NEGATIVE_INFINITY;
-      for (const row of rows) {
-        const v = vertical ? row?.x : row?.y;
-        if (!Number.isFinite(v)) continue;
-        if (v < min) min = v;
-        if (v > max) max = v;
-      }
-      if (!Number.isFinite(to) || min > max) return cached;
-      const pxMin = scale.getPixelForValue(min);
-      const pxMax = scale.getPixelForValue(max);
-      const from = Math.abs(pxMax - to) >= Math.abs(pxMin - to) ? pxMax : pxMin;
-      if (!Number.isFinite(from) || from === to) return cached;
-      const [r, g, b] = channels;
-      const gradient = vertical
-        ? chart.ctx.createLinearGradient(from, 0, to, 0)
-        : chart.ctx.createLinearGradient(0, from, 0, to);
-      gradient.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.35)`);
-      gradient.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0.02)`);
-      cached = gradient;
-      return gradient;
-    };
   }
 
   private getThemeColors(): IChartColors {
@@ -629,31 +576,4 @@ export class MinichartComponent implements OnDestroy {
     this.isDestroyed = true;
     this.destroyChart();
   }
-}
-
-let probeCtx: CanvasRenderingContext2D | null | undefined;
-
-/**
- * RGB channels of a CSS colour, parsed once on a private 1x1 canvas (the canvas normalises any colour
- * to '#rrggbb' or 'rgba(r, g, b, a)'). Null when the colour can't be parsed (empty, var(...)).
- */
-function colorChannels(color: string): number[] | null {
-  if (!color) return null;
-  if (probeCtx === undefined) {
-    try {
-      probeCtx = document.createElement('canvas').getContext('2d');
-    } catch {
-      probeCtx = null;
-    }
-  }
-  if (!probeCtx) return null;
-  // An invalid colour leaves fillStyle unchanged: reset it to a sentinel and check it moved.
-  probeCtx.fillStyle = '#010203';
-  probeCtx.fillStyle = color;
-  const normal = String(probeCtx.fillStyle);
-  if (normal === '#010203' && color.trim().toLowerCase() !== '#010203') return null;
-  const channels = normal.startsWith('#')
-    ? [1, 3, 5].map(i => parseInt(normal.slice(i, i + 2), 16))
-    : (normal.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
-  return channels.length === 3 ? channels : null;
 }

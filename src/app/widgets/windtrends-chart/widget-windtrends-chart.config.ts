@@ -3,14 +3,19 @@ import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
   filterSelfPaths: true,
-  color: 'contrast',
+  color: 'blue',
+  directionStyle: 'wave' as 'wave' | 'bars',
   timeScale: 'Last 30 Minutes'
 } satisfies WidgetConfig;
 
 export type WindtrendsChartConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<WindtrendsChartConfig> = [
-  { kind: 'color', key: 'color', label: 'Color', wide: true },
+  { kind: 'color', key: 'color', label: 'Wind Speed Color', wide: true },
+  {
+    kind: 'select', key: 'directionStyle', label: 'Wind Direction Style', wide: true,
+    choices: [{ value: 'wave', label: 'Wave' }, { value: 'bars', label: 'Bars' }]
+  },
   {
     kind: 'select', key: 'timeScale', label: 'Scale Span', wide: true,
     choices: [

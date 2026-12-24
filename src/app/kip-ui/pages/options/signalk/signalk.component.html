@@ -24,16 +24,16 @@
     </div>
   </section>
 
-  <div class="activity-container">
-    <div class="activity-graph-container">
-      <canvas class="activity-graph" #activityGraph></canvas>
-    </div>
-    <div class="info-container">
-      <pre>KIP: {{ versions.kip }}
-{{ versions.browser }}, {{ versions.os }}<br />
-{{ endpointServiceStatus.serverDescription }}
+  <section class="connectivity-section">
+    <h2 class="options-section-title">Signal K Traffic</h2>
+    <settings-signalk-traffic />
+  </section>
+
+  <footer class="versions">
+    <pre>KIP: {{ versions.kip }}
+{{ versions.browser }}, {{ versions.os }}</pre>
+    <pre>{{ endpointServiceStatus.serverDescription }}
 {{ connectionStatus().message }}
 Internet: {{ internetAvailabilityLabel() }}</pre>
-    </div>
-  </div>
+  </footer>
 </div>

@@ -24,12 +24,24 @@ function linkToAnnotations({ $streaming }: IStreamedChart): void {
 }
 
 /**
- * Registers the annotation and streaming plugins for all charts, linked together once. Call it once, before any
+ * Gives the charts the app's font: the text on a canvas does not follow the page's. Read as a chart starts, when the
+ * styles are there for sure.
+ */
+const appFont: Plugin = {
+  id: 'kipAppFont',
+  beforeInit: () => {
+    const font = getComputedStyle(document.documentElement).getPropertyValue('--mat-sys-body-medium-font').trim();
+    if (font) Chart.defaults.font.family = `${font}, sans-serif`;
+  }
+};
+
+/**
+ * Registers the annotation and streaming plugins for all charts, linked together once, and the app's font. Call it once, before any
  * chart is created.
  */
 export function registerChartPlugins(): void {
   // In this order: the streaming plugin's beforeInit creates the $streaming that the last one completes.
-  Chart.register(annotationPlugin, ChartStreaming, sharedAnnotationLink);
+  Chart.register(annotationPlugin, ChartStreaming, sharedAnnotationLink, appFont);
   // The one link, made with an empty chart, so it holds no real one.
   StreamingPlugin.beforeUpdate?.({ options: {}, $streaming: {} } as unknown as Chart, { mode: 'none', cancelable: true }, {});
 }
