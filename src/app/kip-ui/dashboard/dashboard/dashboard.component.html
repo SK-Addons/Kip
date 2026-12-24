@@ -39,7 +39,7 @@
         <mat-icon class="touch-icon">touch_app</mat-icon>
       } @else {
         <p class="empty-state-text">This empty dashboard is ready to be customized.</p>
-        <button class="empty-state-button" mat-flat-button data-no-swipe (click)="editDashboard()">
+        <button class="empty-state-button" mat-flat-button data-no-swipe [class.tapped]="tapped() === 'edit'" (click)="tap('edit')">
           <mat-icon>lock_open</mat-icon>
           Unlock and Customize
         </button>
@@ -47,7 +47,7 @@
     </div>
     <div>
       <div class="empty-state-help">
-          <button class="empty-state-help-button" mat-button data-no-swipe (click)="navigateToHelp()">
+          <button class="empty-state-help-button" mat-button data-no-swipe [class.tapped]="tapped() === 'help'" (click)="tap('help')">
             <mat-icon>help</mat-icon>
             Get Help
           </button>

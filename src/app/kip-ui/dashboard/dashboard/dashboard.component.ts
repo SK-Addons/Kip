@@ -41,6 +41,9 @@ const CHOSEN_CLASS = 'kip-chosen';
  */
 const JUST_CHOSEN_CLASS = 'kip-just-chosen';
 
+/** How long (ms) a button of the empty dashboard stays lit before its action. */
+const TAP_LIGHT_MS = 150;
+
 @Component({
   selector: 'dashboard',
   imports: [GridstackComponent, DashboardScrollerComponent, MatIconModule, MatButtonModule, GestureDirective, KipResizeObserverDirective],
@@ -106,6 +109,9 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   /** The widget or group pressed last, see `choose()`. */
   protected readonly chosenItem = signal<HTMLElement | null>(null);
   private _justChosenTimer?: ReturnType<typeof setTimeout>;
+  private _tapTimer?: ReturnType<typeof setTimeout>;
+  /** The button of the empty dashboard that was just tapped. */
+  protected readonly tapped = signal<'edit' | 'help' | null>(null);
 
   constructor() {
     // Before gridstack ends the move: it listens on the document. For a touch, it sends a mouseup too, only for
@@ -711,16 +717,23 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     return (node.subGridOpts?.children ?? []) as NgGridStackWidget[];
   }
 
-  protected editDashboard(): void {
-    this.dashboard.setEditMode(true);
-  }
-
-  protected navigateToHelp(): void {
-    this._router.navigate(['/help']);
+  /**
+   * Lights a button of the empty dashboard, then does its action. The action takes the button away: without the wait,
+   * a tap would show nothing. Material's own ripple does not show either, as it starts only from the second tap.
+   */
+  protected tap(button: 'edit' | 'help'): void {
+    if (this.tapped()) return;
+    this.tapped.set(button);
+    this._tapTimer = setTimeout(() => {
+      this.tapped.set(null);
+      if (button === 'edit') this.dashboard.setEditMode(true);
+      else void this._router.navigate(['/help']);
+    }, TAP_LIGHT_MS);
   }
 
   ngOnDestroy(): void {
     this._drag.isDragging.set(false); // gridstack sends no dragstop when the page is left during a move
     clearTimeout(this._justChosenTimer);
+    clearTimeout(this._tapTimer);
   }
 }
