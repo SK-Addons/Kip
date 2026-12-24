@@ -25,6 +25,7 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | A compass | `<svg-compass-dial>` |
 | A small history chart under a reading | `<minichart>` |
 | A fill that fades under a chart's line | `gradientFill()` in `charts/gradient-fill.ts` |
+| A dot on the current value of a streaming chart | `currentPoint()` in `charts/current-point.ts` gives its place |
 | A switch, push button or light | `<boolean-control>` |
 | Another dial | `gauges/_dial-surface.scss` and `gauges/dial-geometry.ts` |
 | A scale on an arc: band, ticks, numerals and needle | `gauges/arc-scale.ts` and `gauges/_arc-scale.scss` |
