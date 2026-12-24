@@ -14,5 +14,5 @@ description: "Change which datasets KIP records for its charts and trends, or gi
 ## Adding a dataset to a widget
 
 1. Add the widget type's `case` in `datasetsForWidget()`, with its UUID rule (`uuid`, or `uuid-<suffix>`), and a test.
-2. If a config key the dataset needs may be missing from saved configs, give it a default in that `case`, matching the widget's `DEFAULT_CONFIG`.
+2. If a config key the dataset needs may be missing from saved configs, give it a default in that `case`, matching the widget's `DEFAULT_CONFIG`. The moving average covers a quarter of the window; for one that follows the data more closely, give `smoothingPeriod`, in datapoints (model: `widget-windtrends-chart`).
 3. In the widget, read the dataset with a `computed` on `DatasetStreamService.datasets().get(uuid)`, and build the chart in an effect on it (it is a new object when the dataset starts again). Read the points with `WidgetDataDirective.observeDataset()`.
