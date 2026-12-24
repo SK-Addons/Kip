@@ -656,16 +656,16 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     return timeScaleMs(fmt, 0) || 60_000;
   }
 
-  /** From the average to the curve: the port colour on its left, the starboard colour on its right, stronger far from it. */
+  /** From the average to the curve: the port colour on its left, the starboard colour on its right, full from halfway to the edge. */
   private directionFill({ chart }: ScriptableContext<'line'>): CanvasGradient | string {
     const { port, starboard } = this.theme();
     const scale = chart.scales?.['x'];
     if (!scale || !(scale.right > scale.left)) return port;
     const gradient = chart.ctx.createLinearGradient(scale.left, 0, scale.right, 0);
-    gradient.addColorStop(0, port);
-    gradient.addColorStop(0.5, withAlpha(port, 0.35));
-    gradient.addColorStop(0.5, withAlpha(starboard, 0.35));
-    gradient.addColorStop(1, starboard);
+    gradient.addColorStop(0.25, port);
+    gradient.addColorStop(0.5, withAlpha(port, 0.45));
+    gradient.addColorStop(0.5, withAlpha(starboard, 0.45));
+    gradient.addColorStop(0.75, starboard);
     return gradient;
   }
 
