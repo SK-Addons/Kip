@@ -10,6 +10,7 @@ import { timeScaleMs, type TimeScaleFormat } from '../../core/history/time-scale
 
 import { Chart, ChartConfiguration, ChartData, Plugin, Scale, ScriptableContext } from 'chart.js';
 import 'chartjs-adapter-date-fns';
+import { currentPoint } from '../../widget-kit/charts/current-point';
 import { withAlpha } from '../../widget-kit/charts/gradient-fill';
 import { getColors } from '../../core/theme/theme-colors.util';
 import { WidgetTitleComponent } from '../../widget-kit/layout/widget-title/widget-title.component';
@@ -20,9 +21,13 @@ import { DEFAULT_CONFIG } from './widget-windtrends-chart.config';
 
 interface IDataSetRow {
   x: number,
-  y: number,     // age in ms (computed each update), or temporary ts at insert
-  ts?: number    // original timestamp in ms, used to recompute age
+  /** Time of the reading, in ms. */
+  y: number
 }
+
+/** Direction bars over the time window, fewer on a small chart: numbers that share its 120 readings equally. */
+const BAR_COUNTS = [20, 15, 12, 10, 8];
+const FEWEST_BARS = 6;
 
 @Component({
   selector: 'widget-windtrends-chart',
@@ -124,6 +129,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   private readonly trendsPlugin: Plugin<'line'> = {
     id: 'kipWindTrends',
     beforeDatasetsDraw: chart => {
+      this.drawTimeAxis(chart);
       if (this.config().directionStyle === 'bars') this.drawDirectionBars(chart);
     },
     afterDraw: chart => {
@@ -162,6 +168,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         if (this.datasetConfig && this.chart) {
           this.setChartOptions();
           this.setDatasetsColors();
+          // The axes follow the data again at once, not at the next reading.
+          if (this.hasValidDatasets()) this.updateChartAfterDataChange();
           this.ngZone.runOutsideAngular(() => this.chart?.update('none'));
         }
       });
@@ -219,6 +227,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     const xsDefaultMin = 0;
     const xsDefaultMax = 20;
 
+    const windowMs = this.getWindowMs(datasetConfig.timeScaleFormat);
     const topAxis = {
       type: 'linear',
       position: 'top',
@@ -232,32 +241,14 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     } as const;
     this.lineChartOptions.scales = {
       y: {
-        type: "linear",
-        display: true,
-        position: "left",
-        reverse: true, // 0 (now) at top; older increases downward
+        // Newest at the top, moving down with time.
+        type: 'realtime',
+        position: 'left',
+        // Its lines and labels do not move: they are drawn by trendsPlugin; this keeps their room.
+        afterFit: (scale: Scale) => { scale.width = this.timeAxisWidth(); },
         border: { display: false },
-        // Now, the middle and the start of the window.
-        afterBuildTicks: (scale: Scale) => {
-          scale.ticks = [scale.min, (scale.min + scale.max) / 2, scale.max].map(value => ({ value }));
-        },
-        ticks: {
-          autoSkip: false,
-          align: 'inner',
-          color: this.theme().contrastDim,
-          font: () => ({ family: this.fontFamily, size: this.yTickFontPx() }),
-          callback: (value: string | number) => {
-            const ms = Number(value);
-            return this.getWindowMs(datasetConfig.timeScaleFormat) >= 5 * 60_000
-              ? `${+(ms / 60_000).toFixed(1)}'`
-              : `${Math.round(ms / 1000)}"`;
-          }
-        },
-        grid: {
-          display: true,
-          drawTicks: false,
-          color: this.theme().contrastDimmer
-        }
+        ticks: { display: false },
+        grid: { display: false }
       },
       // Side by side: the speed on the left, a gap, the direction on the right. min and max follow the data, in
       // updateChartAfterDataChange.
@@ -268,7 +259,16 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
 
     // TWS / TWD labels and values are in the HTML header.
     this.lineChartOptions.plugins = {
-      legend: { display: false }
+      legend: { display: false },
+      streaming: {
+        duration: windowMs,
+        // The newest reading waits above the edge, so the curve comes in without a step.
+        delay: dataSourceInfo.sampleTime,
+        // Every reading of the oldest direction bar stays until the bar has left.
+        ttl: windowMs * (1 + 1 / FEWEST_BARS) + dataSourceInfo.sampleTime,
+        refresh: Math.max(1000, dataSourceInfo.sampleTime),
+        frameRate: windowMs <= 60_000 ? 30 : windowMs <= 5 * 60_000 ? 15 : 8
+      }
     };
   }
 
@@ -428,24 +428,16 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
 
   /**
    * Feeds one stream's points (direction or speed) into its five datasets from `baseIndex`: the first
-   * batch whole, then live points, dropping the oldest once past the source's point count.
+   * batch whole, then live points. The chart drops those that left its window.
    */
   private onSeriesPoints(dsPointOrBatch: IDatasetServiceDatapoint | IDatasetServiceDatapoint[], baseIndex: 0 | 5,
     toUnit: 'deg' | 'knots', unwrap: boolean): void {
     const chart = this.chart;
-    const dataSourceInfo = this.dataSourceInfo;
-    if (!chart || !dataSourceInfo) return;
+    if (!chart) return;
     if (Array.isArray(dsPointOrBatch)) {
       this.pushRowsGeneric(dsPointOrBatch, baseIndex, toUnit, unwrap);
     } else {
       this.pushRowsGeneric([dsPointOrBatch], baseIndex, toUnit, unwrap);
-      const values = chart.data.datasets[baseIndex]?.data;
-      if (Array.isArray(values) && values.length > dataSourceInfo.maxDataPoints) {
-        for (let i = baseIndex; i <= baseIndex + 4; i++) {
-          const ds = chart.data.datasets[i]?.data;
-          if (Array.isArray(ds)) ds.shift();
-        }
-      }
     }
     this.scheduleChartUpdate();
   }
@@ -487,8 +479,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
 
     return rows.map((row, idx) => ({
       x: xs[idx] as number,
-      y: row.timestamp,
-      ts: row.timestamp,
+      y: row.timestamp
     }));
   }
 
@@ -529,8 +520,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
 
   /**
    * Coalesce the chart recompute + repaint into a single animation frame. The direction (-twd) and
-   * speed (-tws) streams frequently emit in the same frame; without this, each emission runs the
-   * full 10-dataset y recompute and a chart.update('none'), doing that work twice per frame.
+   * speed (-tws) streams frequently emit in the same frame; without this, each emission recomputes
+   * the axes and runs a chart.update('none'), doing that work twice per frame.
    */
   private scheduleChartUpdate(): void {
     if (this._chartUpdateRafId != null) return;
@@ -661,26 +652,6 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         scales.xSpeed.max = spMax;
       }
     }
-
-    // Fixed, non-scrolling y-axis window (relative age)
-    const windowMs = this.getWindowMs(this.datasetConfig?.timeScaleFormat);
-    const data0 = chart.data.datasets[0].data as (IDataSetRow[]);
-    if (data0.length > 0) {
-      const nowTs = Date.now();
-      // Recompute y for all datasets as age (ms) relative to now
-      chart.data.datasets.forEach(ds => {
-        (ds.data as IDataSetRow[]).forEach(p => {
-          const ts = p.ts ?? p.y;
-          p.y = Math.max(0, Math.min(windowMs, nowTs - ts));
-        });
-      });
-      // Lock y scale to [0, window]
-      const yScale = chart.options.scales as unknown as { y?: { min?: number; max?: number } };
-      if (yScale.y) {
-        yScale.y.min = 0;
-        yScale.y.max = windowMs;
-      }
-    }
   }
 
   private getWindowMs(fmt: TimeScaleFormat | undefined): number {
@@ -745,36 +716,39 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     ctx.restore();
   }
 
-  /** One bar per slice of the window, from the average to the mean of the slice's readings, older ones fainter. */
+  /** One bar per slice of time, from the average to the mean of the slice's readings, older ones fainter. */
   private drawDirectionBars({ ctx, chartArea, scales, data }: Chart): void {
-    const scale = scales['x'];
-    if (!scale) return;
+    const { x, y } = scales;
+    if (!x || !y) return;
     const { port, starboard, contrast } = this.theme();
-    // Numbers that share the 120 readings of the window equally.
-    const slices = [20, 15, 12, 10, 8].find(count => chartArea.height / count >= 14) ?? 6;
-    const step = chartArea.height / slices;
-    const gap = Math.min(4, step * 0.2);
+    const windowMs = this.getWindowMs(this.datasetConfig?.timeScaleFormat);
+    const count = BAR_COUNTS.find(bars => chartArea.height / bars >= 14) ?? FEWEST_BARS;
+    const sliceMs = windowMs / count;
+    const gap = Math.min(4, chartArea.height / count * 0.2);
     const tip = this.fontPx(5);
-    const center = scale.getPixelForValue((scale.min + scale.max) / 2);
-    const readings = (data.datasets[0]?.data ?? []) as IDataSetRow[];
+    const center = x.getPixelForValue((x.min + x.max) / 2);
     ctx.save();
-    for (const { slice, mean } of directionBars(readings, Date.now(), this.getWindowMs(this.datasetConfig?.timeScaleFormat), slices)) {
-      const end = Math.min(scale.right, Math.max(scale.left, scale.getPixelForValue(mean)));
-      const top = chartArea.top + slice * step + gap / 2;
-      ctx.globalAlpha = 1 - 0.5 * slice / slices;
+    ctx.beginPath();
+    ctx.rect(x.left, chartArea.top, x.right - x.left, chartArea.height);
+    ctx.clip();
+    for (const { start, mean } of directionBars((data.datasets[0]?.data ?? []) as IDataSetRow[], sliceMs)) {
+      const end = Math.min(x.right, Math.max(x.left, x.getPixelForValue(mean)));
+      const top = y.getPixelForValue(start + sliceMs) + gap / 2;
+      const height = y.getPixelForValue(start) - gap / 2 - top;
+      ctx.globalAlpha = 1 - 0.5 * Math.min(1, Math.max(0, (y.max - start) / windowMs));
       ctx.fillStyle = end < center ? port : starboard;
-      ctx.fillRect(Math.min(center, end), top, Math.abs(end - center), step - gap);
+      ctx.fillRect(Math.min(center, end), top, Math.abs(end - center), height);
       ctx.globalAlpha = 1;
       ctx.fillStyle = contrast;
-      ctx.fillRect(end < center ? end : end - tip, top, tip, step - gap);
+      ctx.fillRect(end < center ? end : end - tip, top, tip, height);
     }
     ctx.restore();
   }
 
   /** The dot on the newest point of a line. */
-  private drawNewestDot(chart: Chart, index: number): void {
-    const point = chart.getDatasetMeta(index)?.data.at(-1);
-    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+  private drawNewestDot(chart: Chart<'line'>, index: number): void {
+    const point = currentPoint(chart, index);
+    if (!point) return;
     const { ctx } = chart;
     ctx.save();
     ctx.fillStyle = this.theme().contrast;
@@ -804,6 +778,38 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     ctx.textBaseline = 'middle';
     ctx.font = `600 ${this.fontPx(18)}px ${this.fontFamily}`;
     ctx.fillText('Data acquisition...', x + width / 2, y + height / 2);
+    ctx.restore();
+  }
+
+  /** The labels of the time axis: now, the middle and the start of the window. */
+  private timeLabels(): string[] {
+    const windowMs = this.getWindowMs(this.datasetConfig?.timeScaleFormat);
+    return [0, 0.5, 1].map(part => windowMs >= 5 * 60_000
+      ? `${+(part * windowMs / 60_000).toFixed(1)}'`
+      : `${Math.round(part * windowMs / 1000)}"`);
+  }
+
+  private timeAxisWidth(): number {
+    return Math.ceil(Math.max(...this.timeLabels().map(label => textWidthEm(label))) * this.yTickFontPx()) + 6;
+  }
+
+  /** Three lines across the chart, with how long ago they are. They stay in place while the data moves. */
+  private drawTimeAxis({ ctx, chartArea }: Chart): void {
+    ctx.save();
+    ctx.font = `${this.yTickFontPx()}px ${this.fontFamily}`;
+    ctx.textAlign = 'right';
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = this.theme().contrastDimmer;
+    ctx.fillStyle = this.theme().contrastDim;
+    this.timeLabels().forEach((label, i) => {
+      const y = Math.round(chartArea.top + chartArea.height * i / 2) + (i === 2 ? -0.5 : 0.5);
+      ctx.beginPath();
+      ctx.moveTo(chartArea.left, y);
+      ctx.lineTo(chartArea.right, y);
+      ctx.stroke();
+      ctx.textBaseline = i === 0 ? 'top' : i === 1 ? 'middle' : 'bottom';
+      ctx.fillText(label, chartArea.left - 6, y);
+    });
     ctx.restore();
   }
 

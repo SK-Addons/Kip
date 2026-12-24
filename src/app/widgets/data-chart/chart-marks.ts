@@ -1,4 +1,5 @@
-import type { Chart, LineElement, Plugin } from 'chart.js';
+import type { Chart, Plugin } from 'chart.js';
+import { currentPoint } from '../../widget-kit/charts/current-point';
 
 interface IPoint { x: number, y: number }
 
@@ -114,20 +115,11 @@ function drawExtreme(chart: Chart<'line'>, marks: IChartMarks, point: IPoint, ve
   ctx.fillText(text, tx, ty);
 }
 
-/** The dot is where the curve meets the edge of the chart, or on its last point while it has not reached it. */
+/** The dot on the current value. */
 function drawCurrent(chart: Chart<'line'>, marks: IChartMarks): void {
-  const { ctx, chartArea } = chart;
-  const line = chart.getDatasetMeta(marks.mainLine)?.dataset as LineElement | undefined;
-  const last = line?.points?.at(-1) as IPoint | undefined;
-  if (!line || !last) return;
-  const vertical = chart.options.indexAxis === 'y';
-  const past = vertical ? last.y < chartArea.top : last.x > chartArea.right;
-  const edge = { x: chartArea.right, y: chartArea.top } as Parameters<LineElement['interpolate']>[0];
-  const crossing = past ? line.interpolate(edge, vertical ? 'y' : 'x') : last;
-  const at = (Array.isArray(crossing) ? crossing[0] : crossing) as IPoint | undefined;
-  if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.y)) return;
-  if (vertical ? at.y > chartArea.bottom : at.x < chartArea.left) return;
-
+  const { ctx } = chart;
+  const at = currentPoint(chart, marks.mainLine);
+  if (!at) return;
   const scale = drawingScale(chart);
   ctx.globalAlpha = 0.3;
   ctx.fillStyle = marks.color;

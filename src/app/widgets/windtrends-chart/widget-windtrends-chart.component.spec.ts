@@ -50,7 +50,7 @@ describe('WidgetWindTrendsChartComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should set only the legend plugin options (header values are HTML)', () => {
+  it('streams over the chosen time, one reading behind, without a legend', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const testComponent = component as any;
 
@@ -62,11 +62,15 @@ describe('WidgetWindTrendsChartComponent', () => {
     });
 
     testComponent.datasetConfig = { timeScaleFormat: 'Last 30 Minutes' };
-    testComponent.dataSourceInfo = { maxDataPoints: 30, sampleTime: 1000 };
+    testComponent.dataSourceInfo = { maxDataPoints: 30, sampleTime: 15_000 };
 
     testComponent.setChartOptions();
 
-    expect(testComponent.lineChartOptions.plugins).toEqual({ legend: { display: false } });
+    expect(testComponent.lineChartOptions.scales.y.type).toBe('realtime');
+    expect(testComponent.lineChartOptions.plugins).toMatchObject({
+      legend: { display: false },
+      streaming: { duration: 30 * 60_000, delay: 15_000 }
+    });
   });
 
   describe('dataset guards - prevents annotation plugin errors', () => {
