@@ -17,7 +17,8 @@ import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.dire
 import { shownValue, withStaleness } from '../../widget-kit/stale/stale-reading';
 import type { ITheme } from '../../core/theme/theme.service';
 import type { TankSnapshot, TankView } from './widget-tanks.types';
-import { DEFAULT_CONFIG, type TanksConfig, type TankLayout } from './widget-tanks.config';
+import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
+import { DEFAULT_CONFIG, type TankLayout } from './widget-tanks.config';
 
 /**
  * Tank levels (Signal K `tanks.<type>.<id>`) as tank-gauge columns or rows: percentage, name and
@@ -109,22 +110,11 @@ export class WidgetTanksComponent {
   constructor() {
     effect(() => {
       const cfg = this.config();
-      untracked(() => this.trackedIds.set(this.normalizeTracked(cfg)));
+      untracked(() => {
+        this.trackedIds.set(WidgetTanksComponent.sortIds(trackedDeviceIds(cfg.tank.trackedDevices)));
+        this.observeTanks();
+      });
     });
-
-    effect(() => {
-      this.config();
-      untracked(() => this.observeTanks());
-    });
-  }
-
-  private normalizeTracked(cfg: TanksConfig): string[] {
-    const devices = cfg.tank?.trackedDevices;
-    if (!Array.isArray(devices)) return [];
-    const ids = devices
-      .map(d => (d && typeof d.id === 'string' ? d.id.trim() : ''))
-      .filter(id => id.length > 0);
-    return WidgetTanksComponent.sortIds([...new Set(ids)]);
   }
 
   /** Tank ids in type order (fuel, water, grey, black, ...), then by instance. */

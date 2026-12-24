@@ -5,50 +5,6 @@
       <path fill="currentColor" d="M45.7107 36.6645h-7.5478c-0.3744 -1.0578 -1.0675 -1.9736 -1.9838 -2.6214 -0.9163 -0.6477 -2.0108 -0.9954 -3.133 -0.9954 -1.1221 0 -2.2166 0.3477 -3.133 0.9954 -0.9162 0.6477 -1.6093 1.5636 -1.9837 2.6214H2.2892c-0.4798 0 -0.94 0.1907 -1.2793 0.5299 -0.3393 0.3394 -0.5299 0.7995 -0.5299 1.2794 0 0.4798 0.1906 0.9399 0.5299 1.2793 0.3393 0.3392 0.7995 0.5299 1.2793 0.5299h25.6402c0.3744 1.0578 1.0675 1.9737 1.9837 2.6214 0.9164 0.6478 2.0109 0.9954 3.133 0.9954 1.1222 0 2.2167 -0.3476 3.133 -0.9954 0.9163 -0.6477 1.6094 -1.5636 1.9838 -2.6214h7.5478c0.4799 0 0.94 -0.1907 1.2794 -0.5299 0.3392 -0.3394 0.5299 -0.7995 0.5299 -1.2793 0 -0.4799 -0.1907 -0.94 -0.5299 -1.2794 -0.3394 -0.3392 -0.7995 -0.5299 -1.2794 -0.5299Z" stroke-width="1"></path>
       <path fill="currentColor" d="M45.7107 22.1899H20.0706c-0.3744 -1.0578 -1.0675 -1.9737 -1.9838 -2.6213 -0.9163 -0.6478 -2.0108 -0.9956 -3.133 -0.9956 -1.1221 0 -2.2166 0.3478 -3.133 0.9956 -0.9162 0.6476 -1.6093 1.5635 -1.9837 2.6213H2.2892c-0.4798 0 -0.94 0.1907 -1.2793 0.5298 -0.3393 0.3395 -0.5299 0.7996 -0.5299 1.2794 0 0.4798 0.1906 0.94 0.5299 1.2794 0.3393 0.3392 0.7995 0.5299 1.2793 0.5299h7.5479c0.3744 1.0578 1.0675 1.9736 1.9837 2.6213 0.9164 0.6479 2.0109 0.9955 3.133 0.9955 1.1222 0 2.2167 -0.3476 3.133 -0.9955 0.9163 -0.6477 1.6094 -1.5635 1.9838 -2.6213h25.6401c0.4798 0 0.94 -0.1907 1.2794 -0.5299 0.3392 -0.3394 0.5299 -0.7996 0.5299 -1.2794 0 -0.4798 -0.1907 -0.94 -0.5299 -1.2794 -0.3394 -0.3391 -0.7996 -0.5298 -1.2794 -0.5298Z" stroke-width="1"></path>
     </svg>
-    <svg id="kip-icon"
-      width="512"
-      height="512"
-      viewBox="0 0 135 135"
-      xmlns:xlink="http://www.w3.org/1999/xlink"
-      xmlns="http://www.w3.org/2000/svg">
-      <defs id="defs1">
-      </defs>
-      <g>
-        <rect
-          fill="currentColor"
-          width="135"
-          height="135"
-          x="0"
-          y="0"
-          rx="10" />
-        <text
-          xml:space="preserve"
-          style="font-weight:bold;font-size:25px;font-family:Arial;fill:var(--mat-sys-primary)"
-          x="7"
-          y="25"
-          id="text4">Signal</text>
-        <text
-          xml:space="preserve"
-          style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:100px;font-family:Arial;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;fill:var(--mat-sys-primary)"
-          x="9"
-          y="107">9</text>
-        <text
-          xml:space="preserve"
-          style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:100px;font-family:Arial;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;fill:var(--mat-sys-primary)"
-          x="73"
-          y="107">8</text>
-        <text
-          xml:space="preserve"
-          style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:88.1945px;font-family:Arial;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;fill:var(--mat-sys-primary)"
-          x="55"
-          y="106">.</text>
-        <text
-          xml:space="preserve"
-          style="font-weight:bold;font-size:21;font-family:Arial;fill:var(--mat-sys-primary)"
-          x="93"
-          y="127">Kip</text>
-      </g>
-    </svg>
     <svg id="dashboard" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
       <path fill="var(--mat-sys-primary)" opacity="0.4" d="M5 5h4v6H5zm10 8h4v6h-4zM5 17h4v2H5zM15 5h4v2h-4z" />
       <path fill="var(--mat-sys-primary)currentColor" d="M3 13h8V3H3zm2-8h4v6H5zm8 16h8V11h-8zm2-8h4v6h-4zM13 3v6h8V3zm6 4h-4V5h4zM3 21h8v-6H3zm2-4h4v2H5z" />
@@ -77,34 +33,9 @@
       <path fill="currentColor" d="m22 20.59l-4.69-4.69A7.9 7.9 0 0 0 19 11c0-4.42-3.58-8-8-8c-4.08 0-7.44 3.05-7.93 7h2.02C5.57 7.17 8.03 5 11 5c3.31 0 6 2.69 6 6s-2.69 6-6 6c-2.42 0-4.5-1.44-5.45-3.5H3.4C4.45 16.69 7.46 19 11 19c1.85 0 3.55-.63 4.9-1.69L20.59 22z" />
       <path fill="var(--mat-sys-primary)" fill-opacity="1" d="M8.43 9.69L9.65 15h1.64l1.26-3.78l.95 2.28h2V12h-1l-1.25-3h-1.54l-1.12 3.37L9.35 7H7.7l-1.25 4H1v1.5h6.55z" />
     </svg>
-    <svg id="tune" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-      <path fill="currentColor" d="M3 5h10v2H3zm4 6H3v2h4v2h2V9H7zm6 4h-2v6h2v-2h8v-2h-8zM3 17h6v2H3zm8-6h10v2H11zm6-8h-2v6h2V7h4V5h-4z" />
-    </svg>
     <svg id="configuration" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
       <path fill="var(--mat-sys-primary)" fill-opacity="0.4" fill-rule="evenodd" d="M14 4.92V3H8.4c-.84 0-1.26 0-1.581.163a1.5 1.5 0 0 0-.656.656C6 4.139 6 4.559 6 5.4V8h2.264c.232 0 .495-.001.753.06a2.2 2.2 0 0 1 .635.264c.226.139.412.325.576.49l.042.041l1.875 1.875a8 8 0 0 0 .25.243q.025.014.052.02q.007.002.046.004c.063.003.147.003.302.003H18l.001-.4V7h-1.92c-.263 0-.49 0-.677-.015a1.5 1.5 0 0 1-.584-.148a1.5 1.5 0 0 1-.655-.656a1.5 1.5 0 0 1-.149-.583C14 5.41 14 5.183 14 4.919M12.611 13a2.8 2.8 0 0 1-.628-.06a2.2 2.2 0 0 1-.635-.264c-.227-.139-.412-.325-.576-.49l-.042-.041l-1.875-1.875a7 7 0 0 0-.25-.243a.2.2 0 0 0-.052-.02l-.047-.004A8 8 0 0 0 8.205 10H6v.6c0 .84 0 1.26.163 1.581a1.5 1.5 0 0 0 .656.656c.32.163.74.163 1.581.163zM15 4.9V3.09q.056.026.108.057c.101.062.188.149.36.322l2.063 2.062c.173.173.26.26.322.36q.032.054.057.109H16.1c-.288 0-.474 0-.616-.012a.6.6 0 0 1-.211-.043a.5.5 0 0 1-.218-.218a.6.6 0 0 1-.043-.21A9 9 0 0 1 15 4.9" clip-rule="evenodd" />
       <path fill="currentColor" d="M3 11.4c0-.84 0-1.26.163-1.581a1.5 1.5 0 0 1 .656-.656C4.139 9 4.559 9 5.4 9h2.805c.293 0 .44 0 .578.033q.185.045.347.144c.121.074.225.178.432.385l1.876 1.876c.207.207.311.311.432.385a1.2 1.2 0 0 0 .347.144c.138.033.285.033.578.033H18.6c.84 0 1.26 0 1.581.164a1.5 1.5 0 0 1 .656.655c.163.32.163.74.163 1.581v5.2c0 .84 0 1.26-.163 1.581a1.5 1.5 0 0 1-.656.656c-.32.163-.74.163-1.581.163H5.4c-.84 0-1.26 0-1.581-.163a1.5 1.5 0 0 1-.656-.656C3 20.861 3 20.441 3 19.6z" />
-    </svg>
-    <svg id="dataset" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 48 48">
-      <defs>
-        <mask id="ipTDataSheet0">
-          <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="4">
-            <rect width="40" height="32" x="4" y="8" fill="#555555" rx="2" />
-            <path d="M32 25v7m-8-16v16m-8-12v12" />
-          </g>
-        </mask>
-      </defs>
-      <path fill="currentColor" d="M0 0h48v48H0z" mask="url(#ipTDataSheet0)" />
-    </svg>
-    <svg id="battery_available" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 48 48">
-      <path stroke="currentColor" stroke-linecap="square" stroke-linejoin="round" stroke-miterlimit="10" stroke-width="3" d="M36.2142 13.502H7.28334c-2.36616 0 -4.28432 1.9181 -4.28432 4.2843v12.4311c0 2.3661 1.91816 4.2843 4.28432 4.2843H36.2142c2.3661 0 4.2843 -1.9182 4.2843 -4.2843V17.7863c0 -2.3662 -1.9182 -4.2843 -4.2843 -4.2843Z"></path>
-      <path fill="currentColor" stroke="currentColor" stroke-linecap="square" stroke-miterlimit="10" stroke-width="3" d="M22.1236 18.6504H8.40817c-0.20709 0 -0.37497 0.1679 -0.37497 0.375v9.9489c0 0.207 0.16788 0.3749 0.37497 0.3749H22.1236c0.2072 0 0.375 -0.1679 0.375 -0.3749v-9.9489c0 -0.2071 -0.1678 -0.375 -0.375 -0.375Z"></path>
-      <path stroke="currentColor" stroke-linecap="round" stroke-miterlimit="10" stroke-width="3" d="M44.999 20.501v6.9987"></path>
-    </svg>
-    <svg id="power_available" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-        <path fill="currentColor" d="M12 2c5.5228 0 10 4.47715 10 10 0 5.5228 -4.4772 10 -10 10 -5.52285 0 -10 -4.4772 -10 -10C2 6.47715 6.47715 2 12 2m1 8h3.5l-5.4678 9.9395c0.3174 0.0382 0.6401 0.0605 0.9678 0.0605 4.4183 0 8 -3.5817 8 -8 0 -4.07955 -3.0538 -7.44434 -7 -7.93652zm-1 -6c-4.41828 0 -8 3.58172 -8 8 0 4.0795 3.05384 7.4433 7 7.9355V14H7.5l5.4668 -9.94043C12.6498 4.02138 12.3273 4 12 4" stroke-width="1"></path>
-    </svg>
-    <svg id="power_renewal" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-        <path fill="currentColor" d="M4.06445 13C4.55672 16.9461 7.92051 20 12 20c2.3364 -0.0002 4.4372 -1.0031 5.8994 -2.6006L15.5 15h6v6l-2.1855 -2.1855C17.4894 20.7734 14.8887 21.9998 12 22c-5.18532 0 -9.44843 -3.9467 -9.9502 -9zM12.5 10H16l-4.5 9v-5H8l4.5 -9zM12 2c5.1851 0.00028 9.4485 3.94685 9.9502 9h-2.0147C19.4434 7.05399 16.0793 4.00027 12 4 9.66354 4 7.56264 5.00292 6.10059 6.60059L8.5 9h-6V3l2.18457 2.18457C6.50965 3.22563 9.11128 2 12 2" stroke-width="1"></path>
     </svg>
     <svg id="dashboard-beating-starboard" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
       <g id="g9" transform="matrix(-0.70710678,0.70710678,0.70710678,0.70710678,8.8211956,-6.2237242)">
@@ -229,6 +160,18 @@
         <path fill="var(--mat-sys-tertiary)" d="M6983 4318 c-4 -7 -10 -89 -13 -183 l-5 -170 -170 -5 c-93 -3 -176 -9 -182 -13 -19 -12 -18 -290 0 -306 8 -6 79 -12 183 -13 l169 -3 3 -169 c1 -104 7 -175 13 -183 14 -16 275 -19 299 -3 12 7 16 43 20 182 l5 173 173 5 c139 4 175 8 182 20 15 24 13 287 -2 297 -7 4 -89 10 -183 13 l-170 5 -5 173 c-4 139 -8 175 -20 182 -24 15 -287 13 -297 -2z"/>
       </g>
     </svg>
+    <svg id="dashboard-battery" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 48 48">
+      <path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M36.2142 13.502H7.28334c-2.36616 0 -4.28432 1.9181 -4.28432 4.2843v12.4311c0 2.3661 1.91816 4.2843 4.28432 4.2843H36.2142c2.3661 0 4.2843 -1.9182 4.2843 -4.2843V17.7863c0 -2.3662 -1.9182 -4.2843 -4.2843 -4.2843ZM44.999 20.501v6.9987" />
+      <path fill="var(--mat-sys-tertiary)" stroke="var(--mat-sys-tertiary)" stroke-width="3" d="M22.1236 18.6504H8.40817c-0.20709 0 -0.37497 0.1679 -0.37497 0.375v9.9489c0 0.207 0.16788 0.3749 0.37497 0.3749H22.1236c0.2072 0 0.375 -0.1679 0.375 -0.3749v-9.9489c0 -0.2071 -0.1678 -0.375 -0.375 -0.375Z" />
+    </svg>
+    <svg id="dashboard-power" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" />
+      <path fill="var(--mat-sys-tertiary)" d="M13 5v5h3.5L11 19v-5H7.5z" />
+    </svg>
+    <svg id="dashboard-renewable-power" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M4.06445 13C4.55672 16.9461 7.92051 20 12 20c2.3364 -0.0002 4.4372 -1.0031 5.8994 -2.6006L15.5 15h6v6l-2.1855 -2.1855C17.4894 20.7734 14.8887 21.9998 12 22c-5.18532 0 -9.44843 -3.9467 -9.9502 -9zM12 2c5.1851 0.00028 9.4485 3.94685 9.9502 9h-2.0147C19.4434 7.05399 16.0793 4.00027 12 4 9.66354 4 7.56264 5.00292 6.10059 6.60059L8.5 9h-6V3l2.18457 2.18457C6.50965 3.22563 9.11128 2 12 2" />
+      <path fill="var(--mat-sys-tertiary)" d="M12.5 10H16l-4.5 9v-5H8l4.5 -9z" />
+    </svg>
     <svg id="dashboard-diesel-pump" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" height="16" width="16">
       <path fill="var(--mat-sys-tertiary)" d="M4.974 9.806h0.692q0.459 0 0.75 0.19 0.297 0.191 0.437 0.568 0.144 0.377 0.144 0.941 0 0.425 -0.083 0.74 -0.08 0.315 -0.241 0.528a1 1 0 0 1 -0.412 0.315 1.6 1.6 0 0 1 -0.595 0.103h-0.692z" stroke-width="1"></path>
       <path fill="currentColor"  d="M1 2a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v8a2 2 0 0 1 2 2v0.5a0.5 0.5 0 0 0 1 0V8h-0.5a0.5 0.5 0 0 1 -0.5 -0.5V4.375a0.5 0.5 0 0 1 0.5 -0.5h1.495c-0.011 -0.476 -0.053 -0.894 -0.201 -1.222a0.97 0.97 0 0 0 -0.394 -0.458c-0.184 -0.11 -0.464 -0.195 -0.9 -0.195a0.5 0.5 0 0 1 0 -1q0.846 -0.002 1.412 0.336c0.383 0.228 0.634 0.551 0.794 0.907 0.295 0.655 0.294 1.465 0.294 2.081V7.5a0.5 0.5 0 0 1 -0.5 0.5H15v4.5a1.5 1.5 0 0 1 -3 0V12a1 1 0 0 0 -1 -1v4h0.5a0.5 0.5 0 0 1 0 1H0.5a0.5 0.5 0 0 1 0 -1H1zm2 0.5v5a0.5 0.5 0 0 0 0.5 0.5h5a0.5 0.5 0 0 0 0.5 -0.5v-5a0.5 0.5 0 0 0 -0.5 -0.5h-5a0.5 0.5 0 0 0 -0.5 0.5M4 9v5h1.796q0.744 0 1.23 -0.297 0.49 -0.296 0.732 -0.86T8 11.487q0 -0.788 -0.242 -1.344a1.78 1.78 0 0 0 -0.725 -0.85Q6.547 9 5.796 9z" stroke-width="1"></path>
@@ -274,27 +217,17 @@
       <path stroke="var(--mat-sys-tertiary)" d="m15.304583333333335 16.53125 1.2458333333333333 0.71875" stroke-width="1"></path>
       <path stroke="var(--mat-sys-tertiary)" d="m19.869125 19.166666666666668 1.2458333333333333 0.71875" stroke-width="1"></path>
     </svg>
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14" id="Horizontal-Toggle-Button--Streamline-Flex-Neon" height="14" width="14">
-      <desc>
-        Horizontal Toggle Button Streamline Icon: https://streamlinehq.com
-      </desc>
-      <g id="horizontal-toggle-button--toggle-adjustment-adjust-button-off-on-horizontal-settings-controls">
-        <path id="Union" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" d="M11.1384 5.56734C12.6525 5.49927 13.5 4.60948 13.5 3.0749c0 -1.53459 -0.8475 -2.42437 -2.3616 -2.492433 -2.44888 -0.110087 -5.82794 -0.110087 -8.27686 0C1.34747 0.65053 0.5 1.54031 0.5 3.0749c0 1.53458 0.84747 2.42437 2.36154 2.49244 2.44892 0.11008 5.82799 0.11008 8.27686 0Z" stroke-width="1"></path>
-        <path id="Union_2" stroke="var(--mat-sys-tertiary)" stroke-linecap="round" stroke-linejoin="round" d="M10.7603 4.15308c-0.69 0 -1.07817 -0.38813 -1.07817 -1.07813 0 -0.69 0.38817 -1.07812 1.07817 -1.07812" stroke-width="1"></path>
-        <path id="Union_3" stroke="var(--mat-sys-tertiary)" stroke-linecap="round" stroke-linejoin="round" d="M10.7666 4.15308c0.69 0 1.0781 -0.38813 1.0781 -1.07813 0 -0.69 -0.3881 -1.07812 -1.0781 -1.07812" stroke-width="1"></path>
-        <path id="Union_4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" d="M2.86155 8.43266C1.34748 8.50073 0.500011 9.39052 0.500011 10.9251c0 1.5346 0.847469 2.4244 2.361539 2.4924 2.44893 0.1101 5.82799 0.1101 8.27695 0 1.514 -0.068 2.3615 -0.9578 2.3615 -2.4924 0 -1.53458 -0.8475 -2.42437 -2.3615 -2.49244 -2.44896 -0.11008 -5.82803 -0.11008 -8.27695 0Z" stroke-width="1"></path>
-        <path id="Union_5" stroke="var(--mat-sys-tertiary)" stroke-linecap="round" stroke-linejoin="round" d="M3.23975 9.84692c0.69 0 1.07812 0.38808 1.07812 1.07808s-0.38812 1.0782 -1.07812 1.0782" stroke-width="1"></path>
-        <path id="Union_6" stroke="var(--mat-sys-tertiary)" stroke-linecap="round" stroke-linejoin="round" d="M3.2334 9.84692c-0.69 0 -1.07813 0.38808 -1.07813 1.07808s0.38813 1.0782 1.07813 1.0782" stroke-width="1"></path>
-      </g>
+    <svg id="dashboard-toggles" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 14 14">
+      <path fill="none" stroke="currentColor" d="M11.1384 5.56734C12.6525 5.49927 13.5 4.60948 13.5 3.0749c0 -1.53459 -0.8475 -2.42437 -2.3616 -2.492433 -2.44888 -0.110087 -5.82794 -0.110087 -8.27686 0C1.34747 0.65053 0.5 1.54031 0.5 3.0749c0 1.53458 0.84747 2.42437 2.36154 2.49244 2.44892 0.11008 5.82799 0.11008 8.27686 0ZM2.86155 8.43266C1.34748 8.50073 0.500011 9.39052 0.500011 10.9251c0 1.5346 0.847469 2.4244 2.361539 2.4924 2.44893 0.1101 5.82799 0.1101 8.27695 0 1.514 -0.068 2.3615 -0.9578 2.3615 -2.4924 0 -1.53458 -0.8475 -2.42437 -2.3615 -2.49244 -2.44896 -0.11008 -5.82803 -0.11008 -8.27695 0Z" />
+      <path fill="none" stroke="var(--mat-sys-tertiary)" stroke-linecap="round" d="M10.7603 4.15308c-0.69 0 -1.07817 -0.38813 -1.07817 -1.07813 0 -0.69 0.38817 -1.07812 1.07817 -1.07812M10.7666 4.15308c0.69 0 1.0781 -0.38813 1.0781 -1.07813 0 -0.69 -0.3881 -1.07812 -1.0781 -1.07812M3.23975 9.84692c0.69 0 1.07812 0.38808 1.07812 1.07808s-0.38812 1.0782 -1.07812 1.0782M3.2334 9.84692c-0.69 0 -1.07813 0.38808 -1.07813 1.07808s0.38813 1.0782 1.07813 1.0782" />
     </svg>
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" id="Horizontal-Slider-2--Streamline-Sharp" height="24" width="24">
-      <desc>
-        Horizontal Slider 2 Streamline Icon: https://streamlinehq.com
-      </desc>
-      <g id="horizontal-slider-2--adjustment-adjust-controls-fader-horizontal-settings-slider">
-        <path id="Union" fill="currentColor" fill-rule="evenodd" d="M23 5H1V3h22v2Zm0 8H1v-2h22v2ZM1 21h22v-2H1v2Z" clip-rule="evenodd" stroke-width="1"></path>
-        <path id="Union_2" fill="var(--mat-sys-tertiary)" fill-rule="evenodd" d="M7 4a3 3 0 1 1 -6 0 3 3 0 0 1 6 0Zm8 8a3 3 0 1 1 -6 0 3 3 0 0 1 6 0Zm5 11a3 3 0 1 0 0 -6 3 3 0 0 0 0 6Z" clip-rule="evenodd" stroke-width="1"></path>
-      </g>
+    <svg id="dashboard-sliders" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M23 5H1V3h22v2Zm0 8H1v-2h22v2ZM1 21h22v-2H1v2Z" />
+      <path fill="var(--mat-sys-tertiary)" d="M7 4a3 3 0 1 1 -6 0 3 3 0 0 1 6 0Zm8 8a3 3 0 1 1 -6 0 3 3 0 0 1 6 0Zm5 11a3 3 0 1 0 0 -6 3 3 0 0 0 0 6Z" />
+    </svg>
+    <svg id="dashboard-tune" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M3 5h10v2H3zM17 5h4v2h-4zM3 11h4v2H3zM11 11h10v2H11zM3 17h6v2H3zM13 17h8v2h-8z" />
+      <path fill="var(--mat-sys-tertiary)" d="M15 3h2v6h-2zM7 9h2v6H7zM11 15h2v6h-2z" />
     </svg>
     <svg id="dashboard-dashboard" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
       <path fill="var(--mat-sys-tertiary)" fill-opacity="0.6" d="M5 5h4v6H5zm10 8h4v6h-4zM5 17h4v2H5zM15 5h4v2h-4z" />
@@ -317,6 +250,14 @@
     <svg id="dashboard-digital-meter" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24" width="24">
       <path fill="currentColor" stroke="var(--mat-sys-tertiary)" d="M5.7 14c-0.4 0 -0.75 -0.15 -1.05 -0.45 -0.3 -0.3 -0.45 -0.65 -0.45 -1.05V5.5c0 -0.4 0.15 -0.75 0.45 -1.05 0.3 -0.3 0.65 -0.45 1.05 -0.45h4.325c0.2125 0 0.39065 0.072335 0.5345 0.217 0.14365 0.1445 0.2155 0.323665 0.2155 0.5375 0 0.213665 -0.07185 0.39135 -0.2155 0.533 -0.14385 0.14165 -0.322 0.2125 -0.5345 0.2125H5.7v2.75h3.575c0.4 0 0.75 0.15 1.05 0.45 0.3 0.3 0.45 0.65 0.45 1.05V12.5c0 0.4 -0.15 0.75 -0.45 1.05 -0.3 0.3 -0.65 0.45 -1.05 0.45H5.7Zm0 -1.5h3.575v-2.75H5.7V12.5Zm9.075 1.5c-0.4 0 -0.75 -0.15 -1.05 -0.45 -0.3 -0.3 -0.45 -0.65 -0.45 -1.05V5.5c0 -0.4 0.15 -0.75 0.45 -1.05 0.3 -0.3 0.65 -0.45 1.05 -0.45h3.575c0.4 0 0.75 0.15 1.05 0.45 0.3 0.3 0.45 0.65 0.45 1.05v7c0 0.4 -0.15 0.75 -0.45 1.05 -0.3 0.3 -0.65 0.45 -1.05 0.45h-3.575Zm0 -1.5h3.575V5.5h-3.575v7ZM3.7455 22c-0.213665 0 -0.391335 -0.0719 -0.533 -0.21575C3.070835 21.6406 3 21.4625 3 21.25v-3.2c0 -0.2125 0.072335 -0.39065 0.217 -0.5345 0.1445 -0.14365 0.323665 -0.2155 0.5375 -0.2155 0.213665 0 0.391335 0.07185 0.533 0.2155 0.141665 0.14385 0.2125 0.322 0.2125 0.5345v3.2c0 0.2125 -0.072335 0.3906 -0.217 0.53425 -0.1445 0.14385 -0.323665 0.21575 -0.5375 0.21575Zm3 0c-0.21365 0 -0.39135 -0.0719 -0.533 -0.21575C6.07085 21.6406 6 21.4625 6 21.25v-3.2c0 -0.2125 0.07235 -0.39065 0.217 -0.5345 0.1445 -0.14365 0.32365 -0.2155 0.5375 -0.2155 0.21365 0 0.39135 0.07185 0.533 0.2155 0.14165 0.14385 0.2125 0.322 0.2125 0.5345v3.2c0 0.2125 -0.07235 0.3906 -0.217 0.53425 -0.1445 0.14385 -0.32365 0.21575 -0.5375 0.21575Zm3 0c-0.21365 0 -0.39135 -0.0719 -0.533 -0.21575C9.07085 21.6406 9 21.4625 9 21.25v-3.2c0 -0.2125 0.07235 -0.39065 0.217 -0.5345 0.1445 -0.14365 0.32365 -0.2155 0.5375 -0.2155 0.21365 0 0.39135 0.07185 0.533 0.2155 0.14165 0.14385 0.2125 0.322 0.2125 0.5345v3.2c0 0.2125 -0.07235 0.3906 -0.217 0.53425 -0.1445 0.14385 -0.32365 0.21575 -0.5375 0.21575Zm3.0045 0c-0.2125 0 -0.3906 -0.0719 -0.53425 -0.21575C12.0719 21.6406 12 21.4625 12 21.25v-3.2c0 -0.2125 0.0719 -0.39065 0.21575 -0.5345 0.14365 -0.14365 0.32175 -0.2155 0.53425 -0.2155h7.5c0.2125 0 0.39065 0.07185 0.5345 0.2155 0.14365 0.14385 0.2155 0.322 0.2155 0.5345v3.2c0 0.2125 -0.07185 0.3906 -0.2155 0.53425 -0.14385 0.14385 -0.322 0.21575 -0.5345 0.21575h-7.5Z" stroke-width="0.5"></path>
     </svg>
+    <svg id="dashboard-kip" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 135 135">
+      <rect x="4" y="4" width="127" height="127" rx="10" fill="none" stroke="currentColor" stroke-width="7" />
+      <g fill="currentColor" font-family="Arial, sans-serif" font-weight="bold">
+        <text x="13" y="31" font-size="22">Signal</text>
+        <text x="89" y="122" font-size="20">Kip</text>
+      </g>
+      <text x="67.5" y="103" font-size="86" text-anchor="middle" fill="var(--mat-sys-tertiary)" font-family="Arial, sans-serif" font-weight="bold">9.8</text>
+    </svg>
     <svg id="dashboard-compass2" xmlns="http://www.w3.org/2000/svg" viewBox="-0.5 -0.5 24 24" height="24" width="24">
       <path fill="black" d="M1.9166666666666667 11.5a9.583333333333334 9.583333333333334 0 1 0 19.166666666666668 0 9.583333333333334 9.583333333333334 0 1 0 -19.166666666666668 0" stroke-width="1"></path>
       <path fill="red" d="m9.583333333333334 9.583333333333334 5.75 -1.9166666666666667 -1.9166666666666667 5.75 -5.75 1.9166666666666667 1.9166666666666667 -5.75Z" stroke-width="1"></path>
@@ -329,6 +270,10 @@
     </svg>
     <svg id="dashboard-chart" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" height="24" width="24">
       <path fill="currentColor" d="M2 9.75V5.5c0 -0.4 0.15 -0.75 0.45 -1.05C2.75 4.15 3.1 4 3.5 4h17c0.4 0 0.75 0.15 1.05 0.45 0.3 0.3 0.45 0.65 0.45 1.05v6.5h-1.5V5.5H3.5v4.25H2ZM11.525 20H3.5c-0.4 0 -0.75 -0.15 -1.05 -0.45 -0.3 -0.3 -0.45 -0.65 -0.45 -1.05v-4.25h1.5V18.5h7.425c0.06665 0.26665 0.15 0.525 0.25 0.775s0.21665 0.49165 0.35 0.725Zm5.47225 1.75c-1.31485 0 -2.43475 -0.4634 -3.35975 -1.39025 -0.925 -0.92665 -1.3875 -2.0475 -1.3875 -3.3625 0 -1.31485 0.4634 -2.43475 1.39025 -3.35975 0.92665 -0.925 2.0475 -1.3875 3.3625 -1.3875 1.31485 0 2.43475 0.4634 3.35975 1.39025 0.925 0.92665 1.3875 2.0475 1.3875 3.3625 0 1.31485 -0.4634 2.43475 -1.39025 3.35975 -0.92665 0.925 -2.0475 1.3875 -3.3625 1.3875ZM17.2 17.5l2.275 -2.275 -0.7 -0.7L16.5 16.8l0.7 0.7ZM2 12.75v-1.5h3.425L7 14.325l4 -8 2.65 5.375c-0.21665 0.13335 -0.425 0.2875 -0.625 0.4625 -0.2 0.175 -0.39165 0.35415 -0.575 0.5375l-1.475 -3 -4 8 -2.45 -4.95H2Z" stroke-width="0.5"></path>
+    </svg>
+    <svg id="dashboard-bar-chart" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 48 48">
+      <rect width="40" height="32" x="4" y="8" rx="2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="4" />
+      <path fill="none" stroke="var(--mat-sys-tertiary)" stroke-width="4" stroke-linecap="round" d="M32 25v7m-8-16v16m-8-12v12" />
     </svg>
     <svg id="dashboard-chart-Area" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24" width="24">
       <path fill="currentColor" d="M20 18a1 1 0 0 1 0.117 1.993L20 20H4a1 1 0 0 1 -0.117 -1.993L4 18h16z" stroke-width="1"></path>

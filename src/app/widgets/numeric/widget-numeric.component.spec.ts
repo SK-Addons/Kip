@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
 import type { WidgetConfig } from '../../core/widget/widget-config';
 import type { ITheme } from '../../core/theme/theme.service';
 import { IPathUpdate } from '../../core/data/data.service';
@@ -30,7 +29,7 @@ describe('WidgetNumericComponent', () => {
   const text = (selector: string): string | undefined => fixture.nativeElement.querySelector(selector)?.textContent.trim();
 
   const show = (convertUnitTo: string, config: WidgetConfig = {}): void => {
-    const { numericPath } = DEFAULT_CONFIG.paths as Record<string, IWidgetPath>;
+    const { numericPath } = DEFAULT_CONFIG.paths;
     options.set({
       ...DEFAULT_CONFIG,
       ...config,

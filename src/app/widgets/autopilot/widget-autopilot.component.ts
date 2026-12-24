@@ -192,7 +192,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     const state = this.apState();
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const engaged = this.apEngaged();
-    const apiVersion = this.config().autopilot?.apiVersion;
+    const apiVersion = this.autopilotApiVersion();
 
     if (!apiVersion) return true;
 
@@ -207,7 +207,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   });
   protected readonly apBtnDisabled = computed(() => {
     const engaged = this.apEngaged();
-    const apiVersion = this.config().autopilot?.apiVersion;
+    const apiVersion = this.autopilotApiVersion();
 
     if (apiVersion === "v1") {
       return this.apKind() === 'standby';
@@ -246,7 +246,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     const mode = this.apMode();
     // Tracked: the provider's modes arrive after start and replace the saved list.
     this.providerModes();
-    const apiVersion = this.config().autopilot?.apiVersion;
+    const apiVersion = this.autopilotApiVersion();
     let menuItems: MenuItem[] = [];
 
     untracked(() => {
@@ -308,34 +308,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
         }
       },
       color: this.embedWidgetColor
-    }
-  }, {equal: isEqual});
-  protected ttwProperties = signal<IWidget>({
-    type: "widget-numeric",
-    uuid: "ee022f2f-ee23-41a7-b0b1-0928dc28864d",
-    config: {
-      displayName: "TTWpt",
-      filterSelfPaths: true,
-      paths: {
-        numericPath: {
-          description: "Time To Waypoint",
-          path: "self.navigation.course.calcValues.timeToGo",
-          source: "default",
-          pathType: "number",
-          isPathConfigurable: true,
-          convertUnitTo: "D HH:MM:SS",
-          showPathSkUnitsFilter: true,
-          pathSkUnitsFilter: null,
-          sampleTime: 500
-        }
-      },
-      showMax: false,
-      showMin: false,
-      numDecimal: 1,
-      numInt: 1,
-      showMiniChart: false,
-      color: this.embedWidgetColor,
-      ignoreZones: false
     }
   }, {equal: isEqual});
   protected etaProperties = signal<IWidget>({
@@ -504,7 +476,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     if (fromProvider && fromProvider.length > 0) {
       return fromProvider;
     }
-    const modes = this.config().autopilot?.modes;
+    const modes = this.autopilotConfig().modes;
 
     if (Array.isArray(modes)) {
       return modes;
@@ -563,13 +535,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
 
   private startV1Subscriptions(): void {
     // For V1, we use this single legacy path
-    const cfg = this.config();
-    if (cfg?.paths) {
-      const paths = cfg.paths;
-      if (paths?.['autopilotMode']) {
-        paths['autopilotMode'].path = API_PATHS.V1_MODE_PATH;
-      }
-    }
+    this.config().paths.autopilotMode.path = API_PATHS.V1_MODE_PATH;
     this.streams.observe('autopilotMode', newValue => {
       if (newValue.data?.value) {
         this.apMode.set(newValue.data.value);
@@ -595,12 +561,12 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
         if (newValue.data.value === null) {
           this.rudder.set(null);
         } else {
-          this.rudder.set(this.config().autopilot?.invertRudder ? -newValue.data.value : newValue.data.value);
+          this.rudder.set(this.autopilotConfig().invertRudder ? -newValue.data.value : newValue.data.value);
         }
       }
     );
 
-    if (this.config().autopilot?.headingDirectionTrue) {
+    if (this.headingDirectionTrue()) {
       this.streams.observe('headingTrue', newValue => this.heading.set(newValue.data.value != null ? newValue.data.value : 0));
     } else {
       this.streams.observe('headingMag', newValue => this.heading.set(newValue.data.value != null ? newValue.data.value : 0));
@@ -618,7 +584,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   }
 
   protected async buildAndSendCommand(cmd: string): Promise<void> {
-    const isV2 = this.config().autopilot?.apiVersion === 'v2';
+    const isV2 = this.autopilotApiVersion() === 'v2';
     const cmdAction = COMMANDS[cmd];
     if (!isV2 && typeof cmdAction === 'undefined') {
       alert('Unknown Autopilot command: ' + cmd);
@@ -650,7 +616,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   }
 
   private async routeCommand(cmd: string, cmdAction: IV1CommandDefinition | undefined): Promise<void> {
-    const apiVersion = this.config().autopilot?.apiVersion;
+    const apiVersion = this.autopilotApiVersion();
     if (apiVersion === 'v2') {
       await this.sendV2Command(cmd);
     } else if (apiVersion === 'v1' && cmdAction) {
@@ -715,7 +681,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   }
 
   private async performTackOrGybe(operation: 'tack' | 'gybe', direction: 'port' | 'starboard'): Promise<void> {
-    if (this.config().autopilot?.apiVersion === 'v2') {
+    if (this.autopilotApiVersion() === 'v2') {
       const request = operation === 'tack'
         ? this.autopilot.tack(this.instanceId, direction)
         : this.autopilot.gybe(this.instanceId, direction);
@@ -730,7 +696,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
 
   // V2 Absolute Target Method (class only - no UI yet)
   protected setAbsoluteTarget(heading: number): void {
-    if (this.config().autopilot?.apiVersion === 'v2') {
+    if (this.autopilotApiVersion() === 'v2') {
       this.runV2('target', this.autopilot.setTarget(this.instanceId, heading));
     } else {
       console.error('[Autopilot Widget] Absolute target only available in V2 API');
@@ -739,7 +705,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
 
   // V2 Dodge Method (class only - no UI yet)
   protected async toggleDodge(): Promise<void> {
-    if (this.config().autopilot?.apiVersion === 'v2') {
+    if (this.autopilotApiVersion() === 'v2') {
       const active = this.dodgeModeActive();
       const request = active ? this.autopilot.stopDodge(this.instanceId) : this.autopilot.startDodge(this.instanceId);
       if (await this.runV2('dodge', request)) {
@@ -879,7 +845,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
 
   private parseMenuItems(menuItems: MenuItem[], mode: string | null): MenuItem[] {
     // Set enabled/disabled state for each mode menu item based
-    const apiVersion = this.config().autopilot?.apiVersion;
+    const apiVersion = this.autopilotApiVersion();
     const parsedMenuItems = menuItems.map(item => {
       if (item.isCancel) return { ...item, current: false, disabled: false };
 

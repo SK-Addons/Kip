@@ -55,5 +55,5 @@ To create a widget: skill `kip-widget-creation`. To add a piece to the kit: skil
 - Its icon is `widget-<name>.icon.svg`, in its folder, in the two tones of `docs/widget-styling.md`, Icon. `src/assets/svg/icons.svg` is for KIP's own screens and the dashboards.
 - `.definition.ts` and `.config.ts` are loaded at startup: they never import the component, nor a heavy library.
 - A selector never changes: saved dashboards hold it.
-- `widget-registry.spec.ts` checks every registered widget: its selector, its options and that it shows with its default config. `widget-icons.spec.ts` checks every icon. A new widget has nothing to add there, and never joins `ONE_TONE`.
+- `widget-registry.spec.ts` checks every registered widget: its selector, its options and that it shows with its default config. `widget-icons.spec.ts` checks every icon. A new widget has nothing to add there.
 - Tests go past "it creates": cover path/config handling and at least one domain behaviour.

@@ -6,7 +6,7 @@ import { DEFAULT_CONFIG } from './widget-gauge-ng-radial.config';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
-import type { IPathArray } from '../../core/interfaces/widgets-interface';
+import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
 import type { WidgetConfig } from '../../core/widget/widget-config';
 import type { IPathUpdate } from '../../core/data/data.service';
 import { States, type TState } from '../../core/interfaces/signalk-interfaces';
@@ -24,7 +24,7 @@ const THEME = {
 
 function configWith(subType: string, needleStyle: 'cursor' | 'floating' | 'pointer', ignoreZones = false): WidgetConfig {
   const base = DEFAULT_CONFIG;
-  const paths = base.paths as IPathArray;
+  const paths = base.paths as Record<string, IWidgetPath>;
   return {
     ...base,
     color: 'blue',

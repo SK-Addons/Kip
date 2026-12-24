@@ -152,7 +152,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       this.widgetProperties().config = merged;
     } else if (!this.widgetProperties().config) {
       // As a final fallback ensure config is at least an empty object to avoid Gridstack persisting undefined
-      this.widgetProperties().config = {} as WidgetConfig;
+      this.widgetProperties().config = {};
     }
     return { widgetProperties: this.widgetProperties() } as NgCompInputs;
   }

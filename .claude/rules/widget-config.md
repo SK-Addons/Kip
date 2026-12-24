@@ -13,7 +13,7 @@ How the options work: `docs/architecture.md`, "Folders".
 ## Options declared by the widget
 
 - An option is an entry of `OPTIONS` in the widget's `.config.ts`, with a value for its key in `DEFAULT_CONFIG`. The dialog names no widget: nothing to add there.
-- A new kind of option: its type in `core/widget/widget-options.ts`, its control (and its rules, if any) in a folder of `widget-kit/options/`, its line in `option-kinds.ts`. A number input takes `kipNumberField`.
+- A number input takes `kipNumberField`.
 - Items the user adds (`kind: 'list'`) hold everything of their own, path included, in one object. Do not add a second array or map matched by id.
 - A control that only one widget needs: `kind: 'own'`, its component and rules in a `*-option/` folder of the widget. `OPTIONS_FORM` gives it the rest of the config. If a second widget needs it, make it a kind.
 - Where an option goes. The config describes, it does nothing:

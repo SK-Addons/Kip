@@ -17,9 +17,8 @@ import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { FALLBACK_ICON_URL, isStationaryNavState, resolveIconKey, resolveOwnShipIconDataUrl, resolveThemedIconDataUrl, VESSEL_ICON_KEYS, VesselIconKey, vesselTypeLabel } from './ais-icon-registry';
 import { COLLISION_RISK_HIGH_THRESHOLD, COLLISION_RISK_LOW_THRESHOLD } from './ais-svg-icon.util';
-import { DEFAULT_CONFIG, type AisRadarConfig } from './widget-ais-radar.config';
+import { DEFAULT_CONFIG, type AisRadarConfig, type ViewMode } from './widget-ais-radar.config';
 
-type ViewMode = 'north-up' | 'course-up';
 type RadarFilterKey = 'anchoredMoored' | 'noCollisionRisk' | 'allAton' | 'allButSar' | 'allVessels';
 
 interface RadarSize {
@@ -150,11 +149,11 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   private readonly localViewMode = signal<ViewMode | null>(null);
   private readonly localRangeIndex = signal<number | null>(null);
   protected readonly effectiveViewMode = computed<ViewMode>(() => {
-    return this.localViewMode() ?? (this.config().ais?.viewMode ?? 'course-up');
+    return this.localViewMode() ?? this.config().ais.viewMode;
   });
   protected readonly effectiveRangeIndex = computed<number>(() => {
     const cfgIndex = this.resolveRangeIndex(this.config().ais);
-    const ranges = this.config().ais?.rangeRings ?? [3, 6, 12, 24, 48];
+    const ranges = this.config().ais.rangeRings;
     const maxIndex = Math.max(0, ranges.length - 1);
     const index = this.localRangeIndex() ?? cfgIndex;
     return Math.min(Math.max(index, 0), maxIndex);
@@ -332,12 +331,12 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     const scale = (Math.min(width, height) - 35) / Math.min(width, height);
     const maxRingRadius = Math.hypot(width, height) / 2 / scale;
 
-    const radarCfg = (cfg.ais ?? {}) as NonNullable<AisRadarConfig['ais']>;
+    const radarCfg = cfg.ais;
     const availableRanges = radarCfg.rangeRings?.length ? radarCfg.rangeRings : [3, 6, 12, 24, 48];
     const rangeIndex = this.effectiveRangeIndex();
     const rangeNm = availableRanges[rangeIndex] ?? availableRanges[0];
     const ringCount = this.resolveRingCountForRange(rangeNm);
-    const viewMode: ViewMode = this.localViewMode() ?? radarCfg.viewMode ?? 'course-up';
+    const viewMode: ViewMode = this.localViewMode() ?? radarCfg.viewMode;
     const ownCog = this.toDegreesIfRadians(ownShip.courseOverGroundTrue);
     const ownHeading = this.toDegreesIfRadians(ownShip.headingTrue);
     const hasOrientation = ownCog !== null || ownHeading !== null;
@@ -358,10 +357,10 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       viewMode,
       rangeIndex,
       rangesKey: availableRanges.join(','),
-      showSelf: radarCfg.showSelf ?? true,
-      showCogVectors: radarCfg.showCogVectors ?? true,
-      showLostTargets: radarCfg.showLostTargets ?? true,
-      showUnconfirmedTargets: radarCfg.showUnconfirmedTargets ?? true,
+      showSelf: radarCfg.showSelf,
+      showCogVectors: radarCfg.showCogVectors,
+      showLostTargets: radarCfg.showLostTargets,
+      showUnconfirmedTargets: radarCfg.showUnconfirmedTargets,
       filtersKey,
       selectedId: this.selectedId(),
       targetsRef: targets,
@@ -392,8 +391,8 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     // never with rotation — so rebuild them only on a data change and just
     // re-orient the own-ship icon (O(1)) on pure-rotation frames.
     if (dataChanged) {
-      const ringColor = getColors(cfg.color ?? 'contrast', theme).dim;
-      this.renderRings(ringCount, rangeNm, radius, maxRingRadius, viewRotation, scale, radarCfg.showSelf ?? true, ownShipRotation, ringColor);
+      const ringColor = getColors(cfg.color, theme).dim;
+      this.renderRings(ringCount, rangeNm, radius, maxRingRadius, viewRotation, scale, radarCfg.showSelf, ownShipRotation, ringColor);
     }
     this.ownShipLayer?.select<SVGGElement>('g.radar-ownship').attr('transform', `rotate(${ownShipRotation})`);
 
@@ -562,7 +561,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   }
 
   protected toggleViewMode(): void {
-    const current = this.localViewMode() ?? (this.config().ais?.viewMode ?? 'course-up');
+    const current = this.effectiveViewMode();
     this.localViewMode.set(current === 'course-up' ? 'north-up' : 'course-up');
   }
 
@@ -571,7 +570,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   }
 
   protected decrementRange(): void {
-    const ranges = this.config().ais?.rangeRings ?? [3, 6, 12, 24, 48];
+    const ranges = this.config().ais.rangeRings;
     const maxIndex = Math.max(0, ranges.length - 1);
     this.localRangeIndex.set(Math.min(this.effectiveRangeIndex() + 1, maxIndex));
   }
@@ -606,7 +605,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   protected readonly formatVesselTypeLabel = vesselTypeLabel;
 
   private syncFiltersFromConfig(cfg: AisRadarConfig): void {
-    const filters = cfg.ais?.filters;
+    const filters = cfg.ais.filters;
     if (!filters) return;
     const signature = this.buildFilterSignature(filters);
     if (signature === this.lastFiltersSignature) return;
@@ -621,7 +620,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private buildFilterSignature(filters: NonNullable<AisRadarConfig['ais']>['filters']): string {
+  private buildFilterSignature(filters: AisRadarConfig['ais']['filters']): string {
     const vesselTypes = [...(filters?.vesselTypes ?? [])].sort();
     return JSON.stringify({
       anchoredMoored: filters?.anchoredMoored ?? false,
@@ -655,8 +654,8 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     return niceSteps.some(value => Math.abs(step - value) < 1e-6);
   }
 
-  private resolveRangeIndex(cfg: AisRadarConfig['ais'] | undefined): number {
-    return cfg ? Number(cfg.rangeIndex) : 0;
+  private resolveRangeIndex(cfg: AisRadarConfig['ais']): number {
+    return Number(cfg.rangeIndex);
   }
 
   private buildTargets(
@@ -666,10 +665,10 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     maxRangeNm: number,
     radius: number,
     viewRotation: number,
-    cfg: NonNullable<AisRadarConfig['ais']>
+    cfg: AisRadarConfig['ais']
   ): RenderTarget[] {
-    const showLost = cfg.showLostTargets ?? true;
-    const showUnconfirmed = cfg.showUnconfirmedTargets ?? true;
+    const showLost = cfg.showLostTargets;
+    const showUnconfirmed = cfg.showUnconfirmedTargets;
 
     const originKey = `${origin.latitude?.toFixed(6)}|${origin.longitude?.toFixed(6)}`;
     if (this.lastOriginKey !== originKey) {
@@ -768,10 +767,10 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     rangeNm: number,
     radius: number,
     viewRotation: number,
-    cfg: NonNullable<AisRadarConfig['ais']>
+    cfg: AisRadarConfig['ais']
   ): void {
     if (!this.vectorsLayer) return;
-    const motionEnabled = cfg.showCogVectors ?? true;
+    const motionEnabled = cfg.showCogVectors;
     const baseSize = Math.max(6, radius * 0.04);
     const durationSeconds = (cfg.cogVectorsMinutes ?? 5) * 60;
     const tipOffset = baseSize * 0.8;
@@ -800,14 +799,14 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     rangeNm: number,
     radius: number,
     viewRotation: number,
-    cfg: NonNullable<AisRadarConfig['ais']>
+    cfg: AisRadarConfig['ais']
   ): void {
     if (!this.ownShipLayer) return;
     const baseSize = Math.max(6, radius * 0.04);
     const durationSeconds = (cfg.cogVectorsMinutes ?? 5) * 60;
     const tipOffset = baseSize * 0.8;
     const ownShipMotionData: VectorLine[] = [];
-    const showSelf = cfg.showSelf ?? true;
+    const showSelf = cfg.showSelf;
 
     if (!showSelf) {
       this.ownShipVectorCache = null;

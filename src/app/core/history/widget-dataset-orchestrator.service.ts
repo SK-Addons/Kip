@@ -2,7 +2,6 @@ import { inject, linkedSignal, Signal, Service } from '@angular/core';
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
 import type { IDatasetServiceDatasetConfig } from './dataset-stream.service';
 import type { TimeScaleFormat } from './time-scale.util';
-import type { IWidgetPath } from '../interfaces/widgets-interface';
 import type { WidgetConfig } from '../widget/widget-config';
 import { ConfigService } from '../config/config.service';
 import { DashboardService } from '../dashboard/dashboard.service';
@@ -57,7 +56,7 @@ export function datasetsForWidget(uuid: string, type: string, cfg: WidgetConfig)
       }];
     }
     case 'widget-numeric': {
-      const numericPath = (cfg.paths as Record<string, IWidgetPath> | undefined)?.['numericPath'];
+      const numericPath = cfg.paths?.['numericPath'];
       const path = text(numericPath?.path);
       if (!cfg.showMiniChart || !path) return [];
       return [{
@@ -108,7 +107,7 @@ export class WidgetDatasetOrchestratorService {
       if (status !== 'ready') return [];
       const wanted = widgetsOf(nodes)
         .filter(widget => widget.type && widget.uuid)
-        .flatMap(widget => datasetsForWidget(widget.uuid, widget.type, widget.config ?? {} as WidgetConfig));
+        .flatMap(widget => datasetsForWidget(widget.uuid, widget.type, widget.config ?? {}));
       return [...new Map(wanted.map(dataset => [dataset.uuid, dataset])).values()];
     },
     // Moving a widget, or a change of another one, wants the same datasets: nothing to follow.

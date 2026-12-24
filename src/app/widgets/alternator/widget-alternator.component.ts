@@ -17,10 +17,10 @@ import {
   ELECTRICAL_DIRECT_CARD_VIEWBOX_WIDTH,
   ELECTRICAL_DIRECT_COMPACT_CARD_HEIGHT
 } from './electrical-card-layout.constants';
-import type { AlternatorDisplayModel, AlternatorSnapshot, AlternatorWidgetConfig, ElectricalCardModeConfig } from './widget-alternator.types';
+import type { AlternatorDisplayModel, AlternatorSnapshot, ElectricalCardModeConfig } from './widget-alternator.types';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
-import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
+import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { sameItems } from '../../widget-kit/devices/device-discovery';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
 import { DEFAULT_CONFIG, type AlternatorConfig } from './widget-alternator.config';
@@ -85,7 +85,6 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   protected readonly discoveredAlternatorIds = signal<string[]>([]);
   /** Ids of the selected devices; empty shows every discovered one. */
   protected readonly trackedIds = signal<string[]>([]);
-  protected readonly optionsById = signal<AlternatorWidgetConfig['optionsById']>({});
   protected readonly cardMode = signal<ElectricalCardModeConfig>({
     displayMode: 'full',
     metrics: ['voltage', 'current', 'power', 'revolutions']
@@ -181,7 +180,10 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   constructor() {
     effect(() => {
       const cfg = this.config();
-      untracked(() => this.applyConfig(cfg));
+      untracked(() => {
+        this.applyConfig(cfg);
+        this.observeAlternators();
+      });
     });
 
     effect(() => {
@@ -190,11 +192,6 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
       const widgetColors = this.widgetColors();
       if (!this.svg || !widgetColors) return;
       this.requestRender({ alternators, displayModels: models, widgetColors });
-    });
-
-    effect(() => {
-      this.config();
-      untracked(() => this.observeAlternators());
     });
   }
 
@@ -224,24 +221,8 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
   }
 
   private applyConfig(cfg: AlternatorConfig): void {
-    const alternatorCfg = this.resolveAlternatorConfig(cfg);
-    this.trackedIds.set(trackedDeviceIds(alternatorCfg.trackedDevices));
-    this.optionsById.set(alternatorCfg.optionsById);
-    this.cardMode.set(this.normalizeCardMode(alternatorCfg.cardMode));
-  }
-
-  private resolveAlternatorConfig(cfg: AlternatorConfig): AlternatorWidgetConfig {
-    const alternator = cfg.alternator;
-    const optionsById = this.normalizeOptionsById(
-      (alternator as { optionsById?: unknown; alternatorOptionsById?: unknown } | undefined)?.optionsById
-      ?? (alternator as { alternatorOptionsById?: unknown } | undefined)?.alternatorOptionsById
-    );
-
-    return {
-      trackedDevices: normalizeTrackedDevices(alternator?.trackedDevices),
-      optionsById,
-      cardMode: this.normalizeCardMode(alternator?.cardMode)
-    };
+    this.trackedIds.set(trackedDeviceIds(cfg.alternator?.trackedDevices));
+    this.cardMode.set(this.normalizeCardMode(cfg.alternator?.cardMode));
   }
 
   private normalizeCardMode(value: unknown): ElectricalCardModeConfig {
@@ -278,33 +259,6 @@ export class WidgetAlternatorComponent implements AfterViewInit, OnDestroy {
     });
 
     return [...ids].sort((left, right) => left.localeCompare(right));
-  }
-
-  private normalizeOptionsById(value: unknown): AlternatorWidgetConfig['optionsById'] {
-    if (!value || typeof value !== 'object') {
-      return {};
-    }
-
-    const next: AlternatorWidgetConfig['optionsById'] = {};
-    Object.entries(value as Record<string, unknown>).forEach(([id]) => {
-      const normalizedId = this.normalizeOptionalString(id);
-      if (!normalizedId) {
-        return;
-      }
-
-      next[normalizedId] = {};
-    });
-
-    return next;
-  }
-
-  private normalizeOptionalString(value: unknown): string | null {
-    if (typeof value !== 'string') {
-      return null;
-    }
-
-    const normalized = value.trim();
-    return normalized.length > 0 ? normalized : null;
   }
 
   /**

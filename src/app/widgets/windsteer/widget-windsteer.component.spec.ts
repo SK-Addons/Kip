@@ -4,7 +4,6 @@ import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
 import type { WidgetConfig } from '../../core/widget/widget-config';
 import type { ITheme } from '../../core/theme/theme.service';
 import type { IPathUpdate } from '../../core/data/data.service';
@@ -34,7 +33,7 @@ describe('WidgetWindComponent', () => {
   /** The widget with a true wind path, the values sent to it, and what its dial is given. */
   const create = (trueWindPath: string, config: WidgetConfig) => {
     const callbacks: Record<string, (update: IPathUpdate) => void> = {};
-    const { trueWindAngle, ...paths } = DEFAULT_CONFIG.paths as Record<string, IWidgetPath>;
+    const { trueWindAngle, ...paths } = DEFAULT_CONFIG.paths;
     const options = signal<WidgetConfig>({
       ...DEFAULT_CONFIG, ...config, paths: { ...paths, trueWindAngle: { ...trueWindAngle, path: trueWindPath } }
     });

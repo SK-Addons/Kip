@@ -12,7 +12,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { ConfigService } from '../../../core/config/config.service';
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
-import type { IPathArray, IWidgetPath } from '../../../core/interfaces/widgets-interface';
+import type { IWidgetPath } from '../../../core/interfaces/widgets-interface';
 import type { WidgetConfig } from '../../../core/widget/widget-config';
 import { normalizeDeviceSelections } from '../../../core/utils/tracked-devices.util';
 import { flatOptions, type ListItem, type ListOption, listOptions, type OptionHint, type PathSettings, valueAt, type WidgetOption, type WidgetOptions } from '../../../core/widget/widget-options';
@@ -35,7 +35,7 @@ export interface WidgetOptionsDialogData {
 }
 
 /** The config as the form edits it: its paths by key. */
-type DialogConfig = WidgetConfig & { paths: IPathArray };
+type DialogConfig = WidgetConfig & { paths: Record<string, IWidgetPath> };
 
 /** A line of the Display tab, or of a tab of the widget: a heading, a hint, or an option or a list with its field. */
 type DisplayRow = { kind: 'heading'; text: string } | OptionHint
@@ -154,7 +154,7 @@ export class WidgetOptionsDialogComponent implements OptionsForm {
   protected save(event: Event): void {
     event.preventDefault();
     if (this.form().invalid()) return;
-    const config = structuredClone(this.config()) as WidgetConfig;
+    const config = structuredClone(this.config());
     normalizeDeviceSelections(config);
     this.dialogRef.close(config);
   }

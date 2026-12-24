@@ -1,5 +1,5 @@
 import type { Type } from '@angular/core';
-import type { IPathArray, IWidgetPath } from '../interfaces/widgets-interface';
+import type { IWidgetPath } from '../interfaces/widgets-interface';
 import type { WidgetConfig } from './widget-config';
 
 /**
@@ -239,7 +239,7 @@ function opened(options: WidgetOptions): (WidgetOption | OptionHint | ListOption
 export function withListPaths(config: WidgetConfig, options: WidgetOptions = []): WidgetConfig {
   const lists = listOptions(options);
   if (!lists.length) return config;
-  const paths: IPathArray = { ...config.paths };
+  const paths: Record<string, IWidgetPath> = { ...config.paths };
   for (const list of lists) {
     const pathOption = list.options.find(option => option.kind === 'path');
     if (!pathOption) continue;

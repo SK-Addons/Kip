@@ -14,7 +14,7 @@ import { UnitsService } from '../../core/data/units.service';
 import type { ITheme } from '../../core/theme/theme.service';
 import { TState } from '../../core/interfaces/signalk-interfaces';
 import type { SolarChargerSnapshot } from './widget.solar-charger.types';
-import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
+import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { sameItems } from '../../widget-kit/devices/device-discovery';
 import { DEFAULT_CONFIG, type SolarChargerConfig, type SolarOptionConfig } from './widget-solar-charger.config';
 
@@ -181,20 +181,8 @@ export class WidgetSolarChargerComponent {
   }
 
   private applyConfig(cfg: SolarChargerConfig): void {
-    const solarCfg = this.resolveSolarConfig(cfg);
-    this.trackedIds.set(trackedDeviceIds(solarCfg.trackedDevices));
-    this.optionsById.set(solarCfg.optionsById ?? {});
-  }
-
-  private resolveSolarConfig(cfg: SolarChargerConfig): SolarChargerConfig['solarCharger'] {
-    const solar = cfg.solarCharger;
-    const trackedDevices = normalizeTrackedDevices(solar?.trackedDevices);
-    const optionsById = this.normalizeOptionsById(solar?.optionsById);
-
-    return {
-      trackedDevices,
-      optionsById
-    };
+    this.trackedIds.set(trackedDeviceIds(cfg.solarCharger.trackedDevices));
+    this.optionsById.set(this.normalizeOptionsById(cfg.solarCharger.optionsById));
   }
 
   private normalizeOptionsById(value: unknown): Record<string, SolarOptionConfig> {

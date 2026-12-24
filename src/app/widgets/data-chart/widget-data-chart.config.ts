@@ -12,7 +12,7 @@ export const DEFAULT_CONFIG = {
   period: 10,
   numDecimal: 1,
   inverseYAxis: false,
-  datasetAverageArray: 'sma', // sma | avg
+  datasetAverageArray: 'sma' as 'sma' | 'avg',
   showDataPoints: false,
   showAverageData: true,
   trackAgainstAverage: false,

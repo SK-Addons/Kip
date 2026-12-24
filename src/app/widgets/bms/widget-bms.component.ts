@@ -13,7 +13,7 @@ import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatTemperature } from '../../widget-kit/devices/electrical-format';
 import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
 import type { ITheme } from '../../core/theme/theme.service';
-import { normalizeTrackedDevices, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
+import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { DEFAULT_CONFIG, type BmsConfig, type BmsBankConfig } from './widget-bms.config';
 
 @Component({
@@ -122,31 +122,17 @@ export class WidgetBmsComponent {
   constructor() {
     effect(() => {
       const cfg = this.config();
-        untracked(() => this.applyConfig(cfg));
-    });
-
-    effect(() => {
-      this.config();
-      untracked(() => this.observeBatteries());
+      untracked(() => {
+        this.applyConfig(cfg);
+        this.observeBatteries();
+      });
     });
   }
 
   private applyConfig(cfg: BmsConfig): void {
-    const bmsCfg = this.resolveBmsConfig(cfg);
-    this.trackedBatteryDeviceIds.set(trackedDeviceIds(bmsCfg.trackedDevices));
-    this.banks.set(bmsCfg.banks);
-  }
-
-  private resolveBmsConfig(cfg: BmsConfig): Pick<BmsConfig['bms'], 'trackedDevices' | 'banks'> {
-    const bms = cfg.bms;
-    const trackedDevices = normalizeTrackedDevices(bms?.trackedDevices);
-    const groupBanks = this.normalizeBanksFromGroups(bms?.groups);
-    const legacyBanks = this.normalizeBanksFromLegacy(bms?.banks);
-
-    return {
-      trackedDevices,
-      banks: groupBanks.length > 0 ? groupBanks : legacyBanks
-    };
+    this.trackedBatteryDeviceIds.set(trackedDeviceIds(cfg.bms.trackedDevices));
+    const groupBanks = this.normalizeBanksFromGroups(cfg.bms.groups);
+    this.banks.set(groupBanks.length > 0 ? groupBanks : this.normalizeBanksFromLegacy(cfg.bms.banks));
   }
 
   private normalizeStringList(value: unknown): string[] {

@@ -16,11 +16,13 @@ export interface IAISRadarFilterConfig {
   vesselTypes?: string[];
 }
 
+export type ViewMode = 'course-up' | 'north-up';
+
 export interface IAISRadarConfig {
   /** Optional filter settings for AIS targets. */
   filters?: IAISRadarFilterConfig;
   /** Radar orientation: follow vessel course or keep north at the top. */
-  viewMode: 'course-up' | 'north-up';
+  viewMode: ViewMode;
   /** List of selectable radar ranges in nautical miles. */
   rangeRings: number[];
   /** Zero-based index into rangeRings that selects the active range. */

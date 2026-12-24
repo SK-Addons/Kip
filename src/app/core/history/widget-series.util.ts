@@ -1,6 +1,6 @@
 import { getElectricalWidgetFamilyDescriptor } from '../contracts/electrical-widget-family.contract';
 import type { IKipConcreteSeriesDefinition, IKipSeriesDefinition, IKipTemplateSeriesDefinition, TElectricalFamilyKey } from '../contracts/kip-series-contract';
-import type { IWidget, IWidgetPath } from '../interfaces/widgets-interface';
+import type { IWidget } from '../interfaces/widgets-interface';
 import type { WidgetConfig } from '../widget/widget-config';
 import { normalizeTrackedDevices } from '../utils/tracked-devices.util';
 import { isWildcardPath } from '../utils/wildcard-path.util';
@@ -39,7 +39,7 @@ const CHART_SERIES: Record<string, readonly string[]> = {
 export function seriesForWidget(widget: IWidget | null | undefined, defaults?: WidgetConfig): IKipSeriesDefinition[] {
   if (!widget?.type || !widget.uuid) return [];
   const { uuid, type } = widget;
-  const cfg = { ...defaults, ...widget.config, paths: widget.config?.paths ?? defaults?.paths } as WidgetConfig;
+  const cfg: WidgetConfig = { ...defaults, ...widget.config, paths: widget.config?.paths ?? defaults?.paths };
   if (cfg.supportAutomaticHistoricalSeries === false) return [];
 
   const chartSeries = CHART_SERIES[type];
@@ -78,7 +78,7 @@ function electricalSeries(uuid: string, type: string, cfg: WidgetConfig): IKipTe
   if (!family?.templateExpansionMode) return null;
 
   // By id: the data of every device comes from the widget's one source. None selected means all of them.
-  const selection = (cfg as Record<string, unknown>)[FAMILY_CONFIG_KEYS[family.familyKey]] as { trackedDevices?: unknown } | null | undefined;
+  const selection = cfg[FAMILY_CONFIG_KEYS[family.familyKey]] as { trackedDevices?: unknown } | null | undefined;
   const devices = normalizeTrackedDevices(selection?.trackedDevices);
   const id = `${uuid}:${family.familyKey}-template`;
   return [{
@@ -97,7 +97,7 @@ function electricalSeries(uuid: string, type: string, cfg: WidgetConfig): IKipTe
 
 function numericSeries(uuid: string, type: string, cfg: WidgetConfig): IKipConcreteSeriesDefinition[] {
   const series = new Map<string, IKipConcreteSeriesDefinition>();
-  for (const pathConfig of Object.values(cfg.paths ?? {}) as IWidgetPath[]) {
+  for (const pathConfig of Object.values(cfg.paths ?? {})) {
     const path = textOrNull(pathConfig.path);
     // A wildcard (a device widget's discovery path) is no single series.
     if (pathConfig.pathType !== 'number' || !path || isWildcardPath(path)) continue;

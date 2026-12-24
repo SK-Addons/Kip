@@ -95,12 +95,10 @@ export class WidgetAcComponent {
   constructor() {
     effect(() => {
       const cfg = this.config();
-      untracked(() => this.trackedIds.set(trackedDeviceIds(cfg.ac?.trackedDevices)));
-    });
-
-    effect(() => {
-      this.config();
-      untracked(() => this.observeSources());
+      untracked(() => {
+        this.trackedIds.set(trackedDeviceIds(cfg.ac?.trackedDevices));
+        this.observeSources();
+      });
     });
   }
 

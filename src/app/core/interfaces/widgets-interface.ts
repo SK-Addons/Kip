@@ -34,18 +34,6 @@ export interface IWidget {
   config: WidgetConfig;
 }
 
-/**
- * Array of Signal K data path configuration.
- *
- * @export
- * @interface IPathArray
- */
-export type IPathArray = Record<
-  /** Key string use to name/identify the path IWidgetPath object. Used for Observable setup */
-  string,
-  IWidgetPath
->;
-
 export type BmsBankConnectionMode = 'parallel' | 'series';
 
 export interface ElectricalGroupConfig {
@@ -68,13 +56,6 @@ export interface ElectricalCardModeConfig {
  */
 export interface ElectricalTrackedDevice {
   id: string;
-}
-
-export interface ElectricalFamilyConfig<TOptions = Record<string, never>> {
-  trackedDevices?: ElectricalTrackedDevice[];
-  groups?: ElectricalGroupConfig[];
-  optionsById: Record<string, TOptions>;
-  cardMode?: ElectricalCardModeConfig;
 }
 
 /**

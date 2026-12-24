@@ -9,11 +9,6 @@ const DRAWING = 'currentColor';
 const ACCENT = 'var(--kip-icon-accent-color)';
 const SHAPES = ['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon'];
 const ELEMENTS = ['svg', 'g', 'defs', 'mask', ...SHAPES];
-/** Icons drawn before the two-tone rule. Redraw one and take it out; never add one. */
-const ONE_TONE = [
-  'anchor-alarm', 'autopilot', 'data-chart', 'freeboardsk', 'gauge-ng-compass', 'hoekens-anchor-alarm', 'iframe', 'label',
-  'position', 'race-timer', 'racer-line', 'racer-timer', 'racesteer', 'simple-linear', 'windsteer'
-];
 
 const APP = join(cwd(), 'src/app');
 const ICONS = readdirSync(APP, { recursive: true, encoding: 'utf-8' })
@@ -21,7 +16,7 @@ const ICONS = readdirSync(APP, { recursive: true, encoding: 'utf-8' })
   .map(file => ({ name: basename(file, '.icon.svg').replace(/^widget-/, ''), source: readFileSync(join(APP, file), 'utf-8') }));
 
 /** What is not standard in an icon, one sentence for each problem. */
-function problemsOf(source: string, oneTone = false): string[] {
+function problemsOf(source: string): string[] {
   const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
   if (svg.tagName !== 'svg') return ['not a valid SVG'];
 
@@ -40,13 +35,13 @@ function problemsOf(source: string, oneTone = false): string[] {
     ...(svg.querySelector('[style], [class]') ? ['style or class: use attributes'] : []),
     ...(elements.some(element => element.tagName !== 'line' && SHAPES.includes(element.tagName) && !element.closest('[fill]')) ? ['a shape without fill, black in every theme'] : []),
     ...(used.includes(DRAWING) ? [] : [`first tone missing: ${DRAWING}`]),
-    ...(used.includes(ACCENT) === oneTone ? [oneTone ? 'two tones now: take it out of ONE_TONE' : `second tone missing: ${ACCENT}`] : [])
+    ...(used.includes(ACCENT) ? [] : [`second tone missing: ${ACCENT}`])
   ];
 }
 
 describe('Widget icons', () => {
-  it.each(ICONS)('$name has a standard icon', ({ name, source }) => {
-    expect(problemsOf(source, ONE_TONE.includes(name))).toEqual([]);
+  it.each(ICONS)('$name has a standard icon', ({ source }) => {
+    expect(problemsOf(source)).toEqual([]);
   });
 
   it.each([

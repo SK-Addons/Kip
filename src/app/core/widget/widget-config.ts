@@ -38,7 +38,13 @@ export interface WidgetConfig {
  *
  * @example export type EngineConfig = ConfigOf<typeof DEFAULT_CONFIG>;
  */
-export type ConfigOf<D> = { [K in keyof D]: K extends 'paths' ? Record<keyof D[K], IWidgetPath> : D[K] };
+export type ConfigOf<D> = {
+  [K in keyof D]: K extends 'paths' ? Record<keyof D[K], IWidgetPath>
+    // The keys KIP reads keep the literal type of their default (`false`, `'linear'`): widen them.
+    : K extends 'displayScale' ? NonNullable<WidgetConfig['displayScale']>
+    : D[K] extends boolean ? boolean
+    : D[K]
+};
 
 /**
  * The config of a widget as the user set it, with its own type. To call in the widget's component.
