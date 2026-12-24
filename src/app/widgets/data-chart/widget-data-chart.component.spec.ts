@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { DataService } from '../../core/data/data.service';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { of } from 'rxjs';
+import { concat, of, Subject } from 'rxjs';
 
 // vi.doMock is not hoisted, so the component is imported dynamically after it (see beforeAll).
 vi.doMock('chart.js', () => {
@@ -46,9 +46,12 @@ vi.doMock('chart.js', () => {
 
 import type { WidgetDataChartComponent as WidgetDataChartComponentType } from './widget-data-chart.component';
 import { DEFAULT_CONFIG } from './widget-data-chart.config';
-import { DatasetStreamService } from '../../core/history/dataset-stream.service';
+import { DatasetStreamService, type IDatasetServiceDatapoint } from '../../core/history/dataset-stream.service';
 import { UnitsService } from '../../core/data/units.service';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+
+const point = (timestamp: number, value: number): IDatasetServiceDatapoint =>
+  ({ timestamp, data: { value, sma: value + 0.5, lastAverage: value, lastMinimum: value, lastMaximum: value } });
 
 describe('WidgetDataChartComponent', () => {
   let WidgetDataChartComponent: typeof WidgetDataChartComponentType;
@@ -56,6 +59,10 @@ describe('WidgetDataChartComponent', () => {
   let fixture: ComponentFixture<WidgetDataChartComponentType>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let runtimeConfig: any;
+  /** The widget's config, as the options dialog changes it. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const options = signal<any>(undefined);
+  let live: Subject<IDatasetServiceDatapoint>;
 
   beforeAll(async () => {
     ({ WidgetDataChartComponent } = await import('./widget-data-chart.component'));
@@ -92,16 +99,18 @@ describe('WidgetDataChartComponent', () => {
   });
 
   beforeEach(async () => {
+    options.set(runtimeConfig);
+    live = new Subject();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const runtimeStub: any = {
-      options: () => runtimeConfig,
+      options,
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const datasetServiceStub: any = {
       getDatasetConfig: () => ({ period: 10, timeScaleFormat: 'minute' }),
       getDataSourceInfo: () => ({ maxDataPoints: 30, sampleTime: 1000 }),
-      getDatasetBatchThenLiveObservable: () => of([]),
+      getDatasetBatchThenLiveObservable: () => concat(of([point(1, 4)]), live),
       getDatasetSourceObservable: () => null,
       datasets: signal(new Map()),
     };
@@ -175,6 +184,71 @@ describe('WidgetDataChartComponent', () => {
       minimumLine: expect.any(Object),
       maximumLine: expect.any(Object),
       averageLine: expect.any(Object),
+    });
+  });
+
+  describe('an option changed while the chart runs', () => {
+    /** Applies an option as the dialog does, once the chart is built. */
+    const change = (changes: Partial<typeof DEFAULT_CONFIG>) => {
+      options.set({ ...options(), ...changes });
+      fixture.detectChanges();
+    };
+    const line = (label: string) => component.lineChartData.datasets.find(dataset => dataset.label === label);
+    const annotation = (name: string) =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (component.lineChartOptions.plugins as any).annotation.annotations[name];
+    const reading = () => (component as unknown as { valueText: () => string }).valueText();
+
+    beforeEach(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (component as any).rebuildForDataset(runtimeConfig);
+    });
+
+    it('shows the data points in place of the line, and brings the line back', () => {
+      change({ showDataPoints: true });
+      expect(line('Value')).toMatchObject({ pointRadius: 1.5, borderWidth: 0 });
+
+      change({ showDataPoints: false });
+      expect(line('Value')).toMatchObject({ pointRadius: 0, borderWidth: 3 });
+    });
+
+    it('shows the data points on the average while the chart tracks it, and keeps them when another option changes', () => {
+      change({ trackAgainstAverage: true });
+      change({ showDataPoints: true });
+      change({ inverseYAxis: true });
+
+      expect(line('Average')).toMatchObject({ pointRadius: 1.5, borderWidth: 0, order: 0, fill: false });
+      expect(line('Value')).toMatchObject({ pointRadius: 0, borderWidth: 0, order: 1, fill: 'start' });
+    });
+
+    it('draws the moving average with its history, then with the new points', () => {
+      change({ showAverageData: false });
+      expect(line('Average')).toBeUndefined();
+
+      change({ showAverageData: true });
+      live.next(point(2, 6));
+
+      expect(line('Average')?.data).toEqual([{ x: 1, y: 4.5 }, { x: 2, y: 6.5 }]);
+    });
+
+    it('swaps the axes of the points when the chart turns vertical', () => {
+      change({ verticalChart: true });
+
+      expect(line('Value')?.data).toEqual([{ x: 4, y: 1 }]);
+    });
+
+    it('gives the reading its new decimals at once', () => {
+      change({ numDecimal: 3 });
+
+      expect(reading()).toBe('4.000');
+    });
+
+    it('keeps a line of the dataset as chosen when the next point arrives', () => {
+      change({ showDatasetMinimumValueLine: true, showDatasetAverageValueLine: false });
+      live.next(point(2, 6));
+
+      expect(annotation('minimumLine').display).toBe(true);
+      expect(annotation('averageLine').display).toBe(false);
     });
   });
 });
