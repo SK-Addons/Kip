@@ -177,14 +177,10 @@ describe('WidgetDataChartComponent', () => {
     (component as any).rebuildForDataset(runtimeConfig);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const chartConfig = ((component as any).chart?.config ?? {}) as { plugins?: unknown[]; options?: { plugins?: { annotation?: { annotations?: Record<string, unknown> } } } };
+    const chartConfig = ((component as any).chart?.config ?? {}) as { plugins?: { id: string }[]; options?: { plugins?: { annotation?: { annotations?: Record<string, unknown> } } } };
 
-    expect(chartConfig.plugins).toBeUndefined();
-    expect(chartConfig.options?.plugins?.annotation?.annotations).toMatchObject({
-      minimumLine: expect.any(Object),
-      maximumLine: expect.any(Object),
-      averageLine: expect.any(Object),
-    });
+    expect(chartConfig.plugins?.map(plugin => plugin.id)).toEqual(['kipDataChartMarks']);
+    expect(chartConfig.options?.plugins?.annotation?.annotations).toMatchObject({ averageLine: expect.any(Object) });
   });
 
   describe('an option changed while the chart runs', () => {
@@ -194,6 +190,12 @@ describe('WidgetDataChartComponent', () => {
       fixture.detectChanges();
     };
     const line = (label: string) => component.lineChartData.datasets.find(dataset => dataset.label === label);
+    /** A size that follows the chart's, on a chart of 480 x 240 px. */
+    const sized = (size: unknown) => typeof size === 'function' ? size({ chart: { width: 480, height: 240 } }) : size;
+    const look = (label: string) => {
+      const { order, pointRadius, borderWidth, fill } = line(label)!;
+      return { order, pointRadius: sized(pointRadius), borderWidth: sized(borderWidth), fill };
+    };
     const annotation = (name: string) =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (component.lineChartOptions.plugins as any).annotation.annotations[name];
@@ -206,10 +208,10 @@ describe('WidgetDataChartComponent', () => {
 
     it('shows the data points in place of the line, and brings the line back', () => {
       change({ showDataPoints: true });
-      expect(line('Value')).toMatchObject({ pointRadius: 1.5, borderWidth: 0 });
+      expect(look('Value')).toMatchObject({ pointRadius: 2.5, borderWidth: 0 });
 
       change({ showDataPoints: false });
-      expect(line('Value')).toMatchObject({ pointRadius: 0, borderWidth: 3 });
+      expect(look('Value')).toMatchObject({ pointRadius: 0, borderWidth: 5 });
     });
 
     it('shows the data points on the average while the chart tracks it, and keeps them when another option changes', () => {
@@ -217,8 +219,8 @@ describe('WidgetDataChartComponent', () => {
       change({ showDataPoints: true });
       change({ inverseYAxis: true });
 
-      expect(line('Average')).toMatchObject({ pointRadius: 1.5, borderWidth: 0, order: 0, fill: false });
-      expect(line('Value')).toMatchObject({ pointRadius: 0, borderWidth: 0, order: 1, fill: 'start' });
+      expect(look('Average')).toEqual({ pointRadius: 2.5, borderWidth: 0, order: 0, fill: 'start' });
+      expect(look('Value')).toEqual({ pointRadius: 0, borderWidth: 1.5, order: 1, fill: false });
     });
 
     it('draws the moving average with its history, then with the new points', () => {
@@ -243,12 +245,27 @@ describe('WidgetDataChartComponent', () => {
       expect(reading()).toBe('4.000');
     });
 
-    it('keeps a line of the dataset as chosen when the next point arrives', () => {
-      change({ showDatasetMinimumValueLine: true, showDatasetAverageValueLine: false });
+    it('keeps the average line as chosen when the next point arrives', () => {
+      change({ showDatasetAverageValueLine: false });
       live.next(point(2, 6));
-
-      expect(annotation('minimumLine').display).toBe(true);
       expect(annotation('averageLine').display).toBe(false);
+
+      change({ showDatasetAverageValueLine: true });
+      expect(annotation('averageLine')).toMatchObject({ display: true, value: 6 });
+      expect(annotation('averageLine').label.content()).toBe('6.0');
+    });
+
+    it('draws three lines across the chart when the scale shows no number, else one at each number', () => {
+      const ticks = () => {
+        const scale = { min: 2, max: 10, ticks: [{ value: 2 }, { value: 4 }] };
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (component.lineChartOptions.scales as any).y.afterBuildTicks(scale);
+        return scale.ticks.map(tick => tick.value);
+      };
+      expect(ticks()).toEqual([2, 6, 10]);
+
+      change({ showYScale: true });
+      expect(ticks()).toEqual([2, 4]);
     });
   });
 });

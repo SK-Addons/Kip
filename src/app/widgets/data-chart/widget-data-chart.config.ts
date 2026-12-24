@@ -60,9 +60,9 @@ export const OPTIONS: WidgetOptions<DataChartConfig> = [
   { kind: 'group', label: 'Time Scale', options: [{ kind: 'toggle', key: 'showTimeScale', label: 'Show Scale Ticks' }] },
   {
     kind: 'group', label: 'Dataset', options: [
-      { kind: 'toggle', key: 'showDatasetMaximumValueLine', label: 'Show Maximum Line' },
+      { kind: 'toggle', key: 'showDatasetMaximumValueLine', label: 'Show Maximum' },
       { kind: 'toggle', key: 'showDatasetAverageValueLine', label: 'Show Average Line' },
-      { kind: 'toggle', key: 'showDatasetMinimumValueLine', label: 'Show Minimum Line' }
+      { kind: 'toggle', key: 'showDatasetMinimumValueLine', label: 'Show Minimum' }
     ]
   },
   {
