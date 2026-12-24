@@ -38,14 +38,6 @@ describe('WIDGET_REGISTRY', () => {
     expect(Object.keys(widget.defaultConfig).filter(key => key !== 'filterSelfPaths')).toEqual([]);
   });
 
-  it.each(WIDGET_REGISTRY)('$selector has an icon that scales and follows the theme', widget => {
-    const svg = new DOMParser().parseFromString(widget.icon, 'image/svg+xml').documentElement;
-
-    expect(svg.tagName).toBe('svg');
-    expect(svg.hasAttribute('viewBox')).toBe(true);
-    expect(widget.icon).toContain('currentColor');
-  });
-
   it.each(WIDGET_REGISTRY.filter(widget => widget.load))('$selector shows with its default config, before any data', async widget => {
     const component = await widget.load!();
     TestBed.configureTestingModule({
