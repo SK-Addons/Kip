@@ -225,10 +225,10 @@ describe('WidgetWindTrendsChartComponent', () => {
       [355, 5, '+10°', 'starboard'],
       [5, 355, '−10°', 'port'],
       [100, 100.2, '0°', null],
-    ])('shows how far the direction is from its average (%d to %d: %s)', (average, direction, text, side) => {
+    ])('shows how far the recent direction is from its average (%d to %d: %s)', (average, direction, text, side) => {
       const testComponent = build({});
       testComponent.lineChartData.datasets[2].data = [{ x: average, y: 0 }];
-      testComponent.lineChartData.datasets[0].data = [{ x: direction, y: 0 }];
+      testComponent.lineChartData.datasets[1].data = [{ x: direction, y: 0 }];
       testComponent.updateHeaderReadings();
       fixture.detectChanges();
 

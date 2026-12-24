@@ -106,7 +106,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   private formatDir(degrees: number): string {
     return `${normalizeAngle(degrees).toFixed(0)}°`;
   }
-  /** The current direction against the average: how far, and to which side. Null before there is data. */
+  /** The recent direction (its short moving average) against the average: how far, and to which side. Null before there is data. */
   protected readonly deviation = signal<number | null>(null);
   protected readonly deviationText = computed(() => {
     const degrees = this.deviation();
@@ -555,8 +555,10 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     const dir = last(0); // first direction dataset
     this.speedText.set(speed !== undefined ? speed.toFixed(1) : '--');
     this.dirText.set(dir !== undefined ? normalizeAngle(dir).toFixed(0) : '--');
+    // From the curve, not the latest reading: steadier, and always on the same side as the curve's newest point.
+    const recent = last(1);
     const average = last(2);
-    this.deviation.set(dir !== undefined && average !== undefined ? Math.round(angleTurn(average, dir)) || 0 : null);
+    this.deviation.set(recent !== undefined && average !== undefined ? Math.round(angleTurn(average, recent)) || 0 : null);
   }
 
   /**
@@ -743,7 +745,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     ctx.restore();
   }
 
-  /** One bar per slice of the window, from the average to the slice's mean, older ones fainter. */
+  /** One bar per slice of the window, from the average to the mean of the slice's readings, older ones fainter. */
   private drawDirectionBars({ ctx, chartArea, scales, data }: Chart): void {
     const scale = scales['x'];
     if (!scale) return;
@@ -753,7 +755,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     const gap = Math.min(4, step * 0.2);
     const tip = this.fontPx(5);
     const center = scale.getPixelForValue((scale.min + scale.max) / 2);
-    const points = (data.datasets[1]?.data ?? []) as IDataSetRow[];
+    const points = (data.datasets[0]?.data ?? []) as IDataSetRow[];
     ctx.save();
     for (const { slice, mean } of directionBars(points, this.getWindowMs(this.datasetConfig?.timeScaleFormat), slices)) {
       const end = Math.min(scale.right, Math.max(scale.left, scale.getPixelForValue(mean)));

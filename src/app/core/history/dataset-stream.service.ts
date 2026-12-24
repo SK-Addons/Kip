@@ -29,6 +29,7 @@ export interface IDatasetServiceDatasetConfig {
   label: string;           // label of the historicalData
   editable?: boolean;       // Whether the dataset is editable, or created with Widgets and not editable by user
   sampleTime?: number;      // Time between two datapoints in milliseconds. By default, it follows from the window size.
+  smoothingPeriod?: number; // Datapoints in the moving average. By default, a quarter of the window.
 };
 
 export interface IDatasetServiceDataSourceInfo {
@@ -135,7 +136,7 @@ export class DatasetStreamService implements OnDestroy {
     const derivedSampleTimeMs = windowMs > 0 ? Math.max(minSampleTimeMs, Math.round(windowMs / targetPointsPerWindow)) : 1000;
     const sampleTimeMs = dsConf.sampleTime ? Math.max(minSampleTimeMs, dsConf.sampleTime) : derivedSampleTimeMs;
     const maxDataPoints = Math.max(1, Math.ceil(windowMs / sampleTimeMs));
-    const smoothingPeriod = Math.max(1, Math.floor(maxDataPoints * smoothingPeriodFactor));
+    const smoothingPeriod = Math.max(1, dsConf.smoothingPeriod ?? Math.floor(maxDataPoints * smoothingPeriodFactor));
 
     return { sampleTime: sampleTimeMs, maxDataPoints, smoothingPeriod };
   }

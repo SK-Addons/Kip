@@ -38,9 +38,9 @@ describe('datasetsForWidget', () => {
   it('gives Wind Trends its direction and speed datasets over its time scale', () => {
     const datasets = datasetsForWidget('w', 'widget-windtrends-chart', { timeScale: 'Last 5 Minutes' });
 
-    expect(datasets.map(({ uuid, path, timeScaleFormat }) => ({ uuid, path, timeScaleFormat }))).toEqual([
-      { uuid: 'w-twd', path: 'self.environment.wind.directionTrue', timeScaleFormat: 'Last 5 Minutes' },
-      { uuid: 'w-tws', path: 'self.environment.wind.speedTrue', timeScaleFormat: 'Last 5 Minutes' }
+    expect(datasets.map(({ uuid, path, timeScaleFormat, smoothingPeriod }) => ({ uuid, path, timeScaleFormat, smoothingPeriod }))).toEqual([
+      { uuid: 'w-twd', path: 'self.environment.wind.directionTrue', timeScaleFormat: 'Last 5 Minutes', smoothingPeriod: 4 },
+      { uuid: 'w-tws', path: 'self.environment.wind.speedTrue', timeScaleFormat: 'Last 5 Minutes', smoothingPeriod: 4 }
     ]);
   });
 

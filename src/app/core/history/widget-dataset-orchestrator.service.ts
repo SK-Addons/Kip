@@ -30,7 +30,7 @@ const sourceOf = (value: unknown): string => text(value) || 'default';
  * `<uuid>-<suffix>` for a widget with several.
  * - Data Chart: its path, with its source, time scale and period.
  * - Numeric: its path, while its mini-chart is shown; a short window sampled every 500 ms.
- * - Wind Trends: true wind direction (`-twd`) and speed (`-tws`) over its time scale.
+ * - Wind Trends: true wind direction (`-twd`) and speed (`-tws`) over its time scale, with a short moving average.
  *
  * A key missing from an older saved config takes the widget's `DEFAULT_CONFIG` value, so the result never depends
  * on whether the widget's code is loaded yet.
@@ -68,9 +68,11 @@ export function datasetsForWidget(uuid: string, type: string, cfg: WidgetConfig)
     }
     case 'widget-windtrends-chart': {
       const timeScaleFormat = (text(cfg.timeScale) || 'Last 30 Minutes') as TimeScaleFormat;
+      // Racers act on these: a longer moving average shows a shift too late (a quarter of 30 minutes, almost 4 minutes).
+      const smoothingPeriod = 4;
       return [
-        { uuid: `${uuid}-twd`, path: 'self.environment.wind.directionTrue', pathSource: 'default', timeScaleFormat, period: 30, label: `windtrends-${uuid}` },
-        { uuid: `${uuid}-tws`, path: 'self.environment.wind.speedTrue', pathSource: 'default', timeScaleFormat, period: 30, label: `speedtrends-${uuid}` }
+        { uuid: `${uuid}-twd`, path: 'self.environment.wind.directionTrue', pathSource: 'default', timeScaleFormat, period: 30, smoothingPeriod, label: `windtrends-${uuid}` },
+        { uuid: `${uuid}-tws`, path: 'self.environment.wind.speedTrue', pathSource: 'default', timeScaleFormat, period: 30, smoothingPeriod, label: `speedtrends-${uuid}` }
       ];
     }
     default:
