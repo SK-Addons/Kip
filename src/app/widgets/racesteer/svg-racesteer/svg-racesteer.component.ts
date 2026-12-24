@@ -1,4 +1,4 @@
-import { Component, ElementRef, input, viewChild, signal, effect, computed, untracked, OnDestroy, inject } from '@angular/core';
+import { afterNextRender, ChangeDetectorRef, Component, ElementRef, input, viewChild, signal, effect, computed, untracked, OnDestroy, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { interpolateRgb } from 'd3-interpolate';
 import { textWidthEm, unitWidthEm, widgetCardPadding } from '../../../core/utils/widget-text.util';
@@ -54,7 +54,6 @@ interface ILayout { width: number; height: number; pad: number; headingSize: num
   templateUrl: './svg-racesteer.component.svg',
   styleUrl: './svg-racesteer.component.scss',
   imports: [DecimalPipe],
-  host: { '[style.--heading-band.px]': 'layout().band' },
 })
 export class SvgRacesteerComponent implements OnDestroy {
   protected readonly rotatingDial = viewChild.required<ElementRef<SVGGElement>>('rotatingDial');
@@ -70,6 +69,7 @@ export class SvgRacesteerComponent implements OnDestroy {
   private readonly speedTip = viewChild.required<ElementRef<SVGPolygonElement>>('speedTip');
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   /** Tile size in px, from a ResizeObserver. */
   private readonly tileSize = signal({ width: 0, height: 0 });
   private resizeObserver: ResizeObserver | null = null;
@@ -287,9 +287,12 @@ export class SvgRacesteerComponent implements OnDestroy {
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(entries => {
         const box = entries[0]?.contentRect;
-        if (box) this.tileSize.set({ width: box.width, height: box.height });
+        if (!box) return;
+        this.tileSize.set({ width: box.width, height: box.height });
+        // Drawn now, before the browser paints: at the next change detection, the first image has the wrong size.
+        this.changeDetector.detectChanges();
       });
-      this.resizeObserver.observe(this.host.nativeElement);
+      afterNextRender(() => this.resizeObserver?.observe(this.host.nativeElement));
     }
 
     effect(() => {

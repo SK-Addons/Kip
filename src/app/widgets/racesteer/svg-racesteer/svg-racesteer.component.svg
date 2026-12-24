@@ -1,6 +1,6 @@
 <!-- Viewbox cropped to the bezel (r 548 at 600,620), like Wind Steer; the styles keep the space
      to the tile edges -->
-<svg viewBox="52 72 1096 1096">
+<svg viewBox="52 72 1096 1096" [style.--heading-band.px]="layout().band">
   <defs
      id="defs1">
     <linearGradient id="rs-boat-gradient18">
