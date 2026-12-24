@@ -1,0 +1,21 @@
+<div class="traffic">
+  <div class="summary">
+    <p class="total">{{ total().value }} <span class="unit">{{ total().unit }}</span></p>
+    <p class="details">{{ details() }}</p>
+  </div>
+  <div class="graph">
+    <div class="chart">
+      <canvas #canvas role="img" aria-label="Traffic received from Signal K in the last minute, by kind"></canvas>
+    </div>
+    <div class="time" aria-hidden="true"><span>60 s ago</span><span>now</span></div>
+  </div>
+  <dl class="kinds">
+    @for (kind of kinds(); track kind.name) {
+      <div>
+        <dt><span class="key" [class]="kind.name" aria-hidden="true"></span>{{ kind.label }}</dt>
+        <dd>{{ kind.rate.value }} {{ kind.rate.unit }}</dd>
+        <dd class="share">{{ kind.share }}%</dd>
+      </div>
+    }
+  </dl>
+</div>

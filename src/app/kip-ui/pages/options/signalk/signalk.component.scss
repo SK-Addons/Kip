@@ -10,33 +10,17 @@
   gap: 8px;
 }
 
-.activity-container {
+.versions {
   display: flex;
-  flex-direction: row;
   flex-wrap: wrap;
   justify-content: center;
-  width: 100%;
-  gap:10px
-}
-
-.activity-graph-container {
-  height: 100px;
-  width: 230px;
-  padding: 23px 0px 0px 15px;
-}
-
-.activity-graph {
-  border: 1px solid var(--mat-sys-outline-variant);
-  background-color: var(--mat-sys-background);
-}
-
-.info-container {
-  height: 123px;
-  align-content: center;
+  gap: 8px 20px;
 
   // Monospace kept; size from Material's label small.
   pre {
+    margin: 0;
     font-size: var(--mat-sys-label-small-size);
     line-height: var(--mat-sys-label-small-line-height);
+    color: var(--mat-sys-on-surface-variant);
   }
 }

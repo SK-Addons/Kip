@@ -9,6 +9,7 @@ import { SignalKConnectionService, IEndpointStatus } from './signalk-connection.
 import { AuthenticationService } from '../session/authentication.service';
 import { ConnectionStateMachine, ConnectionState } from './connection-state-machine.service';
 import { SignalKSubscriptionService } from './signalk-subscription.service';
+import { SignalKTrafficService } from './signalk-traffic.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 /** What `emitValue` adds for a value Signal K timed out. */
@@ -49,6 +50,7 @@ export class SignalKDeltaService implements OnDestroy {
   private server = inject(SignalKConnectionService);
   private auth = inject(AuthenticationService);
   private readonly subscription = inject(SignalKSubscriptionService);
+  private readonly traffic = inject(SignalKTrafficService);
   private connectionStateMachine = inject(ConnectionStateMachine);
 
   // Object flattening configuration - conservative settings for performance
@@ -166,6 +168,11 @@ export class SignalKDeltaService implements OnDestroy {
     const generation = ++this._socketGeneration;
     return webSocket({
       url: this.endpointWS + args,
+      deserializer: ({ data }: MessageEvent<string>) => {
+        const message = JSON.parse(data) as ISignalKDeltaMessage;
+        this.traffic.count(message, data.length, this.isSelf(message.context));
+        return message;
+      },
       closeObserver: { next: (event: CloseEvent) => this.handleSocketClosed(event, generation) },
       openObserver: { next: () => this.handleSocketOpened(generation) }
     })
@@ -396,6 +403,11 @@ export class SignalKDeltaService implements OnDestroy {
         meta: metadata.value,
       });
     }
+  }
+
+  /** Whether a message's context is this vessel, as it is when the message has none. */
+  private isSelf(context?: string): boolean {
+    return !context || context === this._selfUrn || context === 'vessels.self';
   }
 
   private resolveContext(context?: string): string {
