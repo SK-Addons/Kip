@@ -24,12 +24,28 @@ form {
   color: var(--mat-sys-outline);
 }
 
-.sign-in-error {
+.sign-in-error,
+.sign-in-notice {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
-  margin-bottom: 8px;
   font: var(--mat-sys-body-medium);
+
+  // The text wraps beside the icon, a long address included; the icon keeps its size.
+  mat-icon {
+    flex: none;
+  }
+
+  span {
+    min-width: 0;
+    // Centres a single line on the 24px icon.
+    padding-block: 2px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.sign-in-error {
+  margin-bottom: 8px;
   // The theme's error colour, as Material uses for form errors.
   color: var(--mat-sys-error);
   @include mat.icon-overrides((
@@ -40,20 +56,11 @@ form {
 // A warning, not an error: Material has no warning role, so KIP's warning colour on the icon, as in
 // Settings › Display. The text stays in the dialog's supporting colour.
 .sign-in-notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
   margin: 0 24px 8px;
-  font: var(--mat-sys-body-medium);
   color: var(--mat-sys-on-surface-variant);
   @include mat.icon-overrides((
     color: var(--kip-zone-warn-color)
   ));
-
-  // The text wraps beside the icon; the icon keeps its size.
-  mat-icon {
-    flex: none;
-  }
 }
 
 .mat-mdc-dialog-actions {
