@@ -1,0 +1,51 @@
+<div class="tank-widget-container">
+  <div class="tank-header">
+    <span class="tank-title">{{ activeConfig().displayName }}</span>
+  </div>
+
+  <div class="tank-visual">
+    <svg viewBox="0 0 140 200" class="tank-svg" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <clipPath [id]="'tank-clip-' + id()">
+          <rect x="20" y="20" width="100" height="160" rx="14" ry="14" />
+        </clipPath>
+      </defs>
+
+      <rect x="20" y="20" width="100" height="160" rx="14" ry="14" class="tank-bg" />
+
+      <g [attr.clip-path]="'url(#tank-clip-' + id() + ')'">
+        <rect
+          x="20"
+          [attr.y]="liquidY()"
+          width="100"
+          [attr.height]="liquidHeight()"
+          [attr.fill]="activeColor()"
+          class="tank-liquid"
+        />
+        <rect
+          x="20"
+          [attr.y]="liquidY()"
+          width="100"
+          height="4"
+          fill="rgba(255, 255, 255, 0.35)"
+          class="tank-surface"
+        />
+      </g>
+
+      <line x1="20" y1="60"  x2="35" y2="60"  class="tank-tick" />
+      <line x1="20" y1="100" x2="42" y2="100" class="tank-tick major" />
+      <line x1="20" y1="140" x2="35" y2="140" class="tank-tick" />
+
+      <rect x="20" y="20" width="100" height="160" rx="14" ry="14" class="tank-border" />
+    </svg>
+
+    <div class="tank-readout">
+      @if (activeConfig().showPercentage) {
+        <div class="percentage">{{ levelPercentage() }}%</div>
+      }
+      @if (activeConfig().showVolume) {
+        <div class="volume">{{ formattedVolume() }}</div>
+      }
+    </div>
+  </div>
+</div>

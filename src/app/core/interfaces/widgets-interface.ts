@@ -392,6 +392,14 @@ export interface IWidgetSvcConfig {
   nextDashboard?: number;
   /** If true, play beeps when the racer-timer-widget counts to through the minutes, 10s and each of the last 10s. */
   playBeeps?: boolean;
+  
+  // Options du Widget Réservoir (WidgetTank)
+  liquidPreset?: 'water' | 'fuel' | 'waste' | 'custom';
+  liquidColor?: string;
+  tankCapacity?: number;
+  volumeUnit?: 'L' | 'gal';
+  showPercentage?: boolean;
+  showVolume?: boolean;
 }
 
 export interface IAISRadarConfig {

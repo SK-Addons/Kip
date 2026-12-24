@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Type } from '@angular/core';
 import { PluginConfigClientService } from './plugin-config-client.service';
 import type { IWidgetSvcConfig } from '../interfaces/widgets-interface';
+
 // Widget view components are NOT imported statically. They are loaded on demand through the lazy
 // loader map below so each widget's code (and its heavy vendor deps: chart.js, d3, canvas-gauges,
 // etc.) ships in its own chunk and is only downloaded when that widget type is actually placed on a
@@ -151,7 +152,9 @@ export class WidgetService {
     WidgetChargerComponent: () => import('../../widgets/widget-charger/widget-charger.component').then(m => m.WidgetChargerComponent),
     WidgetInverterComponent: () => import('../../widgets/widget-inverter/widget-inverter.component').then(m => m.WidgetInverterComponent),
     WidgetAlternatorComponent: () => import('../../widgets/widget-alternator/widget-alternator.component').then(m => m.WidgetAlternatorComponent),
-    WidgetAcComponent: () => import('../../widgets/widget-ac/widget-ac.component').then(m => m.WidgetAcComponent)
+    WidgetAcComponent: () => import('../../widgets/widget-ac/widget-ac.component').then(m => m.WidgetAcComponent),
+    WidgetTankComponent: () => import('../../widgets/widget-tank/widget-tank.component').then(m => m.WidgetTankComponent)
+
 };
   private readonly _widgetDefinition: readonly WidgetDescription[] = [
     {
@@ -401,7 +404,7 @@ export class WidgetService {
       selector: 'widget-charger',
       componentClassName: 'WidgetChargerComponent'
     },
-/*     {
+    {
       name: 'Alternator',
       description: 'Monitor alternator output and charging performance with voltage, current, power, revolutions and temperature metrics.',
       icon: 'alternator',
@@ -439,7 +442,20 @@ export class WidgetService {
       requiredPlugins: [],
       selector: 'widget-ac',
       componentClassName: 'WidgetAcComponent'
-    }, */
+    },
+    {
+      name: 'Widget Tank',
+      description: 'Displays liquid level (percentage and volume) for fresh water, waste or fuel tanks',
+      icon: 'tankWidget',
+      minWidth: 1,
+      minHeight: 1,
+      defaultWidth: 4,
+      defaultHeight: 6,
+      category: 'Gauge',
+      requiredPlugins: [],
+      selector: 'widget-tank',
+      componentClassName: 'WidgetTankComponent'
+    },
     {
       name: 'Windsteer',
       description: 'A wind steering display that combines wind, wind sectors, heading, course over ground and next waypoint information.',
