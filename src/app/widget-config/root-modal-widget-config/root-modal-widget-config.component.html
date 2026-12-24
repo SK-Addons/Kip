@@ -35,6 +35,68 @@
         } @else {
           <div class="display-content tab-content">
             <div class="widget-options-grid">
+            
+              <!-- START - Tank Widget Options -->
+              @if ($safeNavigationMigration(widgetConfig?.liquidPreset) !== undefined) {
+                <mat-form-field>
+                  <mat-label>Liquid Type</mat-label>
+                  <mat-select name="liquidPreset" formControlName="liquidPreset">
+                    <mat-option value="water">Fresh Water (Blue)</mat-option>
+                    <mat-option value="fuel">Fuel / Diesel (Amber)</mat-option>
+                    <mat-option value="waste">Waste / Black Water (Brown)</mat-option>
+                    <mat-option value="custom">Custom Color</mat-option>
+                  </mat-select>
+                </mat-form-field>
+
+                @if (formMaster.get('liquidPreset')?.value === 'custom') {
+                  <mat-form-field>
+                    <mat-label>Custom Color</mat-label>
+                    <input
+                      matInput
+                      type="color"
+                      name="liquidColor"
+                      formControlName="liquidColor"
+                    />
+                  </mat-form-field>
+                }
+              }
+
+              @if ($safeNavigationMigration(widgetConfig?.tankCapacity) !== undefined) {
+                <mat-form-field>
+                  <mat-label>Total Capacity (Liters)</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    min="1"
+                    name="tankCapacity"
+                    formControlName="tankCapacity"
+                  />
+                </mat-form-field>
+              }
+
+              @if ($safeNavigationMigration(widgetConfig?.volumeUnit) !== undefined) {
+                <mat-form-field>
+                  <mat-label>Volume Unit</mat-label>
+                  <mat-select name="volumeUnit" formControlName="volumeUnit">
+                    <mat-option value="L">Liters (L)</mat-option>
+                    <mat-option value="gal">US Gallons (gal)</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              }
+
+              @if ($safeNavigationMigration(widgetConfig?.showPercentage) !== undefined) {
+                <mat-checkbox name="showPercentage" formControlName="showPercentage">
+                  Show Percentage (%)
+                </mat-checkbox>
+              }
+
+              @if ($safeNavigationMigration(widgetConfig?.showVolume) !== undefined) {
+                <mat-checkbox name="showVolume" formControlName="showVolume">
+                  Show Volume
+                </mat-checkbox>
+              }
+              <!-- Tank Widget Options - END -->
+
               @if (($safeNavigationMigration(widgetConfig?.widgetUrl) !== undefined)) {
                 <mat-form-field class="options-grid-span2">
                   <mat-label>URL</mat-label>
@@ -47,6 +109,7 @@
                   />
                 </mat-form-field>
               }
+
               @if (($safeNavigationMigration(widgetConfig?.allowInput) !== undefined)) {
                 <mat-checkbox
                   class="options-grid-span2"

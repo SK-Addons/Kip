@@ -60,7 +60,7 @@ export class RootModalWidgetConfigComponent implements OnInit {
   public updatePathEvent?: IDynamicControl[];
   public colors: readonly { label: string; value: string }[] = [];
   protected readonly saveDisabled = signal(true);
-
+  
   ngOnInit() {
     // Defensive guard: if dialog opened without required data, close early to avoid runtime errors.
     if (!this.widgetConfig) {
