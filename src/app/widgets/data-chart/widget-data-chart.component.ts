@@ -30,7 +30,7 @@ interface IChartColors {
 interface IDataSetRow { x: number, y: number }
 
 /** Whether the average is the main line: only while it is shown. */
-const tracksAverage = (config: DataChartConfig | undefined): boolean => !!config?.showAverageData && !!config.trackAgainstAverage;
+const tracksAverage = (config: DataChartConfig): boolean => !!config.showAverageData && !!config.trackAgainstAverage;
 
 /** What is filled under the main line. The other line has no fill. */
 function fillsOf(config: DataChartConfig): { value: string | boolean; average: string | boolean } {
@@ -82,7 +82,7 @@ export class WidgetDataChartComponent implements OnDestroy {
   /** The value scale is shown beside the chart. A vertical chart has it above. */
   protected readonly scaleBeside = computed(() => {
     const cfg = this.config();
-    return !!cfg?.showYScale && !cfg.verticalChart;
+    return !!cfg.showYScale && !cfg.verticalChart;
   });
   protected readonly unitText = computed(() => this.unitsService.getSymbol(this.config().convertUnitTo));
   /** Reading width in em (digits as 8) with its unit, for its fit-to-width size. */
@@ -92,7 +92,7 @@ export class WidgetDataChartComponent implements OnDestroy {
 
   protected hasPath = computed<boolean>(() => {
     const cfg = this.config();
-    return !!cfg?.datachartPath;
+    return !!cfg.datachartPath;
   });
   /** The widget's dataset, as `WidgetDatasetOrchestratorService` derives it from its config: a new one when it starts again. */
   private readonly dataset = computed(() => this.dsService.datasets().get(this.id()));
@@ -105,7 +105,7 @@ export class WidgetDataChartComponent implements OnDestroy {
       if (!canvas) return;
       untracked(() => {
         const cfg = this.config();
-        if (cfg) this.rebuildForDataset(cfg);
+        this.rebuildForDataset(cfg);
       });
     });
 
@@ -661,7 +661,7 @@ export class WidgetDataChartComponent implements OnDestroy {
         const valueRows = this.transformDatasetRows(dsPointOrBatch, 0);
         this.chart.data.datasets[0].data.push(...valueRows);
         if (cfg.showAverageData && this.lineChartData.datasets[1]) {
-          const avgDatasetType = (cfg.datasetAverageArray ?? 'sma') as 'sma' | 'avg';
+          const avgDatasetType = cfg.datasetAverageArray ?? 'sma';
           const avgRows = this.transformDatasetRows(dsPointOrBatch, avgDatasetType);
           this.chart.data.datasets[1].data.push(...avgRows);
         }
@@ -677,7 +677,7 @@ export class WidgetDataChartComponent implements OnDestroy {
           this.chart.data.datasets[0].data.shift();
         } */
         if (cfg.showAverageData && this.lineChartData.datasets[1]) {
-          const avgDatasetType = (cfg.datasetAverageArray ?? 'sma') as 'sma' | 'avg';
+          const avgDatasetType = cfg.datasetAverageArray ?? 'sma';
           const avgRow = this.transformDatasetRows([dsPointOrBatch], avgDatasetType)[0];
           this.chart.data.datasets[1].data.push(avgRow);
           /* if (this.chart.data.datasets[1].data.length > (this.dataSourceInfo?.maxDataPoints ?? 0)) {
@@ -778,7 +778,7 @@ export class WidgetDataChartComponent implements OnDestroy {
     const convert = (v: number) => this.unitsService.convertToUnit(cfg.convertUnitTo ?? '', v) ?? v;
     const verticalChart = cfg.verticalChart === true;
     const average = ({ sma, lastAverage }: IDatasetServiceDatapoint['data']) =>
-      ({ sma, avg: lastAverage })[cfg.datasetAverageArray as 'sma' | 'avg'];
+      ({ sma, avg: lastAverage })[cfg.datasetAverageArray];
 
     return rows.map(({ timestamp, data }) => {
       const value = convert((datasetType === 0 ? undefined : average(data)) ?? data.value);

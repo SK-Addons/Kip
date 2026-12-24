@@ -129,12 +129,10 @@ export class WidgetChargerComponent {
   constructor() {
     effect(() => {
       const cfg = this.config();
-      untracked(() => this.applyConfig(cfg));
-    });
-
-    effect(() => {
-      this.config();
-      untracked(() => this.observeChargers());
+      untracked(() => {
+        this.applyConfig(cfg);
+        this.observeChargers();
+      });
     });
   }
 

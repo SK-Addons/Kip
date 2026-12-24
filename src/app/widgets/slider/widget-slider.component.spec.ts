@@ -4,7 +4,6 @@ import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
 import type { ITheme } from '../../core/theme/theme.service';
 import { IPathUpdate } from '../../core/data/data.service';
 import { SignalkRequestsService, skRequest } from '../../core/signalk/signalk-requests.service';
@@ -35,7 +34,7 @@ describe('WidgetSliderComponent', () => {
     vi.useFakeTimers();
     putRequest.mockReset().mockImplementation(() => `put-${putRequest.mock.calls.length}`);
     answers = new Subject<skRequest>();
-    const { gaugePath } = DEFAULT_CONFIG.paths as Record<string, IWidgetPath>;
+    const { gaugePath } = DEFAULT_CONFIG.paths;
     const options = signal({ ...DEFAULT_CONFIG, paths: { gaugePath: { ...gaugePath, path: 'self.light' } } });
     await TestBed.configureTestingModule({
       imports: [WidgetSliderComponent],

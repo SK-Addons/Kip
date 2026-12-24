@@ -1,10 +1,5 @@
 import type { TState } from '../../core/interfaces/signalk-interfaces';
 import type { IElectricalTopologySnapshotCore } from '../../core/contracts/electrical-topology-card.contract';
-export type {
-  ElectricalFamilyConfig as ChargerWidgetConfig,
-  ElectricalGroupConfig,
-  ElectricalCardModeConfig
-} from '../../core/interfaces/widgets-interface';
 
 export interface ChargerSnapshot extends IElectricalTopologySnapshotCore {
   state?: string | null;

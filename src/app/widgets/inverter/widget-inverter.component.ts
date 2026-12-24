@@ -122,12 +122,10 @@ export class WidgetInverterComponent {
   constructor() {
     effect(() => {
       const cfg = this.config();
-      untracked(() => this.trackedIds.set(trackedDeviceIds(cfg.inverter?.trackedDevices)));
-    });
-
-    effect(() => {
-      this.config();
-      untracked(() => this.observeDevices());
+      untracked(() => {
+        this.trackedIds.set(trackedDeviceIds(cfg.inverter?.trackedDevices));
+        this.observeDevices();
+      });
     });
 
     // AC PV found automatically is shown only while switched on: turning it on paints the PV paths

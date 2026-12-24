@@ -78,9 +78,7 @@ export class WidgetRacerTimerComponent {
 
     // Stream: TTS
     effect(() => {
-      const cfg = this.normalizedConfig();
-      const paths = cfg.paths;
-      const path = paths?.['ttsPath']?.path;
+      const path = this.normalizedConfig().paths.ttsPath.path;
       if (!path) return;
       untracked(() => this.streams.observe('ttsPath', pkt => {
         const lastTts = this.tts();
@@ -93,9 +91,7 @@ export class WidgetRacerTimerComponent {
 
     // Stream: start time
     effect(() => {
-      const cfg = this.normalizedConfig();
-      const paths = cfg.paths;
-      const path = paths?.['startTimePath']?.path;
+      const path = this.normalizedConfig().paths.startTimePath.path;
       if (!path) return;
       untracked(() => this.streams.observe('startTimePath', pkt => {
         const v = pkt?.data?.value as string | null;
@@ -113,9 +109,7 @@ export class WidgetRacerTimerComponent {
 
     // Stream: distance to start line
     effect(() => {
-      const cfg = this.normalizedConfig();
-      const paths = cfg.paths;
-      const path = paths?.['dtsPath']?.path;
+      const path = this.normalizedConfig().paths.dtsPath.path;
       if (!path) return;
       untracked(() => this.streams.observe('dtsPath', pkt => {
         this.dtsValue.set(pkt?.data?.value ?? null);

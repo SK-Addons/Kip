@@ -22,7 +22,8 @@ import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device
 import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { shownValue, withStaleness } from '../../widget-kit/stale/stale-reading';
-import { DEFAULT_CONFIG, type EngineConfig, type EngineLayout } from './widget-engine.config';
+import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
+import { DEFAULT_CONFIG, type EngineLayout } from './widget-engine.config';
 import { ENGINE_ICONS, EngineIconKind, EngineIconPart } from './engine-icons';
 import type { ITheme } from '../../core/theme/theme.service';
 import type {
@@ -121,7 +122,7 @@ export class WidgetEngineComponent {
   });
   protected readonly ignoreZones = computed(() => this.config().ignoreZones ?? false);
   /** Name of the widget's colour. */
-  protected readonly colorRole = computed(() => this.config().color ?? 'blue');
+  protected readonly colorRole = computed(() => this.config().color);
   /** Widget colour; its dim shade is the dial face ring, as in other KIP widgets. */
   protected readonly widgetColors = computed(() => controlColors(this.colorRole(), this.theme()));
   protected readonly rpmUnit = computed(() => this.units.getSymbol('rpm'));
@@ -164,12 +165,10 @@ export class WidgetEngineComponent {
   constructor() {
     effect(() => {
       const cfg = this.config();
-      untracked(() => this.trackedIds.set(this.normalizeTracked(cfg)));
-    });
-
-    effect(() => {
-      this.config();
-      untracked(() => this.observeEngines());
+      untracked(() => {
+        this.trackedIds.set(trackedDeviceIds(cfg.engine.trackedDevices).sort(compareIds));
+        this.observeEngines();
+      });
     });
 
     this.notifications.observeNotifications()
@@ -194,15 +193,6 @@ export class WidgetEngineComponent {
       (out[id] ??= []).push({ kind, state });
     }
     return out;
-  }
-
-  private normalizeTracked(cfg: EngineConfig): string[] {
-    const devices = cfg.engine?.trackedDevices;
-    if (!Array.isArray(devices)) return [];
-    const ids = devices
-      .map(d => (d && typeof d.id === 'string' ? d.id.trim() : ''))
-      .filter(id => id.length > 0);
-    return [...new Set(ids)].sort(compareIds);
   }
 
   // ---- Data -------------------------------------------------------------------
