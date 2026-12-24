@@ -84,16 +84,24 @@ describe('SignInDialogComponent', () => {
     expect(dialogRef.close).not.toHaveBeenCalled();
   });
 
-  it('E2 says the server cannot be reached when the sign-in gets no answer, and stays open', async () => {
+  it.each([
+    ['no answer', { reason: 'network', statusCode: 0, message: '' }, 'Cannot reach the Signal K server.'],
+    ['a proxy without an answer from the server', { reason: 'server', statusCode: 502, message: 'Http failure response: 502 Bad Gateway' }, 'Cannot reach the Signal K server.'],
+    ['a proxy that waited too long', { reason: 'server', statusCode: 504, message: 'Http failure response: 504 Gateway Timeout' }, 'Cannot reach the Signal K server.'],
+    ['a server in trouble', { reason: 'server', statusCode: 500, message: 'Http failure response: 500' }, 'The Signal K server has a problem'],
+    ['a refusal the server explains', { reason: 'server', statusCode: 429, message: 'Too many attempts' }, 'Too many attempts']
+  ] satisfies [string, ISkHttpError, string][])('E2 says in plain words why the sign-in failed, and stays open: %s', async (_case, failure, text) => {
     open(false);
-    auth.login.mockResolvedValue({ reason: 'network', statusCode: 0, message: '' });
+    auth.login.mockResolvedValue(failure);
     fill('captain', 'secret');
     fixture.detectChanges();
     action('sign-in')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(element().querySelector('[role="alert"]')?.textContent).toContain('Cannot reach the Signal K server.');
+    const alert = element().querySelector('[role="alert"]')?.textContent;
+    expect(alert).toContain(text);
+    expect(alert).not.toContain('Http failure');
     expect(dialogRef.close).not.toHaveBeenCalled();
   });
 
