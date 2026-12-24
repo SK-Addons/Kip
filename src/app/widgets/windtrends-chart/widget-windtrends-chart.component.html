@@ -2,11 +2,24 @@
   <div class="head">
     <div class="readout">
       <widget-title text="TWS" [color]="colorRole()" />
-      <span class="reading" [style.color]="valueColor()">{{ speedText() }}<span class="kip-unit">{{ speedUnit() }}</span></span>
+      <span class="reading" [style.color]="speedColor()">{{ speedText() }}<span class="kip-unit">{{ speedUnit() }}</span></span>
     </div>
     <div class="readout readout-right">
-      <widget-title text="TWD" [color]="colorRole()" />
-      <span class="reading" [style.color]="valueColor()">{{ dirText() }}<span class="kip-degree">°</span></span>
+      <widget-title text="TWD" color="contrast" />
+      <span class="reading direction">
+        @if (deviationText(); as text) {
+          <span class="deviation" [class.port]="deviation()! < 0" [class.starboard]="deviation()! > 0">
+            @if (deviation()! < 0) {
+              <svg viewBox="0 0 8 10" aria-hidden="true"><path d="M8 0v10L0 5z" /></svg>
+            }
+            {{ text }}
+            @if (deviation()! > 0) {
+              <svg viewBox="0 0 8 10" aria-hidden="true"><path d="M0 0v10l8-5z" /></svg>
+            }
+          </span>
+        }
+        <span>{{ dirText() }}<span class="kip-degree">°</span></span>
+      </span>
     </div>
   </div>
   <div class="chart">

@@ -21,7 +21,7 @@
 .head {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 0.6em;
 }
 
@@ -36,15 +36,47 @@
   align-items: flex-end;
 }
 
-// Each reading gets half the width (about four characters).
+// Room for both readings and the deviation on one line.
 .reading {
   display: flex;
   align-items: baseline;
   white-space: nowrap;
   line-height: 1;
-  font-size: min(16cqh, 15cqw, 64px);
+  font-size: min(16cqh, 12.5cqw, 64px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.direction {
+  --kip-unit-color: var(--kip-contrast-dim-color);
+  color: var(--kip-contrast-color);
+  align-items: center;
+  gap: 0.25em;
+}
+
+// How far the direction is from its average, in the colour of its side.
+.deviation {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.25em 0.55em;
+  border-radius: 999px;
+  font-size: 0.4em;
+  color: var(--kip-contrast-color);
+  background: var(--kip-contrast-dimmer-color);
+
+  &.port { background: var(--kip-port-color); }
+  &.starboard { background: var(--kip-starboard-color); }
+
+  svg {
+    height: 0.7em;
+    fill: currentcolor;
+  }
+}
+
+// The light theme's contrast colour is dark: on red and green, its card colour reads better.
+:host-context(.light-theme) .deviation:is(.port, .starboard) {
+  color: var(--kip-widget-card-background-color);
 }
 
 // Chart.js sizes the canvas to this box.

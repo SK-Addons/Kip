@@ -8,12 +8,14 @@ import { ITheme } from '../../core/theme/theme.service';
 import { IDatasetServiceDatasetConfig } from '../../core/history/dataset-stream.service';
 import { timeScaleMs, type TimeScaleFormat } from '../../core/history/time-scale.util';
 
-import { Chart, ChartConfiguration, ChartData, ChartArea, Scale } from 'chart.js';
+import { Chart, ChartConfiguration, ChartData, Plugin, Scale, ScriptableContext } from 'chart.js';
 import 'chartjs-adapter-date-fns';
+import { withAlpha } from '../../widget-kit/charts/gradient-fill';
 import { getColors } from '../../core/theme/theme-colors.util';
 import { WidgetTitleComponent } from '../../widget-kit/layout/widget-title/widget-title.component';
 import { textWidthEm } from '../../core/utils/widget-text.util';
 import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';
+import { directionBars } from './direction-bars';
 import { DEFAULT_CONFIG } from './widget-windtrends-chart.config';
 
 interface IDataSetRow {
@@ -64,15 +66,12 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   private chart: Chart<'line', IDataSetRow[]> | null = null;
   private _dsDirectionSub: Subscription | null = null;
   private _dsSpeedSub: Subscription | null = null;
+  /** Middle of the direction axis: the average. */
+  private directionCenter: number | null = null;
   /** Pending coalesced chart recompute+repaint frame id (one per animation frame across both streams). */
   private _chartUpdateRafId: number | null = null;
   private datasetConfig: IDatasetServiceDatasetConfig | null = null;
   private dataSourceInfo: IDatasetServiceDataSourceInfo | null = null;
-  /** Speed axis step: the speed labels' decimals follow it. */
-  private xStepSpeed: number | null = null;
-  // Visual constants
-  private readonly CENTER_LINE_WIDTH = 4;
-  private readonly GRID_LINE_WIDTH = 1;
   /** Text on the canvas uses the app font. */
   private readonly fontFamily = 'Roboto, sans-serif';
   /**
@@ -84,62 +83,17 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     return Math.max(1, Math.round(Math.min(full, full * Math.sqrt(width / 500))));
   }
 
-  /**
-   * Top axes: exactly five ticks from min to max (the centre in the middle). Chart.js would put
-   * them on multiples of the step, so with a centre that isn't a multiple some labels moved or
-   * went missing as the wind changed.
-   */
-  private fiveTicks(scale: Scale): void {
-    const { min, max } = scale;
-    if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return;
-    scale.ticks = [0, 1, 2, 3, 4].map(i => ({ value: min + (max - min) * i / 4 }));
-  }
-
-  /**
-   * Time axis: when the six labels would have to shrink below 80% of their size to fit the chart
-   * height, only the first and last are shown (the grid lines stay).
-   */
-  private ySparse(): boolean {
-    const height = this.chart?.chartArea?.height ?? 500;
-    return height / 5 * 0.6 < this.fontPx(15) * 0.8;
-  }
-
-  /** Time axis labels: as for fontPx, and small enough that the labels shown fit the chart height. */
+  /** Time axis labels: as for fontPx, and small enough that the three of them fit the chart height. */
   private yTickFontPx(): number {
     const height = this.chart?.chartArea?.height ?? 500;
-    const room = this.ySparse() ? height * 0.3 : height / 5 * 0.6;
-    return Math.max(1, Math.min(this.fontPx(15), Math.round(room)));
+    return Math.max(1, Math.min(this.fontPx(17), Math.round(height / 4)));
   }
 
-  /** Time axis title (drawn vertically): as for fontPx, and no longer than the chart height. */
-  private yTitleFontPx(text: string): number {
-    const height = this.chart?.chartArea?.height ?? 500;
-    return Math.max(1, Math.min(this.fontPx(14), Math.floor(height * 0.95 / Math.max(1, textWidthEm(text)))));
-  }
-
-  /**
-   * Font size for the top axis labels: as for fontPx, and small enough that the five labels of
-   * each half never overlap (the edge labels sit 5 px in from the edge, the others are centred),
-   * with a gap of about 0.4 label width between them.
-   */
-  private axisFontPx(full: number): number {
-    const fit = this.axisLabelFit(this.xSparse() ? 2 : 4);
-    return Math.max(1, Math.min(this.fontPx(full), Math.round(fit * full / 18)));
-  }
-
-  /** Largest label size (for a full size of 18) that fits labels `intervals` per half of the chart. */
-  private axisLabelFit(intervals: number): number {
-    const spacing = ((this.chart?.chartArea?.width ?? 500) / 2) / intervals;
-    return (spacing - 5) / (1.9 * textWidthEm('888°', 'bold'));
-  }
-
-  /**
-   * Top axes: when the five labels of each half would have to shrink below 80% of their size,
-   * only the edges and the centre are labelled (the grid lines stay), so the labels keep a
-   * readable size in small tiles.
-   */
-  private xSparse(): boolean {
-    return this.axisLabelFit(4) < this.fontPx(18) * 0.8;
+  /** Font size for the top axis labels: as for fontPx, and small enough that the three labels of a half never overlap. */
+  private axisFontPx(): number {
+    const spacing = (this.chart?.chartArea?.width ?? 500) / 4;
+    const fit = spacing * 0.9 / textWidthEm('888°', 'bold');
+    return Math.max(1, Math.min(this.fontPx(19), Math.round(fit)));
   }
 
   // Header: current true wind speed and direction (HTML, so it scales with the tile).
@@ -152,127 +106,48 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   private formatDir(degrees: number): string {
     return `${normalizeAngle(degrees).toFixed(0)}°`;
   }
-  /** Name of the widget's colour. */
-  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
-  /**
-   * Shades of the widget colour: `color` for the values and the average lines, `dim` for the raw
-   * value lines, `dimmer` for the raw value fill.
-   */
-  private readonly palette = computed(() => {
-    const theme = this.theme();
-    return theme
-      ? getColors(this.colorRole(), theme)
-      : { color: 'var(--kip-contrast-color)', dim: 'var(--kip-contrast-dim-color)', dimmer: 'var(--kip-contrast-dimmer-color)' };
+  /** The current direction against the average: how far, and to which side. Null before there is data. */
+  protected readonly deviation = signal<number | null>(null);
+  protected readonly deviationText = computed(() => {
+    const degrees = this.deviation();
+    if (degrees === null) return '';
+    return `${degrees > 0 ? '+' : degrees < 0 ? '−' : ''}${Math.abs(degrees)}°`;
   });
-  protected readonly valueColor = computed(() => this.palette().color);
+  /**
+   * Name of the widget's colour: the wind speed's. The direction is always in the contrast colour, with red and green
+   * for its two sides.
+   */
+  protected readonly colorRole = computed(() => this.config().color);
+  protected readonly speedColor = computed(() => getColors(this.colorRole(), this.theme()).color);
 
-  // Paint background under grid lines (chartArea only) so it appears beneath grids
-  private gridBackgroundPlugin = {
-    id: 'xSpeedGridBackground',
-    beforeDraw: (chart: Chart) => {
-      const area = chart.chartArea as ChartArea | undefined;
-      if (!area) return;
-      const ctx = chart.ctx as CanvasRenderingContext2D;
-      const theme = this.theme();
-      ctx.save();
-      ctx.globalCompositeOperation = 'destination-over';
-      ctx.fillStyle = theme.background;
-      // Fill exactly the plotting area where grid lines are drawn
-      ctx.fillRect(area.left, area.top, area.width / 2, area.height);
-      ctx.restore();
-    }
-  };
-  private centerTickPlugin = {
-    id: 'centerTickStyle',
-    afterDraw: (chart: Chart) => {
-      const ctx = chart.ctx as CanvasRenderingContext2D;
-      const area = chart.chartArea as ChartArea;
-      const theme = this.theme();
-      const scaleMap = chart.scales as Record<string, Scale | undefined>;
-      const optScales = chart.options?.scales as Record<string, { min?: number; max?: number }> | undefined;
+  /** The two average lines, their labels, the direction bars and the dots on the newest points. */
+  private readonly trendsPlugin: Plugin<'line'> = {
+    id: 'kipWindTrends',
+    beforeDatasetsDraw: chart => {
+      if (this.config().directionStyle === 'bars') this.drawDirectionBars(chart);
+    },
+    afterDraw: chart => {
+      const { x, xSpeed } = chart.scales;
+      if (!x || !xSpeed) return;
+      const { contrast, contrastDim } = this.theme();
+      const directionCenter = (x.min + x.max) / 2;
+      const speedCenter = (xSpeed.min + xSpeed.max) / 2;
+      this.drawAverageLine(chart, x.getPixelForValue(directionCenter), contrast, []);
+      this.drawAverageLine(chart, xSpeed.getPixelForValue(speedCenter), contrastDim, [2, 6]);
 
-      // Loading overlay flag; do not skip drawings so all lines are visible on load
-      const dirVals = chart.data?.datasets?.[0]?.data as (IDataSetRow[] | undefined);
-      const spdVals = chart.data?.datasets?.[5]?.data as (IDataSetRow[] | undefined);
-      const ready = (dirVals?.length ?? 0) >= 2 && (spdVals?.length ?? 0) >= 2;
-
-      const drawForAxis = (axisKey: 'x' | 'xSpeed', format: (v: number) => string) => {
-        const scale = scaleMap?.[axisKey] as (Scale | undefined);
-        const scales = optScales;
-        if (!scale) return;
-        // Use configured min/max if present, else fall back to built scale bounds
-        const sAny = scale as unknown as { min?: number; max?: number };
-        const min = (scales?.[axisKey]?.min as number | undefined) ?? sAny.min;
-        const max = (scales?.[axisKey]?.max as number | undefined) ?? sAny.max;
-        if (typeof min !== 'number' || typeof max !== 'number' || !isFinite(min) || !isFinite(max)) return;
-        const center = (min + max) / 2;
-        const px = scale.getPixelForValue(center);
-        ctx.save();
-        // Center guideline for the given axis
-        ctx.strokeStyle = theme.contrastDim;
-        ctx.lineWidth = this.CENTER_LINE_WIDTH;
-        ctx.beginPath();
-        ctx.moveTo(px, area.top);
-        ctx.lineTo(px, area.bottom);
-        ctx.stroke();
-        ctx.restore();
-        this.drawTopAxisLabels(chart, scale, min, max, format, axisKey === 'xSpeed' ? 'left' : 'right');
-      };
-
-      drawForAxis('x', (v) => this.formatDir(v));
-      drawForAxis('xSpeed', (v) => {
-        const step = this.xStepSpeed ?? 1;
-        return v.toFixed(Math.max(0, Math.min(3, Math.ceil(-Math.log10(step)))));
-      });
-
-      // Draw xSpeed rightmost tick label shifted slightly left (custom label)
-      const xSpeedScale = (scaleMap?.['xSpeed'] as (Scale | undefined));
-      if (xSpeedScale) {
-        const scales = optScales;
-        const sAny = xSpeedScale as unknown as { min?: number; max?: number };
-        const xmax = (scales?.['xSpeed']?.max as number | undefined) ?? sAny.max;
-        if (typeof xmax === 'number' && isFinite(xmax)) {
-          const px = xSpeedScale.getPixelForValue(xmax);
-
-          // Extend the rightmost xSpeed tick vertical line 10px above the top time scale line
-          ctx.save();
-          ctx.strokeStyle = theme.contrastDim;
-          ctx.lineWidth = this.GRID_LINE_WIDTH;
-          ctx.beginPath();
-          const xLine = Math.round(px) + 0.5;
-          ctx.moveTo(xLine, area.bottom);
-          ctx.lineTo(xLine, area.top - this.topAxisHeight());
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-
-      // Draw loading overlay box/text visible above background; keep lines visible via semi-transparent fill
+      const ready = (chart.data.datasets[0]?.data.length ?? 0) >= 2 && (chart.data.datasets[5]?.data.length ?? 0) >= 2;
       if (!ready) {
-        const boxW = Math.min(area.width * 0.7, 420);
-        const boxH = 90;
-        const x = area.left + (area.width - boxW) / 2;
-        const y = area.top + (area.height - boxH) / 2;
-        // Background with slight transparency so lines remain visible
-        ctx.save();
-        ctx.globalAlpha = 0.82;
-        ctx.fillStyle = theme.background;
-        ctx.fillRect(x, y, boxW, boxH);
-        ctx.restore();
-        // Border on top
-        ctx.save();
-        ctx.strokeStyle = theme.contrastDim;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x, y, boxW, boxH);
-        ctx.restore();
-        // Text over everything
-        ctx.save();
-        ctx.fillStyle = this.palette().dim;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = `600 ${this.fontPx(18)}px ${this.fontFamily}`;
-        ctx.fillText('Data acquisition...', x + boxW / 2, y + boxH / 2);
-        ctx.restore();
+        this.drawAcquisition(chart);
+        return;
+      }
+      const span = `${+((x.max - x.min) / 2).toFixed(1)}°`;
+      this.drawAxisLabel(chart, x.left, 'left', `−${span}`);
+      this.drawAxisLabel(chart, x.getPixelForValue(directionCenter), 'center', this.formatDir(directionCenter));
+      this.drawAxisLabel(chart, x.right, 'right', `+${span}`);
+      this.drawAxisLabel(chart, xSpeed.getPixelForValue(speedCenter), 'center', speedCenter.toFixed(1));
+      if (this.config().directionStyle === 'wave') {
+        this.drawNewestDot(chart, 1);
+        this.drawNewestDot(chart, 6);
       }
     }
   };
@@ -316,7 +191,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         type: this.lineChartType,
         data: this.lineChartData,
         options: this.lineChartOptions,
-        plugins: [this.gridBackgroundPlugin, this.centerTickPlugin]
+        plugins: [this.trendsPlugin]
       });
       this.ngZone.runOutsideAngular(() => this.chart?.update('none'));
     } else {
@@ -344,115 +219,57 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     const xsDefaultMin = 0;
     const xsDefaultMax = 20;
 
+    const topAxis = {
+      type: 'linear',
+      position: 'top',
+      stack: 'trends',
+      stackWeight: 1,
+      // Their labels are drawn by trendsPlugin; this keeps their room.
+      afterFit: (scale: Scale) => { scale.height = this.topAxisHeight(); },
+      border: { display: false },
+      ticks: { display: false },
+      grid: { display: false }
+    } as const;
     this.lineChartOptions.scales = {
       y: {
         type: "linear",
         display: true,
-        position: "right",
+        position: "left",
         reverse: true, // 0 (now) at top; older increases downward
-        title: {
-          display: true,
-          text: `${datasetConfig.timeScaleFormat}`,
-          align: "center",
-          // Flush with the tile padding on the right, a small gap to the time labels.
-          padding: { top: 2, bottom: 0 },
-          font: () => ({ family: this.fontFamily, size: this.yTitleFontPx(`${datasetConfig.timeScaleFormat}`) })
+        border: { display: false },
+        // Now, the middle and the start of the window.
+        afterBuildTicks: (scale: Scale) => {
+          scale.ticks = [scale.min, (scale.min + scale.max) / 2, scale.max].map(value => ({ value }));
         },
         ticks: {
-          count: 6,            // 6 lines including start/end
           autoSkip: false,
-          includeBounds: true,
           align: 'inner',
-          major: { enabled: true },
+          color: this.theme().contrastDim,
           font: () => ({ family: this.fontFamily, size: this.yTickFontPx() }),
-          callback: (value: string | number, index: number, ticks: unknown[]) => {
-            if (this.ySparse() && index !== 0 && index !== ticks.length - 1) return '';
+          callback: (value: string | number) => {
             const ms = Number(value);
-            const fmt = datasetConfig.timeScaleFormat;
-            const windowMs = this.getWindowMs(fmt);
-            // 5-minute scale: show whole minutes
-            if (fmt === 'Last 5 Minutes') {
-              const m = Math.round(ms / 60_000);
-              return `${m}'`;
-            }
-            // >= 10 minutes → minutes; else seconds
-            if (windowMs >= 10 * 60_000) {
-              const m = Math.round(ms / 60_000);
-              return `${m}'`;
-            }
-            const s = Math.round(ms / 1000);
-            return `${s}"`;
+            return this.getWindowMs(datasetConfig.timeScaleFormat) >= 5 * 60_000
+              ? `${+(ms / 60_000).toFixed(1)}'`
+              : `${Math.round(ms / 1000)}"`;
           }
         },
         grid: {
           display: true,
+          drawTicks: false,
           color: this.theme().contrastDimmer
         }
       },
-      x: {
-        type: "linear",
-        position: "top",
-        stack: 'trends',
-        beginAtZero: false,
-        bounds: 'ticks',
-        min: xDefaultMin,
-        max: xDefaultMax,
-        // min/max will be set dynamically in updateChartAfterDataChange
-        title: { display: false },
-        afterBuildTicks: (scale: Scale) => this.fiveTicks(scale),
-        // Labels are drawn by the centerTickStyle plugin, all on one line; this keeps their room.
-        afterFit: (scale: Scale) => { scale.height = this.topAxisHeight(); },
-        ticks: { display: false },
-        grid: {
-          display: true,
-          color: (ctx) => {
-            const tickVal = (ctx as unknown as { tick?: { value: number }, scale: Scale }).tick?.value ?? Number.NaN;
-            const scale = (ctx as unknown as { scale: Scale }).scale;
-            const scales = this.chart?.options?.scales as unknown as { x?: { min?: number } } | undefined;
-            const sAny = scale as unknown as { min?: number };
-            const min = (scales?.x?.min as number | undefined) ?? sAny.min;
-            const isMin = this.nearlyEqual(tickVal, min as number);
-            return isMin ? 'rgba(0,0,0,0)' : this.theme().contrastDimmer;
-          },
-          lineWidth: 1
-        }
-      },
-      xSpeed: {
-        type: "linear",
-        position: "top",
-        stack: 'trends',
-        beginAtZero: false,
-        bounds: 'ticks',
-        min: xsDefaultMin,
-        max: xsDefaultMax,
-        title: { display: false },
-        afterBuildTicks: (scale: Scale) => this.fiveTicks(scale),
-        // Labels are drawn by the centerTickStyle plugin, all on one line; this keeps their room.
-        afterFit: (scale: Scale) => { scale.height = this.topAxisHeight(); },
-        ticks: { display: false },
-        grid: {
-          display: true,
-          color: (ctx) => {
-            const tickVal = (ctx as unknown as { tick?: { value: number }, scale: Scale }).tick?.value ?? Number.NaN;
-            const scale = (ctx as unknown as { scale: Scale }).scale;
-            const scales = this.chart?.options?.scales as unknown as { xSpeed?: { max?: number } } | undefined;
-            const sAny = scale as unknown as { max?: number };
-            const max = (scales?.xSpeed?.max as number | undefined) ?? sAny.max;
-            const isMax = this.nearlyEqual(tickVal, max as number);
-            return isMax ? 'rgba(0,0,0,0)' : this.theme().contrastDimmer;
-          },
-          lineWidth: 1
-        }
-      }
+      // Side by side: the speed on the left, a gap, the direction on the right. min and max follow the data, in
+      // updateChartAfterDataChange.
+      x: { ...topAxis, min: xDefaultMin, max: xDefaultMax },
+      xGap: { ...topAxis, stackWeight: 0.06, min: 0, max: 1 },
+      xSpeed: { ...topAxis, min: xsDefaultMin, max: xsDefaultMax }
     };
 
     // TWS / TWD labels and values are in the HTML header.
     this.lineChartOptions.plugins = {
       legend: { display: false }
     };
-
-    // Speed label decimals before the first data update
-    this.xStepSpeed = (xsDefaultMax - xsDefaultMin) / 4; // 5 ticks
   }
 
   private createDatasets() {
@@ -468,7 +285,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         pointRadius: 0,
         pointHoverRadius: 0,
         pointHitRadius: 0,
-        borderWidth: 1,
+        hidden: true,
         fill: false,
         xAxisID: 'x'
       },
@@ -482,14 +299,9 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         pointRadius: 0,
         pointHoverRadius: 0,
         pointHitRadius: 0,
-        borderWidth: 10,
-        fill: false,
-        borderColor: (context) => {
-          const chart = context.chart as Chart;
-          const { ctx } = chart;
-          return this.lineGradientForAxis(ctx, chart, 'x') ?? this.palette().color;
-        },
-        backgroundColor: 'red',
+        borderJoinStyle: 'round',
+        borderWidth: () => this.fontPx(4),
+        backgroundColor: context => this.directionFill(context),
         xAxisID: 'x'
       },
       {
@@ -537,7 +349,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         pointRadius: 0,
         pointHoverRadius: 0,
         pointHitRadius: 0,
-        borderWidth: 1,
+        hidden: true,
         fill: false,
         xAxisID: 'xSpeed'
       },
@@ -551,13 +363,11 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         pointRadius: 0,
         pointHoverRadius: 0,
         pointHitRadius: 0,
-        borderWidth: 3,
-        fill: false,
-        borderColor: (context) => {
-          const chart = context.chart as Chart;
-          const { ctx } = chart;
-          return this.lineGradientForAxis(ctx, chart, 'xSpeed') ?? this.palette().color;
-        },
+        borderJoinStyle: 'round',
+        borderWidth: () => this.fontPx(4),
+        // To the left edge of its half: a value far below the scale, cut at the edge.
+        fill: { value: Number.MIN_SAFE_INTEGER },
+        backgroundColor: context => this.speedFill(context),
         xAxisID: 'xSpeed'
       },
       {
@@ -745,6 +555,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     const dir = last(0); // first direction dataset
     this.speedText.set(speed !== undefined ? speed.toFixed(1) : '--');
     this.dirText.set(dir !== undefined ? normalizeAngle(dir).toFixed(0) : '--');
+    const average = last(2);
+    this.deviation.set(dir !== undefined && average !== undefined ? Math.round(angleTurn(average, dir)) || 0 : null);
   }
 
   /**
@@ -817,6 +629,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         xScale.x.min = xMin;
         xScale.x.max = xMax;
       }
+      this.directionCenter = centerVal;
+      this.setDirectionFill();
     }
 
     // Calculate dynamic xSpeed (knots) scale range based on lastAverage center and lastMin/Max distances
@@ -844,9 +658,6 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         scales.xSpeed.min = spMin;
         scales.xSpeed.max = spMax;
       }
-
-      // Speed label decimals
-      this.xStepSpeed = spStep;
     }
 
     // Fixed, non-scrolling y-axis window (relative age)
@@ -862,34 +673,10 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         });
       });
       // Lock y scale to [0, window]
-      const yScale = chart.options.scales as unknown as { y?: { min?: number; max?: number; ticks?: { stepSize?: number; count?: number } } };
+      const yScale = chart.options.scales as unknown as { y?: { min?: number; max?: number } };
       if (yScale.y) {
         yScale.y.min = 0;
         yScale.y.max = windowMs;
-      }
-      // Explicit step per selected window
-      let step: number;
-      const fmt = this.datasetConfig?.timeScaleFormat;
-      switch (fmt) {
-        case 'Last Minute':
-          step = 15_000; // 15 seconds
-          break;
-        case 'Last 5 Minutes':
-          step = 60_000; // 1 minute
-          break;
-        case 'Last 30 Minutes':
-          step = 5 * 60_000; // 5 minutes
-          break;
-        default:
-          // fallback keeps 6 ticks => 5 intervals
-          step = windowMs / 5;
-          break;
-      }
-      if (yScale.y) {
-        const ticksCopy = { ...(yScale.y.ticks ?? {}) } as { stepSize?: number; count?: number };
-        delete ticksCopy.count;
-        ticksCopy.stepSize = step;
-        yScale.y.ticks = ticksCopy;
       }
     }
   }
@@ -898,75 +685,139 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     return timeScaleMs(fmt, 0) || 60_000;
   }
 
-  private lineGradientForAxis(ctx: CanvasRenderingContext2D, chart: Chart, axisKey: 'x' | 'xSpeed'): CanvasGradient | null {
-    const chartArea = chart.chartArea as ChartArea | undefined;
-    if (!chartArea) return null;
-    const scale = chart.scales?.[axisKey] as (Scale | undefined);
-    if (!scale) return null;
-    const scales = chart.options?.scales as Record<string, { min?: number; max?: number }> | undefined;
-    const sAny = scale as unknown as { min?: number; max?: number };
-    const min = (scales?.[axisKey]?.min as number | undefined) ?? sAny.min;
-    const max = (scales?.[axisKey]?.max as number | undefined) ?? sAny.max;
-    if (typeof min !== 'number' || typeof max !== 'number' || !isFinite(min) || !isFinite(max)) return null;
-    const center = (min + max) / 2;
-    const centerPx = scale.getPixelForValue(center);
-    const offset = Math.max(0, Math.min(1, (centerPx - chartArea.left) / chartArea.width));
-    const gradient = ctx.createLinearGradient(chartArea.left, 0, chartArea.right, 0);
-    gradient.addColorStop(0, this.theme().port);
-    gradient.addColorStop(offset, this.theme().port);
-    gradient.addColorStop(offset, this.theme().starboard);
-    gradient.addColorStop(1, this.theme().starboard);
+  /** From the average to the curve: the port colour on its left, the starboard colour on its right, stronger far from it. */
+  private directionFill({ chart }: ScriptableContext<'line'>): CanvasGradient | string {
+    const { port, starboard } = this.theme();
+    const scale = chart.scales?.['x'];
+    if (!scale || !(scale.right > scale.left)) return port;
+    const gradient = chart.ctx.createLinearGradient(scale.left, 0, scale.right, 0);
+    gradient.addColorStop(0, port);
+    gradient.addColorStop(0.5, withAlpha(port, 0.35));
+    gradient.addColorStop(0.5, withAlpha(starboard, 0.35));
+    gradient.addColorStop(1, starboard);
     return gradient;
   }
 
+  /** From the left edge of the speed's half to the curve, stronger to the right. */
+  private speedFill({ chart }: ScriptableContext<'line'>): CanvasGradient | string {
+    const color = this.speedColor();
+    const scale = chart.scales?.['xSpeed'];
+    if (!scale || !(scale.right > scale.left)) return withAlpha(color, 0.3);
+    const gradient = chart.ctx.createLinearGradient(scale.left, 0, scale.right, 0);
+    gradient.addColorStop(0, withAlpha(color, 0.03));
+    gradient.addColorStop(1, withAlpha(color, 0.6));
+    return gradient;
+  }
+
+  /** The direction's line and fill belong to the wave: the bars take their place. */
+  private setDirectionFill(): void {
+    const direction = this.lineChartData.datasets[1];
+    if (!direction) return;
+    const wave = this.config().directionStyle === 'wave';
+    direction.hidden = !wave;
+    direction.fill = wave && this.directionCenter !== null ? { value: this.directionCenter } : false;
+  }
+
   private setDatasetsColors(): void {
-    const { dim, dimmer } = this.palette();
-    this.lineChartData.datasets.forEach((dataset) => {
-      if (dataset.label === 'Value' || dataset.label === 'Value Speed') {
-        dataset.borderColor = dim;
-        dataset.backgroundColor = dimmer;
-      }
+    const colors: Record<string, string> = { SMA: this.theme().contrast, 'SMA Speed': this.speedColor() };
+    this.lineChartData.datasets.forEach(dataset => {
+      const color = colors[dataset.label ?? ''];
+      if (!color) return;
+      dataset.borderColor = color;
+      // Points are hidden: without a colour of their own, Chart.js would build the fill for each of them.
+      dataset.pointBackgroundColor = color;
     });
+    this.setDirectionFill();
   }
 
-  // Helper: robust near-equality to avoid suppressing non-target ticks
-  private nearlyEqual(a: number, b: number, eps = 1e-6): boolean {
-    if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
-    const scale = Math.max(1, Math.max(Math.abs(a), Math.abs(b)));
-    return Math.abs(a - b) <= eps * scale;
+  private drawAverageLine({ ctx, chartArea }: Chart, px: number, color: string, dash: number[]): void {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.lineCap = dash.length ? 'round' : 'butt';
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    ctx.moveTo(px, chartArea.top);
+    ctx.lineTo(px, chartArea.bottom);
+    ctx.stroke();
+    ctx.restore();
   }
 
-  /** Height kept for the top axis labels: one line of the bold centre label, plus a small gap. */
+  /** One bar per slice of the window, from the average to the slice's mean, older ones fainter. */
+  private drawDirectionBars({ ctx, chartArea, scales, data }: Chart): void {
+    const scale = scales['x'];
+    if (!scale) return;
+    const { port, starboard, contrast } = this.theme();
+    const slices = Math.min(22, Math.max(6, Math.round(chartArea.height / 16)));
+    const step = chartArea.height / slices;
+    const gap = Math.min(4, step * 0.2);
+    const tip = this.fontPx(5);
+    const center = scale.getPixelForValue((scale.min + scale.max) / 2);
+    const points = (data.datasets[1]?.data ?? []) as IDataSetRow[];
+    ctx.save();
+    for (const { slice, mean } of directionBars(points, this.getWindowMs(this.datasetConfig?.timeScaleFormat), slices)) {
+      const end = Math.min(scale.right, Math.max(scale.left, scale.getPixelForValue(mean)));
+      const top = chartArea.top + slice * step + gap / 2;
+      ctx.globalAlpha = 1 - 0.5 * slice / slices;
+      ctx.fillStyle = end < center ? port : starboard;
+      ctx.fillRect(Math.min(center, end), top, Math.abs(end - center), step - gap);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = contrast;
+      ctx.fillRect(end < center ? end : end - tip, top, tip, step - gap);
+    }
+    ctx.restore();
+  }
+
+  /** The dot on the newest point of a line. */
+  private drawNewestDot(chart: Chart, index: number): void {
+    const point = chart.getDatasetMeta(index)?.data.at(-1);
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+    const { ctx } = chart;
+    ctx.save();
+    ctx.fillStyle = this.theme().contrast;
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, this.fontPx(7), 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  private drawAcquisition({ ctx, chartArea: area }: Chart): void {
+    const width = Math.min(area.width * 0.7, 420);
+    const height = 90;
+    const x = area.left + (area.width - width) / 2;
+    const y = area.top + (area.height - height) / 2;
+    const { cardColor, contrastDim } = this.theme();
+    ctx.save();
+    // The lines stay visible behind it.
+    ctx.globalAlpha = 0.82;
+    ctx.fillStyle = cardColor;
+    ctx.fillRect(x, y, width, height);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = contrastDim;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, width, height);
+    ctx.fillStyle = contrastDim;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `600 ${this.fontPx(18)}px ${this.fontFamily}`;
+    ctx.fillText('Data acquisition...', x + width / 2, y + height / 2);
+    ctx.restore();
+  }
+
+  /** Height kept for the top axis labels: one line, plus a gap for the dots on the newest points. */
   private topAxisHeight(): number {
-    return Math.round(this.axisFontPx(20) * 1.2) + 4;
+    return Math.round(this.axisFontPx() * 1.2) + this.fontPx(7) + 2;
   }
 
-  /**
-   * Top axis labels, all on one baseline at the top of the axis: the edges aligned inward, the
-   * others centred, the centre bold. The outer edge label (`outer`: the chart's left or right
-   * edge) sits flush with the edge; the one at the middle divider 5 px in. In sparse mode only
-   * the edges and the centre.
-   */
-  private drawTopAxisLabels(chart: Chart, scale: Scale, min: number, max: number, format: (v: number) => string,
-    outer: 'left' | 'right'): void {
-    const inset = (side: 'left' | 'right') => side === outer ? 0 : 5;
-    const ctx = chart.ctx as CanvasRenderingContext2D;
-    // Shared baseline, under the (larger) bold centre label.
-    const y = scale.top + 2 + Math.round(this.axisFontPx(20) * 0.95);
-    const sparse = this.xSparse();
+  /** A label above the chart. An average, in the centre, is bold. */
+  private drawAxisLabel({ ctx, scales }: Chart, px: number, align: CanvasTextAlign, text: string): void {
+    const average = align === 'center';
     ctx.save();
     ctx.textBaseline = 'alphabetic';
-    for (let i = 0; i <= 4; i++) {
-      if (sparse && (i === 1 || i === 3)) continue;
-      const value = min + (max - min) * i / 4;
-      const px = scale.getPixelForValue(value);
-      const centre = i === 2;
-      ctx.font = `${centre ? 'bold' : 'normal'} ${this.axisFontPx(centre ? 20 : 18)}px ${this.fontFamily}`;
-      // The other labels in Chart.js' default text colour, as its tick labels were.
-      ctx.fillStyle = centre ? this.theme().contrastDim : Chart.defaults.color as string;
-      ctx.textAlign = i === 0 ? 'left' : i === 4 ? 'right' : 'center';
-      ctx.fillText(format(value), px + (i === 0 ? inset('left') : i === 4 ? -inset('right') : 0), y);
-    }
+    ctx.textAlign = align;
+    ctx.font = `${average ? 'bold' : 'normal'} ${this.axisFontPx()}px ${this.fontFamily}`;
+    ctx.fillStyle = average ? this.theme().contrast : this.theme().contrastDim;
+    ctx.fillText(text, px, scales['x'].top + this.axisFontPx());
     ctx.restore();
   }
 

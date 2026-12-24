@@ -12,6 +12,7 @@ import { UnitsService } from '../../core/data/units.service';
 describe('WidgetWindTrendsChartComponent', () => {
   let component: WidgetWindTrendsChartComponent;
   let fixture: ComponentFixture<WidgetWindTrendsChartComponent>;
+  const options = signal<object>(DEFAULT_CONFIG);
 
   beforeEach(async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,15 +25,17 @@ describe('WidgetWindTrendsChartComponent', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const mockUnitsService: any = {
       convertToUnit: (_unit: string, value: number) => value,
+      getSymbol: (unit: string) => unit,
     };
 
+    options.set(DEFAULT_CONFIG);
     await TestBed.configureTestingModule({
       imports: [WidgetWindTrendsChartComponent],
       providers: [
         { provide: DatasetStreamService, useValue: mockDatasetStream },
         { provide: UnitsService, useValue: mockUnitsService },
         WidgetDataDirective,
-        { provide: WidgetRuntimeDirective, useValue: { options: signal(DEFAULT_CONFIG) } },
+        { provide: WidgetRuntimeDirective, useValue: { options } },
         { provide: DataService, useValue: {} },
       ]
     }).compileComponents();
@@ -184,6 +187,54 @@ describe('WidgetWindTrendsChartComponent', () => {
       expect(() => {
         testComponent.pushRowsGeneric([], 0, 'deg', false);
       }).not.toThrow();
+    });
+  });
+
+  describe('look', () => {
+    const theme = { contrast: '#fff', contrastDim: '#ccc', contrastDimmer: '#999', blue: '#00f', green: '#0f0', port: '#800', starboard: '#080', cardColor: '#000' };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const build = (config: object): any => {
+      options.set({ ...DEFAULT_CONFIG, ...config });
+      fixture.componentRef.setInput('id', 'wind');
+      fixture.componentRef.setInput('type', 'widget-windtrends-chart');
+      fixture.componentRef.setInput('theme', theme);
+      fixture.detectChanges();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const testComponent = component as any;
+      testComponent.createDatasets();
+      return testComponent;
+    };
+
+    it('gives the chosen colour to the wind speed only', () => {
+      const { datasets } = build({ color: 'green' }).lineChartData;
+
+      expect(datasets[6].borderColor).toBe('#0f0');
+      expect(datasets[1].borderColor).toBe('#fff');
+    });
+
+    it('draws the direction as a wave filled from its average, or leaves its place to the bars', () => {
+      const wave = build({ directionStyle: 'wave' });
+      wave.directionCenter = 205;
+      wave.setDirectionFill();
+      expect(wave.lineChartData.datasets[1]).toMatchObject({ hidden: false, fill: { value: 205 } });
+
+      expect(build({ directionStyle: 'bars' }).lineChartData.datasets[1]).toMatchObject({ hidden: true, fill: false });
+    });
+
+    it.each([
+      [355, 5, '+10°', 'starboard'],
+      [5, 355, '−10°', 'port'],
+      [100, 100.2, '0°', null],
+    ])('shows how far the direction is from its average (%d to %d: %s)', (average, direction, text, side) => {
+      const testComponent = build({});
+      testComponent.lineChartData.datasets[2].data = [{ x: average, y: 0 }];
+      testComponent.lineChartData.datasets[0].data = [{ x: direction, y: 0 }];
+      testComponent.updateHeaderReadings();
+      fixture.detectChanges();
+
+      const pill = fixture.nativeElement.querySelector('.deviation') as HTMLElement;
+      expect(pill.textContent?.trim()).toBe(text);
+      expect(['port', 'starboard'].find(name => pill.classList.contains(name)) ?? null).toBe(side);
     });
   });
 
