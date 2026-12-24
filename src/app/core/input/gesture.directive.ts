@@ -108,8 +108,8 @@ function distance(a: GesturePoint, b: GesturePoint): number {
  * - Among nested hosts, the outer one gets the swipes and the inner one the long presses and double taps.
  * - Moving the pointer ends a long press, also when it leaves the host.
  * - There is no gesture while something is dragged (`DragStateService.isDragging`), nor with two fingers.
- * - A control that is dragged (slider) puts the `data-no-swipe` attribute on its element: a drag that starts in it
- *   is never a swipe.
+ * - An element with the `data-no-swipe` attribute keeps its drags: one that starts in it is never a swipe. For a control
+ *   that is dragged (slider), or a button of KIP's interface on a dashboard.
  *
  * @example
  * <div kipGestures mode="press" (press)="openMenu($event)" (doubletap)="openOptions()"></div>
