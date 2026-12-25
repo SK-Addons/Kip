@@ -1,5 +1,7 @@
 import { Component, computed, input, output } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import type { IWidgetPluginStatus, TPluginState, WidgetWithPluginStatus } from '../../../core/widget/widget.service';
 
 /** A line of a card's plugin block: what the plugin is for the widget, its name and its state. */
@@ -35,7 +37,7 @@ const STATE_TEXT: Record<TPluginState, string> = { on: 'On', off: 'Off', missing
  */
 @Component({
   selector: 'widget-list-card',
-  imports: [MatIconModule],
+  imports: [MatButtonModule, MatIconModule, MatProgressBarModule],
   templateUrl: './widget-list-card.component.html',
   styleUrl: './widget-list-card.component.scss',
   // A press anywhere on the card chooses it; the button in its head is for the keyboard, and its click comes here too.
@@ -55,18 +57,18 @@ export class WidgetListCardComponent {
   public readonly turnOn = output<string[]>();
 
   protected readonly rows = computed(() => {
-    const { pluginsStatus, verdict } = this.widget();
-    const appStore = verdict?.kind === 'action' ? this.appStore() : null;
-    return pluginRows(pluginsStatus, verdict?.kind === 'action').map(row =>
-      ({ ...row, install: appStore && row.state === 'missing' ? appStore(row.name) : null }));
+    const { pluginsStatus, verdict, isDependencyValid } = this.widget();
+    // Only this session's own steps get a button: an administrator's.
+    return pluginRows(pluginsStatus, isDependencyValid, verdict?.kind === 'action' ? this.appStore() ?? (() => null) : null);
   });
+  protected readonly canChoose = computed(() => this.widget().isDependencyValid && !this.work());
   protected readonly progress = computed(() => {
     const work = this.work();
     return work ? Math.round((work.step / work.steps) * 100) : 0;
   });
 
   protected choose(): void {
-    if (this.widget().isDependencyValid && !this.work()) this.chosen.emit();
+    if (this.canChoose()) this.chosen.emit();
   }
 
   protected askTurnOn(event: Event, plugins: string[]): void {
@@ -81,32 +83,36 @@ export class WidgetListCardComponent {
   }
 }
 
-function pluginRows(plugins: IWidgetPluginStatus[], canAct: boolean): Omit<PluginRow, 'install'>[] {
+/**
+ * The lines of the plugin block: one per plugin, or one that sums them up once all are set.
+ *
+ * @param actions With the App Store's page of a plugin, when this session can turn plugins on and install them; null
+ *   when it cannot: no buttons.
+ */
+function pluginRows(plugins: IWidgetPluginStatus[], allSet: boolean, actions: ((plugin: string) => string | null) | null): PluginRow[] {
+  if (plugins.length && allSet) {
+    const on = plugins.filter(plugin => plugin.state === 'on').map(plugin => plugin.name);
+    return [{
+      role: plugins.some(plugin => plugin.required) ? 'Needs' : 'One of',
+      name: on.length > 1 ? `${on.length} plugins` : on[0],
+      title: on.join(', '),
+      state: 'on',
+      stateText: on.length > 1 ? 'All on' : 'On',
+      turnOn: null,
+      install: null
+    }];
+  }
   const required = plugins.filter(plugin => plugin.required);
   const anyOf = plugins.filter(plugin => !plugin.required);
-  const allSet = required.every(plugin => plugin.state === 'on') && (!anyOf.length || anyOf.some(plugin => plugin.state === 'on'));
-  if (!plugins.length || !allSet) {
-    // Required plugins are turned on together; an any-of one alone.
-    const requiredOff = required.filter(plugin => plugin.state === 'off').map(plugin => plugin.name);
-    return [
-      ...rowsOf(required, 'Needs', () => (canAct ? requiredOff : null)),
-      ...rowsOf(anyOf, 'One of', plugin => (canAct ? [plugin.name] : null))
-    ];
-  }
-  const on = plugins.filter(plugin => plugin.state === 'on').map(plugin => plugin.name);
-  return [{
-    role: required.length ? 'Needs' : 'One of',
-    name: on.length > 1 ? `${on.length} plugins` : on[0],
-    title: on.join(', '),
-    state: 'on',
-    stateText: on.length > 1 ? 'All on' : 'On',
-    turnOn: null
-  }];
-}
-
-function rowsOf(plugins: IWidgetPluginStatus[], role: string, turnOn: (plugin: IWidgetPluginStatus) => string[] | null): Omit<PluginRow, 'install'>[] {
-  return plugins.map((plugin, index) => ({
-    role: index ? '' : role, name: plugin.name, title: plugin.name, state: plugin.state, stateText: STATE_TEXT[plugin.state],
-    turnOn: plugin.state === 'off' ? turnOn(plugin) : null
-  }));
+  // Required plugins are turned on together; an any-of one alone.
+  const requiredOff = required.filter(plugin => plugin.state === 'off').map(plugin => plugin.name);
+  const row = (plugin: IWidgetPluginStatus, role: string, turnOn: string[]): PluginRow => ({
+    role, name: plugin.name, title: plugin.name, state: plugin.state, stateText: STATE_TEXT[plugin.state],
+    turnOn: actions && plugin.state === 'off' ? turnOn : null,
+    install: actions && plugin.state === 'missing' ? actions(plugin.name) : null
+  });
+  return [
+    ...required.map((plugin, index) => row(plugin, index ? '' : 'Needs', requiredOff)),
+    ...anyOf.map((plugin, index) => row(plugin, index ? '' : 'One of', [plugin.name]))
+  ];
 }

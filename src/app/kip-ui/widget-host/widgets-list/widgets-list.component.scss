@@ -14,7 +14,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 0 var(--kip-shell-padding, 24px) var(--kip-shell-padding, 24px);
+  padding: 0 var(--kip-shell-padding) var(--kip-shell-padding);
 }
 
 // Cards of a row share its height, so their plugin blocks line up at the bottom.

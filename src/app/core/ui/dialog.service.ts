@@ -38,16 +38,14 @@ export interface IWidgetChoice {
 const SHELL_PANEL = 'kip-dialog-shell';
 /**
  * Add Widget and the options of a widget: one size for every step, so the dialog does not jump; full screen on a phone
- * (`styles.scss`), where the body's content pads itself. Escape and the backdrop go to the shell, which asks before
- * losing changes.
+ * (`styles.scss`), where the body's content pads itself. The shell asks before losing changes (`confirmDiscard`).
  */
 const FLOW_DIALOG: MatDialogConfig = {
   panelClass: [SHELL_PANEL, 'kip-dialog-flow'],
   width: '760px',
   height: '660px',
   maxWidth: 'calc(100vw - 32px)',
-  maxHeight: 'calc(100dvh - 32px)',
-  disableClose: true
+  maxHeight: 'calc(100dvh - 32px)'
 };
 
 /** Whether a dialog is open, and not closing. */
@@ -127,9 +125,9 @@ export class DialogService {
     const form = await shell.whileLoading(this.loadOptionsForm(widget));
     // The user can close the dialog while the form loads: then nothing is added.
     if (!isOpen(dialog)) return undefined;
-    if (!form.hasOptions(widget)) {
+    if (!form.hasOptions) {
       dialog.close();
-      return structuredClone(config);
+      return config;
     }
     return new Promise(resolve => {
       const closed = dialog.afterClosed().subscribe(saved => resolve(saved || undefined));
@@ -154,17 +152,16 @@ export class DialogService {
   }
 
   /** The options form of a widget, its code and the widget's own controls loaded: whether it has anything to show, and its step in the dialog shell. */
-  private async loadOptionsForm(widget: WidgetConfigFile): Promise<{ hasOptions: (widget: WidgetConfigFile) => boolean; step: (config: WidgetConfig, title: string) => DialogShellData }> {
+  private async loadOptionsForm(widget: WidgetConfigFile): Promise<{ hasOptions: boolean; step: (config: WidgetConfig, title: string) => DialogShellData }> {
     const form = await import('../../kip-ui/widget-options/widget-options-form/widget-options-form.component');
     await form.loadOwnControls(widget.OPTIONS ?? []);
     return {
-      hasOptions: form.hasOptions,
+      hasOptions: form.hasOptions(widget),
       step: (config: WidgetConfig, title: string): DialogShellData => ({
         title,
         content: form.WidgetOptionsFormComponent,
         providers: [{ provide: form.WIDGET_OPTIONS_FORM_DATA, useValue: { config, widget } }],
-        action: 'Save',
-        fullScreenOnPhone: true
+        action: 'Save'
       })
     };
   }
@@ -370,9 +367,10 @@ export class DialogService {
    */
   public async openWidgetOptions(config: WidgetConfig, title?: string, widget: WidgetConfigFile = { DEFAULT_CONFIG: {} }): Promise<MatDialogRef<unknown, WidgetConfig> | undefined> {
     const form = await this.loadOptionsForm(widget);
-    if (!form.hasOptions(widget)) return undefined;
+    if (!form.hasOptions) return undefined;
     return this.open<DialogShellComponent, DialogShellData, WidgetConfig>(DialogShellComponent, {
-      ...FLOW_DIALOG, closeOnNavigation: true, data: { ...form.step(config, title ?? 'Widget Options'), confirmDiscard: () => this.confirmDiscard() }
+      ...FLOW_DIALOG, closeOnNavigation: true,
+      data: { ...form.step(config, title ?? 'Widget Options'), fullScreenOnPhone: true, confirmDiscard: () => this.confirmDiscard() }
     });
   }
 

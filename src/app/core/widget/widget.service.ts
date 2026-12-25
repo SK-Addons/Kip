@@ -2,13 +2,15 @@ import { inject, Injectable, Type } from '@angular/core';
 import { PluginConfigClientService } from '../plugin/plugin-config-client.service';
 import { AuthenticationService } from '../session/authentication.service';
 import type { WidgetConfig } from './widget-config';
+import { upperFirst } from 'lodash-es';
 import { followedConfig } from './widget-paths';
+import { pluginsMet } from './widget-plugins.util';
 import { WIDGET_CATEGORIES, WIDGET_DEFINITIONS, type WidgetDefinition } from './widget-definition';
 
-/** A plugin a widget needs, as the widget list shows it. */
 /** A plugin on the server: enabled, installed but off, not installed, or not known when the server could not be asked. */
 export type TPluginState = 'on' | 'off' | 'missing' | 'unknown';
 
+/** A plugin a widget needs, as the widget list shows it. */
 export interface IWidgetPluginStatus {
   name: string;
   /** The widget needs it; otherwise it needs one of its any-of plugins. */
@@ -120,7 +122,7 @@ export class WidgetService {
     return this._definitions.map(widget => {
       const required = (widget.requiredPlugins || []).map(dep => statusOf(dep, true));
       const anyOf = (widget.anyOfPlugins || []).map(dep => statusOf(dep, false));
-      const isDependencyValid = required.every(isOn) && (anyOf.length === 0 || anyOf.some(isOn));
+      const isDependencyValid = pluginsMet(widget, states);
       return { ...widget, isDependencyValid, pluginsStatus: [...required, ...anyOf], verdict: isDependencyValid ? null : verdictOf(required, anyOf, admin) };
     });
   }
@@ -152,6 +154,6 @@ function verdictOf(required: IWidgetPluginStatus[], anyOf: IWidgetPluginStatus[]
   }
   const all = steps.join(', then ');
   return admin
-    ? { text: `${all.charAt(0).toUpperCase()}${all.slice(1)} to add this widget.`, kind: 'action' }
+    ? { text: `${upperFirst(all)} to add this widget.`, kind: 'action' }
     : { text: `An admin must ${all}.`, kind: 'locked' };
 }

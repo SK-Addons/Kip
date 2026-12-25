@@ -1,4 +1,4 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { NgComponentOutlet } from '@angular/common';
 import { Component, computed, inject, Injector, signal, type Signal, type StaticProvider, type Type, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -26,19 +26,17 @@ export interface DialogShellData {
   back?: () => void;
   /**
    * On a phone, the dialog takes the whole screen (`DialogService` sizes it), and the shell shows a top bar instead of
-   * its header and bottom row: ✕ (or ← with `back`), the title, and the main action.
+   * its header and bottom row: ✕ (or ← with `back`), the title, and the main action. Taken from the first step, for
+   * the whole dialog.
    */
   fullScreenOnPhone?: boolean;
   /**
    * Asks the user whether to lose the changes of a body that has some, before the dialog closes; settles with true to
-   * close. Taken from the first step, for the whole dialog. The opener sets `disableClose`, so that Escape and the
-   * backdrop come to the shell too.
+   * close. Taken from the first step, for the whole dialog: with it, Escape and the backdrop come to the shell too.
    */
   confirmDiscard?: () => Promise<boolean>;
 }
 
-/** Under this width, a full-screen dialog takes the whole screen. */
-const PHONE_QUERY = '(max-width: 599.98px)';
 
 /** A body with a main action: the shell's action button calls `submit()`. */
 export interface DialogShellContent {
@@ -68,20 +66,22 @@ export class DialogShellComponent {
   private readonly dialogRef = inject(MatDialogRef);
 
   private asking = false;
-  private readonly phone = toSignal(inject(BreakpointObserver).observe(PHONE_QUERY).pipe(map(state => state.matches)), { initialValue: false });
+  private readonly phone = toSignal(inject(BreakpointObserver).observe(Breakpoints.XSmall).pipe(map(state => state.matches)), { initialValue: false });
   protected readonly step = signal(inject<DialogShellData>(MAT_DIALOG_DATA));
   private readonly confirmDiscard = this.step().confirmDiscard;
+  private readonly fullScreenOnPhone = !!this.step().fullScreenOnPhone;
   protected readonly injector = computed(() => {
     const { providers } = this.step();
     return providers ? Injector.create({ providers, parent: this.parent }) : undefined;
   });
   protected readonly loading = signal(false);
   /** The phone's top bar instead of the header and the bottom row. */
-  protected readonly compact = computed(() => this.phone() && !!this.step().fullScreenOnPhone);
+  protected readonly compact = computed(() => this.fullScreenOnPhone && this.phone());
 
   constructor() {
-    // Escape and the backdrop come here when the dialog does not close itself: they ask first, as ✕ does.
-    if (this.dialogRef.disableClose) {
+    // Escape and the backdrop come here, to ask first as ✕ does, when there is a question to ask.
+    if (this.confirmDiscard) {
+      this.dialogRef.disableClose = true;
       merge(this.dialogRef.backdropClick(), this.dialogRef.keydownEvents().pipe(filter(event => event.key === 'Escape')))
         .pipe(takeUntilDestroyed())
         .subscribe(() => this.close());

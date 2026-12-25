@@ -3,6 +3,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { MatIconRegistry } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
+import { turnOnPlugins } from '../../../core/plugin/turn-on-plugins';
 import { SignalKConnectionService } from '../../../core/signalk/signalk-connection.service';
 import { ToastService } from '../../../core/ui/toast.service';
 import { WidgetWithPluginStatus, WidgetService } from '../../../core/widget/widget.service';
@@ -17,10 +18,8 @@ interface PluginWork {
   step: number;
 }
 
-/** How long the end of an action shows before the cards come back; how often and how long a plugin is waited for. */
+/** How long the end of an action shows before the cards come back. */
 const DONE_MS = 1500;
-const WAIT_MS = 1000;
-const WAIT_TRIES = 10;
 
 const delay = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -46,11 +45,7 @@ export class WidgetsListComponent implements OnInit {
   /** The App Store of the server's admin, searched for a plugin by its id (it is in the name of its package). */
   protected readonly appStore = (plugin: string): string =>
     `${this.connection.serverUrl}/admin/#/apps/store?q=${encodeURIComponent(plugin)}`;
-  private destroyed = false;
-
-  constructor() {
-    inject(DestroyRef).onDestroy(() => { this.destroyed = true; });
-  }
+  private readonly destroyRef = inject(DestroyRef);
   private readonly widgets = signal<WidgetWithPluginStatus[]>([]);
   protected readonly categories = ['All', ...this._widgets.categories];
   protected readonly selectedCategory = signal('All');
@@ -89,41 +84,29 @@ export class WidgetsListComponent implements OnInit {
   protected async turnOn(plugins: string[]): Promise<void> {
     if (this.work()) return;
     const named = plugins.join(', ');
-    const them = plugins.length > 1 ? 'them' : 'it';
     this.work.set({ plugins, steps: [`Turning on ${named}…`, `Waiting for ${named} to start…`, `${named} is on`], step: 0 });
+    const gone = (): boolean => this.destroyRef.destroyed;
     try {
-      const failed = await this.plugins.enablePlugins(plugins);
-      if (this.destroyed) return;
-      if (failed.length) {
-        this.toast.show(`${failed.join(', ')} could not be turned on. Check ${failed.length > 1 ? 'them' : 'it'} in the Signal K server.`, 0, false, 'problem');
+      const result = await turnOnPlugins(this.plugins, plugins, { onEnabled: () => this.work.update(work => work && { ...work, step: 1 }), cancelled: gone });
+      if (gone()) return;
+      if ('failed' in result) {
+        this.toast.show(`${result.failed.join(', ')} could not be turned on. Check ${result.failed.length > 1 ? 'them' : 'it'} in the Signal K server.`, 0, false, 'problem');
         return;
       }
-      this.work.update(work => work && { ...work, step: 1 });
-      const started = await this.waitUntilOn(plugins);
-      if (this.destroyed) return;
       await this.refresh();
-      if (this.destroyed) return;
-      if (!started) {
-        this.toast.show(`${named} did not start. Check ${them} in the Signal K server.`, 0, false, 'problem');
+      if (gone()) return;
+      if (!result.started) {
+        this.toast.show(`${named} did not start. Check ${plugins.length > 1 ? 'them' : 'it'} in the Signal K server.`, 0, false, 'problem');
         return;
       }
       this.work.update(work => work && { ...work, step: 2 });
       await delay(DONE_MS);
     } catch (error) {
       console.error('[WidgetsList] Failed to turn plugins on', error);
-      if (!this.destroyed) this.toast.show(`${named} could not be turned on. Please try again.`, 0, false, 'problem');
+      if (!gone()) this.toast.show(`${named} could not be turned on. Please try again.`, 0, false, 'problem');
     } finally {
       this.work.set(null);
     }
-  }
-
-  private async waitUntilOn(plugins: string[]): Promise<boolean> {
-    for (let attempt = 0; attempt < WAIT_TRIES && !this.destroyed; attempt++) {
-      const states = await this.plugins.getPluginStates();
-      if (plugins.every(plugin => states?.get(plugin) === true)) return true;
-      await delay(WAIT_MS);
-    }
-    return false;
   }
 
   protected onReturn(): void {

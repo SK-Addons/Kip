@@ -1,5 +1,5 @@
 @let item = widget();
-<button type="button" class="head" [attr.aria-disabled]="item.isDependencyValid && !work() ? null : 'true'">
+<button type="button" class="head" [attr.aria-disabled]="canChoose() ? null : 'true'">
   <mat-icon class="icon" [svgIcon]="item.selector" aria-hidden="true" />
   <span class="text">
     <span class="name">{{ item.name }}</span>
@@ -7,15 +7,16 @@
   </span>
 </button>
 @if (work(); as current) {
+  @let done = current.step === current.steps;
   <div class="work" role="status">
     <div class="work-line">
-      <span class="work-text" [class.done]="current.step === current.steps">
-        @if (current.step === current.steps) { ✓ }
+      <span class="work-text" [class.done]="done">
+        @if (done) { ✓ }
         {{ current.text }}
       </span>
-      <span class="work-step">{{ current.step === current.steps ? 'Done' : 'Step ' + current.step + ' of ' + (current.steps - 1) }}</span>
+      <span class="work-step">{{ done ? 'Done' : 'Step ' + current.step + ' of ' + (current.steps - 1) }}</span>
     </div>
-    <div class="work-track" aria-hidden="true"><div class="work-fill" [style.width.%]="progress()"></div></div>
+    <mat-progress-bar class="work-bar" mode="determinate" [value]="progress()" [attr.aria-label]="current.text" />
   </div>
 } @else {
   @if (rows().length) {
@@ -24,12 +25,12 @@
         <span class="role">{{ row.role }}</span>
         <span class="plugin" [title]="row.title">{{ row.name }}</span>
         @if (row.turnOn; as plugins) {
-          <button type="button" class="state action" [disabled]="waiting()" (click)="askTurnOn($event, plugins)">
+          <button matButton="tonal" type="button" class="action" [disabled]="waiting()" (click)="askTurnOn($event, plugins)">
             <span class="dot off" aria-hidden="true"></span>Turn on
           </button>
         } @else if (row.install; as url) {
-          <a class="state action" [href]="url" target="_blank" rel="noopener" [attr.aria-label]="'Install ' + row.name + ' from the App Store'"
-            [class.disabled]="waiting()" [attr.aria-disabled]="waiting() ? 'true' : null" (click)="keepChoice($event)">
+          <a matButton="tonal" class="action" [href]="url" target="_blank" rel="noopener" [attr.aria-label]="'Install ' + row.name + ' from the App Store'"
+            [disabled]="waiting()" (click)="keepChoice($event)">
             <span class="dot missing" aria-hidden="true"></span>Install
           </a>
         } @else {

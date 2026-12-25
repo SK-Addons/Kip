@@ -24,13 +24,13 @@ describe('DialogShellComponent', () => {
   const keys = new Subject<KeyboardEvent>();
 
   const phone = new BehaviorSubject(false);
-  const open = (data: DialogShellData, disableClose = false): HTMLElement => {
+  const open = (data: DialogShellData): HTMLElement => {
     close.mockReset();
     TestBed.configureTestingModule({
       imports: [DialogShellComponent],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: MatDialogRef, useValue: { close, disableClose, backdropClick: () => backdrop, keydownEvents: () => keys } },
+        { provide: MatDialogRef, useValue: { close, disableClose: false, backdropClick: () => backdrop, keydownEvents: () => keys } },
         { provide: BreakpointObserver, useValue: { observe: () => phone.pipe(map(matches => ({ matches, breakpoints: {} }))) } }
       ]
     });
@@ -76,8 +76,8 @@ describe('DialogShellComponent', () => {
 
   describe('closing a body with changes', () => {
     const confirmDiscard = vi.fn<() => Promise<boolean>>();
-    const changed = (disableClose = true) => {
-      const element = open({ title: 'Widget Options', content: TestFormComponent, action: 'Save', confirmDiscard }, disableClose);
+    const changed = () => {
+      const element = open({ title: 'Widget Options', content: TestFormComponent, action: 'Save', confirmDiscard });
       bodyOf().dirty.set(true);
       return element;
     };
@@ -113,7 +113,7 @@ describe('DialogShellComponent', () => {
     it('asks before going back, and stays when the user keeps editing', async () => {
       confirmDiscard.mockResolvedValue(false);
       const back = vi.fn();
-      const element = open({ title: 'New Numeric', content: TestFormComponent, action: 'Add', back, confirmDiscard }, true);
+      const element = open({ title: 'New Numeric', content: TestFormComponent, action: 'Add', back, confirmDiscard });
       bodyOf().dirty.set(true);
 
       element.querySelector<HTMLButtonElement>('button[aria-label="Back"]')!.click();
@@ -123,8 +123,14 @@ describe('DialogShellComponent', () => {
       expect(back).not.toHaveBeenCalled();
     });
 
+    it('takes Escape and the backdrop from the dialog, to ask first', () => {
+      changed();
+
+      expect((TestBed.inject(MatDialogRef) as unknown as { disableClose: boolean }).disableClose).toBe(true);
+    });
+
     it('closes at once without changes', () => {
-      const element = open({ title: 'Widget Options', content: TestFormComponent, action: 'Save', confirmDiscard }, true);
+      const element = open({ title: 'Widget Options', content: TestFormComponent, action: 'Save', confirmDiscard });
 
       button(element, 'Cancel').click();
 

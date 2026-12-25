@@ -41,7 +41,10 @@ describe('WidgetListCardComponent', () => {
   });
 
   it('lists each plugin with its state while one is not on', () => {
-    const element = show({ pluginsStatus: [{ name: 'signalk-racer', required: true, state: 'off' }, { name: 'derived-data', required: true, state: 'missing' }] });
+    const element = show({
+      isDependencyValid: false,
+      pluginsStatus: [{ name: 'signalk-racer', required: true, state: 'off' }, { name: 'derived-data', required: true, state: 'missing' }]
+    });
 
     expect(rows(element)).toEqual(['Needs', 'signalk-racer', 'Off', '', 'derived-data', 'Not installed']);
   });

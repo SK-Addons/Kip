@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 // What cannot be chosen fades; the verdict that says why stays at full strength.
 $disabled-opacity: 0.38;
 
@@ -136,34 +138,21 @@ $disabled-opacity: 0.38;
 // The pill an administrator presses: Material's tonal button, the size of the state it stands for, so the dots line up.
 // Above the card's layer, so a press on it is not a choice of the widget.
 .action {
+  @include mat.button-overrides((
+    tonal-container-height: 28px,
+    tonal-container-shape: 14px,
+    tonal-horizontal-padding: 12px,
+    tonal-label-text-size: var(--mat-sys-label-medium-size),
+    tonal-label-text-weight: var(--mat-sys-label-medium-weight),
+    tonal-label-text-tracking: var(--mat-sys-label-medium-tracking),
+  ));
+
   position: relative;
   z-index: 1;
   justify-self: stretch;
-  border: 0;
-  border-radius: 14px;
-  background-color: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
-  font: var(--mat-sys-label-medium);
-  letter-spacing: var(--mat-sys-label-medium-tracking);
-  text-decoration: none;
-  cursor: pointer;
 
-  @media (hover: hover) {
-    &:not(:disabled):hover {
-      background-color: color-mix(in srgb, var(--mat-sys-on-secondary-container) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), var(--mat-sys-secondary-container));
-    }
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: 2px;
-  }
-
-  &:disabled,
-  &.disabled {
-    opacity: 0.38;
-    cursor: default;
-    pointer-events: none;
+  .dot {
+    margin-right: 6px;
   }
 }
 
@@ -205,20 +194,6 @@ $disabled-opacity: 0.38;
   font: var(--mat-sys-label-small);
   letter-spacing: var(--mat-sys-label-small-tracking);
   color: var(--mat-sys-on-surface-variant);
-}
-
-.work-track {
-  height: 4px;
-  border-radius: 2px;
-  background-color: var(--mat-sys-outline-variant);
-  overflow: hidden;
-}
-
-.work-fill {
-  height: 4px;
-  border-radius: 2px;
-  background-color: var(--mat-sys-primary);
-  transition: width 0.4s;
 }
 
 .dot {

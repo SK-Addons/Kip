@@ -16,7 +16,7 @@ import { fromEvent } from 'rxjs';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { WidgetService } from '../../../core/widget/widget.service';
 import { widgetSize, type WidgetDefinition } from '../../../core/widget/widget-definition';
-import { blockingPlugins } from '../../../core/widget/widget-plugins.util';
+import { pluginsMet } from '../../../core/widget/widget-plugins.util';
 import type { WidgetConfig } from '../../../core/widget/widget-config';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { Router } from '@angular/router';
@@ -494,8 +494,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     const { widget } = choice;
     const needsPlugins = (widget.requiredPlugins?.length ?? 0) + (widget.anyOfPlugins?.length ?? 0) > 0;
     const states = needsPlugins ? await choice.whileLoading(this._pluginConfig.getPluginStates()) : null;
-    const blocking = blockingPlugins(widget, states);
-    if (blocking.required.length || blocking.anyOf.length || (needsPlugins && !states)) {
+    if (needsPlugins && !pluginsMet(widget, states)) {
       this.toast.show(`Cannot add "${widget.name}": its plugins are not on. Close Add Widget and open it again to see them.`, 0, false, 'issue');
       return;
     }

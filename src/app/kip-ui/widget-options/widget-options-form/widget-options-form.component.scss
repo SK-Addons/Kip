@@ -12,7 +12,7 @@ form,
 
 .tabs {
   ::ng-deep .mat-mdc-tab-header {
-    padding: 0 var(--kip-shell-tab-padding, 12px);
+    padding: 0 var(--kip-shell-tab-padding);
   }
 
   ::ng-deep .mat-mdc-tab-body-wrapper {
@@ -23,7 +23,7 @@ form,
 
 .display,
 .paths {
-  padding: 16px var(--kip-shell-padding, 24px) 24px;
+  padding: 16px var(--kip-shell-padding) 24px;
 }
 
 // What the path is for: the group heading of its card (`.options-section-title`'s role).
