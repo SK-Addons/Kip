@@ -1,12 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { afterNextRender, Component, computed, inject, InjectionToken, Injector, signal } from '@angular/core';
+import { isEqual } from 'lodash-es';
 import { FormField, form, type FieldTree, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
 import { ErrorStateMatcher } from '@angular/material/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatDividerModule } from '@angular/material/divider';
+import { MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ConfigService } from '../../../core/config/config.service';
@@ -26,10 +25,13 @@ import { type PathChoice, openPath, pathRules } from '../../../widget-kit/option
 import { fieldOf, OPTIONS_FORM, type OptionsForm, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
 import { WidgetOptionComponent } from '../../../widget-kit/options/widget-option/widget-option.component';
 import { standardOptions } from './standard-options';
+import type { DialogShellContent } from '../../shared/dialog-shell/dialog-shell.component';
 
 export { loadOwnControls } from '../../../widget-kit/options/option-kinds';
+export { hasOptions } from './has-options';
 
-export interface WidgetOptionsDialogData {
+/** What the options form edits. */
+export interface WidgetOptionsFormData {
   /** The config to edit. */
   config: WidgetConfig;
   /**
@@ -37,8 +39,9 @@ export interface WidgetOptionsDialogData {
    * `PATHS` describe its paths.
    */
   widget: WidgetConfigFile;
-  title: string;
 }
+/** The config and the widget the options form edits, given by whoever shows the form. */
+export const WIDGET_OPTIONS_FORM_DATA = new InjectionToken<WidgetOptionsFormData>('WIDGET_OPTIONS_FORM_DATA');
 
 /** The config as the form edits it: its paths by key. */
 type DialogConfig = WidgetConfig & { paths: Record<string, IWidgetPath> };
@@ -49,26 +52,27 @@ type DisplayRow = { kind: 'heading'; text: string } | OptionHint
   | { kind: 'list'; option: ListOption; field: FieldTree<ListItem[]> };
 
 /**
- * The options dialog of a widget, built from the standard options its `DEFAULT_CONFIG` has, what the widget declares
- * (`WidgetOptions`) and its paths (`PATHS`). It closes with the new config, as it is saved (`savedConfig()`), when the user
- * saves. It knows no widget: a new option needs nothing here.
+ * The options form of a widget, built from the standard options its `DEFAULT_CONFIG` has, what the widget declares
+ * (`WidgetOptions`) and its paths (`PATHS`). It is the body of the dialog shell, whose Save calls `submit()`: the dialog
+ * then closes with the new config, as it is saved (`savedConfig()`). It knows no widget: a new option needs nothing here.
  */
 @Component({
-  selector: 'widget-options-dialog',
-  templateUrl: './widget-options-dialog.component.html',
-  styleUrl: './widget-options-dialog.component.scss',
+  selector: 'widget-options-form',
+  templateUrl: './widget-options-form.component.html',
+  styleUrl: './widget-options-form.component.scss',
   imports: [
-    FormField, ListOptionComponent, MatButtonModule, MatCardModule, MatCheckboxModule, MatDialogModule, MatDividerModule, MatIconModule, MatTabsModule, NgTemplateOutlet,
+    FormField, ListOptionComponent, MatCardModule, MatCheckboxModule, MatIconModule, MatTabsModule, NgTemplateOutlet,
     PathOptionComponent, WidgetOptionComponent
   ],
   providers: [
     { provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher },
-    { provide: OPTIONS_FORM, useExisting: WidgetOptionsDialogComponent }
-  ]
+    { provide: OPTIONS_FORM, useExisting: WidgetOptionsFormComponent }
+  ],
+  host: { '(pointerdown)': 'onFirstTouch()', '(keydown)': 'onFirstTouch()' }
 })
-export class WidgetOptionsDialogComponent implements OptionsForm {
-  protected readonly dialog = inject<WidgetOptionsDialogData>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject<MatDialogRef<WidgetOptionsDialogComponent, WidgetConfig>>(MatDialogRef);
+export class WidgetOptionsFormComponent implements OptionsForm, DialogShellContent {
+  protected readonly dialog = inject(WIDGET_OPTIONS_FORM_DATA);
+  private readonly dialogRef = inject<MatDialogRef<unknown, WidgetConfig>>(MatDialogRef);
   private readonly data = inject(DataService);
   private readonly units = inject(UnitsService);
   private readonly settings = inject(ConfigService);
@@ -106,6 +110,26 @@ export class WidgetOptionsDialogComponent implements OptionsForm {
   protected readonly pathFields = this.pathKeys.map(key => ({ key, field: this.form.paths[key] as FieldTree<IWidgetPath> }));
   protected readonly ownPathsField = 'filterSelfPaths' in this.dialog.widget.DEFAULT_CONFIG ? this.form.filterSelfPaths as FieldTree<boolean> : undefined;
   protected readonly pathsInvalid = computed(() => this.pathFields.some(({ field }) => field().invalid()));
+  /** The fields of each tab, in the order of the tabs: Display, the lists, Paths, the widget's tabs. */
+  private readonly tabFields: FieldTree<unknown>[][] = [
+    fieldsOf(this.rows),
+    ...this.lists.map(({ field }) => [field as FieldTree<unknown>]),
+    ...(this.pathFields.length ? [this.pathFields.map(({ field }) => field as FieldTree<unknown>)] : []),
+    ...this.tabs.map(({ rows }) => fieldsOf(rows))
+  ];
+  /** The tab shown; Save with an error opens the tab of the first one. */
+  protected readonly selectedTab = signal(0);
+  private readonly injector = inject(Injector);
+  /**
+   * The config when the user first touched the form: what `dirty` compares with. Taken then, not when the form opens, so
+   * what the form and its controls set up on their own counts as no change.
+   */
+  private readonly before = signal<DialogConfig | null>(null);
+  /** The user changed something, typed or done with a button (an item added, a path picked): the dialog asks before losing it. */
+  public readonly dirty = computed(() => {
+    const before = this.before();
+    return !!before && !isEqual(this.config(), before);
+  });
 
   constructor() {
     for (const { field } of this.pathFields) {
@@ -159,11 +183,36 @@ export class WidgetOptionsDialogComponent implements OptionsForm {
     });
   }
 
-  protected save(event: Event): void {
-    event.preventDefault();
-    if (this.form().invalid()) return;
+  /** The first press or key of the user in the form. */
+  protected onFirstTouch(): void {
+    if (!this.before()) this.before.set(structuredClone(this.config()));
+  }
+
+  /**
+   * Saves, from the shell's Save or the Enter key: the dialog closes with the new config. With an error, it opens the tab
+   * of the first one, in the order of the dialog, and puts the focus on its field instead.
+   */
+  public submit(): void {
+    if (this.form().invalid()) {
+      this.showFirstError();
+      return;
+    }
     const config = structuredClone(this.config());
     normalizeDeviceSelections(config);
     this.dialogRef.close(savedConfig(this.dialog.widget, config));
   }
+
+  private showFirstError(): void {
+    const tab = this.tabFields.findIndex(fields => fields.some(field => field().invalid()));
+    const field = this.tabFields[tab]?.find(candidate => candidate().invalid());
+    // The field with the error: the item or the setting of a path, inside a list or a card; or any field in error, should
+    // one be in no tab.
+    const leaf = field ? field().errorSummary()[0]?.fieldTree ?? field : this.form().errorSummary()[0]?.fieldTree;
+    if (tab >= 0) this.selectedTab.set(tab);
+    if (leaf) afterNextRender(() => leaf().focusBoundControl(), { injector: this.injector });
+  }
+}
+
+function fieldsOf(rows: readonly DisplayRow[]): FieldTree<unknown>[] {
+  return rows.flatMap(row => ('field' in row ? [row.field as FieldTree<unknown>] : []));
 }

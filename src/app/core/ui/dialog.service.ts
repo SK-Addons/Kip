@@ -1,12 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import type { ComponentType } from '@angular/cdk/portal';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
-import { MatDialog, MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
-import { Observable, Subject, firstValueFrom, map, merge, of, take } from 'rxjs';
-import { DialogComponentData, DialogDashboardPageEditorData } from '../interfaces/dialog-data';
+import { MatDialog, MatDialogConfig, MatDialogRef, MatDialogState } from '@angular/material/dialog';
+import { Observable, firstValueFrom, map, of } from 'rxjs';
+import { DialogDashboardPageEditorData } from '../interfaces/dialog-data';
 import type { WidgetConfig } from '../widget/widget-config';
-import { DialogFrameComponent } from '../../kip-ui/shared/dialog-frame/dialog-frame.component';
-import { IWidgetListPayload, WidgetsListComponent } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
+import { DialogShellComponent, type DialogShellData } from '../../kip-ui/shared/dialog-shell/dialog-shell.component';
+import { WidgetsListComponent } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
 import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
 import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component';
 import { ISignInDialogData, SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/session/sign-in-dialog/sign-in-dialog.component';
@@ -16,12 +16,41 @@ import { firstStartPrompt, IFirstStartSituation } from '../../kip-ui/session/fir
 import { startFreshPrompt } from '../../kip-ui/session/start-fresh-prompt';
 import { readOnlyUpgradePrompt, upgradePrompt } from '../../kip-ui/session/upgrade-prompt';
 import type { WidgetConfigFile, WidgetDefinition } from '../widget/widget-definition';
-import type { WidgetOptionsDialogComponent, WidgetOptionsDialogData } from '../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component';
 
-/** A widget chosen in the widget list. The list stays open until `closeList()`. */
+/** A widget chosen in the Add Widget dialog, and what the dialog can do next. */
 export interface IWidgetChoice {
   widget: WidgetDefinition;
-  closeList: () => void;
+  /** Shows a progress bar in the dialog while some work runs, such as loading the widget's code. */
+  whileLoading<T>(work: Promise<T>): Promise<T>;
+  /**
+   * Shows the options of the new widget in the same dialog, with the way back to the list. A widget with nothing to set
+   * skips them.
+   *
+   * @returns The config to add the widget with, the dialog then closed; undefined when the user goes back to the list or
+   * closes the dialog. Fails when the options cannot be loaded.
+   */
+  options(config: WidgetConfig, title: string): Promise<WidgetConfig | undefined>;
+  /** Closes the dialog. */
+  close(): void;
+}
+
+/** The panel class of the dialog shell's dialogs: their colours (`styles.scss`). */
+const SHELL_PANEL = 'kip-dialog-shell';
+/**
+ * Add Widget and the options of a widget: one size for every step, so the dialog does not jump; full screen on a phone
+ * (`styles.scss`), where the body's content pads itself. The shell asks before losing changes (`confirmDiscard`).
+ */
+const FLOW_DIALOG: MatDialogConfig = {
+  panelClass: [SHELL_PANEL, 'kip-dialog-flow'],
+  width: '760px',
+  height: '660px',
+  maxWidth: 'calc(100vw - 32px)',
+  maxHeight: 'calc(100dvh - 32px)'
+};
+
+/** Whether a dialog is open, and not closing. */
+function isOpen(dialog: MatDialogRef<unknown, unknown>): boolean {
+  return dialog.getState() === MatDialogState.OPEN;
 }
 
 /** A dialog over the startup spinner: not dimmed, its centre at 40% of the screen height (about 320 px tall). */
@@ -62,46 +91,94 @@ export class DialogService {
   }
 
   /**
-   * Opens the list of widgets, to add one to a dashboard. A choice leaves the list open: the caller opens the next
-   * dialog over it, then closes it, so the dashboard does not show in between.
+   * Opens the Add Widget dialog: the list of widgets, then the options of the one chosen in the same panel. The list
+   * stays open while a choice is handled, and the user can choose again once it is.
    *
-   * @returns The chosen widget with the function that closes the list, or `undefined` when the user closes the list.
+   * @param handle Handles a choice: checks it, then asks for its options (`choice.options()`) and adds the widget.
    * @example
-   * this.dialog.openSelectWidgetDialog().subscribe(choice => {
-   *   if (!choice) return;
-   *   this.openOptionsOf(choice.widget);
-   *   choice.closeList();
+   * this.dialog.openAddWidgetDialog(async choice => {
+   *   const config = await choice.options(choice.widget.config.DEFAULT_CONFIG, `New ${choice.widget.name}`);
+   *   if (config) this.add(choice.widget, config);
    * });
    */
-  public openSelectWidgetDialog(): Observable<IWidgetChoice | undefined> {
-    const chosen = new Subject<WidgetDefinition>();
-    const payload: IWidgetListPayload = { choose: widget => chosen.next(widget) };
-    const list = this.open<DialogFrameComponent, DialogComponentData>(DialogFrameComponent, {
-      data: { title: 'Add Widget', componentType: WidgetsListComponent, payload },
-      height: 'calc(100% - 30px)',
-      width: 'calc(100% - 30px)',
-      maxWidth: '100%',
-      maxHeight: '100%'
+  public openAddWidgetDialog(handle: (choice: IWidgetChoice) => Promise<void>): void {
+    const list: DialogShellData = {
+      title: 'Add Widget', content: WidgetsListComponent, inputs: { choose: (widget: WidgetDefinition) => handle(choiceOf(widget)) },
+      fullScreenOnPhone: true, confirmDiscard: () => this.confirmDiscard()
+    };
+    const dialog = this.open<DialogShellComponent, DialogShellData, WidgetConfig | false>(DialogShellComponent, { ...FLOW_DIALOG, data: list });
+    // Kept: the dialog forgets it once closed, and a choice can still be handled then.
+    const shell = dialog.componentInstance;
+    const choiceOf = (widget: WidgetDefinition): IWidgetChoice => ({
+      widget,
+      whileLoading: work => (isOpen(dialog) ? shell.whileLoading(work) : work),
+      options: (config, title) => this.optionsOfNewWidget(dialog, shell, list, widget.config, config, title),
+      close: () => dialog.close()
     });
-    return merge(
-      chosen.pipe(map(widget => ({ widget, closeList: () => list.close() }))),
-      list.afterClosed().pipe(map(() => undefined))
-    ).pipe(take(1));
+  }
+
+  private async optionsOfNewWidget(
+    dialog: MatDialogRef<DialogShellComponent, WidgetConfig | false>, shell: DialogShellComponent, list: DialogShellData,
+    widget: WidgetConfigFile, config: WidgetConfig, title: string
+  ): Promise<WidgetConfig | undefined> {
+    if (!isOpen(dialog)) return undefined;
+    const form = await shell.whileLoading(this.loadOptionsForm(widget));
+    // The user can close the dialog while the form loads: then nothing is added.
+    if (!isOpen(dialog)) return undefined;
+    if (!form.hasOptions) {
+      dialog.close();
+      return config;
+    }
+    return new Promise(resolve => {
+      const closed = dialog.afterClosed().subscribe(saved => resolve(saved || undefined));
+      const back = (): void => {
+        closed.unsubscribe();
+        shell.show(list);
+        resolve(undefined);
+      };
+      shell.show({ ...form.step(config, title), action: 'Add', back });
+    });
+  }
+
+  /** Asks whether to lose the changes made in a widget's options. Escape keeps editing. */
+  private confirmDiscard(): Promise<boolean> {
+    const question = this.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
+      data: { title: 'Discard changes?', message: ['The changes to this widget are lost.'], primaryLabel: 'Discard', secondaryLabel: 'Keep editing', textPrimary: true },
+      panelClass: SHELL_PANEL,
+      width: '312px',
+      maxWidth: 'calc(100vw - 32px)'
+    });
+    return firstValueFrom(question.afterClosed(), { defaultValue: false }).then(answer => answer === true);
+  }
+
+  /** The options form of a widget, its code and the widget's own controls loaded: whether it has anything to show, and its step in the dialog shell. */
+  private async loadOptionsForm(widget: WidgetConfigFile): Promise<{ hasOptions: boolean; step: (config: WidgetConfig, title: string) => DialogShellData }> {
+    const form = await import('../../kip-ui/widget-options/widget-options-form/widget-options-form.component');
+    await form.loadOwnControls(widget.OPTIONS ?? []);
+    return {
+      hasOptions: form.hasOptions(widget),
+      step: (config: WidgetConfig, title: string): DialogShellData => ({
+        title,
+        content: form.WidgetOptionsFormComponent,
+        providers: [{ provide: form.WIDGET_OPTIONS_FORM_DATA, useValue: { config, widget } }],
+        action: 'Save'
+      })
+    };
   }
 
   /**
-   * Opens a dialog of a widget: its content is a component of the widget, in KIP's dialog frame (title, close button).
+   * Opens a dialog of a widget: its body is a component of the widget, in KIP's dialog shell (title, close button).
    *
-   * @param data The title, the widget's component (`componentType`) and what the component reads (`payload`).
+   * @param data The title, the widget's component (`content`) and its inputs.
    * @param panelClass CSS class of the dialog's panel, for the widget's own styles.
    * @returns True if the dialog closed with a positive answer.
    * @example
-   * this.dialog.openWidgetDialog({ title, componentType: DialogAisTargetComponent, payload }, 'ais-dialog-panel').subscribe();
+   * this.dialog.openWidgetDialog({ title, content: DialogAisTargetComponent, inputs: { track } }, 'ais-dialog-panel').subscribe();
    */
-  public openWidgetDialog(data: DialogComponentData, panelClass: string): Observable<boolean> {
-    return this.open<DialogFrameComponent, DialogComponentData, boolean>(DialogFrameComponent,
+  public openWidgetDialog(data: DialogShellData, panelClass: string): Observable<boolean> {
+    return this.open<DialogShellComponent, DialogShellData, boolean>(DialogShellComponent,
       {
-        panelClass,
+        panelClass: [SHELL_PANEL, panelClass],
         data: data,
         height: "",
         width: "",
@@ -276,21 +353,24 @@ export class DialogService {
   }
 
   /**
-   * Opens the options dialog of a widget. Its code is loaded on first use: only editing needs it.
+   * Opens the options dialog of a widget: its options form in the dialog shell, with Save. Its code is loaded on first
+   * use: only editing needs it.
    *
    * @param config The config to edit.
    * @param title Title of the dialog, 'Widget Options' by default.
    * @param widget The widget's `.config.ts`: its `DEFAULT_CONFIG` gives the standard options, its `OPTIONS` the others, its
    * `PATHS` describe its paths.
-   * @returns The dialog; it closes with the new config when the user saves.
+   * @returns The dialog; it closes with the new config when the user saves. Undefined for a widget with nothing to set:
+   * no dialog opens.
    * @example
    * const dialog = await this.dialog.openWidgetOptions(config, undefined, definition.config);
    */
-  public async openWidgetOptions(config: WidgetConfig, title?: string, widget?: WidgetConfigFile): Promise<MatDialogRef<unknown, WidgetConfig>> {
-    const { WidgetOptionsDialogComponent, loadOwnControls } = await import('../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component');
-    await loadOwnControls(widget?.OPTIONS ?? []);
-    return this.open<WidgetOptionsDialogComponent, WidgetOptionsDialogData, WidgetConfig>(WidgetOptionsDialogComponent, {
-      minWidth: '50vw', maxWidth: '90vw', closeOnNavigation: true, data: { config, widget: widget ?? { DEFAULT_CONFIG: {} }, title: title ?? 'Widget Options' }
+  public async openWidgetOptions(config: WidgetConfig, title?: string, widget: WidgetConfigFile = { DEFAULT_CONFIG: {} }): Promise<MatDialogRef<unknown, WidgetConfig> | undefined> {
+    const form = await this.loadOptionsForm(widget);
+    if (!form.hasOptions) return undefined;
+    return this.open<DialogShellComponent, DialogShellData, WidgetConfig>(DialogShellComponent, {
+      ...FLOW_DIALOG, closeOnNavigation: true,
+      data: { ...form.step(config, title ?? 'Widget Options'), fullScreenOnPhone: true, confirmDiscard: () => this.confirmDiscard() }
     });
   }
 

@@ -1,29 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { blockingPlugins } from './widget-plugins.util';
+import { pluginsMet } from './widget-plugins.util';
 
-describe('blockingPlugins', () => {
-  const none = { required: [], anyOf: [] };
+describe('pluginsMet', () => {
+  const states = new Map([['tracks', true], ['freeboard-sk', false], ['autopilot', false], ['pypilot', true]]);
 
-  it('gives none for a widget that needs no plugin', () => {
-    expect(blockingPlugins({ requiredPlugins: [] }, null)).toEqual(none);
+  it('needs every required plugin on', () => {
+    expect(pluginsMet({ requiredPlugins: ['tracks'] }, states)).toBe(true);
+    expect(pluginsMet({ requiredPlugins: ['tracks', 'freeboard-sk'] }, states)).toBe(false);
+    expect(pluginsMet({ requiredPlugins: ['missing'] }, states)).toBe(false);
   });
 
-  it('gives each required plugin that is not enabled, once', () => {
-    const states = new Map([['tracks', true], ['freeboard-sk', false]]);
-
-    expect(blockingPlugins({ requiredPlugins: ['tracks', 'freeboard-sk', 'missing', 'freeboard-sk'] }, states))
-      .toEqual({ required: ['freeboard-sk', 'missing'], anyOf: [] });
+  it('needs one any-of plugin on, installed or not', () => {
+    expect(pluginsMet({ anyOfPlugins: ['autopilot', 'pypilot'] }, states)).toBe(true);
+    expect(pluginsMet({ anyOfPlugins: ['autopilot'] }, states)).toBe(false);
+    expect(pluginsMet({ anyOfPlugins: ['missing'] }, states)).toBe(false);
   });
 
-  it('gives all the required plugins when the server does not say which it has', () => {
-    expect(blockingPlugins({ requiredPlugins: ['tracks'], anyOfPlugins: ['autopilot'] }, null)).toEqual({ required: ['tracks'], anyOf: [] });
-  });
-
-  it.each([
-    ['one is enabled', [['autopilot', false], ['pypilot', true]], []],
-    ['none is installed', [], []],
-    ['those installed are disabled', [['autopilot', false]], ['autopilot']]
-  ] as [string, [string, boolean][], string[]][])('for plugins of which one is enough, when %s', (_case, states, anyOf) => {
-    expect(blockingPlugins({ requiredPlugins: [], anyOfPlugins: ['autopilot', 'pypilot'] }, new Map(states))).toEqual({ required: [], anyOf });
+  it('takes no plugin as on when the server did not say, and a widget without plugins as met', () => {
+    expect(pluginsMet({ requiredPlugins: ['tracks'] }, null)).toBe(false);
+    expect(pluginsMet({}, null)).toBe(true);
   });
 });

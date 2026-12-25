@@ -32,7 +32,7 @@ Choose icons that reflect each dashboard’s purpose (e.g. compass for navigatio
 In edit mode, widgets are tinted and outlined, and their controls (buttons, switches, sliders, embedded pages) do not respond. The Chartplotter panel stays usable.
 
 ### What You Can Do in Edit Mode
-- Add a widget (long press empty space → Add Widget): its options open first. **Save** adds it, configured; **Cancel** adds nothing
+- Add a widget (long press empty space → Add Widget): choose it, and its options show in the same window. **Add** adds it, configured; **Cancel** adds nothing, and the back arrow returns to the list. With changes made, closing or going back asks first: **Discard** or **Keep editing**. **Add** with an error opens the tab of the first one, on its field. A widget with nothing to set is added at once. A widget that needs a Signal K plugin shows it on its card, with its state; until the plugin is on, the card says why it cannot be added, and an administrator turns the plugin on with **Turn on** on the card, or opens the Signal K App Store with **Install** when it is not installed
 - Group related widgets in a **Container**: drag widgets in and out of it. A container has the same cells as the dashboard, so widgets keep their size. Its title uses the first row; turn off **Show Label** in its options to use that row for widgets. A widget that does not fit goes back to its place: make the container larger first
 - Move a widget: drag it. On a touch screen, hold it until its outline lights up, then drag. A dashed frame shows where it will go
 - Show the controls of a widget or a container: point at it with the mouse. On a touch screen, tap it: only the one tapped last shows its controls

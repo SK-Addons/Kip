@@ -19,6 +19,7 @@ const DEFINITIONS: WidgetDefinition[] = [
   { ...PLAIN, selector: 'group-widget', load: undefined },
   { ...PLAIN, selector: 'widget-racer', requiredPlugins: ['signalk-racer'] },
   { ...PLAIN, selector: 'widget-anchor', requiredPlugins: ['anchoralarm'] },
+  { ...PLAIN, selector: 'widget-mixed', requiredPlugins: ['a'], anyOfPlugins: ['b', 'c'] },
   {
     ...PLAIN, selector: 'widget-speed', config: {
       DEFAULT_CONFIG: { displayName: 'Speed', paths: { speed: { path: null, source: 'default', sampleTime: 500 } } },
@@ -47,21 +48,48 @@ describe('WidgetService', () => {
       return (plugin: string) => widgets.filter(widget => widget.requiredPlugins?.length === 1 && widget.requiredPlugins[0] === plugin);
     };
 
-    it('lets an administrator choose a widget whose plugin is installed but disabled (adding it offers to enable it)', async () => {
+    it('asks an administrator to turn on a plugin that is installed but off, before the widget can be chosen', async () => {
       const needing = await listFor(true);
       expect(needing('signalk-racer').length).toBeGreaterThan(0);
-      expect(needing('signalk-racer').every(widget => widget.isDependencyValid && widget.dependencyHint === null)).toBe(true);
-      expect(needing('signalk-racer')[0].pluginsStatus[0]).toMatchObject({ name: 'signalk-racer', disabled: true });
+      expect(needing('signalk-racer')[0]).toMatchObject({
+        isDependencyValid: false, verdict: { text: 'Turn on signalk-racer to add this widget.', kind: 'action' }
+      });
+      expect(needing('signalk-racer')[0].pluginsStatus[0]).toEqual({ name: 'signalk-racer', required: true, state: 'off' });
     });
 
     it('greys it for anyone else, saying an admin must enable the plugin', async () => {
       const needing = await listFor(false);
-      expect(needing('signalk-racer').every(widget => !widget.isDependencyValid && widget.dependencyHint === 'an admin must enable it')).toBe(true);
+      expect(needing('signalk-racer').every(widget => !widget.isDependencyValid)).toBe(true);
+      expect(needing('signalk-racer')[0].verdict).toEqual({ text: 'An admin must turn on signalk-racer.', kind: 'locked' });
     });
 
-    it('greys a widget whose plugin is missing, saying an admin must install it (none for an administrator)', async () => {
-      expect((await listFor(false))('anchoralarm').every(widget => !widget.isDependencyValid && widget.dependencyHint === 'an admin must install it')).toBe(true);
-      expect((await listFor(true))('anchoralarm').every(widget => !widget.isDependencyValid && widget.dependencyHint === null)).toBe(true);
+    it('greys a widget whose plugin is missing, saying who must install it', async () => {
+      expect((await listFor(false))('anchoralarm')[0]).toMatchObject({
+        isDependencyValid: false, verdict: { text: 'An admin must install anchoralarm.', kind: 'locked' }
+      });
+      expect((await listFor(true))('anchoralarm')[0]).toMatchObject({
+        isDependencyValid: false, verdict: { text: 'Install anchoralarm to add this widget.', kind: 'action' }
+      });
+    });
+  });
+
+  describe('the verdict of a widget that cannot be chosen', () => {
+    const verdictFor = async (admin: boolean, states: Map<string, boolean> | null, selector: string) => {
+      Object.defineProperty(TestBed.inject(AuthenticationService), 'isAdmin', { value: signal(admin), configurable: true });
+      vi.spyOn(TestBed.inject(PluginConfigClientService), 'getPluginStates').mockResolvedValue(states);
+      return (await service.getKipWidgetsWithStatus()).find(widget => widget.selector === selector)?.verdict;
+    };
+
+    it('names every step, any-of plugins included', async () => {
+      const verdict = await verdictFor(false, new Map([['a', false]]), 'widget-mixed');
+
+      expect(verdict).toEqual({ text: 'An admin must turn on a, then install one of b, c.', kind: 'locked' });
+    });
+
+    it('says the plugins could not be read, instead of asking to install them', async () => {
+      const verdict = await verdictFor(true, null, 'widget-anchor');
+
+      expect(verdict).toEqual({ text: 'The server\'s plugins could not be read. Try again later.', kind: 'unknown' });
     });
   });
 

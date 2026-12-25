@@ -53,7 +53,8 @@ export class WidgetEditService {
   }
 
   /**
-   * Opens the options dialog on a copy of the config: a canceled dialog changes nothing.
+   * Opens the options dialog on a copy of the config: a canceled dialog changes nothing. A widget with nothing to set
+   * says so in a toast instead.
    *
    * @param type The widget's type, e.g. `widget-numeric`: it says what can be set.
    * @param config The widget's current config.
@@ -67,13 +68,19 @@ export class WidgetEditService {
     if (!config || !this._dashboard.isEditMode() || this._isOpen) return;
 
     this._isOpen = true;
+    const definition = this._widgets.getDefinition(type);
     let dialog: Awaited<ReturnType<DialogService['openWidgetOptions']>>;
     try {
-      dialog = await this._dialog.openWidgetOptions(cloneDeep(config), title, this._widgets.getDefinition(type)?.config);
+      dialog = await this._dialog.openWidgetOptions(cloneDeep(config), title, definition?.config);
     } catch (error) {
       this._isOpen = false;
       console.error('[WidgetEditService] Failed to load the options dialog', error);
       this._toast.show('The options could not be loaded. Please try again.', 0, false, 'problem');
+      return;
+    }
+    if (!dialog) {
+      this._isOpen = false;
+      this._toast.show(`${definition?.name ?? 'This widget'} has no options.`);
       return;
     }
     dialog.afterClosed().subscribe(saved => {

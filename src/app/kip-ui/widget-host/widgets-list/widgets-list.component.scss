@@ -1,9 +1,26 @@
-.list-filter {
-  margin-bottom: 20px;
+// The tabs stay at the top, edge to edge; the cards scroll under them.
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
-.dependency-missing {
-  pointer-events: none;
-  opacity: 0.8;
-  background-color: var(--mat-sys-neutral10);
+.categories {
+  flex: none;
+  margin-bottom: 12px;
+}
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--kip-shell-padding) var(--kip-shell-padding);
+}
+
+// Cards of a row share its height, so their plugin blocks line up at the bottom.
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 12px;
+  align-items: stretch;
 }

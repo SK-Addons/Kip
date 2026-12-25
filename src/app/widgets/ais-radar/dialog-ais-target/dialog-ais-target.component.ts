@@ -1,24 +1,19 @@
-import { Component, NgZone, OnDestroy, OnInit, inject, signal } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { Component, NgZone, OnDestroy, OnInit, inject, input, signal } from '@angular/core';
 import { MatDividerModule } from '@angular/material/divider';
 import { DecimalPipe, TitleCasePipe } from '@angular/common';
-import type { DialogComponentData } from '../../../core/interfaces/dialog-data';
 import type { AisAton, AisBasestation, AisSar, AisTrack, AisVessel } from '../../../core/data/ais-processing.service';
 import { UnitsService } from '../../../core/data/units.service';
 
-interface AisDialogPayload {
-  target: AisTrack;
-}
-
 @Component({
   selector: 'dialog-ais-target',
-  imports: [MatDialogModule, MatDividerModule, TitleCasePipe, DecimalPipe],
+  imports: [MatDividerModule, TitleCasePipe, DecimalPipe],
   templateUrl: './dialog-ais-target.component.html',
   styleUrls: ['./dialog-ais-target.component.scss'],
 })
 export class DialogAisTargetComponent implements OnInit, OnDestroy {
   private static readonly CLOCK_INTERVAL_MS = 1000;
-  private readonly data = inject<DialogComponentData>(MAT_DIALOG_DATA);
+  /** The target, as it was when the dialog opened. */
+  public readonly track = input.required<AisTrack>();
   private readonly units = inject(UnitsService);
   private readonly ngZone = inject(NgZone);
   private readonly now = signal(Date.now());
@@ -26,14 +21,6 @@ export class DialogAisTargetComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.startClock();
-  }
-
-  protected get payload(): AisDialogPayload | null {
-    return (this.data?.payload as AisDialogPayload) ?? null;
-  }
-
-  protected get target(): AisTrack | null {
-    return this.payload?.target ?? null;
   }
 
   protected formatDirection(value: number | null | undefined): string {

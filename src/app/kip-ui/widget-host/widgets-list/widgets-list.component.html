@@ -1,29 +1,12 @@
-<div>
-  <mat-button-toggle-group
-    name="widgetCategories"
-    aria-label="Widget categories"
-    [value]="_widgetCategory()"
-    (change)="onCategoryChange($event)"
-    class="list-filter"
-  >
-    @for (category of _widgets.categories; track $index) {
-      <mat-button-toggle [value]="category">
-        {{ category }}
-      </mat-button-toggle>
-    }
-  </mat-button-toggle-group>
-  <div>
-    @for (widgetType of filteredWidgetsList(); track widgetType.selector) {
-      <widget-list-card [class.dependency-missing]="!widgetType.isDependencyValid"
-        [svgIcon]="widgetType.selector"
-        [iconSize]="48"
-        [name]="widgetType.name"
-        [description]="widgetType.description"
-        [pluginDependencyValid]="widgetType.isDependencyValid"
-        [pluginsStatus]="widgetType.pluginsStatus"
-        [dependencyHint]="widgetType.dependencyHint"
-        (click)="onSelectWidget(widgetType)"
-      />
+<nav mat-tab-nav-bar class="categories" [tabPanel]="panel" mat-stretch-tabs="false" mat-align-tabs="center" aria-label="Widget categories">
+  @for (category of categories; track category) {
+    <button mat-tab-link type="button" [active]="category === selectedCategory()" (click)="selectedCategory.set(category)">{{ category }}</button>
+  }
+</nav>
+<mat-tab-nav-panel #panel class="panel">
+  <div class="cards">
+    @for (widget of shownWidgets(); track widget.selector) {
+      <widget-list-card [widget]="widget" [work]="workOf(widget)" [waiting]="!!work()" [appStore]="appStore" (chosen)="onSelectWidget(widget)" (turnOn)="turnOn($event)" />
     }
   </div>
-</div>
+</mat-tab-nav-panel>
