@@ -9,7 +9,7 @@
 </mat-card>
 <mat-form-field>
   <mat-label>Target Autopilot</mat-label>
-  <mat-select placeholder="Select autopilot..." [formField]="instanceField()" (selectionChange)="useModesOf($event.value)">
+  <mat-select [formField]="instanceField()" (selectionChange)="useModesOf($event.value)">
     <mat-option value="">No autopilot</mat-option>
     @for (instance of instances(); track instance) {
       <mat-option [value]="instance">{{ instance | titlecase }}</mat-option>

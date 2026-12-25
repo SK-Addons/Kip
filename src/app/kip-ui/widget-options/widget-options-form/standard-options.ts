@@ -3,7 +3,7 @@ import type { StandardKey, WidgetOption } from '../../../core/widget/widget-opti
 
 /** The options KIP gives every widget, in their order at the top of the Display tab. Restrict to own vessel goes with the paths. */
 const STANDARD_OPTIONS: readonly (WidgetOption & { key: Exclude<StandardKey, 'filterSelfPaths'> })[] = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
+  { kind: 'text', key: 'displayName', label: 'Widget Label', wide: true },
   { kind: 'color', key: 'color', label: 'Color' },
   { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' }
 ];

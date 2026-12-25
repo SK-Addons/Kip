@@ -44,7 +44,6 @@ interface ColumnOption {
 /** A line of text. */
 export interface TextOption<C extends object = object> extends FieldOption<C, string>, ColumnOption {
   kind: 'text';
-  placeholder?: string;
   required?: boolean;
   /** What the text is, for the keyboard of a touch screen. A line of text by default. */
   inputType?: 'url';

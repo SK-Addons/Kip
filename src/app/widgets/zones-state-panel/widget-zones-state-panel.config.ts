@@ -21,7 +21,7 @@ export type ZonesStatePanelConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 const CONTROLS: ListOption<ZonesStatePanelConfig, ZoneControl> = {
   kind: 'list', key: 'controls', label: 'Controls', itemLabel: 'control',
   options: [
-    { kind: 'text', key: 'label', label: 'Label', placeholder: 'Enter a display label...', required: true },
+    { kind: 'text', key: 'label', label: 'Label', required: true },
     { kind: 'color', key: 'color', label: 'Color' },
     { kind: 'path', key: 'path', spec: () => ({ pathType: 'number', zonesOnlyPaths: true }) }
   ],

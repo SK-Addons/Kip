@@ -25,7 +25,7 @@ export type SwitchPanelConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 const CONTROLS: ListOption<SwitchPanelConfig, SwitchControl> = {
   kind: 'list', key: 'controls', label: 'Controls', itemLabel: 'control',
   options: [
-    { kind: 'text', key: 'label', label: 'Label', placeholder: 'Enter a display label...', required: true },
+    { kind: 'text', key: 'label', label: 'Label', required: true },
     {
       kind: 'select', key: 'type', label: 'Type',
       choices: [{ value: 'toggle', label: 'Toggle' }, { value: 'push', label: 'Push' }, { value: 'indicator', label: 'Indicator' }]

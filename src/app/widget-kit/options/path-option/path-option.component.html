@@ -8,7 +8,7 @@
       <span class="optional-label">(optional)</span>
     }
   </mat-label>
-  <input matInput type="text" placeholder="Type to use autocomplete or select from list"
+  <input matInput type="text"
     [formField]="field().path" [matAutocomplete]="pathList" #pathTrigger="matAutocompleteTrigger" (input)="narrowed.set(true); picked.set(false)" />
   <!-- The paths listed, narrowed to one unit: a menu before the field, the unit chosen in its label. The block holds
     one element, so that the field puts it in its place. One list at a time: the click stays on the button, as on the
@@ -68,7 +68,7 @@
 <options-grid class="settings" role="group" aria-label="Path settings">
   <mat-form-field>
     <mat-label>Data Source</mat-label>
-    <mat-select placeholder="Select source" [formField]="field().source">
+    <mat-select [formField]="field().source">
       @for (source of sources(); track source) {
         <mat-option [value]="source">{{ source }}</mat-option>
       }
@@ -80,7 +80,8 @@
   @if (!spec().zonesOnlyPaths) {
     <mat-form-field>
       <mat-label>Sample Time</mat-label>
-      <input matInput type="number" kipNumberField placeholder="Sample time in milliseconds" [formField]="field().sampleTime" />
+      <input matInput type="number" kipNumberField [formField]="field().sampleTime" />
+      <mat-hint>In milliseconds</mat-hint>
       @if (field().sampleTime().errors()[0]; as error) {
         <mat-error>{{ error.message }}</mat-error>
       }

@@ -31,6 +31,8 @@ In the dark theme, `on-surface-variant` is neutral-variant 80, as in the M3 dark
 
 A field keeps the line under it for its hint or its error (Material's default `subscriptSizing: 'fixed'`), so an error never moves the form. That line is the space between fields stacked one under the other: no gap or margin between them. A compact field in a toolbar, such as a search, sets `subscriptSizing="dynamic"`; so does the Configurations page.
 
+The fields of the widget options have no placeholder: their label says what goes in, and an example or a unit goes in the hint line ("In milliseconds").
+
 A number with limits says them in that line ("From 0 to 5"), unless it has a hint of its own; its error says them too.
 
 ## Sections and columns

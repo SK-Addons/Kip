@@ -3,7 +3,7 @@
     <div class="name">{{ rating.id }}</div>
     <mat-form-field class="full-width">
       <mat-label>Array Rated Power (W)</mat-label>
-      <input matInput type="number" kipNumberField placeholder="e.g. 800" [formField]="rating.field" />
+      <input matInput type="number" kipNumberField [formField]="rating.field" />
       <mat-hint>Optional. The Arc layout fills against this; empty uses today's peak.</mat-hint>
       @if (rating.field().errors()[0]; as error) {
         <mat-error>{{ error.message }}</mat-error>

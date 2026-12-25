@@ -1,6 +1,6 @@
 <mat-form-field class="full-width">
   <mat-label>Signal K Path</mat-label>
-  <input matInput type="text" placeholder="Type to use autocomplete or select from list" [formField]="field()" [matAutocomplete]="paths"
+  <input matInput type="text" [formField]="field()" [matAutocomplete]="paths"
     (input)="narrowed.set(true); picked.set(false)" />
   @if (field()().value()) {
     <button mat-icon-button type="button" matIconSuffix aria-label="Clear" (click)="clear()">
@@ -26,7 +26,7 @@
 <div class="row">
   <mat-form-field>
     <mat-label>Source</mat-label>
-    <mat-select placeholder="Select data source" [formField]="source">
+    <mat-select [formField]="source">
       @for (item of sources(); track item) {
         <mat-option [value]="item">{{ item }}</mat-option>
       }
@@ -37,7 +37,7 @@
   </mat-form-field>
   <mat-form-field>
     <mat-label>Display Format</mat-label>
-    <mat-select placeholder="Select unit..." [formField]="unit">
+    <mat-select [formField]="unit">
       @for (group of unitGroups(); track group.group) {
         <mat-optgroup [label]="group.group">
           @for (item of group.units; track item.measure) {
