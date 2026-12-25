@@ -44,12 +44,12 @@ export class WidgetHistorySeriesService {
    * @example const series = await widgetHistory.seriesOf(widget);
    */
   public async seriesOf(widget: IWidget): Promise<IKipSeriesDefinition[]> {
-    if (!widget.config || widget.config.supportAutomaticHistoricalSeries === false) {
+    if (!widget.config) {
       return [];
     }
 
     const series = await this.withPluginSeries(widget.uuid, this.sync.resolveSeriesForWidget(widget));
-    return hasHistoryToShow({ ...widget, config: this.widgets.withListPaths(widget.type, widget.config) }, series) ? series : [];
+    return hasHistoryToShow({ ...widget, config: this.widgets.followedConfig(widget.type, widget.config) }, series) ? series : [];
   }
 
   /**

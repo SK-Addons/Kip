@@ -2,7 +2,7 @@ import { NgComponentOutlet } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import type { FieldTree } from '@angular/forms/signals';
 import type { WidgetOption } from '../../../core/widget/widget-options';
-import { controlOf } from '../option-kinds';
+import { controlOf, takesFullRow } from '../option-kinds';
 
 /**
  * An option of a widget in the options dialog, with the control of its kind.
@@ -14,12 +14,13 @@ import { controlOf } from '../option-kinds';
   templateUrl: './widget-option.component.html',
   styleUrl: './widget-option.component.scss',
   imports: [NgComponentOutlet],
-  host: { '[class.options-grid-span2]': 'option().wide' }
+  host: { '[class.options-grid-span2]': 'fullRow()' }
 })
 export class WidgetOptionComponent {
   public readonly option = input.required<WidgetOption>();
   public readonly field = input.required<FieldTree<unknown>>();
 
   protected readonly control = computed(() => controlOf(this.option()));
+  protected readonly fullRow = computed(() => takesFullRow(this.option()));
   protected readonly inputs = computed(() => (this.option().kind === 'own' ? { field: this.field() } : { option: this.option(), field: this.field() }));
 }

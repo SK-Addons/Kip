@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './group-widget.config';
+import * as config from './group-widget.config';
 import icon from './group-widget.icon.svg';
 
 /** The group of widgets, which the dashboard grid creates itself: it has no component to load. */
@@ -13,6 +13,5 @@ export const groupWidget: WidgetDefinition = {
   defaultWidth: 8,
   defaultHeight: 12,
   category: 'Core',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
 };

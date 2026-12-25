@@ -25,51 +25,36 @@ import { Signal } from '@angular/core';
  *
  * Responsibilities:
  * 1. Resolve the concrete widget view component from WidgetService (by type).
- * 2. Accept a fully-formed static widgetProperties object (no persistence writes).
- * 3. Initialize WidgetRuntimeDirective with ONLY the provided saved/user config (no default merge unless caller already merged).
+ * 2. Accept a static widgetProperties object (no persistence writes).
+ * 3. Initialize WidgetRuntimeDirective as the dashboard host does: the given config over the widget's `DEFAULT_CONFIG`,
+ *    each path described by its `PATHS`.
  * 4. Apply streams + metadata diff configs before the child component is created so its
  *    observe(...) calls succeed immediately.
  * 5. Create the child component and supply the minimal structural inputs: id, type, theme.
  *
  * REQUIRED INPUT: [widgetProperties] as IWidget
- * The object MUST at least include:
  * {
- *   uuid: string;              // unique stable id for this embedded instance
- *   type: string;              // widget type key (must be registered in WidgetService)
- *   config: WidgetConfig;  // complete runtime config (already merged if you need defaults)
+ *   uuid: string;          // unique stable id for this embedded instance
+ *   type: string;          // widget type key (must be registered in WidgetService)
+ *   config: WidgetConfig;  // what differs from the widget's defaults; of a path, what a user would set
  * }
  *
  * IMPORTANT:
  * - Options / bottom sheet / drag / resize / gestures features are intentionally not present.
- * - Default configs are NOT auto-fetched; supply the final config you want rendered.
- * - Streams + metadata operate only on paths/zones present in widgetProperties.config.
  *
  * SIMPLE USAGE:
  *
- * Create a properties object in the parent component:
- *   xteWidgetProps: IWidget = {
- *     uuid: this.id() + '-xte',
+ *   protected readonly xte: IWidget = {
+ *     uuid: 'ap-xte',
  *     type: 'widget-numeric',
  *     config: {
- *       type: 'widget-numeric',
- *       title: 'XTE',
- *       // minimal required numeric widget settings
- *       paths: {
- *         numericPath: {
- *           description: 'Cross Track Error',
- *           path: 'navigation.course.crossTrackError',
- *           pathType: 'number',
- *           convertUnitTo: 'nm',
- *           sampleTime: 1000,
- *           isPathConfigurable: false
- *         }
- *       },
- *       numDecimal: 2
+ *       displayName: 'XTE',
+ *       paths: { numericPath: { path: 'self.navigation.course.calcValues.crossTrackError', source: 'default', sampleTime: 500, convertUnitTo: 'm' } }
  *     }
  *   };
  *
  * In the parent component template use:
- *   <widget-embedded [widgetProperties]="xteWidgetProps"></widget-embedded>
+ *   <widget-embedded [widgetProperties]="xte" />
  */
 export class WidgetEmbeddedComponent implements OnInit, OnDestroy {
   @Input({ required: true }) protected widgetProperties!: IWidget;
@@ -111,11 +96,11 @@ export class WidgetEmbeddedComponent implements OnInit, OnDestroy {
     if (this._destroyed || !component) return; // host torn down while the chunk loaded
 
     // Initialize runtime
-    this._runtime?.initialize?.(undefined, this.widgetProperties.config);
+    this._runtime?.initialize?.(this._widgetService.getDefinition(type)?.config, this.widgetProperties.config);
     const merged = this._runtime?.options();
     if (merged) this.widgetProperties.config = merged;
     // Initial diff-based streams wiring (registrations occur when child calls observe)
-    this._streams?.applyDataConfigDiff?.(merged && this._widgetService.withListPaths(type, merged));
+    this._streams?.applyDataConfigDiff?.(this._runtime?.followed());
 
     if (this.outlet) {
       this.childRef = this.outlet.createComponent(component);

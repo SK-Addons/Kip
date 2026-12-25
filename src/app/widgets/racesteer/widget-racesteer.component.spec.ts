@@ -10,7 +10,9 @@ import type { IPathUpdate } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
 import { SvgRacesteerComponent } from './svg-racesteer/svg-racesteer.component';
 import { WidgetRacesteerComponent } from './widget-racesteer.component';
+import * as racesteer from './widget-racesteer.config';
 import { DEFAULT_CONFIG } from './widget-racesteer.config';
+import { resolvedConfig } from '../../core/widget/widget-paths';
 
 const DIRECTION = 'self.environment.wind.directionTrue';
 
@@ -21,9 +23,9 @@ describe('WidgetRacesteerComponent', () => {
   /** The widget, the values sent to it, and what its dial is given. */
   const create = (config: WidgetConfig = {}, trueWindPath?: string) => {
     const callbacks: Record<string, (update: IPathUpdate) => void> = {};
-    const paths = { ...DEFAULT_CONFIG.paths };
-    if (trueWindPath) paths['trueWindAngle'] = { ...paths['trueWindAngle'], path: trueWindPath };
-    const options = signal<WidgetConfig>({ ...DEFAULT_CONFIG, ...config, paths });
+    const options = signal<WidgetConfig>(resolvedConfig(racesteer, {
+      ...config, ...(trueWindPath && { paths: { trueWindAngle: { ...DEFAULT_CONFIG.paths.trueWindAngle, path: trueWindPath } } })
+    }));
     TestBed.configureTestingModule({
       imports: [WidgetRacesteerComponent],
       providers: [

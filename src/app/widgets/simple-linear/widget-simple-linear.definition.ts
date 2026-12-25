@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-simple-linear.config';
+import * as config from './widget-simple-linear.config';
 import icon from './widget-simple-linear.icon.svg';
 
 export const simpleLinearWidget: WidgetDefinition = {
@@ -9,10 +9,7 @@ export const simpleLinearWidget: WidgetDefinition = {
   icon,
   minWidth: 1,
   minHeight: 2,
-  defaultWidth: 4,
-  defaultHeight: 6,
   category: 'Gauge',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
   load: () => import('./widget-simple-linear.component').then(m => m.WidgetSimpleLinearComponent),
 };

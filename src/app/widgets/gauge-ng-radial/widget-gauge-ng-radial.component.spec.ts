@@ -2,12 +2,13 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { WidgetGaugeNgRadialComponent } from './widget-gauge-ng-radial.component';
-import { DEFAULT_CONFIG } from './widget-gauge-ng-radial.config';
+import * as radial from './widget-gauge-ng-radial.config';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { UnitsService } from '../../core/data/units.service';
 import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
 import type { WidgetConfig } from '../../core/widget/widget-config';
+import { resolvedConfig } from '../../core/widget/widget-paths';
 import type { IPathUpdate } from '../../core/data/data.service';
 import { States, type TState } from '../../core/interfaces/signalk-interfaces';
 
@@ -23,7 +24,7 @@ const THEME = {
 };
 
 function configWith(subType: string, needleStyle: 'cursor' | 'floating' | 'pointer', ignoreZones = false): WidgetConfig {
-  const base = DEFAULT_CONFIG;
+  const base = resolvedConfig(radial, {});
   const paths = base.paths as Record<string, IWidgetPath>;
   return {
     ...base,

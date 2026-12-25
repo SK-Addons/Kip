@@ -65,7 +65,6 @@ export const DEFAULT_CONFIG = {
 export type AisRadarConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<AisRadarConfig> = [
-  { kind: 'color', key: 'color', label: 'Color', wide: true },
   {
     kind: 'select', key: 'ais.viewMode', label: 'View Mode',
     choices: [{ value: 'north-up', label: 'North Up' }, { value: 'course-up', label: 'Course Up' }]
@@ -98,7 +97,7 @@ export const OPTIONS: WidgetOptions<AisRadarConfig> = [
       },
       {
         kind: 'group', label: 'Types of vessels', options: [
-          { kind: 'own', key: 'ais.filters.vesselTypes', wide: true, load: () => import('./vessel-types-option/vessel-types-option.component').then(m => m.VESSEL_TYPES) }
+          { kind: 'own', key: 'ais.filters.vesselTypes', load: () => import('./vessel-types-option/vessel-types-option.component').then(m => m.VESSEL_TYPES) }
         ]
       }
     ]

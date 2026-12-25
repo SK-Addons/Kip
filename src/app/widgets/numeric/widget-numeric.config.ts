@@ -1,23 +1,13 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
+import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
-  supportAutomaticHistoricalSeries: true,
   displayName: 'Gauge Label',
   filterSelfPaths: true,
   paths: {
-    "numericPath": {
-      description: "Numeric Data",
-      path: null,
-      source: null,
-      pathType: "number",
-      suppressBootstrapNull: true,
-      isPathConfigurable: true,
-      convertUnitTo: "unitless",
-      showPathSkUnitsFilter: true,
-      pathSkUnitsFilter: null,
-      sampleTime: 500
-    }
+    numericPath: { path: null, source: null, sampleTime: 500, convertUnitTo: 'unitless' }
   },
   showMax: false,
   showMin: false,
@@ -33,13 +23,14 @@ export const DEFAULT_CONFIG = {
 
 export type NumericConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
+export const PATHS = {
+  numericPath: { description: 'Numeric Data', pathType: 'number', showPathSkUnitsFilter: true, suppressBootstrapNull: true }
+} satisfies WidgetPaths;
+
 export const OPTIONS: WidgetOptions<NumericConfig> = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
-  { kind: 'number', key: 'numDecimal', label: 'Decimal Places', min: 0, max: 5, required: true, wide: true },
+  { ...DECIMAL_PLACES, wide: true },
   { kind: 'toggle', key: 'showMin', label: 'Show Min recorded value' },
   { kind: 'toggle', key: 'showMax', label: 'Show Max recorded value' },
-  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true },
   { kind: 'toggle', key: 'showMiniChart', label: 'Show Background Graph', remark: '(Too many graphs may affect performance)', wide: true },
   { kind: 'number', key: 'yScaleMin', label: 'Suggested Scale Start', required: true },
   { kind: 'number', key: 'yScaleMax', label: 'Suggested Scale End', required: true },

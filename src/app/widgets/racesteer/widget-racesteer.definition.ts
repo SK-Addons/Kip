@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-racesteer.config';
+import * as config from './widget-racesteer.config';
 import icon from './widget-racesteer.icon.svg';
 
 export const racesteerWidget: WidgetDefinition = {
@@ -9,11 +9,9 @@ export const racesteerWidget: WidgetDefinition = {
   icon,
   minWidth: 1,
   minHeight: 2,
-  defaultWidth: 4,
-  defaultHeight: 6,
   category: 'Racing',
   requiredPlugins: ['signalk-polar-performance-plugin'],
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
+  automaticHistory: false,
   load: () => import('./widget-racesteer.component').then(m => m.WidgetRacesteerComponent),
 };

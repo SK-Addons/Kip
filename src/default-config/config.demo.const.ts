@@ -83,14 +83,9 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "filterSelfPaths": true,
               "paths": {
                 "numericPath": {
-                  "description": "Numeric Data",
                   "path": "self.environment.depth.belowTransducer",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
                   "convertUnitTo": "m",
-                  "showPathSkUnitsFilter": true,
-                  "pathSkUnitsFilter": null,
                   "sampleTime": 500
                 }
               },
@@ -123,116 +118,56 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "filterSelfPaths": true,
               "paths": {
                 "headingPath": {
-                  "description": "True Heading",
                   "path": "self.navigation.headingTrue",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
-                  "pathRequired": true,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
                   "convertUnitTo": "deg",
-                  "showConvertUnitTo": false,
                   "sampleTime": 500
                 },
                 "appWindAngle": {
-                  "description": "Apparent Wind Angle",
                   "path": "self.environment.wind.angleApparent",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
-                  "pathRequired": true,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
                   "convertUnitTo": "deg",
-                  "showConvertUnitTo": false,
                   "sampleTime": 500
                 },
                 "appWindSpeed": {
-                  "description": "Apparent Wind Speed",
                   "path": "self.environment.wind.speedApparent",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
-                  "pathRequired": true,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "m/s",
                   "convertUnitTo": "knots",
                   "sampleTime": 500
                 },
                 "trueWindAngle": {
-                  "description": "True Wind Angle",
                   "path": "self.environment.wind.angleTrueWater",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
-                  "pathRequired": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
                   "convertUnitTo": "deg",
-                  "showConvertUnitTo": false,
                   "sampleTime": 500
                 },
                 "trueWindSpeed": {
-                  "description": "True Wind Speed",
                   "path": "self.environment.wind.speedTrue",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
-                  "pathRequired": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "m/s",
                   "convertUnitTo": "knots",
                   "sampleTime": 500
                 },
                 "courseOverGround": {
-                  "description": "True Course Over Ground",
                   "path": "self.navigation.courseOverGroundTrue",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
-                  "pathRequired": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
-                  "showConvertUnitTo": false,
                   "convertUnitTo": "deg",
                   "sampleTime": 500
                 },
                 "nextWaypointBearing": {
-                  "description": "Next Waypoint True Bearing",
                   "path": "self.navigation.course.calcValues.bearingTrue",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": false,
-                  "pathRequired": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
                   "convertUnitTo": "deg",
-                  "showConvertUnitTo": false,
                   "sampleTime": 500
                 },
                 "set": {
-                  "description": "True Drift Set",
                   "path": "self.environment.current.setTrue",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
-                  "pathRequired": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
                   "convertUnitTo": "deg",
-                  "showConvertUnitTo": false,
                   "sampleTime": 500
                 },
                 "drift": {
-                  "description": "Drift Speed Impact",
                   "path": "self.environment.current.drift",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
-                  "pathRequired": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "m/s",
                   "convertUnitTo": "knots",
                   "sampleTime": 500
                 }
@@ -267,13 +202,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "filterSelfPaths": true,
               "paths": {
                 "gaugePath": {
-                  "description": "Numeric Data",
                   "path": "self.navigation.speedOverGround",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
-                  "showPathSkUnitsFilter": true,
-                  "pathSkUnitsFilter": null,
                   "convertUnitTo": "knots",
                   "sampleTime": 500
                 }
@@ -317,14 +247,9 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "filterSelfPaths": true,
               "paths": {
                 "numericPath": {
-                  "description": "Numeric Data",
                   "path": "self.navigation.speedThroughWater",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
                   "convertUnitTo": "knots",
-                  "showPathSkUnitsFilter": true,
-                  "pathSkUnitsFilter": null,
                   "sampleTime": 500
                 }
               },
@@ -407,25 +332,15 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "filterSelfPaths": true,
               "paths": {
                 "longPath": {
-                  "description": "Longitude",
                   "path": "self.navigation.position.longitude",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
                   "convertUnitTo": "longitudeMin",
-                  "showPathSkUnitsFilter": true,
-                  "pathSkUnitsFilter": null,
                   "sampleTime": 500
                 },
                 "latPath": {
-                  "description": "Latitude",
                   "path": "self.navigation.position.latitude",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
                   "convertUnitTo": "latitudeMin",
-                  "showPathSkUnitsFilter": true,
-                  "pathSkUnitsFilter": null,
                   "sampleTime": 500
                 }
               },
@@ -448,13 +363,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "filterSelfPaths": true,
               "paths": {
                 "gaugePath": {
-                  "description": "Numeric Data",
                   "path": "self.electrical.batteries.1.voltage",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
-                  "showPathSkUnitsFilter": true,
-                  "pathSkUnitsFilter": "V",
                   "convertUnitTo": "V",
                   "sampleTime": 500
                 }
@@ -502,14 +412,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "filterSelfPaths": true,
               "paths": {
                 "gaugePath": {
-                  "description": "Numeric Data",
                   "path": "self.navigation.courseOverGroundTrue",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": true,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
-                  "showConvertUnitTo": false,
                   "convertUnitTo": "deg",
                   "sampleTime": 500
                 }
@@ -542,11 +446,8 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "filterSelfPaths": true,
               "paths": {
                 "gaugePath": {
-                  "description": "String Data",
                   "path": "self.navigation.datetime",
                   "source": "default",
-                  "pathType": "Date",
-                  "isPathConfigurable": true,
                   "sampleTime": 500
                 }
               },
@@ -572,141 +473,75 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "filterSelfPaths": true,
               "paths": {
                 "autopilotState": {
-                  "description": "Autopilot State",
                   "path": "self.steering.autopilot.state",
                   "source": "default",
-                  "pathType": "string",
-                  "isPathConfigurable": false,
-                  "showPathSkUnitsFilter": false,
                   "convertUnitTo": "",
                   "sampleTime": 500
                 },
                 "autopilotMode": {
-                  "description": "Autopilot Mode",
                   "path": "self.steering.autopilot.mode",
                   "source": "default",
-                  "pathType": "string",
-                  "isPathConfigurable": false,
-                  "showPathSkUnitsFilter": false,
                   "convertUnitTo": "",
                   "sampleTime": 500
                 },
                 "autopilotEngaged": {
-                  "description": "Autopilot Engaged",
                   "path": "self.steering.autopilot.engaged",
                   "source": "default",
-                  "pathType": "boolean",
-                  "isPathConfigurable": false,
-                  "showPathSkUnitsFilter": false,
                   "convertUnitTo": "",
                   "sampleTime": 500
                 },
                 "autopilotV2Target": {
-                  "description": "Autopilot API v2 Target",
                   "path": "self.steering.autopilot.target",
                   "source": "default",
-                  "pathType": "number",
                   "convertUnitTo": "deg",
-                  "isPathConfigurable": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
                   "sampleTime": 500
                 },
                 "autopilotTargetHeading": {
-                  "description": "Autopilot Target Magnetic Heading",
                   "path": "self.steering.autopilot.target.headingMagnetic",
                   "source": "default",
-                  "pathType": "number",
                   "convertUnitTo": "deg",
-                  "isPathConfigurable": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
                   "sampleTime": 500
                 },
                 "autopilotTargetWindHeading": {
-                  "description": "Autopilot Target Apparent Wind Angle",
                   "path": "self.steering.autopilot.target.windAngleApparent",
                   "source": "default",
-                  "pathType": "number",
                   "convertUnitTo": "deg",
-                  "isPathConfigurable": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
                   "sampleTime": 500
                 },
                 "rudderAngle": {
-                  "description": "Rudder Angle",
                   "path": "self.steering.rudderAngle",
                   "source": "default",
-                  "pathType": "number",
                   "convertUnitTo": "deg",
-                  "isPathConfigurable": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
                   "sampleTime": 500
                 },
                 "courseXte": {
-                  "description": "Cross Track Error",
                   "path": "self.navigation.course.calcValues.crossTrackError",
                   "source": "default",
-                  "pathType": "number",
-                  "isPathConfigurable": false,
                   "convertUnitTo": "m",
-                  "showPathSkUnitsFilter": true,
-                  "pathRequired": false,
-                  "pathSkUnitsFilter": "m",
                   "sampleTime": 500
                 },
                 "headingMag": {
-                  "description": "Magnetic Heading",
                   "path": "self.navigation.headingMagnetic",
                   "source": "default",
-                  "pathType": "number",
                   "convertUnitTo": "deg",
-                  "isPathConfigurable": true,
-                  "pathRequired": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
-                  "showConvertUnitTo": false,
                   "sampleTime": 500
                 },
                 "headingTrue": {
-                  "description": "True Heading",
                   "path": "self.navigation.headingTrue",
                   "source": "default",
-                  "pathType": "number",
                   "convertUnitTo": "deg",
-                  "isPathConfigurable": true,
-                  "pathRequired": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
-                  "showConvertUnitTo": false,
                   "sampleTime": 500
                 },
                 "windAngleApparent": {
-                  "description": "Apparent Wind Angle",
                   "path": "self.environment.wind.angleApparent",
                   "source": "default",
-                  "pathType": "number",
                   "convertUnitTo": "deg",
-                  "isPathConfigurable": true,
-                  "pathRequired": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
-                  "showConvertUnitTo": false,
                   "sampleTime": 500
                 },
                 "windAngleTrueWater": {
-                  "description": "Wind Angle True Water",
                   "path": "self.environment.wind.angleTrueWater",
                   "source": "default",
-                  "pathType": "number",
                   "convertUnitTo": "deg",
-                  "isPathConfigurable": true,
-                  "pathRequired": false,
-                  "showPathSkUnitsFilter": false,
-                  "pathSkUnitsFilter": "rad",
-                  "showConvertUnitTo": false,
                   "sampleTime": 500
                 }
               },

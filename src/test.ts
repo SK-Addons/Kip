@@ -203,6 +203,7 @@ import { WidgetRuntimeDirective } from './app/core/widget/widget-runtime.directi
 import { WidgetDataDirective } from './app/core/widget/widget-data.directive';
 import { ENVIRONMENT_INITIALIZER, signal, inject as diInject, provideZonelessChangeDetection } from '@angular/core';
 import type { WidgetConfig } from './app/core/widget/widget-config';
+import type { WidgetConfigFile } from './app/core/widget/widget-definition';
 // Global provider setup (HttpClient, RouterTestingModule, animation & material stubs, etc.)
 import { TestBed } from '@angular/core/testing';
 import type { Provider } from '@angular/core';
@@ -316,7 +317,7 @@ class WidgetRuntimeDirectiveStub implements Partial<WidgetRuntimeDirective> {
   // Expose API surface commonly used by widgets; provide safe defaults
   public options = signal<WidgetConfig | undefined>({} as unknown as WidgetConfig);
   public setRuntimeConfig(cfg: WidgetConfig | undefined): void { void cfg; }
-  public initialize(defaultCfg: WidgetConfig | undefined, savedCfg: WidgetConfig | undefined): void { void defaultCfg; void savedCfg; }
+  public initialize(widget: WidgetConfigFile | undefined, savedCfg: WidgetConfig | undefined): void { void widget; void savedCfg; }
 }
 
 // Lightweight data directive stub so components can inject it in tests without wiring live data

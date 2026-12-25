@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-tutorial.config';
+import * as config from './widget-tutorial.config';
 import icon from './widget-tutorial.icon.svg';
 
 export const tutorialWidget: WidgetDefinition = {
@@ -9,9 +9,7 @@ export const tutorialWidget: WidgetDefinition = {
   icon,
   minWidth: 4,
   minHeight: 4,
-  defaultWidth: 4,
-  defaultHeight: 6,
   category: 'Component',
-  defaultConfig: DEFAULT_CONFIG,
+  config,
   load: () => import('./widget-tutorial.component').then(m => m.WidgetTutorialComponent),
 };

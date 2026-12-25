@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-position.config';
+import * as config from './widget-position.config';
 import icon from './widget-position.icon.svg';
 
 export const positionWidget: WidgetDefinition = {
@@ -9,10 +9,8 @@ export const positionWidget: WidgetDefinition = {
   icon,
   minWidth: 1,
   minHeight: 2,
-  defaultWidth: 4,
-  defaultHeight: 6,
   category: 'Core',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
+  automaticHistory: false,
   load: () => import('./widget-position.component').then(m => m.WidgetPositionComponent),
 };

@@ -2,7 +2,7 @@ import { inject, Injectable, Type } from '@angular/core';
 import { PluginConfigClientService } from '../plugin/plugin-config-client.service';
 import { AuthenticationService } from '../session/authentication.service';
 import type { WidgetConfig } from './widget-config';
-import { withListPaths } from './widget-options';
+import { followedConfig } from './widget-paths';
 import { WIDGET_CATEGORIES, WIDGET_DEFINITIONS, type WidgetDefinition } from './widget-definition';
 
 /** A plugin a widget needs, as the widget list shows it. */
@@ -65,32 +65,21 @@ export class WidgetService {
     return promise;
   }
 
-  /**
-   * The default config of a widget type.
-   *
-   * @param selector The widget's type, e.g. `widget-numeric`.
-   * @returns Its `defaultConfig`, not to be changed; undefined when the type is unknown.
-   * @example const defaults = widgetService.getDefaultConfig('widget-numeric');
-   */
-  public getDefaultConfig(selector: string): WidgetConfig | undefined {
-    return this.getDefinition(selector)?.defaultConfig;
-  }
-
   /** The definition of a widget type; undefined when it is unknown. */
   public getDefinition(selector: string): WidgetDefinition | undefined {
     return this._definitions.find(widget => widget.selector === selector);
   }
 
   /**
-   * The config of a widget with all the paths it follows in `paths`, those of its lists included (`withListPaths()`).
+   * The config of a widget with all the paths it follows (`followedConfig()` of `widget-paths.ts`), for its type.
    *
    * @param selector The widget's type.
-   * @param config Its config.
+   * @param config Its config, as saved.
    * @returns The config to follow, not to save.
-   * @example this.streams.applyDataConfigDiff(widgetService.withListPaths('widget-boolean-switch', config));
+   * @example const config = widgetService.followedConfig('widget-boolean-switch', widget.config);
    */
-  public withListPaths(selector: string, config: WidgetConfig): WidgetConfig {
-    return withListPaths(config, this.getDefinition(selector)?.options);
+  public followedConfig(selector: string, config: WidgetConfig): WidgetConfig {
+    return followedConfig(this.getDefinition(selector)?.config, config);
   }
 
   /**

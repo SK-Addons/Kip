@@ -1,5 +1,6 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
+import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
   displayName: 'Chart Label',
@@ -34,12 +35,10 @@ export const DEFAULT_CONFIG = {
 export type DataChartConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<DataChartConfig> = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display' },
   { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true },
   {
     kind: 'group', label: 'Series', options: [
-      { kind: 'number', key: 'numDecimal', label: 'Value Decimal Places', min: 0, max: 5, required: true },
+      { ...DECIMAL_PLACES, label: 'Value Decimal Places' },
       { kind: 'toggle', key: 'showDataPoints', label: 'Display Data Points' },
       { kind: 'toggle', key: 'showAverageData', label: 'Display Moving Average' },
       { kind: 'toggle', key: 'trackAgainstAverage', label: 'Track Against Moving Average', enabledWhen: config => config.showAverageData === true },
@@ -67,7 +66,7 @@ export const OPTIONS: WidgetOptions<DataChartConfig> = [
   },
   {
     kind: 'tab', label: 'Dataset', options: [
-      { kind: 'own', key: 'datachartPath', wide: true, load: () => import('./dataset-option/dataset-option.component').then(m => m.DATASET) },
+      { kind: 'own', key: 'datachartPath', load: () => import('./dataset-option/dataset-option.component').then(m => m.DATASET) },
       { kind: 'hint', text: 'Time scale and duration set how much history the chart shows (the chart window). Data is sampled to keep roughly 120 points across the window; very short windows may show fewer points for performance.' },
       {
         kind: 'select', key: 'timeScale', label: 'Time Scale',

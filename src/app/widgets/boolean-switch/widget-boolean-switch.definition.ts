@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-boolean-switch.config';
+import * as config from './widget-boolean-switch.config';
 import icon from './widget-boolean-switch.icon.svg';
 
 export const booleanSwitchWidget: WidgetDefinition = {
@@ -9,10 +9,7 @@ export const booleanSwitchWidget: WidgetDefinition = {
   icon,
   minWidth: 1,
   minHeight: 2,
-  defaultWidth: 4,
-  defaultHeight: 6,
   category: 'Core',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
   load: () => import('./widget-boolean-switch.component').then(m => m.WidgetBooleanSwitchComponent),
 };

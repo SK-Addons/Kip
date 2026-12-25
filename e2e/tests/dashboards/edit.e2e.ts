@@ -21,7 +21,7 @@ const chart = (id: string, path: string, place: { x: number; y: number; w: numbe
 
 const numeric = widget('speed', 'widget-numeric', { x: 6, y: 0, w: 6, h: 6 }, {
   displayName: 'Speed', showMiniChart: true,
-  paths: { numericPath: { description: 'Numeric Data', path: 'self.navigation.speedOverGround', source: 'default', pathType: 'number', isPathConfigurable: true, convertUnitTo: 'knots', sampleTime: 500 } }
+  paths: { numericPath: { path: 'self.navigation.speedOverGround', source: 'default', convertUnitTo: 'knots', sampleTime: 500 } }
 });
 
 const group = {

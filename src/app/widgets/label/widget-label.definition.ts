@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-label.config';
+import * as config from './widget-label.config';
 import icon from './widget-label.icon.svg';
 
 export const labelWidget: WidgetDefinition = {
@@ -9,10 +9,7 @@ export const labelWidget: WidgetDefinition = {
   icon,
   minWidth: 1,
   minHeight: 2,
-  defaultWidth: 4,
-  defaultHeight: 6,
   category: 'Core',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
   load: () => import('./widget-label.component').then(m => m.WidgetLabelComponent),
 };

@@ -35,7 +35,7 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## Data flow
 
-- Discover devices with a wildcard path on the family root of the family descriptor, in `DEFAULT_CONFIG.paths`, built with `deviceDiscoveryPath()`, observed through `WidgetDataDirective`.
+- Discover devices with a wildcard path on the family root of the family descriptor, in `PATHS`, built with `deviceDiscoveryPath()`, observed through `WidgetDataDirective`.
 - Parse paths strictly into device + metric; ignore what does not match. Apply values through typed code, not loose property tables.
 - The directive paces the data: the known paths arrive before `observe()` returns (one first paint), then each path's latest update at most once per the path's `sampleTime` (500 ms by default), without unit conversion. Apply each update as it comes; a widget keeps no queue or timer of its own.
 - Keep the layers apart: raw snapshots → visible devices → view models → template. Templates render view models only. Combined severity is computed in the view model from per-metric states.

@@ -69,7 +69,7 @@ export class WidgetEditService {
     this._isOpen = true;
     let dialog: Awaited<ReturnType<DialogService['openWidgetOptions']>>;
     try {
-      dialog = await this._dialog.openWidgetOptions(cloneDeep(config), title, this._widgets.getDefinition(type)?.options);
+      dialog = await this._dialog.openWidgetOptions(cloneDeep(config), title, this._widgets.getDefinition(type)?.config);
     } catch (error) {
       this._isOpen = false;
       console.error('[WidgetEditService] Failed to load the options dialog', error);

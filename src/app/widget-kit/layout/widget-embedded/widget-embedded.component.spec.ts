@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 import { WidgetEmbeddedComponent } from './widget-embedded.component';
 import { WidgetService } from '../../../core/widget/widget.service';
+import { WidgetRuntimeDirective } from '../../../core/widget/widget-runtime.directive';
 import { ThemeService } from '../../../core/theme/theme.service';
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
@@ -24,12 +25,13 @@ class TestLazyWidgetComponent {
 describe('WidgetEmbeddedComponent', () => {
   let fixture: ComponentFixture<WidgetEmbeddedComponent>;
   const getComponentType = vi.fn();
+  const getDefinition = vi.fn();
 
   const setup = async () => {
     await TestBed.configureTestingModule({
       imports: [WidgetEmbeddedComponent],
       providers: [
-        { provide: WidgetService, useValue: { getComponentType, withListPaths: (_type: string, config: unknown) => config } },
+        { provide: WidgetService, useValue: { getComponentType, getDefinition } },
         { provide: ThemeService, useValue: { cssThemeColorRoles$: of({ contrast: '#fff' }) } },
         // Mocked so the streams/metadata host directives don't construct the real DataService chain.
         { provide: DataService, useValue: {} },
@@ -64,6 +66,29 @@ describe('WidgetEmbeddedComponent', () => {
     // After the (mocked) import resolves, the child widget is created and rendered.
     expect(getComponentType).toHaveBeenCalledWith('test-lazy-widget');
     expect(fixture.nativeElement.querySelector('.test-lazy-widget')?.textContent).toContain('loaded');
+  });
+
+  it('gives the widget its config over its defaults, each path described by the widget', async () => {
+    getComponentType.mockResolvedValue(TestLazyWidgetComponent as Type<unknown>);
+    getDefinition.mockReturnValue({
+      config: {
+        DEFAULT_CONFIG: { color: 'contrast', paths: { numericPath: { path: null, source: 'default', sampleTime: 500 } } },
+        PATHS: { numericPath: { description: 'Numeric Data', pathType: 'number' } }
+      }
+    });
+    await setup();
+    fixture.componentRef.setInput('widgetProperties', {
+      uuid: 'embedded-1', type: 'test-lazy-widget', config: { paths: { numericPath: { path: 'self.navigation.speedOverGround', source: 'default', sampleTime: 500 } } }
+    } as IWidget);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const runtime = fixture.debugElement.injector.get(WidgetRuntimeDirective);
+    expect(runtime.options()).toMatchObject({
+      color: 'contrast',
+      paths: { numericPath: { path: 'self.navigation.speedOverGround', pathType: 'number', isPathConfigurable: true } }
+    });
   });
 
   it('does not create a child when the component type fails to resolve', async () => {

@@ -1,22 +1,13 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
+import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
-  supportAutomaticHistoricalSeries: true,
   displayName: 'Gauge Label',
   filterSelfPaths: true,
   paths: {
-    gaugePath: {
-      description: 'Numeric Data',
-      path: null,
-      source: null,
-      pathType: 'number',
-      isPathConfigurable: true,
-      showPathSkUnitsFilter: true,
-      pathSkUnitsFilter: null,
-      convertUnitTo: 'unitless',
-      sampleTime: 500
-    }
+    gaugePath: { path: null, source: null, sampleTime: 500, convertUnitTo: 'unitless' }
   },
   displayScale: { type: 'linear', lower: 0, upper: 100 },
   gauge: {
@@ -33,12 +24,14 @@ export const DEFAULT_CONFIG = {
 
 export type GaugeSteelConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
+export const PATHS = {
+  gaugePath: { description: 'Numeric Data', pathType: 'number', showPathSkUnitsFilter: true }
+} satisfies WidgetPaths;
+
 export const OPTIONS: WidgetOptions<GaugeSteelConfig> = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
   { kind: 'number', key: 'displayScale.lower', label: 'Scale Start', placeholder: 'Enter number...' },
   { kind: 'number', key: 'displayScale.upper', label: 'Scale End', placeholder: 'Enter number...' },
-  { kind: 'number', key: 'numDecimal', label: 'Decimal Places', min: 0, max: 5, required: true },
-  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
+  DECIMAL_PLACES,
   {
     kind: 'select', key: 'gauge.backgroundColor', label: 'Background Style',
     choices: [

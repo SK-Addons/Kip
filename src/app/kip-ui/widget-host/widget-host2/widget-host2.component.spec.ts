@@ -74,9 +74,7 @@ describe('WidgetHost2Component', () => {
     };
     let widgetServiceMock: {
         getComponentType: Mock;
-        getDefaultConfig: Mock;
         getDefinition: Mock;
-        withListPaths: Mock;
     };
     let testWidget: IWidget;
 
@@ -104,9 +102,7 @@ describe('WidgetHost2Component', () => {
         };
         widgetServiceMock = {
             getComponentType: vi.fn().mockReturnValue(undefined),
-            getDefaultConfig: vi.fn().mockReturnValue({}),
-            getDefinition: vi.fn(),
-            withListPaths: vi.fn((_type: string, config: unknown) => config)
+            getDefinition: vi.fn()
         };
 
         await TestBed.configureTestingModule({

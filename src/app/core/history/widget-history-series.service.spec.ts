@@ -41,18 +41,18 @@ describe('WidgetHistorySeriesService', () => {
   let getSeriesDefinitions: Mock;
   let getPaths: Mock;
   let getValues: Mock;
-  let withListPaths: Mock;
+  let followedConfig: Mock;
 
   beforeEach(() => {
     resolveSeriesForWidget = vi.fn().mockReturnValue([]);
     getSeriesDefinitions = vi.fn().mockResolvedValue([]);
     getPaths = vi.fn().mockResolvedValue([]);
     getValues = vi.fn().mockResolvedValue(null);
-    withListPaths = vi.fn((_type: string, config: WidgetConfig) => config);
+    followedConfig = vi.fn((_type: string, config: WidgetConfig) => config);
     TestBed.configureTestingModule({
       providers: [
         { provide: DashboardHistorySeriesSyncService, useValue: { resolveSeriesForWidget } },
-        { provide: WidgetService, useValue: { withListPaths } },
+        { provide: WidgetService, useValue: { followedConfig } },
         { provide: KipSeriesApiClientService, useValue: { getSeriesDefinitions } },
         { provide: HistoryApiClientService, useValue: { getPaths, getValues } }
       ]
@@ -76,14 +76,13 @@ describe('WidgetHistorySeriesService', () => {
     it('reads the paths of the items of a list too', async () => {
       const series = [concrete('self.navigation.speedThroughWater')];
       resolveSeriesForWidget.mockReturnValue(series);
-      withListPaths.mockReturnValueOnce({ paths: { row: { path: 'self.navigation.speedThroughWater', pathType: 'number' } } });
+      followedConfig.mockReturnValueOnce({ paths: { row: { path: 'self.navigation.speedThroughWater', pathType: 'number' } } });
 
       expect(await service.seriesOf(widget({}))).toEqual(series);
     });
 
     it.each([
       ['has no numeric path', onPath('string'), true],
-      ['turns history off', onPath('number', { supportAutomaticHistoricalSeries: false }), true],
       ['has no config', widget(undefined), true],
       ['has only disabled series', onPath('number'), false]
     ])('gives none when the widget %s', async (_case, shownWidget, enabled) => {

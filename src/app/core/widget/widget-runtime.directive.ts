@@ -1,45 +1,36 @@
 import { Directive, computed, signal } from '@angular/core';
-import { cloneDeep, merge } from 'lodash-es';
 import type { WidgetConfig } from './widget-config';
+import type { WidgetConfigFile } from './widget-definition';
+import { withListPaths } from './widget-options';
+import { resolvedConfig, savedConfig } from './widget-paths';
 
 /**
- * A path the widget declares not configurable (`isPathConfigurable: false`) belongs to the code:
- * its default replaces whatever a saved config holds, so a changed root or sample time in the code
- * reaches widgets saved before.
+ * The config a widget works with: its saved config (possibly being edited) over its `DEFAULT_CONFIG`, each path described by
+ * its `PATHS` (`resolvedConfig()`).
  */
-function withFixedPaths(merged: WidgetConfig, base: WidgetConfig): WidgetConfig {
-  const defaults = base.paths;
-  if (!defaults || !merged.paths) return merged;
-  for (const [key, path] of Object.entries(defaults)) {
-    if (path?.isPathConfigurable === false) merged.paths[key] = cloneDeep(path);
-  }
-  return merged;
-}
-
 @Directive({
   selector: '[widget-runtime]',
   exportAs: 'widgetRuntime'
 })
-/**
- * Runtime directive merges a widget's default configuration with the (possibly user-edited)
- * saved configuration.
- */
 export class WidgetRuntimeDirective {
-  // Default config input (the `defaultConfig` of the widget's definition)
-  protected defaultConfig = signal<WidgetConfig | undefined>(undefined);
-
-  // Internal runtime config
-  private _runtimeConfig = signal<WidgetConfig | undefined>(undefined);
-  /**
-   * Merged runtime options (default + user). Returns identical object instance when
-   * neither underlying reference changed, enabling efficient consumers.
-   */
-  public options = computed<WidgetConfig | undefined>(() => {
-    const base = this.defaultConfig();
+  /** The widget's `.config.ts`. */
+  private readonly widget = signal<WidgetConfigFile | undefined>(undefined);
+  private readonly _runtimeConfig = signal<WidgetConfig | undefined>(undefined);
+  /** The config the widget works with: a new object only when the saved config or the widget changes. */
+  public readonly options = computed<WidgetConfig | undefined>(() => {
+    const widget = this.widget();
     const user = this._runtimeConfig();
-    return base && user
-      ? withFixedPaths(merge(cloneDeep(base), cloneDeep(user)), base)
-      : cloneDeep(base ?? user);
+    return widget || user ? resolvedConfig(widget, user) : undefined;
+  });
+  /** The config as the dashboard saves it (`savedConfig()`). */
+  public readonly saved = computed<WidgetConfig | undefined>(() => {
+    const config = this.options();
+    return config && savedConfig(this.widget(), config);
+  });
+  /** The config whose paths the live data follows, those of the widget's lists included (`withListPaths()`). */
+  public readonly followed = computed<WidgetConfig | undefined>(() => {
+    const config = this.options();
+    return config && withListPaths(config, this.widget()?.OPTIONS);
   });
 
   /** Set (replace) the user runtime portion of the configuration. */
@@ -47,9 +38,15 @@ export class WidgetRuntimeDirective {
     this._runtimeConfig.set(cfg);
   }
 
-  /** Seed both default and saved configs (called once by Host2 before child creation). */
-  public initialize(defaultCfg: WidgetConfig | undefined, savedCfg: WidgetConfig | undefined): void {
-    if (defaultCfg) this.defaultConfig.set(defaultCfg);
+  /**
+   * Gives the widget's `.config.ts` and its saved config, before the widget is created.
+   *
+   * @param widget The widget's `.config.ts`; undefined to work with the saved config alone.
+   * @param savedCfg The saved config.
+   * @example this.runtime.initialize(widgetService.getDefinition(type)?.config, widget.config);
+   */
+  public initialize(widget: WidgetConfigFile | undefined, savedCfg: WidgetConfig | undefined): void {
+    if (widget) this.widget.set(widget);
     if (savedCfg) this._runtimeConfig.set(savedCfg);
   }
 }

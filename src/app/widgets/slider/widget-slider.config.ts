@@ -1,24 +1,13 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
+import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
-  supportAutomaticHistoricalSeries: false,
   displayName: 'Slider Label',
   filterSelfPaths: true,
   paths: {
-    'gaugePath': {
-      description: 'PUT Supported Numeric Path. IMPORTANT: Format must be set to (base)',
-      path: null,
-      source: null,
-      pathType: 'number',
-      isPathConfigurable: true,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: null,
-      showConvertUnitTo: false,
-      convertUnitTo: undefined,
-      supportsPut: true,
-      sampleTime: 500
-    }
+    gaugePath: { path: null, source: null, sampleTime: 500 }
   },
   displayScale: {
     lower: 0,
@@ -32,14 +21,17 @@ export const DEFAULT_CONFIG = {
 
 export type SliderConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
+export const PATHS = {
+  // The slider sends the value as Signal K has it: no conversion.
+  gaugePath: { description: 'PUT Supported Numeric Path', pathType: 'number', convertUnitTo: 'unitless', supportsPut: true }
+} satisfies WidgetPaths;
+
 export const OPTIONS: WidgetOptions<SliderConfig> = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
   { kind: 'number', key: 'displayScale.lower', label: 'Scale Start', placeholder: 'Enter number...' },
   { kind: 'number', key: 'displayScale.upper', label: 'Scale End', placeholder: 'Enter number...' },
   {
     kind: 'select', key: 'sliderValueDisplay', label: 'Value Display',
     choices: [{ value: 'percent', label: 'Percentage' }, { value: 'value', label: 'Value' }, { value: 'none', label: 'None' }]
   },
-  { kind: 'number', key: 'numDecimal', label: 'Decimal Places', min: 0, max: 5, required: true, enabledWhen: config => config.sliderValueDisplay === 'value' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true }
+  { ...DECIMAL_PLACES, enabledWhen: config => config.sliderValueDisplay === 'value' }
 ];

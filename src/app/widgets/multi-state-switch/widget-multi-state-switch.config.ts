@@ -1,4 +1,5 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
@@ -6,28 +7,17 @@ export const DEFAULT_CONFIG = {
   showLabel: true,
   filterSelfPaths: true,
   paths: {
-    controlPath: {
-      description: 'Multi-state control path',
-      path: null,
-      source: null,
-      pathType: 'multiple',
-      supportsPut: true,
-      isPathConfigurable: true,
-      pathRequired: true,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: null,
-      showConvertUnitTo: false,
-      convertUnitTo: undefined,
-      sampleTime: 500
-    }
+    controlPath: { path: null, source: null, sampleTime: 500 }
   },
   color: 'contrast',
 } satisfies WidgetConfig;
 
 export type MultiStateSwitchConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
+export const PATHS = {
+  controlPath: { description: 'Multi-state control path', pathType: 'multiple', supportsPut: true }
+} satisfies WidgetPaths;
+
 export const OPTIONS: WidgetOptions<MultiStateSwitchConfig> = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display' },
-  { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true }
+  { kind: 'toggle', key: 'showLabel', label: 'Show Label' }
 ];

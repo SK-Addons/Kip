@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-racer-timer.config';
+import * as config from './widget-racer-timer.config';
 import icon from './widget-racer-timer.icon.svg';
 
 export const racerTimerWidget: WidgetDefinition = {
@@ -9,11 +9,10 @@ export const racerTimerWidget: WidgetDefinition = {
   icon,
   minWidth: 4,
   minHeight: 4,
-  defaultWidth: 4,
   defaultHeight: 4,
   requiredPlugins: ['signalk-racer'],
   category: 'Racing',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
+  automaticHistory: false,
   load: () => import('./widget-racer-timer.component').then(m => m.WidgetRacerTimerComponent),
 };

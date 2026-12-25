@@ -2,6 +2,8 @@ import { getElectricalWidgetFamilyDescriptor } from '../contracts/electrical-wid
 import type { IKipConcreteSeriesDefinition, IKipSeriesDefinition, IKipTemplateSeriesDefinition, TElectricalFamilyKey } from '../contracts/kip-series-contract';
 import type { IWidget } from '../interfaces/widgets-interface';
 import type { WidgetConfig } from '../widget/widget-config';
+import type { WidgetDefinition } from '../widget/widget-definition';
+import { followedConfig } from '../widget/widget-paths';
 import { normalizeTrackedDevices } from '../utils/tracked-devices.util';
 import { isWildcardPath } from '../utils/wildcard-path.util';
 import { datasetsForWidget } from './widget-dataset-orchestrator.service';
@@ -29,18 +31,17 @@ const CHART_SERIES: Record<string, readonly string[]> = {
  * The history series the KIP plugin records for a widget:
  * - a chart: one per dataset;
  * - an electrical widget: one template, that the plugin expands into one series per device and metric;
- * - any other widget: one per numeric path and source, unless the widget opts out (`supportAutomaticHistoricalSeries`).
+ * - any other widget: one per numeric path and source, unless its definition opts out (`automaticHistory`).
  *
  * @param widget The widget, with its saved config.
- * @param defaults The `DEFAULT_CONFIG` of its type, for the keys its config lacks.
+ * @param definition The definition of its type: its config file completes and describes the saved config.
  * @returns The series; empty when there is nothing to record.
- * @example const series = seriesForWidget(widget, widgetService.getDefaultConfig(widget.type));
+ * @example const series = seriesForWidget(widget, widgetService.getDefinition(widget.type));
  */
-export function seriesForWidget(widget: IWidget | null | undefined, defaults?: WidgetConfig): IKipSeriesDefinition[] {
-  if (!widget?.type || !widget.uuid) return [];
+export function seriesForWidget(widget: IWidget | null | undefined, definition?: Pick<WidgetDefinition, 'config' | 'automaticHistory'>): IKipSeriesDefinition[] {
+  if (!widget?.type || !widget.uuid || definition?.automaticHistory === false) return [];
   const { uuid, type } = widget;
-  const cfg: WidgetConfig = { ...defaults, ...widget.config, paths: widget.config?.paths ?? defaults?.paths };
-  if (cfg.supportAutomaticHistoricalSeries === false) return [];
+  const cfg = followedConfig(definition?.config, widget.config);
 
   const chartSeries = CHART_SERIES[type];
   if (chartSeries) {

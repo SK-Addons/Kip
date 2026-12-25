@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-anchor-alarm.config';
+import * as config from './widget-anchor-alarm.config';
 import icon from './widget-anchor-alarm.icon.svg';
 
 export const anchorAlarmWidget: WidgetDefinition = {
@@ -13,6 +13,6 @@ export const anchorAlarmWidget: WidgetDefinition = {
   defaultHeight: 14,
   category: 'Component',
   requiredPlugins: ['anchoralarm'],
-  defaultConfig: DEFAULT_CONFIG,
+  config,
   load: () => import('./widget-anchor-alarm.component').then(m => m.WidgetAnchorAlarmComponent),
 };

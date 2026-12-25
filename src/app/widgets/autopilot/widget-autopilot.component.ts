@@ -27,7 +27,6 @@ import { TitleCasePipe } from '@angular/common';
 import { IWidget } from '../../core/interfaces/widgets-interface';
 import { SvgAutopilotComponent } from './svg-autopilot/svg-autopilot.component';
 import { SignalkRequestsService, skRequest } from '../../core/signalk/signalk-requests.service';
-import { isEqual } from 'lodash-es';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { IV1CommandDefinition, V1CommandsMap, TApMode } from './autopilot.interfaces';
 import { AutopilotApiClientService, steeringModes } from '../../core/signalk/autopilot-api-client.service';
@@ -36,7 +35,7 @@ import { ITheme } from '../../core/theme/theme.service';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { WidgetEmbeddedComponent } from '../../widget-kit/layout/widget-embedded/widget-embedded.component';
-import { DEFAULT_CONFIG } from './widget-autopilot.config';
+import { DEFAULT_CONFIG, PATHS } from './widget-autopilot.config';
 
 interface MenuItem {
   label: string;
@@ -45,11 +44,6 @@ interface MenuItem {
   isCancel?: boolean;
   disabled?: boolean;
 }
-
-// Shared constants for API paths and configuration
-const API_PATHS = {
-  V1_MODE_PATH: 'self.steering.autopilot.state'
-} as const;
 
 const COMMANDS: V1CommandsMap = {
   "auto":    {"path":"self.steering.autopilot.state","value":"auto"},
@@ -120,7 +114,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   public theme = input.required<ITheme>();
 
   // Exposed for template access (displayName)
-  protected readonly config = widgetConfig(DEFAULT_CONFIG);
+  protected readonly config = widgetConfig(DEFAULT_CONFIG, PATHS);
   private readonly streams = inject(WidgetDataDirective);
 
   private readonly _requests = inject(SignalkRequestsService);
@@ -275,118 +269,44 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   protected readonly itemHeight = 60;
   protected readonly padding = 20;
 
-  // Integrated widget properties
-  private embedWidgetColor = 'contrast';
-  protected nextWptProperties = signal<IWidget>({
-    type: "widget-position",
-    uuid: "db473695-42b1-4435-9d3d-ac2f27bf9665",
+  // The widgets shown inside the autopilot: what differs from their defaults.
+  protected readonly nextWpt: IWidget = {
+    type: 'widget-position',
+    uuid: 'db473695-42b1-4435-9d3d-ac2f27bf9665',
     config: {
-      displayName: "Next WPT",
-      filterSelfPaths: true,
+      displayName: 'Next WPT',
       paths: {
-        "longPath": {
-          description: "Longitude",
-          path: "self.navigation.courseGreatCircle.nextPoint.position.longitude",
-          source: "default",
-          pathType: "number",
-          isPathConfigurable: true,
-          convertUnitTo: "longitudeMin",
-          showPathSkUnitsFilter: true,
-          pathSkUnitsFilter: null,
-          sampleTime: 500
-        },
-        "latPath": {
-          description: "Latitude",
-          path: "self.navigation.courseGreatCircle.nextPoint.position.latitude",
-          source: "default",
-          pathType: "number",
-          isPathConfigurable: true,
-          convertUnitTo: "latitudeMin",
-          showPathSkUnitsFilter: true,
-          pathSkUnitsFilter: null,
-          sampleTime: 500
-        }
-      },
-      color: this.embedWidgetColor
+        longPath: { path: 'self.navigation.courseGreatCircle.nextPoint.position.longitude', source: 'default', sampleTime: 500, convertUnitTo: 'longitudeMin' },
+        latPath: { path: 'self.navigation.courseGreatCircle.nextPoint.position.latitude', source: 'default', sampleTime: 500, convertUnitTo: 'latitudeMin' }
+      }
     }
-  }, {equal: isEqual});
-  protected etaProperties = signal<IWidget>({
-    type: "widget-datetime",
-    uuid: "544ca35d-18bf-4a90-9aa8-b12312e3fc60",
+  };
+  protected readonly eta: IWidget = {
+    type: 'widget-datetime',
+    uuid: '544ca35d-18bf-4a90-9aa8-b12312e3fc60',
     config: {
-      displayName: "ETA",
-      filterSelfPaths: true,
-      paths: {
-        gaugePath: {
-          description: "Estimated Time Of Arrival Date",
-          path: "self.navigation.course.calcValues.estimatedTimeOfArrival",
-          source: "default",
-          pathType: "Date",
-          isPathConfigurable: true,
-          sampleTime: 500
-        }
-      },
-      dateFormat: "EEE HH:mm",
-      dateTimezone: "System Timezone -",
-      color: this.embedWidgetColor
+      displayName: 'ETA',
+      paths: { gaugePath: { path: 'self.navigation.course.calcValues.estimatedTimeOfArrival', source: 'default', sampleTime: 500 } },
+      dateFormat: 'EEE HH:mm',
+      dateTimezone: 'System Timezone -'
     }
-  }, {equal: isEqual});
-  protected dtwProperties = signal<IWidget>({
-    type : "widget-numeric",
-    uuid : "ee02ef2f-ee23-41a7-b0b1-0928dc28864d",
-    config : {
-      displayName  : "DTWpt",
-      filterSelfPaths  : true,
-      paths  : {
-        numericPath  : {
-          description  : "Distance To Waypoint",
-          path  : "self.navigation.course.calcValues.distance",
-          source  : "default",
-          pathType  : "number",
-          isPathConfigurable  : true,
-          convertUnitTo  : "nm",
-          showPathSkUnitsFilter  : true,
-          pathSkUnitsFilter  : null,
-          sampleTime  : 500
-        }
-      },
-      showMax  : false,
-      showMin  : false,
-      numDecimal  : 1,
-      numInt  : 1,
-      showMiniChart: false,
-      color  : this.embedWidgetColor,
-      ignoreZones  : false
-    }
-  }, {equal: isEqual});
-  protected xteProperties = signal<IWidget>({
-    type: "widget-numeric",
-    uuid: "9234856b-7573-4154-a44f-3baf7c6f119c",
+  };
+  protected readonly dtw: IWidget = {
+    type: 'widget-numeric',
+    uuid: 'ee02ef2f-ee23-41a7-b0b1-0928dc28864d',
     config: {
-      displayName: "XTE",
-      filterSelfPaths: true,
-      paths: {
-        numericPath: {
-          description: "Cross Track Error",
-          path: "self.navigation.course.calcValues.crossTrackError",
-          source: "default",
-          pathType: "number",
-          isPathConfigurable: true,
-          convertUnitTo: "m",
-          showPathSkUnitsFilter: true,
-          pathSkUnitsFilter: null,
-          sampleTime: 500
-        }
-      },
-      showMax: false,
-      showMin: false,
-      numDecimal: 1,
-      numInt: 1,
-      showMiniChart: false,
-      color: this.embedWidgetColor,
-      ignoreZones: false
+      displayName: 'DTWpt',
+      paths: { numericPath: { path: 'self.navigation.course.calcValues.distance', source: 'default', sampleTime: 500, convertUnitTo: 'nm' } }
     }
-  }, {equal: isEqual});
+  };
+  protected readonly xte: IWidget = {
+    type: 'widget-numeric',
+    uuid: '9234856b-7573-4154-a44f-3baf7c6f119c',
+    config: {
+      displayName: 'XTE',
+      paths: { numericPath: { path: 'self.navigation.course.calcValues.crossTrackError', source: 'default', sampleTime: 500, convertUnitTo: 'm' } }
+    }
+  };
 
   constructor() {
     effect(() => {
@@ -534,9 +454,8 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   }
 
   private startV1Subscriptions(): void {
-    // For V1, we use this single legacy path
-    this.config().paths.autopilotMode.path = API_PATHS.V1_MODE_PATH;
-    this.streams.observe('autopilotMode', newValue => {
+    // V1 publishes its mode on the state path.
+    this.streams.observe('autopilotState', newValue => {
       if (newValue.data?.value) {
         this.apMode.set(newValue.data.value);
       } else {

@@ -11,7 +11,6 @@ export const DEFAULT_CONFIG = {
 export type WindtrendsChartConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<WindtrendsChartConfig> = [
-  { kind: 'color', key: 'color', label: 'Wind Speed Color', wide: true },
   {
     kind: 'select', key: 'directionStyle', label: 'Wind Direction Style', wide: true,
     choices: [{ value: 'wave', label: 'Wave' }, { value: 'bars', label: 'Bars' }]

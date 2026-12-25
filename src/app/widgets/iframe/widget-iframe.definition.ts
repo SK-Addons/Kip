@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-iframe.config';
+import * as config from './widget-iframe.config';
 import icon from './widget-iframe.icon.svg';
 
 export const iframeWidget: WidgetDefinition = {
@@ -9,10 +9,7 @@ export const iframeWidget: WidgetDefinition = {
   icon,
   minWidth: 1,
   minHeight: 2,
-  defaultWidth: 4,
-  defaultHeight: 6,
   category: 'Component',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
   load: () => import('./widget-iframe.component').then(m => m.WidgetIframeComponent),
 };

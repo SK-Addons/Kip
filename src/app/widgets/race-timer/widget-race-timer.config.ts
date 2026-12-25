@@ -10,6 +10,5 @@ export const DEFAULT_CONFIG = {
 export type RaceTimerConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<RaceTimerConfig> = [
-  { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true }
+  { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' }
 ];

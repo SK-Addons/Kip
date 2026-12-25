@@ -1,148 +1,20 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
-  supportAutomaticHistoricalSeries: false,
   filterSelfPaths: true,
   paths: {
-    headingPath: {
-      description: 'True Heading',
-      path: 'self.navigation.headingTrue',
-      source: 'default',
-      pathType: 'number',
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      convertUnitTo: 'deg',
-      showConvertUnitTo: false,
-      sampleTime: 1000
-    },
-    appWindAngle: {
-      description: 'Apparent Wind Angle',
-      path: 'self.environment.wind.angleApparent',
-      source: 'default',
-      pathType: 'number',
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      convertUnitTo: 'deg',
-      showConvertUnitTo: false,
-      sampleTime: 1000
-    },
-    appWindSpeed: {
-      description: 'Apparent Wind Speed',
-      path: 'self.environment.wind.speedApparent',
-      source: 'default',
-      pathType: 'number',
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'm/s',
-      convertUnitTo: 'knots',
-      sampleTime: 1000
-    },
-    trueWindAngle: {
-      description: 'True Wind Angle',
-      path: 'self.environment.wind.angleTrueWater',
-      source: 'default',
-      pathType: 'number',
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      convertUnitTo: 'deg',
-      showConvertUnitTo: false,
-      sampleTime: 1000
-    },
-    trueWindSpeed: {
-      description: 'True Wind Speed',
-      path: 'self.environment.wind.speedTrue',
-      source: 'default',
-      pathType: 'number',
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'm/s',
-      convertUnitTo: 'knots',
-      sampleTime: 1000
-    },
-    courseOverGround: {
-      description: 'True Course Over Ground',
-      path: 'self.navigation.courseOverGroundTrue',
-      source: 'default',
-      pathType: 'number',
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      showConvertUnitTo: false,
-      convertUnitTo: 'deg',
-      sampleTime: 1000
-    },
-    nextWaypointBearing: {
-      description: 'Next Waypoint True Bearing',
-      path: 'self.navigation.course.calcValues.bearingTrue',
-      source: 'default',
-      pathType: 'number',
-      isPathConfigurable: false,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      convertUnitTo: 'deg',
-      showConvertUnitTo: false,
-      sampleTime: 1000
-    },
-    set: {
-      description: 'True Drift Set',
-      path: 'self.environment.current.setTrue',
-      source: 'default',
-      pathType: 'number',
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      convertUnitTo: 'deg',
-      showConvertUnitTo: false,
-      sampleTime: 1000
-    },
-    drift: {
-      description: 'Drift Speed Impact',
-      path: 'self.environment.current.drift',
-      source: 'default',
-      pathType: 'number',
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'm/s',
-      convertUnitTo: 'knots',
-      sampleTime: 1000
-    },
-    depthPath: {
-      description: 'Depth',
-      path: 'self.environment.depth.belowTransducer',
-      source: 'default',
-      pathType: 'number',
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'm',
-      convertUnitTo: 'm',
-      sampleTime: 1000
-    },
-    speedPath: {
-      description: 'Boat Speed (STW or SOG)',
-      path: 'self.navigation.speedThroughWater',
-      source: 'default',
-      pathType: 'number',
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'm/s',
-      convertUnitTo: 'knots',
-      sampleTime: 1000
-    }
+    headingPath: { path: 'self.navigation.headingTrue', source: 'default', sampleTime: 1000 },
+    appWindAngle: { path: 'self.environment.wind.angleApparent', source: 'default', sampleTime: 1000 },
+    appWindSpeed: { path: 'self.environment.wind.speedApparent', source: 'default', sampleTime: 1000, convertUnitTo: 'knots' },
+    trueWindAngle: { path: 'self.environment.wind.angleTrueWater', source: 'default', sampleTime: 1000 },
+    trueWindSpeed: { path: 'self.environment.wind.speedTrue', source: 'default', sampleTime: 1000, convertUnitTo: 'knots' },
+    courseOverGround: { path: 'self.navigation.courseOverGroundTrue', source: 'default', sampleTime: 1000 },
+    set: { path: 'self.environment.current.setTrue', source: 'default', sampleTime: 1000 },
+    drift: { path: 'self.environment.current.drift', source: 'default', sampleTime: 1000, convertUnitTo: 'knots' },
+    depthPath: { path: 'self.environment.depth.belowTransducer', source: 'default', sampleTime: 1000, convertUnitTo: 'm' },
+    speedPath: { path: 'self.navigation.speedThroughWater', source: 'default', sampleTime: 1000, convertUnitTo: 'knots' }
   },
   compassModeEnabled: true,
   windSectorEnable: true,
@@ -160,6 +32,57 @@ export const DEFAULT_CONFIG = {
 } satisfies WidgetConfig;
 
 export type WindsteerConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const PATHS = {
+  headingPath: {
+    description: 'True Heading',
+    pathType: 'number',
+    convertUnitTo: 'deg',
+    pathRequired: false,
+    pathSkUnitsFilter: 'rad'
+  },
+  appWindAngle: {
+    description: 'Apparent Wind Angle',
+    pathType: 'number',
+    convertUnitTo: 'deg',
+    pathRequired: false,
+    pathSkUnitsFilter: 'rad'
+  },
+  appWindSpeed: { description: 'Apparent Wind Speed', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' },
+  trueWindAngle: {
+    description: 'True Wind Angle',
+    pathType: 'number',
+    convertUnitTo: 'deg',
+    pathRequired: false,
+    pathSkUnitsFilter: 'rad'
+  },
+  trueWindSpeed: { description: 'True Wind Speed', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' },
+  courseOverGround: {
+    description: 'True Course Over Ground',
+    pathType: 'number',
+    convertUnitTo: 'deg',
+    pathRequired: false,
+    pathSkUnitsFilter: 'rad'
+  },
+  nextWaypointBearing: {
+    description: 'Next Waypoint True Bearing',
+    pathType: 'number',
+    path: 'self.navigation.course.calcValues.bearingTrue',
+    source: 'default',
+    sampleTime: 1000,
+    convertUnitTo: 'deg'
+  },
+  set: {
+    description: 'True Drift Set',
+    pathType: 'number',
+    convertUnitTo: 'deg',
+    pathRequired: false,
+    pathSkUnitsFilter: 'rad'
+  },
+  drift: { description: 'Drift Speed Impact', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' },
+  depthPath: { description: 'Depth', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm' },
+  speedPath: { description: 'Boat Speed (STW or SOG)', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' }
+} satisfies WidgetPaths;
 
 /** The markers that turn with the compass card. */
 const inCompassMode = (config: WindsteerConfig): boolean => config.compassModeEnabled === true;

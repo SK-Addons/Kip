@@ -1,4 +1,5 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 import type { WidgetOptions } from '../../core/widget/widget-options';
@@ -7,7 +8,6 @@ import type { WidgetOptions } from '../../core/widget/widget-options';
 export type EngineLayout = 'dial' | 'columns' | 'compact' | 'classic';
 
 export const DEFAULT_CONFIG = {
-  paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.propulsion.*', 'Engines') },
   color: 'contrast',
   ignoreZones: false,
   engineLayout: 'classic' as EngineLayout,
@@ -20,7 +20,11 @@ export const DEFAULT_CONFIG = {
   }
 } satisfies WidgetConfig;
 
-export type EngineConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+export type EngineConfig = ConfigOf<typeof DEFAULT_CONFIG, typeof PATHS>;
+
+export const PATHS = {
+  [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.propulsion.*', 'Engines')
+} satisfies WidgetPaths;
 
 const isClassic = (config: EngineConfig): boolean => config.engineLayout === 'classic';
 
@@ -40,12 +44,10 @@ export const OPTIONS: WidgetOptions<EngineConfig> = [
     kind: 'number', key: 'engineMaxRpm', label: 'Tachometer maximum (rpm)', min: 1000,
     hint: 'At least 1000 rpm; empty uses 4000. A display range set in Signal K on the revolutions takes precedence.'
   },
-  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true },
   {
     kind: 'tab', label: 'Engines', options: [
       {
-        kind: 'devices', key: 'engine.trackedDevices', label: 'Engine Instances', root: 'propulsion', wide: true,
+        kind: 'devices', key: 'engine.trackedDevices', label: 'Engine Instances', root: 'propulsion',
         hint: 'Leave empty to display all discovered engines.'
       }
     ]

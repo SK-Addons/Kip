@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { get } from 'lodash-es';
 import { WidgetDataDirective } from '../core/widget/widget-data.directive';
 import { WidgetRuntimeDirective } from '../core/widget/widget-runtime.directive';
-import { flatOptions, listOptions } from '../core/widget/widget-options';
+import { flatOptions, listOptions, STANDARD_KEYS } from '../core/widget/widget-options';
+import { WIDGET_SIZE, widgetSize } from '../core/widget/widget-definition';
+import { resolvedConfig } from '../core/widget/widget-paths';
 import { WIDGET_REGISTRY } from './widget-registry';
 
 /** A theme with the same colour for every role. */
@@ -24,18 +26,32 @@ describe('WIDGET_REGISTRY', () => {
     expect(reflectComponentType(component)?.selector).toBe(widget.selector);
   });
 
-  it.each(WIDGET_REGISTRY.filter(widget => widget.options))('$selector has a default value for each of its options', widget => {
-    const lists = listOptions(widget.options!);
+  it.each(WIDGET_REGISTRY.filter(widget => widget.config.OPTIONS))('$selector has a default value for each of its options', widget => {
+    const { DEFAULT_CONFIG, OPTIONS } = widget.config;
+    const lists = listOptions(OPTIONS!);
     const missing = [
-      ...[...flatOptions(widget.options!), ...lists].map(option => option.key).filter(key => get(widget.defaultConfig, key) === undefined),
+      ...[...flatOptions(OPTIONS!), ...lists].map(option => option.key).filter(key => get(DEFAULT_CONFIG, key) === undefined),
       ...lists.flatMap(list => list.options.map(option => option.key).filter(key => get(list.newItem, key) === undefined))
     ];
 
     expect(missing).toEqual([]);
   });
 
-  it.each(WIDGET_REGISTRY.filter(widget => !widget.options))('$selector declares no options, and has nothing to set', widget => {
-    expect(Object.keys(widget.defaultConfig).filter(key => key !== 'filterSelfPaths')).toEqual([]);
+  it.each(WIDGET_REGISTRY.filter(widget => !widget.config.OPTIONS))('$selector declares no options, and has nothing else to set', widget => {
+    const others = Object.keys(widget.config.DEFAULT_CONFIG)
+      .filter(key => !(STANDARD_KEYS as readonly string[]).includes(key) && key !== 'paths');
+
+    expect(others).toEqual([]);
+  });
+
+  it.each(WIDGET_REGISTRY)('$selector describes each path in PATHS, and saves only what the user sets of it', widget => {
+    const { DEFAULT_CONFIG, PATHS = {} } = widget.config;
+    const defaults = DEFAULT_CONFIG.paths ?? {};
+    const userPaths = Object.keys(PATHS).filter(key => PATHS[key].path === undefined);
+
+    expect(Object.keys(defaults).sort()).toEqual(userPaths.sort());
+    expect(Object.values(defaults).flatMap(path => Object.keys(path)).filter(key => !['path', 'source', 'sampleTime', 'convertUnitTo'].includes(key))).toEqual([]);
+    expect(Object.entries(PATHS).filter(([, path]) => path.path !== undefined && (path.source === undefined || path.sampleTime === undefined))).toEqual([]);
   });
 
   it.each(WIDGET_REGISTRY.filter(widget => widget.load))('$selector shows with its default config, before any data', async widget => {
@@ -43,7 +59,7 @@ describe('WIDGET_REGISTRY', () => {
     TestBed.configureTestingModule({
       imports: [component],
       providers: [
-        { provide: WidgetRuntimeDirective, useValue: { options: signal(widget.defaultConfig) } },
+        { provide: WidgetRuntimeDirective, useValue: { options: signal(resolvedConfig(widget.config, undefined)) } },
         { provide: WidgetDataDirective, useValue: { observe: () => undefined, observeDataset: () => undefined, metaOf: () => signal(null) } }
       ]
     });
@@ -55,8 +71,16 @@ describe('WIDGET_REGISTRY', () => {
     expect(() => fixture.detectChanges()).not.toThrow();
   });
 
-  it.each(WIDGET_REGISTRY)('$selector can be added at its default size', widget => {
-    expect(widget.defaultWidth).toBeGreaterThanOrEqual(widget.minWidth);
-    expect(widget.defaultHeight).toBeGreaterThanOrEqual(widget.minHeight);
+  it.each(WIDGET_REGISTRY)('$selector gives no size under its smallest one', widget => {
+    const { minWidth, minHeight } = widgetSize(widget);
+
+    expect(widget.defaultWidth ?? minWidth).toBeGreaterThanOrEqual(minWidth);
+    expect(widget.defaultHeight ?? minHeight).toBeGreaterThanOrEqual(minHeight);
+  });
+
+  it.each(WIDGET_REGISTRY)('$selector writes only the sizes that differ from the standard one', widget => {
+    const written = Object.entries(WIDGET_SIZE).filter(([key, standard]) => widget[key as keyof typeof WIDGET_SIZE] === standard);
+
+    expect(written).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@ import { ITheme } from '../../core/theme/theme.service';
 import { UnitsService } from '../../core/data/units.service';
 import { interval, Subscription } from 'rxjs';
 import { normalizeAngle } from '../../core/utils/angle.util';
-import { DEFAULT_CONFIG, type RacesteerConfig } from './widget-racesteer.config';
+import { DEFAULT_CONFIG, PATHS, type RacesteerConfig } from './widget-racesteer.config';
 
 interface IWindDirSample { timestamp: number; windDirection: number; }
 
@@ -58,7 +58,7 @@ export class WidgetRacesteerComponent implements OnDestroy {
   protected readonly trueWindMinHistoric = signal<number | undefined>(undefined);
   protected readonly trueWindMidHistoric = signal<number | undefined>(undefined);
   protected readonly trueWindMaxHistoric = signal<number | undefined>(undefined);
-  protected readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
+  protected readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG, PATHS);
   protected readonly driftEnabledValue = computed<boolean>(() => this.normalizedConfig().driftEnable ?? false);
   protected readonly waypointEnabledValue = computed<boolean>(() => this.normalizedConfig().waypointEnable ?? false);
   protected readonly twsEnabledValue = computed<boolean>(() => this.normalizedConfig().twsEnable ?? true);

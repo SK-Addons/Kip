@@ -51,6 +51,9 @@ describe('create-host2-widget schematic', () => {
     expect(definition).toContain("description: 'Shows the boat\\'s alpha'");
     expect(definition).toContain("import icon from './widget-alpha.icon.svg';");
     expect(definition).toContain("category: 'Gauge'");
+    expect(definition).toContain("import * as config from './widget-alpha.config';");
+    expect(definition).toMatch(/^  config,$/m);
+    expect(definition).not.toMatch(/minWidth|minHeight|defaultWidth|defaultHeight/);
     expect(definition).toContain("load: () => import('./widget-alpha.component').then(m => m.WidgetAlphaComponent)");
     expect(definition).not.toMatch(/^import .*component'/m);
   });
@@ -90,6 +93,15 @@ describe('create-host2-widget schematic', () => {
     expect(config).toContain('sampleTime: 500');
     expect(config).toContain("displayName: 'Alpha'");
     expect(config).not.toContain('ignoreZones');
+    expect(config).toContain('  DECIMAL_PLACES\n];');
+    expect(config).toContain("signalKPath: { description: 'Alpha', pathType: 'number', showPathSkUnitsFilter: true }");
+    expect(config).not.toContain('isPathConfigurable');
+  });
+
+  it('declares no options of its own for a string path: KIP gives the label and the colour', async () => {
+    const config = read(await run({ pathType: 'string' }), CONFIG);
+    expect(config).toContain("color: 'contrast'");
+    expect(config).not.toContain('export const OPTIONS');
   });
 
   it('shows the unit of a number path after the reading', async () => {

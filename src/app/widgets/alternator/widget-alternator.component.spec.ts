@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetAlternatorComponent } from './widget-alternator.component';
-import { DEFAULT_CONFIG } from './widget-alternator.config';
+import { PATHS } from './widget-alternator.config';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
@@ -82,7 +82,7 @@ describe('WidgetAlternatorComponent', () => {
   it('observes the alternator path tree', async () => {
     await setup();
     const descriptor = getElectricalWidgetFamilyDescriptor('widget-alternator');
-    expect(DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: `${descriptor?.selfRootPath}.*`, isPathConfigurable: false } });
+    expect(PATHS).toMatchObject({ devices: { path: `${descriptor?.selfRootPath}.*` } });
     expect(streams.observed).toEqual(['devices']);
   });
 

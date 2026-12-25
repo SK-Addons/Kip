@@ -111,14 +111,11 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     const component = await this.widgetService.getComponentType(type);
     if (this._destroyed || !component) return; // host was torn down while the chunk loaded
 
-    const defaultCfg = this.widgetService.getDefaultConfig(type);
-
     // Initialize runtime with merged config prior to creating the visual component so streams can bind early.
-    this.runtime?.initialize?.(defaultCfg, this.widgetProperties().config);
-    const merged = this.runtime?.options();
-    if (merged) this.widgetProperties().config = merged;
+    this.runtime?.initialize?.(this.widgetService.getDefinition(type)?.config, this.widgetProperties().config);
+    this.keepSavedConfig();
     // Initial diff-based streams wiring (registrations occur when child calls observe)
-    this.followPaths(merged);
+    this.followPaths();
 
     if (this.outlet) {
       this.childRef = this.outlet.createComponent(component, {
@@ -142,14 +139,13 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
 
   /**
    * Gridstack persistence hook. Ensures we always write the merged runtime options
-   * (default + user) so external dashboard storage stays in sync.
+   * (default + user), as they are saved (`savedConfig()`), so external dashboard storage stays in sync.
    * Falls back to an empty object to avoid Gridstack serializing `undefined`.
    * @returns Gridstack props containing updated `widgetProperties`.
    */
   public override serialize(): NgCompInputs {
-    const merged = this.runtime?.options();
-    if (merged) {
-      this.widgetProperties().config = merged;
+    if (this.runtime?.saved()) {
+      this.keepSavedConfig();
     } else if (!this.widgetProperties().config) {
       // As a final fallback ensure config is at least an empty object to avoid Gridstack persisting undefined
       this.widgetProperties().config = {};
@@ -167,17 +163,19 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     if (cfg) {
       this.runtime?.setRuntimeConfig?.(cfg);
     }
-    const runtimeCfg = this.runtime?.options();
-    if (runtimeCfg) {
-      this.widgetProperties().config = runtimeCfg;
-    }
+    this.keepSavedConfig();
+    this.followPaths();
+  }
 
-    this.followPaths(runtimeCfg);
+  /** The dashboard keeps the config as it is saved: only what the user sets of each path. */
+  private keepSavedConfig(): void {
+    const saved = this.runtime?.saved();
+    if (saved) this.widgetProperties().config = saved;
   }
 
   /** Has the live data follow the paths of the config, those of its lists included. */
-  private followPaths(config: WidgetConfig | undefined): void {
-    this.streams?.applyDataConfigDiff?.(config && this.widgetService.withListPaths(this.widgetProperties().type, config));
+  private followPaths(): void {
+    this.streams?.applyDataConfigDiff?.(this.runtime?.followed());
   }
 
   /**
@@ -187,11 +185,9 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private reinitFromSavedConfig(): void {
     try {
       const saved = this.getSavedConfigForSelf();
-      const defaultCfg = this.widgetService.getDefaultConfig(this.widgetProperties().type);
-      this.runtime?.initialize?.(defaultCfg, cloneDeep(saved));
-      const merged = this.runtime?.options();
-      if (merged) this.widgetProperties().config = merged;
-      this.followPaths(merged);
+      this.runtime?.initialize?.(this.widgetService.getDefinition(this.widgetProperties().type)?.config, cloneDeep(saved));
+      this.keepSavedConfig();
+      this.followPaths();
       // console.debug('[Host2] cancel revert applied', this.widgetProperties().uuid, { found: !!saved });
     } catch (error) {
       console.error('[Host2] failed to reinitialize saved config', {
@@ -298,7 +294,8 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
 
       const dialogRef = await this.dialog.openWidgetHistoryDialog({
         title,
-        widget: this.widgetProperties(),
+        // With each path described, for the units of the code.
+        widget: { ...this.widgetProperties(), config: this.runtime?.followed() ?? this.widgetProperties().config },
         seriesDefinitions
       });
       dialogRef.afterClosed().subscribe(() => {

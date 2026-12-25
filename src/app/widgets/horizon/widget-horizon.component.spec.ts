@@ -1,13 +1,14 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { cloneDeep, merge } from 'lodash-es';
 import { WidgetHorizonComponent } from './widget-horizon.component';
-import { DEFAULT_CONFIG } from './widget-horizon.config';
+import * as horizon from './widget-horizon.config';
+import { DEFAULT_CONFIG, PATHS } from './widget-horizon.config';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
 import type { WidgetConfig } from '../../core/widget/widget-config';
+import { resolvedConfig } from '../../core/widget/widget-paths';
 import type { IPathUpdate } from '../../core/data/data.service';
 
 const THEME = {
@@ -25,7 +26,7 @@ type PathKey = 'gaugePitchPath' | 'gaugeRollPath';
 
 /** Default config, with sampleTime 25 so gaugeTweenMs() is 0 and the needles move at once. */
 function configWith(overrides: Partial<WidgetConfig> = {}, paths: Partial<Record<PathKey, string | null>> = {}): WidgetConfig {
-  const base = DEFAULT_CONFIG;
+  const base = resolvedConfig(horizon, {});
   const basePaths = base.paths as Record<PathKey, IWidgetPath>;
   const pathFor = (key: PathKey): IWidgetPath => ({
     ...basePaths[key],
@@ -83,11 +84,10 @@ describe('WidgetHorizonComponent', () => {
 
   it('keeps the attitude paths of the Horizon widget, fixed, and its options', () => {
     const cfg = DEFAULT_CONFIG;
-    const paths = cfg.paths as Record<PathKey, IWidgetPath>;
-    expect(paths.gaugePitchPath.path).toBe('self.navigation.attitude.pitch');
-    expect(paths.gaugeRollPath.path).toBe('self.navigation.attitude.roll');
-    expect(paths.gaugePitchPath.convertUnitTo).toBe('deg');
-    expect([paths.gaugePitchPath.isPathConfigurable, paths.gaugeRollPath.isPathConfigurable]).toEqual([false, false]);
+    expect(PATHS.gaugePitchPath.path).toBe('self.navigation.attitude.pitch');
+    expect(PATHS.gaugeRollPath.path).toBe('self.navigation.attitude.roll');
+    expect(PATHS.gaugePitchPath.convertUnitTo).toBe('deg');
+    expect('paths' in cfg).toBe(false);
     expect(cfg.gauge).toEqual({ type: 'horizon', showPitch: true, showRoll: true, readoutPosition: 'bottom', sideLabel: true, invertPitch: false, invertRoll: false });
   });
 
@@ -250,7 +250,7 @@ describe('WidgetHorizonComponent', () => {
       },
       gauge: { type: 'horizon', noFrameVisible: false, faceColor: 'anthracite', invertPitch: true, invertRoll: false },
     };
-    const el = render(merge(cloneDeep(DEFAULT_CONFIG), saved) as WidgetConfig);
+    const el = render(resolvedConfig(horizon, saved as unknown as WidgetConfig));
     expect(el.querySelector('widget-title')?.textContent).toContain('Horizon');
     expect(Object.keys(senders)).toEqual(['gaugePitchPath', 'gaugeRollPath']);
     send('gaugePitchPath', 4);

@@ -10,16 +10,21 @@ import { WIDGET_DEFINITIONS, type WidgetDefinition } from './widget-definition';
 @Component({ selector: 'widget-plain', template: '' })
 class PlainWidgetComponent {}
 
-const SIZES = { minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 6 };
 const PLAIN: WidgetDefinition = {
-  ...SIZES, selector: 'widget-plain', name: 'Plain', description: '', icon: '', category: 'Core',
-  defaultConfig: { displayName: 'Plain' }, load: async () => PlainWidgetComponent
+  selector: 'widget-plain', name: 'Plain', description: '', icon: '', category: 'Core',
+  config: { DEFAULT_CONFIG: { displayName: 'Plain' } }, load: async () => PlainWidgetComponent
 };
 const DEFINITIONS: WidgetDefinition[] = [
   PLAIN,
   { ...PLAIN, selector: 'group-widget', load: undefined },
   { ...PLAIN, selector: 'widget-racer', requiredPlugins: ['signalk-racer'] },
-  { ...PLAIN, selector: 'widget-anchor', requiredPlugins: ['anchoralarm'] }
+  { ...PLAIN, selector: 'widget-anchor', requiredPlugins: ['anchoralarm'] },
+  {
+    ...PLAIN, selector: 'widget-speed', config: {
+      DEFAULT_CONFIG: { displayName: 'Speed', paths: { speed: { path: null, source: 'default', sampleTime: 500 } } },
+      PATHS: { speed: { description: 'Speed', pathType: 'number' } }
+    }
+  }
 ];
 
 describe('WidgetService', () => {
@@ -87,8 +92,12 @@ describe('WidgetService', () => {
     await expect(service.getComponentType('group-widget')).resolves.toBeUndefined();
   });
 
-  it('gives the default config of a type without loading its component', () => {
-    expect(service.getDefaultConfig('widget-plain')).toEqual({ displayName: 'Plain' });
-    expect(service.getDefaultConfig('widget-does-not-exist')).toBeUndefined();
+  it('gives the config a widget follows: its saved config over the defaults, each path described by the widget', () => {
+    const config = service.followedConfig('widget-speed', { paths: { speed: { path: 'self.navigation.speedThroughWater', source: 'default', sampleTime: 500 } } });
+
+    expect(config).toEqual({
+      displayName: 'Speed',
+      paths: { speed: { path: 'self.navigation.speedThroughWater', source: 'default', sampleTime: 500, description: 'Speed', pathType: 'number', isPathConfigurable: true } }
+    });
   });
 });

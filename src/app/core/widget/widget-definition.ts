@@ -1,6 +1,7 @@
 import { InjectionToken, Type } from '@angular/core';
 import type { WidgetConfig } from './widget-config';
 import type { WidgetOptions } from './widget-options';
+import type { WidgetPaths } from './widget-paths';
 
 export const WIDGET_CATEGORIES = ['Core', 'Gauge', 'Component', 'Racing'] as const;
 export type TWidgetCategories = typeof WIDGET_CATEGORIES[number];
@@ -11,6 +12,7 @@ export type TWidgetCategories = typeof WIDGET_CATEGORIES[number];
  * does, when the widget is first shown.
  *
  * @example
+ * import * as config from './widget-text.config';
  * import icon from './widget-text.icon.svg';
  *
  * export const textWidget: WidgetDefinition = {
@@ -21,9 +23,7 @@ export type TWidgetCategories = typeof WIDGET_CATEGORIES[number];
  *   category: 'Core',
  *   minWidth: 1,
  *   minHeight: 2,
- *   defaultWidth: 4,
- *   defaultHeight: 6,
- *   defaultConfig: DEFAULT_CONFIG,
+ *   config,
  *   load: () => import('./widget-text.component').then(m => m.WidgetTextComponent),
  * };
  */
@@ -38,22 +38,53 @@ export interface WidgetDefinition {
   icon: string;
   /** Its tab in the Add Widget dialog. */
   category: TWidgetCategories;
-  /** Smallest size, in grid cells. */
-  minWidth: number;
-  minHeight: number;
-  /** Size when added, in grid cells. */
-  defaultWidth: number;
-  defaultHeight: number;
+  /** Smallest size, in grid cells: `WIDGET_SIZE` when absent. */
+  minWidth?: number;
+  minHeight?: number;
+  /** Size when added, in grid cells: `WIDGET_SIZE` when absent, never under the smallest size. */
+  defaultWidth?: number;
+  defaultHeight?: number;
   /** Signal K plugins that must all be enabled for the widget to work. */
   requiredPlugins?: string[];
   /** Signal K plugins of which the widget needs at least one, installed and enabled. */
   anyOfPlugins?: string[];
-  /** Every config key of the widget, with its value when added. A saved config takes the keys it lacks from here. */
-  defaultConfig: WidgetConfig;
-  /** What the user can set, for the options dialog. */
-  options?: WidgetOptions;
+  /** Its `.config.ts`, imported whole: `import * as config from './widget-x.config'`. */
+  config: WidgetConfigFile;
+  /** The KIP plugin does not record its numeric paths for its history, as it does for any other widget. */
+  automaticHistory?: false;
   /** Loads the widget's component, in a chunk of its own. Absent for the group, which the dashboard grid creates. */
   load?: () => Promise<Type<unknown>>;
+}
+
+/** What a widget's `.config.ts` exports for KIP. Its other exports (its config type, constants of its options) stay its own. */
+export interface WidgetConfigFile {
+  /** Every config key of the widget, with its value when added. A saved config takes the keys it lacks from here. */
+  readonly DEFAULT_CONFIG: WidgetConfig;
+  /** What the user can set, for the options dialog. */
+  readonly OPTIONS?: WidgetOptions;
+  /** What the widget says of its paths: code, never saved. */
+  readonly PATHS?: WidgetPaths;
+}
+
+/** The size of a widget that does not give its own, in grid cells. */
+export const WIDGET_SIZE = { minWidth: 2, minHeight: 3, defaultWidth: 4, defaultHeight: 6 } as const;
+
+/**
+ * The sizes of a widget, with `WIDGET_SIZE` for those it does not give. The size when added is never under the smallest.
+ *
+ * @param widget Its definition.
+ * @returns Its smallest size and its size when added, in grid cells.
+ * @example const { minWidth, defaultWidth } = widgetSize(numericWidget);
+ */
+export function widgetSize(widget: Pick<WidgetDefinition, keyof typeof WIDGET_SIZE>): Record<keyof typeof WIDGET_SIZE, number> {
+  const minWidth = widget.minWidth ?? WIDGET_SIZE.minWidth;
+  const minHeight = widget.minHeight ?? WIDGET_SIZE.minHeight;
+  return {
+    minWidth,
+    minHeight,
+    defaultWidth: Math.max(widget.defaultWidth ?? WIDGET_SIZE.defaultWidth, minWidth),
+    defaultHeight: Math.max(widget.defaultHeight ?? WIDGET_SIZE.defaultHeight, minHeight)
+  };
 }
 
 /** The widgets of KIP: `WIDGET_REGISTRY`, provided at startup so that `core/` does not import the widgets. */

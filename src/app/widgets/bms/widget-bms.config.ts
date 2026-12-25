@@ -1,5 +1,6 @@
 import type { BmsBankConnectionMode, ElectricalGroupConfig, ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 import type { ListOption, WidgetOptions } from '../../core/widget/widget-options';
 
@@ -11,7 +12,6 @@ export interface BmsBankConfig {
 }
 
 export const DEFAULT_CONFIG = {
-  paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.electrical.batteries.*', 'Batteries') },
   color: 'contrast',
   ignoreZones: false,
   bmsLayout: 'rows' as 'rows' | 'rings',
@@ -23,6 +23,10 @@ export const DEFAULT_CONFIG = {
 } satisfies WidgetConfig;
 
 export type BmsConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const PATHS = {
+  [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.electrical.batteries.*', 'Batteries')
+} satisfies WidgetPaths;
 
 const BANKS: ListOption<BmsConfig, ElectricalGroupConfig> = {
   kind: 'list', key: 'bms.groups', label: 'Battery Banks', itemLabel: 'bank',
@@ -42,12 +46,10 @@ export const OPTIONS: WidgetOptions<BmsConfig> = [
     kind: 'select', key: 'bmsLayout', label: 'Layout',
     choices: [{ value: 'rows', label: 'Rows' }, { value: 'rings', label: 'Rings' }]
   },
-  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true },
   {
     kind: 'tab', label: 'BMS', options: [
       {
-        kind: 'devices', key: 'bms.trackedDevices', label: 'Battery Instances', root: 'electrical.batteries', wide: true,
+        kind: 'devices', key: 'bms.trackedDevices', label: 'Battery Instances', root: 'electrical.batteries',
         hint: 'Leave empty to display all discovered batteries.'
       },
       { kind: 'group', label: 'Battery Banks', options: [BANKS] }

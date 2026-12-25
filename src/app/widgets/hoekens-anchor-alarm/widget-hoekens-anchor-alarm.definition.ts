@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG } from './widget-hoekens-anchor-alarm.config';
+import * as config from './widget-hoekens-anchor-alarm.config';
 import icon from './widget-hoekens-anchor-alarm.icon.svg';
 
 export const hoekensAnchorAlarmWidget: WidgetDefinition = {
@@ -13,6 +13,6 @@ export const hoekensAnchorAlarmWidget: WidgetDefinition = {
   defaultHeight: 14,
   category: 'Component',
   requiredPlugins: ['hoekens-anchor-alarm'],
-  defaultConfig: DEFAULT_CONFIG,
+  config,
   load: () => import('./widget-hoekens-anchor-alarm.component').then(m => m.WidgetHoekensAnchorAlarmComponent),
 };
