@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { get } from 'lodash-es';
 import { WidgetDataDirective } from '../core/widget/widget-data.directive';
 import { WidgetRuntimeDirective } from '../core/widget/widget-runtime.directive';
-import { flatOptions, listOptions, STANDARD_KEYS } from '../core/widget/widget-options';
+import { listOptions, optionKeys, STANDARD_KEYS } from '../core/widget/widget-options';
 import { WIDGET_SIZE, widgetSize } from '../core/widget/widget-definition';
 import { resolvedConfig } from '../core/widget/widget-paths';
 import { WIDGET_REGISTRY } from './widget-registry';
@@ -30,7 +30,7 @@ describe('WIDGET_REGISTRY', () => {
     const { DEFAULT_CONFIG, OPTIONS } = widget.config;
     const lists = listOptions(OPTIONS!);
     const missing = [
-      ...[...flatOptions(OPTIONS!), ...lists].map(option => option.key).filter(key => get(DEFAULT_CONFIG, key) === undefined),
+      ...optionKeys(OPTIONS!).filter(key => get(DEFAULT_CONFIG, key) === undefined),
       ...lists.flatMap(list => list.options.map(option => option.key).filter(key => get(list.newItem, key) === undefined))
     ];
 

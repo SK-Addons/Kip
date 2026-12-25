@@ -289,6 +289,75 @@ describe('WidgetOptionsFormComponent', () => {
     });
   });
 
+  describe('sections and tabs', () => {
+    const labels = async () => Promise.all((await loader.getAllHarnesses(MatFormFieldHarness)).map(field => field.getLabel()));
+    const graph = {
+      DEFAULT_CONFIG: { showGraph: true, graphMinutes: 5 as number | null, scale: true },
+      OPTIONS: [{
+        kind: 'group', key: 'showGraph', label: 'Background Graph', hint: 'A chart behind the value.', options: [
+          { kind: 'number', key: 'graphMinutes', label: 'Minutes', required: true },
+          { kind: 'toggle', key: 'scale', label: 'Show Scale' }
+        ]
+      }]
+    } as const;
+
+    it('hides the options of a section whose checkbox is off, keeps their values and does not check them', async () => {
+      await open(graph, { graphMinutes: null });
+      expect(await labels()).toEqual(['Minutes']);
+
+      await (await checkbox(/Background Graph/)).uncheck();
+
+      expect(await labels()).toEqual([]);
+      expect(await loader.getAllHarnesses(MatCheckboxHarness.with({ label: 'Show Scale' }))).toEqual([]);
+      expect((fixture.nativeElement as HTMLElement).querySelector('options-section')?.textContent).toContain('A chart behind the value.');
+      expect(await save()).toMatchObject({ showGraph: false, graphMinutes: null, scale: true });
+    });
+
+    it('disables a section and its checkbox while another option makes it useless, says why, and keeps its values', async () => {
+      await open({
+        DEFAULT_CONFIG: { history: true, showGraph: true, graphMinutes: 5 },
+        OPTIONS: [
+          { kind: 'toggle', key: 'history', label: 'Keep History' },
+          {
+            kind: 'group', key: 'showGraph', label: 'Background Graph', enabledWhen: (config: { history: boolean }) => config.history,
+            disabledHint: 'Needs Keep History.', options: [{ kind: 'number', key: 'graphMinutes', label: 'Minutes' }]
+          }
+        ]
+      });
+      const section = () => (fixture.nativeElement as HTMLElement).querySelector('options-section')!;
+      expect(section().textContent).not.toContain('Needs Keep History.');
+
+      await (await checkbox('Keep History')).uncheck();
+
+      expect(await (await checkbox('Background Graph')).isDisabled()).toBe(true);
+      expect(await (await input('Minutes')).isDisabled()).toBe(true);
+      expect(section().textContent).toContain('Needs Keep History.');
+      expect(await save()).toMatchObject({ history: false, showGraph: true, graphMinutes: 5 });
+    });
+
+    it('shows a section, or a tab, only while it has a meaning, and keeps its values', async () => {
+      const tabLabels = async () => Promise.all((await (await loader.getHarness(MatTabGroupHarness)).getTabs()).map(tab => tab.getLabel()));
+      await open({
+        DEFAULT_CONFIG: { type: 'bar', barWidth: 4, needle: 2 as number | null },
+        OPTIONS: [
+          { kind: 'select', key: 'type', label: 'Type', choices: [{ value: 'bar', label: 'Bar' }, { value: 'dial', label: 'Dial' }] },
+          { kind: 'group', label: 'Bar', shownWhen: (config: { type: string }) => config.type === 'bar', options: [{ kind: 'number', key: 'barWidth', label: 'Width' }] },
+          { kind: 'tab', label: 'Dial', shownWhen: (config: { type: string }) => config.type === 'dial', options: [{ kind: 'number', key: 'needle', label: 'Needle', required: true }] }
+        ]
+      }, { needle: null });
+      expect(await labels()).toContain('Width');
+      expect(await tabLabels()).toEqual(['Display']);
+
+      const type = await select('Type');
+      await type.open();
+      await type.clickOptions({ text: 'Dial' });
+
+      expect(await labels()).not.toContain('Width');
+      expect(await tabLabels()).toEqual(['Display', expect.stringContaining('Dial')]);
+      expect(await cannotSave()).toBe(true);
+    });
+  });
+
   it('explains any option with a field, under it', async () => {
     const kinds = ['text', 'number', 'select', 'color', 'unit'] as const;
     const options = kinds.map(kind => ({ kind, key: `${kind}Key`, label: kind, hint: `About ${kind}`, choices: [] }));

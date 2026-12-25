@@ -1,12 +1,16 @@
-import { Component, input } from '@angular/core';
+import { afterNextRender, Component, computed, type ElementRef, inject, Injector, input, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { FormField, type FieldTree } from '@angular/forms/signals';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 
 /**
- * A titled box of options: a 48px title bar, then its content. With an error inside, its title and its outline take the
- * error colour, so the user sees which section to look at.
+ * A titled box of options: a 48px title bar, then its content. Its title can be a checkbox (`field`): off, the content is
+ * not shown. With an error inside, its title and its outline take the error colour, so the user sees which section to look
+ * at. Disabled, its title is dimmed and it says why (`disabledHint`).
  *
  * @example
- * <options-section label="Background Graph" [invalid]="field().invalid()">
+ * <options-section label="Background Graph" [field]="form.showMiniChart" [invalid]="invalid()">
  *   <options-grid>…</options-grid>
  * </options-section>
  */
@@ -14,12 +18,32 @@ import { MatIconModule } from '@angular/material/icon';
   selector: 'options-section',
   templateUrl: './options-section.component.html',
   styleUrl: './options-section.component.scss',
-  imports: [MatIconModule],
-  host: { '[class.invalid]': 'invalid()' }
+  imports: [FormField, MatCheckboxModule, MatIconModule, NgTemplateOutlet],
+  host: { '[class.invalid]': 'invalid()', '[class.disabled]': 'isDisabled()' }
 })
 export class OptionsSectionComponent {
   /** The title of the section. */
   public readonly label = input.required<string>();
+  /** A boolean that the title sets, as a checkbox: off, the content is not shown. */
+  public readonly field = input<FieldTree<boolean>>();
+  /** A short explanation at the top of the section, shown even while its checkbox is off. */
+  public readonly hint = input<string>();
   /** An option of the section has an error. */
   public readonly invalid = input(false);
+  /** The section cannot be changed now. A checkbox takes it from its field. */
+  public readonly disabled = input(false);
+  /** Why the section cannot be changed, shown in it while it is disabled. */
+  public readonly disabledHint = input<string>();
+
+  protected readonly isDisabled = computed(() => this.field()?.().disabled() ?? this.disabled());
+  /** The content is shown: no checkbox, or it is on. */
+  protected readonly open = computed(() => this.field()?.().value() ?? true);
+
+  private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
+  private readonly injector = inject(Injector);
+
+  /** The content just opened or closed: the title stays in view, where the user tapped it. */
+  protected keepTitleInView(): void {
+    afterNextRender(() => this.title().nativeElement.scrollIntoView({ block: 'nearest' }), { injector: this.injector });
+  }
 }

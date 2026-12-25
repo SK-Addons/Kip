@@ -32,12 +32,14 @@
       </mat-tab>
     }
     @for (tab of tabs; track tab.label) {
-      <mat-tab [label]="tab.label">
-        <ng-template mat-tab-label>
-          <ng-container *ngTemplateOutlet="tabLabel; context: { $implicit: tab.label, invalid: tab.invalid() }" />
-        </ng-template>
-        <ng-container *ngTemplateOutlet="optionBlocks; context: { $implicit: tab.blocks }" />
-      </mat-tab>
+      @if (tab.shown()) {
+        <mat-tab [label]="tab.label">
+          <ng-template mat-tab-label>
+            <ng-container *ngTemplateOutlet="tabLabel; context: { $implicit: tab.label, invalid: tab.invalid() }" />
+          </ng-template>
+          <ng-container *ngTemplateOutlet="optionBlocks; context: { $implicit: tab.blocks }" />
+        </mat-tab>
+      }
     }
   </mat-tab-group>
 </form>
@@ -45,10 +47,13 @@
 <ng-template #optionBlocks let-blocks>
   <div class="display">
     @for (block of blocks; track $index) {
-      @if (block.label) {
-        <options-section [label]="block.label" [invalid]="block.invalid()">
-          <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
-        </options-section>
+      @if (block.group; as group) {
+        @if (block.shown()) {
+          <options-section [label]="group.label" [field]="block.checkbox" [hint]="group.hint" [invalid]="block.invalid()"
+            [disabled]="block.disabled()" [disabledHint]="group.disabledHint">
+            <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
+          </options-section>
+        }
       } @else {
         <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
       }
@@ -69,7 +74,9 @@
           }
         }
         @case ('list') {
-          <list-option class="full-row" [option]="row.option" [field]="row.field" [choice]="pathChoice()" />
+          @if (!row.field().hidden()) {
+            <list-option class="full-row" [option]="row.option" [field]="row.field" [choice]="pathChoice()" />
+          }
         }
       }
     }
