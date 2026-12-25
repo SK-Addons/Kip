@@ -31,7 +31,7 @@ export const OPTIONS: WidgetOptions<NumericConfig> = [
   { ...DECIMAL_PLACES, wide: true },
   { kind: 'toggle', key: 'showMin', label: 'Show Min recorded value' },
   { kind: 'toggle', key: 'showMax', label: 'Show Max recorded value' },
-  { kind: 'toggle', key: 'showMiniChart', label: 'Show Background Graph', remark: '(Too many graphs may affect performance)', wide: true },
+  { kind: 'toggle', key: 'showMiniChart', label: 'Show Background Graph', remark: 'Too many graphs may affect performance', wide: true },
   { kind: 'number', key: 'yScaleMin', label: 'Suggested Scale Start', required: true },
   { kind: 'number', key: 'yScaleMax', label: 'Suggested Scale End', required: true },
   { kind: 'toggle', key: 'inverseYAxis', label: 'Inverse Scale Axis' },

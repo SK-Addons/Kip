@@ -49,7 +49,7 @@ export const OPTIONS: WidgetOptions<DataChartConfig> = [
     kind: 'group', label: 'Data Scale', options: [
       { kind: 'number', key: 'yScaleSuggestedMin', label: 'Suggested Min', enabledWhen: config => !config.enableMinMaxScaleLimit },
       { kind: 'number', key: 'yScaleSuggestedMax', label: 'Suggested Max', enabledWhen: config => !config.enableMinMaxScaleLimit },
-      { kind: 'toggle', key: 'enableMinMaxScaleLimit', label: 'Fixed Scale', remark: '(The scale is automatic otherwise)', wide: true },
+      { kind: 'toggle', key: 'enableMinMaxScaleLimit', label: 'Fixed Scale', remark: 'The scale is automatic otherwise', wide: true },
       { kind: 'number', key: 'yScaleMin', label: 'Min', required: true, enabledWhen: config => config.enableMinMaxScaleLimit === true },
       { kind: 'number', key: 'yScaleMax', label: 'Max', required: true, enabledWhen: config => config.enableMinMaxScaleLimit === true },
       { kind: 'toggle', key: 'showYScale', label: 'Show Scale Ticks' },

@@ -64,7 +64,7 @@ export interface NumberOption<C extends object = object> extends FieldOption<C, 
 /** On or off. */
 export interface ToggleOption<C extends object = object> extends OptionBase<C, boolean>, ColumnOption {
   kind: 'toggle';
-  /** What to know before turning it on, after the label. */
+  /** What to know before turning it on, under the label. */
   remark?: string;
 }
 

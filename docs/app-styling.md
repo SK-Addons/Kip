@@ -48,6 +48,8 @@ The settings of a field that belong to it, such as the source and sample time of
 
 A disabled section has its title and checkbox at 38 % and says why in its body.
 
+A switch fills its row (`toggle-option`): its label at the start, with what to know under it, the switch at the end, and the whole row, 48px high, toggles it.
+
 ## Colour
 
 A theme colour is chosen from swatches (`color-option`): 28px dots in 44px targets, the chosen one ringed in `primary`, the arrow keys moving the choice. Its name is in the title ("Color · Blue"), not under the swatches: in the night theme, they all look alike.

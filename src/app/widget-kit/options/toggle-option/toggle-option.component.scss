@@ -1,0 +1,28 @@
+@use '../../../../styles-common/options';
+
+:host {
+  display: block;
+}
+
+// A row of a list, as tall as its touch target: the label at the start, the switch at the end.
+mat-slide-toggle ::ng-deep .mat-internal-form-field {
+  min-height: 48px;
+  gap: 12px;
+
+  > label {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 0;
+    cursor: pointer;
+  }
+}
+
+// What to know before turning it on, under the label.
+.remark {
+  @include options.item-detail;
+}
+
+// Material dims the label of a disabled switch; its remark follows.
+mat-slide-toggle:has(.mdc-switch--disabled) .remark {
+  color: inherit;
+}

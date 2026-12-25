@@ -5,6 +5,7 @@ import type { HarnessLoader } from '@angular/cdk/testing';
 import { MatAutocompleteHarness } from '@angular/material/autocomplete/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatCheckboxHarness } from '@angular/material/checkbox/testing';
+import { MatSlideToggleHarness } from '@angular/material/slide-toggle/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
@@ -85,6 +86,7 @@ describe('WidgetOptionsFormComponent', () => {
   };
   const numericWith = (path: object, config: object = {}) => open(numeric, { ...config, paths: { numericPath: path } });
   const checkbox = (label: string | RegExp) => loader.getHarness(MatCheckboxHarness.with({ label }));
+  const toggle = (label: string | RegExp) => loader.getHarness(MatSlideToggleHarness.with({ label }));
   const input = async (label: string) => (await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl(MatInputHarness))!;
   const select = async (label: string) => (await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl(MatSelectHarness))!;
   const errorsOf = async (label: string | RegExp) => (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getTextErrors();
@@ -172,7 +174,7 @@ describe('WidgetOptionsFormComponent', () => {
 
       await (await input('Widget Label')).setValue('Keel');
       await (await input('Decimal Places')).setValue('2');
-      await (await checkbox('Show Min recorded value')).check();
+      await (await toggle('Show Min recorded value')).check();
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[role="radio"][aria-label="Blue"]')!.click();
 
       expect(await save()).toEqual({
@@ -264,10 +266,10 @@ describe('WidgetOptionsFormComponent', () => {
     it('disables an option that another one makes useless, and keeps its value', async () => {
       await open(horizon, { gauge: { invertPitch: true } });
 
-      await (await checkbox('Show Pitch')).uncheck();
+      await (await toggle('Show Pitch')).uncheck();
 
-      expect(await (await checkbox('Reverse Pitch Axis')).isDisabled()).toBe(true);
-      expect(await (await checkbox('Reverse Heel Axis')).isDisabled()).toBe(false);
+      expect(await (await toggle('Reverse Pitch Axis')).isDisabled()).toBe(true);
+      expect(await (await toggle('Reverse Heel Axis')).isDisabled()).toBe(false);
       expect(get(await save(), 'gauge')).toMatchObject({ showPitch: false, invertPitch: true });
     });
 
@@ -337,7 +339,7 @@ describe('WidgetOptionsFormComponent', () => {
       await (await checkbox(/Background Graph/)).uncheck();
 
       expect(await labels()).toEqual([]);
-      expect(await loader.getAllHarnesses(MatCheckboxHarness.with({ label: 'Show Scale' }))).toEqual([]);
+      expect(await loader.getAllHarnesses(MatSlideToggleHarness.with({ label: 'Show Scale' }))).toEqual([]);
       expect((fixture.nativeElement as HTMLElement).querySelector('options-section')?.textContent).toContain('A chart behind the value.');
       expect(await save()).toMatchObject({ showGraph: false, graphMinutes: null, scale: true });
     });
@@ -356,7 +358,7 @@ describe('WidgetOptionsFormComponent', () => {
       const section = () => (fixture.nativeElement as HTMLElement).querySelector('options-section')!;
       expect(section().textContent).not.toContain('Needs Keep History.');
 
-      await (await checkbox('Keep History')).uncheck();
+      await (await toggle('Keep History')).uncheck();
 
       expect(await (await checkbox('Background Graph')).isDisabled()).toBe(true);
       expect(await (await input('Minutes')).isDisabled()).toBe(true);
@@ -421,6 +423,32 @@ describe('WidgetOptionsFormComponent', () => {
 
       expect(document.activeElement).toBe(swatches()[1]);
       expect(await save()).toMatchObject({ colorKey: 'blue' });
+    });
+  });
+
+  describe('switch', () => {
+    const graphOf = {
+      DEFAULT_CONFIG: { showGraph: false },
+      OPTIONS: [{ kind: 'toggle', key: 'showGraph', label: 'Show Graph', remark: 'Too many graphs may affect performance' }]
+    } as const;
+    const option = () => (fixture.nativeElement as HTMLElement).querySelector('toggle-option')!;
+
+    it('shows an on/off option as a switch, its remark under its label', async () => {
+      await open(graphOf);
+
+      expect(await (await toggle(/Show Graph/)).isChecked()).toBe(false);
+      expect(option().querySelector('.label')?.textContent?.trim()).toBe('Show Graph');
+      expect(option().querySelector('.remark')?.textContent?.trim()).toBe('Too many graphs may affect performance');
+    });
+
+    it('turns on with a tap on its label, and saves it', async () => {
+      await open(graphOf);
+
+      option().querySelector<HTMLElement>('.label')!.click();
+      await fixture.whenStable();
+
+      expect(await (await toggle(/Show Graph/)).isChecked()).toBe(true);
+      expect(await save()).toMatchObject({ showGraph: true });
     });
   });
 
@@ -647,7 +675,7 @@ describe('WidgetOptionsFormComponent', () => {
 
       await typePath(NUMERIC);
       expect(await cannotSave()).toBe(true);
-      await (await checkbox('Use numeric path')).check();
+      await (await toggle('Use numeric path')).check();
       await fixture.whenStable();
 
       expect((await savedControls())[0].path).toEqual({ path: NUMERIC, source: 'default', sampleTime: 500 });
@@ -664,7 +692,7 @@ describe('WidgetOptionsFormComponent', () => {
 
       await typePath(SWITCH);
       expect(await cannotSave()).toBe(false);
-      await (await checkbox('Use numeric path')).check();
+      await (await toggle('Use numeric path')).check();
       expect(await cannotSave()).toBe(true);
     });
   });
@@ -743,7 +771,7 @@ describe('WidgetOptionsFormComponent', () => {
     await showTab('Filter');
 
     await (await checkbox('Pleasure Craft')).check();
-    await (await checkbox('All AtoN')).check();
+    await (await toggle('All AtoN')).check();
 
     expect(get(await save(), 'ais.filters')).toMatchObject({ allAton: true, vesselTypes: ['vessel/pleasurecraft'] });
   });
@@ -831,7 +859,7 @@ describe('WidgetOptionsFormComponent', () => {
       await open(chart, { datachartPath: DEPTH, datachartSource: 'default', convertUnitTo: 'm' });
       expect(await cannotSave()).toBe(false);
 
-      await (await checkbox(/Fixed Scale/)).check();
+      await (await toggle(/Fixed Scale/)).check();
       expect(await cannotSave()).toBe(true);
       await (await input('Min')).setValue('0');
       await (await input('Max')).setValue('20');
