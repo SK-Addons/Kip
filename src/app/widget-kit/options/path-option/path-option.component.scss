@@ -2,12 +2,11 @@
   display: block;
 }
 
-// An autocomplete option: the path, and under it its description as supporting text, in the outline grey of KIP's
-// descriptions.
+// An autocomplete option: the path, and under it its description as supporting text (on-surface-variant).
 .path-option-description {
   font: var(--mat-sys-body-small);
   letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .path-properties {

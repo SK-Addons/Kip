@@ -22,7 +22,8 @@
   justify-content: space-between;
   align-items: center;
   align-content: flex-start;
-  gap: 10px;
+  // The line each field keeps under it for its hint or error is the space between rows.
+  column-gap: 10px;
 }
 
 .flex-item-card {
@@ -51,7 +52,8 @@
 .widget-options-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  // The line each field keeps under it for its hint or error is the space between rows.
+  column-gap: 10px;
 }
 
 .options-grid-span2 {
@@ -144,15 +146,16 @@
   }
 }
 
-// Texts of the Settings tabs, one class per role. Descriptions are in the outline grey of KIP's descriptions (as
-// the sign-in dialog's intro). Errors of a field are Material's own `mat-error`.
+// Texts of the Settings tabs, one class per role. Descriptions, hints and warnings are secondary text: Material's
+// on-surface-variant, as everywhere in KIP; the outline role is for borders only. Errors of a field are Material's own
+// `mat-error`.
 
 // What a tab is for, at its top.
 .settings-tab-intro {
   margin: 0;
   font: var(--mat-sys-body-medium);
   letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 // What a section's controls do, above them.
@@ -160,7 +163,7 @@
   margin: 0 0 12px;
   font: var(--mat-sys-body-small);
   letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 // The title of a control that has no label of its own (a slider, a group of choices), linked to it by
@@ -182,7 +185,7 @@
   margin: 4px 0 0 55px;
   font: var(--mat-sys-body-small);
   letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 // Why a choice is greyed or does not work now: supporting text with a warning icon. Material has no warning role,
@@ -194,7 +197,7 @@
   margin: 0 0 8px;
   font: var(--mat-sys-body-small);
   letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 
   // Under a switch, lined up with its label.
   &.under-switch {

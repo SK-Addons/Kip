@@ -14,6 +14,23 @@ What to reuse for the app's own pages, bars and dialogs. Widgets have their own 
 - Use the Material token, or the component's `mat.*-overrides` mixin, before any KIP token; never a hex value. A new KIP token needs a value in each theme.
 - Check a change in the three themes: light, dark and night.
 
+## Text
+
+| Text | Role |
+| ---- | ---- |
+| Primary: titles, values, labels of controls | `--mat-sys-on-surface` |
+| Secondary: descriptions, hints, tab intros, field labels, placeholders, details | `--mat-sys-on-surface-variant` |
+| Section titles, text buttons | `--mat-sys-primary` |
+| Errors | `--mat-sys-error` (Material's `mat-error` in a field) |
+
+`--mat-sys-outline` is for borders and the unselected switch, never for text: it is not a text role, and its contrast is too low for small text in some themes.
+
+In the dark theme, `on-surface-variant` is neutral-variant 80, as in the M3 dark scheme (`styles.scss`): Angular Material's own mapping (neutral-variant 90) is nearly `on-surface`, and secondary text would not step back.
+
+## Form fields
+
+A field keeps the line under it for its hint or its error (Material's default `subscriptSizing: 'fixed'`), so an error never moves the form. That line is the space between fields stacked one under the other: no gap or margin between them. A compact field in a toolbar, such as a search, sets `subscriptSizing="dynamic"`; so does the Configurations page.
+
 ## Page margins
 
 The margin around a page's content, under its header, depends on what the user does there:

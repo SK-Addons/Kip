@@ -184,15 +184,15 @@ html {
     density: 0
   ));
 
+  // Angular Material gives the dark on-surface-variant neutral-variant 90, nearly on-surface, so secondary text would
+  // not step back; the M3 dark scheme sets neutral-variant 80. The light and night themes on body set their own.
+  @include mat.theme-overrides((
+    on-surface-variant: map.get(dark.$primary-palette, neutral-variant, 80),
+  ));
+
   // Widget cards are flat: their container clips Material's card shadow, which would show in the corners only.
   @include mat.card-overrides((
     elevated-container-elevation: none,
-  ));
-
-  // Placeholders (the example in an empty field) in a pale grey, so they never read as typed text.
-  @include mat.form-field-overrides((
-    outlined-input-text-placeholder-color: var(--mat-sys-outline),
-    filled-input-text-placeholder-color: var(--mat-sys-outline),
   ));
 
   // Filled and floating buttons react twice as much as Material's default, hardly visible on their colour.
@@ -379,13 +379,6 @@ body {
   }
 }
 
-// The dark theme's on-surface-variant (neutral-variant 90) is nearly its on-surface: in the shell, secondary text
-// (descriptions, plugins, hints) takes neutral-variant 70, a step lower, as in the mock-up. The light and night themes
-// keep theirs.
-body:not(.light-theme):not(.night-theme) .kip-dialog-shell {
-  --mat-sys-on-surface-variant: #{map.get(dark.$primary-palette, neutral-variant, 70)};
-}
-
 /*************************************************************************
 *  Loading Spinner styles. Used by index.html while KIP starts, before Angular runs,
 *  then by StartupScreenComponent between two sessions
@@ -420,7 +413,7 @@ body:not(.light-theme):not(.night-theme) .kip-dialog-shell {
   text-align: center;
   font: var(--mat-sys-body-medium);
   letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 #loader .dot {

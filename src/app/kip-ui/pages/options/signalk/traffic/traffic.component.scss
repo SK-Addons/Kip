@@ -36,7 +36,7 @@
 .details {
   font: var(--mat-sys-body-small);
   font-variant-numeric: tabular-nums;
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .graph {
@@ -55,7 +55,7 @@
   // The chart keeps this room at its right for the dot.
   margin: 0 8px 0 0;
   font: var(--mat-sys-label-small);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .kinds {

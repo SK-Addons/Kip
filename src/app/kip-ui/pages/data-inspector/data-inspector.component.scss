@@ -63,7 +63,7 @@
   padding: 0 16px;
   white-space: nowrap;
   font: var(--mat-sys-label-small);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .scope {
@@ -310,7 +310,7 @@ td.mat-column-put {
 
 .group-count {
   font: var(--mat-sys-body-small);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 // A path: every other row a shade lighter; the open one selected. Its first cell keeps the group's

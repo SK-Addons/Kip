@@ -44,11 +44,11 @@
   gap: 4px;
   padding-left: 56px;
 
-  // Descriptions in the paler outline colour, as the sign-in dialog's intro.
+  // Descriptions as secondary text (on-surface-variant), as the sign-in dialog's intro.
   p {
     margin: 0;
     font: var(--mat-sys-body-medium);
-    color: var(--mat-sys-outline);
+    color: var(--mat-sys-on-surface-variant);
   }
 
   .session-notes {
@@ -58,7 +58,7 @@
     flex-direction: column;
     gap: 4px;
     font: var(--mat-sys-body-medium);
-    color: var(--mat-sys-outline);
+    color: var(--mat-sys-on-surface-variant);
 
     li::marker {
       color: var(--mat-sys-primary);

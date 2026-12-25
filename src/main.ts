@@ -8,7 +8,6 @@ import { withHashLocation, provideRouter } from '@angular/router';
 import { provideMarkdown } from 'ngx-markdown';
 import { SignalKConnectionService } from './app/core/signalk/signalk-connection.service';
 import { AuthenticationService } from './app/core/session/authentication.service';
-import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialogConfig } from '@angular/material/dialog';
 import { MAT_BOTTOM_SHEET_DEFAULT_OPTIONS } from '@angular/material/bottom-sheet';
 import { BrowserModule, DomSanitizer, bootstrapApplication } from '@angular/platform-browser';
@@ -94,12 +93,6 @@ bootstrapApplication(AppComponent, {
     {
       provide: MAT_BOTTOM_SHEET_DEFAULT_OPTIONS,
       useValue: { backdropClass: "dialogBackdrop" },
-    },
-    {
-      provide: MAT_FORM_FIELD_DEFAULT_OPTIONS,
-      useValue: {
-        subscriptSizing: "dynamic",
-      },
     },
     {
       provide: MAT_TOOLTIP_DEFAULT_OPTIONS,
