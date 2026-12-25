@@ -3,7 +3,7 @@
   <button type="submit" class="cdk-visually-hidden" tabindex="-1" aria-hidden="true"></button>
   <mat-tab-group class="tabs" [selectedIndex]="selectedTab()" (selectedIndexChange)="selectedTab.set($event)">
     <mat-tab label="Display">
-      <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: rows }" />
+      <ng-container *ngTemplateOutlet="optionBlocks; context: { $implicit: blocks }" />
     </mat-tab>
     @for (list of lists; track list.option.key) {
       <mat-tab [label]="list.option.label">
@@ -23,17 +23,9 @@
         </ng-template>
         <div class="paths">
           @for (path of pathFields; track path.key) {
-            <mat-card appearance="filled" class="form-card">
-              <mat-card-content>
-                <span class="error-label path-title" [class.invalid]="path.field().invalid()">
-                  @if (path.field().invalid()) {
-                    <mat-icon class="error-icon" aria-hidden="true">error</mat-icon>
-                  }
-                  {{ path.field().value().description }}
-                </span>
-                <path-option [field]="settingsOf(path.field)" [spec]="path.field().value()" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
-              </mat-card-content>
-            </mat-card>
+            <options-section [label]="path.field().value().description ?? ''" [invalid]="path.field().invalid()">
+              <path-option [field]="settingsOf(path.field)" [spec]="path.field().value()" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
+            </options-section>
           }
           <ng-container *ngTemplateOutlet="ownPaths" />
         </div>
@@ -44,35 +36,44 @@
         <ng-template mat-tab-label>
           <ng-container *ngTemplateOutlet="tabLabel; context: { $implicit: tab.label, invalid: tab.invalid() }" />
         </ng-template>
-        <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: tab.rows }" />
+        <ng-container *ngTemplateOutlet="optionBlocks; context: { $implicit: tab.blocks }" />
       </mat-tab>
     }
   </mat-tab-group>
 </form>
 
-<ng-template #optionRows let-rows>
+<ng-template #optionBlocks let-blocks>
   <div class="display">
-    <div class="widget-options-grid">
-      @for (row of rows; track $index) {
-        @switch (row.kind) {
-          @case ('heading') {
-            <h3 class="options-section-title options-grid-span2">{{ row.text }}</h3>
-          }
-          @case ('hint') {
-            <p class="options-section-hint options-grid-span2">{{ row.text }}</p>
-          }
-          @case ('option') {
-            @if (!row.field().hidden()) {
-              <widget-option [option]="row.option" [field]="row.field" />
-            }
-          }
-          @case ('list') {
-            <list-option class="options-grid-span2" [option]="row.option" [field]="row.field" [choice]="pathChoice()" />
+    @for (block of blocks; track $index) {
+      @if (block.label) {
+        <options-section [label]="block.label" [invalid]="block.invalid()">
+          <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
+        </options-section>
+      } @else {
+        <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
+      }
+    }
+  </div>
+</ng-template>
+
+<ng-template #optionRows let-rows>
+  <options-grid>
+    @for (row of rows; track $index) {
+      @switch (row.kind) {
+        @case ('hint') {
+          <p class="hint">{{ row.text }}</p>
+        }
+        @case ('option') {
+          @if (!row.field().hidden()) {
+            <widget-option [option]="row.option" [field]="row.field" />
           }
         }
+        @case ('list') {
+          <list-option class="full-row" [option]="row.option" [field]="row.field" [choice]="pathChoice()" />
+        }
       }
-    </div>
-  </div>
+    }
+  </options-grid>
 </ng-template>
 
 <ng-template #tabLabel let-label let-invalid="invalid">

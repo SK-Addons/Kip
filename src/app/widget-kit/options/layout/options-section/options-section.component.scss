@@ -1,0 +1,37 @@
+// Material 3's outlined card: an outline-variant line, medium corners. Its title bar is 48px; only its body has space
+// below, so a section's height is its content's.
+:host {
+  display: block;
+  padding: 0 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+  margin: 0;
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+  color: var(--mat-sys-primary);
+}
+
+.body {
+  padding-bottom: 8px;
+}
+
+:host(.invalid) {
+  border-color: var(--mat-sys-error);
+
+  .title {
+    color: var(--mat-sys-error);
+  }
+}
+
+.error-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}

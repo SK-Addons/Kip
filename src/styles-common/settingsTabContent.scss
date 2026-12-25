@@ -49,19 +49,8 @@
   margin-left: 16px;
 }
 
-.widget-options-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  // The line each field keeps under it for its hint or error is the space between rows.
-  column-gap: 10px;
-}
-
-.options-grid-span2 {
-  grid-column: 1 / span 2;
-}
-
-// Group heading: in the widget options grid (e.g. Wind Steer) and on a Settings tab (Connectivity). Material 3
-// title small in the primary colour, as Material settings head a group of options.
+// Group heading on a Settings tab (Connectivity). Material 3 title small in the primary colour, as Material settings
+// head a group of options.
 .options-section-title {
   margin: 12px 0 0;
   font: var(--mat-sys-title-small);

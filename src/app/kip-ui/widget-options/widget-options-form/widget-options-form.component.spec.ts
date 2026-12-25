@@ -262,13 +262,30 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await save()).toEqual({ showMin: false, displayName: 'Old', color: 'blue' });
     });
 
-    it('shows its groups and hints in the order declared', async () => {
+    it('shows each group as a section, its hints inside it, in the order declared', async () => {
       await open(windsteer);
-      const texts = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.options-section-title, .options-section-hint')];
+      const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
+      const textsOf = (section: Element): string[] => [...section.querySelectorAll('h3, .hint')].map(element => element.textContent?.trim() ?? '');
 
-      expect(texts.map(element => element.textContent?.trim())).toEqual([
-        'Wind Guides', 'Compass Markers', 'The markers below need Advanced Compass Mode.', 'Corner Readouts'
+      expect(sections.map(textsOf)).toEqual([
+        ['Wind Guides'], ['Compass Markers', 'The markers below need Advanced Compass Mode.'], ['Corner Readouts']
       ]);
+    });
+
+    it('marks the section that holds an error', async () => {
+      await open({
+        DEFAULT_CONFIG: { a: 1, b: 1 },
+        OPTIONS: [
+          { kind: 'group', label: 'First', options: [{ kind: 'number', key: 'a', label: 'A', required: true }] },
+          { kind: 'group', label: 'Second', options: [{ kind: 'number', key: 'b', label: 'B', required: true }] }
+        ]
+      });
+      const [, second] = await loader.getAllHarnesses(MatInputHarness);
+      await second.setValue('');
+      fixture.detectChanges();
+
+      const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
+      expect(sections.map(section => section.classList.contains('invalid'))).toEqual([false, true]);
     });
   });
 

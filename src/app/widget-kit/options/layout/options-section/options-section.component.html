@@ -1,0 +1,12 @@
+<h3 class="title">
+  @if (invalid()) {
+    <mat-icon class="error-icon" aria-hidden="true">error</mat-icon>
+  }
+  {{ label() }}
+  @if (invalid()) {
+    <span class="cdk-visually-hidden">(has errors)</span>
+  }
+</h3>
+<div class="body">
+  <ng-content />
+</div>

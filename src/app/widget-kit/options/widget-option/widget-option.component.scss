@@ -1,3 +1,8 @@
 :host {
   display: block;
 }
+
+// An option that takes the whole row (`takesFullRow()`), in an `options-grid`.
+:host(.full-row) {
+  grid-column: 1 / -1;
+}

@@ -1,9 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, Component, computed, inject, InjectionToken, Injector, signal } from '@angular/core';
+import { afterNextRender, Component, computed, inject, InjectionToken, Injector, type Signal, signal } from '@angular/core';
 import { isEqual } from 'lodash-es';
 import { FormField, form, type FieldTree, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
 import { ErrorStateMatcher } from '@angular/material/core';
-import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -18,6 +17,8 @@ import { resolvedConfig, savedConfig } from '../../../core/widget/widget-paths';
 import { normalizeDeviceSelections } from '../../../core/utils/tracked-devices.util';
 import { flatOptions, type ListItem, type ListOption, listOptions, type OptionHint, type PathSettings, valueAt, type WidgetOption, type WidgetOptions } from '../../../core/widget/widget-options';
 import { InvalidErrorStateMatcher } from '../../../widget-kit/options/invalid-error-state-matcher';
+import { OptionsGridComponent } from '../../../widget-kit/options/layout/options-grid/options-grid.component';
+import { OptionsSectionComponent } from '../../../widget-kit/options/layout/options-section/options-section.component';
 import { ListOptionComponent } from '../../../widget-kit/options/list-option/list-option.component';
 import { listRules, openItems } from '../../../widget-kit/options/list-option/list-rules';
 import { PathOptionComponent } from '../../../widget-kit/options/path-option/path-option.component';
@@ -46,10 +47,20 @@ export const WIDGET_OPTIONS_FORM_DATA = new InjectionToken<WidgetOptionsFormData
 /** The config as the form edits it: its paths by key. */
 type DialogConfig = WidgetConfig & { paths: Record<string, IWidgetPath> };
 
-/** A line of the Display tab, or of a tab of the widget: a heading, a hint, or an option or a list with its field. */
-type DisplayRow = { kind: 'heading'; text: string } | OptionHint
+/** A line of a section: a hint, or an option or a list with its field. */
+type DisplayRow = OptionHint
   | { kind: 'option'; option: WidgetOption; field: FieldTree<unknown> }
   | { kind: 'list'; option: ListOption; field: FieldTree<ListItem[]> };
+
+/**
+ * A block of the Display tab, or of a tab of the widget: a group of the widget as a section, or the options between
+ * groups, without a title.
+ */
+interface DisplayBlock {
+  label?: string;
+  rows: DisplayRow[];
+  invalid: Signal<boolean>;
+}
 
 /**
  * The options form of a widget, built from the standard options its `DEFAULT_CONFIG` has, what the widget declares
@@ -61,8 +72,8 @@ type DisplayRow = { kind: 'heading'; text: string } | OptionHint
   templateUrl: './widget-options-form.component.html',
   styleUrl: './widget-options-form.component.scss',
   imports: [
-    FormField, ListOptionComponent, MatCardModule, MatCheckboxModule, MatIconModule, MatTabsModule, NgTemplateOutlet,
-    PathOptionComponent, WidgetOptionComponent
+    FormField, ListOptionComponent, MatCheckboxModule, MatIconModule, MatTabsModule, NgTemplateOutlet, OptionsGridComponent,
+    OptionsSectionComponent, PathOptionComponent, WidgetOptionComponent
   ],
   providers: [
     { provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher },
@@ -100,10 +111,10 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     }
   });
 
-  protected readonly rows = this.rowsOf([...this.standard, ...this.options.filter(item => item.kind !== 'list' && item.kind !== 'tab')]);
+  protected readonly blocks = this.blocksOf([...this.standard, ...this.options.filter(item => item.kind !== 'list' && item.kind !== 'tab')]);
   protected readonly tabs = this.options.filter(item => item.kind === 'tab').map(({ label, options }) => {
-    const rows = this.rowsOf(options);
-    return { label, rows, invalid: computed(() => rows.some(row => 'field' in row && row.field().invalid())) };
+    const blocks = this.blocksOf(options);
+    return { label, blocks, invalid: computed(() => blocks.some(block => block.invalid())) };
   });
   /** The lists that have a tab of their own. */
   protected readonly lists = this.options.filter(item => item.kind === 'list').map(option => this.listOf(option));
@@ -112,10 +123,10 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   protected readonly pathsInvalid = computed(() => this.pathFields.some(({ field }) => field().invalid()));
   /** The fields of each tab, in the order of the tabs: Display, the lists, Paths, the widget's tabs. */
   private readonly tabFields: FieldTree<unknown>[][] = [
-    fieldsOf(this.rows),
+    this.blocks.flatMap(({ rows }) => fieldsOf(rows)),
     ...this.lists.map(({ field }) => [field as FieldTree<unknown>]),
     ...(this.pathFields.length ? [this.pathFields.map(({ field }) => field as FieldTree<unknown>)] : []),
-    ...this.tabs.map(({ rows }) => fieldsOf(rows))
+    ...this.tabs.map(({ blocks }) => blocks.flatMap(({ rows }) => fieldsOf(rows)))
   ];
   /** The tab shown; Save with an error opens the tab of the first one. */
   protected readonly selectedTab = signal(0);
@@ -140,16 +151,33 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     }
   }
 
-  private rowsOf(items: WidgetOptions): DisplayRow[] {
-    return items.flatMap((item): DisplayRow[] => {
-      switch (item.kind) {
-        case 'group': return [{ kind: 'heading', text: item.label }, ...this.rowsOf(item.options)];
-        case 'tab': return [];
-        case 'hint': return [item];
-        case 'list': return [{ kind: 'list', ...this.listOf(item) }];
-        default: return [{ kind: 'option', option: item, field: fieldOf(this.form, item) }];
+  /** The blocks of a tab: each group is a section; the options between groups make a block without a title. */
+  private blocksOf(items: WidgetOptions): DisplayBlock[] {
+    const blocks: DisplayBlock[] = [];
+    let loose: DisplayRow[] = [];
+    const endLoose = (): void => {
+      if (loose.length) blocks.push(blockOf(loose));
+      loose = [];
+    };
+    for (const item of items) {
+      if (item.kind === 'tab') continue;
+      if (item.kind === 'group') {
+        endLoose();
+        blocks.push(blockOf(item.options.map(option => this.rowOf(option)), item.label));
+      } else {
+        loose.push(this.rowOf(item));
       }
-    });
+    }
+    endLoose();
+    return blocks;
+  }
+
+  private rowOf(item: OptionHint | ListOption | WidgetOption): DisplayRow {
+    switch (item.kind) {
+      case 'hint': return item;
+      case 'list': return { kind: 'list', ...this.listOf(item) };
+      default: return { kind: 'option', option: item, field: fieldOf(this.form, item) };
+    }
   }
 
   private listOf(option: ListOption): { option: ListOption; field: FieldTree<ListItem[]> } {
@@ -211,6 +239,10 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     if (tab >= 0) this.selectedTab.set(tab);
     if (leaf) afterNextRender(() => leaf().focusBoundControl(), { injector: this.injector });
   }
+}
+
+function blockOf(rows: DisplayRow[], label?: string): DisplayBlock {
+  return { label, rows, invalid: computed(() => rows.some(row => 'field' in row && row.field().invalid())) };
 }
 
 function fieldsOf(rows: readonly DisplayRow[]): FieldTree<unknown>[] {

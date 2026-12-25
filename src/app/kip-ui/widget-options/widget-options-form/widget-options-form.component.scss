@@ -23,15 +23,26 @@ form,
 
 .display,
 .paths {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   padding: 16px var(--kip-shell-padding) 24px;
 }
 
-// What the path is for: the group heading of its card (`.options-section-title`'s role).
-.path-title {
-  margin-bottom: 10px;
-  font: var(--mat-sys-title-small);
-  letter-spacing: var(--mat-sys-title-small-tracking);
-  color: var(--mat-sys-primary);
+// A short explanation between options: a line of supporting text, as tall as a row of the list it stands in.
+.hint {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.full-row {
+  grid-column: 1 / -1;
 }
 
 // A tab or a path with an error, as Material's stepper shows a step in error: an error icon before the label, both in
