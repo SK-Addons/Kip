@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-heel-gauge.config';
+import * as config from './widget-heel-gauge.config';
 import icon from './widget-heel-gauge.icon.svg';
 
 export const heelGaugeWidget: WidgetDefinition = {
@@ -9,10 +9,7 @@ export const heelGaugeWidget: WidgetDefinition = {
   icon,
   minWidth: 1,
   minHeight: 2,
-  defaultWidth: 4,
-  defaultHeight: 6,
   category: 'Gauge',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
   load: () => import('./widget-heel-gauge.component').then(m => m.WidgetHeelGaugeComponent),
 };

@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-racer-line.config';
+import * as config from './widget-racer-line.config';
 import icon from './widget-racer-line.icon.svg';
 
 export const racerLineWidget: WidgetDefinition = {
@@ -9,11 +9,9 @@ export const racerLineWidget: WidgetDefinition = {
   icon,
   minWidth: 4,
   minHeight: 4,
-  defaultWidth: 4,
   defaultHeight: 4,
   requiredPlugins: ['signalk-racer'],
   category: 'Racing',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
   load: () => import('./widget-racer-line.component').then(m => m.WidgetRacerLineComponent),
 };

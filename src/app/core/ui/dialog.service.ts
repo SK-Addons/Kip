@@ -284,7 +284,7 @@ export class DialogService {
    * @param options What the widget declares that the user can set.
    * @returns The dialog; it closes with the new config when the user saves.
    * @example
-   * const dialog = await this.dialog.openWidgetOptions(config, undefined, definition.options);
+   * const dialog = await this.dialog.openWidgetOptions(config, undefined, definition.config.OPTIONS);
    */
   public async openWidgetOptions(config: WidgetConfig, title?: string, options: WidgetOptions = []): Promise<MatDialogRef<unknown, WidgetConfig>> {
     const { WidgetOptionsDialogComponent, loadOwnControls } = await import('../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component');

@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-numeric.config';
+import * as config from './widget-numeric.config';
 import icon from './widget-numeric.icon.svg';
 
 export const numericWidget: WidgetDefinition = {
@@ -9,10 +9,7 @@ export const numericWidget: WidgetDefinition = {
   icon,
   minWidth: 1,
   minHeight: 2,
-  defaultWidth: 4,
-  defaultHeight: 6,
   category: 'Core',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
   load: () => import('./widget-numeric.component').then(m => m.WidgetNumericComponent),
 };

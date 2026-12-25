@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-zones-state-panel.config';
+import * as config from './widget-zones-state-panel.config';
 import icon from './widget-zones-state-panel.icon.svg';
 
 export const zonesStatePanelWidget: WidgetDefinition = {
@@ -9,10 +9,7 @@ export const zonesStatePanelWidget: WidgetDefinition = {
   icon,
   minWidth: 1,
   minHeight: 2,
-  defaultWidth: 4,
-  defaultHeight: 6,
   category: 'Core',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
   load: () => import('./widget-zones-state-panel.component').then(m => m.WidgetZonesStatePanelComponent),
 };

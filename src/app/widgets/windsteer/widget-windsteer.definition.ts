@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-windsteer.config';
+import * as config from './widget-windsteer.config';
 import icon from './widget-windsteer.icon.svg';
 
 export const windsteerWidget: WidgetDefinition = {
@@ -9,10 +9,7 @@ export const windsteerWidget: WidgetDefinition = {
   icon,
   minWidth: 1,
   minHeight: 2,
-  defaultWidth: 4,
-  defaultHeight: 6,
   category: 'Component',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
   load: () => import('./widget-windsteer.component').then(m => m.WidgetWindComponent),
 };

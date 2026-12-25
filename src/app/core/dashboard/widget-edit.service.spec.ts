@@ -41,7 +41,7 @@ describe('WidgetEditService', () => {
         { provide: DashboardService, useValue: { ...actions, isEditMode, widgetClipboard, draftChanged: signal(0) } },
         { provide: DragStateService, useValue: { isDragging } },
         { provide: DialogService, useValue: { openWidgetOptions: openDialog } },
-        { provide: WidgetService, useValue: { getDefinition: (type: string) => type === 'widget-numeric' ? { options } : undefined } },
+        { provide: WidgetService, useValue: { getDefinition: (type: string) => type === 'widget-numeric' ? { config: { OPTIONS: options } } : undefined } },
         { provide: ToastService, useValue: { show: showToast } },
         { provide: MatBottomSheet, useValue: { open: openSheet } }
       ]

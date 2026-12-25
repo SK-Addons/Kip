@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-autopilot.config';
+import * as config from './widget-autopilot.config';
 import icon from './widget-autopilot.icon.svg';
 
 export const autopilotWidget: WidgetDefinition = {
@@ -9,11 +9,9 @@ export const autopilotWidget: WidgetDefinition = {
   icon,
   minWidth: 3,
   minHeight: 9,
-  defaultWidth: 4,
   defaultHeight: 10,
   category: 'Component',
   anyOfPlugins: ['autopilot', 'pypilot-autopilot-provider'],
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
   load: () => import('./widget-autopilot.component').then(m => m.WidgetAutopilotComponent),
 };

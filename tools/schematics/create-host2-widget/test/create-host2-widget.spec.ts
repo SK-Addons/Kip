@@ -51,6 +51,9 @@ describe('create-host2-widget schematic', () => {
     expect(definition).toContain("description: 'Shows the boat\\'s alpha'");
     expect(definition).toContain("import icon from './widget-alpha.icon.svg';");
     expect(definition).toContain("category: 'Gauge'");
+    expect(definition).toContain("import * as config from './widget-alpha.config';");
+    expect(definition).toMatch(/^  config,$/m);
+    expect(definition).not.toMatch(/minWidth|minHeight|defaultWidth|defaultHeight/);
     expect(definition).toContain("load: () => import('./widget-alpha.component').then(m => m.WidgetAlphaComponent)");
     expect(definition).not.toMatch(/^import .*component'/m);
   });

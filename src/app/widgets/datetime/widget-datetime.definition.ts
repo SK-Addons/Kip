@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-datetime.config';
+import * as config from './widget-datetime.config';
 import icon from './widget-datetime.icon.svg';
 
 export const datetimeWidget: WidgetDefinition = {
@@ -9,10 +9,7 @@ export const datetimeWidget: WidgetDefinition = {
   icon,
   minWidth: 1,
   minHeight: 2,
-  defaultWidth: 4,
-  defaultHeight: 6,
   category: 'Core',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
   load: () => import('./widget-datetime.component').then(m => m.WidgetDatetimeComponent),
 };

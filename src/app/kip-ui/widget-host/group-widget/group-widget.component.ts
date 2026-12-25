@@ -160,7 +160,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
   public override deserialize(widget: NgGridStackWidget): void {
     super.deserialize(widget);
     if (!this.runtime.options()) return; // first call, before ngOnInit
-    this.runtime.initialize(groupWidget.defaultConfig, cloneDeep(this.widgetProperties().config));
+    this.runtime.initialize(groupWidget.config.DEFAULT_CONFIG, cloneDeep(this.widgetProperties().config));
     this.syncConfigToWidget();
     this.fitGridToGroup();
   }
@@ -198,7 +198,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
 
   ngOnInit(): void {
     // Resolve default and user configuration
-    this.runtime?.initialize?.(groupWidget.defaultConfig, this.widgetProperties().config);
+    this.runtime?.initialize?.(groupWidget.config.DEFAULT_CONFIG, this.widgetProperties().config);
   }
 
   /**

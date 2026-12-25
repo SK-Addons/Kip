@@ -10,10 +10,9 @@ import { WIDGET_DEFINITIONS, type WidgetDefinition } from './widget-definition';
 @Component({ selector: 'widget-plain', template: '' })
 class PlainWidgetComponent {}
 
-const SIZES = { minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 6 };
 const PLAIN: WidgetDefinition = {
-  ...SIZES, selector: 'widget-plain', name: 'Plain', description: '', icon: '', category: 'Core',
-  defaultConfig: { displayName: 'Plain' }, load: async () => PlainWidgetComponent
+  selector: 'widget-plain', name: 'Plain', description: '', icon: '', category: 'Core',
+  config: { DEFAULT_CONFIG: { displayName: 'Plain' } }, load: async () => PlainWidgetComponent
 };
 const DEFINITIONS: WidgetDefinition[] = [
   PLAIN,

@@ -1,5 +1,5 @@
 import type { WidgetDefinition } from '../../core/widget/widget-definition';
-import { DEFAULT_CONFIG, OPTIONS } from './widget-text.config';
+import * as config from './widget-text.config';
 import icon from './widget-text.icon.svg';
 
 export const textWidget: WidgetDefinition = {
@@ -9,10 +9,7 @@ export const textWidget: WidgetDefinition = {
   icon,
   minWidth: 1,
   minHeight: 2,
-  defaultWidth: 4,
-  defaultHeight: 6,
   category: 'Core',
-  defaultConfig: DEFAULT_CONFIG,
-  options: OPTIONS,
+  config,
   load: () => import('./widget-text.component').then(m => m.WidgetTextComponent),
 };

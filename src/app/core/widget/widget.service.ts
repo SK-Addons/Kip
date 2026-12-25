@@ -69,11 +69,11 @@ export class WidgetService {
    * The default config of a widget type.
    *
    * @param selector The widget's type, e.g. `widget-numeric`.
-   * @returns Its `defaultConfig`, not to be changed; undefined when the type is unknown.
+   * @returns Its `DEFAULT_CONFIG`, not to be changed; undefined when the type is unknown.
    * @example const defaults = widgetService.getDefaultConfig('widget-numeric');
    */
   public getDefaultConfig(selector: string): WidgetConfig | undefined {
-    return this.getDefinition(selector)?.defaultConfig;
+    return this.getDefinition(selector)?.config.DEFAULT_CONFIG;
   }
 
   /** The definition of a widget type; undefined when it is unknown. */
@@ -90,7 +90,7 @@ export class WidgetService {
    * @example this.streams.applyDataConfigDiff(widgetService.withListPaths('widget-boolean-switch', config));
    */
   public withListPaths(selector: string, config: WidgetConfig): WidgetConfig {
-    return withListPaths(config, this.getDefinition(selector)?.options);
+    return withListPaths(config, this.getDefinition(selector)?.config.OPTIONS);
   }
 
   /**

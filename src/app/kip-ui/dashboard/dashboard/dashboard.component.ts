@@ -15,7 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { WidgetService } from '../../../core/widget/widget.service';
-import type { WidgetDefinition } from '../../../core/widget/widget-definition';
+import { widgetSize, type WidgetDefinition } from '../../../core/widget/widget-definition';
 import { blockingPlugins } from '../../../core/widget/widget-plugins.util';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import type { WidgetConfig } from '../../../core/widget/widget-config';
@@ -604,17 +604,18 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
 
   /** The config the options of a new widget start from: its type's defaults; undefined when its code cannot be loaded. */
   private async getNewWidgetConfig(widget: WidgetDefinition, isGroup: boolean): Promise<WidgetConfig | undefined> {
-    if (isGroup) return { ...widget.defaultConfig, displayName: 'Group' };
+    if (isGroup) return { ...widget.config.DEFAULT_CONFIG, displayName: 'Group' };
     // Loads the widget's code first: options are no use for a widget that cannot be shown.
-    return await this._widgets.getComponentType(widget.selector) ? widget.defaultConfig : undefined;
+    return await this._widgets.getComponentType(widget.selector) ? widget.config.DEFAULT_CONFIG : undefined;
   }
 
   private createNewWidget(widget: WidgetDefinition, isGroup: boolean, place: { x: number; y: number; w: number; h: number }, config: WidgetConfig): NgGridStackWidget {
     const id = UUID.create();
+    const { minWidth, minHeight } = widgetSize(widget);
     return {
       ...place,
-      minW: widget.minWidth,
-      minH: widget.minHeight,
+      minW: minWidth,
+      minH: minHeight,
       id,
       component: isGroup ? groupWidget.selector : 'widget-host2',
       props: { widgetProperties: { type: widget.selector, uuid: id, config } },
@@ -623,9 +624,8 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   private findWidgetPlace(grid: GridStack, widget: WidgetDefinition, x: number, y: number): { x: number; y: number; w: number; h: number } | null {
-    const minW = Number(widget.minWidth ?? 1);
-    const minH = Number(widget.minHeight ?? 2);
-    return this.findBestWidgetPlace(grid, x, y, minW, minH, Number(widget.defaultWidth ?? minW), Number(widget.defaultHeight ?? minH));
+    const size = widgetSize(widget);
+    return this.findBestWidgetPlace(grid, x, y, size.minWidth, size.minHeight, size.defaultWidth, size.defaultHeight);
   }
 
   private showNoPlaceFor(widget: WidgetDefinition): void {
