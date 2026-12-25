@@ -16,7 +16,6 @@ import { firstStartPrompt, IFirstStartSituation } from '../../kip-ui/session/fir
 import { startFreshPrompt } from '../../kip-ui/session/start-fresh-prompt';
 import { readOnlyUpgradePrompt, upgradePrompt } from '../../kip-ui/session/upgrade-prompt';
 import type { WidgetConfigFile, WidgetDefinition } from '../widget/widget-definition';
-import type { WidgetOptionsDialogComponent, WidgetOptionsDialogData } from '../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component';
 
 /** A widget chosen in the widget list. The list stays open until `closeList()`. */
 export interface IWidgetChoice {
@@ -276,7 +275,8 @@ export class DialogService {
   }
 
   /**
-   * Opens the options dialog of a widget. Its code is loaded on first use: only editing needs it.
+   * Opens the options dialog of a widget: its options form in the dialog shell, with Save. Its code is loaded on first
+   * use: only editing needs it.
    *
    * @param config The config to edit.
    * @param title Title of the dialog, 'Widget Options' by default.
@@ -287,10 +287,17 @@ export class DialogService {
    * const dialog = await this.dialog.openWidgetOptions(config, undefined, definition.config);
    */
   public async openWidgetOptions(config: WidgetConfig, title?: string, widget?: WidgetConfigFile): Promise<MatDialogRef<unknown, WidgetConfig>> {
-    const { WidgetOptionsDialogComponent, loadOwnControls } = await import('../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component');
+    const { WidgetOptionsFormComponent, WIDGET_OPTIONS_FORM_DATA, loadOwnControls } = await import('../../kip-ui/widget-options/widget-options-form/widget-options-form.component');
     await loadOwnControls(widget?.OPTIONS ?? []);
-    return this.open<WidgetOptionsDialogComponent, WidgetOptionsDialogData, WidgetConfig>(WidgetOptionsDialogComponent, {
-      minWidth: '50vw', maxWidth: '90vw', closeOnNavigation: true, data: { config, widget: widget ?? { DEFAULT_CONFIG: {} }, title: title ?? 'Widget Options' }
+    return this.open<DialogShellComponent, DialogShellData, WidgetConfig>(DialogShellComponent, {
+      // The body scrolls between the header and Save: the dialog never grows past the screen.
+      minWidth: '50vw', maxWidth: '90vw', maxHeight: '95dvh', closeOnNavigation: true,
+      data: {
+        title: title ?? 'Widget Options',
+        content: WidgetOptionsFormComponent,
+        providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { config, widget: widget ?? { DEFAULT_CONFIG: {} } } }],
+        action: 'Save'
+      }
     });
   }
 

@@ -1,12 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, InjectionToken, signal } from '@angular/core';
 import { FormField, form, type FieldTree, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
 import { ErrorStateMatcher } from '@angular/material/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatDividerModule } from '@angular/material/divider';
+import { MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ConfigService } from '../../../core/config/config.service';
@@ -26,10 +24,12 @@ import { type PathChoice, openPath, pathRules } from '../../../widget-kit/option
 import { fieldOf, OPTIONS_FORM, type OptionsForm, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
 import { WidgetOptionComponent } from '../../../widget-kit/options/widget-option/widget-option.component';
 import { standardOptions } from './standard-options';
+import type { DialogShellContent } from '../../shared/dialog-shell/dialog-shell.component';
 
 export { loadOwnControls } from '../../../widget-kit/options/option-kinds';
 
-export interface WidgetOptionsDialogData {
+/** What the options form edits. */
+export interface WidgetOptionsFormData {
   /** The config to edit. */
   config: WidgetConfig;
   /**
@@ -37,8 +37,9 @@ export interface WidgetOptionsDialogData {
    * `PATHS` describe its paths.
    */
   widget: WidgetConfigFile;
-  title: string;
 }
+/** The config and the widget the options form edits, given by whoever shows the form. */
+export const WIDGET_OPTIONS_FORM_DATA = new InjectionToken<WidgetOptionsFormData>('WIDGET_OPTIONS_FORM_DATA');
 
 /** The config as the form edits it: its paths by key. */
 type DialogConfig = WidgetConfig & { paths: Record<string, IWidgetPath> };
@@ -49,26 +50,26 @@ type DisplayRow = { kind: 'heading'; text: string } | OptionHint
   | { kind: 'list'; option: ListOption; field: FieldTree<ListItem[]> };
 
 /**
- * The options dialog of a widget, built from the standard options its `DEFAULT_CONFIG` has, what the widget declares
- * (`WidgetOptions`) and its paths (`PATHS`). It closes with the new config, as it is saved (`savedConfig()`), when the user
- * saves. It knows no widget: a new option needs nothing here.
+ * The options form of a widget, built from the standard options its `DEFAULT_CONFIG` has, what the widget declares
+ * (`WidgetOptions`) and its paths (`PATHS`). It is the body of the dialog shell, whose Save calls `submit()`: the dialog
+ * then closes with the new config, as it is saved (`savedConfig()`). It knows no widget: a new option needs nothing here.
  */
 @Component({
-  selector: 'widget-options-dialog',
-  templateUrl: './widget-options-dialog.component.html',
-  styleUrl: './widget-options-dialog.component.scss',
+  selector: 'widget-options-form',
+  templateUrl: './widget-options-form.component.html',
+  styleUrl: './widget-options-form.component.scss',
   imports: [
-    FormField, ListOptionComponent, MatButtonModule, MatCardModule, MatCheckboxModule, MatDialogModule, MatDividerModule, MatIconModule, MatTabsModule, NgTemplateOutlet,
+    FormField, ListOptionComponent, MatCardModule, MatCheckboxModule, MatIconModule, MatTabsModule, NgTemplateOutlet,
     PathOptionComponent, WidgetOptionComponent
   ],
   providers: [
     { provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher },
-    { provide: OPTIONS_FORM, useExisting: WidgetOptionsDialogComponent }
+    { provide: OPTIONS_FORM, useExisting: WidgetOptionsFormComponent }
   ]
 })
-export class WidgetOptionsDialogComponent implements OptionsForm {
-  protected readonly dialog = inject<WidgetOptionsDialogData>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject<MatDialogRef<WidgetOptionsDialogComponent, WidgetConfig>>(MatDialogRef);
+export class WidgetOptionsFormComponent implements OptionsForm, DialogShellContent {
+  protected readonly dialog = inject(WIDGET_OPTIONS_FORM_DATA);
+  private readonly dialogRef = inject<MatDialogRef<unknown, WidgetConfig>>(MatDialogRef);
   private readonly data = inject(DataService);
   private readonly units = inject(UnitsService);
   private readonly settings = inject(ConfigService);
@@ -159,8 +160,10 @@ export class WidgetOptionsDialogComponent implements OptionsForm {
     });
   }
 
-  protected save(event: Event): void {
-    event.preventDefault();
+  public readonly canSubmit = computed(() => !this.form().invalid());
+
+  /** Saves, from the shell's Save or the Enter key: the dialog closes with the new config. */
+  public submit(): void {
     if (this.form().invalid()) return;
     const config = structuredClone(this.config());
     normalizeDeviceSelections(config);

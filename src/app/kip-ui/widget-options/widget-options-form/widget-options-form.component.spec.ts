@@ -38,7 +38,8 @@ import * as radar from '../../../widgets/ais-radar/widget-ais-radar.config';
 import * as solar from '../../../widgets/solar-charger/widget-solar-charger.config';
 import * as windsteer from '../../../widgets/windsteer/widget-windsteer.config';
 import { ensureTestIconsReady } from '../../../../test-helpers/icon-test-utils';
-import { loadOwnControls, WidgetOptionsDialogComponent, type WidgetOptionsDialogData } from './widget-options-dialog.component';
+import { DialogShellComponent, type DialogShellData } from '../../shared/dialog-shell/dialog-shell.component';
+import { loadOwnControls, WIDGET_OPTIONS_FORM_DATA, WidgetOptionsFormComponent } from './widget-options-form.component';
 
 const DEPTH = 'self.environment.depth.belowKeel';
 const SPEED = 'self.navigation.speedOverGround';
@@ -62,18 +63,22 @@ const LENGTH_UNITS = { group: 'Length', units: [{ measure: 'm', description: 'Me
 const SPEED_UNITS = { group: 'Speed', units: [{ measure: 'knots', description: 'Knots' }] };
 const DEVICE_PATHS = ['self.electrical.batteries.house.voltage', 'self.electrical.batteries.start.voltage', 'self.electrical.solar.roof.power', 'self.electrical.solar.bow.power'];
 
-describe('WidgetOptionsDialogComponent', () => {
+describe('WidgetOptionsFormComponent', () => {
   const autopilotApi = { listDevices: vi.fn(), getInfo: vi.fn() };
   const close = vi.fn<(config?: WidgetConfig) => void>();
   const disablePathValidation = signal(false);
-  let fixture: ComponentFixture<WidgetOptionsDialogComponent>;
+  let fixture: ComponentFixture<DialogShellComponent>;
   let loader: HarnessLoader;
-  let data: WidgetOptionsDialogData;
+  let data: DialogShellData;
 
   const open = async (widget: { DEFAULT_CONFIG: WidgetConfig; OPTIONS?: WidgetOptions<never>; PATHS?: WidgetPaths }, saved: object = {}) => {
-    data = { config: merge(cloneDeep(widget.DEFAULT_CONFIG), saved), widget: widget as WidgetConfigFile, title: 'Widget Options' };
+    // In the dialog shell, as DialogService shows it.
+    data = {
+      title: 'Widget Options', content: WidgetOptionsFormComponent, action: 'Save',
+      providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { config: merge(cloneDeep(widget.DEFAULT_CONFIG), saved), widget: widget as WidgetConfigFile } }]
+    };
     await loadOwnControls(widget.OPTIONS ?? []);
-    fixture = TestBed.createComponent(WidgetOptionsDialogComponent);
+    fixture = TestBed.createComponent(DialogShellComponent);
     loader = TestbedHarnessEnvironment.loader(fixture);
     await fixture.whenStable();
   };
@@ -103,7 +108,7 @@ describe('WidgetOptionsDialogComponent', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     disablePathValidation.set(false);
     TestBed.configureTestingModule({
-      imports: [WidgetOptionsDialogComponent],
+      imports: [DialogShellComponent],
       providers: [
         { provide: MAT_DIALOG_DATA, useFactory: () => data },
         { provide: MatDialogRef, useValue: { close } },
@@ -167,6 +172,15 @@ describe('WidgetOptionsDialogComponent', () => {
         ...merge(cloneDeep(numeric.DEFAULT_CONFIG), { paths: { numericPath: known } }),
         displayName: 'Keel', numDecimal: 2, showMin: true, color: 'blue'
       });
+    });
+
+    it('saves from the Enter key in a field, as from Save', async () => {
+      await numericWith(known);
+
+      await (await input('Widget Label')).setValue('Keel');
+      (fixture.nativeElement as HTMLElement).querySelector('form')!.requestSubmit();
+
+      expect(close.mock.lastCall?.[0]).toMatchObject({ displayName: 'Keel' });
     });
 
     it('does not save a number outside its limits, and says why', async () => {

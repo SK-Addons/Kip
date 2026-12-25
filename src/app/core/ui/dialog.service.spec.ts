@@ -4,10 +4,10 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { firstValueFrom, of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { DialogService, IWidgetChoice } from './dialog.service';
-import type { DialogShellData } from '../../kip-ui/shared/dialog-shell/dialog-shell.component';
+import { DialogShellComponent, type DialogShellData } from '../../kip-ui/shared/dialog-shell/dialog-shell.component';
 import type { WidgetDefinition } from '../widget/widget-definition';
 import type { WidgetConfigFile } from '../widget/widget-definition';
-import { WidgetOptionsDialogComponent } from '../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component';
+import { WIDGET_OPTIONS_FORM_DATA, WidgetOptionsFormComponent } from '../../kip-ui/widget-options/widget-options-form/widget-options-form.component';
 
 describe('DialogService', () => {
   let service: DialogService;
@@ -26,7 +26,9 @@ describe('DialogService', () => {
 
     await service.openWidgetOptions({ displayName: 'Engines' }, 'Container Options');
 
-    expect(open.mock.calls[0][1]?.data).toMatchObject({ title: 'Container Options', widget: { DEFAULT_CONFIG: {} } });
+    expect(open.mock.calls[0][1]?.data).toMatchObject({
+      title: 'Container Options', providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { widget: { DEFAULT_CONFIG: {} } } }]
+    });
   });
 
   it('opens the options that a widget declares, with its config', async () => {
@@ -36,8 +38,12 @@ describe('DialogService', () => {
 
     await service.openWidgetOptions(config, undefined, widget);
 
-    expect(open.mock.calls[0][0]).toBe(WidgetOptionsDialogComponent);
-    expect(open.mock.calls[0][1]?.data).toEqual({ config, widget, title: 'Widget Options' });
+    expect(open.mock.calls[0][0]).toBe(DialogShellComponent);
+    expect(open.mock.calls[0][1]?.maxHeight).toBe('95dvh');
+    expect(open.mock.calls[0][1]?.data).toEqual({
+      title: 'Widget Options', content: WidgetOptionsFormComponent, action: 'Save',
+      providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { config, widget } }]
+    });
   });
 
   it('opens a dialog of a widget with the component and the panel class the widget gives', () => {
