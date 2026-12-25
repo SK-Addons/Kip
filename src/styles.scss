@@ -380,6 +380,12 @@ body {
   }
 }
 
+// A list of choices with their descriptions, as the paths of a Path field (`class="kip-choice-list"` on the
+// mat-autocomplete): its items are two or three lines high, so it takes up to 40 % of the screen instead of Material's 256px.
+div.mat-mdc-autocomplete-panel.kip-choice-list {
+  max-height: max(256px, 40vh);
+}
+
 // Lists of choices, Material's menus and the panels of a select or an autocomplete, on a touch screen: a tap or a scroll
 // leaves a hover, and a tap or a menu opened by touch a focus, on the item under the finger. Their state layers show only
 // with a pointer that hovers and with the keyboard, as KIP's tiles and cards (docs/app-styling.md, Touch screens). The

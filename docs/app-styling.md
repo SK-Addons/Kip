@@ -35,6 +35,10 @@ The fields of the widget options have no placeholder: their label says what goes
 
 A number with limits says them in that line ("From 0 to 5"), unless it has a hint of its own; its error says them too.
 
+## Lists of choices
+
+A choice with a description, as a path in the list of a Path field, is a Material 3 list item (the `choice` mixins of `styles-common/_options.scss`): its name in Body Large over its whole description in Body Medium and `on-surface-variant`, 8px above and under it. That space sets the items apart, not a line. A path breaks anywhere rather than being cut. Such a list takes up to 40 % of the screen (`kip-choice-list`). A menu item stays one line: a second piece of text, as the symbol of a unit, is trailing text in `on-surface-variant`.
+
 ## Sections and columns
 
 Options that belong together sit in a section (`options-section`, `widget-kit/options/layout/`): an outline-variant line, 12px corners, 16px inside, a 48px title bar in Title Small and `primary`, and 8px under its content only. A closed section is its title bar. Sections are 16px apart, inside a body with 24px of padding (16px on a phone).

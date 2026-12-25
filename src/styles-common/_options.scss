@@ -33,3 +33,30 @@
   height: 18px;
   font-size: 18px;
 }
+
+// A choice of a list that has a description, as a path with its description: Material 3's list item. The space above and
+// under it, not a line, sets it apart from the next one; it grows with a description of several lines.
+@mixin choice {
+  padding-block: 8px;
+}
+
+@mixin choice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+// Its name, Body Large in on-surface. A path has no space: it breaks anywhere instead of being cut.
+@mixin choice-headline {
+  font: var(--mat-sys-body-large);
+  letter-spacing: var(--mat-sys-body-large-tracking);
+  color: var(--mat-sys-on-surface);
+  overflow-wrap: anywhere;
+}
+
+// Its description, whole, in Body Medium and on-surface-variant.
+@mixin choice-supporting {
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+  color: var(--mat-sys-on-surface-variant);
+}

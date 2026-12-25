@@ -630,6 +630,18 @@ describe('WidgetOptionsFormComponent', () => {
 
       expect(await Promise.all((await paths.getOptions()).map(option => option.getText()))).toEqual([expect.stringContaining(DEPTH)]);
     });
+
+    it('lists each path over its whole description, in the taller list of choices', async () => {
+      await numericWith({ path: '' });
+      await showData();
+      const paths = await loader.getHarness(MatAutocompleteHarness);
+
+      await paths.enterText('self.environment');
+
+      const option = document.querySelector('.kip-choice-list mat-option')!;
+      expect(option.querySelector('.choice-headline')?.textContent?.trim()).toBe(DEPTH);
+      expect(option.querySelector('.choice-supporting')?.textContent?.trim()).toBe('Depth below keel');
+    });
   });
 
   it('shows and checks an option only while it has a meaning, and keeps its value', async () => {

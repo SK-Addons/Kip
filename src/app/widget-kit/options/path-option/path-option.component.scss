@@ -4,9 +4,21 @@
   display: block;
 }
 
-// An autocomplete option: the path, and under it its description as supporting text (on-surface-variant).
-.path-option-description {
-  @include options.item-detail;
+// A path of the list: Material 3's list item, the path over its whole description.
+.choice {
+  @include options.choice;
+}
+
+.choice-text {
+  @include options.choice-text;
+}
+
+.choice-headline {
+  @include options.choice-headline;
+}
+
+.choice-supporting {
+  @include options.choice-supporting;
 }
 
 .path-field {
@@ -28,17 +40,13 @@
   padding: 4px 0 0 16px;
 }
 
-// A unit of the filter, as a path in the list of paths: its quantity, and under it its symbol in supporting text. Two lines
-// in the height of one menu item.
+// A unit of the filter: a one-line menu item, its quantity, and its symbol as trailing text in on-surface-variant.
 .unit-choice {
   display: flex;
-  flex-direction: column;
-}
-
-.unit-name {
-  @include options.item-name;
+  justify-content: space-between;
+  gap: 24px;
 }
 
 .unit-symbol {
-  @include options.item-detail;
+  color: var(--mat-sys-on-surface-variant);
 }
