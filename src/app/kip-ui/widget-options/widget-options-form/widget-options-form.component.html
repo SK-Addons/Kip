@@ -1,7 +1,7 @@
 <form novalidate (submit)="$event.preventDefault(); submit()">
   <!-- Enter in a field saves, as the dialog's Save does. -->
   <button type="submit" class="cdk-visually-hidden" tabindex="-1" aria-hidden="true"></button>
-  <mat-tab-group class="tabs">
+  <mat-tab-group class="tabs" [selectedIndex]="selectedTab()" (selectedIndexChange)="selectedTab.set($event)">
     <mat-tab label="Display">
       <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: rows }" />
     </mat-tab>

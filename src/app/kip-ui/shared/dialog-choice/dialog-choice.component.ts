@@ -11,6 +11,11 @@ export interface IDialogChoiceData {
   primaryLabel: string;
   /** The other answer (text button); the dialog closes with false. Without it, only the primary answer. */
   secondaryLabel?: string;
+  /**
+   * A confirmation of a loss: the primary answer is a text button too, after the secondary one, which has the focus.
+   * Needs `secondaryLabel`.
+   */
+  textPrimary?: boolean;
 }
 
 /**

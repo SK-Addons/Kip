@@ -32,6 +32,23 @@ describe('DialogService', () => {
     });
   });
 
+  it('asks before losing the changes made in the options, Discard or Keep editing', async () => {
+    const answer = new Subject<boolean | undefined>();
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open')
+      .mockReturnValueOnce({ afterClosed: () => of(undefined) } as unknown as MatDialogRef<unknown>)
+      .mockReturnValueOnce({ afterClosed: () => answer } as unknown as MatDialogRef<unknown>);
+    await service.openWidgetOptions({ displayName: 'Depth' }, undefined, { DEFAULT_CONFIG: { displayName: 'Label' } });
+
+    const discard = (open.mock.calls[0][1]?.data as DialogShellData).confirmDiscard!();
+    answer.next(true);
+    answer.complete();
+
+    expect(await discard).toBe(true);
+    expect(open.mock.calls[1][1]).toMatchObject({
+      width: '312px', data: { title: 'Discard changes?', primaryLabel: 'Discard', secondaryLabel: 'Keep editing', textPrimary: true }
+    });
+  });
+
   it('opens no options for a widget with nothing to set', async () => {
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
 
@@ -49,10 +66,12 @@ describe('DialogService', () => {
     expect(open.mock.calls[0][0]).toBe(DialogShellComponent);
     // One size, within the screen; full screen on a phone.
     expect(open.mock.calls[0][1]).toMatchObject({
-      width: '760px', height: '660px', maxHeight: 'calc(100dvh - 32px)', panelClass: ['kip-dialog-shell', 'kip-dialog-flow']
+      width: '760px', height: '660px', maxHeight: 'calc(100dvh - 32px)', panelClass: ['kip-dialog-shell', 'kip-dialog-flow'],
+      // Escape and the backdrop go to the shell, which asks before losing changes.
+      disableClose: true
     });
     expect(open.mock.calls[0][1]?.data).toEqual({
-      title: 'Widget Options', content: WidgetOptionsFormComponent, action: 'Save', fullScreenOnPhone: true,
+      title: 'Widget Options', content: WidgetOptionsFormComponent, action: 'Save', fullScreenOnPhone: true, confirmDiscard: expect.any(Function),
       providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { config, widget } }]
     });
   });

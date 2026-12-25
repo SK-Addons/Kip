@@ -38,14 +38,16 @@ export interface IWidgetChoice {
 const SHELL_PANEL = 'kip-dialog-shell';
 /**
  * Add Widget and the options of a widget: one size for every step, so the dialog does not jump; full screen on a phone
- * (`styles.scss`), where the body's content pads itself.
+ * (`styles.scss`), where the body's content pads itself. Escape and the backdrop go to the shell, which asks before
+ * losing changes.
  */
 const FLOW_DIALOG: MatDialogConfig = {
   panelClass: [SHELL_PANEL, 'kip-dialog-flow'],
   width: '760px',
   height: '660px',
   maxWidth: 'calc(100vw - 32px)',
-  maxHeight: 'calc(100dvh - 32px)'
+  maxHeight: 'calc(100dvh - 32px)',
+  disableClose: true
 };
 
 /** Whether a dialog is open, and not closing. */
@@ -104,7 +106,7 @@ export class DialogService {
   public openAddWidgetDialog(handle: (choice: IWidgetChoice) => Promise<void>): void {
     const list: DialogShellData = {
       title: 'Add Widget', content: WidgetsListComponent, inputs: { choose: (widget: WidgetDefinition) => handle(choiceOf(widget)) },
-      fullScreenOnPhone: true
+      fullScreenOnPhone: true, confirmDiscard: () => this.confirmDiscard()
     };
     const dialog = this.open<DialogShellComponent, DialogShellData, WidgetConfig | false>(DialogShellComponent, { ...FLOW_DIALOG, data: list });
     // Kept: the dialog forgets it once closed, and a choice can still be handled then.
@@ -138,6 +140,17 @@ export class DialogService {
       };
       shell.show({ ...form.step(config, title), action: 'Add', back });
     });
+  }
+
+  /** Asks whether to lose the changes made in a widget's options. Escape keeps editing. */
+  private confirmDiscard(): Promise<boolean> {
+    const question = this.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
+      data: { title: 'Discard changes?', message: ['The changes to this widget are lost.'], primaryLabel: 'Discard', secondaryLabel: 'Keep editing', textPrimary: true },
+      panelClass: SHELL_PANEL,
+      width: '312px',
+      maxWidth: 'calc(100vw - 32px)'
+    });
+    return firstValueFrom(question.afterClosed(), { defaultValue: false }).then(answer => answer === true);
   }
 
   /** The options form of a widget, its code and the widget's own controls loaded: whether it has anything to show, and its step in the dialog shell. */
@@ -359,7 +372,7 @@ export class DialogService {
     const form = await this.loadOptionsForm(widget);
     if (!form.hasOptions(widget)) return undefined;
     return this.open<DialogShellComponent, DialogShellData, WidgetConfig>(DialogShellComponent, {
-      ...FLOW_DIALOG, closeOnNavigation: true, data: form.step(config, title ?? 'Widget Options')
+      ...FLOW_DIALOG, closeOnNavigation: true, data: { ...form.step(config, title ?? 'Widget Options'), confirmDiscard: () => this.confirmDiscard() }
     });
   }
 

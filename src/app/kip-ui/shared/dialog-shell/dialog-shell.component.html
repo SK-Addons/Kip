@@ -6,13 +6,13 @@
     </button>
     <h2 mat-dialog-title class="title">{{ current.title }}</h2>
     @if (current.action) {
-      <button mat-button type="button" class="top-action" [disabled]="!canSubmit()" (click)="submit()">{{ current.action }}</button>
+      <button mat-button type="button" class="top-action" (click)="submit()">{{ current.action }}</button>
     }
   </div>
 } @else {
   <div class="header">
     @if (current.back) {
-      <button mat-icon-button type="button" class="back" aria-label="Back" (click)="current.back()">
+      <button mat-icon-button type="button" class="back" aria-label="Back" (click)="goBack()">
         <mat-icon>arrow_back</mat-icon>
       </button>
     }
@@ -22,7 +22,7 @@
       }
       {{ current.title }}
     </h2>
-    <button mat-icon-button type="button" class="close" aria-label="Close" [mat-dialog-close]="false">
+    <button mat-icon-button type="button" class="close" aria-label="Close" (click)="close()">
       <mat-icon>close</mat-icon>
     </button>
   </div>
@@ -38,7 +38,7 @@
 @if (current.action && !compact()) {
   <mat-divider />
   <mat-dialog-actions class="actions">
-    <button type="button" mat-button [mat-dialog-close]="false">Cancel</button>
-    <button type="button" mat-flat-button [disabled]="!canSubmit()" (click)="submit()">{{ current.action }}</button>
+    <button type="button" mat-button (click)="close()">Cancel</button>
+    <button type="button" mat-flat-button (click)="submit()">{{ current.action }}</button>
   </mat-dialog-actions>
 }

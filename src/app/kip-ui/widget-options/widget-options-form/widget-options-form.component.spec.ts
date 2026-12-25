@@ -93,6 +93,12 @@ describe('WidgetOptionsFormComponent', () => {
     await (await saveButton()).click();
     return close.mock.lastCall?.[0];
   };
+  /** Save stays enabled: with an error, it does not close the dialog. */
+  const cannotSave = async () => {
+    const closes = close.mock.calls.length;
+    await (await saveButton()).click();
+    return close.mock.calls.length === closes;
+  };
   /** Types a path, then waits as long as the dialog does before it takes the path as chosen. */
   const typePath = async (path: string) => {
     const field = await loader.getHarness(MatAutocompleteHarness);
@@ -183,15 +189,49 @@ describe('WidgetOptionsFormComponent', () => {
       expect(close.mock.lastCall?.[0]).toMatchObject({ displayName: 'Keel' });
     });
 
+    it('opens the tab of the first error on Save, and puts the focus on its field', async () => {
+      await open(numeric);
+      const tabs = await loader.getHarness(MatTabGroupHarness);
+      expect(await (await tabs.getSelectedTab()).getLabel()).toBe('Display');
+
+      await (await saveButton()).click();
+      await fixture.whenStable();
+
+      expect(await (await tabs.getSelectedTab()).getLabel()).toContain('Paths');
+      expect(close).not.toHaveBeenCalled();
+      expect(document.activeElement?.closest('path-option')).not.toBeNull();
+    });
+
+    it('tells the dialog once the user changed something', async () => {
+      await numericWith(known);
+      const form = fixture.debugElement.query(node => node.componentInstance instanceof WidgetOptionsFormComponent).componentInstance as WidgetOptionsFormComponent;
+      expect(form.dirty()).toBe(false);
+
+      await (await input('Widget Label')).setValue('Keel');
+
+      expect(form.dirty()).toBe(true);
+    });
+
+    it('takes a change made with a button as a change too, and what it sets up on its own as none', async () => {
+      await open(switchPanel);
+      const form = fixture.debugElement.query(node => node.componentInstance instanceof WidgetOptionsFormComponent).componentInstance as WidgetOptionsFormComponent;
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Controls/ });
+      expect(form.dirty()).toBe(false);
+
+      await (await loader.getHarness(MatButtonHarness.with({ selector: 'list-option .add' }))).click();
+
+      expect(form.dirty()).toBe(true);
+    });
+
     it('does not save a number outside its limits, and says why', async () => {
       await numericWith(known);
 
       await (await input('Decimal Places')).setValue('9');
 
       expect(await errorsOf('Decimal Places')).toEqual(['Enter a number from 0 to 5.']);
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
       await (await input('Decimal Places')).setValue('');
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
     });
 
     it('disables an option that another one makes useless, and keeps its value', async () => {
@@ -253,18 +293,18 @@ describe('WidgetOptionsFormComponent', () => {
 
       const [tab] = await (await loader.getHarness(MatTabGroupHarness)).getTabs({ label: /Paths/ });
       expect(await tab.getLabel()).toContain('(has errors)');
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
     });
 
     it('accepts an empty path when the widget can do without it, not an unknown one', async () => {
       await open(windsteer, { paths: Object.fromEntries(Object.keys(windsteer.DEFAULT_CONFIG.paths!).map(key => [key, { path: '' }])) });
-      expect(await (await saveButton()).isDisabled()).toBe(false);
+      expect(await cannotSave()).toBe(false);
 
       await showPaths();
       await typePath('self.not.published');
 
       expect(await errorsOf(/Signal K Path/)).toEqual(['Path not recognized. Please enter a path from the server\'s published list.']);
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
     });
 
     it('takes the source, unit, name and scale of the path chosen', async () => {
@@ -280,7 +320,7 @@ describe('WidgetOptionsFormComponent', () => {
 
     it('asks for the source when the path has several', async () => {
       await numericWith({ path: SPEED, source: 'default', convertUnitTo: 'knots' });
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
 
       await showPaths();
       const source = await select('Data Source');
@@ -302,12 +342,12 @@ describe('WidgetOptionsFormComponent', () => {
 
     it('takes a path of another vessel only when not restricted to the own one', async () => {
       await numericWith({ path: OTHER_VESSEL, source: 'default', convertUnitTo: 'knots' }, { filterSelfPaths: false });
-      expect(await (await saveButton()).isDisabled()).toBe(false);
+      expect(await cannotSave()).toBe(false);
 
       await showPaths();
       await (await checkbox('Restrict to own vessel')).check();
 
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
     });
 
     it('saves an unpublished path when path validation is off', async () => {
@@ -390,7 +430,7 @@ describe('WidgetOptionsFormComponent', () => {
       await openPanel();
 
       await press('Add control');
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
       expect(await errorsOf('Label')).toEqual(['Label is required.']);
       await (await input('Label')).setValue('Pump');
       await typePath(SWITCH);
@@ -423,7 +463,7 @@ describe('WidgetOptionsFormComponent', () => {
       await openPanel(control('red', { path: { path: null, source: 'default', sampleTime: 500 } }));
 
       await typePath(NUMERIC);
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
       await (await checkbox('Use numeric path')).check();
       await fixture.whenStable();
 
@@ -432,17 +472,17 @@ describe('WidgetOptionsFormComponent', () => {
 
     it('accepts the paths that suit the other options of the item', async () => {
       await openPanel(control('lamp', { type: 'indicator', path: { path: LAMP, source: 'default', sampleTime: 500 } }));
-      expect(await (await saveButton()).isDisabled()).toBe(false);
+      expect(await cannotSave()).toBe(false);
 
       const type = await select('Type');
       await type.open();
       await type.clickOptions({ text: 'Toggle' }); // the lamp takes no command
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
 
       await typePath(SWITCH);
-      expect(await (await saveButton()).isDisabled()).toBe(false);
+      expect(await cannotSave()).toBe(false);
       await (await checkbox('Use numeric path')).check();
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
     });
   });
 
@@ -498,7 +538,7 @@ describe('WidgetOptionsFormComponent', () => {
       await choose('Charger Instances', 'roof');
       expect(names()).toEqual(['roof']);
       await (await input('Array Rated Power (W)')).setValue('-1');
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
       await (await input('Array Rated Power (W)')).setValue('400');
 
       expect(get(await save(), 'solarCharger.optionsById.roof')).toEqual({ arrayRatedPowerW: 400 });
@@ -507,11 +547,11 @@ describe('WidgetOptionsFormComponent', () => {
     it('does not hold the user back for the rating of an array that is not shown', async () => {
       await open(solar, { solarCharger: { optionsById: { roof: { arrayRatedPowerW: -1 } } } });
       await showTab(/Solar/);
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
 
       await choose('Charger Instances', 'bow');
 
-      expect(await (await saveButton()).isDisabled()).toBe(false);
+      expect(await cannotSave()).toBe(false);
     });
   });
 
@@ -554,7 +594,7 @@ describe('WidgetOptionsFormComponent', () => {
         }
       });
       await open(autopilot, { paths: free });
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
 
       await choose('Target Autopilot', '_Default');
 
@@ -569,7 +609,7 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await errorsOf('Signal K Path')).toEqual(['Path is required. Please enter a valid Signal K path.']);
 
       await typePath(DEPTH);
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
       await choose('Display Format', 'Feet');
 
       expect(await save()).toMatchObject({ datachartPath: DEPTH, datachartSource: 'default', convertUnitTo: 'feet' });
@@ -583,7 +623,7 @@ describe('WidgetOptionsFormComponent', () => {
       await field.focus();
       await field.selectOption({ text: new RegExp(DEPTH) });
 
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
     });
 
     it('replaces a saved source that is gone when the path has only one', async () => {
@@ -605,10 +645,10 @@ describe('WidgetOptionsFormComponent', () => {
 
     it('checks the limits of the scale only when it is fixed', async () => {
       await open(chart, { datachartPath: DEPTH, datachartSource: 'default', convertUnitTo: 'm' });
-      expect(await (await saveButton()).isDisabled()).toBe(false);
+      expect(await cannotSave()).toBe(false);
 
       await (await checkbox(/Fixed Scale/)).check();
-      expect(await (await saveButton()).isDisabled()).toBe(true);
+      expect(await cannotSave()).toBe(true);
       await (await input('Min')).setValue('0');
       await (await input('Max')).setValue('20');
 

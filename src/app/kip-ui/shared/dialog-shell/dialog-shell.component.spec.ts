@@ -2,7 +2,7 @@ import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { BehaviorSubject, map } from 'rxjs';
+import { BehaviorSubject, map, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialogShellComponent, type DialogShellContent, type DialogShellData } from './dialog-shell.component';
 
@@ -13,21 +13,24 @@ class TestBodyComponent {
 
 @Component({ selector: 'test-form', template: '' })
 class TestFormComponent implements DialogShellContent {
-  public readonly canSubmit = signal(false);
+  public readonly dirty = signal(false);
   public readonly submit = vi.fn();
 }
 
 describe('DialogShellComponent', () => {
   let fixture: ComponentFixture<DialogShellComponent>;
   const close = vi.fn();
+  const backdrop = new Subject<MouseEvent>();
+  const keys = new Subject<KeyboardEvent>();
 
   const phone = new BehaviorSubject(false);
-  const open = (data: DialogShellData): HTMLElement => {
+  const open = (data: DialogShellData, disableClose = false): HTMLElement => {
+    close.mockReset();
     TestBed.configureTestingModule({
       imports: [DialogShellComponent],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: MatDialogRef, useValue: { close } },
+        { provide: MatDialogRef, useValue: { close, disableClose, backdropClick: () => backdrop, keydownEvents: () => keys } },
         { provide: BreakpointObserver, useValue: { observe: () => phone.pipe(map(matches => ({ matches, breakpoints: {} }))) } }
       ]
     });
@@ -58,18 +61,76 @@ describe('DialogShellComponent', () => {
     expect(element.querySelector('mat-dialog-actions')).toBeNull();
   });
 
-  it('gives its main action to the body, enabled while the body can submit', () => {
+  const bodyOf = () => fixture.debugElement.query(node => node.componentInstance instanceof TestFormComponent).componentInstance as TestFormComponent;
+  const button = (element: HTMLElement, text: string) =>
+    [...element.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')].find(candidate => candidate.textContent?.includes(text))!;
+
+  it('gives its main action to the body, always enabled', () => {
     const element = open({ title: 'Widget Options', content: TestFormComponent, action: 'Save' });
-    const body = fixture.debugElement.query(node => node.componentInstance instanceof TestFormComponent).componentInstance as TestFormComponent;
-    const save = [...element.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')].find(button => button.textContent?.includes('Save'))!;
 
-    expect(save.disabled).toBe(true);
-    body.canSubmit.set(true);
-    fixture.detectChanges();
-    save.click();
+    button(element, 'Save').click();
 
-    expect(save.disabled).toBe(false);
-    expect(body.submit).toHaveBeenCalledTimes(1);
+    expect(button(element, 'Save').disabled).toBe(false);
+    expect(bodyOf().submit).toHaveBeenCalledTimes(1);
+  });
+
+  describe('closing a body with changes', () => {
+    const confirmDiscard = vi.fn<() => Promise<boolean>>();
+    const changed = (disableClose = true) => {
+      const element = open({ title: 'Widget Options', content: TestFormComponent, action: 'Save', confirmDiscard }, disableClose);
+      bodyOf().dirty.set(true);
+      return element;
+    };
+
+    beforeEach(() => confirmDiscard.mockReset());
+
+    it('asks first, from Cancel, and keeps editing when the user says so', async () => {
+      confirmDiscard.mockResolvedValue(false);
+      const element = changed();
+
+      button(element, 'Cancel').click();
+      await fixture.whenStable();
+
+      expect(confirmDiscard).toHaveBeenCalledTimes(1);
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('closes once the user discards, from Escape or the backdrop as from ✕', async () => {
+      confirmDiscard.mockResolvedValue(true);
+      changed();
+
+      keys.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+      // Once the first question is over.
+      await new Promise(resolve => setTimeout(resolve));
+      backdrop.next(new MouseEvent('click'));
+      await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(2));
+
+      expect(confirmDiscard).toHaveBeenCalledTimes(2);
+      expect(close).toHaveBeenCalledWith(false);
+    });
+
+    it('asks before going back, and stays when the user keeps editing', async () => {
+      confirmDiscard.mockResolvedValue(false);
+      const back = vi.fn();
+      const element = open({ title: 'New Numeric', content: TestFormComponent, action: 'Add', back, confirmDiscard }, true);
+      bodyOf().dirty.set(true);
+
+      element.querySelector<HTMLButtonElement>('button[aria-label="Back"]')!.click();
+      await fixture.whenStable();
+
+      expect(confirmDiscard).toHaveBeenCalledTimes(1);
+      expect(back).not.toHaveBeenCalled();
+    });
+
+    it('closes at once without changes', () => {
+      const element = open({ title: 'Widget Options', content: TestFormComponent, action: 'Save', confirmDiscard }, true);
+
+      button(element, 'Cancel').click();
+
+      expect(confirmDiscard).not.toHaveBeenCalled();
+      expect(close).toHaveBeenCalledWith(false);
+    });
   });
 
   it('shows the next step in the same dialog, with the way back', () => {

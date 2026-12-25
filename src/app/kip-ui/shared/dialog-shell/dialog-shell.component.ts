@@ -1,13 +1,13 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NgComponentOutlet } from '@angular/common';
 import { Component, computed, inject, Injector, signal, type Signal, type StaticProvider, type Type, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { map } from 'rxjs';
+import { filter, map, merge } from 'rxjs';
 
 /** What a dialog shows in KIP's dialog shell: a title, and a component for its body with that component's inputs. */
 export interface DialogShellData {
@@ -29,6 +29,12 @@ export interface DialogShellData {
    * its header and bottom row: ✕ (or ← with `back`), the title, and the main action.
    */
   fullScreenOnPhone?: boolean;
+  /**
+   * Asks the user whether to lose the changes of a body that has some, before the dialog closes; settles with true to
+   * close. Taken from the first step, for the whole dialog. The opener sets `disableClose`, so that Escape and the
+   * backdrop come to the shell too.
+   */
+  confirmDiscard?: () => Promise<boolean>;
 }
 
 /** Under this width, a full-screen dialog takes the whole screen. */
@@ -37,8 +43,8 @@ const PHONE_QUERY = '(max-width: 599.98px)';
 /** A body with a main action: the shell's action button calls `submit()`. */
 export interface DialogShellContent {
   submit(): void;
-  /** While false, the action button is disabled. */
-  readonly canSubmit?: Signal<boolean>;
+  /** The user changed something: closing the dialog asks first (`DialogShellData.confirmDiscard`). */
+  readonly dirty?: Signal<boolean>;
 }
 
 /**
@@ -60,8 +66,11 @@ export interface DialogShellContent {
 export class DialogShellComponent {
   private readonly parent = inject(Injector);
   private readonly dialogRef = inject(MatDialogRef);
+
+  private asking = false;
   private readonly phone = toSignal(inject(BreakpointObserver).observe(PHONE_QUERY).pipe(map(state => state.matches)), { initialValue: false });
   protected readonly step = signal(inject<DialogShellData>(MAT_DIALOG_DATA));
+  private readonly confirmDiscard = this.step().confirmDiscard;
   protected readonly injector = computed(() => {
     const { providers } = this.step();
     return providers ? Injector.create({ providers, parent: this.parent }) : undefined;
@@ -69,12 +78,20 @@ export class DialogShellComponent {
   protected readonly loading = signal(false);
   /** The phone's top bar instead of the header and the bottom row. */
   protected readonly compact = computed(() => this.phone() && !!this.step().fullScreenOnPhone);
+
+  constructor() {
+    // Escape and the backdrop come here when the dialog does not close itself: they ask first, as ✕ does.
+    if (this.dialogRef.disableClose) {
+      merge(this.dialogRef.backdropClick(), this.dialogRef.keydownEvents().pipe(filter(event => event.key === 'Escape')))
+        .pipe(takeUntilDestroyed())
+        .subscribe(() => this.close());
+    }
+  }
   private readonly outlet = viewChild(NgComponentOutlet);
   private readonly content = computed(() => {
     this.step();
     return this.outlet()?.componentInstance as DialogShellContent | undefined;
   });
-  protected readonly canSubmit = computed(() => this.content()?.canSubmit?.() ?? true);
 
   /**
    * Shows another step in the same dialog: its title, body and action replace those of the step before.
@@ -108,8 +125,34 @@ export class DialogShellComponent {
 
   /** The first button of the phone's top bar: back to the step before, or close as canceled. */
   protected lead(): void {
+    if (this.step().back) this.goBack();
+    else this.close();
+  }
+
+  /** Back to the step before: a body with changes asks first, as closing does. */
+  protected goBack(): void {
     const { back } = this.step();
-    if (back) back();
-    else this.dialogRef.close(false);
+    this.leave(() => back?.());
+  }
+
+  /**
+   * Closes the dialog as canceled: from ✕, Cancel, Escape or the backdrop. A body with changes asks first, when the
+   * opener gave the question; so does the back arrow.
+   */
+  protected close(): void {
+    this.leave(() => this.dialogRef.close(false));
+  }
+
+  /** Leaves the step: at once without changes, else once the user discards them. */
+  private leave(then: () => void): void {
+    if (this.asking) return;
+    if (!this.content()?.dirty?.() || !this.confirmDiscard) {
+      then();
+      return;
+    }
+    this.asking = true;
+    void this.confirmDiscard()
+      .then(discard => { if (discard) then(); })
+      .finally(() => { this.asking = false; });
   }
 }

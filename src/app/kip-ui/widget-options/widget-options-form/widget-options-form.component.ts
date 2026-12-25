@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, InjectionToken, signal } from '@angular/core';
+import { afterNextRender, Component, computed, inject, InjectionToken, Injector, signal } from '@angular/core';
+import { isEqual } from 'lodash-es';
 import { FormField, form, type FieldTree, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatCardModule } from '@angular/material/card';
@@ -66,7 +67,8 @@ type DisplayRow = { kind: 'heading'; text: string } | OptionHint
   providers: [
     { provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher },
     { provide: OPTIONS_FORM, useExisting: WidgetOptionsFormComponent }
-  ]
+  ],
+  host: { '(pointerdown)': 'onFirstTouch()', '(keydown)': 'onFirstTouch()' }
 })
 export class WidgetOptionsFormComponent implements OptionsForm, DialogShellContent {
   protected readonly dialog = inject(WIDGET_OPTIONS_FORM_DATA);
@@ -108,6 +110,26 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   protected readonly pathFields = this.pathKeys.map(key => ({ key, field: this.form.paths[key] as FieldTree<IWidgetPath> }));
   protected readonly ownPathsField = 'filterSelfPaths' in this.dialog.widget.DEFAULT_CONFIG ? this.form.filterSelfPaths as FieldTree<boolean> : undefined;
   protected readonly pathsInvalid = computed(() => this.pathFields.some(({ field }) => field().invalid()));
+  /** The fields of each tab, in the order of the tabs: Display, the lists, Paths, the widget's tabs. */
+  private readonly tabFields: FieldTree<unknown>[][] = [
+    fieldsOf(this.rows),
+    ...this.lists.map(({ field }) => [field as FieldTree<unknown>]),
+    ...(this.pathFields.length ? [this.pathFields.map(({ field }) => field as FieldTree<unknown>)] : []),
+    ...this.tabs.map(({ rows }) => fieldsOf(rows))
+  ];
+  /** The tab shown; Save with an error opens the tab of the first one. */
+  protected readonly selectedTab = signal(0);
+  private readonly injector = inject(Injector);
+  /**
+   * The config when the user first touched the form: what `dirty` compares with. Taken then, not when the form opens, so
+   * what the form and its controls set up on their own counts as no change.
+   */
+  private readonly before = signal<DialogConfig | null>(null);
+  /** The user changed something, typed or done with a button (an item added, a path picked): the dialog asks before losing it. */
+  public readonly dirty = computed(() => {
+    const before = this.before();
+    return !!before && !isEqual(this.config(), before);
+  });
 
   constructor() {
     for (const { field } of this.pathFields) {
@@ -161,13 +183,36 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     });
   }
 
-  public readonly canSubmit = computed(() => !this.form().invalid());
+  /** The first press or key of the user in the form. */
+  protected onFirstTouch(): void {
+    if (!this.before()) this.before.set(structuredClone(this.config()));
+  }
 
-  /** Saves, from the shell's Save or the Enter key: the dialog closes with the new config. */
+  /**
+   * Saves, from the shell's Save or the Enter key: the dialog closes with the new config. With an error, it opens the tab
+   * of the first one, in the order of the dialog, and puts the focus on its field instead.
+   */
   public submit(): void {
-    if (this.form().invalid()) return;
+    if (this.form().invalid()) {
+      this.showFirstError();
+      return;
+    }
     const config = structuredClone(this.config());
     normalizeDeviceSelections(config);
     this.dialogRef.close(savedConfig(this.dialog.widget, config));
   }
+
+  private showFirstError(): void {
+    const tab = this.tabFields.findIndex(fields => fields.some(field => field().invalid()));
+    const field = this.tabFields[tab]?.find(candidate => candidate().invalid());
+    // The field with the error: the item or the setting of a path, inside a list or a card; or any field in error, should
+    // one be in no tab.
+    const leaf = field ? field().errorSummary()[0]?.fieldTree ?? field : this.form().errorSummary()[0]?.fieldTree;
+    if (tab >= 0) this.selectedTab.set(tab);
+    if (leaf) afterNextRender(() => leaf().focusBoundControl(), { injector: this.injector });
+  }
+}
+
+function fieldsOf(rows: readonly DisplayRow[]): FieldTree<unknown>[] {
+  return rows.flatMap(row => ('field' in row ? [row.field as FieldTree<unknown>] : []));
 }
