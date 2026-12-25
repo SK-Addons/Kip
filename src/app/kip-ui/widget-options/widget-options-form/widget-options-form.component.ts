@@ -22,7 +22,8 @@ import { OptionsSectionComponent } from '../../../widget-kit/options/layout/opti
 import { ListOptionComponent } from '../../../widget-kit/options/list-option/list-option.component';
 import { listRules, openItems } from '../../../widget-kit/options/list-option/list-rules';
 import { PathOptionComponent } from '../../../widget-kit/options/path-option/path-option.component';
-import { type PathChoice, openPath, pathRules } from '../../../widget-kit/options/path-option/path-rules';
+import { hasUnitChoice, type PathChoice, openPath, pathRules } from '../../../widget-kit/options/path-option/path-rules';
+import { PathUnitComponent } from '../../../widget-kit/options/path-option/path-unit.component';
 import { fieldOf, OPTIONS_FORM, type OptionsForm, sectionRules, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
 import { WidgetOptionComponent } from '../../../widget-kit/options/widget-option/widget-option.component';
 import { standardOptions } from './standard-options';
@@ -78,7 +79,7 @@ interface DisplayBlock {
   styleUrl: './widget-options-form.component.scss',
   imports: [
     FormField, ListOptionComponent, MatCheckboxModule, MatIconModule, MatTabsModule, NgTemplateOutlet, OptionsGridComponent,
-    OptionsSectionComponent, PathOptionComponent, WidgetOptionComponent
+    OptionsSectionComponent, PathOptionComponent, PathUnitComponent, WidgetOptionComponent
   ],
   providers: [
     { provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher },
@@ -117,7 +118,11 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     }
   });
 
-  protected readonly blocks = this.blocksOf([...this.standard, ...this.options.filter(item => item.kind !== 'list' && item.kind !== 'tab')]);
+  /** The Display tab: Appearance (the standard options), then the widget's options; Units comes last (`unitPaths`). */
+  protected readonly blocks = [
+    ...(this.standard.length ? [this.sectionOf({ kind: 'group', label: 'Appearance', options: this.standard } as OptionGroup)] : []),
+    ...this.blocksOf(this.options.filter(item => item.kind !== 'list' && item.kind !== 'tab'))
+  ];
   protected readonly tabs = this.options.filter(item => item.kind === 'tab').map(({ label, options, shownWhen }) => {
     const blocks = this.blocksOf(options);
     return {
@@ -128,18 +133,33 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   });
   /** The lists that have a tab of their own. */
   protected readonly lists = this.options.filter(item => item.kind === 'list').map(option => this.listOf(option));
-  protected readonly pathFields = this.pathKeys.map(key => ({ key, field: this.form.paths[key] as FieldTree<IWidgetPath> }));
+  /**
+   * The paths the user sets, each with the fields of its card in the Data tab (path, source, sample time) and the one of
+   * its unit, which is in Display.
+   */
+  protected readonly pathFields = this.pathKeys.map(key => {
+    const field = this.form.paths[key] as FieldTree<IWidgetPath>;
+    const settings = [field.path, field.source, field.sampleTime] as FieldTree<unknown>[];
+    return { key, field, settings, invalid: computed(() => settings.some(setting => setting().invalid())), unit: field.convertUnitTo as FieldTree<unknown> };
+  });
+  /** The paths whose display unit the user chooses now: those with a unit to choose, once chosen and while shown. */
+  protected readonly unitPaths = computed(() => this.pathFields.filter(({ field }) => {
+    const path = field().value();
+    return hasUnitChoice(path) && !!path.path && !field().hidden();
+  }));
+  protected readonly unitsInvalid = computed(() => this.unitPaths().some(({ unit }) => unit().invalid()));
+  protected readonly displayInvalid = computed(() => this.blocks.some(block => block.invalid()) || this.unitsInvalid());
   protected readonly ownPathsField = 'filterSelfPaths' in this.dialog.widget.DEFAULT_CONFIG ? this.form.filterSelfPaths as FieldTree<boolean> : undefined;
-  protected readonly pathsInvalid = computed(() => this.pathFields.some(({ field }) => field().invalid()));
-  /** The fields of each tab, in the order of the tabs: Display, the lists, Paths, the widget's tabs, hidden ones included. */
+  protected readonly pathsInvalid = computed(() => this.pathFields.some(({ invalid }) => invalid()));
+  /** The fields of each tab, in the order of the tabs: Display, the lists, the widget's tabs, Data, hidden ones included. */
   private readonly tabFields: { shown: () => boolean; fields: FieldTree<unknown>[] }[] = [
-    { shown: () => true, fields: this.blocks.flatMap(({ rows }) => fieldsOf(rows)) },
+    { shown: () => true, fields: [...this.blocks.flatMap(({ rows }) => fieldsOf(rows)), ...this.pathFields.map(({ unit }) => unit)] },
     ...this.lists.map(({ field }) => ({ shown: () => true, fields: [field as FieldTree<unknown>] })),
-    ...(this.pathFields.length ? [{ shown: () => true, fields: this.pathFields.map(({ field }) => field as FieldTree<unknown>) }] : []),
-    ...this.tabs.map(({ blocks, shown }) => ({ shown, fields: blocks.flatMap(({ rows }) => fieldsOf(rows)) }))
+    ...this.tabs.map(({ blocks, shown }) => ({ shown, fields: blocks.flatMap(({ rows }) => fieldsOf(rows)) })),
+    ...(this.pathFields.length ? [{ shown: () => true, fields: this.pathFields.flatMap(({ settings }) => settings) }] : [])
   ];
-  /** The tab shown; Save with an error opens the tab of the first one. */
-  protected readonly selectedTab = signal(0);
+  /** The tab shown: Data when a path the widget needs is not set yet, as when it is added; Save with an error opens the tab of the first one. */
+  protected readonly selectedTab = signal(this.pathFields.some(({ field }) => isMissing(field().value())) ? this.tabFields.filter(tab => tab.shown()).length - 1 : 0);
   private readonly injector = inject(Injector);
   /**
    * The config when the user first touched the form: what `dirty` compares with. Taken then, not when the form opens, so
@@ -255,9 +275,11 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     const shownTabs = this.tabFields.filter(tab => tab.shown()).map(({ fields }) => fields);
     const tab = shownTabs.findIndex(fields => fields.some(field => field().invalid()));
     const field = shownTabs[tab]?.find(candidate => candidate().invalid());
-    // The field with the error: the item or the setting of a path, inside a list or a card; or any field in error, should
-    // one be in no tab.
-    const leaf = field ? field().errorSummary()[0]?.fieldTree ?? field : this.form().errorSummary()[0]?.fieldTree;
+    // The field with the error: itself, or the item or setting in error inside it (a list, an own control); or any field in
+    // error, should one be in no tab.
+    const leaf = field
+      ? (field().errors().length ? field : field().errorSummary()[0]?.fieldTree ?? field)
+      : this.form().errorSummary()[0]?.fieldTree;
     if (tab >= 0) this.selectedTab.set(tab);
     if (leaf) afterNextRender(() => leaf().focusBoundControl(), { injector: this.injector });
   }
@@ -270,6 +292,11 @@ function blockOf(rows: DisplayRow[]): DisplayBlock {
     shown: signal(true),
     disabled: signal(false)
   };
+}
+
+/** A path that the widget needs, not set. */
+function isMissing(path: IWidgetPath): boolean {
+  return path.pathRequired !== false && !path.path;
 }
 
 function fieldsOf(rows: readonly DisplayRow[]): FieldTree<unknown>[] {

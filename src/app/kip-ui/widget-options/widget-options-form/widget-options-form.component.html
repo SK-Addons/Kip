@@ -3,7 +3,10 @@
   <button type="submit" class="cdk-visually-hidden" tabindex="-1" aria-hidden="true"></button>
   <mat-tab-group class="tabs" [selectedIndex]="selectedTab()" (selectedIndexChange)="selectedTab.set($event)">
     <mat-tab label="Display">
-      <ng-container *ngTemplateOutlet="optionBlocks; context: { $implicit: blocks }" />
+      <ng-template mat-tab-label>
+        <ng-container *ngTemplateOutlet="tabLabel; context: { $implicit: 'Display', invalid: displayInvalid() }" />
+      </ng-template>
+      <ng-container *ngTemplateOutlet="optionBlocks; context: { $implicit: blocks, units: true }" />
     </mat-tab>
     @for (list of lists; track list.option.key) {
       <mat-tab [label]="list.option.label">
@@ -12,21 +15,6 @@
         </ng-template>
         <div class="paths">
           <list-option [option]="list.option" [field]="list.field" [choice]="pathChoice()" />
-          <ng-container *ngTemplateOutlet="ownPaths" />
-        </div>
-      </mat-tab>
-    }
-    @if (pathFields.length) {
-      <mat-tab label="Paths">
-        <ng-template mat-tab-label>
-          <ng-container *ngTemplateOutlet="tabLabel; context: { $implicit: 'Paths', invalid: pathsInvalid() }" />
-        </ng-template>
-        <div class="paths">
-          @for (path of pathFields; track path.key) {
-            <options-section [label]="path.field().value().description ?? ''" [invalid]="path.field().invalid()">
-              <path-option [field]="settingsOf(path.field)" [spec]="path.field().value()" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
-            </options-section>
-          }
           <ng-container *ngTemplateOutlet="ownPaths" />
         </div>
       </mat-tab>
@@ -41,10 +29,25 @@
         </mat-tab>
       }
     }
+    @if (pathFields.length) {
+      <mat-tab label="Data">
+        <ng-template mat-tab-label>
+          <ng-container *ngTemplateOutlet="tabLabel; context: { $implicit: 'Data', invalid: pathsInvalid() }" />
+        </ng-template>
+        <div class="paths">
+          @for (path of pathFields; track path.key) {
+            <options-section [label]="path.field().value().description ?? ''" [invalid]="path.invalid()">
+              <path-option [field]="settingsOf(path.field)" [spec]="path.field().value()" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
+            </options-section>
+          }
+          <ng-container *ngTemplateOutlet="ownPaths" />
+        </div>
+      </mat-tab>
+    }
   </mat-tab-group>
 </form>
 
-<ng-template #optionBlocks let-blocks>
+<ng-template #optionBlocks let-blocks let-units="units">
   <div class="display">
     @for (block of blocks; track $index) {
       @if (block.group; as group) {
@@ -57,6 +60,13 @@
       } @else {
         <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
       }
+    }
+    @if (units && unitPaths().length) {
+      <options-section label="Units" [invalid]="unitsInvalid()">
+        @for (path of unitPaths(); track path.key) {
+          <path-unit [field]="settingsOf(path.field)" />
+        }
+      </options-section>
     }
   </div>
 </ng-template>

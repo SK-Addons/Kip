@@ -1,0 +1,52 @@
+@use '@angular/material' as mat;
+
+// A row of a list: the path's name over the path, and the unit at the end, 16px apart.
+:host {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.leaf,
+.detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaf {
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+  color: var(--mat-sys-on-surface);
+}
+
+.detail {
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+  color: var(--mat-sys-on-surface-variant);
+
+  &.error {
+    color: var(--mat-sys-error);
+  }
+}
+
+// No label: the row names it. 48px high, as the row.
+.unit-field {
+  flex: none;
+  width: 180px;
+  @include mat.form-field-density(-2);
+}
+
+@media (max-width: 599.98px) {
+  .unit-field {
+    width: 136px;
+  }
+}
