@@ -4,11 +4,10 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { firstValueFrom, of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { DialogService, IWidgetChoice } from './dialog.service';
-import type { DialogComponentData } from '../interfaces/dialog-data';
+import type { DialogShellData } from '../../kip-ui/shared/dialog-shell/dialog-shell.component';
 import type { WidgetDefinition } from '../widget/widget-definition';
 import type { WidgetConfigFile } from '../widget/widget-definition';
 import { WidgetOptionsDialogComponent } from '../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component';
-import type { IWidgetListPayload } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
 
 describe('DialogService', () => {
   let service: DialogService;
@@ -45,9 +44,9 @@ describe('DialogService', () => {
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(false) } as unknown as MatDialogRef<unknown>);
     class WidgetDialog {}
 
-    service.openWidgetDialog({ title: 'Target', componentType: WidgetDialog }, 'ais-dialog-panel').subscribe();
+    service.openWidgetDialog({ title: 'Target', content: WidgetDialog }, 'ais-dialog-panel').subscribe();
 
-    expect(open.mock.calls[0][1]).toMatchObject({ panelClass: 'ais-dialog-panel', data: { componentType: WidgetDialog } });
+    expect(open.mock.calls[0][1]).toMatchObject({ panelClass: 'ais-dialog-panel', data: { content: WidgetDialog } });
   });
 
   it('closes the dialogs it opened, as canceled, and not the ones of another instance', async () => {
@@ -115,14 +114,14 @@ describe('DialogService', () => {
     const text = { name: 'Text', selector: 'widget-text' } as WidgetDefinition;
     let afterClosed: Subject<unknown>;
     let list: { close: Mock };
-    let payload: IWidgetListPayload;
+    let choose: (widget: WidgetDefinition) => void;
     let choices: Mock<(choice: IWidgetChoice | undefined) => void>;
 
     beforeEach(() => {
       afterClosed = new Subject();
       list = { close: vi.fn(() => afterClosed.next(undefined)) };
       vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation((_, config) => {
-        payload = (config?.data as DialogComponentData).payload;
+        choose = (config?.data as DialogShellData).inputs!['choose'] as typeof choose;
         return { ...list, afterClosed: () => afterClosed } as unknown as MatDialogRef<unknown>;
       });
       choices = vi.fn<(choice: IWidgetChoice | undefined) => void>();
@@ -130,7 +129,7 @@ describe('DialogService', () => {
     });
 
     it('gives the chosen widget and stays open until the caller closes it', () => {
-      payload.choose(text);
+      choose(text);
 
       expect(choices).toHaveBeenCalledExactlyOnceWith({ widget: text, closeList: expect.any(Function) });
       expect(list.close).not.toHaveBeenCalled();

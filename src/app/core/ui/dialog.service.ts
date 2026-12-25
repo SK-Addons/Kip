@@ -3,10 +3,10 @@ import type { ComponentType } from '@angular/cdk/portal';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog, MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
 import { Observable, Subject, firstValueFrom, map, merge, of, take } from 'rxjs';
-import { DialogComponentData, DialogDashboardPageEditorData } from '../interfaces/dialog-data';
+import { DialogDashboardPageEditorData } from '../interfaces/dialog-data';
 import type { WidgetConfig } from '../widget/widget-config';
-import { DialogFrameComponent } from '../../kip-ui/shared/dialog-frame/dialog-frame.component';
-import { IWidgetListPayload, WidgetsListComponent } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
+import { DialogShellComponent, type DialogShellData } from '../../kip-ui/shared/dialog-shell/dialog-shell.component';
+import { WidgetsListComponent } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
 import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
 import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component';
 import { ISignInDialogData, SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/session/sign-in-dialog/sign-in-dialog.component';
@@ -75,9 +75,9 @@ export class DialogService {
    */
   public openSelectWidgetDialog(): Observable<IWidgetChoice | undefined> {
     const chosen = new Subject<WidgetDefinition>();
-    const payload: IWidgetListPayload = { choose: widget => chosen.next(widget) };
-    const list = this.open<DialogFrameComponent, DialogComponentData>(DialogFrameComponent, {
-      data: { title: 'Add Widget', componentType: WidgetsListComponent, payload },
+    const choose = (widget: WidgetDefinition): void => chosen.next(widget);
+    const list = this.open<DialogShellComponent, DialogShellData>(DialogShellComponent, {
+      data: { title: 'Add Widget', content: WidgetsListComponent, inputs: { choose } },
       height: 'calc(100% - 30px)',
       width: 'calc(100% - 30px)',
       maxWidth: '100%',
@@ -90,16 +90,16 @@ export class DialogService {
   }
 
   /**
-   * Opens a dialog of a widget: its content is a component of the widget, in KIP's dialog frame (title, close button).
+   * Opens a dialog of a widget: its body is a component of the widget, in KIP's dialog shell (title, close button).
    *
-   * @param data The title, the widget's component (`componentType`) and what the component reads (`payload`).
+   * @param data The title, the widget's component (`content`) and its inputs.
    * @param panelClass CSS class of the dialog's panel, for the widget's own styles.
    * @returns True if the dialog closed with a positive answer.
    * @example
-   * this.dialog.openWidgetDialog({ title, componentType: DialogAisTargetComponent, payload }, 'ais-dialog-panel').subscribe();
+   * this.dialog.openWidgetDialog({ title, content: DialogAisTargetComponent, inputs: { track } }, 'ais-dialog-panel').subscribe();
    */
-  public openWidgetDialog(data: DialogComponentData, panelClass: string): Observable<boolean> {
-    return this.open<DialogFrameComponent, DialogComponentData, boolean>(DialogFrameComponent,
+  public openWidgetDialog(data: DialogShellData, panelClass: string): Observable<boolean> {
+    return this.open<DialogShellComponent, DialogShellData, boolean>(DialogShellComponent,
       {
         panelClass,
         data: data,

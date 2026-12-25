@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetsListComponent } from './widgets-list.component';
 import { WidgetWithPluginStatus, WidgetService } from '../../../core/widget/widget.service';
@@ -20,7 +19,6 @@ describe('WidgetsListComponent', () => {
     await TestBed.configureTestingModule({
       imports: [WidgetsListComponent],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: { title: 'Add Widget', payload: { choose } } },
         { provide: WidgetService, useValue: { categories: ['Core'], getKipWidgetsWithStatus: vi.fn().mockResolvedValue([TEXT]) } }
       ]
     })
@@ -28,6 +26,7 @@ describe('WidgetsListComponent', () => {
 
     fixture = TestBed.createComponent(WidgetsListComponent);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('choose', choose);
     fixture.detectChanges();
   });
 

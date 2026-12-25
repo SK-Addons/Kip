@@ -1,0 +1,14 @@
+<div class="header">
+  <h2 mat-dialog-title class="title">
+    @if (data.iconHref) {
+      <img class="title-icon" [src]="data.iconHref" alt="" aria-hidden="true" />
+    }
+    {{ data.title }}
+  </h2>
+  <button mat-icon-button type="button" class="close" aria-label="Close" [mat-dialog-close]="false">
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
+<mat-dialog-content class="body">
+  <ng-container *ngComponentOutlet="data.content; inputs: data.inputs ?? {}" />
+</mat-dialog-content>

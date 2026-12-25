@@ -1,0 +1,23 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title-icon {
+  position: relative;
+  top: 12px;
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+
+.close {
+  margin-right: 15px;
+}
+
+// Only the body scrolls, under the header: as tall as its content, or the dialog's height when the dialog has one.
+.body.mat-mdc-dialog-content {
+  max-height: none;
+  min-height: 0;
+}

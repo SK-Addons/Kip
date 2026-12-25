@@ -1024,8 +1024,8 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     this.dialog.openWidgetDialog({
       title: this.buildTargetTitle(targetSnapshot),
       iconHref: iconHref ?? undefined,
-      componentType: DialogAisTargetComponent,
-      payload: { target: targetSnapshot }
+      content: DialogAisTargetComponent,
+      inputs: { track: targetSnapshot }
     }, 'ais-dialog-panel').subscribe();
   }
 

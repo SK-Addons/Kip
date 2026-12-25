@@ -1,18 +1,10 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, input, signal, OnInit } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { MatIconRegistry } from '@angular/material/icon';
 import { MatButtonToggleChange, MatButtonToggleModule } from '@angular/material/button-toggle';
 import { WidgetWithPluginStatus, WidgetService } from '../../../core/widget/widget.service';
 import type { WidgetDefinition } from '../../../core/widget/widget-definition';
 import { WidgetListCardComponent } from '../widget-list-card/widget-list-card.component';
-import { MAT_DIALOG_DATA } from '@angular/material/dialog';
-import type { DialogComponentData } from '../../../core/interfaces/dialog-data';
-
-/** What the widget list gets in its dialog's `payload`: where it hands over the chosen widget. */
-export interface IWidgetListPayload {
-  /** Gets the chosen widget. The list stays open: whoever opened it closes it. */
-  choose: (widget: WidgetDefinition) => void;
-}
 
 @Component({
   selector: 'widgets-list',
@@ -21,7 +13,8 @@ export interface IWidgetListPayload {
   styleUrl: './widgets-list.component.scss'
 })
 export class WidgetsListComponent implements OnInit {
-  private readonly _payload: IWidgetListPayload = inject<DialogComponentData>(MAT_DIALOG_DATA).payload;
+  /** Gets the chosen widget. The list stays open: whoever opened it closes it. */
+  public readonly choose = input.required<(widget: WidgetDefinition) => void>();
   private readonly iconRegistry = inject(MatIconRegistry);
   private readonly sanitizer = inject(DomSanitizer);
   private _chosen = false;
@@ -53,6 +46,6 @@ export class WidgetsListComponent implements OnInit {
     // A disabled card can be activated with the keyboard; a second choice can come before the list closes.
     if (!selectedWidget.isDependencyValid || this._chosen) return;
     this._chosen = true;
-    this._payload.choose(selectedWidget);
+    this.choose()(selectedWidget);
   }
 }
