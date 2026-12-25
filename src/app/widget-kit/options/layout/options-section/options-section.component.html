@@ -1,0 +1,25 @@
+<h3 #title class="title">
+  @if (field(); as checkbox) {
+    <mat-checkbox class="title-checkbox" [formField]="checkbox" (change)="keepTitleInView()">
+      <options-error-label [label]="label()" [invalid]="invalid()" />
+    </mat-checkbox>
+  } @else {
+    <options-error-label [label]="label()" [invalid]="invalid()" />
+  }
+</h3>
+@if (hint() || (isDisabled() && disabledHint()) || open()) {
+  <div class="body">
+    @if (hint(); as text) {
+      <p class="line">{{ text }}</p>
+    }
+    @if (isDisabled() && disabledHint()) {
+      <p class="line">
+        <mat-icon class="line-icon" aria-hidden="true">info</mat-icon>
+        {{ disabledHint() }}
+      </p>
+    }
+    @if (open()) {
+      <ng-content />
+    }
+  </div>
+}

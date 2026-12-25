@@ -1,0 +1,50 @@
+@use '@angular/material' as mat;
+@use '../../../../styles-common/options';
+@use '../../../../styles-common/breakpoints';
+
+// A row of a list: the path's name over the path, and the unit at the end, 16px apart.
+:host {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.leaf,
+.detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaf {
+  @include options.item-name;
+}
+
+.detail {
+  @include options.item-detail;
+
+  &.error {
+    color: var(--mat-sys-error);
+  }
+}
+
+// No label: the row names it. 48px high, as the row.
+.unit-field {
+  flex: none;
+  width: 180px;
+  @include mat.form-field-density(-2);
+}
+
+@include breakpoints.phone {
+  .unit-field {
+    width: 136px;
+  }
+}

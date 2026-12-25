@@ -1,0 +1,35 @@
+// The text and sizes that the widget options share: their sections, grids and controls (widget-kit/options/), and the form
+// that holds them (kip-ui/widget-options/).
+
+// A line of supporting text among options, as tall as a row of a list: a hint, why a section is disabled.
+@mixin supporting-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// A two-line item, as a path in the list of paths: its name, then what it is in supporting text.
+@mixin item-name {
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+  color: var(--mat-sys-on-surface);
+}
+
+@mixin item-detail {
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// An icon in a line of text: an error before a title, an info before a reason.
+@mixin text-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}

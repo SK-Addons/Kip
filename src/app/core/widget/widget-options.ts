@@ -151,10 +151,30 @@ export interface OptionHint {
   text: string;
 }
 
-/** Options that belong together, under a heading. */
+/**
+ * Options that belong together: a section, under a title. What it says of itself holds for every option in it.
+ *
+ * @example
+ * { kind: 'group', key: 'showMiniChart', label: 'Background Graph', hint: 'A chart of the last minutes behind the value.', options: [
+ *   { kind: 'toggle', key: 'miniChartShowScale', label: 'Show Scale' }
+ * ] }
+ */
 export interface OptionGroup<C extends object = object> {
   kind: 'group';
   label: string;
+  /**
+   * A boolean of the config that the section's title sets, as a checkbox: off, the options of the section are hidden, and
+   * their values kept.
+   */
+  key?: Exclude<OptionKey<C, boolean>, StandardKey>;
+  /** A short explanation at the top of the section, shown even while its checkbox is off. */
+  hint?: string;
+  /** The section, its checkbox included, can be changed only while this holds. Its values are kept meanwhile. */
+  enabledWhen?(config: C): boolean;
+  /** Why the section cannot be changed, shown in it while `enabledWhen` does not hold. */
+  disabledHint?: string;
+  /** The section has a meaning only while this holds. It is not shown nor checked otherwise, and its values are kept. */
+  shownWhen?(config: C): boolean;
   options: readonly (ConfigOption<C> | OptionHint | ListOption<C>)[];
 }
 
@@ -192,6 +212,8 @@ export interface ListOption<C extends object = object, I extends ListItem = List
 export interface OptionTab<C extends object = object> {
   kind: 'tab';
   label: string;
+  /** The tab has a meaning only while this holds. It is not shown nor checked otherwise, and its values are kept. */
+  shownWhen?(config: C): boolean;
   options: readonly (ConfigOption<C> | OptionHint | OptionGroup<C> | ListOption<C>)[];
 }
 
@@ -230,6 +252,24 @@ export function valueAt<T>(root: object, key: string): T {
  */
 export function flatOptions(options: WidgetOptions): WidgetOption[] {
   return opened(options).filter((item): item is WidgetOption => item.kind !== 'hint' && item.kind !== 'list');
+}
+
+/**
+ * The config keys that a widget's options set: those of its options, its lists and the checkboxes of its sections.
+ *
+ * @param options The widget's options.
+ * @returns The keys, in the order of the dialog.
+ * @example optionKeys(OPTIONS).filter(key => get(DEFAULT_CONFIG, key) === undefined) // the keys without a default
+ */
+export function optionKeys(options: WidgetOptions): string[] {
+  return options.flatMap(item => {
+    switch (item.kind) {
+      case 'hint': return [];
+      case 'tab': return optionKeys(item.options);
+      case 'group': return [...(item.key ? [item.key] : []), ...optionKeys(item.options)];
+      default: return [item.key];
+    }
+  });
 }
 
 /** The lists of items of a widget, in a tab or not. */

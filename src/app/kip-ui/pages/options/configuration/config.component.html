@@ -17,7 +17,7 @@
         </p>
         @if (isSignedIn()) {
           <div>
-            <mat-form-field style="width: 25%">
+            <mat-form-field subscriptSizing="dynamic" style="width: 25%">
               <mat-label>Scope</mat-label>
               <mat-select
                 name="serverConfiScope"
@@ -28,7 +28,7 @@
                 <mat-option value="user"> User </mat-option>
               </mat-select>
             </mat-form-field>
-            <mat-form-field style="width: 70%; padding-left: 3%">
+            <mat-form-field subscriptSizing="dynamic" style="width: 70%; padding-left: 3%">
               <mat-label>Configuration Name</mat-label>
               <input
                 matInput
@@ -72,7 +72,7 @@
         </p>
         @if (isSignedIn()) {
           <div>
-            <mat-form-field style="width: 100%">
+            <mat-form-field subscriptSizing="dynamic" style="width: 100%">
               <mat-label>Configuration</mat-label>
               <mat-select
                 name="selectedDeleteItem"
@@ -117,7 +117,7 @@
         </p>
         @if (isSignedIn()) {
           <div>
-            <mat-form-field style="width: 100%">
+            <mat-form-field subscriptSizing="dynamic" style="width: 100%">
               <mat-label>Configuration</mat-label>
               <mat-select formControlName="sourceTarget">
                 @for (config of serverConfigOptions(); track config.key) {

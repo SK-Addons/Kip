@@ -136,7 +136,7 @@ export class DialogService {
         shell.show(list);
         resolve(undefined);
       };
-      shell.show({ ...form.step(config, title), action: 'Add', back });
+      shell.show({ ...form.step(config, title, true), action: 'Add', back });
     });
   }
 
@@ -152,15 +152,15 @@ export class DialogService {
   }
 
   /** The options form of a widget, its code and the widget's own controls loaded: whether it has anything to show, and its step in the dialog shell. */
-  private async loadOptionsForm(widget: WidgetConfigFile): Promise<{ hasOptions: boolean; step: (config: WidgetConfig, title: string) => DialogShellData }> {
+  private async loadOptionsForm(widget: WidgetConfigFile): Promise<{ hasOptions: boolean; step: (config: WidgetConfig, title: string, adding?: boolean) => DialogShellData }> {
     const form = await import('../../kip-ui/widget-options/widget-options-form/widget-options-form.component');
     await form.loadOwnControls(widget.OPTIONS ?? []);
     return {
       hasOptions: form.hasOptions(widget),
-      step: (config: WidgetConfig, title: string): DialogShellData => ({
+      step: (config: WidgetConfig, title: string, adding = false): DialogShellData => ({
         title,
         content: form.WidgetOptionsFormComponent,
-        providers: [{ provide: form.WIDGET_OPTIONS_FORM_DATA, useValue: { config, widget } }],
+        providers: [{ provide: form.WIDGET_OPTIONS_FORM_DATA, useValue: { config, widget, adding } }],
         action: 'Save'
       })
     };

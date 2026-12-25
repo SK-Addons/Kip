@@ -1,0 +1,15 @@
+@use '../../../../../styles-common/breakpoints';
+
+// Two columns with Material 3's 24px gutter; the line each field keeps under it for its hint or error is the space
+// between rows. One column on a phone, the size where the dialog goes full screen.
+:host {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+@include breakpoints.phone {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

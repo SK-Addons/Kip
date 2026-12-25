@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use './breakpoints';
 
 
 .form-card {
@@ -22,44 +23,20 @@
   justify-content: space-between;
   align-items: center;
   align-content: flex-start;
-  gap: 10px;
+  // The line each field keeps under it for its hint or error is the space between rows.
+  column-gap: 10px;
 }
 
 .flex-item-card {
   flex: 1 1 29%;
 }
 
-.flex-field-to-100 {
-  flex-grow: 1;
-  flex-basis: 60%;
-}
-
-.flex-field-fixed {
-  flex-grow: 0;
-  flex-shrink: 0;
-  flex-basis: auto;
-}
-
-.filter-path {
-  width: 125px;
-}
-
 .mat-mdc-radio-button ~ .mat-radio-button {
   margin-left: 16px;
 }
 
-.widget-options-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.options-grid-span2 {
-  grid-column: 1 / span 2;
-}
-
-// Group heading: in the widget options grid (e.g. Wind Steer) and on a Settings tab (Connectivity). Material 3
-// title small in the primary colour, as Material settings head a group of options.
+// Group heading on a Settings tab (Connectivity). Material 3 title small in the primary colour, as Material settings
+// head a group of options.
 .options-section-title {
   margin: 12px 0 0;
   font: var(--mat-sys-title-small);
@@ -106,7 +83,7 @@
   > :not(.settings-tab-intro) {
     margin-inline-start: var(--kip-page-gap);
 
-    @media (max-width: 599.98px) {
+    @include breakpoints.phone {
       margin-inline-start: 0;
     }
   }
@@ -138,21 +115,22 @@
     font: var(--mat-sys-body-medium);
     letter-spacing: var(--mat-sys-body-medium-tracking);
 
-    @media (max-width: 599.98px) and (orientation: portrait) {
+    @include breakpoints.phone-portrait {
       display: none;
     }
   }
 }
 
-// Texts of the Settings tabs, one class per role. Descriptions are in the outline grey of KIP's descriptions (as
-// the sign-in dialog's intro). Errors of a field are Material's own `mat-error`.
+// Texts of the Settings tabs, one class per role. Descriptions, hints and warnings are secondary text: Material's
+// on-surface-variant, as everywhere in KIP; the outline role is for borders only. Errors of a field are Material's own
+// `mat-error`.
 
 // What a tab is for, at its top.
 .settings-tab-intro {
   margin: 0;
   font: var(--mat-sys-body-medium);
   letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 // What a section's controls do, above them.
@@ -160,7 +138,7 @@
   margin: 0 0 12px;
   font: var(--mat-sys-body-small);
   letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 // The title of a control that has no label of its own (a slider, a group of choices), linked to it by
@@ -182,7 +160,7 @@
   margin: 4px 0 0 55px;
   font: var(--mat-sys-body-small);
   letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 // Why a choice is greyed or does not work now: supporting text with a warning icon. Material has no warning role,
@@ -194,7 +172,7 @@
   margin: 0 0 8px;
   font: var(--mat-sys-body-small);
   letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 
   // Under a switch, lined up with its label.
   &.under-switch {

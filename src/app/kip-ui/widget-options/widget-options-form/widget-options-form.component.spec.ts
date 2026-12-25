@@ -8,6 +8,7 @@ import { MatCheckboxHarness } from '@angular/material/checkbox/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
+import { MatMenuHarness } from '@angular/material/menu/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatTabGroupHarness } from '@angular/material/tabs/testing';
 import { cloneDeep, get, merge } from 'lodash-es';
@@ -71,11 +72,11 @@ describe('WidgetOptionsFormComponent', () => {
   let loader: HarnessLoader;
   let data: DialogShellData;
 
-  const open = async (widget: { DEFAULT_CONFIG: WidgetConfig; OPTIONS?: WidgetOptions<never>; PATHS?: WidgetPaths }, saved: object = {}) => {
+  const open = async (widget: { DEFAULT_CONFIG: WidgetConfig; OPTIONS?: WidgetOptions<never>; PATHS?: WidgetPaths }, saved: object = {}, adding = false) => {
     // In the dialog shell, as DialogService shows it.
     data = {
       title: 'Widget Options', content: WidgetOptionsFormComponent, action: 'Save',
-      providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { config: merge(cloneDeep(widget.DEFAULT_CONFIG), saved), widget: widget as WidgetConfigFile } }]
+      providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { config: merge(cloneDeep(widget.DEFAULT_CONFIG), saved), widget: widget as WidgetConfigFile, adding } }]
     };
     await loadOwnControls(widget.OPTIONS ?? []);
     fixture = TestBed.createComponent(DialogShellComponent);
@@ -87,7 +88,8 @@ describe('WidgetOptionsFormComponent', () => {
   const input = async (label: string) => (await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl(MatInputHarness))!;
   const select = async (label: string) => (await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl(MatSelectHarness))!;
   const errorsOf = async (label: string | RegExp) => (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getTextErrors();
-  const showPaths = async () => (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Paths/ });
+  const unitSelect = () => loader.getHarness(MatSelectHarness.with({ ancestor: 'path-unit' }));
+  const showData = async () => (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Data/ });
   const saveButton = () => loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
   const save = async () => {
     await (await saveButton()).click();
@@ -189,15 +191,41 @@ describe('WidgetOptionsFormComponent', () => {
       expect(close.mock.lastCall?.[0]).toMatchObject({ displayName: 'Keel' });
     });
 
+    const selectedTab = async () => (await (await loader.getHarness(MatTabGroupHarness)).getSelectedTab()).getLabel();
+
+    it('opens on Data when the widget is being added, its paths set or not', async () => {
+      await open(numeric, { paths: { numericPath: known } }, true);
+
+      expect(await selectedTab()).toContain('Data');
+    });
+
+    it('opens on the first tab with an error', async () => {
+      await open(numeric);
+
+      expect(await selectedTab()).toContain('Data');
+    });
+
+    it('opens on Display without an error', async () => {
+      await numericWith(known);
+
+      expect(await selectedTab()).toContain('Display');
+    });
+
+    it('opens on the tab of a widget\'s own control in error, such as the dataset of a Data Chart being added', async () => {
+      await open(chart, {}, true);
+
+      expect(await selectedTab()).toContain('Dataset');
+    });
+
     it('opens the tab of the first error on Save, and puts the focus on its field', async () => {
       await open(numeric);
       const tabs = await loader.getHarness(MatTabGroupHarness);
-      expect(await (await tabs.getSelectedTab()).getLabel()).toBe('Display');
+      await tabs.selectTab({ label: /Display/ });
 
       await (await saveButton()).click();
       await fixture.whenStable();
 
-      expect(await (await tabs.getSelectedTab()).getLabel()).toContain('Paths');
+      expect(await (await tabs.getSelectedTab()).getLabel()).toContain('Data');
       expect(close).not.toHaveBeenCalled();
       expect(document.activeElement?.closest('path-option')).not.toBeNull();
     });
@@ -244,13 +272,14 @@ describe('WidgetOptionsFormComponent', () => {
       expect(get(await save(), 'gauge')).toMatchObject({ showPitch: false, invertPitch: true });
     });
 
-    it('gives the standard options of the widget first, from the keys of its DEFAULT_CONFIG', async () => {
+    it('gives the standard options of the widget first, in Appearance, from the keys of its DEFAULT_CONFIG', async () => {
       await numericWith(known);
-      const options = [...(fixture.nativeElement as HTMLElement).querySelectorAll('widget-option')].slice(0, 4);
+      const [appearance] = (fixture.nativeElement as HTMLElement).querySelectorAll('options-section');
+      const options = [...appearance.querySelectorAll('widget-option')];
 
+      expect(appearance.querySelector('h3')?.textContent?.trim()).toBe('Appearance');
       expect(options.map(option => option.textContent)).toEqual([
-        expect.stringContaining('Widget Label'), expect.stringContaining('Color'), expect.stringContaining('Ignore Zones configuration'),
-        expect.stringContaining('Decimal Places')
+        expect.stringContaining('Widget Label'), expect.stringContaining('Color'), expect.stringContaining('Ignore Zones configuration')
       ]);
     });
 
@@ -262,13 +291,100 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await save()).toEqual({ showMin: false, displayName: 'Old', color: 'blue' });
     });
 
-    it('shows its groups and hints in the order declared', async () => {
+    it('shows each group as a section, its hints inside it, in the order declared, then Units', async () => {
       await open(windsteer);
-      const texts = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.options-section-title, .options-section-hint')];
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
+      const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
+      const textsOf = (section: Element): string[] => [...section.querySelectorAll('h3, .hint')].map(element => element.textContent?.trim() ?? '');
 
-      expect(texts.map(element => element.textContent?.trim())).toEqual([
-        'Wind Guides', 'Compass Markers', 'The markers below need Advanced Compass Mode.', 'Corner Readouts'
+      expect(sections.map(textsOf)).toEqual([
+        ['Wind Guides'], ['Compass Markers', 'The markers below need Advanced Compass Mode.'], ['Corner Readouts'], ['Units']
       ]);
+    });
+
+    it('marks the section that holds an error', async () => {
+      await open({
+        DEFAULT_CONFIG: { a: 1, b: 1 },
+        OPTIONS: [
+          { kind: 'group', label: 'First', options: [{ kind: 'number', key: 'a', label: 'A', required: true }] },
+          { kind: 'group', label: 'Second', options: [{ kind: 'number', key: 'b', label: 'B', required: true }] }
+        ]
+      });
+      const [, second] = await loader.getAllHarnesses(MatInputHarness);
+      await second.setValue('');
+      fixture.detectChanges();
+
+      const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
+      expect(sections.map(section => section.classList.contains('invalid'))).toEqual([false, true]);
+    });
+  });
+
+  describe('sections and tabs', () => {
+    const labels = async () => Promise.all((await loader.getAllHarnesses(MatFormFieldHarness)).map(field => field.getLabel()));
+    const graph = {
+      DEFAULT_CONFIG: { showGraph: true, graphMinutes: 5 as number | null, scale: true },
+      OPTIONS: [{
+        kind: 'group', key: 'showGraph', label: 'Background Graph', hint: 'A chart behind the value.', options: [
+          { kind: 'number', key: 'graphMinutes', label: 'Minutes', required: true },
+          { kind: 'toggle', key: 'scale', label: 'Show Scale' }
+        ]
+      }]
+    } as const;
+
+    it('hides the options of a section whose checkbox is off, keeps their values and does not check them', async () => {
+      await open(graph, { graphMinutes: null });
+      expect(await labels()).toEqual(['Minutes']);
+
+      await (await checkbox(/Background Graph/)).uncheck();
+
+      expect(await labels()).toEqual([]);
+      expect(await loader.getAllHarnesses(MatCheckboxHarness.with({ label: 'Show Scale' }))).toEqual([]);
+      expect((fixture.nativeElement as HTMLElement).querySelector('options-section')?.textContent).toContain('A chart behind the value.');
+      expect(await save()).toMatchObject({ showGraph: false, graphMinutes: null, scale: true });
+    });
+
+    it('disables a section and its checkbox while another option makes it useless, says why, and keeps its values', async () => {
+      await open({
+        DEFAULT_CONFIG: { history: true, showGraph: true, graphMinutes: 5 },
+        OPTIONS: [
+          { kind: 'toggle', key: 'history', label: 'Keep History' },
+          {
+            kind: 'group', key: 'showGraph', label: 'Background Graph', enabledWhen: (config: { history: boolean }) => config.history,
+            disabledHint: 'Needs Keep History.', options: [{ kind: 'number', key: 'graphMinutes', label: 'Minutes' }]
+          }
+        ]
+      });
+      const section = () => (fixture.nativeElement as HTMLElement).querySelector('options-section')!;
+      expect(section().textContent).not.toContain('Needs Keep History.');
+
+      await (await checkbox('Keep History')).uncheck();
+
+      expect(await (await checkbox('Background Graph')).isDisabled()).toBe(true);
+      expect(await (await input('Minutes')).isDisabled()).toBe(true);
+      expect(section().textContent).toContain('Needs Keep History.');
+      expect(await save()).toMatchObject({ history: false, showGraph: true, graphMinutes: 5 });
+    });
+
+    it('shows a section, or a tab, only while it has a meaning, and keeps its values', async () => {
+      const tabLabels = async () => Promise.all((await (await loader.getHarness(MatTabGroupHarness)).getTabs()).map(tab => tab.getLabel()));
+      await open({
+        DEFAULT_CONFIG: { type: 'bar', barWidth: 4, needle: 2 as number | null },
+        OPTIONS: [
+          { kind: 'select', key: 'type', label: 'Type', choices: [{ value: 'bar', label: 'Bar' }, { value: 'dial', label: 'Dial' }] },
+          { kind: 'group', label: 'Bar', shownWhen: (config: { type: string }) => config.type === 'bar', options: [{ kind: 'number', key: 'barWidth', label: 'Width' }] },
+          { kind: 'tab', label: 'Dial', shownWhen: (config: { type: string }) => config.type === 'dial', options: [{ kind: 'number', key: 'needle', label: 'Needle', required: true }] }
+        ]
+      }, { needle: null });
+      expect(await labels()).toContain('Width');
+      expect(await tabLabels()).toEqual(['Display']);
+
+      const type = await select('Type');
+      await type.open();
+      await type.clickOptions({ text: 'Dial' });
+
+      expect(await labels()).not.toContain('Width');
+      expect(await tabLabels()).toEqual(['Display', expect.stringContaining('Dial')]);
+      expect(await cannotSave()).toBe(true);
     });
   });
 
@@ -282,17 +398,18 @@ describe('WidgetOptionsFormComponent', () => {
   });
 
   describe('paths', () => {
-    it('has no Paths tab when the user can configure no path', async () => {
+    it('has no Data tab when the user can configure no path', async () => {
       await open(horizon);
 
-      expect(await (await loader.getHarness(MatTabGroupHarness)).getTabs({ label: /Paths/ })).toEqual([]);
+      expect(await (await loader.getHarness(MatTabGroupHarness)).getTabs({ label: /Data/ })).toEqual([]);
     });
 
-    it('marks the Paths tab and does not save while a required path is missing', async () => {
+    it('marks the Data tab, asks for the path and does not save while a required path is missing', async () => {
       await open(numeric);
 
-      const [tab] = await (await loader.getHarness(MatTabGroupHarness)).getTabs({ label: /Paths/ });
+      const [tab] = await (await loader.getHarness(MatTabGroupHarness)).getTabs({ label: /Data/ });
       expect(await tab.getLabel()).toContain('(has errors)');
+      expect(await errorsOf(/^Path/)).toEqual(['Choose a path.']);
       expect(await cannotSave()).toBe(true);
     });
 
@@ -300,16 +417,16 @@ describe('WidgetOptionsFormComponent', () => {
       await open(windsteer, { paths: Object.fromEntries(Object.keys(windsteer.DEFAULT_CONFIG.paths!).map(key => [key, { path: '' }])) });
       expect(await cannotSave()).toBe(false);
 
-      await showPaths();
+      await showData();
       await typePath('self.not.published');
 
-      expect(await errorsOf(/Signal K Path/)).toEqual(['Path not recognized. Please enter a path from the server\'s published list.']);
+      expect(await errorsOf(/^Path/)).toEqual(['Unknown path. Choose one from the list.']);
       expect(await cannotSave()).toBe(true);
     });
 
     it('takes the source, unit, name and scale of the path chosen', async () => {
       await open({ ...numeric, DEFAULT_CONFIG: { ...numeric.DEFAULT_CONFIG, displayScale: { lower: 0, upper: 100, type: 'linear' } } });
-      await showPaths();
+      await showData();
 
       await typePath(DEPTH);
 
@@ -318,11 +435,44 @@ describe('WidgetOptionsFormComponent', () => {
       expect(saved).toMatchObject({ displayName: 'Keel Depth', displayScale: { lower: 3, upper: 60, type: 'linear' } });
     });
 
+    it('sets the display unit of a chosen path in Units, at the end of Display', async () => {
+      await numericWith({ path: DEPTH, source: 'default', convertUnitTo: 'm' });
+      const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
+      const units = sections.at(-1)!;
+      expect(units.querySelector('h3')?.textContent?.trim()).toBe('Units');
+      expect(units.querySelector('path-unit')?.textContent).toContain('belowKeel');
+      expect(units.querySelector('path-unit')?.textContent).toContain(DEPTH);
+
+      const unit = await unitSelect();
+      await unit.open();
+      await unit.clickOptions({ text: 'Feet' });
+
+      expect((await save())?.paths).toMatchObject({ numericPath: { convertUnitTo: 'feet' } });
+    });
+
+    it('has no Units while no path is chosen, and nothing of the unit in Data', async () => {
+      await open(numeric);
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('path-unit')).toBeNull();
+      expect(await (await loader.getAllHarnesses(MatFormFieldHarness)).at(-1)?.getLabel()).toBe('Sample Time');
+    });
+
+    it('says in the row when the unit is missing, and opens Display on Save', async () => {
+      await numericWith({ path: DEPTH, source: 'default', convertUnitTo: '' });
+      await showData();
+
+      expect(await cannotSave()).toBe(true);
+      await fixture.whenStable();
+
+      expect(await (await (await loader.getHarness(MatTabGroupHarness)).getSelectedTab()).getLabel()).toContain('Display');
+      expect((fixture.nativeElement as HTMLElement).querySelector('path-unit .error')?.textContent).toBe('Display Format is required.');
+    });
+
     it('asks for the source when the path has several', async () => {
       await numericWith({ path: SPEED, source: 'default', convertUnitTo: 'knots' });
       expect(await cannotSave()).toBe(true);
 
-      await showPaths();
+      await showData();
       const source = await select('Data Source');
       await source.open();
       expect(await Promise.all((await source.getOptions()).map(option => option.getText()))).toEqual(['gps.1', 'gps.2']);
@@ -333,18 +483,19 @@ describe('WidgetOptionsFormComponent', () => {
 
     it('disables the source, sample time and unit of a path without data', async () => {
       await numericWith({ path: 'self.gone', source: 'default', convertUnitTo: 'm' });
-      await showPaths();
+      await showData();
 
       expect(await (await select('Data Source')).isDisabled()).toBe(true);
       expect(await (await input('Sample Time')).isDisabled()).toBe(true);
-      expect(await (await select('Display Format')).isDisabled()).toBe(true);
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
+      expect(await (await unitSelect()).isDisabled()).toBe(true);
     });
 
     it('takes a path of another vessel only when not restricted to the own one', async () => {
       await numericWith({ path: OTHER_VESSEL, source: 'default', convertUnitTo: 'knots' }, { filterSelfPaths: false });
       expect(await cannotSave()).toBe(false);
 
-      await showPaths();
+      await showData();
       await (await checkbox('Restrict to own vessel')).check();
 
       expect(await cannotSave()).toBe(true);
@@ -359,7 +510,7 @@ describe('WidgetOptionsFormComponent', () => {
 
     it('offers every path when it opens on a saved one, then those that match what is typed', async () => {
       await numericWith({ path: DEPTH, source: 'default', convertUnitTo: 'm' });
-      await showPaths();
+      await showData();
       const field = await loader.getHarness(MatAutocompleteHarness);
 
       await field.focus();
@@ -370,18 +521,23 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await Promise.all((await field.getOptions()).map(option => option.getText()))).toEqual([expect.stringContaining(SPEED)]);
     });
 
-    it('lists the paths of the unit filtered on, and keeps the filter while typing', async () => {
+    it('lists the paths of the unit filtered on, one list open at a time, and keeps the filter while typing', async () => {
       await numericWith({ path: '' });
-      await showPaths();
-      const filter = await select('Filter');
+      await showData();
+      const paths = await loader.getHarness(MatAutocompleteHarness);
+      await paths.focus();
+      expect(await paths.isOpen()).toBe(true);
+      const filter = await loader.getHarness(MatMenuHarness.with({ selector: '.filter-button' }));
       await filter.open();
-      await filter.clickOptions({ text: 'Length: m' });
+      expect(await paths.isOpen()).toBe(false);
 
-      const field = await loader.getHarness(MatAutocompleteHarness);
-      await field.enterText('self');
+      await filter.clickItem({ text: /Length\s*m$/ });
+      expect(await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: /^Path/ }))).getLabel()).toMatch(/^Path\s+· Length \(m\)$/);
+      expect(await paths.isOpen()).toBe(false);
 
-      expect(await Promise.all((await field.getOptions()).map(option => option.getText()))).toEqual([expect.stringContaining(DEPTH)]);
-      expect(await filter.getValueText()).toBe('Length: m');
+      await paths.enterText('self');
+
+      expect(await Promise.all((await paths.getOptions()).map(option => option.getText()))).toEqual([expect.stringContaining(DEPTH)]);
     });
   });
 
@@ -567,6 +723,7 @@ describe('WidgetOptionsFormComponent', () => {
 
   it('accepts only a known time zone', async () => {
     await open(datetime, { paths: { gaugePath: { path: null, pathRequired: false } } });
+    await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
 
     await (await input('Adjust Value to Time Zone')).setValue('Moon/Sea');
     expect(await errorsOf('Adjust Value to Time Zone')).toEqual(['Choose a time zone from the list.']);
@@ -606,7 +763,7 @@ describe('WidgetOptionsFormComponent', () => {
     it('takes the source of the path chosen, and asks for its unit', async () => {
       await open(chart);
       await showTab(/Dataset/);
-      expect(await errorsOf('Signal K Path')).toEqual(['Path is required. Please enter a valid Signal K path.']);
+      expect(await errorsOf('Signal K Path')).toEqual(['Choose a path.']);
 
       await typePath(DEPTH);
       expect(await cannotSave()).toBe(true);

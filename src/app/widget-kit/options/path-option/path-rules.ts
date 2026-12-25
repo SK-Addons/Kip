@@ -25,8 +25,11 @@ export function suitablePaths(data: DataService, spec: PathSpec, ownOnly: boolea
   return data.getPathsAndMetaByType(spec.pathType as string, spec.supportsPut ?? false, spec.zonesOnlyPaths ?? false, ownOnly);
 }
 
+// A new error each time: Signal Forms writes into an error the field it belongs to.
+/** The error of a path that the widget needs and that is not set. */
+export const missingPath = () => ({ kind: 'required', message: 'Choose a path.' });
 /** The error of a path that is not among those to choose from. */
-export const UNKNOWN_PATH = { kind: 'requireMatch', message: 'Path not recognized. Please enter a path from the server\'s published list.' };
+export const unknownPath = () => ({ kind: 'requireMatch', message: 'Unknown path. Choose one from the list.' });
 
 /** Whether a path is one of `suitablePaths()`. */
 export function isSuitable(data: DataService, path: string, spec: PathSpec, ownOnly: boolean): boolean {
@@ -126,9 +129,11 @@ export type ValueOf = FieldContext<unknown>['valueOf'];
  * @example pathRules(config.paths.numericPath, valueOf => valueOf(config.paths.numericPath), () => choice(), data)
  */
 export function pathRules(path: SchemaPathTree<PathSettings>, specOf: (valueOf: ValueOf) => PathSpec, choice: () => PathChoice, data: DataService): void {
-  validate(path.path, ({ valueOf }) => isAllowed(data, valueOf(path.path), specOf(valueOf), choice())
-    ? undefined
-    : UNKNOWN_PATH);
+  validate(path.path, ({ valueOf }) => {
+    const chosen = valueOf(path.path);
+    if (isAllowed(data, chosen, specOf(valueOf), choice())) return undefined;
+    return chosen ? unknownPath() : missingPath();
+  });
 
   const unit = path.convertUnitTo as SchemaPath<string>;
   required(path.source, { message: 'Data Source is required.' });

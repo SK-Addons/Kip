@@ -70,7 +70,7 @@ describe('DialogService', () => {
     });
     expect(open.mock.calls[0][1]?.data).toEqual({
       title: 'Widget Options', content: WidgetOptionsFormComponent, action: 'Save', fullScreenOnPhone: true, confirmDiscard: expect.any(Function),
-      providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { config, widget } }]
+      providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { config, widget, adding: false } }]
     });
   });
 

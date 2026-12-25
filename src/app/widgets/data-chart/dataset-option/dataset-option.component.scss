@@ -7,11 +7,11 @@
 .row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  column-gap: 10px;
 }
 
 .description {
   font: var(--mat-sys-body-small);
   letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }

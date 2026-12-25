@@ -1,0 +1,19 @@
+<span class="name">
+  <span class="leaf" [id]="id">{{ leaf() }}</span>
+  @if (error(); as message) {
+    <span class="detail error" role="alert">{{ message }}</span>
+  } @else {
+    <span class="detail" [title]="path()">{{ path() }}</span>
+  }
+</span>
+<mat-form-field class="unit-field" subscriptSizing="dynamic">
+  <mat-select placeholder="Select unit" [formField]="unitField()" [attr.aria-labelledby]="id">
+    @for (group of unitGroups(); track group.group) {
+      <mat-optgroup [label]="group.group">
+        @for (unit of group.units; track unit.measure) {
+          <mat-option [value]="unit.measure">{{ unit.description }}</mat-option>
+        }
+      </mat-optgroup>
+    }
+  </mat-select>
+</mat-form-field>

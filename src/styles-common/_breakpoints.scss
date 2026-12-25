@@ -1,0 +1,15 @@
+// KIP's one width breakpoint: a phone, under 600px, Material's compact window. The same width as CDK's
+// Breakpoints.XSmall, which the TypeScript side observes (the dialog shell): the styles and the code switch together.
+
+@mixin phone {
+  @media (max-width: 599.98px) {
+    @content;
+  }
+}
+
+// A phone held upright: too narrow for what fits beside it in landscape.
+@mixin phone-portrait {
+  @media (max-width: 599.98px) and (orientation: portrait) {
+    @content;
+  }
+}

@@ -1,3 +1,5 @@
+@use '../../../../styles-common/options';
+
 :host {
   display: block;
   height: 100%;
@@ -23,31 +25,19 @@ form,
 
 .display,
 .paths {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   padding: 16px var(--kip-shell-padding) 24px;
 }
 
-// What the path is for: the group heading of its card (`.options-section-title`'s role).
-.path-title {
-  margin-bottom: 10px;
-  font: var(--mat-sys-title-small);
-  letter-spacing: var(--mat-sys-title-small-tracking);
-  color: var(--mat-sys-primary);
+// A short explanation between options, on a row of its own.
+.hint {
+  @include options.supporting-line;
+  grid-column: 1 / -1;
 }
 
-// A tab or a path with an error, as Material's stepper shows a step in error: an error icon before the label, both in
-// the error role, so the user sees which tab to open, then which card, then the field Material shows in error.
-.error-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-
-  &.invalid {
-    color: var(--mat-sys-error);
-  }
-}
-
-.error-icon {
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
+// The rows of Units, 8px apart.
+path-unit + path-unit {
+  margin-top: 8px;
 }

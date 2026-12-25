@@ -14,14 +14,13 @@ form {
 .mat-mdc-dialog-content {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   max-height: max-content;
 }
 
-// Explanatory text in the paler outline colour, as in the mock-ups.
+// Explanatory text as secondary text (on-surface-variant), as in the mock-ups.
 .intro {
   margin: 0 0 8px;
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .sign-in-error,
@@ -83,7 +82,7 @@ form {
 .sso-hint {
   margin: 16px 0 16px 0;
   font: var(--mat-sys-body-small);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 // Without SSO's form, the low-key actions stack on the left, as in the mock-up.

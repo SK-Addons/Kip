@@ -14,7 +14,7 @@ import { controlOf, takesFullRow } from '../option-kinds';
   templateUrl: './widget-option.component.html',
   styleUrl: './widget-option.component.scss',
   imports: [NgComponentOutlet],
-  host: { '[class.options-grid-span2]': 'fullRow()' }
+  host: { '[class.full-row]': 'fullRow()' }
 })
 export class WidgetOptionComponent {
   public readonly option = input.required<WidgetOption>();

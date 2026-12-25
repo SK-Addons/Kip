@@ -1,7 +1,7 @@
 import { InjectionToken, type Type } from '@angular/core';
-import { disabled, type FieldTree, hidden, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
+import { disabled, type FieldContext, type FieldTree, hidden, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
 import type { WidgetConfig } from '../../core/widget/widget-config';
-import { flatOptions, type OwnControl, type OwnOption, valueAt, type WidgetOption, type WidgetOptions } from '../../core/widget/widget-options';
+import { flatOptions, optionKeys, type OwnControl, type OwnOption, valueAt, type WidgetOption, type WidgetOptions } from '../../core/widget/widget-options';
 import { ColorOptionComponent } from './color-option/color-option.component';
 import { colorRules } from './color-option/color-rules';
 import { DevicesOptionComponent } from './devices-option/devices-option.component';
@@ -77,6 +77,39 @@ export function takesFullRow(option: WidgetOption): boolean {
   return !!OPTION_KINDS[option.kind].fullRow || ('wide' in option && !!option.wide);
 }
 
+/**
+ * The rules of the form that come from the sections and tabs: what they say holds for every option in them, and a section's
+ * checkbox hides its options. Hidden or disabled, their values are kept and not checked. To call in the form's schema, beside
+ * `widgetOptionRules()`.
+ *
+ * @param config The widget's config in the schema.
+ * @param options The widget's options, as it declares them.
+ * @example form(this.config, config => { widgetOptionRules(config, flatOptions(OPTIONS)); sectionRules(config, OPTIONS); })
+ */
+export function sectionRules<C extends object>(config: SchemaPathTree<C>, options: WidgetOptions): void {
+  const fieldAt = (key: string): SchemaPath<unknown> => valueAt<SchemaPath<unknown>>(config, key);
+  for (const item of options) {
+    if (item.kind === 'tab') {
+      if (item.shownWhen) for (const key of optionKeys(item.options)) hidden(fieldAt(key), unlessHolds(config, item.shownWhen));
+      sectionRules(config, item.options);
+    }
+    if (item.kind !== 'group') continue;
+    const inside = optionKeys(item.options);
+    const all = item.key ? [item.key, ...inside] : inside;
+    if (item.enabledWhen) for (const key of all) disabled(fieldAt(key), unlessHolds(config, item.enabledWhen));
+    if (item.shownWhen) for (const key of all) hidden(fieldAt(key), unlessHolds(config, item.shownWhen));
+    if (item.key) {
+      const checkbox = fieldAt(item.key) as SchemaPath<boolean>;
+      for (const key of inside) hidden(fieldAt(key), { when: ({ valueOf }) => !valueOf(checkbox) });
+    }
+  }
+}
+
+/** The `when` of a rule that applies while a condition on the config does not hold. */
+function unlessHolds<C extends object>(config: SchemaPathTree<C>, holds: (config: C) => boolean) {
+  return { when: ({ valueOf }: FieldContext<unknown>) => !holds(valueOf(config as SchemaPath<C>)) };
+}
+
 function ownControlOf(option: OwnOption): OwnControl {
   const own = ownControls.get(option);
   if (!own) throw new Error(`The control of the option '${option.key}' is not loaded: see loadOwnControls().`);
@@ -106,12 +139,8 @@ export function fieldOf(form: object, option: { key: string }): FieldTree<unknow
 export function widgetOptionRules<C extends object>(config: SchemaPathTree<C>, options: readonly WidgetOption[]): void {
   for (const option of options) {
     const field = valueAt<SchemaPath<unknown>>(config, option.key);
-    if (option.enabledWhen) {
-      disabled(field, { when: ({ valueOf }) => !option.enabledWhen!(valueOf(config as SchemaPath<C>)) });
-    }
-    if (option.shownWhen) {
-      hidden(field, { when: ({ valueOf }) => !option.shownWhen!(valueOf(config as SchemaPath<C>)) });
-    }
+    if (option.enabledWhen) disabled(field, unlessHolds(config, option.enabledWhen));
+    if (option.shownWhen) hidden(field, unlessHolds(config, option.shownWhen));
     if (option.kind === 'own') {
       ownControlOf(option).rules?.(field as never, config as never);
     } else {

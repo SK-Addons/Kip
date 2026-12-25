@@ -18,6 +18,7 @@
 
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use './styles-common/breakpoints';
 
 :root {
   // Create KIP M3 token variables
@@ -184,15 +185,15 @@ html {
     density: 0
   ));
 
+  // Angular Material gives the dark on-surface-variant neutral-variant 90, nearly on-surface, so secondary text would
+  // not step back; the M3 dark scheme sets neutral-variant 80. The light and night themes on body set their own.
+  @include mat.theme-overrides((
+    on-surface-variant: map.get(dark.$primary-palette, neutral-variant, 80),
+  ));
+
   // Widget cards are flat: their container clips Material's card shadow, which would show in the corners only.
   @include mat.card-overrides((
     elevated-container-elevation: none,
-  ));
-
-  // Placeholders (the example in an empty field) in a pale grey, so they never read as typed text.
-  @include mat.form-field-overrides((
-    outlined-input-text-placeholder-color: var(--mat-sys-outline),
-    filled-input-text-placeholder-color: var(--mat-sys-outline),
   ));
 
   // Filled and floating buttons react twice as much as Material's default, hardly visible on their colour.
@@ -365,7 +366,7 @@ body {
   ));
 }
 
-@media (max-width: 599.98px) {
+@include breakpoints.phone {
   .cdk-overlay-pane.kip-dialog-flow {
     width: 100vw !important;
     height: 100dvh !important;
@@ -379,11 +380,29 @@ body {
   }
 }
 
-// The dark theme's on-surface-variant (neutral-variant 90) is nearly its on-surface: in the shell, secondary text
-// (descriptions, plugins, hints) takes neutral-variant 70, a step lower, as in the mock-up. The light and night themes
-// keep theirs.
-body:not(.light-theme):not(.night-theme) .kip-dialog-shell {
-  --mat-sys-on-surface-variant: #{map.get(dark.$primary-palette, neutral-variant, 70)};
+// Lists of choices, Material's menus and the panels of a select or an autocomplete, on a touch screen: a tap or a scroll
+// leaves a hover, and a tap or a menu opened by touch a focus, on the item under the finger. Their state layers show only
+// with a pointer that hovers and with the keyboard, as KIP's tiles and cards (docs/app-styling.md, Touch screens). The
+// overlay container makes these rules win over Material's.
+@media (hover: none) {
+  .cdk-overlay-container {
+    .mat-mdc-menu-item,
+    .mat-mdc-option {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .mat-mdc-menu-item:not([disabled]):hover,
+    .mat-mdc-menu-item:not([disabled]).cdk-program-focused,
+    .mat-mdc-option:hover:not(.mdc-list-item--disabled),
+    .mat-mdc-option.mdc-list-item:focus:not(.mat-mdc-option-active) {
+      background-color: transparent;
+    }
+
+    // Material drops the colour of the option chosen while it has a hover or a focus.
+    .mat-mdc-option.mdc-list-item--selected:not(.mdc-list-item--disabled, .mat-mdc-option-active, .mat-mdc-option-multiple):is(:hover, :focus) {
+      background-color: var(--mat-option-selected-state-layer-color, var(--mat-sys-secondary-container));
+    }
+  }
 }
 
 /*************************************************************************
@@ -420,7 +439,7 @@ body:not(.light-theme):not(.night-theme) .kip-dialog-shell {
   text-align: center;
   font: var(--mat-sys-body-medium);
   letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 #loader .dot {

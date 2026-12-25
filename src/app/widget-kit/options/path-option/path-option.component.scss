@@ -1,29 +1,44 @@
+@use '../../../../styles-common/options';
+
 :host {
   display: block;
 }
 
-// An autocomplete option: the path, and under it its description as supporting text, in the outline grey of KIP's
-// descriptions.
+// An autocomplete option: the path, and under it its description as supporting text (on-surface-variant).
 .path-option-description {
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-outline);
+  @include options.item-detail;
 }
 
-.path-properties {
+.path-field {
+  width: 100%;
+}
+
+// On, the filter's icon takes the primary colour, as the indicator of a selected tab.
+.filter-button.active {
+  color: var(--mat-sys-primary);
+}
+
+// The check of the unit chosen; the others keep its place, so the names line up.
+.hidden-check {
+  visibility: hidden;
+}
+
+// Data Source and Sample Time: the path's own settings, a group inset 16px under it, in the columns of the dialog.
+.settings {
+  padding: 4px 0 0 16px;
+}
+
+// A unit of the filter, as a path in the list of paths: its quantity, and under it its symbol in supporting text. Two lines
+// in the height of one menu item.
+.unit-choice {
   display: flex;
-  flex-flow: row wrap;
-  justify-content: space-between;
-  align-items: center;
-  align-content: flex-start;
-  gap: 10px;
+  flex-direction: column;
 }
 
-.source-field,
-.unit-field {
-  flex: 3 1;
+.unit-name {
+  @include options.item-name;
 }
 
-.sample-time-field {
-  flex: 1 3;
+.unit-symbol {
+  @include options.item-detail;
 }

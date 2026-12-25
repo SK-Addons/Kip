@@ -23,6 +23,7 @@ How the options work: `docs/architecture.md`, "Folders".
   - It changes other values, fetches something or needs a look of its own: `own`.
   - A property joins `core/widget/widget-options.ts` only if any widget can use it and it is said in one line. No rule language: conditions are plain functions.
 - An option that another one makes useless is disabled (`enabledWhen`). One that has no meaning for the type the user chose is not shown (`shownWhen`). Both keep its value.
+- A group says it once for all its options (`enabledWhen`, with `disabledHint` to say why; `shownWhen`), and a tab can be hidden (`shownWhen`). A group with a `key` (a boolean of the config) has a checkbox in its title: off, its options are hidden and keep their values.
 
 ## Config
 

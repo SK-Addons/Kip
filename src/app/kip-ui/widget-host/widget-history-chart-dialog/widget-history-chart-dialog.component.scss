@@ -52,7 +52,7 @@ mat-dialog-content.history-dialog-content {
   }
 }
 
-// Loading, empty or error state: centred in the chart area, in the outline grey KIP uses for descriptions.
+// Loading, empty or error state: centred in the chart area, as secondary text (on-surface-variant).
 .history-message {
   margin: auto;
   padding: 1rem;
@@ -60,7 +60,7 @@ mat-dialog-content.history-dialog-content {
   text-align: center;
   font: var(--mat-sys-body-medium);
   letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .error {

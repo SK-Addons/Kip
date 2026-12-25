@@ -9,11 +9,11 @@
   margin-right: 15px;
 }
 
-// Descriptions in the paler outline colour, as in the sign-in dialog and the Session block.
+// Descriptions as secondary text (on-surface-variant), as in the sign-in dialog and the Session block.
 .description {
   margin: 0 0 8px;
   font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 // A text button under the paragraph, in the primary colour, lined up with the text.

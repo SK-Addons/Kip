@@ -1,5 +1,7 @@
 :host {
   display: block;
+  // In an options-grid, a list takes the whole row.
+  grid-column: 1 / -1;
 }
 
 .item {
@@ -24,7 +26,7 @@
   }
 
   // An option that takes the whole row (`takesFullRow`).
-  &.options-grid-span2 {
+  &.full-row {
     flex-basis: 100%;
   }
 }

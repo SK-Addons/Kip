@@ -1,3 +1,5 @@
+@use '../../../../../styles-common/breakpoints';
+
 // The details of one path. Material roles and type scale only; stale look from the KIP stale rules.
 :host {
   display: flex;
@@ -39,7 +41,7 @@
 
 .path {
   font: var(--mat-sys-body-small);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
   word-break: break-all;
 }
 
@@ -70,7 +72,7 @@
 .band-note {
   margin-left: auto;
   font: var(--mat-sys-body-small);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .section {
@@ -118,8 +120,8 @@
 
 .source-value {
   font: var(--mat-sys-title-small);
-  // Values in a pale grey under their names, here and in the metadata.
-  color: var(--mat-sys-outline);
+  // Values as secondary text under their names, here and in the metadata.
+  color: var(--mat-sys-on-surface-variant);
   text-align: right;
   font-variant-numeric: tabular-nums;
   // A long text wraps, then stops at three lines with "…"; the whole value is in its tooltip.
@@ -170,7 +172,7 @@
 .meta-text,
 .meta-value {
   word-break: break-word;
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .missing,
@@ -246,7 +248,7 @@
 
 .zone-legend {
   font: var(--mat-sys-body-small);
-  color: var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .actions {
@@ -258,7 +260,7 @@
 }
 
 // On a phone: "Show as" on top, full width, the sources under it across the width.
-@media (max-width: 599px) {
+@include breakpoints.phone {
   .values {
     flex-direction: column;
     align-items: stretch;

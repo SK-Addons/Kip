@@ -14,6 +14,48 @@ What to reuse for the app's own pages, bars and dialogs. Widgets have their own 
 - Use the Material token, or the component's `mat.*-overrides` mixin, before any KIP token; never a hex value. A new KIP token needs a value in each theme.
 - Check a change in the three themes: light, dark and night.
 
+## Text
+
+| Text | Role |
+| ---- | ---- |
+| Primary: titles, values, labels of controls | `--mat-sys-on-surface` |
+| Secondary: descriptions, hints, tab intros, field labels, placeholders, details | `--mat-sys-on-surface-variant` |
+| Section titles, text buttons | `--mat-sys-primary` |
+| Errors | `--mat-sys-error` (Material's `mat-error` in a field) |
+
+`--mat-sys-outline` is for borders and the unselected switch, never for text: it is not a text role, and its contrast is too low for small text in some themes.
+
+In the dark theme, `on-surface-variant` is neutral-variant 80, as in the M3 dark scheme (`styles.scss`): Angular Material's own mapping (neutral-variant 90) is nearly `on-surface`, and secondary text would not step back.
+
+## Form fields
+
+A field keeps the line under it for its hint or its error (Material's default `subscriptSizing: 'fixed'`), so an error never moves the form. That line is the space between fields stacked one under the other: no gap or margin between them. A compact field in a toolbar, such as a search, sets `subscriptSizing="dynamic"`; so does the Configurations page.
+
+## Sections and columns
+
+Options that belong together sit in a section (`options-section`, `widget-kit/options/layout/`): an outline-variant line, 12px corners, 16px inside, a 48px title bar in Title Small and `primary`, and 8px under its content only. A closed section is its title bar. Sections are 16px apart, inside a body with 24px of padding (16px on a phone).
+
+Inside a section, fields go in two columns with Material 3's 24px gutter, one column on a phone (`options-grid`). A colour, a list or a widget's own control takes the whole row. A line of text in a section (a hint, why it is disabled) is a 40px row of Body Medium in `on-surface-variant`.
+
+The settings of a field that belong to it, such as the source and sample time of a path, are a group inset 16px under it, without a line.
+
+## Checkbox or switch
+
+| Control | For |
+| ------- | --- |
+| Switch | One setting, on or off, in the body of a section |
+| Checkbox | What opens or closes a set (the title of a section: its options are hidden while it is off), and states or choices in a list |
+
+A disabled section has its title and checkbox at 38 % and says why in its body.
+
+## Phone
+
+KIP has one width breakpoint: a phone, under 600px (Material's compact window). Styles take it from `styles-common/_breakpoints.scss` (`@include breakpoints.phone`, or `phone-portrait`), never a width of their own; code takes CDK's `Breakpoints.XSmall` or `HandsetPortrait`, the same widths, so styles and code switch together.
+
+## Touch screens
+
+A touch screen keeps a hover after a tap, or a scroll that starts on an item, and a tap leaves a focus. So the hover state shows only with a pointer that hovers (`@media (hover: hover)`), the focus state only with the keyboard (`:focus-visible`), and nothing gets the browser's tap highlight (`-webkit-tap-highlight-color: transparent`). With a mouse, the hover is Material's state layer (`on-surface` at the hover opacity) on the whole item. KIP's tiles (`_tile.scss`) and the cards of Add Widget do it themselves; `styles.scss` does it for Material's menus and the lists of a select or an autocomplete.
+
 ## Page margins
 
 The margin around a page's content, under its header, depends on what the user does there:
