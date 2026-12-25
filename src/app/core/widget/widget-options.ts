@@ -53,7 +53,6 @@ export interface TextOption<C extends object = object> extends FieldOption<C, st
 /** A number, within limits when it has some. */
 export interface NumberOption<C extends object = object> extends FieldOption<C, number>, ColumnOption {
   kind: 'number';
-  placeholder?: string;
   min?: number;
   max?: number;
   /** The limit when it depends on another option, instead of `max`. */

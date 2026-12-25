@@ -27,8 +27,8 @@ export const PATHS = {
 } satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<SliderConfig> = [
-  { kind: 'number', key: 'displayScale.lower', label: 'Scale Start', placeholder: 'Enter number...' },
-  { kind: 'number', key: 'displayScale.upper', label: 'Scale End', placeholder: 'Enter number...' },
+  { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
+  { kind: 'number', key: 'displayScale.upper', label: 'Scale End' },
   {
     kind: 'select', key: 'sliderValueDisplay', label: 'Value Display',
     choices: [{ value: 'percent', label: 'Percentage' }, { value: 'value', label: 'Value' }, { value: 'none', label: 'None' }]

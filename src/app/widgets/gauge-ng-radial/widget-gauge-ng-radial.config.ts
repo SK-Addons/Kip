@@ -34,8 +34,8 @@ export const PATHS = {
 } satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<GaugeNgRadialConfig> = [
-  { kind: 'number', key: 'displayScale.lower', label: 'Scale Start', placeholder: 'Enter number...' },
-  { kind: 'number', key: 'displayScale.upper', label: 'Scale End', placeholder: 'Enter number...' },
+  { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
+  { kind: 'number', key: 'displayScale.upper', label: 'Scale End' },
   { kind: 'number', key: 'numInt', label: 'Integer Places', min: 1, max: 5, required: true },
   DECIMAL_PLACES,
   { kind: 'number', key: 'gauge.highlightsWidth', label: 'Highlights Width', min: 0, max: 25, required: true },

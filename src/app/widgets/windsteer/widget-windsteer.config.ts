@@ -91,9 +91,9 @@ export const OPTIONS: WidgetOptions<WindsteerConfig> = [
   {
     kind: 'group', label: 'Wind Guides', options: [
       { kind: 'toggle', key: 'laylineEnable', label: 'Close-hauled Lines' },
-      { kind: 'number', key: 'laylineAngle', label: 'Optimal Close-hauled Angle', placeholder: 'Select angle...', min: 10, max: 90 },
+      { kind: 'number', key: 'laylineAngle', label: 'Optimal Close-hauled Angle', min: 10, max: 90 },
       { kind: 'toggle', key: 'windSectorEnable', label: 'Wind Sectors' },
-      { kind: 'number', key: 'windSectorWindowSeconds', label: 'Sector Duration (sec)', placeholder: 'Select or enter duration...', min: 1, max: 90 },
+      { kind: 'number', key: 'windSectorWindowSeconds', label: 'Sector Duration (sec)', min: 1, max: 90 },
       { kind: 'toggle', key: 'twaEnable', label: 'True Wind Angle Indicator', wide: true }
     ]
   },

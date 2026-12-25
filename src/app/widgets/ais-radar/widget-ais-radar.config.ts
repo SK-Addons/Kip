@@ -81,7 +81,7 @@ export const OPTIONS: WidgetOptions<AisRadarConfig> = [
     ]
   },
   { kind: 'toggle', key: 'ais.showCogVectors', label: 'Plot target COG vector' },
-  { kind: 'number', key: 'ais.cogVectorsMinutes', label: 'COG plot length (minutes)', placeholder: 'Enter or select duration...', min: 1, max: 120 },
+  { kind: 'number', key: 'ais.cogVectorsMinutes', label: 'COG plot length (minutes)', min: 1, max: 120 },
   { kind: 'toggle', key: 'ais.showUnconfirmedTargets', label: 'Show unconfirmed targets' },
   { kind: 'toggle', key: 'ais.showLostTargets', label: 'Show lost targets' },
   { kind: 'toggle', key: 'ais.showSelf', label: 'Show own ship icon' },
