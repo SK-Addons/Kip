@@ -106,6 +106,17 @@ describe('WidgetAutopilotComponent', () => {
     expect(label).toBe('Disengage');
   });
 
+  it('reads the v1 mode on the state path', () => {
+    runtimeOptions.autopilot.apiVersion = 'v1';
+    const internals = component as unknown as { startWidget(): void; apMode(): string | null };
+    internals.startWidget();
+
+    push('autopilotState', 'auto');
+
+    expect(internals.apMode()).toBe('auto');
+    expect(observers.has('autopilotMode')).toBe(false);
+  });
+
   describe('V2 commands', () => {
     const internals = () => component as unknown as {
       startWidget(): void;

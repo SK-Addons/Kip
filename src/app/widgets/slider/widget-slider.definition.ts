@@ -11,5 +11,6 @@ export const sliderWidget: WidgetDefinition = {
   defaultHeight: 4,
   category: 'Core',
   config,
+  automaticHistory: false,
   load: () => import('./widget-slider.component').then(m => m.WidgetSliderComponent),
 };

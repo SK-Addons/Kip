@@ -9,7 +9,7 @@ import { gaugeTweenMs, interpolateValue, stopTween, tweenTo } from '../../core/u
 import { DIAL_CX, DIAL_CY, range, ringArc, rotate } from '../../widget-kit/gauges/dial-geometry';
 import { ARC_SCALE, IArcScale, buildArcScale } from '../../widget-kit/gauges/arc-scale';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { DEFAULT_CONFIG } from './widget-horizon.config';
+import { DEFAULT_CONFIG, PATHS } from './widget-horizon.config';
 
 type Axis = 'pitch' | 'roll';
 
@@ -142,7 +142,7 @@ export class WidgetHorizonComponent implements OnDestroy {
 
   private readonly streams = inject(WidgetDataDirective);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly config = widgetConfig(DEFAULT_CONFIG);
+  private readonly config = widgetConfig(DEFAULT_CONFIG, PATHS);
   private readonly paths = computed(() => this.config().paths);
 
   protected readonly scales = SCALES;

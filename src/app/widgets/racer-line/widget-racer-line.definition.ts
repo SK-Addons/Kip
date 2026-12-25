@@ -13,5 +13,6 @@ export const racerLineWidget: WidgetDefinition = {
   requiredPlugins: ['signalk-racer'],
   category: 'Racing',
   config,
+  automaticHistory: false,
   load: () => import('./widget-racer-line.component').then(m => m.WidgetRacerLineComponent),
 };

@@ -20,7 +20,7 @@ import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatClock, RACER_ERROR_LABEL } from '../../widget-kit/racing/racing';
 import { SoundService } from '../../core/platform/sound.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { DEFAULT_CONFIG } from './widget-racer-timer.config';
+import { DEFAULT_CONFIG, PATHS } from './widget-racer-timer.config';
 
 @Component({
   selector: 'widget-racer-timer',
@@ -44,7 +44,7 @@ export class WidgetRacerTimerComponent {
   private readonly tts = signal<number | null>(null);
   /** Distance to the start line, used for OCS. */
   private readonly dtsValue = signal<number | null>(null);
-  private readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
+  private readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG, PATHS);
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.normalizedConfig().color ?? 'contrast');
   private readonly palette = computed(() => controlColors(this.colorRole(), this.theme()));

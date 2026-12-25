@@ -1,6 +1,7 @@
 import { InjectionToken, Type } from '@angular/core';
 import type { WidgetConfig } from './widget-config';
 import type { WidgetOptions } from './widget-options';
+import type { WidgetPaths } from './widget-paths';
 
 export const WIDGET_CATEGORIES = ['Core', 'Gauge', 'Component', 'Racing'] as const;
 export type TWidgetCategories = typeof WIDGET_CATEGORIES[number];
@@ -49,6 +50,8 @@ export interface WidgetDefinition {
   anyOfPlugins?: string[];
   /** Its `.config.ts`, imported whole: `import * as config from './widget-x.config'`. */
   config: WidgetConfigFile;
+  /** The KIP plugin does not record its numeric paths for its history, as it does for any other widget. */
+  automaticHistory?: false;
   /** Loads the widget's component, in a chunk of its own. Absent for the group, which the dashboard grid creates. */
   load?: () => Promise<Type<unknown>>;
 }
@@ -59,6 +62,8 @@ export interface WidgetConfigFile {
   readonly DEFAULT_CONFIG: WidgetConfig;
   /** What the user can set, for the options dialog. */
   readonly OPTIONS?: WidgetOptions;
+  /** What the widget says of its paths: code, never saved. */
+  readonly PATHS?: WidgetPaths;
 }
 
 /** The size of a widget that does not give its own, in grid cells. */

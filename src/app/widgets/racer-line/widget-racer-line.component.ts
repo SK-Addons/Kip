@@ -19,7 +19,7 @@ import { formatClock, RACER_ERROR_LABEL } from '../../widget-kit/racing/racing';
 import { SoundService } from '../../core/platform/sound.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { UnitsService } from '../../core/data/units.service';
-import { DEFAULT_CONFIG } from './widget-racer-line.config';
+import { DEFAULT_CONFIG, PATHS } from './widget-racer-line.config';
 
 @Component({
   selector: 'widget-racer-line',
@@ -51,7 +51,7 @@ export class WidgetRacerLineComponent {
   protected readonly startLineName = signal<string | null>(null);
   protected mode = signal<number>(0);
 
-  private readonly cfg = widgetConfig(DEFAULT_CONFIG);
+  private readonly cfg = widgetConfig(DEFAULT_CONFIG, PATHS);
   private readonly paths = computed(() => this.cfg().paths);
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.cfg().color ?? 'contrast');

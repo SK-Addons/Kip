@@ -1,5 +1,6 @@
 import type { ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
@@ -7,7 +8,6 @@ import type { WidgetOptions } from '../../core/widget/widget-options';
 export type TankLayout = 'columns' | 'rows';
 
 export const DEFAULT_CONFIG = {
-  paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.tanks.*', 'Tanks') },
   ignoreZones: false,
   tankLayout: 'columns' as TankLayout,
   tank: {
@@ -16,6 +16,10 @@ export const DEFAULT_CONFIG = {
 } satisfies WidgetConfig;
 
 export type TanksConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const PATHS = {
+  [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.tanks.*', 'Tanks')
+} satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<TanksConfig> = [
   {

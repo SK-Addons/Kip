@@ -1,18 +1,12 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
   displayName: 'Time Label',
   filterSelfPaths: true,
   paths: {
-    gaugePath: {
-      description: 'Date / Time',
-      path: null,
-      source: null,
-      pathType: 'Date',
-      isPathConfigurable: true,
-      sampleTime: 1000
-    }
+    gaugePath: { path: null, source: null, sampleTime: 1000 }
   },
   dateFormat: 'dd/MM/yyyy HH:mm:ss',
   dateTimezone: 'Atlantic/Azores',
@@ -20,6 +14,10 @@ export const DEFAULT_CONFIG = {
 } satisfies WidgetConfig;
 
 export type DatetimeConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const PATHS = {
+  gaugePath: { description: 'Date / Time', pathType: 'Date' }
+} satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<DatetimeConfig> = [
   { kind: 'text', key: 'dateFormat', label: 'Date & Time Format', placeholder: 'dd/MM/yyyy HH:mm:ss', required: true, wide: true },

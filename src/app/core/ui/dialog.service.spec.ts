@@ -27,7 +27,7 @@ describe('DialogService', () => {
 
     await service.openWidgetOptions({ displayName: 'Engines' }, 'Container Options');
 
-    expect(open.mock.calls[0][1]?.data).toMatchObject({ title: 'Container Options', defaults: {}, options: [] });
+    expect(open.mock.calls[0][1]?.data).toMatchObject({ title: 'Container Options', widget: { DEFAULT_CONFIG: {} } });
   });
 
   it('opens the options that a widget declares, with its config', async () => {
@@ -38,7 +38,7 @@ describe('DialogService', () => {
     await service.openWidgetOptions(config, undefined, widget);
 
     expect(open.mock.calls[0][0]).toBe(WidgetOptionsDialogComponent);
-    expect(open.mock.calls[0][1]?.data).toEqual({ config, defaults: widget.DEFAULT_CONFIG, options: widget.OPTIONS, title: 'Widget Options' });
+    expect(open.mock.calls[0][1]?.data).toEqual({ config, widget, title: 'Widget Options' });
   });
 
   it('opens a dialog of a widget with the component and the panel class the widget gives', () => {

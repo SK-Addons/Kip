@@ -63,7 +63,7 @@ describe('WidgetDatasetOrchestratorService', () => {
       providers: [
         { provide: ConfigService, useValue: { status } },
         { provide: DashboardService, useValue: { dashboards, draft } },
-        { provide: WidgetService, useValue: { getDefaultConfig: () => undefined } }
+        { provide: WidgetService, useValue: {} }
       ]
     });
     service = TestBed.inject(WidgetDatasetOrchestratorService);

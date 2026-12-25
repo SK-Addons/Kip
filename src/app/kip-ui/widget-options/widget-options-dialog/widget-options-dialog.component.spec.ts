@@ -21,7 +21,9 @@ import type { WidgetConfig } from '../../../core/widget/widget-config';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { AutopilotApiClientService } from '../../../core/signalk/autopilot-api-client.service';
 import { ThemeService } from '../../../core/theme/theme.service';
+import type { WidgetConfigFile } from '../../../core/widget/widget-definition';
 import type { WidgetOptions } from '../../../core/widget/widget-options';
+import type { WidgetPaths } from '../../../core/widget/widget-paths';
 import * as horizon from '../../../widgets/horizon/widget-horizon.config';
 import * as numeric from '../../../widgets/numeric/widget-numeric.config';
 import * as switchPanel from '../../../widgets/boolean-switch/widget-boolean-switch.config';
@@ -68,11 +70,9 @@ describe('WidgetOptionsDialogComponent', () => {
   let loader: HarnessLoader;
   let data: WidgetOptionsDialogData;
 
-  const open = async (widget: { DEFAULT_CONFIG: WidgetConfig; OPTIONS?: WidgetOptions<never> }, saved: object = {}) => {
-    data = {
-      config: merge(cloneDeep(widget.DEFAULT_CONFIG), saved), defaults: widget.DEFAULT_CONFIG, options: (widget.OPTIONS ?? []) as WidgetOptions, title: 'Widget Options'
-    };
-    await loadOwnControls(data.options);
+  const open = async (widget: { DEFAULT_CONFIG: WidgetConfig; OPTIONS?: WidgetOptions<never>; PATHS?: WidgetPaths }, saved: object = {}) => {
+    data = { config: merge(cloneDeep(widget.DEFAULT_CONFIG), saved), widget: widget as WidgetConfigFile, title: 'Widget Options' };
+    await loadOwnControls(widget.OPTIONS ?? []);
     fixture = TestBed.createComponent(WidgetOptionsDialogComponent);
     loader = TestbedHarnessEnvironment.loader(fixture);
     await fixture.whenStable();

@@ -6,6 +6,7 @@ import { WidgetDataDirective } from '../core/widget/widget-data.directive';
 import { WidgetRuntimeDirective } from '../core/widget/widget-runtime.directive';
 import { flatOptions, listOptions, STANDARD_KEYS } from '../core/widget/widget-options';
 import { WIDGET_SIZE, widgetSize } from '../core/widget/widget-definition';
+import { resolvedConfig } from '../core/widget/widget-paths';
 import { WIDGET_REGISTRY } from './widget-registry';
 
 /** A theme with the same colour for every role. */
@@ -38,9 +39,19 @@ describe('WIDGET_REGISTRY', () => {
 
   it.each(WIDGET_REGISTRY.filter(widget => !widget.config.OPTIONS))('$selector declares no options, and has nothing else to set', widget => {
     const others = Object.keys(widget.config.DEFAULT_CONFIG)
-      .filter(key => !(STANDARD_KEYS as readonly string[]).includes(key) && key !== 'paths' && key !== 'supportAutomaticHistoricalSeries');
+      .filter(key => !(STANDARD_KEYS as readonly string[]).includes(key) && key !== 'paths');
 
     expect(others).toEqual([]);
+  });
+
+  it.each(WIDGET_REGISTRY)('$selector describes each path in PATHS, and saves only what the user sets of it', widget => {
+    const { DEFAULT_CONFIG, PATHS = {} } = widget.config;
+    const defaults = DEFAULT_CONFIG.paths ?? {};
+    const userPaths = Object.keys(PATHS).filter(key => PATHS[key].path === undefined);
+
+    expect(Object.keys(defaults).sort()).toEqual(userPaths.sort());
+    expect(Object.values(defaults).flatMap(path => Object.keys(path)).filter(key => !['path', 'source', 'sampleTime', 'convertUnitTo'].includes(key))).toEqual([]);
+    expect(Object.entries(PATHS).filter(([, path]) => path.path !== undefined && (path.source === undefined || path.sampleTime === undefined))).toEqual([]);
   });
 
   it.each(WIDGET_REGISTRY.filter(widget => widget.load))('$selector shows with its default config, before any data', async widget => {
@@ -48,7 +59,7 @@ describe('WIDGET_REGISTRY', () => {
     TestBed.configureTestingModule({
       imports: [component],
       providers: [
-        { provide: WidgetRuntimeDirective, useValue: { options: signal(widget.config.DEFAULT_CONFIG) } },
+        { provide: WidgetRuntimeDirective, useValue: { options: signal(resolvedConfig(widget.config, undefined)) } },
         { provide: WidgetDataDirective, useValue: { observe: () => undefined, observeDataset: () => undefined, metaOf: () => signal(null) } }
       ]
     });

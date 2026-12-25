@@ -1,5 +1,6 @@
 import type { ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
@@ -7,7 +8,6 @@ import type { WidgetOptions } from '../../core/widget/widget-options';
 export type AcLayout = 'rows' | 'cards' | 'compact';
 
 export const DEFAULT_CONFIG = {
-  paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.electrical.ac.*', 'AC sources') },
   color: 'blue',
   ignoreZones: false,
   acLayout: 'rows' as AcLayout,
@@ -18,6 +18,10 @@ export const DEFAULT_CONFIG = {
 } satisfies WidgetConfig;
 
 export type AcConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const PATHS = {
+  [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.electrical.ac.*', 'AC sources')
+} satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<AcConfig> = [
   {

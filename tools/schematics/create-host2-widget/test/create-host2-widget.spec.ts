@@ -94,6 +94,8 @@ describe('create-host2-widget schematic', () => {
     expect(config).toContain("displayName: 'Alpha'");
     expect(config).not.toContain('ignoreZones');
     expect(config).toContain('  DECIMAL_PLACES\n];');
+    expect(config).toContain("signalKPath: { description: 'Alpha', pathType: 'number', showPathSkUnitsFilter: true }");
+    expect(config).not.toContain('isPathConfigurable');
   });
 
   it('declares no options of its own for a string path: KIP gives the label and the colour', async () => {

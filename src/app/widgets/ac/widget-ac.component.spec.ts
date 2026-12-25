@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetAcComponent } from './widget-ac.component';
-import { DEFAULT_CONFIG } from './widget-ac.config';
+import { PATHS } from './widget-ac.config';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
@@ -90,7 +90,7 @@ describe('WidgetAcComponent', () => {
 
   it('discovers AC sources and names them from their id', async () => {
     await create(boat);
-    expect(DEFAULT_CONFIG.paths).toMatchObject({ devices: { path: 'self.electrical.ac.*', isPathConfigurable: false } });
+    expect(PATHS).toMatchObject({ devices: { path: 'self.electrical.ac.*' } });
     expect(streams.observed).toContain('devices');
     expect(views().map(v => [v.id, v.name])).toEqual([['generator', 'Generator'], ['shore', 'Shore']]);
   });

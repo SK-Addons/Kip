@@ -11,5 +11,6 @@ export const windsteerWidget: WidgetDefinition = {
   minHeight: 2,
   category: 'Component',
   config,
+  automaticHistory: false,
   load: () => import('./widget-windsteer.component').then(m => m.WidgetWindComponent),
 };

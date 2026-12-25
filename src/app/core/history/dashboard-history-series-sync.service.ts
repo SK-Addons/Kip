@@ -128,7 +128,7 @@ export class DashboardHistorySeriesSyncService {
   }
 
   /**
-   * The history series KIP records for a widget (`seriesForWidget()`), with the defaults of its type.
+   * The history series KIP records for a widget (`seriesForWidget()`), with the definition of its type.
    *
    * @param widget The widget, with its config.
    * @returns The series; empty when there is nothing to record.
@@ -136,7 +136,6 @@ export class DashboardHistorySeriesSyncService {
    */
   public resolveSeriesForWidget(widget: IWidget | null | undefined): IKipSeriesDefinition[] {
     if (!widget?.type) return [];
-    const config = widget.config && this.widgetService.withListPaths(widget.type, widget.config);
-    return seriesForWidget({ ...widget, config }, this.widgetService.getDefaultConfig(widget.type));
+    return seriesForWidget(widget, this.widgetService.getDefinition(widget.type));
   }
 }

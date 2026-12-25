@@ -1,24 +1,13 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
-  supportAutomaticHistoricalSeries: true,
   displayName: 'Gauge Label',
   filterSelfPaths: true,
   paths: {
-    gaugePath: {
-      description: 'Numeric Data',
-      path: null,
-      source: null,
-      pathType: 'number',
-      suppressBootstrapNull: true,
-      isPathConfigurable: true,
-      showPathSkUnitsFilter: true,
-      pathSkUnitsFilter: null,
-      convertUnitTo: 'unitless',
-      sampleTime: 500
-    }
+    gaugePath: { path: null, source: null, sampleTime: 500, convertUnitTo: 'unitless' }
   },
   displayScale: { lower: 0, upper: 100, type: 'linear' },
   gauge: {
@@ -35,6 +24,10 @@ export const DEFAULT_CONFIG = {
 } satisfies WidgetConfig;
 
 export type GaugeNgLinearConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const PATHS = {
+  gaugePath: { description: 'Numeric Data', pathType: 'number', showPathSkUnitsFilter: true, suppressBootstrapNull: true }
+} satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<GaugeNgLinearConfig> = [
   { kind: 'number', key: 'displayScale.lower', label: 'Scale Start', placeholder: 'Enter number...' },

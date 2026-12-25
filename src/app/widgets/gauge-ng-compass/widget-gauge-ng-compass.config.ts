@@ -1,26 +1,14 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
   displayName: 'Gauge Label',
   filterSelfPaths: true,
   paths: {
-    gaugePath: {
-      description: 'Numeric Data',
-      path: null,
-      source: null,
-      pathType: 'number',
-      suppressBootstrapNull: true,
-      isPathConfigurable: true,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      showConvertUnitTo: false,
-      convertUnitTo: 'deg',
-      sampleTime: 500
-    }
+    gaugePath: { path: null, source: null, sampleTime: 500 }
   },
-    supportAutomaticHistoricalSeries: true,
-    gauge: {
+  gauge: {
     type: 'ngRadial',
     subType: 'baseplateCompass', // marineCompass, baseplateCompass
     enableTicks: true,
@@ -32,6 +20,16 @@ export const DEFAULT_CONFIG = {
 } satisfies WidgetConfig;
 
 export type GaugeNgCompassConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const PATHS = {
+  gaugePath: {
+    description: 'Numeric Data',
+    pathType: 'number',
+    convertUnitTo: 'deg',
+    pathSkUnitsFilter: 'rad',
+    suppressBootstrapNull: true
+  }
+} satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<GaugeNgCompassConfig> = [
   {

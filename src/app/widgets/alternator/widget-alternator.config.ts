@@ -1,5 +1,6 @@
 import type { ElectricalCardModeConfig, ElectricalTrackedDevice } from '../../core/interfaces/widgets-interface';
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from '../../widget-kit/devices/device-discovery';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
@@ -9,13 +10,16 @@ interface AlternatorSelection {
 }
 
 export const DEFAULT_CONFIG = {
-  paths: { [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.electrical.alternators.*', 'Alternators') },
   color: 'contrast',
   ignoreZones: false,
   alternator: { trackedDevices: [] } as AlternatorSelection
 } satisfies WidgetConfig;
 
 export type AlternatorConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const PATHS = {
+  [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.electrical.alternators.*', 'Alternators')
+} satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<AlternatorConfig> = [
   {

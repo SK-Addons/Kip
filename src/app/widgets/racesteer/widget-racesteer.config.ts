@@ -1,25 +1,18 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
-  supportAutomaticHistoricalSeries: false,
   filterSelfPaths: true,
   paths: {
-    headingPath: { description: 'True Heading', path: 'self.navigation.headingTrue', source: 'default', pathType: 'number', isPathConfigurable: true, pathSkUnitsFilter: 'rad', convertUnitTo: 'deg', sampleTime: 500 },
-    tackTrue: { description: 'True Tack', path: 'self.performance.tackTrue', source: 'default', pathType: 'number', isPathConfigurable: false, pathRequired: true, pathSkUnitsFilter: 'rad', convertUnitTo: 'deg', sampleTime: 500 },
-    polarSpeedRatio: { description: 'Polar Speed Ratio', path: 'self.performance.polarSpeedRatio', source: 'default', pathType: 'number', isPathConfigurable: false, pathRequired: false, convertUnitTo: 'ratio', sampleTime: 500 },
-    boatSpeed: { description: 'Boat Speed', path: 'self.performance.boatSpeedDamped', source: 'default', pathType: 'number', isPathConfigurable: true, pathRequired: false, pathSkUnitsFilter: 'm/s', convertUnitTo: 'knots', sampleTime: 500 },
-    targetAngle: { description: 'Target Angle', path: 'self.performance.targetAngle', source: 'default', pathType: 'number', isPathConfigurable: false, pathRequired: false, convertUnitTo: 'deg', sampleTime: 500 },
-    optimalWindAngle: { description: 'Optimal Wind Angle', path: 'self.performance.optimumWindAngle', source: 'default', pathType: 'number', isPathConfigurable: false, pathRequired: false, convertUnitTo: 'deg', sampleTime: 500 },
-    targetVMG: { description: 'Target Velocity Made Good', path: 'self.performance.targetVelocityMadeGood', source: 'default', pathType: 'number', isPathConfigurable: false, pathRequired: false, convertUnitTo: 'knots', sampleTime: 500 },
-    VMG: { description: 'Velocity Made Good', path: 'self.performance.velocityMadeGood', source: 'default', pathType: 'number', isPathConfigurable: false, pathRequired: false, convertUnitTo: 'knots', sampleTime: 500 },
-    appWindAngle: { description: 'Apparent Wind Angle', path: 'self.environment.wind.angleApparent', source: 'default', pathType: 'number', isPathConfigurable: true, pathSkUnitsFilter: 'rad', convertUnitTo: 'deg', sampleTime: 500 },
-    trueWindAngle: { description: 'True Wind Angle', path: 'self.environment.wind.angleTrueWater', source: 'default', pathType: 'number', isPathConfigurable: true, pathRequired: false, pathSkUnitsFilter: 'rad', convertUnitTo: 'deg', sampleTime: 500 },
-    trueWindSpeed: { description: 'True Wind Speed', path: 'self.environment.wind.speedTrue', source: 'default', pathType: 'number', isPathConfigurable: true, pathRequired: false, pathSkUnitsFilter: 'm/s', convertUnitTo: 'knots', sampleTime: 500 },
-    nextWaypointBearing: { description: 'Next Waypoint True Bearing', path: 'self.navigation.course.calcValues.bearingTrue', source: 'default', pathType: 'number', isPathConfigurable: true, pathRequired: false, pathSkUnitsFilter: 'rad', convertUnitTo: 'deg', sampleTime: 500 },
-    vmgToWaypoint: { description: 'Velocity Made Good to Waypoint', path: 'self.performance.velocityMadeGoodToWaypoint', source: 'default', pathType: 'number', isPathConfigurable: false, pathRequired: false, convertUnitTo: 'knots', sampleTime: 500 },
-    set: { description: 'True Drift Set', path: 'self.environment.current.setTrue', source: 'default', pathType: 'number', isPathConfigurable: true, pathRequired: false, pathSkUnitsFilter: 'rad', convertUnitTo: 'deg', sampleTime: 500 },
-    drift: { description: 'Drift Speed Impact', path: 'self.environment.current.drift', source: 'default', pathType: 'number', isPathConfigurable: true, pathRequired: false, pathSkUnitsFilter: 'm/s', convertUnitTo: 'knots', sampleTime: 500 }
+    headingPath: { path: 'self.navigation.headingTrue', source: 'default', sampleTime: 500, convertUnitTo: 'deg' },
+    boatSpeed: { path: 'self.performance.boatSpeedDamped', source: 'default', sampleTime: 500, convertUnitTo: 'knots' },
+    appWindAngle: { path: 'self.environment.wind.angleApparent', source: 'default', sampleTime: 500, convertUnitTo: 'deg' },
+    trueWindAngle: { path: 'self.environment.wind.angleTrueWater', source: 'default', sampleTime: 500, convertUnitTo: 'deg' },
+    trueWindSpeed: { path: 'self.environment.wind.speedTrue', source: 'default', sampleTime: 500, convertUnitTo: 'knots' },
+    nextWaypointBearing: { path: 'self.navigation.course.calcValues.bearingTrue', source: 'default', sampleTime: 500, convertUnitTo: 'deg' },
+    set: { path: 'self.environment.current.setTrue', source: 'default', sampleTime: 500, convertUnitTo: 'deg' },
+    drift: { path: 'self.environment.current.drift', source: 'default', sampleTime: 500, convertUnitTo: 'knots' }
   },
   windSectorEnable: true,
   windSectorWindowSeconds: 5,
@@ -33,7 +26,74 @@ export const DEFAULT_CONFIG = {
   waypointVmgEnable: true
 } satisfies WidgetConfig;
 
-export type RacesteerConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+export type RacesteerConfig = ConfigOf<typeof DEFAULT_CONFIG, typeof PATHS>;
+
+export const PATHS = {
+  headingPath: { description: 'True Heading', pathType: 'number', pathSkUnitsFilter: 'rad' },
+  tackTrue: {
+    description: 'True Tack',
+    pathType: 'number',
+    path: 'self.performance.tackTrue',
+    source: 'default',
+    sampleTime: 500,
+    convertUnitTo: 'deg'
+  },
+  polarSpeedRatio: {
+    description: 'Polar Speed Ratio',
+    pathType: 'number',
+    path: 'self.performance.polarSpeedRatio',
+    source: 'default',
+    sampleTime: 500,
+    convertUnitTo: 'ratio'
+  },
+  boatSpeed: { description: 'Boat Speed', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' },
+  targetAngle: {
+    description: 'Target Angle',
+    pathType: 'number',
+    path: 'self.performance.targetAngle',
+    source: 'default',
+    sampleTime: 500,
+    convertUnitTo: 'deg'
+  },
+  optimalWindAngle: {
+    description: 'Optimal Wind Angle',
+    pathType: 'number',
+    path: 'self.performance.optimumWindAngle',
+    source: 'default',
+    sampleTime: 500,
+    convertUnitTo: 'deg'
+  },
+  targetVMG: {
+    description: 'Target Velocity Made Good',
+    pathType: 'number',
+    path: 'self.performance.targetVelocityMadeGood',
+    source: 'default',
+    sampleTime: 500,
+    convertUnitTo: 'knots'
+  },
+  VMG: {
+    description: 'Velocity Made Good',
+    pathType: 'number',
+    path: 'self.performance.velocityMadeGood',
+    source: 'default',
+    sampleTime: 500,
+    convertUnitTo: 'knots'
+  },
+  appWindAngle: { description: 'Apparent Wind Angle', pathType: 'number', pathSkUnitsFilter: 'rad' },
+  trueWindAngle: { description: 'True Wind Angle', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'rad' },
+  trueWindSpeed: { description: 'True Wind Speed', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' },
+  nextWaypointBearing: { description: 'Next Waypoint True Bearing', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'rad' },
+  vmgToWaypoint: {
+    description: 'Velocity Made Good to Waypoint',
+    pathType: 'number',
+    path: 'self.performance.velocityMadeGoodToWaypoint',
+    source: 'default',
+    sampleTime: 500,
+    convertUnitTo: 'knots'
+  },
+  set: { description: 'True Drift Set', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'rad' },
+  drift: { description: 'Drift Speed Impact', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' }
+} satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<RacesteerConfig> = [
   {

@@ -12,5 +12,6 @@ export const racesteerWidget: WidgetDefinition = {
   category: 'Racing',
   requiredPlugins: ['signalk-polar-performance-plugin'],
   config,
+  automaticHistory: false,
   load: () => import('./widget-racesteer.component').then(m => m.WidgetRacesteerComponent),
 };

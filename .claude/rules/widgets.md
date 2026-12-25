@@ -25,7 +25,7 @@ To create a widget: skill `kip-widget-creation`. To add a piece to the kit: skil
   - A lost connection is shown once, on the dashboard.
 - No REST call in a widget: use a `core/` API client (e.g. `AutopilotApiClientService`).
 - One source per path, from the config (`default` or a specific source); an update carries no source and a widget never arbitrates between sources. Why: `docs/architecture.md`, Widgets, Sources.
-- A complete `DEFAULT_CONFIG`, in the widget's `.config.ts`, declares every config key the widget uses, and gives the config its type (`ConfigOf`): no interface to write. A value that can be empty or that is one of a few words says so there (`null as number | null`). `OPTIONS`, beside it, lists what the user can set.
+- A complete `DEFAULT_CONFIG`, in the widget's `.config.ts`, declares every config key the widget uses, and gives the config its type (`ConfigOf`): no interface to write. A value that can be empty or that is one of a few words says so there (`null as number | null`). Of a path, `DEFAULT_CONFIG` holds only what the user sets (`path`, `source`, `sampleTime`, unit); `PATHS`, beside it, says what the path is (title, type, filters) and holds the paths and units the code sets (`WidgetPaths`, `core/widget/widget-paths.ts`). `OPTIONS` lists what the user can set.
 - `WidgetConfig` (`core/widget/widget-config.ts`) holds only the keys that code outside the widgets reads. Never add a key of one widget to it.
 
 ## Behaviour
@@ -51,9 +51,9 @@ To create a widget: skill `kip-widget-creation`. To add a piece to the kit: skil
 
 ## Registration and tests
 
-- The widget's `.definition.ts` describes it (name, description, icon, category, the sizes that differ from `WIDGET_SIZE`, plugins, its `.config.ts` as `config`, loader). Adding a widget changes nothing else but `widgets/widget-registry.ts`: its import and its entry.
+- The widget's `.definition.ts` describes it (name, description, icon, category, the sizes that differ from `WIDGET_SIZE`, plugins, its `.config.ts` as `config`, `automaticHistory: false` when the KIP plugin must not record its paths, loader). Adding a widget changes nothing else but `widgets/widget-registry.ts`: its import and its entry.
 - Its icon is `widget-<name>.icon.svg`, in its folder, in the two tones of `docs/widget-styling.md`, Icon. `src/assets/svg/icons.svg` is for KIP's own screens and the dashboards.
 - `.definition.ts` and `.config.ts` are loaded at startup: they never import the component, nor a heavy library.
 - A selector never changes: saved dashboards hold it.
-- `widget-registry.spec.ts` checks every registered widget: its selector, its options and that it shows with its default config. `widget-icons.spec.ts` checks every icon. A new widget has nothing to add there.
+- `widget-registry.spec.ts` checks every registered widget: its selector, its options, its paths and that it shows with its default config. `widget-icons.spec.ts` checks every icon. A new widget has nothing to add there.
 - Tests go past "it creates": cover path/config handling and at least one domain behaviour.

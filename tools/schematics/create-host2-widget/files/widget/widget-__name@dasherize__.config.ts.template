@@ -1,23 +1,20 @@
-import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';<% if (isNumber) { %>
+import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';<% if (isNumber) { %>
 import type { WidgetOptions } from '../../core/widget/widget-options';
 import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';<% } %>
 
 <% if (todoBlock) { %>// TODO: Give every option the widget uses a default value here, and its control in OPTIONS. KIP gives Widget Label,
-// Color, Ignore Zones configuration and Restrict to own vessel from their keys.
+// Color, Ignore Zones configuration and Restrict to own vessel from their keys. Each path the user sets has its default here
+// and its description in PATHS; a path of the code is in PATHS only.
 <% } %>export const DEFAULT_CONFIG = {
   displayName: <%= sq(title) %>,
   filterSelfPaths: true,
   paths: {
     signalKPath: {
-      description: <%= sq(title) %>,
       path: <%= pathDefault ? sq(pathDefault) : 'null' %>,
       source: null,
-      pathType: '<%= pathType %>',
-      isPathConfigurable: true,<% if (isNumber) { %>
-      convertUnitTo: <%= sq(convertUnitTo) %>,
-      showPathSkUnitsFilter: true,
-      pathSkUnitsFilter: null,<% } %>
-      sampleTime: <%= sampleTime %>
+      sampleTime: <%= sampleTime %><% if (isNumber) { %>,
+      convertUnitTo: <%= sq(convertUnitTo) %><% } %>
     }
   },<% if (isNumber) { %>
   numDecimal: 1,<% } %>
@@ -26,6 +23,11 @@ import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';<% } %>
 } satisfies WidgetConfig;
 
 export type <%= configType %> = ConfigOf<typeof DEFAULT_CONFIG>;
+
+/** What the widget says of its paths: never saved. */
+export const PATHS = {
+  signalKPath: { description: <%= sq(title) %>, pathType: '<%= pathType %>'<% if (isNumber) { %>, showPathSkUnitsFilter: true<% } %> }
+} satisfies WidgetPaths;
 <% if (isNumber) { %>
 export const OPTIONS: WidgetOptions<<%= configType %>> = [
   DECIMAL_PLACES

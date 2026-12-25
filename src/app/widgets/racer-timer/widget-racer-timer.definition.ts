@@ -13,5 +13,6 @@ export const racerTimerWidget: WidgetDefinition = {
   requiredPlugins: ['signalk-racer'],
   category: 'Racing',
   config,
+  automaticHistory: false,
   load: () => import('./widget-racer-timer.component').then(m => m.WidgetRacerTimerComponent),
 };

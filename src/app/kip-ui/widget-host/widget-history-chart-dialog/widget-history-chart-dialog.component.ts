@@ -4,7 +4,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Chart, ChartConfiguration, ChartDataset, Color, LegendItem } from 'chart.js';
 import 'chartjs-adapter-date-fns';
-import { IWidget, IWidgetPath } from '../../../core/interfaces/widgets-interface';
+import { IWidget } from '../../../core/interfaces/widgets-interface';
+import type { WidgetPath } from '../../../core/widget/widget-config';
 import { IKipSeriesDefinition } from '../../../core/contracts/kip-series-contract';
 import {
   describeElectricalDualAxisSeries,
@@ -454,7 +455,7 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
     return this.getUnitsLabel(convertUnitTo);
   }
 
-  private getWidgetPathConfig(widget: IWidget | null | undefined, pathKey: string): IWidgetPath | undefined {
+  private getWidgetPathConfig(widget: IWidget | null | undefined, pathKey: string): WidgetPath | undefined {
     return widget?.config?.paths?.[pathKey];
   }
 

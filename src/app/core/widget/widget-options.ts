@@ -1,6 +1,6 @@
 import type { Type } from '@angular/core';
 import type { IWidgetPath } from '../interfaces/widgets-interface';
-import type { WidgetConfig } from './widget-config';
+import type { WidgetConfig, WidgetPath } from './widget-config';
 
 /**
  * The keys of a widget's config that hold a value of type `V`, up to three names long: `color`, `gauge.showPitch`. Any key when
@@ -197,7 +197,7 @@ export interface OptionTab<C extends object = object> {
 
 /**
  * What the user can set on a widget, in the order of the dialog. The widget says what can be set; KIP builds the dialog
- * and decides how it looks. The paths are not listed: every path of the config with `isPathConfigurable` has its place.
+ * and decides how it looks. The paths are not listed: every path of its `PATHS` that the user sets has its place.
  * Nor are the standard options (`STANDARD_KEYS`): KIP gives them from the keys of `DEFAULT_CONFIG`.
  *
  * @template C The widget's config type: only its keys are accepted.
@@ -254,7 +254,7 @@ function opened(options: WidgetOptions): (WidgetOption | OptionHint | ListOption
 export function withListPaths(config: WidgetConfig, options: WidgetOptions = []): WidgetConfig {
   const lists = listOptions(options);
   if (!lists.length) return config;
-  const paths: Record<string, IWidgetPath> = { ...config.paths };
+  const paths: Record<string, WidgetPath> = { ...config.paths };
   for (const list of lists) {
     const pathOption = list.options.find(option => option.kind === 'path');
     if (!pathOption) continue;

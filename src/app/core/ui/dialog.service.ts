@@ -280,17 +280,17 @@ export class DialogService {
    *
    * @param config The config to edit.
    * @param title Title of the dialog, 'Widget Options' by default.
-   * @param widget The widget's `.config.ts`: its `DEFAULT_CONFIG` gives the standard options, its `OPTIONS` the others.
+   * @param widget The widget's `.config.ts`: its `DEFAULT_CONFIG` gives the standard options, its `OPTIONS` the others, its
+   * `PATHS` describe its paths.
    * @returns The dialog; it closes with the new config when the user saves.
    * @example
    * const dialog = await this.dialog.openWidgetOptions(config, undefined, definition.config);
    */
   public async openWidgetOptions(config: WidgetConfig, title?: string, widget?: WidgetConfigFile): Promise<MatDialogRef<unknown, WidgetConfig>> {
     const { WidgetOptionsDialogComponent, loadOwnControls } = await import('../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component');
-    const options = widget?.OPTIONS ?? [];
-    await loadOwnControls(options);
+    await loadOwnControls(widget?.OPTIONS ?? []);
     return this.open<WidgetOptionsDialogComponent, WidgetOptionsDialogData, WidgetConfig>(WidgetOptionsDialogComponent, {
-      minWidth: '50vw', maxWidth: '90vw', closeOnNavigation: true, data: { config, defaults: widget?.DEFAULT_CONFIG ?? {}, options, title: title ?? 'Widget Options' }
+      minWidth: '50vw', maxWidth: '90vw', closeOnNavigation: true, data: { config, widget: widget ?? { DEFAULT_CONFIG: {} }, title: title ?? 'Widget Options' }
     });
   }
 

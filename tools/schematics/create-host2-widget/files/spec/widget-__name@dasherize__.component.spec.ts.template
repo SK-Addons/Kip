@@ -2,11 +2,13 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { <%= className %> } from './<%= selector %>.component';
+import * as config from './<%= selector %>.config';
 import { DEFAULT_CONFIG } from './<%= selector %>.config';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 <% if (isNumber) { %>import { UnitsService } from '../../core/data/units.service';
 <% } %>import type { WidgetConfig } from '../../core/widget/widget-config';
+import { resolvedConfig } from '../../core/widget/widget-paths';
 import type { IPathUpdate } from '../../core/data/data.service';
 import type { TState } from '../../core/interfaces/signalk-interfaces';
 
@@ -21,13 +23,13 @@ const THEME = {
   zoneEmergency: '#0000ff'
 };
 
+/** The config as the host gives it to the widget. */
 function configWith(path: string | null, overrides: Partial<WidgetConfig> = {}): WidgetConfig {
-  return {
-    ...DEFAULT_CONFIG,
+  return resolvedConfig(config, {
     displayName: 'Test Widget',
     paths: { signalKPath: { ...DEFAULT_CONFIG.paths.signalKPath, path } },
     ...overrides
-  };
+  });
 }
 
 describe('<%= className %>', () => {

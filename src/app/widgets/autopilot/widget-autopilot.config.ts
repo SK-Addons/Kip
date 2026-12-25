@@ -1,4 +1,5 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export interface IAutopilotConfig {
@@ -25,147 +26,12 @@ export interface IAutopilotConfig {
 }
 
 export const DEFAULT_CONFIG = {
-  supportAutomaticHistoricalSeries: false,
   filterSelfPaths: true,
   paths: {
-    "autopilotState": {
-      description: "Autopilot State",
-      path: "self.steering.autopilot.state",
-      source: "default",
-      pathType: "string",
-      isPathConfigurable: false,
-      showPathSkUnitsFilter: false,
-      convertUnitTo: "",
-      sampleTime: 500
-    },
-    "autopilotMode": {
-      description: "Autopilot Mode",
-      path: "self.steering.autopilot.mode",
-      source: "default",
-      pathType: "string",
-      isPathConfigurable: false,
-      showPathSkUnitsFilter: false,
-      convertUnitTo: "",
-      sampleTime: 500
-    },
-    "autopilotEngaged": {
-      description: "Autopilot Engaged",
-      path: 'self.steering.autopilot.engaged',
-      source: 'default',
-      pathType: "boolean",
-      isPathConfigurable: false,
-      showPathSkUnitsFilter: false,
-      convertUnitTo: "",
-      sampleTime: 500
-    },
-    "autopilotV2Target": {
-      description: "Autopilot API v2 Target",
-      path: 'self.steering.autopilot.target',
-      source: 'default',
-      pathType: "number",
-      convertUnitTo: "deg",
-      isPathConfigurable: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      sampleTime: 500
-    },
-    "autopilotTargetHeading": {
-      description: "Autopilot Target Magnetic Heading",
-      path: 'self.steering.autopilot.target.headingMagnetic',
-      source: 'default',
-      pathType: "number",
-      convertUnitTo: "deg",
-      isPathConfigurable: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      sampleTime: 500
-    },
-    "autopilotTargetWindHeading": {
-      description: "Autopilot Target Apparent Wind Angle",
-      path: 'self.steering.autopilot.target.windAngleApparent',
-      source: 'default',
-      pathType: "number",
-      convertUnitTo: "deg",
-      isPathConfigurable: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      sampleTime: 500
-    },
-    "rudderAngle": {
-      description: "Rudder Angle",
-      path: 'self.steering.rudderAngle',
-      source: 'default',
-      pathType: "number",
-      convertUnitTo: "deg",
-      isPathConfigurable: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      sampleTime: 500
-    },
-    "courseXte": {
-      description: "Cross Track Error",
-      path: "self.navigation.course.calcValues.crossTrackError",
-      source: "default",
-      pathType: "number",
-      isPathConfigurable: false,
-      convertUnitTo: "m",
-      showPathSkUnitsFilter: true,
-      pathRequired: false,
-      pathSkUnitsFilter: 'm',
-      sampleTime: 500
-    },
-    "headingMag": {
-      description: "Magnetic Heading",
-      path: 'self.navigation.headingMagnetic',
-      source: 'default',
-      pathType: "number",
-      convertUnitTo: "deg",
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      showConvertUnitTo: false,
-      sampleTime: 500
-    },
-    "headingTrue": {
-      description: "True Heading",
-      path: 'self.navigation.headingTrue',
-      source: 'default',
-      pathType: "number",
-      convertUnitTo: "deg",
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      showConvertUnitTo: false,
-      sampleTime: 500
-    },
-    "windAngleApparent": {
-      description: "Apparent Wind Angle",
-      path: 'self.environment.wind.angleApparent',
-      source: 'default',
-      pathType: "number",
-      convertUnitTo: "deg",
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      showConvertUnitTo: false,
-      sampleTime: 500
-    },
-    "windAngleTrueWater": {
-      description: "Wind Angle True Water",
-      path: 'self.environment.wind.angleTrueWater',
-      source: 'default',
-      pathType: "number",
-      convertUnitTo: "deg",
-      isPathConfigurable: true,
-      pathRequired: false,
-      showPathSkUnitsFilter: false,
-      pathSkUnitsFilter: 'rad',
-      showConvertUnitTo: false,
-      sampleTime: 500
-    }
+    headingMag: { path: 'self.navigation.headingMagnetic', source: 'default', sampleTime: 500 },
+    headingTrue: { path: 'self.navigation.headingTrue', source: 'default', sampleTime: 500 },
+    windAngleApparent: { path: 'self.environment.wind.angleApparent', source: 'default', sampleTime: 500 },
+    windAngleTrueWater: { path: 'self.environment.wind.angleTrueWater', source: 'default', sampleTime: 500 }
   },
   autopilot: { // Will be set during API detection in widget Options
     invertRudder: true,
@@ -178,7 +44,99 @@ export const DEFAULT_CONFIG = {
   } as IAutopilotConfig,
 } satisfies WidgetConfig;
 
-export type AutopilotConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+export type AutopilotConfig = ConfigOf<typeof DEFAULT_CONFIG, typeof PATHS>;
+
+export const PATHS = {
+  autopilotState: {
+    description: 'Autopilot State',
+    pathType: 'string',
+    path: 'self.steering.autopilot.state',
+    source: 'default',
+    sampleTime: 500
+  },
+  autopilotMode: {
+    description: 'Autopilot Mode',
+    pathType: 'string',
+    path: 'self.steering.autopilot.mode',
+    source: 'default',
+    sampleTime: 500
+  },
+  autopilotEngaged: {
+    description: 'Autopilot Engaged',
+    pathType: 'boolean',
+    path: 'self.steering.autopilot.engaged',
+    source: 'default',
+    sampleTime: 500
+  },
+  autopilotV2Target: {
+    description: 'Autopilot API v2 Target',
+    pathType: 'number',
+    path: 'self.steering.autopilot.target',
+    source: 'default',
+    sampleTime: 500,
+    convertUnitTo: 'deg'
+  },
+  autopilotTargetHeading: {
+    description: 'Autopilot Target Magnetic Heading',
+    pathType: 'number',
+    path: 'self.steering.autopilot.target.headingMagnetic',
+    source: 'default',
+    sampleTime: 500,
+    convertUnitTo: 'deg'
+  },
+  autopilotTargetWindHeading: {
+    description: 'Autopilot Target Apparent Wind Angle',
+    pathType: 'number',
+    path: 'self.steering.autopilot.target.windAngleApparent',
+    source: 'default',
+    sampleTime: 500,
+    convertUnitTo: 'deg'
+  },
+  rudderAngle: {
+    description: 'Rudder Angle',
+    pathType: 'number',
+    path: 'self.steering.rudderAngle',
+    source: 'default',
+    sampleTime: 500,
+    convertUnitTo: 'deg'
+  },
+  courseXte: {
+    description: 'Cross Track Error',
+    pathType: 'number',
+    path: 'self.navigation.course.calcValues.crossTrackError',
+    source: 'default',
+    sampleTime: 500,
+    convertUnitTo: 'm'
+  },
+  headingMag: {
+    description: 'Magnetic Heading',
+    pathType: 'number',
+    convertUnitTo: 'deg',
+    pathRequired: false,
+    pathSkUnitsFilter: 'rad'
+  },
+  headingTrue: {
+    description: 'True Heading',
+    pathType: 'number',
+    convertUnitTo: 'deg',
+    pathRequired: false,
+    pathSkUnitsFilter: 'rad'
+  },
+  windAngleApparent: {
+    description: 'Apparent Wind Angle',
+    pathType: 'number',
+    convertUnitTo: 'deg',
+    pathRequired: false,
+    pathSkUnitsFilter: 'rad'
+  },
+  windAngleTrueWater: {
+    description: 'Wind Angle True Water',
+    pathType: 'number',
+    convertUnitTo: 'deg',
+    pathRequired: false,
+    pathSkUnitsFilter: 'rad'
+  }
+} satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<AutopilotConfig> = [
   { kind: 'own', key: 'autopilot', load: () => import('./autopilot-option/autopilot-option.component').then(m => m.AUTOPILOT) },

@@ -11,5 +11,6 @@ export const positionWidget: WidgetDefinition = {
   minHeight: 2,
   category: 'Core',
   config,
+  automaticHistory: false,
   load: () => import('./widget-position.component').then(m => m.WidgetPositionComponent),
 };

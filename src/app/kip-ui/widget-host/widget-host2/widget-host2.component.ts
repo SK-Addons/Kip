@@ -7,6 +7,7 @@ import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/input
 import { TwoFingerTapDirective } from '../../../core/input/two-finger-tap.directive';
 import { IWidget } from '../../../core/interfaces/widgets-interface';
 import type { WidgetConfig } from '../../../core/widget/widget-config';
+import { savedConfig } from '../../../core/widget/widget-paths';
 import type { NgCompInputs, NgGridStackWidget } from 'gridstack/dist/angular';
 import { BaseWidget } from 'gridstack/dist/angular';
 import { WidgetDataDirective } from '../../../core/widget/widget-data.directive';
@@ -111,12 +112,10 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     const component = await this.widgetService.getComponentType(type);
     if (this._destroyed || !component) return; // host was torn down while the chunk loaded
 
-    const defaultCfg = this.widgetService.getDefaultConfig(type);
-
     // Initialize runtime with merged config prior to creating the visual component so streams can bind early.
-    this.runtime?.initialize?.(defaultCfg, this.widgetProperties().config);
+    this.runtime?.initialize?.(this.widgetService.getDefinition(type)?.config, this.widgetProperties().config);
     const merged = this.runtime?.options();
-    if (merged) this.widgetProperties().config = merged;
+    if (merged) this.widgetProperties().config = this.toSave(merged);
     // Initial diff-based streams wiring (registrations occur when child calls observe)
     this.followPaths(merged);
 
@@ -142,14 +141,14 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
 
   /**
    * Gridstack persistence hook. Ensures we always write the merged runtime options
-   * (default + user) so external dashboard storage stays in sync.
+   * (default + user), as they are saved (`savedConfig()`), so external dashboard storage stays in sync.
    * Falls back to an empty object to avoid Gridstack serializing `undefined`.
    * @returns Gridstack props containing updated `widgetProperties`.
    */
   public override serialize(): NgCompInputs {
     const merged = this.runtime?.options();
     if (merged) {
-      this.widgetProperties().config = merged;
+      this.widgetProperties().config = this.toSave(merged);
     } else if (!this.widgetProperties().config) {
       // As a final fallback ensure config is at least an empty object to avoid Gridstack persisting undefined
       this.widgetProperties().config = {};
@@ -169,15 +168,20 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
     }
     const runtimeCfg = this.runtime?.options();
     if (runtimeCfg) {
-      this.widgetProperties().config = runtimeCfg;
+      this.widgetProperties().config = this.toSave(runtimeCfg);
     }
 
     this.followPaths(runtimeCfg);
   }
 
+  /** The config as the dashboard saves it: only what the user sets of each path. */
+  private toSave(config: WidgetConfig): WidgetConfig {
+    return savedConfig(this.widgetService.getDefinition(this.widgetProperties().type)?.config, config);
+  }
+
   /** Has the live data follow the paths of the config, those of its lists included. */
   private followPaths(config: WidgetConfig | undefined): void {
-    this.streams?.applyDataConfigDiff?.(config && this.widgetService.withListPaths(this.widgetProperties().type, config));
+    this.streams?.applyDataConfigDiff?.(config && this.widgetService.followedConfig(this.widgetProperties().type, config));
   }
 
   /**
@@ -187,10 +191,9 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private reinitFromSavedConfig(): void {
     try {
       const saved = this.getSavedConfigForSelf();
-      const defaultCfg = this.widgetService.getDefaultConfig(this.widgetProperties().type);
-      this.runtime?.initialize?.(defaultCfg, cloneDeep(saved));
+      this.runtime?.initialize?.(this.widgetService.getDefinition(this.widgetProperties().type)?.config, cloneDeep(saved));
       const merged = this.runtime?.options();
-      if (merged) this.widgetProperties().config = merged;
+      if (merged) this.widgetProperties().config = this.toSave(merged);
       this.followPaths(merged);
       // console.debug('[Host2] cancel revert applied', this.widgetProperties().uuid, { found: !!saved });
     } catch (error) {
@@ -296,9 +299,11 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
         || familyDescriptor?.displayTitle
         || 'Widget Data History';
 
+      const widget = this.widgetProperties();
       const dialogRef = await this.dialog.openWidgetHistoryDialog({
         title,
-        widget: this.widgetProperties(),
+        // With each path described, for the units of the code.
+        widget: { ...widget, config: this.widgetService.followedConfig(widget.type, widget.config ?? {}) },
         seriesDefinitions
       });
       dialogRef.afterClosed().subscribe(() => {

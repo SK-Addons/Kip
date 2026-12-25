@@ -36,7 +36,7 @@ import { ITheme } from '../../core/theme/theme.service';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { WidgetEmbeddedComponent } from '../../widget-kit/layout/widget-embedded/widget-embedded.component';
-import { DEFAULT_CONFIG } from './widget-autopilot.config';
+import { DEFAULT_CONFIG, PATHS } from './widget-autopilot.config';
 
 interface MenuItem {
   label: string;
@@ -45,11 +45,6 @@ interface MenuItem {
   isCancel?: boolean;
   disabled?: boolean;
 }
-
-// Shared constants for API paths and configuration
-const API_PATHS = {
-  V1_MODE_PATH: 'self.steering.autopilot.state'
-} as const;
 
 const COMMANDS: V1CommandsMap = {
   "auto":    {"path":"self.steering.autopilot.state","value":"auto"},
@@ -120,7 +115,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   public theme = input.required<ITheme>();
 
   // Exposed for template access (displayName)
-  protected readonly config = widgetConfig(DEFAULT_CONFIG);
+  protected readonly config = widgetConfig(DEFAULT_CONFIG, PATHS);
   private readonly streams = inject(WidgetDataDirective);
 
   private readonly _requests = inject(SignalkRequestsService);
@@ -534,9 +529,8 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   }
 
   private startV1Subscriptions(): void {
-    // For V1, we use this single legacy path
-    this.config().paths.autopilotMode.path = API_PATHS.V1_MODE_PATH;
-    this.streams.observe('autopilotMode', newValue => {
+    // V1 publishes its mode on the state path.
+    this.streams.observe('autopilotState', newValue => {
       if (newValue.data?.value) {
         this.apMode.set(newValue.data.value);
       } else {

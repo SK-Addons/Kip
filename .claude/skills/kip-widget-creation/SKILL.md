@@ -18,7 +18,7 @@ Run `npm run generate:widget`. The flags are in `docs/widget-schematic.md`; do n
 
 ## 3. Complete
 
-- **Config:** every path, unit (`convertUnitTo`), sample time and option in `DEFAULT_CONFIG` (`.config.ts`). The config type comes from it (`ConfigOf<typeof DEFAULT_CONFIG>`), and the component reads the config with `widgetConfig(DEFAULT_CONFIG)`.
+- **Config:** every option, and each path the user sets with its default `path`, `source`, `sampleTime` and unit, in `DEFAULT_CONFIG` (`.config.ts`). What each path is (title, type, filters) goes in `PATHS`, and so does a path or unit the code sets. The config type comes from `DEFAULT_CONFIG` (`ConfigOf<typeof DEFAULT_CONFIG>`), and the component reads the config with `widgetConfig(DEFAULT_CONFIG)`. A widget that the KIP plugin must not record sets `automaticHistory: false` in its definition.
 - **Definition:** name, description, category and plugins in `.definition.ts`, and the widget in `widgets/widget-registry.ts`. Sizes only where they differ from `WIDGET_SIZE` (`core/widget/widget-definition.ts`); the definition takes the whole `.config.ts` as `config`.
 - **Icon:** draw it in the widget's `.icon.svg`, in two tones (`docs/widget-styling.md`, Icon). Model: `widgets/horizon/`.
 - **Options, if any:** `OPTIONS` in `.config.ts`. The kinds of options are in `core/widget/widget-options.ts`; model: `widgets/horizon/`. Widget Label, Color, Ignore Zones configuration and Restrict to own vessel come from their key in `DEFAULT_CONFIG` (`displayName`, `color`, `ignoreZones`, `filterSelfPaths`): never in `OPTIONS`. Decimal places: `DECIMAL_PLACES`.

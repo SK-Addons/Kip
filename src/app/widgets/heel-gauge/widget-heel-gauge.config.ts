@@ -1,21 +1,12 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
-  supportAutomaticHistoricalSeries: true,
   displayName: 'Heel',
   filterSelfPaths: true,
   paths: {
-    angle: {
-      description: 'Heel / Roll / Other Angle',
-      path: 'self.navigation.attitude.roll',
-      source: 'default',
-      pathType: 'number',
-      isPathConfigurable: true,
-      convertUnitTo: 'deg',
-      sampleTime: 1000,
-      pathRequired: true
-    }
+    angle: { path: 'self.navigation.attitude.roll', source: 'default', sampleTime: 1000, convertUnitTo: 'deg' }
   },
   gauge: {
     type: 'angle',
@@ -28,6 +19,10 @@ export const DEFAULT_CONFIG = {
 } satisfies WidgetConfig;
 
 export type HeelGaugeConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const PATHS = {
+  angle: { description: 'Heel / Roll / Other Angle', pathType: 'number' }
+} satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<HeelGaugeConfig> = [
   { kind: 'toggle', key: 'gauge.sideLabel', label: 'Show Direction Label' },

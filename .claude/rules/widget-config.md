@@ -26,7 +26,7 @@ How the options work: `docs/architecture.md`, "Folders".
 
 ## Config
 
-- Respect `isPathConfigurable` and `pathRequired` from the widget's path config.
+- A path the code sets is in `PATHS` with its `path` (the dialog does not show it); `pathRequired: false` makes a path the user sets optional.
 - Option changes reach the widget through its config signal (`widgetConfig()`); the widget reacts, it does not read the form.
 - Saved configs from earlier versions must still open: normalize old values instead of rejecting them.
 - Device setup (electrical, engine, tanks): also see `.claude/rules/device-widgets.md`.

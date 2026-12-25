@@ -1,24 +1,13 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
-  supportAutomaticHistoricalSeries: true,
   displayName: 'Gauge Label',
   filterSelfPaths: true,
   paths: {
-    "numericPath": {
-      description: "Numeric Data",
-      path: null,
-      source: null,
-      pathType: "number",
-      suppressBootstrapNull: true,
-      isPathConfigurable: true,
-      convertUnitTo: "unitless",
-      showPathSkUnitsFilter: true,
-      pathSkUnitsFilter: null,
-      sampleTime: 500
-    }
+    numericPath: { path: null, source: null, sampleTime: 500, convertUnitTo: 'unitless' }
   },
   showMax: false,
   showMin: false,
@@ -33,6 +22,10 @@ export const DEFAULT_CONFIG = {
 } satisfies WidgetConfig;
 
 export type NumericConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+
+export const PATHS = {
+  numericPath: { description: 'Numeric Data', pathType: 'number', showPathSkUnitsFilter: true, suppressBootstrapNull: true }
+} satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<NumericConfig> = [
   { ...DECIMAL_PLACES, wide: true },

@@ -23,7 +23,7 @@ import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directiv
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { shownValue, withStaleness } from '../../widget-kit/stale/stale-reading';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
-import { DEFAULT_CONFIG, type EngineLayout } from './widget-engine.config';
+import { DEFAULT_CONFIG, PATHS, type EngineLayout } from './widget-engine.config';
 import { ENGINE_ICONS, EngineIconKind, EngineIconPart } from './engine-icons';
 import type { ITheme } from '../../core/theme/theme.service';
 import type {
@@ -75,7 +75,7 @@ export class WidgetEngineComponent {
     classic: ['oil', 'temp', 'volts', 'fuel']
   };
 
-  private readonly config = widgetConfig(DEFAULT_CONFIG);
+  private readonly config = widgetConfig(DEFAULT_CONFIG, PATHS);
   private readonly streams = inject(WidgetDataDirective);
   private readonly units = inject(UnitsService);
   private readonly notifications = inject(NotificationsService);

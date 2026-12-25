@@ -11,7 +11,6 @@ import { KipSeriesApiClientService } from './kip-series-api-client.service';
 import { ConnectionStateMachine } from '../signalk/connection-state-machine.service';
 import { IEndpointStatus, SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { IWidget } from '../interfaces/widgets-interface';
-import type { WidgetConfig } from '../widget/widget-config';
 import { ConfigService, TConfigStatus } from '../config/config.service';
 import { WidgetService } from '../widget/widget.service';
 
@@ -32,7 +31,6 @@ class SignalKConnectionServiceStub {
 type TWidgetNode = NonNullable<Dashboard['configuration']>[number];
 
 function createAutomaticNode(uuid: string, selector: string, options?: {
-    supportAutomaticHistoricalSeries?: boolean;
     numericPath?: string | null;
     textPath?: string | null;
     source?: string | null;
@@ -51,7 +49,6 @@ function createAutomaticNode(uuid: string, selector: string, options?: {
                 uuid,
                 type: selector,
                 config: {
-                    supportAutomaticHistoricalSeries: options?.supportAutomaticHistoricalSeries,
                     timeScale: options?.timeScale ?? 'minute',
                     period: options?.period ?? 10,
                     paths: {
@@ -78,7 +75,7 @@ function createAutomaticNode(uuid: string, selector: string, options?: {
     } as TWidgetNode;
 }
 
-function createArrayPathsNode(uuid: string, selector: string, supportAutomaticHistoricalSeries?: boolean): TWidgetNode {
+function createArrayPathsNode(uuid: string, selector: string): TWidgetNode {
     return {
         id: uuid,
         component: 'widget-host2',
@@ -87,7 +84,6 @@ function createArrayPathsNode(uuid: string, selector: string, supportAutomaticHi
                 uuid,
                 type: selector,
                 config: {
-                    supportAutomaticHistoricalSeries,
                     timeScale: 'hour',
                     period: 1,
                     paths: [
@@ -172,8 +168,7 @@ describe('DashboardHistorySeriesSyncService', () => {
     let connectionStub: SignalKConnectionServiceStub;
     let widgetServiceMock: {
         getComponentType: Mock;
-        getDefaultConfig: Mock;
-        withListPaths: (type: string, config: WidgetConfig) => WidgetConfig;
+        getDefinition: Mock;
     };
     let reconcileSpy: Mock;
 
@@ -192,8 +187,7 @@ describe('DashboardHistorySeriesSyncService', () => {
 
         widgetServiceMock = {
             getComponentType: vi.fn().mockResolvedValue(undefined),
-            getDefaultConfig: vi.fn().mockReturnValue(undefined),
-            withListPaths: (_type: string, config: WidgetConfig) => config
+            getDefinition: vi.fn().mockReturnValue(undefined)
         };
 
         configStatus = signal<TConfigStatus>('ready');
@@ -664,6 +658,8 @@ describe('DashboardHistorySeriesSyncService', () => {
 
     it('should skip widgets explicitly opted out and include array/object numeric paths', async () => {
         vi.useFakeTimers();
+        widgetServiceMock.getDefinition.mockImplementation((selector: string) =>
+            selector === 'widget-racesteer' ? { automaticHistory: false, config: { DEFAULT_CONFIG: {} } } : undefined);
         TestBed.inject(DashboardHistorySeriesSyncService);
         connectionStub.serverServiceEndpoint$.next({
             operation: 2,
@@ -680,13 +676,11 @@ describe('DashboardHistorySeriesSyncService', () => {
                 icon: 'dashboard-dashboard',
                 configuration: [
                     createAutomaticNode('auto-1', 'widget-numeric', {
-                        supportAutomaticHistoricalSeries: true,
                         numericPath: 'navigation.speedThroughWater',
                         source: null
                     }),
-                    createArrayPathsNode('array-1', 'widget-gauge-ng-radial', true),
-                    createAutomaticNode('auto-optout', 'widget-text', {
-                        supportAutomaticHistoricalSeries: false,
+                    createArrayPathsNode('array-1', 'widget-gauge-ng-radial'),
+                    createAutomaticNode('auto-optout', 'widget-racesteer', {
                         numericPath: 'navigation.speedOverGround'
                     }),
                     createNonHistoryNode('nh-1')
@@ -729,7 +723,6 @@ describe('DashboardHistorySeriesSyncService', () => {
                                 uuid: 'widget-dup',
                                 type: 'widget-numeric',
                                 config: {
-                                    supportAutomaticHistoricalSeries: true,
                                     paths: {
                                         numericPathA: {
                                             description: 'A',
@@ -1097,13 +1090,13 @@ describe('DashboardHistorySeriesSyncService', () => {
       expect(series[0].trackedDevices).toBeNull();
     });
 
-    it('returns no widget series when supportAutomaticHistoricalSeries is explicitly false', () => {
+    it('returns no widget series when the definition of its type turns automatic history off', () => {
+        widgetServiceMock.getDefinition.mockReturnValue({ automaticHistory: false, config: { DEFAULT_CONFIG: {} } });
         const service = TestBed.inject(DashboardHistorySeriesSyncService);
         const widget: IWidget = {
             uuid: 'widget-numeric-1',
             type: 'widget-numeric',
             config: {
-                supportAutomaticHistoricalSeries: false,
                 paths: {
                     numericPath: {
                         description: 'Numeric Data',
@@ -1120,35 +1113,19 @@ describe('DashboardHistorySeriesSyncService', () => {
         expect(service.resolveSeriesForWidget(widget)).toEqual([]);
     });
 
-    it('resolves numeric paths from widget DEFAULT_CONFIG when saved config is partial', () => {
-        widgetServiceMock.getDefaultConfig.mockImplementation((selector: string) => {
-            if (selector !== 'widget-horizon') {
-                return undefined;
-            }
-
-            return {
-                supportAutomaticHistoricalSeries: true,
-                timeScale: 'minute',
-                period: 30,
-                paths: {
-                    gaugePitchPath: {
-                        description: 'Pitch',
-                        path: 'self.navigation.attitude.pitch',
-                        source: 'default',
-                        pathType: 'number',
-                        isPathConfigurable: true,
-                        sampleTime: 1000
-                    },
-                    gaugeRollPath: {
-                        description: 'Roll',
-                        path: 'self.navigation.attitude.roll',
-                        source: 'default',
-                        pathType: 'number',
-                        isPathConfigurable: true,
-                        sampleTime: 1000
-                    }
+    it('resolves numeric paths from the DEFAULT_CONFIG and PATHS of the widget when its saved config is partial', () => {
+        widgetServiceMock.getDefinition.mockImplementation((selector: string) => selector !== 'widget-horizon' ? undefined : {
+            config: {
+                DEFAULT_CONFIG: {
+                    timeScale: 'minute',
+                    period: 30,
+                    paths: { gaugePitchPath: { path: 'self.navigation.attitude.pitch', source: 'default', sampleTime: 1000 } }
+                },
+                PATHS: {
+                    gaugePitchPath: { description: 'Pitch', pathType: 'number' },
+                    gaugeRollPath: { description: 'Roll', pathType: 'number', path: 'self.navigation.attitude.roll', source: 'default', sampleTime: 1000 }
                 }
-            };
+            }
         });
 
         const service = TestBed.inject(DashboardHistorySeriesSyncService);
