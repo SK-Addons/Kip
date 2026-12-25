@@ -72,11 +72,11 @@ describe('WidgetOptionsFormComponent', () => {
   let loader: HarnessLoader;
   let data: DialogShellData;
 
-  const open = async (widget: { DEFAULT_CONFIG: WidgetConfig; OPTIONS?: WidgetOptions<never>; PATHS?: WidgetPaths }, saved: object = {}) => {
+  const open = async (widget: { DEFAULT_CONFIG: WidgetConfig; OPTIONS?: WidgetOptions<never>; PATHS?: WidgetPaths }, saved: object = {}, adding = false) => {
     // In the dialog shell, as DialogService shows it.
     data = {
       title: 'Widget Options', content: WidgetOptionsFormComponent, action: 'Save',
-      providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { config: merge(cloneDeep(widget.DEFAULT_CONFIG), saved), widget: widget as WidgetConfigFile } }]
+      providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { config: merge(cloneDeep(widget.DEFAULT_CONFIG), saved), widget: widget as WidgetConfigFile, adding } }]
     };
     await loadOwnControls(widget.OPTIONS ?? []);
     fixture = TestBed.createComponent(DialogShellComponent);
@@ -191,16 +191,30 @@ describe('WidgetOptionsFormComponent', () => {
       expect(close.mock.lastCall?.[0]).toMatchObject({ displayName: 'Keel' });
     });
 
-    it('opens on Data while a path the widget needs is not set, as when it is added', async () => {
-      await open(numeric);
+    const selectedTab = async () => (await (await loader.getHarness(MatTabGroupHarness)).getSelectedTab()).getLabel();
 
-      expect(await (await (await loader.getHarness(MatTabGroupHarness)).getSelectedTab()).getLabel()).toContain('Data');
+    it('opens on Data when the widget is being added, its paths set or not', async () => {
+      await open(numeric, { paths: { numericPath: known } }, true);
+
+      expect(await selectedTab()).toContain('Data');
     });
 
-    it('opens on Display once its paths are set', async () => {
+    it('opens on the first tab with an error', async () => {
+      await open(numeric);
+
+      expect(await selectedTab()).toContain('Data');
+    });
+
+    it('opens on Display without an error', async () => {
       await numericWith(known);
 
-      expect(await (await (await loader.getHarness(MatTabGroupHarness)).getSelectedTab()).getLabel()).toContain('Display');
+      expect(await selectedTab()).toContain('Display');
+    });
+
+    it('opens on the tab of a widget\'s own control in error, such as the dataset of a Data Chart being added', async () => {
+      await open(chart, {}, true);
+
+      expect(await selectedTab()).toContain('Dataset');
     });
 
     it('opens the tab of the first error on Save, and puts the focus on its field', async () => {
@@ -279,6 +293,7 @@ describe('WidgetOptionsFormComponent', () => {
 
     it('shows each group as a section, its hints inside it, in the order declared, then Units', async () => {
       await open(windsteer);
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
       const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
       const textsOf = (section: Element): string[] => [...section.querySelectorAll('h3, .hint')].map(element => element.textContent?.trim() ?? '');
 

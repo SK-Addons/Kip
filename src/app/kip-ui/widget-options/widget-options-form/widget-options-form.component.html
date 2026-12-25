@@ -4,14 +4,23 @@
   <mat-tab-group class="tabs" [selectedIndex]="selectedTab()" (selectedIndexChange)="selectedTab.set($event)">
     <mat-tab label="Display">
       <ng-template mat-tab-label>
-        <ng-container *ngTemplateOutlet="tabLabel; context: { $implicit: 'Display', invalid: displayInvalid() }" />
+        <options-error-label [label]="'Display'" [invalid]="displayInvalid()" />
       </ng-template>
-      <ng-container *ngTemplateOutlet="optionBlocks; context: { $implicit: blocks, units: true }" />
+      <div class="display">
+        <ng-container *ngTemplateOutlet="optionBlocks; context: { $implicit: blocks }" />
+        @if (unitPaths().length) {
+          <options-section label="Units" [invalid]="unitsInvalid()">
+            @for (path of unitPaths(); track path.key) {
+              <path-unit [field]="settingsOf(path.field)" />
+            }
+          </options-section>
+        }
+      </div>
     </mat-tab>
     @for (list of lists; track list.option.key) {
       <mat-tab [label]="list.option.label">
         <ng-template mat-tab-label>
-          <ng-container *ngTemplateOutlet="tabLabel; context: { $implicit: list.option.label, invalid: list.field().invalid() }" />
+          <options-error-label [label]="list.option.label" [invalid]="list.field().invalid()" />
         </ng-template>
         <div class="paths">
           <list-option [option]="list.option" [field]="list.field" [choice]="pathChoice()" />
@@ -23,16 +32,18 @@
       @if (tab.shown()) {
         <mat-tab [label]="tab.label">
           <ng-template mat-tab-label>
-            <ng-container *ngTemplateOutlet="tabLabel; context: { $implicit: tab.label, invalid: tab.invalid() }" />
+            <options-error-label [label]="tab.label" [invalid]="tab.invalid()" />
           </ng-template>
-          <ng-container *ngTemplateOutlet="optionBlocks; context: { $implicit: tab.blocks }" />
+          <div class="display">
+            <ng-container *ngTemplateOutlet="optionBlocks; context: { $implicit: tab.blocks }" />
+          </div>
         </mat-tab>
       }
     }
     @if (pathFields.length) {
       <mat-tab label="Data">
         <ng-template mat-tab-label>
-          <ng-container *ngTemplateOutlet="tabLabel; context: { $implicit: 'Data', invalid: pathsInvalid() }" />
+          <options-error-label [label]="'Data'" [invalid]="pathsInvalid()" />
         </ng-template>
         <div class="paths">
           @for (path of pathFields; track path.key) {
@@ -47,62 +58,35 @@
   </mat-tab-group>
 </form>
 
-<ng-template #optionBlocks let-blocks let-units="units">
-  <div class="display">
-    @for (block of blocks; track $index) {
-      @if (block.group; as group) {
-        @if (block.shown()) {
-          <options-section [label]="group.label" [field]="block.checkbox" [hint]="group.hint" [invalid]="block.invalid()"
-            [disabled]="block.disabled()" [disabledHint]="group.disabledHint">
-            <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
-          </options-section>
-        }
-      } @else {
-        <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
+<ng-template #optionBlocks let-blocks>
+  @for (block of blocks; track $index) {
+    @if (block.section; as section) {
+      @if (section.shown()) {
+        <options-section [label]="section.group.label" [field]="section.checkbox" [hint]="section.group.hint"
+          [invalid]="block.invalid()" [disabled]="section.disabled()" [disabledHint]="section.group.disabledHint">
+          <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
+        </options-section>
       }
+    } @else {
+      <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
     }
-    @if (units && unitPaths().length) {
-      <options-section label="Units" [invalid]="unitsInvalid()">
-        @for (path of unitPaths(); track path.key) {
-          <path-unit [field]="settingsOf(path.field)" />
-        }
-      </options-section>
-    }
-  </div>
+  }
 </ng-template>
 
 <ng-template #optionRows let-rows>
   <options-grid>
     @for (row of rows; track $index) {
-      @switch (row.kind) {
-        @case ('hint') {
-          <p class="hint">{{ row.text }}</p>
-        }
-        @case ('option') {
-          @if (!row.field().hidden()) {
-            <widget-option [option]="row.option" [field]="row.field" />
-          }
-        }
-        @case ('list') {
-          @if (!row.field().hidden()) {
-            <list-option class="full-row" [option]="row.option" [field]="row.field" [choice]="pathChoice()" />
-          }
+      @if (row.kind === 'hint') {
+        <p class="hint">{{ row.text }}</p>
+      } @else if (!row.field().hidden()) {
+        @if (row.kind === 'option') {
+          <widget-option [option]="row.option" [field]="row.field" />
+        } @else {
+          <list-option [option]="row.option" [field]="row.field" [choice]="pathChoice()" />
         }
       }
     }
   </options-grid>
-</ng-template>
-
-<ng-template #tabLabel let-label let-invalid="invalid">
-  <span class="error-label" [class.invalid]="invalid">
-    @if (invalid) {
-      <mat-icon class="error-icon" aria-hidden="true">error</mat-icon>
-    }
-    {{ label }}
-    @if (invalid) {
-      <span class="cdk-visually-hidden">(has errors)</span>
-    }
-  </span>
 </ng-template>
 
 <ng-template #ownPaths>

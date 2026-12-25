@@ -14,7 +14,7 @@ import type { OwnControl, PathSpec } from '../../../core/widget/widget-options';
 import type { DataChartConfig } from '../widget-data-chart.config';
 import { OPTIONS_FORM } from '../../../widget-kit/options/option-kinds';
 import { chosenPath } from '../../../widget-kit/options/path-option/chosen-path';
-import { isSuitable, MISSING_PATH, sourcesOf, suitablePaths, UNKNOWN_PATH } from '../../../widget-kit/options/path-option/path-rules';
+import { isSuitable, missingPath, sourcesOf, suitablePaths, unknownPath } from '../../../widget-kit/options/path-option/path-rules';
 
 const CHARTED: PathSpec = { pathType: 'number' };
 
@@ -76,8 +76,8 @@ export const DATASET: OwnControl = {
   rules: (path: SchemaPathTree<string | null>, config: SchemaPathTree<DataChartConfig>) => {
     const data = inject(DataService);
     validate(path, ({ value, valueOf }) => {
-      if (!value()) return MISSING_PATH;
-      return isSuitable(data, value() as string, CHARTED, valueOf(config.filterSelfPaths)) ? undefined : UNKNOWN_PATH;
+      if (!value()) return missingPath();
+      return isSuitable(data, value() as string, CHARTED, valueOf(config.filterSelfPaths)) ? undefined : unknownPath();
     });
     required(config.datachartSource, { message: 'Source is required.' });
     required(config.convertUnitTo, { message: 'Display Format is required.' });

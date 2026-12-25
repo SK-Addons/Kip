@@ -1,3 +1,5 @@
+@use '../../../../styles-common/options';
+
 :host {
   display: block;
   height: 100%;
@@ -29,38 +31,10 @@ form,
   padding: 16px var(--kip-shell-padding) 24px;
 }
 
-// A short explanation between options: a line of supporting text, as tall as a row of the list it stands in.
+// A short explanation between options, on a row of its own.
 .hint {
+  @include options.supporting-line;
   grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  min-height: 40px;
-  margin: 0;
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.full-row {
-  grid-column: 1 / -1;
-}
-
-// A tab or a path with an error, as Material's stepper shows a step in error: an error icon before the label, both in
-// the error role, so the user sees which tab to open, then which card, then the field Material shows in error.
-.error-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-
-  &.invalid {
-    color: var(--mat-sys-error);
-  }
-}
-
-.error-icon {
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
 }
 
 // The rows of Units, 8px apart.

@@ -88,22 +88,26 @@ export function takesFullRow(option: WidgetOption): boolean {
  */
 export function sectionRules<C extends object>(config: SchemaPathTree<C>, options: WidgetOptions): void {
   const fieldAt = (key: string): SchemaPath<unknown> => valueAt<SchemaPath<unknown>>(config, key);
-  const unless = (holds: (config: C) => boolean) => ({ when: ({ valueOf }: FieldContext<unknown>) => !holds(valueOf(config as SchemaPath<C>)) });
   for (const item of options) {
     if (item.kind === 'tab') {
-      if (item.shownWhen) for (const key of optionKeys(item.options)) hidden(fieldAt(key), unless(item.shownWhen));
+      if (item.shownWhen) for (const key of optionKeys(item.options)) hidden(fieldAt(key), unlessHolds(config, item.shownWhen));
       sectionRules(config, item.options);
     }
     if (item.kind !== 'group') continue;
     const inside = optionKeys(item.options);
     const all = item.key ? [item.key, ...inside] : inside;
-    if (item.enabledWhen) for (const key of all) disabled(fieldAt(key), unless(item.enabledWhen));
-    if (item.shownWhen) for (const key of all) hidden(fieldAt(key), unless(item.shownWhen));
+    if (item.enabledWhen) for (const key of all) disabled(fieldAt(key), unlessHolds(config, item.enabledWhen));
+    if (item.shownWhen) for (const key of all) hidden(fieldAt(key), unlessHolds(config, item.shownWhen));
     if (item.key) {
       const checkbox = fieldAt(item.key) as SchemaPath<boolean>;
       for (const key of inside) hidden(fieldAt(key), { when: ({ valueOf }) => !valueOf(checkbox) });
     }
   }
+}
+
+/** The `when` of a rule that applies while a condition on the config does not hold. */
+function unlessHolds<C extends object>(config: SchemaPathTree<C>, holds: (config: C) => boolean) {
+  return { when: ({ valueOf }: FieldContext<unknown>) => !holds(valueOf(config as SchemaPath<C>)) };
 }
 
 function ownControlOf(option: OwnOption): OwnControl {
@@ -135,12 +139,8 @@ export function fieldOf(form: object, option: { key: string }): FieldTree<unknow
 export function widgetOptionRules<C extends object>(config: SchemaPathTree<C>, options: readonly WidgetOption[]): void {
   for (const option of options) {
     const field = valueAt<SchemaPath<unknown>>(config, option.key);
-    if (option.enabledWhen) {
-      disabled(field, { when: ({ valueOf }) => !option.enabledWhen!(valueOf(config as SchemaPath<C>)) });
-    }
-    if (option.shownWhen) {
-      hidden(field, { when: ({ valueOf }) => !option.shownWhen!(valueOf(config as SchemaPath<C>)) });
-    }
+    if (option.enabledWhen) disabled(field, unlessHolds(config, option.enabledWhen));
+    if (option.shownWhen) hidden(field, unlessHolds(config, option.shownWhen));
     if (option.kind === 'own') {
       ownControlOf(option).rules?.(field as never, config as never);
     } else {

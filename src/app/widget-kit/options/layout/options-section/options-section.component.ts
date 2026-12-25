@@ -1,8 +1,8 @@
 import { afterNextRender, Component, computed, type ElementRef, inject, Injector, input, viewChild } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { FormField, type FieldTree } from '@angular/forms/signals';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
+import { ErrorLabelComponent } from '../error-label/error-label.component';
 
 /**
  * A titled box of options: a 48px title bar, then its content. Its title can be a checkbox (`field`): off, the content is
@@ -18,7 +18,7 @@ import { MatIconModule } from '@angular/material/icon';
   selector: 'options-section',
   templateUrl: './options-section.component.html',
   styleUrl: './options-section.component.scss',
-  imports: [FormField, MatCheckboxModule, MatIconModule, NgTemplateOutlet],
+  imports: [ErrorLabelComponent, FormField, MatCheckboxModule, MatIconModule],
   host: { '[class.invalid]': 'invalid()', '[class.disabled]': 'isDisabled()' }
 })
 export class OptionsSectionComponent {

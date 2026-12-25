@@ -48,6 +48,14 @@ The settings of a field that belong to it, such as the source and sample time of
 
 A disabled section has its title and checkbox at 38 % and says why in its body.
 
+## Phone
+
+KIP has one width breakpoint: a phone, under 600px (Material's compact window). Styles take it from `styles-common/_breakpoints.scss` (`@include breakpoints.phone`, or `phone-portrait`), never a width of their own; code takes CDK's `Breakpoints.XSmall` or `HandsetPortrait`, the same widths, so styles and code switch together.
+
+## Touch screens
+
+A touch screen keeps a hover after a tap, or a scroll that starts on an item, and a tap leaves a focus. So the hover state shows only with a pointer that hovers (`@media (hover: hover)`), the focus state only with the keyboard (`:focus-visible`), and nothing gets the browser's tap highlight (`-webkit-tap-highlight-color: transparent`). With a mouse, the hover is Material's state layer (`on-surface` at the hover opacity) on the whole item. KIP's tiles (`_tile.scss`) and the cards of Add Widget do it themselves; `styles.scss` does it for Material's menus and the lists of a select or an autocomplete.
+
 ## Page margins
 
 The margin around a page's content, under its header, depends on what the user does there:

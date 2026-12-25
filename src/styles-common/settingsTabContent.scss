@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use './breakpoints';
 
 
 .form-card {
@@ -82,7 +83,7 @@
   > :not(.settings-tab-intro) {
     margin-inline-start: var(--kip-page-gap);
 
-    @media (max-width: 599.98px) {
+    @include breakpoints.phone {
       margin-inline-start: 0;
     }
   }
@@ -114,7 +115,7 @@
     font: var(--mat-sys-body-medium);
     letter-spacing: var(--mat-sys-body-medium-tracking);
 
-    @media (max-width: 599.98px) and (orientation: portrait) {
+    @include breakpoints.phone-portrait {
       display: none;
     }
   }

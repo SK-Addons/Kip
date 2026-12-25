@@ -1,12 +1,12 @@
+@use '../../../../styles-common/options';
+
 :host {
   display: block;
 }
 
 // An autocomplete option: the path, and under it its description as supporting text (on-surface-variant).
 .path-option-description {
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-on-surface-variant);
+  @include options.item-detail;
 }
 
 .path-field {
@@ -25,16 +25,7 @@
 
 // Data Source and Sample Time: the path's own settings, a group inset 16px under it, in the columns of the dialog.
 .settings {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 24px;
   padding: 4px 0 0 16px;
-}
-
-@media (max-width: 599.98px) {
-  .settings {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 // A unit of the filter, as a path in the list of paths: its quantity, and under it its symbol in supporting text. Two lines
@@ -45,13 +36,9 @@
 }
 
 .unit-name {
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-on-surface);
+  @include options.item-name;
 }
 
 .unit-symbol {
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-on-surface-variant);
+  @include options.item-detail;
 }

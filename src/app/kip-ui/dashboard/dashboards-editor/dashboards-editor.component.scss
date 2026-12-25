@@ -1,4 +1,5 @@
 @use '../../../../styles-common/tile' as *;
+@use '../../../../styles-common/breakpoints';
 
 :host {
   display: block;
@@ -30,7 +31,7 @@
   text-align: center;
 }
 
-@media (max-width: 600px) and (orientation: portrait) {
+@include breakpoints.phone-portrait {
   .dashboard-manage {
     padding: 0px 70px;
   }

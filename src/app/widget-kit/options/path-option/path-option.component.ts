@@ -13,6 +13,7 @@ import { filter, merge, skip } from 'rxjs';
 import { DataService } from '../../../core/data/data.service';
 import { ISkBaseUnit, UnitsService } from '../../../core/data/units.service';
 import type { PathSettings, PathSpec } from '../../../core/widget/widget-options';
+import { OptionsGridComponent } from '../layout/options-grid/options-grid.component';
 import { NumberFieldDirective } from '../number-field/number-field.directive';
 import { chosenPath } from './chosen-path';
 import { choosePath, type PathChoice, sourcesOf, suitablePaths } from './path-rules';
@@ -30,7 +31,7 @@ const UNITLESS: ISkBaseUnit = { unit: 'unitless', properties: { display: '(null)
   selector: 'path-option',
   templateUrl: './path-option.component.html',
   styleUrl: './path-option.component.scss',
-  imports: [FormField, NumberFieldDirective, MatAutocompleteModule, MatFormFieldModule, MatIconButton, MatIconModule, MatInputModule, MatMenuModule, MatSelectModule]
+  imports: [FormField, NumberFieldDirective, MatAutocompleteModule, MatFormFieldModule, MatIconButton, MatIconModule, MatInputModule, MatMenuModule, MatSelectModule, OptionsGridComponent]
 })
 export class PathOptionComponent {
   private readonly data = inject(DataService);

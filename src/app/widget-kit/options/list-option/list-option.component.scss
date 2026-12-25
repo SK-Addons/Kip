@@ -1,5 +1,7 @@
 :host {
   display: block;
+  // In an options-grid, a list takes the whole row.
+  grid-column: 1 / -1;
 }
 
 .item {

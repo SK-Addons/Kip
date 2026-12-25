@@ -1,0 +1,15 @@
+@use '../../../../../styles-common/options';
+
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+:host(.invalid) {
+  color: var(--mat-sys-error);
+}
+
+.error-icon {
+  @include options.text-icon;
+}

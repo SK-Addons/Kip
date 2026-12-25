@@ -1,4 +1,6 @@
 @use '@angular/material' as mat;
+@use '../../../../styles-common/options';
+@use '../../../../styles-common/breakpoints';
 
 // A row of a list: the path's name over the path, and the unit at the end, 16px apart.
 :host {
@@ -23,15 +25,11 @@
 }
 
 .leaf {
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-on-surface);
+  @include options.item-name;
 }
 
 .detail {
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-on-surface-variant);
+  @include options.item-detail;
 
   &.error {
     color: var(--mat-sys-error);
@@ -45,7 +43,7 @@
   @include mat.form-field-density(-2);
 }
 
-@media (max-width: 599.98px) {
+@include breakpoints.phone {
   .unit-field {
     width: 136px;
   }

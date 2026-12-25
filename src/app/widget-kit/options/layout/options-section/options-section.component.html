@@ -1,10 +1,10 @@
 <h3 #title class="title">
   @if (field(); as checkbox) {
     <mat-checkbox class="title-checkbox" [formField]="checkbox" (change)="keepTitleInView()">
-      <ng-container *ngTemplateOutlet="titleText" />
+      <options-error-label [label]="label()" [invalid]="invalid()" />
     </mat-checkbox>
   } @else {
-    <ng-container *ngTemplateOutlet="titleText" />
+    <options-error-label [label]="label()" [invalid]="invalid()" />
   }
 </h3>
 @if (hint() || (isDisabled() && disabledHint()) || open()) {
@@ -23,13 +23,3 @@
     }
   </div>
 }
-
-<ng-template #titleText>
-  @if (invalid()) {
-    <mat-icon class="error-icon" aria-hidden="true">error</mat-icon>
-  }
-  {{ label() }}
-  @if (invalid()) {
-    <span class="cdk-visually-hidden">(has errors)</span>
-  }
-</ng-template>

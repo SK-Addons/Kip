@@ -18,6 +18,7 @@
 
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use './styles-common/breakpoints';
 
 :root {
   // Create KIP M3 token variables
@@ -365,7 +366,7 @@ body {
   ));
 }
 
-@media (max-width: 599.98px) {
+@include breakpoints.phone {
   .cdk-overlay-pane.kip-dialog-flow {
     width: 100vw !important;
     height: 100dvh !important;
@@ -376,6 +377,31 @@ body {
       container-shape: 0,
       container-small-max-width: 100vw,
     ));
+  }
+}
+
+// Lists of choices, Material's menus and the panels of a select or an autocomplete, on a touch screen: a tap or a scroll
+// leaves a hover, and a tap or a menu opened by touch a focus, on the item under the finger. Their state layers show only
+// with a pointer that hovers and with the keyboard, as KIP's tiles and cards (docs/app-styling.md, Touch screens). The
+// overlay container makes these rules win over Material's.
+@media (hover: none) {
+  .cdk-overlay-container {
+    .mat-mdc-menu-item,
+    .mat-mdc-option {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .mat-mdc-menu-item:not([disabled]):hover,
+    .mat-mdc-menu-item:not([disabled]).cdk-program-focused,
+    .mat-mdc-option:hover:not(.mdc-list-item--disabled),
+    .mat-mdc-option.mdc-list-item:focus:not(.mat-mdc-option-active) {
+      background-color: transparent;
+    }
+
+    // Material drops the colour of the option chosen while it has a hover or a focus.
+    .mat-mdc-option.mdc-list-item--selected:not(.mdc-list-item--disabled, .mat-mdc-option-active, .mat-mdc-option-multiple):is(:hover, :focus) {
+      background-color: var(--mat-option-selected-state-layer-color, var(--mat-sys-secondary-container));
+    }
   }
 }
 

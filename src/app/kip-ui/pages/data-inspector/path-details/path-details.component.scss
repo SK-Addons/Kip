@@ -1,3 +1,5 @@
+@use '../../../../../styles-common/breakpoints';
+
 // The details of one path. Material roles and type scale only; stale look from the KIP stale rules.
 :host {
   display: flex;
@@ -258,7 +260,7 @@
 }
 
 // On a phone: "Show as" on top, full width, the sources under it across the width.
-@media (max-width: 599px) {
+@include breakpoints.phone {
   .values {
     flex-direction: column;
     align-items: stretch;
