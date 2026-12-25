@@ -1,32 +1,67 @@
+// The side paddings of a body's content, which it takes from here: of its text, and of its row of tabs, which goes edge to
+// edge.
+:host {
+  --kip-shell-padding: 24px;
+  --kip-shell-tab-padding: 12px;
+}
+
+:host(.compact) {
+  --kip-shell-padding: 16px;
+  --kip-shell-tab-padding: 0px;
+}
+
+// The header on a large screen: (←) · title · ✕. Material 3 puts the headline 24px from the top of a dialog.
 .header {
   display: flex;
   align-items: center;
-}
-
-.title {
-  flex: 1;
-  min-width: 0;
+  gap: 8px;
+  padding: 20px 12px 8px 24px;
 }
 
 .back {
-  margin-left: 12px;
+  margin-left: -12px;
+}
 
-  // The arrow takes the title's space before it.
-  + .title {
-    padding-left: 4px;
+.title.mat-mdc-dialog-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  // Material's line-height trick for a title over text: no use in a bar.
+  &::before {
+    display: none;
   }
 }
 
+.header .title {
+  font: var(--mat-sys-headline-small);
+  letter-spacing: var(--mat-sys-headline-small-tracking);
+}
+
 .title-icon {
-  position: relative;
-  top: 12px;
   width: 42px;
   height: 42px;
+  margin-right: 8px;
+  vertical-align: middle;
   object-fit: contain;
 }
 
-.close {
-  margin-right: 15px;
+// The top bar of a full-screen dialog on a phone: ✕ or ← · title · its action.
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  padding: 0 4px;
+
+  .title {
+    font: var(--mat-sys-title-large);
+    letter-spacing: var(--mat-sys-title-large-tracking);
+  }
 }
 
 // Its height is kept while nothing loads, so the body does not move.
@@ -38,4 +73,9 @@
 .body.mat-mdc-dialog-content {
   max-height: none;
   min-height: 0;
+}
+
+// Material puts 8px between the buttons.
+.actions.mat-mdc-dialog-actions {
+  padding: 12px 24px 20px;
 }

@@ -1,40 +1,23 @@
-<div class="item-container" role="button" tabindex="0" [attr.aria-disabled]="!pluginDependencyValid() ? 'true' : null">
-  <div class="item-icon">
-    <mat-icon
-      [svgIcon]="svgIcon()"
-      [style.width.px]="iconSize()"
-      [style.height.px]="iconSize()"
-      aria-hidden="false"
-    ></mat-icon>
-  </div>
-  <div class="item-label">
-    <p class="title no-text-select" [style]="pluginsStatus().length > 0 ? 'margin-bottom:0px; margin-top: 4px' : ''">{{ name() }}</p>
-    @if (pluginsStatus().length > 0) {
-      <div class="dependency no-text-select" [style]="pluginsStatus().length > 0 ? 'margin-bottom: 8px;margin-top: 4px;' : ''">
-        <span [class]="!pluginDependencyValid() ? 'dependency-error' : ''">Plugins:</span>
-        @for (plugin of pluginsStatus(); let last = $last; track $index) {
-          <span
-          [ngClass]="
-            !pluginDependencyValid()
-              ? (plugin.enabled
-                  ? (plugin.required ? 'dependency-required-ok' : 'dependency-optional-ok')
-                  : (plugin.required ? 'dependency-required-error' : 'dependency-optional-error'))
-                : (plugin.required
-                  ? 'dependency-required-ok'
-                  : (plugin.enabled ? 'dependency-optional-ok' : 'dependency-optional-missing-met'))
-          "
-            [attr.title]="plugin.required ? 'Required' : 'Optional'"
-          >
-            {{ plugin.enabled ? '✔' : '✖' }} {{ plugin.name }}{{ plugin.disabled ? ' (disabled)' : '' }}
-            <span class="plugin-type-label">{{ plugin.required ? '' : '(optional)' }}</span>
-          </span>
-          @if (!last) {<span>, </span>}
-        }
-        @if (dependencyHint(); as hint) {
-          <span class="dependency-hint"> · {{ hint }}</span>
-        }
-      </div>
+@let item = widget();
+<button type="button" class="head" [attr.aria-disabled]="item.isDependencyValid ? null : 'true'">
+  <mat-icon class="icon" [svgIcon]="item.selector" aria-hidden="true" />
+  <span class="text">
+    <span class="name">{{ item.name }}</span>
+    <span class="description" [title]="item.description">{{ item.description }}</span>
+  </span>
+</button>
+@if (rows().length) {
+  <div class="plugins">
+    @for (row of rows(); track row.name) {
+      <span class="role">{{ row.role }}</span>
+      <span class="plugin" [title]="row.title">{{ row.name }}</span>
+      <span class="state"><span [class]="'dot ' + row.state" aria-hidden="true"></span>{{ row.stateText }}</span>
     }
-    <span class="description no-text-select">{{ description() }}</span>
   </div>
-</div>
+}
+@if (item.verdict; as verdict) {
+  <p class="verdict" [class.fixable]="verdict.kind === 'action'" role="status">
+    <mat-icon class="verdict-icon" aria-hidden="true">{{ verdict.kind === 'locked' ? 'lock' : 'info' }}</mat-icon>
+    {{ verdict.text }}
+  </p>
+}

@@ -6,21 +6,32 @@ import { followedConfig } from './widget-paths';
 import { WIDGET_CATEGORIES, WIDGET_DEFINITIONS, type WidgetDefinition } from './widget-definition';
 
 /** A plugin a widget needs, as the widget list shows it. */
+/** A plugin on the server: enabled, installed but off, not installed, or not known when the server could not be asked. */
+export type TPluginState = 'on' | 'off' | 'missing' | 'unknown';
+
 export interface IWidgetPluginStatus {
   name: string;
-  /** Met for this session: installed for an administrator (who can enable it when adding), enabled for anyone else. */
-  enabled: boolean;
+  /** The widget needs it; otherwise it needs one of its any-of plugins. */
   required: boolean;
-  /** Installed on the server but not enabled. */
-  disabled: boolean;
+  state: TPluginState;
+}
+
+/** Why a widget cannot be chosen, and who can change that. */
+export interface IWidgetVerdict {
+  text: string;
+  /** `action`: this session can; `locked`: only an administrator can; `unknown`: the server's plugins could not be read. */
+  kind: 'action' | 'locked' | 'unknown';
 }
 
 export interface WidgetWithPluginStatus extends WidgetDefinition {
-  /** The widget can be chosen: its plugins are met for this session (see `IWidgetPluginStatus.enabled`). */
+  /**
+   * The widget can be chosen: its plugins are on, or installed for an administrator, who can turn them on when adding it.
+   * An any-of widget needs one of them.
+   */
   isDependencyValid: boolean;
   pluginsStatus: IWidgetPluginStatus[];
-  /** What to do when the widget cannot be chosen and only an administrator can fix it; null otherwise. */
-  dependencyHint: string | null;
+  /** Why it cannot be chosen; null when it can. */
+  verdict: IWidgetVerdict | null;
 }
 
 /**
@@ -88,8 +99,8 @@ export class WidgetService {
    * The plugins' state comes from the list every session may read (`getPluginStates`), read once. A plugin is met
    * when it is installed, for an administrator (who can enable it when adding the widget), and when it is enabled,
    * for anyone else (D16 in `session-scenarios.md`). A widget can be chosen when all its required plugins are met and,
-   * with any-of plugins, at least one of them. When a non-administrator cannot choose it, `dependencyHint` says
-   * whether an administrator must enable or install a plugin.
+   * with any-of plugins, at least one of them. When it cannot be chosen, `verdict` says what is missing, and whether
+   * only an administrator can fix it.
    *
    * @returns Promise resolving to an array of WidgetWithPluginStatus objects.
    *
@@ -107,23 +118,43 @@ export class WidgetService {
     const states = allDeps.size ? await this._pluginConfig.getPluginStates() : null;
     // An administrator can enable an installed plugin when adding the widget; anyone else needs it enabled.
     const admin = this._auth.isAdmin();
-    const statusOf = (name: string, required: boolean): IWidgetPluginStatus => {
-      const installed = states?.has(name) ?? false;
-      const enabled = states?.get(name) === true;
-      return { name, required, enabled: admin ? installed : enabled, disabled: installed && !enabled };
-    };
+    const statusOf = (name: string, required: boolean): IWidgetPluginStatus =>
+      ({ name, required, state: !states ? 'unknown' : !states.has(name) ? 'missing' : states.get(name) ? 'on' : 'off' });
+    const usable = ({ state }: IWidgetPluginStatus): boolean => state === 'on' || (admin && state === 'off');
 
     return this._definitions.map(widget => {
-      const requiredStatus = (widget.requiredPlugins || []).map(dep => statusOf(dep, true));
-      const anyOfStatus = (widget.anyOfPlugins || []).map(dep => statusOf(dep, false));
-      const isDependencyValid = requiredStatus.every(p => p.enabled) && (anyOfStatus.length === 0 || anyOfStatus.some(p => p.enabled));
-      let dependencyHint: string | null = null;
-      if (!isDependencyValid && !admin) {
-        const unmet = [...requiredStatus.filter(p => !p.enabled), ...(anyOfStatus.some(p => p.enabled) ? [] : anyOfStatus)];
-        dependencyHint = unmet.every(p => p.disabled) ? 'an admin must enable it' : 'an admin must install it';
-      }
-      return { ...widget, isDependencyValid, pluginsStatus: [...requiredStatus, ...anyOfStatus], dependencyHint };
+      const required = (widget.requiredPlugins || []).map(dep => statusOf(dep, true));
+      const anyOf = (widget.anyOfPlugins || []).map(dep => statusOf(dep, false));
+      const isDependencyValid = required.every(usable) && (anyOf.length === 0 || anyOf.some(usable));
+      return { ...widget, isDependencyValid, pluginsStatus: [...required, ...anyOf], verdict: isDependencyValid ? null : verdictOf(required, anyOf, usable, admin) };
     });
   }
 
+}
+
+/**
+ * What is missing for a widget that cannot be chosen, every step of it, said for an administrator or for anyone else.
+ *
+ * @example verdictOf([racer], [], usable, false) // { text: 'An admin must turn on signalk-racer.', kind: 'locked' }
+ */
+function verdictOf(
+  required: IWidgetPluginStatus[], anyOf: IWidgetPluginStatus[], usable: (plugin: IWidgetPluginStatus) => boolean, admin: boolean
+): IWidgetVerdict {
+  if ([...required, ...anyOf].some(plugin => plugin.state === 'unknown')) {
+    return { text: 'The server\'s plugins could not be read. Try again later.', kind: 'unknown' };
+  }
+  const named = (plugins: IWidgetPluginStatus[]): string => plugins.map(plugin => plugin.name).join(', ');
+  const steps: string[] = [];
+  const missing = required.filter(plugin => plugin.state === 'missing');
+  if (missing.length) steps.push(`install ${named(missing)}`);
+  const off = required.filter(plugin => !usable(plugin) && plugin.state === 'off');
+  if (off.length) steps.push(`turn on ${named(off)}`);
+  if (anyOf.length && !anyOf.some(usable)) {
+    const offAnyOf = anyOf.filter(plugin => plugin.state === 'off');
+    steps.push(offAnyOf.length ? `turn on one of ${named(offAnyOf)}` : `install one of ${named(anyOf)}`);
+  }
+  const all = steps.join(', then ');
+  return admin
+    ? { text: `${all.charAt(0).toUpperCase()}${all.slice(1)} to add this widget.`, kind: 'action' }
+    : { text: `An admin must ${all}.`, kind: 'locked' };
 }

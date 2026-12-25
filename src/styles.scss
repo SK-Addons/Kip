@@ -16,6 +16,7 @@
 // KIP's look of stale data: a widget's veil, and the dashboard's when the connection is lost
 @use './styles-common/stale-data';
 
+@use 'sass:map';
 @use '@angular/material' as mat;
 
 :root {
@@ -335,6 +336,54 @@ body {
 
 .dialogBackdrop {
   background-color: rgba(0, 0, 0, 0.75);
+}
+
+// The panel of KIP's dialog shell, as Material 3 draws a dialog: on surface-container-high, so the cards and fields in it
+// stand out, its text in on-surface (secondary text sets on-surface-variant itself); its tabs show the active one in
+// primary, the others in on-surface-variant.
+.kip-dialog-shell {
+  @include mat.dialog-overrides((
+    container-color: var(--mat-sys-surface-container-high),
+    supporting-text-color: var(--mat-sys-on-surface),
+  ));
+  @include mat.tabs-overrides((
+    active-label-text-color: var(--mat-sys-primary),
+    active-focus-label-text-color: var(--mat-sys-primary),
+    active-hover-label-text-color: var(--mat-sys-primary),
+    inactive-label-text-color: var(--mat-sys-on-surface-variant),
+    inactive-focus-label-text-color: var(--mat-sys-on-surface),
+    inactive-hover-label-text-color: var(--mat-sys-on-surface),
+  ));
+}
+
+// Add Widget and the options of a widget: their body's content pads itself, its tabs edge to edge. On a phone, the
+// dialog takes the whole screen, without corners (Material 3's full-screen dialog).
+.kip-dialog-flow {
+  @include mat.dialog-overrides((
+    content-padding: 0,
+    with-actions-content-padding: 0,
+  ));
+}
+
+@media (max-width: 599.98px) {
+  .cdk-overlay-pane.kip-dialog-flow {
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-width: none !important;
+    max-height: none !important;
+
+    @include mat.dialog-overrides((
+      container-shape: 0,
+      container-small-max-width: 100vw,
+    ));
+  }
+}
+
+// The dark theme's on-surface-variant (neutral-variant 90) is nearly its on-surface: in the shell, secondary text
+// (descriptions, plugins, hints) takes neutral-variant 70, a step lower, as in the mock-up. The light and night themes
+// keep theirs.
+body:not(.light-theme):not(.night-theme) .kip-dialog-shell {
+  --mat-sys-on-surface-variant: #{map.get(dark.$primary-palette, neutral-variant, 70)};
 }
 
 /*************************************************************************

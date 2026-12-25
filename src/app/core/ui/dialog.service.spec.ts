@@ -47,9 +47,12 @@ describe('DialogService', () => {
     await service.openWidgetOptions(config, undefined, widget);
 
     expect(open.mock.calls[0][0]).toBe(DialogShellComponent);
-    expect(open.mock.calls[0][1]?.maxHeight).toBe('95dvh');
+    // One size, within the screen; full screen on a phone.
+    expect(open.mock.calls[0][1]).toMatchObject({
+      width: '760px', height: '660px', maxHeight: 'calc(100dvh - 32px)', panelClass: ['kip-dialog-shell', 'kip-dialog-flow']
+    });
     expect(open.mock.calls[0][1]?.data).toEqual({
-      title: 'Widget Options', content: WidgetOptionsFormComponent, action: 'Save',
+      title: 'Widget Options', content: WidgetOptionsFormComponent, action: 'Save', fullScreenOnPhone: true,
       providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { config, widget } }]
     });
   });
@@ -60,7 +63,7 @@ describe('DialogService', () => {
 
     service.openWidgetDialog({ title: 'Target', content: WidgetDialog }, 'ais-dialog-panel').subscribe();
 
-    expect(open.mock.calls[0][1]).toMatchObject({ panelClass: 'ais-dialog-panel', data: { content: WidgetDialog } });
+    expect(open.mock.calls[0][1]).toMatchObject({ panelClass: ['kip-dialog-shell', 'ais-dialog-panel'], data: { content: WidgetDialog } });
   });
 
   it('closes the dialogs it opened, as canceled, and not the ones of another instance', async () => {

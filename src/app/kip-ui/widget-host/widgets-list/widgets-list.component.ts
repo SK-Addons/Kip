@@ -1,14 +1,14 @@
-import { Component, inject, input, signal, OnInit } from '@angular/core';
+import { Component, computed, inject, input, signal, OnInit } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { MatIconRegistry } from '@angular/material/icon';
-import { MatButtonToggleChange, MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatTabsModule } from '@angular/material/tabs';
 import { WidgetWithPluginStatus, WidgetService } from '../../../core/widget/widget.service';
 import type { WidgetDefinition } from '../../../core/widget/widget-definition';
 import { WidgetListCardComponent } from '../widget-list-card/widget-list-card.component';
 
 @Component({
   selector: 'widgets-list',
-  imports: [MatButtonToggleModule, WidgetListCardComponent],
+  imports: [MatTabsModule, WidgetListCardComponent],
   templateUrl: './widgets-list.component.html',
   styleUrl: './widgets-list.component.scss'
 })
@@ -18,28 +18,26 @@ export class WidgetsListComponent implements OnInit {
   private readonly iconRegistry = inject(MatIconRegistry);
   private readonly sanitizer = inject(DomSanitizer);
   private _chosen = false;
-  protected _widgets = inject(WidgetService);
-  private _widgetsList: WidgetWithPluginStatus[] = [];
-  protected filteredWidgetsList = signal<WidgetWithPluginStatus[]>([]);
-  protected _widgetCategory = signal<string>("Core");
-  protected isDependencyValid = signal<boolean>(true);
+  private readonly _widgets = inject(WidgetService);
+  private readonly widgets = signal<WidgetWithPluginStatus[]>([]);
+  protected readonly categories = ['All', ...this._widgets.categories];
+  protected readonly selectedCategory = signal('All');
+  protected readonly shownWidgets = computed(() => {
+    const category = this.selectedCategory();
+    return category === 'All' ? this.widgets() : this.widgets().filter(widget => widget.category === category);
+  });
 
   ngOnInit(): void {
-    this.loadWidgets();
+    void this.loadWidgets();
   }
 
   private async loadWidgets(): Promise<void> {
-    this._widgetsList = await this._widgets.getKipWidgetsWithStatus();
+    const widgets = await this._widgets.getKipWidgetsWithStatus();
     // The icons are in the definitions, part of KIP's own code: safe to show as they are.
-    for (const { selector, icon } of this._widgetsList) {
+    for (const { selector, icon } of widgets) {
       this.iconRegistry.addSvgIconLiteral(selector, this.sanitizer.bypassSecurityTrustHtml(icon));
     }
-    this.filteredWidgetsList.set(this._widgetsList.filter(widget => widget.category === this._widgetCategory()));
-  }
-
-  protected onCategoryChange(category: MatButtonToggleChange): void {
-    this.filteredWidgetsList.set(this._widgetsList.filter(widget => widget.category === category.value));
-    this._widgetCategory.set(category.value);
+    this.widgets.set(widgets);
   }
 
   protected async onSelectWidget(selectedWidget: WidgetWithPluginStatus): Promise<void> {

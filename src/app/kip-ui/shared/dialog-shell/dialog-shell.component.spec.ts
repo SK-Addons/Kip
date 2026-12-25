@@ -1,7 +1,9 @@
 import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { describe, expect, it, vi } from 'vitest';
+import { BehaviorSubject, map } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialogShellComponent, type DialogShellContent, type DialogShellData } from './dialog-shell.component';
 
 @Component({ selector: 'test-body', template: '<p class="body-text">{{ text() }}</p>' })
@@ -19,12 +21,14 @@ describe('DialogShellComponent', () => {
   let fixture: ComponentFixture<DialogShellComponent>;
   const close = vi.fn();
 
+  const phone = new BehaviorSubject(false);
   const open = (data: DialogShellData): HTMLElement => {
     TestBed.configureTestingModule({
       imports: [DialogShellComponent],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: MatDialogRef, useValue: { close } }
+        { provide: MatDialogRef, useValue: { close } },
+        { provide: BreakpointObserver, useValue: { observe: () => phone.pipe(map(matches => ({ matches, breakpoints: {} }))) } }
       ]
     });
     fixture = TestBed.createComponent(DialogShellComponent);
@@ -94,5 +98,38 @@ describe('DialogShellComponent', () => {
     await loading;
     fixture.detectChanges();
     expect(element.querySelector('mat-progress-bar')).toBeNull();
+  });
+
+  describe('on a phone, full screen', () => {
+    beforeEach(() => phone.next(true));
+    afterEach(() => phone.next(false));
+    const buttons = (element: HTMLElement) => [...element.querySelectorAll('.top-bar button')].map(button => button.textContent?.trim());
+
+    it('shows a top bar with ✕ at the left, the title and the main action, and no bottom row', () => {
+      const element = open({ title: 'Widget Options', content: TestFormComponent, action: 'Save', fullScreenOnPhone: true });
+
+      expect(buttons(element)).toEqual(['close', 'Save']);
+      expect(element.querySelector('.top-bar h2')?.textContent).toContain('Widget Options');
+      expect(element.querySelector('mat-dialog-actions')).toBeNull();
+      element.querySelector<HTMLButtonElement>('.top-bar .lead')!.click();
+      expect(close).toHaveBeenLastCalledWith(false);
+    });
+
+    it('puts ← in place of ✕ in a step with the way back', () => {
+      const back = vi.fn();
+      const element = open({ title: 'New Numeric', content: TestFormComponent, action: 'Add', back, fullScreenOnPhone: true });
+
+      element.querySelector<HTMLButtonElement>('.top-bar .lead')!.click();
+
+      expect(buttons(element)).toEqual(['arrow_back', 'Add']);
+      expect(back).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the header of a dialog that is not full screen', () => {
+      const element = open({ title: 'Target', content: TestBodyComponent });
+
+      expect(element.querySelector('.top-bar')).toBeNull();
+      expect(element.querySelector('.header button[aria-label="Close"]')).not.toBeNull();
+    });
   });
 });

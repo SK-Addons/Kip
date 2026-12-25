@@ -1,101 +1,178 @@
+// What cannot be chosen fades; the verdict that says why stays at full strength.
+$disabled-opacity: 0.38;
+
 :host {
-  display: block;
-  text-align: center;
-  -webkit-tap-highlight-color: rgba(0,0,0,0);
-  cursor: pointer;
-  padding: 0px 0px 0px 0px;
-}
-
-.item-container {
+  position: relative;
   display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  width: 100%;
-  height: 100%;
-  margin: 0px;
-  padding: 15px;
-  border: solid 1px var(--mat-sys-outline);
+  // No grey flash of the browser on a tap: the card shows its own states.
+  -webkit-tap-highlight-color: transparent;
+  flex-direction: column;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface);
+}
+
+// The whole card is one target: a press anywhere chooses it, and its hover and focus show on the whole card. The layer
+// lets the pointer through, so the full description and plugin names still show on hover.
+:host::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--mat-sys-corner-medium);
+  pointer-events: none;
+}
+
+:host(:not(.blocked)) {
   cursor: pointer;
 }
 
-.item-container:hover {
-  background-color: var(--mat-sys-inverse-on-surface);
+// Only with a pointer that hovers: a touch screen keeps a hover after a tap, or a scroll that starts on a card.
+@media (hover: hover) {
+  :host(:not(.blocked):hover)::after {
+    background-color: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), transparent);
+  }
 }
 
-.item-container:focus-visible {
-  background-color: var(--mat-sys-surface-bright);
-  outline: -webkit-focus-ring-color auto 0px;
+:host(:has(.head:focus-visible))::after {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: -2px;
 }
 
-.item-icon {
+:host(.blocked) {
+  // The texts fade, not the card's outline nor the block behind them.
+  .head > *,
+  .plugins > * {
+    opacity: $disabled-opacity;
+  }
+}
+
+.head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--mat-sys-corner-medium);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: inherit;
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &[aria-disabled] {
+    cursor: default;
+  }
+}
+
+.icon {
+  flex: none;
   width: 48px;
+  height: 48px;
 }
 
-.item-label {
-  width: calc(100% - 48px);
-  text-align: left;
-  padding-left: 15px;
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-.title {
-  font-size: var(--mat-sys-label-medium-line-height);
+.name {
+  font: var(--mat-sys-title-medium);
+  letter-spacing: var(--mat-sys-title-medium-tracking);
 }
 
 .description {
-  color: var(--mat-sys-outline);
-}
-
-.dependency {
-  color: var(--mat-sys-outline);
-  text-align: start;
-  font-style: italic;
-  font-size: var(--mat-sys-label-large-size);
-}
-
-.dependency-error {
-  color: var(--kip-port-color);
-  font-weight: bold;
-}
-
-.dependency-required-ok {
-  color: var(--kip-starboard-color);
-  font-weight: bold;
-}
-.dependency-required-error {
-  color: var(--kip-port-color);
-  font-weight: bold;
-  text-decoration: underline;
-}
-.dependency-optional-ok {
-  color: var(--kip-starboard-color);
-}
-.dependency-optional-error {
-  color: var(--kip-port-color);
-}
-.dependency-optional-missing-met {
-  color: var(--mat-sys-outline);
-  text-decoration: line-through;
-}
-.dependency-optional-present-met {
-  color: var(--mat-sys-outline);
-}
-.plugin-type-label {
-  font-size: 0.8em;
-  margin-left: 2px;
-  opacity: 0.7;
-}
-
-.dependency-ok {
-  color: var(--kip-starboard-color);
-}
-
-.no-text-select {
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-// What an administrator must do, on the plugins line so the card stays compact.
-.dependency-hint {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
   color: var(--mat-sys-on-surface-variant);
+}
+
+// At the card's bottom, so the blocks of a row line up.
+.plugins {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-auto-rows: minmax(32px, auto);
+  column-gap: 12px;
+  align-items: center;
+  margin: auto 12px 12px;
+  padding: 4px 6px 4px 12px;
+  border-radius: var(--mat-sys-corner-small);
+  background-color: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+}
+
+.role {
+  font: var(--mat-sys-label-small);
+  letter-spacing: var(--mat-sys-label-small-tracking);
+}
+
+.plugin {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 12px 0 10px;
+  white-space: nowrap;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+
+  &.on {
+    background-color: var(--mat-sys-primary);
+  }
+
+  &.off {
+    background-color: var(--kip-zone-warn-color);
+  }
+
+  &.missing {
+    background-color: var(--mat-sys-error);
+  }
+
+  &.unknown {
+    background-color: var(--mat-sys-outline);
+  }
+}
+
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 12px 12px;
+  font: var(--mat-sys-label-small);
+  letter-spacing: var(--mat-sys-label-small-tracking);
+  color: var(--mat-sys-on-surface-variant);
+
+  &.fixable {
+    color: var(--mat-sys-primary);
+  }
+}
+
+.verdict-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
 }

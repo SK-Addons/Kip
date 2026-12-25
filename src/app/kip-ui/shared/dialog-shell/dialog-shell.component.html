@@ -1,20 +1,32 @@
 @let current = step();
-<div class="header">
-  @if (current.back) {
-    <button mat-icon-button type="button" class="back" aria-label="Back" (click)="current.back()">
-      <mat-icon>arrow_back</mat-icon>
+@if (compact()) {
+  <div class="top-bar">
+    <button mat-icon-button type="button" class="lead" [attr.aria-label]="current.back ? 'Back' : 'Close'" (click)="lead()">
+      <mat-icon>{{ current.back ? 'arrow_back' : 'close' }}</mat-icon>
     </button>
-  }
-  <h2 mat-dialog-title class="title">
-    @if (current.iconHref) {
-      <img class="title-icon" [src]="current.iconHref" alt="" aria-hidden="true" />
+    <h2 mat-dialog-title class="title">{{ current.title }}</h2>
+    @if (current.action) {
+      <button mat-button type="button" class="top-action" [disabled]="!canSubmit()" (click)="submit()">{{ current.action }}</button>
     }
-    {{ current.title }}
-  </h2>
-  <button mat-icon-button type="button" class="close" aria-label="Close" [mat-dialog-close]="false">
-    <mat-icon>close</mat-icon>
-  </button>
-</div>
+  </div>
+} @else {
+  <div class="header">
+    @if (current.back) {
+      <button mat-icon-button type="button" class="back" aria-label="Back" (click)="current.back()">
+        <mat-icon>arrow_back</mat-icon>
+      </button>
+    }
+    <h2 mat-dialog-title class="title">
+      @if (current.iconHref) {
+        <img class="title-icon" [src]="current.iconHref" alt="" aria-hidden="true" />
+      }
+      {{ current.title }}
+    </h2>
+    <button mat-icon-button type="button" class="close" aria-label="Close" [mat-dialog-close]="false">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+}
 <div class="progress">
   @if (loading()) {
     <mat-progress-bar mode="indeterminate" aria-label="Loading" />
@@ -23,10 +35,10 @@
 <mat-dialog-content class="body">
   <ng-container *ngComponentOutlet="current.content; inputs: current.inputs ?? {}; injector: injector()" />
 </mat-dialog-content>
-@if (current.action) {
+@if (current.action && !compact()) {
   <mat-divider />
-  <mat-dialog-actions>
-    <button type="button" mat-flat-button [mat-dialog-close]="false">Cancel</button>
+  <mat-dialog-actions class="actions">
+    <button type="button" mat-button [mat-dialog-close]="false">Cancel</button>
     <button type="button" mat-flat-button [disabled]="!canSubmit()" (click)="submit()">{{ current.action }}</button>
   </mat-dialog-actions>
 }

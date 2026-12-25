@@ -34,6 +34,20 @@ export interface IWidgetChoice {
   close(): void;
 }
 
+/** The panel class of the dialog shell's dialogs: their colours (`styles.scss`). */
+const SHELL_PANEL = 'kip-dialog-shell';
+/**
+ * Add Widget and the options of a widget: one size for every step, so the dialog does not jump; full screen on a phone
+ * (`styles.scss`), where the body's content pads itself.
+ */
+const FLOW_DIALOG: MatDialogConfig = {
+  panelClass: [SHELL_PANEL, 'kip-dialog-flow'],
+  width: '760px',
+  height: '660px',
+  maxWidth: 'calc(100vw - 32px)',
+  maxHeight: 'calc(100dvh - 32px)'
+};
+
 /** Whether a dialog is open, and not closing. */
 function isOpen(dialog: MatDialogRef<unknown, unknown>): boolean {
   return dialog.getState() === MatDialogState.OPEN;
@@ -88,14 +102,11 @@ export class DialogService {
    * });
    */
   public openAddWidgetDialog(handle: (choice: IWidgetChoice) => Promise<void>): void {
-    const list: DialogShellData = { title: 'Add Widget', content: WidgetsListComponent, inputs: { choose: (widget: WidgetDefinition) => handle(choiceOf(widget)) } };
-    const dialog = this.open<DialogShellComponent, DialogShellData, WidgetConfig | false>(DialogShellComponent, {
-      data: list,
-      height: 'calc(100% - 30px)',
-      width: 'calc(100% - 30px)',
-      maxWidth: '100%',
-      maxHeight: '100%'
-    });
+    const list: DialogShellData = {
+      title: 'Add Widget', content: WidgetsListComponent, inputs: { choose: (widget: WidgetDefinition) => handle(choiceOf(widget)) },
+      fullScreenOnPhone: true
+    };
+    const dialog = this.open<DialogShellComponent, DialogShellData, WidgetConfig | false>(DialogShellComponent, { ...FLOW_DIALOG, data: list });
     // Kept: the dialog forgets it once closed, and a choice can still be handled then.
     const shell = dialog.componentInstance;
     const choiceOf = (widget: WidgetDefinition): IWidgetChoice => ({
@@ -139,7 +150,8 @@ export class DialogService {
         title,
         content: form.WidgetOptionsFormComponent,
         providers: [{ provide: form.WIDGET_OPTIONS_FORM_DATA, useValue: { config, widget } }],
-        action: 'Save'
+        action: 'Save',
+        fullScreenOnPhone: true
       })
     };
   }
@@ -156,7 +168,7 @@ export class DialogService {
   public openWidgetDialog(data: DialogShellData, panelClass: string): Observable<boolean> {
     return this.open<DialogShellComponent, DialogShellData, boolean>(DialogShellComponent,
       {
-        panelClass,
+        panelClass: [SHELL_PANEL, panelClass],
         data: data,
         height: "",
         width: "",
@@ -347,9 +359,7 @@ export class DialogService {
     const form = await this.loadOptionsForm(widget);
     if (!form.hasOptions(widget)) return undefined;
     return this.open<DialogShellComponent, DialogShellData, WidgetConfig>(DialogShellComponent, {
-      // The body scrolls between the header and Save: the dialog never grows past the screen.
-      minWidth: '50vw', maxWidth: '90vw', maxHeight: '95dvh', closeOnNavigation: true,
-      data: form.step(config, title ?? 'Widget Options')
+      ...FLOW_DIALOG, closeOnNavigation: true, data: form.step(config, title ?? 'Widget Options')
     });
   }
 

@@ -1,10 +1,13 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { NgComponentOutlet } from '@angular/common';
 import { Component, computed, inject, Injector, signal, type Signal, type StaticProvider, type Type, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { map } from 'rxjs';
 
 /** What a dialog shows in KIP's dialog shell: a title, and a component for its body with that component's inputs. */
 export interface DialogShellData {
@@ -21,7 +24,15 @@ export interface DialogShellData {
   action?: string;
   /** Called by the back arrow before the title, which shows only with it: the way to the step before, in the same dialog. */
   back?: () => void;
+  /**
+   * On a phone, the dialog takes the whole screen (`DialogService` sizes it), and the shell shows a top bar instead of
+   * its header and bottom row: ✕ (or ← with `back`), the title, and the main action.
+   */
+  fullScreenOnPhone?: boolean;
 }
+
+/** Under this width, a full-screen dialog takes the whole screen. */
+const PHONE_QUERY = '(max-width: 599.98px)';
 
 /** A body with a main action: the shell's action button calls `submit()`. */
 export interface DialogShellContent {
@@ -43,16 +54,21 @@ export interface DialogShellContent {
   selector: 'dialog-shell',
   imports: [MatButtonModule, MatDialogModule, MatDividerModule, MatIconModule, MatProgressBarModule, NgComponentOutlet],
   templateUrl: './dialog-shell.component.html',
-  styleUrl: './dialog-shell.component.scss'
+  styleUrl: './dialog-shell.component.scss',
+  host: { '[class.compact]': 'compact()' }
 })
 export class DialogShellComponent {
   private readonly parent = inject(Injector);
+  private readonly dialogRef = inject(MatDialogRef);
+  private readonly phone = toSignal(inject(BreakpointObserver).observe(PHONE_QUERY).pipe(map(state => state.matches)), { initialValue: false });
   protected readonly step = signal(inject<DialogShellData>(MAT_DIALOG_DATA));
   protected readonly injector = computed(() => {
     const { providers } = this.step();
     return providers ? Injector.create({ providers, parent: this.parent }) : undefined;
   });
   protected readonly loading = signal(false);
+  /** The phone's top bar instead of the header and the bottom row. */
+  protected readonly compact = computed(() => this.phone() && !!this.step().fullScreenOnPhone);
   private readonly outlet = viewChild(NgComponentOutlet);
   private readonly content = computed(() => {
     this.step();
@@ -88,5 +104,12 @@ export class DialogShellComponent {
 
   protected submit(): void {
     this.content()?.submit();
+  }
+
+  /** The first button of the phone's top bar: back to the step before, or close as canceled. */
+  protected lead(): void {
+    const { back } = this.step();
+    if (back) back();
+    else this.dialogRef.close(false);
   }
 }
