@@ -3,8 +3,7 @@ import type { IKipConcreteSeriesDefinition, IKipSeriesDefinition, IKipTemplateSe
 import type { IWidget } from '../interfaces/widgets-interface';
 import type { WidgetConfig } from '../widget/widget-config';
 import type { WidgetDefinition } from '../widget/widget-definition';
-import { withListPaths } from '../widget/widget-options';
-import { resolvedConfig } from '../widget/widget-paths';
+import { followedConfig } from '../widget/widget-paths';
 import { normalizeTrackedDevices } from '../utils/tracked-devices.util';
 import { isWildcardPath } from '../utils/wildcard-path.util';
 import { datasetsForWidget } from './widget-dataset-orchestrator.service';
@@ -42,7 +41,7 @@ const CHART_SERIES: Record<string, readonly string[]> = {
 export function seriesForWidget(widget: IWidget | null | undefined, definition?: Pick<WidgetDefinition, 'config' | 'automaticHistory'>): IKipSeriesDefinition[] {
   if (!widget?.type || !widget.uuid || definition?.automaticHistory === false) return [];
   const { uuid, type } = widget;
-  const cfg = withListPaths(resolvedConfig(definition?.config, widget.config), definition?.config.OPTIONS);
+  const cfg = followedConfig(definition?.config, widget.config);
 
   const chartSeries = CHART_SERIES[type];
   if (chartSeries) {

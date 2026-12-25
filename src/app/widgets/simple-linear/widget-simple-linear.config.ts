@@ -27,7 +27,7 @@ export const OPTIONS: WidgetOptions<SimpleLinearConfig> = [
   { kind: 'number', key: 'displayScale.lower', label: 'Scale Start', placeholder: 'Enter number...' },
   { kind: 'number', key: 'displayScale.upper', label: 'Scale End', placeholder: 'Enter number...' },
   { kind: 'number', key: 'numInt', label: 'Integer Places', min: 1, max: 5, required: true },
-  { ...DECIMAL_PLACES },
+  DECIMAL_PLACES,
   {
     kind: 'select', key: 'gauge.unitLabelFormat', label: 'Unit Label', wide: true,
     choices: [{ value: 'full', label: 'Full Label' }, { value: 'abr', label: 'First Letter Only' }]

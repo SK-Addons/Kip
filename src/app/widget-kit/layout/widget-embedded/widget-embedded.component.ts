@@ -100,7 +100,7 @@ export class WidgetEmbeddedComponent implements OnInit, OnDestroy {
     const merged = this._runtime?.options();
     if (merged) this.widgetProperties.config = merged;
     // Initial diff-based streams wiring (registrations occur when child calls observe)
-    this._streams?.applyDataConfigDiff?.(merged && this._widgetService.followedConfig(type, merged));
+    this._streams?.applyDataConfigDiff?.(this._runtime?.followed());
 
     if (this.outlet) {
       this.childRef = this.outlet.createComponent(component);

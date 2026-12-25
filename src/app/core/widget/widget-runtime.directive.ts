@@ -1,7 +1,8 @@
 import { Directive, computed, signal } from '@angular/core';
 import type { WidgetConfig } from './widget-config';
 import type { WidgetConfigFile } from './widget-definition';
-import { resolvedConfig } from './widget-paths';
+import { withListPaths } from './widget-options';
+import { resolvedConfig, savedConfig } from './widget-paths';
 
 /**
  * The config a widget works with: its saved config (possibly being edited) over its `DEFAULT_CONFIG`, each path described by
@@ -20,6 +21,16 @@ export class WidgetRuntimeDirective {
     const widget = this.widget();
     const user = this._runtimeConfig();
     return widget || user ? resolvedConfig(widget, user) : undefined;
+  });
+  /** The config as the dashboard saves it (`savedConfig()`). */
+  public readonly saved = computed<WidgetConfig | undefined>(() => {
+    const config = this.options();
+    return config && savedConfig(this.widget(), config);
+  });
+  /** The config whose paths the live data follows, those of the widget's lists included (`withListPaths()`). */
+  public readonly followed = computed<WidgetConfig | undefined>(() => {
+    const config = this.options();
+    return config && withListPaths(config, this.widget()?.OPTIONS);
   });
 
   /** Set (replace) the user runtime portion of the configuration. */

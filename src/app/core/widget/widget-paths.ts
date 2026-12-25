@@ -1,8 +1,8 @@
-import { cloneDeep, merge } from 'lodash-es';
+import { merge, pick, pickBy } from 'lodash-es';
 import type { IWidgetPath } from '../interfaces/widgets-interface';
 import type { WidgetConfig } from './widget-config';
 import type { WidgetConfigFile } from './widget-definition';
-import type { PathSettings, PathSpec } from './widget-options';
+import { type PathSettings, type PathSpec, withListPaths } from './widget-options';
 
 /**
  * What a widget says of one of its paths, in the `PATHS` of its `.config.ts`. It is code: never saved, and it wins over a
@@ -42,7 +42,8 @@ function isFixed(path: PathDescription): boolean {
  * @example const config = resolvedConfig(numeric, { paths: { numericPath: { path: 'self.navigation.speedOverGround' } } });
  */
 export function resolvedConfig(widget: WidgetConfigFile | undefined, saved: WidgetConfig | undefined): WidgetConfig {
-  const config: WidgetConfig = merge(cloneDeep(widget?.DEFAULT_CONFIG ?? {}), cloneDeep(saved ?? {}));
+  // `merge` copies what it takes from both: neither is changed, nor shared with the result.
+  const config: WidgetConfig = merge({}, widget?.DEFAULT_CONFIG, saved);
   if (!widget?.PATHS) return config;
   const paths = Object.fromEntries(Object.entries(widget.PATHS).map(([key, path]) => [key, describedPath(path, config.paths?.[key])]));
   return { ...config, paths };
@@ -73,8 +74,9 @@ export function savedConfig(widget: WidgetConfigFile | undefined, config: Widget
   for (const [key, path] of Object.entries(widget.PATHS)) {
     const settings = config.paths?.[key];
     if (isFixed(path) || !settings) continue;
-    const { convertUnitTo, ...others } = settingsOf(settings);
-    paths[key] = { ...others, ...(path.convertUnitTo === undefined && convertUnitTo !== undefined && { convertUnitTo }) } as PathSettings;
+    const kept = settingsOf(settings);
+    if (path.convertUnitTo !== undefined) delete kept.convertUnitTo;
+    paths[key] = kept as PathSettings;
   }
   const saved: WidgetConfig = { ...config, paths };
   if (!Object.keys(paths).length) delete saved.paths;
@@ -82,5 +84,18 @@ export function savedConfig(widget: WidgetConfigFile | undefined, config: Widget
 }
 
 function settingsOf(path: Partial<IWidgetPath> | undefined): Partial<PathSettings> {
-  return Object.fromEntries(SETTING_KEYS.filter(key => path?.[key] !== undefined).map(key => [key, path![key]]));
+  return pickBy(pick(path, SETTING_KEYS), value => value !== undefined);
+}
+
+/**
+ * The config whose paths a widget follows for live data and history: `resolvedConfig()`, with the paths of its lists
+ * (`withListPaths()`). Not to be saved.
+ *
+ * @param widget The widget's `.config.ts`.
+ * @param saved The config as saved.
+ * @returns A new config.
+ * @example streams.applyDataConfigDiff(followedConfig(switchPanel, widget.config));
+ */
+export function followedConfig(widget: WidgetConfigFile | undefined, saved: WidgetConfig | undefined): WidgetConfig {
+  return withListPaths(resolvedConfig(widget, saved), widget?.OPTIONS);
 }

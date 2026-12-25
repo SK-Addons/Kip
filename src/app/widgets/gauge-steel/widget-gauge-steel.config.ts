@@ -31,7 +31,7 @@ export const PATHS = {
 export const OPTIONS: WidgetOptions<GaugeSteelConfig> = [
   { kind: 'number', key: 'displayScale.lower', label: 'Scale Start', placeholder: 'Enter number...' },
   { kind: 'number', key: 'displayScale.upper', label: 'Scale End', placeholder: 'Enter number...' },
-  { ...DECIMAL_PLACES },
+  DECIMAL_PLACES,
   {
     kind: 'select', key: 'gauge.backgroundColor', label: 'Background Style',
     choices: [

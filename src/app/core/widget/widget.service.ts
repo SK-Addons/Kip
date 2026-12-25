@@ -2,8 +2,7 @@ import { inject, Injectable, Type } from '@angular/core';
 import { PluginConfigClientService } from '../plugin/plugin-config-client.service';
 import { AuthenticationService } from '../session/authentication.service';
 import type { WidgetConfig } from './widget-config';
-import { withListPaths } from './widget-options';
-import { resolvedConfig } from './widget-paths';
+import { followedConfig } from './widget-paths';
 import { WIDGET_CATEGORIES, WIDGET_DEFINITIONS, type WidgetDefinition } from './widget-definition';
 
 /** A plugin a widget needs, as the widget list shows it. */
@@ -72,17 +71,15 @@ export class WidgetService {
   }
 
   /**
-   * The config of a widget with all the paths it follows in `paths`, each described by its `PATHS` (`resolvedConfig()`), those
-   * of its lists included (`withListPaths()`).
+   * The config of a widget with all the paths it follows (`followedConfig()` of `widget-paths.ts`), for its type.
    *
    * @param selector The widget's type.
-   * @param config Its config, as saved or as the widget works with it.
+   * @param config Its config, as saved.
    * @returns The config to follow, not to save.
-   * @example this.streams.applyDataConfigDiff(widgetService.followedConfig('widget-boolean-switch', config));
+   * @example const config = widgetService.followedConfig('widget-boolean-switch', widget.config);
    */
   public followedConfig(selector: string, config: WidgetConfig): WidgetConfig {
-    const widget = this.getDefinition(selector)?.config;
-    return withListPaths(resolvedConfig(widget, config), widget?.OPTIONS);
+    return followedConfig(this.getDefinition(selector)?.config, config);
   }
 
   /**

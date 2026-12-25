@@ -1,5 +1,6 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
+import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
   displayName: 'Chart Label',
@@ -37,7 +38,7 @@ export const OPTIONS: WidgetOptions<DataChartConfig> = [
   { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
   {
     kind: 'group', label: 'Series', options: [
-      { kind: 'number', key: 'numDecimal', label: 'Value Decimal Places', min: 0, max: 5, required: true },
+      { ...DECIMAL_PLACES, label: 'Value Decimal Places' },
       { kind: 'toggle', key: 'showDataPoints', label: 'Display Data Points' },
       { kind: 'toggle', key: 'showAverageData', label: 'Display Moving Average' },
       { kind: 'toggle', key: 'trackAgainstAverage', label: 'Track Against Moving Average', enabledWhen: config => config.showAverageData === true },

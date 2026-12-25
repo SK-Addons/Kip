@@ -75,7 +75,6 @@ describe('WidgetHost2Component', () => {
     let widgetServiceMock: {
         getComponentType: Mock;
         getDefinition: Mock;
-        followedConfig: Mock;
     };
     let testWidget: IWidget;
 
@@ -103,8 +102,7 @@ describe('WidgetHost2Component', () => {
         };
         widgetServiceMock = {
             getComponentType: vi.fn().mockReturnValue(undefined),
-            getDefinition: vi.fn(),
-            followedConfig: vi.fn((_type: string, config: unknown) => config)
+            getDefinition: vi.fn()
         };
 
         await TestBed.configureTestingModule({
@@ -252,8 +250,6 @@ describe('WidgetHost2Component', () => {
             title: 'STW',
             widget: testWidget
         }));
-        // The dialog gets each path described, for the units the widget's code sets.
-        expect(widgetServiceMock.followedConfig).toHaveBeenCalledWith(testWidget.type, testWidget.config);
     });
 
     it('does not open history dialog from context menu when dashboard is unlocked', async () => {

@@ -33,7 +33,7 @@ export const OPTIONS: WidgetOptions<GaugeNgLinearConfig> = [
   { kind: 'number', key: 'displayScale.lower', label: 'Scale Start', placeholder: 'Enter number...' },
   { kind: 'number', key: 'displayScale.upper', label: 'Scale End', placeholder: 'Enter number...' },
   { kind: 'number', key: 'numInt', label: 'Integer Places', min: 1, max: 5, required: true },
-  { ...DECIMAL_PLACES },
+  DECIMAL_PLACES,
   { kind: 'number', key: 'gauge.highlightsWidth', label: 'Highlights Width', min: 0, max: 25, required: true },
   { kind: 'toggle', key: 'gauge.enableNeedle', label: 'Show Needle Indicator' },
   { kind: 'toggle', key: 'gauge.enableTicks', label: 'Show Ticks' },

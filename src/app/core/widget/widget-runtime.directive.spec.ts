@@ -30,6 +30,14 @@ describe('WidgetRuntimeDirective', () => {
     });
   });
 
+  it('gives the config as it is saved, and the one the live data follows', () => {
+    const directive = runtime();
+    directive.initialize(WIDGET, { color: 'blue' });
+
+    expect(directive.saved()).toEqual({ color: 'blue', paths: { speed: { path: 'self.navigation.speedOverGround', source: 'default', sampleTime: 500 } } });
+    expect(directive.followed()?.paths?.['devices']).toMatchObject({ path: 'self.propulsion.*', isPathConfigurable: false });
+  });
+
   it('follows the config the user sets', () => {
     const directive = runtime();
     directive.initialize(WIDGET, {});

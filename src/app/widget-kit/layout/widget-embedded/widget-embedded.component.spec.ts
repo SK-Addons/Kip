@@ -31,7 +31,7 @@ describe('WidgetEmbeddedComponent', () => {
     await TestBed.configureTestingModule({
       imports: [WidgetEmbeddedComponent],
       providers: [
-        { provide: WidgetService, useValue: { getComponentType, getDefinition, followedConfig: (_type: string, config: unknown) => config } },
+        { provide: WidgetService, useValue: { getComponentType, getDefinition } },
         { provide: ThemeService, useValue: { cssThemeColorRoles$: of({ contrast: '#fff' }) } },
         // Mocked so the streams/metadata host directives don't construct the real DataService chain.
         { provide: DataService, useValue: {} },
