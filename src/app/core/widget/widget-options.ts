@@ -93,6 +93,13 @@ export interface DevicesOption<C extends object = object> extends FieldOption<C,
   idParts?: number;
   /** The config holds the ids themselves, instead of an object with the `id` of each device. */
   asIds?: boolean;
+  /** What a device is called, in the line under the choices: `{ one: 'battery', many: 'batteries' }`. */
+  noun: { one: string; many: string };
+  /**
+   * The devices are the members of this, such as `bank`: none chosen is none. Without it, none chosen is every device
+   * found, new ones too.
+   */
+  membersOf?: string;
 }
 
 /** What a widget gives for an option with a control of its own. */

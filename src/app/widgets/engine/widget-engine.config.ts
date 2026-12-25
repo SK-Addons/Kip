@@ -48,7 +48,7 @@ export const OPTIONS: WidgetOptions<EngineConfig> = [
     kind: 'tab', label: 'Engines', options: [
       {
         kind: 'devices', key: 'engine.trackedDevices', label: 'Engine Instances', root: 'propulsion',
-        hint: 'Leave empty to display all discovered engines.'
+        noun: { one: 'engine', many: 'engines' }
       }
     ]
   }

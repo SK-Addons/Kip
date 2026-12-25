@@ -32,7 +32,7 @@ export const OPTIONS: WidgetOptions<AcConfig> = [
     kind: 'tab', label: 'AC', options: [
       {
         kind: 'devices', key: 'ac.trackedDevices', label: 'AC Instances', root: 'electrical.ac',
-        hint: 'Leave empty to display all discovered AC sources.'
+        noun: { one: 'AC source', many: 'AC sources' }
       }
     ]
   }

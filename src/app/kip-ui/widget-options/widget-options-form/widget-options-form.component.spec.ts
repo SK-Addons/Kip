@@ -5,6 +5,7 @@ import type { HarnessLoader } from '@angular/cdk/testing';
 import { MatAutocompleteHarness } from '@angular/material/autocomplete/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatCheckboxHarness } from '@angular/material/checkbox/testing';
+import { MatChipOptionHarness } from '@angular/material/chips/testing';
 import { MatSlideToggleHarness } from '@angular/material/slide-toggle/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
@@ -31,6 +32,7 @@ import * as numeric from '../../../widgets/numeric/widget-numeric.config';
 import * as switchPanel from '../../../widgets/boolean-switch/widget-boolean-switch.config';
 import * as radial from '../../../widgets/gauge-ng-radial/widget-gauge-ng-radial.config';
 import * as steel from '../../../widgets/gauge-steel/widget-gauge-steel.config';
+import * as alternator from '../../../widgets/alternator/widget-alternator.config';
 import * as autopilot from '../../../widgets/autopilot/widget-autopilot.config';
 import * as bms from '../../../widgets/bms/widget-bms.config';
 import * as chart from '../../../widgets/data-chart/widget-data-chart.config';
@@ -762,14 +764,52 @@ describe('WidgetOptionsFormComponent', () => {
   });
 
   describe('devices', () => {
+    const chips = async (label: string) => (await loader.getChildLoader(`mat-chip-listbox[aria-label="${label}"]`)).getAllHarnesses(MatChipOptionHarness);
+    const chip = async (label: string, text: string | RegExp) =>
+      (await loader.getChildLoader(`mat-chip-listbox[aria-label="${label}"]`)).getHarness(MatChipOptionHarness.with({ text }));
+    const pick = async (label: string, text: string | RegExp) => (await chip(label, text)).toggle();
+    const lineUnder = (label: string) => (fixture.nativeElement as HTMLElement)
+      .querySelector(`mat-chip-listbox[aria-label="${label}"]`)?.nextElementSibling?.textContent?.trim();
+
+    it('shows each device found as a chip, and says what the widget shows with those chosen', async () => {
+      await open(bms);
+      await showTab(/BMS/);
+
+      expect(await Promise.all((await chips('Battery Instances')).map(option => option.getText()))).toEqual(['house', 'start']);
+      expect(lineUnder('Battery Instances')).toBe('None chosen: shows every battery found, new ones too.');
+      await pick('Battery Instances', 'house');
+      expect(await (await chip('Battery Instances', 'house')).isSelected()).toBe(true);
+      expect(lineUnder('Battery Instances')).toBe('Shows only the batteries chosen.');
+    });
+
+    it('says how many batteries a bank has', async () => {
+      await open(bms);
+      await showTab(/BMS/);
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Add bank"]')!.click();
+      await fixture.whenStable();
+
+      expect(lineUnder('Battery Members')).toBe('No battery in this bank yet.');
+      await pick('Battery Members', 'house');
+      await pick('Battery Members', 'start');
+      expect(lineUnder('Battery Members')).toBe('2 in this bank.');
+    });
+
+    it('says when no device is found yet', async () => {
+      await open(alternator);
+      await showTab('Alternators');
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('devices-option [role="status"]')?.textContent?.trim())
+        .toBe('No alternators found yet. They show here once Signal K sends their data.');
+    });
+
     it('saves the devices chosen and the banks made of them', async () => {
       await open(bms);
       await showTab(/BMS/);
 
-      await choose('Battery Instances', 'house');
+      await pick('Battery Instances', 'house');
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Add bank"]')!.click();
       await fixture.whenStable();
-      await choose('Battery Members', 'start');
+      await pick('Battery Members', 'start');
       await choose('Connection Mode', 'Series');
 
       expect(get(await save(), 'bms')).toEqual({
@@ -782,9 +822,10 @@ describe('WidgetOptionsFormComponent', () => {
       await open(bms, { bms: { trackedDevices: [{ id: 'spare' }] } });
       await showTab(/BMS/);
 
-      await choose('Battery Instances', 'house');
+      expect(await (await chip('Battery Instances', 'spare · not found now')).isSelected()).toBe(true);
+      await pick('Battery Instances', 'house');
       expect(get(await save(), 'bms.trackedDevices')).toEqual([{ id: 'house' }, { id: 'spare' }]);
-      await choose('Battery Instances', 'spare');
+      await pick('Battery Instances', /^spare/);
       expect(get(await save(), 'bms.trackedDevices')).toEqual([{ id: 'house' }]);
     });
 
@@ -794,7 +835,7 @@ describe('WidgetOptionsFormComponent', () => {
       const names = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.name')].map(name => name.textContent);
       expect(names()).toEqual(['bow', 'roof']);
 
-      await choose('Charger Instances', 'roof');
+      await pick('Charger Instances', 'roof');
       expect(names()).toEqual(['roof']);
       await (await input('Array Rated Power (W)')).setValue('-1');
       expect(await cannotSave()).toBe(true);
@@ -808,7 +849,7 @@ describe('WidgetOptionsFormComponent', () => {
       await showTab(/Solar/);
       expect(await cannotSave()).toBe(true);
 
-      await choose('Charger Instances', 'bow');
+      await pick('Charger Instances', 'bow');
 
       expect(await cannotSave()).toBe(false);
     });

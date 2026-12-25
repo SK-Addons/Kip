@@ -62,6 +62,10 @@ A switch fills its row (`toggle-option`): its label at the start, with what to k
 
 A theme colour is chosen from swatches (`color-option`): 28px dots in 44px targets, the chosen one ringed in `primary`, the arrow keys moving the choice. Its name is in the title ("Color · Blue"), not under the swatches: in the night theme, they all look alike.
 
+## Devices
+
+The devices a widget shows are Material 3 filter chips in their own section (`devices-option`): one per device found, then those chosen that Signal K does not send now ("· not found now"), so they can be taken off. A line in Body Small under them says what the widget shows: none chosen is every device found, new ones too, or for the members of a bank, none. Before any is found, the section says they show once Signal K sends their data.
+
 ## Phone
 
 KIP has one width breakpoint: a phone, under 600px (Material's compact window). Styles take it from `styles-common/_breakpoints.scss` (`@include breakpoints.phone`, or `phone-portrait`), never a width of their own; code takes CDK's `Breakpoints.XSmall` or `HandsetPortrait`, the same widths, so styles and code switch together.

@@ -32,7 +32,10 @@ const BANKS: ListOption<BmsConfig, ElectricalGroupConfig> = {
   kind: 'list', key: 'bms.groups', label: 'Battery Banks', itemLabel: 'bank',
   options: [
     { kind: 'text', key: 'name', label: 'Bank Name', required: true },
-    { kind: 'devices', key: 'memberIds', label: 'Battery Members', root: 'electrical.batteries', asIds: true },
+    {
+      kind: 'devices', key: 'memberIds', label: 'Battery Members', root: 'electrical.batteries', asIds: true,
+      noun: { one: 'battery', many: 'batteries' }, membersOf: 'bank'
+    },
     {
       kind: 'select', key: 'connectionMode', label: 'Connection Mode',
       choices: [{ value: 'parallel', label: 'Parallel' }, { value: 'series', label: 'Series' }]
@@ -50,7 +53,7 @@ export const OPTIONS: WidgetOptions<BmsConfig> = [
     kind: 'tab', label: 'BMS', options: [
       {
         kind: 'devices', key: 'bms.trackedDevices', label: 'Battery Instances', root: 'electrical.batteries',
-        hint: 'Leave empty to display all discovered batteries.'
+        noun: { one: 'battery', many: 'batteries' }
       },
       { kind: 'group', label: 'Battery Banks', options: [BANKS] }
     ]

@@ -64,7 +64,7 @@ export const OPTIONS: WidgetOptions<InverterConfig> = [
     kind: 'tab', label: 'Inverters', options: [
       {
         kind: 'devices', key: 'inverter.trackedDevices', label: 'Inverter Instances', root: 'electrical.inverters',
-        hint: 'Leave empty to display all discovered inverters.'
+        noun: { one: 'inverter', many: 'inverters' }
       }
     ]
   }

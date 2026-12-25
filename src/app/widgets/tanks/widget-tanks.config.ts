@@ -30,7 +30,7 @@ export const OPTIONS: WidgetOptions<TanksConfig> = [
     kind: 'tab', label: 'Tanks', options: [
       {
         kind: 'devices', key: 'tank.trackedDevices', label: 'Tank Instances', root: 'tanks', idParts: 2,
-        hint: 'Leave empty to display all discovered tanks.'
+        noun: { one: 'tank', many: 'tanks' }
       }
     ]
   }

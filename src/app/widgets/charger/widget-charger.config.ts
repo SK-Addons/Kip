@@ -29,7 +29,7 @@ export const OPTIONS: WidgetOptions<ChargerConfig> = [
     kind: 'tab', label: 'Chargers', options: [
       {
         kind: 'devices', key: 'charger.trackedDevices', label: 'Charger Instances', root: 'electrical.chargers',
-        hint: 'Leave empty to display all discovered chargers.'
+        noun: { one: 'charger', many: 'chargers' }
       }
     ]
   }

@@ -1,0 +1,30 @@
+@use '../../../../styles-common/options';
+
+:host {
+  display: block;
+}
+
+// Material 3's filter chips, 8px apart, each row as tall as a touch target.
+mat-chip-listbox ::ng-deep .mdc-evolution-chip-set__chips {
+  gap: 0 8px;
+  margin-left: 0;
+}
+
+mat-chip-option {
+  margin: 8px 0;
+}
+
+// A device chosen that Signal K does not send now: it can still be taken off.
+.gone {
+  font-weight: 400;
+}
+
+// What the widget shows with the devices chosen.
+.line {
+  @include options.item-detail;
+  margin: 0;
+}
+
+.empty {
+  @include options.supporting-line;
+}

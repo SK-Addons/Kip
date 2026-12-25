@@ -26,7 +26,7 @@ export const OPTIONS: WidgetOptions<AlternatorConfig> = [
     kind: 'tab', label: 'Alternators', options: [
       {
         kind: 'devices', key: 'alternator.trackedDevices', label: 'Alternator Instances', root: 'electrical.alternators',
-        hint: 'Leave empty to display all discovered alternators.'
+        noun: { one: 'alternator', many: 'alternators' }
       }
     ]
   }
