@@ -9,15 +9,14 @@ import { UUID } from '../../../core/utils/uuid.util';
 import { ToastService } from '../../../core/ui/toast.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
-import { DialogService } from '../../../core/ui/dialog.service';
+import { DialogService, type IWidgetChoice } from '../../../core/ui/dialog.service';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { fromEvent } from 'rxjs';
+import { firstValueFrom, fromEvent } from 'rxjs';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { WidgetService } from '../../../core/widget/widget.service';
 import { widgetSize, type WidgetDefinition } from '../../../core/widget/widget-definition';
 import { blockingPlugins } from '../../../core/widget/widget-plugins.util';
-import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import type { WidgetConfig } from '../../../core/widget/widget-config';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { Router } from '@angular/router';
@@ -65,7 +64,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   private readonly _drag = inject(DragStateService);
   private readonly _pluginConfig = inject(PluginConfigClientService);
   private readonly _widgets = inject(WidgetService);
-  private readonly _widgetEdit = inject(WidgetEditService);
   private readonly auth = inject(AuthenticationService);
   protected readonly _router = inject(Router);
   protected readonly gridIsEmpty = signal<boolean>(true);
@@ -486,23 +484,20 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   private openAddWidgetDialog(grid: GridStack, x: number, y: number): void {
-    this._dialog.openSelectWidgetDialog().subscribe(async choice => {
-      if (!choice) return;
-      try {
-        await this.tryAddWidgetWithDependencyChecks(grid, choice.widget, x, y);
-      } finally {
-        // Once the options are open over the list, or a message says why they are not.
-        choice.closeList();
-      }
-    });
+    this._dialog.openAddWidgetDialog(choice => this.addChosenWidget(grid, choice, x, y));
   }
 
-  private async tryAddWidgetWithDependencyChecks(grid: GridStack, widget: WidgetDefinition, x: number, y: number): Promise<void> {
+  /**
+   * Checks the widget chosen in the Add Widget dialog, then shows its options in the dialog and adds it. A check that
+   * fails says why, and the list stays open for another choice.
+   */
+  private async addChosenWidget(grid: GridStack, choice: IWidgetChoice, x: number, y: number): Promise<void> {
+    const { widget } = choice;
     const needsPlugins = (widget.requiredPlugins?.length ?? 0) + (widget.anyOfPlugins?.length ?? 0) > 0;
-    const states = needsPlugins ? await this._pluginConfig.getPluginStates() : null;
+    const states = needsPlugins ? await choice.whileLoading(this._pluginConfig.getPluginStates()) : null;
     const blocking = blockingPlugins(widget, states);
     if (blocking.required.length > 0) {
-      this.promptEnableRequiredPlugins(grid, widget, x, y, blocking.required);
+      await this.promptEnableRequiredPlugins(grid, choice, x, y, blocking.required);
       return;
     }
 
@@ -512,8 +507,11 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     }
 
     // The checks can wait for the user: meanwhile, the edit can end and the group can be deleted.
-    if (!this.isStillEditable(grid)) return;
-    await this.addWidgetToGrid(grid, widget, x, y);
+    if (!this.isStillEditable(grid)) {
+      choice.close();
+      return;
+    }
+    await this.addWidgetToGrid(grid, choice, x, y);
   }
 
   /** Tells the user when a place they chose is gone. A grid that gridstack has destroyed has no engine. */
@@ -533,25 +531,22 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     );
   }
 
-  private promptEnableRequiredPlugins(grid: GridStack, widget: WidgetDefinition, x: number, y: number, disabledRequiredPlugins: string[]): void {
+  /** Offers an administrator to enable the plugins. The choice is handled until the toast is answered: no other one meanwhile. */
+  private async promptEnableRequiredPlugins(grid: GridStack, choice: IWidgetChoice, x: number, y: number, disabledRequiredPlugins: string[]): Promise<void> {
     const pluginLabel = disabledRequiredPlugins.join(', ');
     const plural = disabledRequiredPlugins.length > 1;
-    const message = `Cannot add "${widget.name}" widget until required plugin${plural ? 's are' : ' is'} enabled: ${pluginLabel}.`;
+    const message = `Cannot add "${choice.widget.name}" widget until required plugin${plural ? 's are' : ' is'} enabled: ${pluginLabel}.`;
     if (!this.auth.isAdmin()) {
       this.toast.acknowledge(`${message} You are not an administrator: ask one to enable ${plural ? 'them' : 'it'}.`);
       return;
     }
     const toastRef = this.toast.show(message, 0, false, 'issue', 'Enable');
-
-    toastRef.onAction()
-      .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe(() => {
-        void this.enableRequiredPluginsAndAddWidget(grid, widget, x, y, disabledRequiredPlugins);
-      });
+    const { dismissedByAction } = await firstValueFrom(toastRef.afterDismissed());
+    if (dismissedByAction) await this.enableRequiredPluginsAndAddWidget(grid, choice, x, y, disabledRequiredPlugins);
   }
 
-  private async enableRequiredPluginsAndAddWidget(grid: GridStack, widget: WidgetDefinition, x: number, y: number, pluginIds: string[]): Promise<void> {
-    const failedPlugins = await this._pluginConfig.enablePlugins(pluginIds);
+  private async enableRequiredPluginsAndAddWidget(grid: GridStack, choice: IWidgetChoice, x: number, y: number, pluginIds: string[]): Promise<void> {
+    const failedPlugins = await choice.whileLoading(this._pluginConfig.enablePlugins(pluginIds));
     if (failedPlugins.length > 0) {
       this.toast.show(
         `Failed to enable required plugin${failedPlugins.length > 1 ? 's' : ''}: ${failedPlugins.join(', ')}.`,
@@ -569,44 +564,56 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       'confirmation'
     );
 
-    await this.tryAddWidgetWithDependencyChecks(grid, widget, x, y);
+    await this.addChosenWidget(grid, choice, x, y);
   }
 
   /**
-   * Opens the options of the chosen widget before it exists: Save adds it, configured, around the pressed cell;
-   * Cancel adds nothing. A dashboard without room for it says so before the options open.
+   * Shows the options of the chosen widget before it exists, in the Add Widget dialog: Add adds it, configured, around
+   * the pressed cell; Cancel adds nothing, and the back arrow goes back to the list. A dashboard without room for it
+   * says so before the options show.
    */
-  private async addWidgetToGrid(grid: GridStack, widget: WidgetDefinition, x: number, y: number): Promise<void> {
+  private async addWidgetToGrid(grid: GridStack, choice: IWidgetChoice, x: number, y: number): Promise<void> {
+    const { widget } = choice;
     if (!this.findWidgetPlace(grid, widget, x, y)) {
       this.showNoPlaceFor(widget);
       return;
     }
 
     const isGroup = widget.selector === groupWidget.selector;
-    const config = await this.getNewWidgetConfig(widget, isGroup);
+    const config = await choice.whileLoading(this.getNewWidgetConfig(widget, isGroup));
     if (!config) {
       this.toast.show(`The "${widget.name}" widget could not be loaded. Please try again.`, 0, false, 'problem');
       return;
     }
     // Loading the widget's code can take a moment: meanwhile, the edit can end and the group can be deleted.
-    if (!this.isStillEditable(grid)) return;
+    if (!this.isStillEditable(grid)) {
+      choice.close();
+      return;
+    }
 
-    await this._widgetEdit.openOptions(widget.selector, config, saved => {
-      if (!this.isStillEditable(grid)) return;
-      const place = this.findWidgetPlace(grid, widget, x, y);
-      if (place) {
-        grid.addWidget(this.createNewWidget(widget, isGroup, place, saved));
-      } else {
-        this.showNoPlaceFor(widget);
-      }
-    }, isGroup ? 'Container Options' : undefined);
+    let saved: WidgetConfig | undefined;
+    try {
+      saved = await choice.options(config, isGroup ? 'Container Options' : `New ${widget.name}`);
+    } catch (error) {
+      console.error('[Dashboard] Failed to load the options of a new widget', error);
+      this.toast.show('The options could not be loaded. Please try again.', 0, false, 'problem');
+      return;
+    }
+    if (!saved || !this.isStillEditable(grid)) return;
+    const place = this.findWidgetPlace(grid, widget, x, y);
+    if (place) {
+      grid.addWidget(this.createNewWidget(widget, isGroup, place, saved));
+    } else {
+      this.showNoPlaceFor(widget);
+    }
   }
 
   /** The config the options of a new widget start from: its type's defaults; undefined when its code cannot be loaded. */
   private async getNewWidgetConfig(widget: WidgetDefinition, isGroup: boolean): Promise<WidgetConfig | undefined> {
-    if (isGroup) return { ...widget.config.DEFAULT_CONFIG, displayName: 'Group' };
+    // A copy: the defaults are shared by every widget of the type.
+    if (isGroup) return { ...structuredClone(widget.config.DEFAULT_CONFIG), displayName: 'Group' };
     // Loads the widget's code first: options are no use for a widget that cannot be shown.
-    return await this._widgets.getComponentType(widget.selector) ? widget.config.DEFAULT_CONFIG : undefined;
+    return await this._widgets.getComponentType(widget.selector) ? structuredClone(widget.config.DEFAULT_CONFIG) : undefined;
   }
 
   private createNewWidget(widget: WidgetDefinition, isGroup: boolean, place: { x: number; y: number; w: number; h: number }, config: WidgetConfig): NgGridStackWidget {

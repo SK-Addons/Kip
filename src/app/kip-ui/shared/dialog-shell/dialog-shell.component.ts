@@ -1,9 +1,10 @@
 import { NgComponentOutlet } from '@angular/common';
-import { Component, computed, inject, Injector, type Signal, type StaticProvider, type Type, viewChild } from '@angular/core';
+import { Component, computed, inject, Injector, signal, type Signal, type StaticProvider, type Type, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 
 /** What a dialog shows in KIP's dialog shell: a title, and a component for its body with that component's inputs. */
 export interface DialogShellData {
@@ -18,6 +19,8 @@ export interface DialogShellData {
   providers?: StaticProvider[];
   /** The label of the main action, such as Save: the shell then shows Cancel and this action. The body is a `DialogShellContent`. */
   action?: string;
+  /** Called by the back arrow before the title, which shows only with it: the way to the step before, in the same dialog. */
+  back?: () => void;
 }
 
 /** A body with a main action: the shell's action button calls `submit()`. */
@@ -30,23 +33,58 @@ export interface DialogShellContent {
 /**
  * KIP's dialog shell: a header with the title and a close button, a body that scrolls under it, and, when the dialog
  * has a main action, Cancel and that action at the bottom. The body is a component given by the caller, with its inputs.
- * The close button and Cancel close the dialog with `false`.
+ * The close button and Cancel close the dialog with `false`. A dialog of several steps shows the next one in the same
+ * panel (`show()`), with a progress bar while it loads (`whileLoading()`).
  *
  * @example
  * dialog.open(DialogShellComponent, { data: { title: 'Target', content: DialogAisTargetComponent, inputs: { track } } });
  */
 @Component({
   selector: 'dialog-shell',
-  imports: [MatButtonModule, MatDialogModule, MatDividerModule, MatIconModule, NgComponentOutlet],
+  imports: [MatButtonModule, MatDialogModule, MatDividerModule, MatIconModule, MatProgressBarModule, NgComponentOutlet],
   templateUrl: './dialog-shell.component.html',
   styleUrl: './dialog-shell.component.scss'
 })
 export class DialogShellComponent {
-  protected readonly data = inject<DialogShellData>(MAT_DIALOG_DATA);
-  protected readonly injector = this.data.providers ? Injector.create({ providers: this.data.providers, parent: inject(Injector) }) : undefined;
+  private readonly parent = inject(Injector);
+  protected readonly step = signal(inject<DialogShellData>(MAT_DIALOG_DATA));
+  protected readonly injector = computed(() => {
+    const { providers } = this.step();
+    return providers ? Injector.create({ providers, parent: this.parent }) : undefined;
+  });
+  protected readonly loading = signal(false);
   private readonly outlet = viewChild(NgComponentOutlet);
-  private readonly content = computed(() => this.outlet()?.componentInstance as DialogShellContent | undefined);
+  private readonly content = computed(() => {
+    this.step();
+    return this.outlet()?.componentInstance as DialogShellContent | undefined;
+  });
   protected readonly canSubmit = computed(() => this.content()?.canSubmit?.() ?? true);
+
+  /**
+   * Shows another step in the same dialog: its title, body and action replace those of the step before.
+   *
+   * @param step What the step shows.
+   * @example shell.show({ title: 'New Numeric', content: WidgetOptionsFormComponent, providers, action: 'Add', back });
+   */
+  public show(step: DialogShellData): void {
+    this.step.set(step);
+  }
+
+  /**
+   * Shows a progress bar under the header while some work runs, such as loading the code of the next step.
+   *
+   * @param work The work.
+   * @returns Its result.
+   * @example const component = await shell.whileLoading(widgets.getComponentType(selector));
+   */
+  public async whileLoading<T>(work: Promise<T>): Promise<T> {
+    this.loading.set(true);
+    try {
+      return await work;
+    } finally {
+      this.loading.set(false);
+    }
+  }
 
   protected submit(): void {
     this.content()?.submit();

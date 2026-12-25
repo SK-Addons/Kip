@@ -1,12 +1,11 @@
 import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { firstValueFrom, of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { DialogService, IWidgetChoice } from './dialog.service';
+import { DialogService, type IWidgetChoice } from './dialog.service';
 import { DialogShellComponent, type DialogShellData } from '../../kip-ui/shared/dialog-shell/dialog-shell.component';
-import type { WidgetDefinition } from '../widget/widget-definition';
-import type { WidgetConfigFile } from '../widget/widget-definition';
+import type { WidgetConfigFile, WidgetDefinition } from '../widget/widget-definition';
 import { WIDGET_OPTIONS_FORM_DATA, WidgetOptionsFormComponent } from '../../kip-ui/widget-options/widget-options-form/widget-options-form.component';
 
 describe('DialogService', () => {
@@ -24,11 +23,20 @@ describe('DialogService', () => {
   it('opens the options of a widget with the title given', async () => {
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(undefined) } as unknown as MatDialogRef<unknown>);
 
-    await service.openWidgetOptions({ displayName: 'Engines' }, 'Container Options');
+    const group: WidgetConfigFile = { DEFAULT_CONFIG: { displayName: 'Group' } };
+
+    await service.openWidgetOptions({ displayName: 'Engines' }, 'Container Options', group);
 
     expect(open.mock.calls[0][1]?.data).toMatchObject({
-      title: 'Container Options', providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { widget: { DEFAULT_CONFIG: {} } } }]
+      title: 'Container Options', providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { widget: group } }]
     });
+  });
+
+  it('opens no options for a widget with nothing to set', async () => {
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
+
+    expect(await service.openWidgetOptions({}, undefined, { DEFAULT_CONFIG: { filterSelfPaths: true } })).toBeUndefined();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('opens the options that a widget declares, with its config', async () => {
@@ -116,40 +124,71 @@ describe('DialogService', () => {
     expect(await answered).toBe(false);
   });
 
-  describe('the widget list', () => {
-    const text = { name: 'Text', selector: 'widget-text' } as WidgetDefinition;
+  describe('the Add Widget dialog', () => {
+    const text = { name: 'Text', selector: 'widget-text', config: { DEFAULT_CONFIG: { displayName: 'Text' } } } as unknown as WidgetDefinition;
+    const plain = { name: 'Anchor', selector: 'widget-anchor', config: { DEFAULT_CONFIG: {} } } as unknown as WidgetDefinition;
     let afterClosed: Subject<unknown>;
-    let list: { close: Mock };
-    let choose: (widget: WidgetDefinition) => void;
-    let choices: Mock<(choice: IWidgetChoice | undefined) => void>;
+    let dialog: { close: Mock; componentInstance: { show: Mock; whileLoading: Mock } };
+    let list: DialogShellData;
+    let state: MatDialogState;
+    let choice: IWidgetChoice | undefined;
+    const choose = (widget: WidgetDefinition) => (list.inputs!['choose'] as (widget: WidgetDefinition) => Promise<void>)(widget);
 
     beforeEach(() => {
       afterClosed = new Subject();
-      list = { close: vi.fn(() => afterClosed.next(undefined)) };
+      state = MatDialogState.OPEN;
+      dialog = { close: vi.fn(), componentInstance: { show: vi.fn(), whileLoading: vi.fn(<T>(work: Promise<T>) => work) } };
       vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation((_, config) => {
-        choose = (config?.data as DialogShellData).inputs!['choose'] as typeof choose;
-        return { ...list, afterClosed: () => afterClosed } as unknown as MatDialogRef<unknown>;
+        list = config?.data as DialogShellData;
+        return { ...dialog, afterClosed: () => afterClosed, getState: () => state } as unknown as MatDialogRef<unknown>;
       });
-      choices = vi.fn<(choice: IWidgetChoice | undefined) => void>();
-      service.openSelectWidgetDialog().subscribe(choices);
+      choice = undefined;
+      service.openAddWidgetDialog(async chosen => { choice = chosen; });
     });
 
-    it('gives the chosen widget and stays open until the caller closes it', () => {
-      choose(text);
+    it('opens on the list, and hands each choice over with the list still open', async () => {
+      await choose(text);
 
-      expect(choices).toHaveBeenCalledExactlyOnceWith({ widget: text, closeList: expect.any(Function) });
-      expect(list.close).not.toHaveBeenCalled();
-
-      choices.mock.lastCall?.[0]?.closeList();
-
-      expect(list.close).toHaveBeenCalledTimes(1);
-      expect(choices).toHaveBeenCalledTimes(1);
+      expect(list.title).toBe('Add Widget');
+      expect(choice?.widget).toBe(text);
+      expect(dialog.close).not.toHaveBeenCalled();
     });
 
-    it('gives nothing when the user closes it', () => {
-      afterClosed.next(false);
+    it('shows the options of the chosen widget in the same dialog, with Add, and gives the config the user adds', async () => {
+      await choose(text);
+      const added = choice!.options({ displayName: 'Text' }, 'New Text');
 
-      expect(choices).toHaveBeenCalledExactlyOnceWith(undefined);
+      await vi.waitFor(() => expect(dialog.componentInstance.show).toHaveBeenCalledWith(expect.objectContaining({ title: 'New Text', action: 'Add', back: expect.any(Function) })));
+      afterClosed.next({ displayName: 'Speed' });
+
+      expect(await added).toEqual({ displayName: 'Speed' });
+    });
+
+    it('goes back to the list from the options, and adds nothing', async () => {
+      await choose(text);
+      const added = choice!.options({ displayName: 'Text' }, 'New Text');
+      await vi.waitFor(() => expect(dialog.componentInstance.show).toHaveBeenCalled());
+
+      (dialog.componentInstance.show.mock.lastCall![0] as DialogShellData).back!();
+
+      expect(dialog.componentInstance.show).toHaveBeenLastCalledWith(list);
+      expect(await added).toBeUndefined();
+    });
+
+    it('adds nothing once the user has closed the dialog', async () => {
+      await choose(plain);
+      state = MatDialogState.CLOSED;
+
+      expect(await choice!.options({}, 'New Anchor')).toBeUndefined();
+      expect(dialog.close).not.toHaveBeenCalled();
+    });
+
+    it('adds a widget with nothing to set without showing its options, and closes', async () => {
+      await choose(plain);
+
+      expect(await choice!.options({}, 'New Anchor')).toEqual({});
+      expect(dialog.componentInstance.show).not.toHaveBeenCalled();
+      expect(dialog.close).toHaveBeenCalledTimes(1);
     });
   });
 });

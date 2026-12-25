@@ -67,4 +67,32 @@ describe('DialogShellComponent', () => {
     expect(save.disabled).toBe(false);
     expect(body.submit).toHaveBeenCalledTimes(1);
   });
+
+  it('shows the next step in the same dialog, with the way back', () => {
+    const element = open({ title: 'Add Widget', content: TestBodyComponent, inputs: { text: 'List' } });
+    const back = vi.fn();
+    expect(element.querySelector('button[aria-label="Back"]')).toBeNull();
+
+    fixture.componentInstance.show({ title: 'New Numeric', content: TestBodyComponent, inputs: { text: 'Options' }, back });
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('button[aria-label="Back"]')!.click();
+
+    expect(element.querySelector('h2')?.textContent).toContain('New Numeric');
+    expect(element.querySelector('.body-text')?.textContent).toBe('Options');
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a progress bar while some work runs', async () => {
+    const element = open({ title: 'Add Widget', content: TestBodyComponent });
+    let done!: () => void;
+
+    const loading = fixture.componentInstance.whileLoading(new Promise<void>(resolve => { done = resolve; }));
+    fixture.detectChanges();
+    expect(element.querySelector('mat-progress-bar')).not.toBeNull();
+
+    done();
+    await loading;
+    fixture.detectChanges();
+    expect(element.querySelector('mat-progress-bar')).toBeNull();
+  });
 });

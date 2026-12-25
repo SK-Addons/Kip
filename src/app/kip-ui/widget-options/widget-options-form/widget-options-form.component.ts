@@ -27,6 +27,7 @@ import { standardOptions } from './standard-options';
 import type { DialogShellContent } from '../../shared/dialog-shell/dialog-shell.component';
 
 export { loadOwnControls } from '../../../widget-kit/options/option-kinds';
+export { hasOptions } from './has-options';
 
 /** What the options form edits. */
 export interface WidgetOptionsFormData {

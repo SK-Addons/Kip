@@ -1,7 +1,20 @@
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+}
+
+.back {
+  margin-left: 12px;
+
+  // The arrow takes the title's space before it.
+  + .title {
+    padding-left: 4px;
+  }
 }
 
 .title-icon {
@@ -14,6 +27,11 @@
 
 .close {
   margin-right: 15px;
+}
+
+// Its height is kept while nothing loads, so the body does not move.
+.progress {
+  height: 4px;
 }
 
 // Only the body scrolls, under the header: as tall as its content, or the dialog's height when the dialog has one.

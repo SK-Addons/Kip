@@ -13,8 +13,8 @@ import { WidgetListCardComponent } from '../widget-list-card/widget-list-card.co
   styleUrl: './widgets-list.component.scss'
 })
 export class WidgetsListComponent implements OnInit {
-  /** Gets the chosen widget. The list stays open: whoever opened it closes it. */
-  public readonly choose = input.required<(widget: WidgetDefinition) => void>();
+  /** Handles the chosen widget. The list stays open: whoever opened it moves on or closes it. */
+  public readonly choose = input.required<(widget: WidgetDefinition) => Promise<void>>();
   private readonly iconRegistry = inject(MatIconRegistry);
   private readonly sanitizer = inject(DomSanitizer);
   private _chosen = false;
@@ -42,10 +42,14 @@ export class WidgetsListComponent implements OnInit {
     this._widgetCategory.set(category.value);
   }
 
-  protected onSelectWidget(selectedWidget: WidgetWithPluginStatus): void {
-    // A disabled card can be activated with the keyboard; a second choice can come before the list closes.
+  protected async onSelectWidget(selectedWidget: WidgetWithPluginStatus): Promise<void> {
+    // A disabled card can be activated with the keyboard; a second choice can come while the first is handled.
     if (!selectedWidget.isDependencyValid || this._chosen) return;
     this._chosen = true;
-    this.choose()(selectedWidget);
+    try {
+      await this.choose()(selectedWidget);
+    } finally {
+      this._chosen = false;
+    }
   }
 }

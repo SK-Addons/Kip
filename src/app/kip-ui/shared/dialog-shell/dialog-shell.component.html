@@ -1,21 +1,32 @@
+@let current = step();
 <div class="header">
+  @if (current.back) {
+    <button mat-icon-button type="button" class="back" aria-label="Back" (click)="current.back()">
+      <mat-icon>arrow_back</mat-icon>
+    </button>
+  }
   <h2 mat-dialog-title class="title">
-    @if (data.iconHref) {
-      <img class="title-icon" [src]="data.iconHref" alt="" aria-hidden="true" />
+    @if (current.iconHref) {
+      <img class="title-icon" [src]="current.iconHref" alt="" aria-hidden="true" />
     }
-    {{ data.title }}
+    {{ current.title }}
   </h2>
   <button mat-icon-button type="button" class="close" aria-label="Close" [mat-dialog-close]="false">
     <mat-icon>close</mat-icon>
   </button>
 </div>
+<div class="progress">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading" />
+  }
+</div>
 <mat-dialog-content class="body">
-  <ng-container *ngComponentOutlet="data.content; inputs: data.inputs ?? {}; injector: injector" />
+  <ng-container *ngComponentOutlet="current.content; inputs: current.inputs ?? {}; injector: injector()" />
 </mat-dialog-content>
-@if (data.action) {
+@if (current.action) {
   <mat-divider />
   <mat-dialog-actions>
     <button type="button" mat-flat-button [mat-dialog-close]="false">Cancel</button>
-    <button type="button" mat-flat-button [disabled]="!canSubmit()" (click)="submit()">{{ data.action }}</button>
+    <button type="button" mat-flat-button [disabled]="!canSubmit()" (click)="submit()">{{ current.action }}</button>
   </mat-dialog-actions>
 }

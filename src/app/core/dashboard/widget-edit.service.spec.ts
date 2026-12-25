@@ -41,7 +41,7 @@ describe('WidgetEditService', () => {
         { provide: DashboardService, useValue: { ...actions, isEditMode, widgetClipboard, draftChanged: signal(0) } },
         { provide: DragStateService, useValue: { isDragging } },
         { provide: DialogService, useValue: { openWidgetOptions: openDialog } },
-        { provide: WidgetService, useValue: { getDefinition: (type: string) => type === 'widget-numeric' ? { config: widget } : undefined } },
+        { provide: WidgetService, useValue: { getDefinition: (type: string) => type === 'widget-numeric' ? { name: 'Numeric', config: widget } : undefined } },
         { provide: ToastService, useValue: { show: showToast } },
         { provide: MatBottomSheet, useValue: { open: openSheet } }
       ]
@@ -184,6 +184,16 @@ describe('WidgetEditService', () => {
       openDialog.mockRejectedValueOnce(new Error('offline'));
       await service.openOptions('widget-numeric', config, save);
       expect(showToast).toHaveBeenCalledTimes(1);
+
+      await service.openOptions('widget-numeric', config, save);
+      expect(openDialog).toHaveBeenCalledTimes(2);
+    });
+
+    it('say so for a widget with nothing to set, and can be opened again', async () => {
+      openDialog.mockResolvedValueOnce(undefined);
+
+      await service.openOptions('widget-numeric', config, save);
+      expect(showToast).toHaveBeenCalledExactlyOnceWith('Numeric has no options.');
 
       await service.openOptions('widget-numeric', config, save);
       expect(openDialog).toHaveBeenCalledTimes(2);
