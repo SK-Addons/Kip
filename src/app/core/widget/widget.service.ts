@@ -24,10 +24,7 @@ export interface IWidgetVerdict {
 }
 
 export interface WidgetWithPluginStatus extends WidgetDefinition {
-  /**
-   * The widget can be chosen: its plugins are on, or installed for an administrator, who can turn them on when adding it.
-   * An any-of widget needs one of them.
-   */
+  /** The widget can be chosen: its plugins are on; an any-of widget needs one of them. */
   isDependencyValid: boolean;
   pluginsStatus: IWidgetPluginStatus[];
   /** Why it cannot be chosen; null when it can. */
@@ -96,10 +93,9 @@ export class WidgetService {
   /**
    * Returns the list of widget definitions, each enriched with plugin dependency status.
    *
-   * The plugins' state comes from the list every session may read (`getPluginStates`), read once. A plugin is met
-   * when it is installed, for an administrator (who can enable it when adding the widget), and when it is enabled,
-   * for anyone else (D16 in `session-scenarios.md`). A widget can be chosen when all its required plugins are met and,
-   * with any-of plugins, at least one of them. When it cannot be chosen, `verdict` says what is missing, and whether
+   * The plugins' state comes from the list every session may read (`getPluginStates`), read once. A widget can be
+   * chosen when all its required plugins are on and, with any-of plugins, at least one of them. An administrator can
+   * turn them on from the widget's card (D16 in `session-scenarios.md`). When it cannot be chosen, `verdict` says what is missing, and whether
    * only an administrator can fix it.
    *
    * @returns Promise resolving to an array of WidgetWithPluginStatus objects.
@@ -116,30 +112,31 @@ export class WidgetService {
     const allDeps = new Set(this._definitions.flatMap(w => [...(w.requiredPlugins || []), ...(w.anyOfPlugins || [])]));
     // Installed and enabled, from the list every session may read.
     const states = allDeps.size ? await this._pluginConfig.getPluginStates() : null;
-    // An administrator can enable an installed plugin when adding the widget; anyone else needs it enabled.
+    // Only an administrator can turn a plugin on, from the widget's card.
     const admin = this._auth.isAdmin();
     const statusOf = (name: string, required: boolean): IWidgetPluginStatus =>
       ({ name, required, state: !states ? 'unknown' : !states.has(name) ? 'missing' : states.get(name) ? 'on' : 'off' });
-    const usable = ({ state }: IWidgetPluginStatus): boolean => state === 'on' || (admin && state === 'off');
 
     return this._definitions.map(widget => {
       const required = (widget.requiredPlugins || []).map(dep => statusOf(dep, true));
       const anyOf = (widget.anyOfPlugins || []).map(dep => statusOf(dep, false));
-      const isDependencyValid = required.every(usable) && (anyOf.length === 0 || anyOf.some(usable));
-      return { ...widget, isDependencyValid, pluginsStatus: [...required, ...anyOf], verdict: isDependencyValid ? null : verdictOf(required, anyOf, usable, admin) };
+      const isDependencyValid = required.every(isOn) && (anyOf.length === 0 || anyOf.some(isOn));
+      return { ...widget, isDependencyValid, pluginsStatus: [...required, ...anyOf], verdict: isDependencyValid ? null : verdictOf(required, anyOf, admin) };
     });
   }
 
 }
 
+function isOn(plugin: IWidgetPluginStatus): boolean {
+  return plugin.state === 'on';
+}
+
 /**
  * What is missing for a widget that cannot be chosen, every step of it, said for an administrator or for anyone else.
  *
- * @example verdictOf([racer], [], usable, false) // { text: 'An admin must turn on signalk-racer.', kind: 'locked' }
+ * @example verdictOf([racer], [], false) // { text: 'An admin must turn on signalk-racer.', kind: 'locked' }
  */
-function verdictOf(
-  required: IWidgetPluginStatus[], anyOf: IWidgetPluginStatus[], usable: (plugin: IWidgetPluginStatus) => boolean, admin: boolean
-): IWidgetVerdict {
+function verdictOf(required: IWidgetPluginStatus[], anyOf: IWidgetPluginStatus[], admin: boolean): IWidgetVerdict {
   if ([...required, ...anyOf].some(plugin => plugin.state === 'unknown')) {
     return { text: 'The server\'s plugins could not be read. Try again later.', kind: 'unknown' };
   }
@@ -147,9 +144,9 @@ function verdictOf(
   const steps: string[] = [];
   const missing = required.filter(plugin => plugin.state === 'missing');
   if (missing.length) steps.push(`install ${named(missing)}`);
-  const off = required.filter(plugin => !usable(plugin) && plugin.state === 'off');
+  const off = required.filter(plugin => plugin.state === 'off');
   if (off.length) steps.push(`turn on ${named(off)}`);
-  if (anyOf.length && !anyOf.some(usable)) {
+  if (anyOf.length && !anyOf.some(isOn)) {
     const offAnyOf = anyOf.filter(plugin => plugin.state === 'off');
     steps.push(offAnyOf.length ? `turn on one of ${named(offAnyOf)}` : `install one of ${named(anyOf)}`);
   }

@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetsListComponent } from './widgets-list.component';
 import { WidgetWithPluginStatus, WidgetService } from '../../../core/widget/widget.service';
+import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
+import { ToastService } from '../../../core/ui/toast.service';
 
 const TEXT = {
   selector: 'widget-text', name: 'Text', description: 'Shows text', category: 'Core',
@@ -14,13 +16,21 @@ describe('WidgetsListComponent', () => {
   let component: WidgetsListComponent;
   let fixture: ComponentFixture<WidgetsListComponent>;
   const choose = vi.fn();
+  const plugins = { enablePlugins: vi.fn(), getPluginStates: vi.fn() };
+  const toast = { show: vi.fn() };
+  const getKipWidgetsWithStatus = vi.fn();
 
   beforeEach(async () => {
     choose.mockReset();
+    Object.values(plugins).forEach(mock => mock.mockReset());
+    toast.show.mockReset();
+    getKipWidgetsWithStatus.mockReset().mockResolvedValue([TEXT, RACER]);
     await TestBed.configureTestingModule({
       imports: [WidgetsListComponent],
       providers: [
-        { provide: WidgetService, useValue: { categories: ['Core', 'Racing'], getKipWidgetsWithStatus: vi.fn().mockResolvedValue([TEXT, RACER]) } }
+        { provide: WidgetService, useValue: { categories: ['Core', 'Racing'], getKipWidgetsWithStatus } },
+        { provide: PluginConfigClientService, useValue: plugins },
+        { provide: ToastService, useValue: toast }
       ]
     })
     .compileComponents();
@@ -75,5 +85,86 @@ describe('WidgetsListComponent', () => {
     select({ name: 'Autopilot', selector: 'widget-autopilot', isDependencyValid: false });
 
     expect(choose).not.toHaveBeenCalled();
+  });
+
+  describe('turning plugins on', () => {
+    const turnOn = (names: string[]) => (component as unknown as { turnOn: (names: string[]) => Promise<void> }).turnOn(names);
+    const work = () => (component as unknown as { work: () => { step: number } | null }).work();
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('turns them on, waits for them to start, then reads the cards again', async () => {
+      plugins.enablePlugins.mockResolvedValue([]);
+      plugins.getPluginStates.mockResolvedValueOnce(new Map([['signalk-racer', false]])).mockResolvedValue(new Map([['signalk-racer', true]]));
+
+      const done = turnOn(['signalk-racer']);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(work()?.step).toBe(2);
+      await vi.advanceTimersByTimeAsync(1500);
+      await done;
+
+      expect(plugins.enablePlugins).toHaveBeenCalledExactlyOnceWith(['signalk-racer']);
+      expect(getKipWidgetsWithStatus).toHaveBeenCalledTimes(2);
+      expect(work()).toBeNull();
+      expect(toast.show).not.toHaveBeenCalled();
+    });
+
+    it('says ready to add only on the cards that nothing else blocks', async () => {
+      plugins.enablePlugins.mockResolvedValue([]);
+      plugins.getPluginStates.mockResolvedValue(new Map([['signalk-racer', true]]));
+      const ready = { ...RACER, pluginsStatus: [{ name: 'signalk-racer', required: true, state: 'on' }], isDependencyValid: true };
+      const stillBlocked = { ...ready, selector: 'widget-racer-timer', isDependencyValid: false };
+      getKipWidgetsWithStatus.mockResolvedValue([ready, stillBlocked]);
+      const workOf = (widget: object) => (component as unknown as { workOf: (w: object) => { text: string } | null }).workOf(widget);
+
+      void turnOn(['signalk-racer']);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(workOf(ready)?.text).toBe('signalk-racer is on · ready to add');
+      expect(workOf(stillBlocked)?.text).toBe('signalk-racer is on');
+    });
+
+    it('stops when the list closes, without a message', async () => {
+      plugins.enablePlugins.mockResolvedValue([]);
+      plugins.getPluginStates.mockResolvedValue(new Map([['signalk-racer', false]]));
+
+      const done = turnOn(['signalk-racer']);
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.destroy();
+      await vi.advanceTimersByTimeAsync(20000);
+      await done;
+
+      expect(plugins.getPluginStates.mock.calls.length).toBeLessThanOrEqual(2);
+      expect(toast.show).not.toHaveBeenCalled();
+    });
+
+    it('lets the choices go on after a failure it did not expect', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      plugins.enablePlugins.mockRejectedValue(new Error('offline'));
+
+      await turnOn(['signalk-racer']);
+
+      expect(work()).toBeNull();
+      expect(toast.show).toHaveBeenCalledTimes(1);
+    });
+
+    it('says which plugin could not be turned on', async () => {
+      plugins.enablePlugins.mockResolvedValue(['signalk-racer']);
+
+      await turnOn(['signalk-racer']);
+
+      expect(toast.show).toHaveBeenCalledWith('signalk-racer could not be turned on. Check it in the Signal K server.', 0, false, 'problem');
+      expect(work()).toBeNull();
+    });
+
+    it('makes the choices wait while it runs', async () => {
+      plugins.enablePlugins.mockReturnValue(new Promise(() => undefined));
+      void turnOn(['signalk-racer']);
+
+      await select({ name: 'Text', selector: 'widget-text', isDependencyValid: true });
+
+      expect(choose).not.toHaveBeenCalled();
+    });
   });
 });

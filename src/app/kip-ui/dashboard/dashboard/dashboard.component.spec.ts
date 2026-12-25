@@ -10,7 +10,6 @@ import { NgGridStackWidget } from 'gridstack/dist/angular';
 import { DashboardComponent } from './dashboard.component';
 import { Dashboard, DashboardService } from '../../../core/dashboard/dashboard.service';
 import { ToastService } from '../../../core/ui/toast.service';
-import { AuthenticationService } from '../../../core/session/authentication.service';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { DialogService, type IWidgetChoice } from '../../../core/ui/dialog.service';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
@@ -246,68 +245,33 @@ describe('DashboardComponent', () => {
         });
     });
 
-    describe('a widget whose plugin is not enabled', () => {
+    describe('a widget whose plugin is not on', () => {
         const racer = { name: 'Racer', selector: 'widget-racer-line', requiredPlugins: ['signalk-racer'], minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 6, config: { DEFAULT_CONFIG: { displayName: 'Default' } } };
         const tryAdd = (widget: object) => addChosen(choiceOf(widget));
         const plugins = () => vi.mocked(TestBed.inject(PluginConfigClientService));
         const toast = () => vi.mocked(TestBed.inject(ToastService));
-        const setAdmin = (admin: boolean) =>
-            Object.defineProperty(TestBed.inject(AuthenticationService), 'isAdmin', { value: signal(admin), configurable: true });
 
-        beforeEach(() => {
-            mockDashboardService.isEditMode.set(true);
-            setAdmin(true);
-            plugins().getPluginStates.mockResolvedValue(new Map([['signalk-racer', false]]));
-            // The user presses Enable.
-            toast().show.mockReturnValue({ afterDismissed: () => of({ dismissedByAction: true }) } as unknown as ReturnType<ToastService['show']>);
-        });
+        beforeEach(() => mockDashboardService.isEditMode.set(true));
 
-        it('should be added once an administrator accepts to enable the plugin', async () => {
-            plugins().enablePlugins.mockImplementation(async () => {
-                plugins().getPluginStates.mockResolvedValue(new Map([['signalk-racer', true]]));
-                return [];
-            });
+        it('should be added once its plugin is on', async () => {
+            plugins().getPluginStates.mockResolvedValue(new Map([['signalk-racer', true]]));
 
             await tryAdd(racer);
 
-            await vi.waitFor(() => expect(gridMock.grid.addWidget).toHaveBeenCalledTimes(1));
-            expect(plugins().enablePlugins).toHaveBeenCalledWith(['signalk-racer']);
+            expect(gridMock.grid.addWidget).toHaveBeenCalledTimes(1);
         });
 
-        it('should not be enabled nor added when the toast goes without Enable', async () => {
-            toast().show.mockReturnValue({ afterDismissed: () => of({ dismissedByAction: false }) } as unknown as ReturnType<ToastService['show']>);
+        it.each([
+            ['its plugin was turned off meanwhile', new Map([['signalk-racer', false]]), racer],
+            ['none of its any-of plugins is on', new Map([['autopilot', false]]), { ...racer, requiredPlugins: [], anyOfPlugins: ['autopilot', 'pypilot'] }],
+            ['the plugins cannot be read', null, { ...racer, requiredPlugins: [], anyOfPlugins: ['autopilot'] }]
+        ])('should not be added when %s, and say so', async (_, states, widget) => {
+            plugins().getPluginStates.mockResolvedValue(states);
 
-            await tryAdd(racer);
+            await tryAdd(widget);
 
+            expect(toast().show).toHaveBeenCalledWith(expect.stringContaining('its plugins are not on'), 0, false, 'issue');
             expect(plugins().enablePlugins).not.toHaveBeenCalled();
-            expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
-        });
-
-        it('should not be added when the plugin cannot be enabled, and say which one', async () => {
-            plugins().enablePlugins.mockResolvedValue(['signalk-racer']);
-
-            await tryAdd(racer);
-
-            await vi.waitFor(() => expect(toast().show).toHaveBeenLastCalledWith('Failed to enable required plugin: signalk-racer.', 0, false, 'problem'));
-            expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
-        });
-
-        it('D16 should only be explained to a user who is not an administrator', async () => {
-            setAdmin(false);
-
-            await tryAdd(racer);
-
-            expect(toast().acknowledge).toHaveBeenCalledWith(expect.stringContaining('ask one to enable it'));
-            expect(plugins().enablePlugins).not.toHaveBeenCalled();
-            expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
-        });
-
-        it('should ask to enable one of several plugins by hand', async () => {
-            plugins().getPluginStates.mockResolvedValue(new Map([['autopilot', false]]));
-
-            await tryAdd({ ...racer, requiredPlugins: [], anyOfPlugins: ['autopilot', 'pypilot'] });
-
-            expect(toast().show).toHaveBeenCalledWith(expect.stringContaining('Any-of plugin is installed (autopilot)'), 0, false, 'issue');
             expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
         });
     });

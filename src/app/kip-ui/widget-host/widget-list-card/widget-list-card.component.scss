@@ -42,7 +42,7 @@ $disabled-opacity: 0.38;
 :host(.blocked) {
   // The texts fade, not the card's outline nor the block behind them.
   .head > *,
-  .plugins > * {
+  .plugins > :not(.action) {
     opacity: $disabled-opacity;
   }
 }
@@ -131,6 +131,91 @@ $disabled-opacity: 0.38;
   min-height: 28px;
   padding: 0 12px 0 10px;
   white-space: nowrap;
+}
+
+// The pill an administrator presses: Material's tonal button, the size of the state it stands for, so the dots line up.
+// Above the card's layer, so a press on it is not a choice of the widget.
+.action {
+  position: relative;
+  z-index: 1;
+  justify-self: stretch;
+  border: 0;
+  border-radius: 14px;
+  background-color: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font: var(--mat-sys-label-medium);
+  letter-spacing: var(--mat-sys-label-medium-tracking);
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:not(:disabled):hover {
+      background-color: color-mix(in srgb, var(--mat-sys-on-secondary-container) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), var(--mat-sys-secondary-container));
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.38;
+    cursor: default;
+  }
+}
+
+// While an action on its plugins runs: the card turns grey and shows its steps.
+:host(.busy) {
+  border-color: var(--mat-sys-outline);
+  background-color: var(--mat-sys-surface-container-highest);
+
+  .head > * {
+    opacity: 0.5;
+  }
+}
+
+.work {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: auto 12px 14px;
+}
+
+.work-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.work-text {
+  font: var(--mat-sys-label-medium);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+
+  &.done {
+    color: var(--mat-sys-primary);
+  }
+}
+
+.work-step {
+  flex: none;
+  font: var(--mat-sys-label-small);
+  letter-spacing: var(--mat-sys-label-small-tracking);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.work-track {
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--mat-sys-outline-variant);
+  overflow: hidden;
+}
+
+.work-fill {
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--mat-sys-primary);
+  transition: width 0.4s;
 }
 
 .dot {

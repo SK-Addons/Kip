@@ -12,7 +12,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { DialogService, type IWidgetChoice } from '../../../core/ui/dialog.service';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { firstValueFrom, fromEvent } from 'rxjs';
+import { fromEvent } from 'rxjs';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { WidgetService } from '../../../core/widget/widget.service';
 import { widgetSize, type WidgetDefinition } from '../../../core/widget/widget-definition';
@@ -27,7 +27,6 @@ import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-b
 import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, GroupGridEngine, syncGroupCellHeight } from '../../../core/dashboard/gridstack.util';
 import { hideHandlesAround, isTooSmallForHandles, showHandlesAround } from './handles-out.util';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
-import { AuthenticationService } from '../../../core/session/authentication.service';
 import { DataService } from '../../../core/data/data.service';
 
 /** Marks the group under a moved widget when it has no room for it, see `_grid-edit.scss`. */
@@ -64,7 +63,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   private readonly _drag = inject(DragStateService);
   private readonly _pluginConfig = inject(PluginConfigClientService);
   private readonly _widgets = inject(WidgetService);
-  private readonly auth = inject(AuthenticationService);
   protected readonly _router = inject(Router);
   protected readonly gridIsEmpty = signal<boolean>(true);
   private readonly _gridstack = viewChild.required<GridstackComponent>('grid');
@@ -489,20 +487,16 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
 
   /**
    * Checks the widget chosen in the Add Widget dialog, then shows its options in the dialog and adds it. A check that
-   * fails says why, and the list stays open for another choice.
+   * fails says why, and the list stays open for another choice. The list lets choose only a widget whose plugins are on:
+   * they are read again here, in case one was turned off meanwhile.
    */
   private async addChosenWidget(grid: GridStack, choice: IWidgetChoice, x: number, y: number): Promise<void> {
     const { widget } = choice;
     const needsPlugins = (widget.requiredPlugins?.length ?? 0) + (widget.anyOfPlugins?.length ?? 0) > 0;
     const states = needsPlugins ? await choice.whileLoading(this._pluginConfig.getPluginStates()) : null;
     const blocking = blockingPlugins(widget, states);
-    if (blocking.required.length > 0) {
-      await this.promptEnableRequiredPlugins(grid, choice, x, y, blocking.required);
-      return;
-    }
-
-    if (blocking.anyOf.length > 0) {
-      this.notifyAnyOfPluginsRequireManualActivation(widget, blocking.anyOf);
+    if (blocking.required.length || blocking.anyOf.length || (needsPlugins && !states)) {
+      this.toast.show(`Cannot add "${widget.name}": its plugins are not on. Close Add Widget and open it again to see them.`, 0, false, 'issue');
       return;
     }
 
@@ -519,52 +513,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     if (grid.engine && this.dashboard.isEditMode()) return true;
     this.toast.show('The widget was not added: its place is no longer there. Add it again in edit mode.', 0, false, 'issue');
     return false;
-  }
-
-  private notifyAnyOfPluginsRequireManualActivation(widget: WidgetDefinition, installedAnyOfPlugins: string[]): void {
-    const pluginLabel = installedAnyOfPlugins.join(', ');
-    this.toast.show(
-      `Cannot add "${widget.name}" yet. Any-of plugin${installedAnyOfPlugins.length > 1 ? 's are' : ' is'} installed (${pluginLabel}) but none ${installedAnyOfPlugins.length > 1 ? 'are' : 'is'} active. Please manually activate and configure one or all in Signal K Plugin Config, then come back and add the widget.`,
-      0,
-      false,
-      'issue'
-    );
-  }
-
-  /** Offers an administrator to enable the plugins. The choice is handled until the toast is answered: no other one meanwhile. */
-  private async promptEnableRequiredPlugins(grid: GridStack, choice: IWidgetChoice, x: number, y: number, disabledRequiredPlugins: string[]): Promise<void> {
-    const pluginLabel = disabledRequiredPlugins.join(', ');
-    const plural = disabledRequiredPlugins.length > 1;
-    const message = `Cannot add "${choice.widget.name}" widget until required plugin${plural ? 's are' : ' is'} enabled: ${pluginLabel}.`;
-    if (!this.auth.isAdmin()) {
-      this.toast.acknowledge(`${message} You are not an administrator: ask one to enable ${plural ? 'them' : 'it'}.`);
-      return;
-    }
-    const toastRef = this.toast.show(message, 0, false, 'issue', 'Enable');
-    const { dismissedByAction } = await firstValueFrom(toastRef.afterDismissed());
-    if (dismissedByAction) await this.enableRequiredPluginsAndAddWidget(grid, choice, x, y, disabledRequiredPlugins);
-  }
-
-  private async enableRequiredPluginsAndAddWidget(grid: GridStack, choice: IWidgetChoice, x: number, y: number, pluginIds: string[]): Promise<void> {
-    const failedPlugins = await choice.whileLoading(this._pluginConfig.enablePlugins(pluginIds));
-    if (failedPlugins.length > 0) {
-      this.toast.show(
-        `Failed to enable required plugin${failedPlugins.length > 1 ? 's' : ''}: ${failedPlugins.join(', ')}.`,
-        0,
-        false,
-        'problem'
-      );
-      return;
-    }
-
-    this.toast.show(
-      `Enabled required plugin${pluginIds.length > 1 ? 's' : ''}: ${pluginIds.join(', ')}.`,
-      3000,
-      true,
-      'confirmation'
-    );
-
-    await this.addChosenWidget(grid, choice, x, y);
   }
 
   /**

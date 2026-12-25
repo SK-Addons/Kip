@@ -1,23 +1,42 @@
 @let item = widget();
-<button type="button" class="head" [attr.aria-disabled]="item.isDependencyValid ? null : 'true'">
+<button type="button" class="head" [attr.aria-disabled]="item.isDependencyValid && !work() ? null : 'true'">
   <mat-icon class="icon" [svgIcon]="item.selector" aria-hidden="true" />
   <span class="text">
     <span class="name">{{ item.name }}</span>
     <span class="description" [title]="item.description">{{ item.description }}</span>
   </span>
 </button>
-@if (rows().length) {
-  <div class="plugins">
-    @for (row of rows(); track row.name) {
-      <span class="role">{{ row.role }}</span>
-      <span class="plugin" [title]="row.title">{{ row.name }}</span>
-      <span class="state"><span [class]="'dot ' + row.state" aria-hidden="true"></span>{{ row.stateText }}</span>
-    }
+@if (work(); as current) {
+  <div class="work" role="status">
+    <div class="work-line">
+      <span class="work-text" [class.done]="current.step === current.steps">
+        @if (current.step === current.steps) { ✓ }
+        {{ current.text }}
+      </span>
+      <span class="work-step">{{ current.step === current.steps ? 'Done' : 'Step ' + current.step + ' of ' + (current.steps - 1) }}</span>
+    </div>
+    <div class="work-track" aria-hidden="true"><div class="work-fill" [style.width.%]="progress()"></div></div>
   </div>
-}
-@if (item.verdict; as verdict) {
-  <p class="verdict" [class.fixable]="verdict.kind === 'action'" role="status">
-    <mat-icon class="verdict-icon" aria-hidden="true">{{ verdict.kind === 'locked' ? 'lock' : 'info' }}</mat-icon>
-    {{ verdict.text }}
-  </p>
+} @else {
+  @if (rows().length) {
+    <div class="plugins">
+      @for (row of rows(); track row.name) {
+        <span class="role">{{ row.role }}</span>
+        <span class="plugin" [title]="row.title">{{ row.name }}</span>
+        @if (row.turnOn; as plugins) {
+          <button type="button" class="state action" [disabled]="waiting()" (click)="askTurnOn($event, plugins)">
+            <span class="dot off" aria-hidden="true"></span>Turn on
+          </button>
+        } @else {
+          <span class="state"><span [class]="'dot ' + row.state" aria-hidden="true"></span>{{ row.stateText }}</span>
+        }
+      }
+    </div>
+  }
+  @if (item.verdict; as verdict) {
+    <p class="verdict" [class.fixable]="verdict.kind === 'action'" role="status">
+      <mat-icon class="verdict-icon" aria-hidden="true">{{ verdict.kind === 'locked' ? 'lock' : 'info' }}</mat-icon>
+      {{ verdict.text }}
+    </p>
+  }
 }

@@ -78,4 +78,56 @@ describe('WidgetListCardComponent', () => {
 
     expect(chosen).toHaveBeenCalledTimes(2);
   });
+
+  describe('for an administrator', () => {
+    const offWidget = {
+      isDependencyValid: false,
+      pluginsStatus: [{ name: 'signalk-racer', required: true, state: 'off' as const }, { name: 'derived-data', required: true, state: 'off' as const }],
+      verdict: { text: 'Turn on signalk-racer, derived-data to add this widget.', kind: 'action' as const }
+    };
+
+    it('turns on the required plugins together from a plugin line, without choosing the widget', () => {
+      const turnOn = vi.fn();
+      const chosen = vi.fn();
+      const element = show(offWidget);
+      fixture.componentInstance.turnOn.subscribe(turnOn);
+      fixture.componentInstance.chosen.subscribe(chosen);
+      const buttons = element.querySelectorAll<HTMLButtonElement>('.plugins button.action');
+
+      buttons[0].click();
+
+      expect(buttons.length).toBe(2);
+      expect(turnOn).toHaveBeenCalledExactlyOnceWith(['signalk-racer', 'derived-data']);
+      expect(chosen).not.toHaveBeenCalled();
+    });
+
+    it('waits while another action runs', () => {
+      fixture.componentRef.setInput('waiting', true);
+      const element = show(offWidget);
+
+      expect(element.querySelector<HTMLButtonElement>('button.action')?.disabled).toBe(true);
+    });
+
+    it('shows the steps of an action on its plugins instead of its plugins, then Done', () => {
+      fixture.componentRef.setInput('work', { text: 'Turning on signalk-racer…', step: 1, steps: 3 });
+      const element = show(offWidget);
+      expect(element.querySelector('.plugins')).toBeNull();
+      expect(element.querySelector('.work')?.textContent).toContain('Step 1 of 2');
+
+      fixture.componentRef.setInput('work', { text: 'signalk-racer is on · ready to add', step: 3, steps: 3 });
+      fixture.detectChanges();
+
+      expect(element.querySelector('.work')?.textContent).toContain('✓');
+      expect(element.querySelector('.work-step')?.textContent).toBe('Done');
+    });
+  });
+
+  it('shows no button to anyone else', () => {
+    const element = show({
+      isDependencyValid: false, pluginsStatus: [{ name: 'signalk-racer', required: true, state: 'off' }],
+      verdict: { text: 'An admin must turn on signalk-racer.', kind: 'locked' }
+    });
+
+    expect(element.querySelector('button.action')).toBeNull();
+  });
 });

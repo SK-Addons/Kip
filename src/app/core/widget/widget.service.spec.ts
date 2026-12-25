@@ -48,10 +48,12 @@ describe('WidgetService', () => {
       return (plugin: string) => widgets.filter(widget => widget.requiredPlugins?.length === 1 && widget.requiredPlugins[0] === plugin);
     };
 
-    it('lets an administrator choose a widget whose plugin is installed but disabled (adding it offers to enable it)', async () => {
+    it('asks an administrator to turn on a plugin that is installed but off, before the widget can be chosen', async () => {
       const needing = await listFor(true);
       expect(needing('signalk-racer').length).toBeGreaterThan(0);
-      expect(needing('signalk-racer').every(widget => widget.isDependencyValid && widget.verdict === null)).toBe(true);
+      expect(needing('signalk-racer')[0]).toMatchObject({
+        isDependencyValid: false, verdict: { text: 'Turn on signalk-racer to add this widget.', kind: 'action' }
+      });
       expect(needing('signalk-racer')[0].pluginsStatus[0]).toEqual({ name: 'signalk-racer', required: true, state: 'off' });
     });
 
