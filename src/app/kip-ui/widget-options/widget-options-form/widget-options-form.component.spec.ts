@@ -426,6 +426,42 @@ describe('WidgetOptionsFormComponent', () => {
     });
   });
 
+  describe('number', () => {
+    const hintsOf = async (label: string) => (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getTextHints();
+
+    it('shows its limits under it when it has no hint of its own', async () => {
+      await open({
+        DEFAULT_CONFIG: { places: 1, minutes: 5, start: 0, sector: 10 },
+        OPTIONS: [
+          { kind: 'number', key: 'places', label: 'Places', min: 0, max: 5 },
+          { kind: 'number', key: 'minutes', label: 'Minutes', min: 1 },
+          { kind: 'number', key: 'start', label: 'Start' },
+          { kind: 'number', key: 'sector', label: 'Sector', min: 1, max: 90, hint: 'Seconds of wind.' }
+        ]
+      });
+
+      expect(await hintsOf('Places')).toEqual(['From 0 to 5']);
+      expect(await hintsOf('Minutes')).toEqual(['At least 1']);
+      expect(await hintsOf('Start')).toEqual([]);
+      expect(await hintsOf('Sector')).toEqual(['Seconds of wind.']);
+    });
+
+    it('shows a limit that depends on another option as it changes', async () => {
+      await open({
+        DEFAULT_CONFIG: { inDays: false, period: 2 },
+        OPTIONS: [
+          { kind: 'toggle', key: 'inDays', label: 'In Days' },
+          { kind: 'number', key: 'period', label: 'Period', min: 1, maxFor: (config: { inDays: boolean }) => config.inDays ? 365 : 60 }
+        ]
+      });
+      expect(await hintsOf('Period')).toEqual(['From 1 to 60']);
+
+      await (await toggle('In Days')).check();
+
+      expect(await hintsOf('Period')).toEqual(['From 1 to 365']);
+    });
+  });
+
   describe('switch', () => {
     const graphOf = {
       DEFAULT_CONFIG: { showGraph: false },

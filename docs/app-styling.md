@@ -31,6 +31,8 @@ In the dark theme, `on-surface-variant` is neutral-variant 80, as in the M3 dark
 
 A field keeps the line under it for its hint or its error (Material's default `subscriptSizing: 'fixed'`), so an error never moves the form. That line is the space between fields stacked one under the other: no gap or margin between them. A compact field in a toolbar, such as a search, sets `subscriptSizing="dynamic"`; so does the Configurations page.
 
+A number with limits says them in that line ("From 0 to 5"), unless it has a hint of its own; its error says them too.
+
 ## Sections and columns
 
 Options that belong together sit in a section (`options-section`, `widget-kit/options/layout/`): an outline-variant line, 12px corners, 16px inside, a 48px title bar in Title Small and `primary`, and 8px under its content only. A closed section is its title bar. Sections are 16px apart, inside a body with 24px of padding (16px on a phone).
