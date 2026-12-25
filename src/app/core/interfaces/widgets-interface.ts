@@ -76,41 +76,10 @@ export interface IDataHighlight {
 }
 
 /**
- * Defines all possible properties for data paths. Combines both
- * KIP and Signal K path features. Used for widget configuration, UI, and data binding.
- *
- * @example
- * ```typescript
- * // As part of a widget config object:
- * const widgetConfig: WidgetConfig = {
- *   paths: {
- *     main: {
- *       description: 'Apparent Wind Angle',
- *       path: 'self.environment.wind.angleApparent',
- *       source: null,
- *       pathType: 'number',
- *       isPathConfigurable: true,
- *       sampleTime: 1000
- *     },
- *     hidden: {
- *       description: 'Hidden Path',
- *       path: 'self.hidden.path',
- *       source: null,
- *       pathType: 'number',
- *       isPathConfigurable: false, // Not shown in UI or validated
- *       sampleTime: 1000
- *     }
- *   }
- * };
- * ```
- *
- * Notes:
- * - Only paths with isPathConfigurable: true are included in the widget configuration UI and form validation logic.
- * - Paths with isPathConfigurable: false are hidden from the UI and excluded from validation, allowing for hardcoded or system paths.
- * - See also: {@link TWidgetPathType}, {@link TValidSkUnits}, and unit conversion docs in units.service.
- *
- * @export
- * @interface IWidgetPath
+ * A path of a widget as it works with it: what the user sets (`path`, `source`, `sampleTime`, `convertUnitTo`) and what the
+ * widget says of it in its `PATHS` (`PathDescription`, `core/widget/widget-paths.ts`). `resolvedConfig()` builds it; a
+ * saved config holds only the user's part. See also: {@link TWidgetPathType}, {@link TValidSkUnits}, and unit conversion
+ * docs in units.service.
  */
 export interface IWidgetPath {
   /** Required: Path description label used in the Widget settings UI */
@@ -136,15 +105,7 @@ export interface IWidgetPath {
   zonesOnlyPaths?: boolean;
   /** Only lists paths that support PUT action. Defaults to false */
   supportsPut?: boolean;
-  /**
-   * Used to hide the path configuration from the Widget Options UI and exclude it from form validation.
-   * Setting this property to `false` prevents users from seeing and changing the path in the UI,
-   * and ensures the path is not included in the configuration form or its validation logic.
-   * Use this to hardcode a path configuration or for system/hidden paths.
-   *
-   * Example:
-   *   isPathConfigurable: false // Path is hidden and not user-editable
-   */
+  /** False for a path the code sets (its `PATHS` gives it): the options dialog does not show it, nor checks it. */
   isPathConfigurable: boolean;
   /**
    * Numeric path type filter to limit path search results based on SK Meta Units.
@@ -169,14 +130,7 @@ export interface IWidgetPath {
    * @see units.service unitConversionFunctions()
    */
   convertUnitTo?: string;
-  /**
-   * Show or hide the path form's Format dropdown control bound to convertUnitTo
-   * path property in Widget Options UI.
-   *
-   * Setting this property to "false" prevents users from seeing
-   * and changing the Format for the path's values. Use this to hardcode a
-   * format configuration.
-   */
+  /** False when the code sets the unit (its `PATHS` gives `convertUnitTo`), or for a path of a list item that has none to choose. */
   showConvertUnitTo?: boolean;
   /**
    * Required: Used to throttle/limit the path's Observer emitted values

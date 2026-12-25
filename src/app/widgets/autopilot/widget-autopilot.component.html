@@ -76,10 +76,10 @@
 
   <!-- Route: next waypoint, ETA, distance and cross-track error -->
   @if (routeBtnVisibility() && !this.dodgeModeActive()) {
-    <div class="ap-embed"><widget-embedded [widgetProperties]="nextWptProperties()" class="embed-widget" /></div>
-    <div class="ap-embed"><widget-embedded [widgetProperties]="etaProperties()" class="embed-widget" /></div>
-    <div class="ap-embed"><widget-embedded [widgetProperties]="dtwProperties()" class="embed-widget" /></div>
-    <div class="ap-embed"><widget-embedded [widgetProperties]="xteProperties()" class="embed-widget" /></div>
+    <div class="ap-embed"><widget-embedded [widgetProperties]="nextWpt" class="embed-widget" /></div>
+    <div class="ap-embed"><widget-embedded [widgetProperties]="eta" class="embed-widget" /></div>
+    <div class="ap-embed"><widget-embedded [widgetProperties]="dtw" class="embed-widget" /></div>
+    <div class="ap-embed"><widget-embedded [widgetProperties]="xte" class="embed-widget" /></div>
   }
 
   <!-- Route actions -->
