@@ -48,6 +48,10 @@ The settings of a field that belong to it, such as the source and sample time of
 
 A disabled section has its title and checkbox at 38 % and says why in its body.
 
+## Colour
+
+A theme colour is chosen from swatches (`color-option`): 28px dots in 44px targets, the chosen one ringed in `primary`, the arrow keys moving the choice. Its name is in the title ("Color · Blue"), not under the swatches: in the night theme, they all look alike.
+
 ## Phone
 
 KIP has one width breakpoint: a phone, under 600px (Material's compact window). Styles take it from `styles-common/_breakpoints.scss` (`@include breakpoints.phone`, or `phone-portrait`), never a width of their own; code takes CDK's `Breakpoints.XSmall` or `HandsetPortrait`, the same widths, so styles and code switch together.

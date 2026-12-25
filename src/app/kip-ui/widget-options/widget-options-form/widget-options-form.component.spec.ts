@@ -173,8 +173,7 @@ describe('WidgetOptionsFormComponent', () => {
       await (await input('Widget Label')).setValue('Keel');
       await (await input('Decimal Places')).setValue('2');
       await (await checkbox('Show Min recorded value')).check();
-      await (await select('Color')).open();
-      await (await select('Color')).clickOptions({ text: 'Blue' });
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[role="radio"][aria-label="Blue"]')!.click();
 
       expect(await save()).toEqual({
         ...merge(cloneDeep(numeric.DEFAULT_CONFIG), { paths: { numericPath: known } }),
@@ -389,12 +388,40 @@ describe('WidgetOptionsFormComponent', () => {
   });
 
   it('explains any option with a field, under it', async () => {
-    const kinds = ['text', 'number', 'select', 'color', 'unit'] as const;
+    const kinds = ['text', 'number', 'select', 'unit'] as const;
     const options = kinds.map(kind => ({ kind, key: `${kind}Key`, label: kind, hint: `About ${kind}`, choices: [] }));
-    await open({ DEFAULT_CONFIG: { textKey: '', numberKey: 1, selectKey: '', colorKey: 'blue', unitKey: 'm' }, OPTIONS: options });
+    await open({ DEFAULT_CONFIG: { textKey: '', numberKey: 1, selectKey: '', unitKey: 'm' }, OPTIONS: options });
 
     const fields = await loader.getAllHarnesses(MatFormFieldHarness);
     expect(await Promise.all(fields.map(field => field.getTextHints()))).toEqual(kinds.map(kind => [`About ${kind}`]));
+  });
+
+  describe('colour', () => {
+    const colorOf = { DEFAULT_CONFIG: { colorKey: 'blue' }, OPTIONS: [{ kind: 'color', key: 'colorKey', label: 'Bar Color', hint: 'The bar only.' }] } as const;
+    const swatches = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('color-swatches [role="radio"]')];
+    const option = () => (fixture.nativeElement as HTMLElement).querySelector('color-option')!;
+
+    it('shows the theme colours as swatches, the name of the one chosen in the title, its hint under them', async () => {
+      await open(colorOf);
+
+      expect(swatches().map(swatch => swatch.getAttribute('aria-label'))).toEqual(['Contrast', 'Blue']);
+      expect(swatches().map(swatch => swatch.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+      expect(option().querySelector('.title')?.textContent?.trim()).toBe('Bar Color · Blue');
+      expect(option().textContent).toContain('The bar only.');
+    });
+
+    it('chooses with a tap or the arrow keys, and saves the colour chosen', async () => {
+      await open(colorOf);
+
+      swatches()[0].click();
+      await fixture.whenStable();
+      expect(option().querySelector('.title')?.textContent?.trim()).toBe('Bar Color · Contrast');
+      swatches()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(swatches()[1]);
+      expect(await save()).toMatchObject({ colorKey: 'blue' });
+    });
   });
 
   describe('paths', () => {

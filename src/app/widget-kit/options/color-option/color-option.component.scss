@@ -1,0 +1,22 @@
+@use '../../../../styles-common/options';
+
+:host {
+  display: block;
+}
+
+// Over the swatches, as a field's label: Body Small in on-surface-variant.
+.title {
+  margin: 4px 0 6px;
+  @include options.item-detail;
+}
+
+// Under them, as a field's hint or error.
+.line {
+  margin: 0;
+  padding: 4px 0 0;
+  @include options.item-detail;
+
+  &.error {
+    color: var(--mat-sys-error);
+  }
+}
