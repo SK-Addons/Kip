@@ -60,12 +60,10 @@ export const OPTIONS: WidgetOptions<InverterConfig> = [
     hint: 'Optional. For AC-coupled PV: the AC PV bar fills against this; empty uses the display range in Signal K on the PV power, else the highest output seen.',
     shownWhen: config => config.inverterShowAcPv === true
   },
-  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true },
   {
     kind: 'tab', label: 'Inverters', options: [
       {
-        kind: 'devices', key: 'inverter.trackedDevices', label: 'Inverter Instances', root: 'electrical.inverters', wide: true,
+        kind: 'devices', key: 'inverter.trackedDevices', label: 'Inverter Instances', root: 'electrical.inverters',
         hint: 'Leave empty to display all discovered inverters.'
       }
     ]

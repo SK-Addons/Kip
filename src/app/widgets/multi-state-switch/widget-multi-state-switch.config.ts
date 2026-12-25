@@ -27,7 +27,5 @@ export const DEFAULT_CONFIG = {
 export type MultiStateSwitchConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<MultiStateSwitchConfig> = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display' },
-  { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true }
+  { kind: 'toggle', key: 'showLabel', label: 'Show Label' }
 ];

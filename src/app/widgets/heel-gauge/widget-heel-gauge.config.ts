@@ -30,8 +30,6 @@ export const DEFAULT_CONFIG = {
 export type HeelGaugeConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<HeelGaugeConfig> = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
   { kind: 'toggle', key: 'gauge.sideLabel', label: 'Show Direction Label' },
-  { kind: 'toggle', key: 'gauge.invertAngle', label: 'Reverse Angle' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true }
+  { kind: 'toggle', key: 'gauge.invertAngle', label: 'Reverse Angle' }
 ];

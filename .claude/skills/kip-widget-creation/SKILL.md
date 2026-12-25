@@ -21,7 +21,7 @@ Run `npm run generate:widget`. The flags are in `docs/widget-schematic.md`; do n
 - **Config:** every path, unit (`convertUnitTo`), sample time and option in `DEFAULT_CONFIG` (`.config.ts`). The config type comes from it (`ConfigOf<typeof DEFAULT_CONFIG>`), and the component reads the config with `widgetConfig(DEFAULT_CONFIG)`.
 - **Definition:** name, description, category and plugins in `.definition.ts`, and the widget in `widgets/widget-registry.ts`. Sizes only where they differ from `WIDGET_SIZE` (`core/widget/widget-definition.ts`); the definition takes the whole `.config.ts` as `config`.
 - **Icon:** draw it in the widget's `.icon.svg`, in two tones (`docs/widget-styling.md`, Icon). Model: `widgets/horizon/`.
-- **Options, if any:** `OPTIONS` in `.config.ts`. The kinds of options are in `core/widget/widget-options.ts`; model: `widgets/horizon/`.
+- **Options, if any:** `OPTIONS` in `.config.ts`. The kinds of options are in `core/widget/widget-options.ts`; model: `widgets/horizon/`. Widget Label, Color, Ignore Zones configuration and Restrict to own vessel come from their key in `DEFAULT_CONFIG` (`displayName`, `color`, `ignoreZones`, `filterSelfPaths`): never in `OPTIONS`. Decimal places: `DECIMAL_PLACES`.
 - **History, if supported:** a series exists for the widget's path (`GET /plugins/kip/series`), and the history dialog shows the right series, in a stable order.
 - **Zones, if shown:** the zone state sets the theme's colour roles, and `ignoreZones` turns it off.
 - **Help, for a widget users can add:** the widget lists in `README.md` and `src/assets/help-docs/dashboards.md`; a help page when it needs one, listed in `src/assets/help-docs/menu.json`.

@@ -93,6 +93,13 @@ describe('create-host2-widget schematic', () => {
     expect(config).toContain('sampleTime: 500');
     expect(config).toContain("displayName: 'Alpha'");
     expect(config).not.toContain('ignoreZones');
+    expect(config).toContain('  DECIMAL_PLACES\n];');
+  });
+
+  it('declares no options of its own for a string path: KIP gives the label and the colour', async () => {
+    const config = read(await run({ pathType: 'string' }), CONFIG);
+    expect(config).toContain("color: 'contrast'");
+    expect(config).not.toContain('export const OPTIONS');
   });
 
   it('shows the unit of a number path after the reading', async () => {

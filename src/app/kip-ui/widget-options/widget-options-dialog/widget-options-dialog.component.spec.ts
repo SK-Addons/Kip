@@ -68,8 +68,10 @@ describe('WidgetOptionsDialogComponent', () => {
   let loader: HarnessLoader;
   let data: WidgetOptionsDialogData;
 
-  const open = async (widget: { DEFAULT_CONFIG: WidgetConfig; OPTIONS: WidgetOptions<never> }, saved: object = {}) => {
-    data = { config: merge(cloneDeep(widget.DEFAULT_CONFIG), saved), options: widget.OPTIONS as WidgetOptions, title: 'Widget Options' };
+  const open = async (widget: { DEFAULT_CONFIG: WidgetConfig; OPTIONS?: WidgetOptions<never> }, saved: object = {}) => {
+    data = {
+      config: merge(cloneDeep(widget.DEFAULT_CONFIG), saved), defaults: widget.DEFAULT_CONFIG, options: (widget.OPTIONS ?? []) as WidgetOptions, title: 'Widget Options'
+    };
     await loadOwnControls(data.options);
     fixture = TestBed.createComponent(WidgetOptionsDialogComponent);
     loader = TestbedHarnessEnvironment.loader(fixture);
@@ -188,6 +190,24 @@ describe('WidgetOptionsDialogComponent', () => {
       expect(get(await save(), 'gauge')).toMatchObject({ showPitch: false, invertPitch: true });
     });
 
+    it('gives the standard options of the widget first, from the keys of its DEFAULT_CONFIG', async () => {
+      await numericWith(known);
+      const options = [...(fixture.nativeElement as HTMLElement).querySelectorAll('widget-option')].slice(0, 4);
+
+      expect(options.map(option => option.textContent)).toEqual([
+        expect.stringContaining('Widget Label'), expect.stringContaining('Color'), expect.stringContaining('Ignore Zones configuration'),
+        expect.stringContaining('Decimal Places')
+      ]);
+    });
+
+    it('gives no standard option whose key the widget does not have, even saved in an older config', async () => {
+      const widget = { DEFAULT_CONFIG: { showMin: false }, OPTIONS: [{ kind: 'toggle', key: 'showMin', label: 'Show Min' }] } as const;
+      await open(widget, { displayName: 'Old', color: 'blue' });
+
+      expect(await loader.getAllHarnesses(MatFormFieldHarness)).toEqual([]);
+      expect(await save()).toEqual({ showMin: false, displayName: 'Old', color: 'blue' });
+    });
+
     it('shows its groups and hints in the order declared', async () => {
       await open(windsteer);
       const texts = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.options-section-title, .options-section-hint')];
@@ -200,8 +220,8 @@ describe('WidgetOptionsDialogComponent', () => {
 
   it('explains any option with a field, under it', async () => {
     const kinds = ['text', 'number', 'select', 'color', 'unit'] as const;
-    const options = kinds.map(kind => ({ kind, key: kind, label: kind, hint: `About ${kind}`, choices: [] }));
-    await open({ DEFAULT_CONFIG: { text: '', number: 1, select: '', color: 'blue', unit: 'm' }, OPTIONS: options });
+    const options = kinds.map(kind => ({ kind, key: `${kind}Key`, label: kind, hint: `About ${kind}`, choices: [] }));
+    await open({ DEFAULT_CONFIG: { textKey: '', numberKey: 1, selectKey: '', colorKey: 'blue', unitKey: 'm' }, OPTIONS: options });
 
     const fields = await loader.getAllHarnesses(MatFormFieldHarness);
     expect(await Promise.all(fields.map(field => field.getTextHints()))).toEqual(kinds.map(kind => [`About ${kind}`]));

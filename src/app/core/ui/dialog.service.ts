@@ -15,8 +15,7 @@ import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/di
 import { firstStartPrompt, IFirstStartSituation } from '../../kip-ui/session/first-start-prompt';
 import { startFreshPrompt } from '../../kip-ui/session/start-fresh-prompt';
 import { readOnlyUpgradePrompt, upgradePrompt } from '../../kip-ui/session/upgrade-prompt';
-import type { WidgetDefinition } from '../widget/widget-definition';
-import type { WidgetOptions } from '../widget/widget-options';
+import type { WidgetConfigFile, WidgetDefinition } from '../widget/widget-definition';
 import type { WidgetOptionsDialogComponent, WidgetOptionsDialogData } from '../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component';
 
 /** A widget chosen in the widget list. The list stays open until `closeList()`. */
@@ -281,16 +280,17 @@ export class DialogService {
    *
    * @param config The config to edit.
    * @param title Title of the dialog, 'Widget Options' by default.
-   * @param options What the widget declares that the user can set.
+   * @param widget The widget's `.config.ts`: its `DEFAULT_CONFIG` gives the standard options, its `OPTIONS` the others.
    * @returns The dialog; it closes with the new config when the user saves.
    * @example
-   * const dialog = await this.dialog.openWidgetOptions(config, undefined, definition.config.OPTIONS);
+   * const dialog = await this.dialog.openWidgetOptions(config, undefined, definition.config);
    */
-  public async openWidgetOptions(config: WidgetConfig, title?: string, options: WidgetOptions = []): Promise<MatDialogRef<unknown, WidgetConfig>> {
+  public async openWidgetOptions(config: WidgetConfig, title?: string, widget?: WidgetConfigFile): Promise<MatDialogRef<unknown, WidgetConfig>> {
     const { WidgetOptionsDialogComponent, loadOwnControls } = await import('../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component');
+    const options = widget?.OPTIONS ?? [];
     await loadOwnControls(options);
     return this.open<WidgetOptionsDialogComponent, WidgetOptionsDialogData, WidgetConfig>(WidgetOptionsDialogComponent, {
-      minWidth: '50vw', maxWidth: '90vw', closeOnNavigation: true, data: { config, options, title: title ?? 'Widget Options' }
+      minWidth: '50vw', maxWidth: '90vw', closeOnNavigation: true, data: { config, defaults: widget?.DEFAULT_CONFIG ?? {}, options, title: title ?? 'Widget Options' }
     });
   }
 

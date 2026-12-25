@@ -40,12 +40,10 @@ export const OPTIONS: WidgetOptions<EngineConfig> = [
     kind: 'number', key: 'engineMaxRpm', label: 'Tachometer maximum (rpm)', min: 1000,
     hint: 'At least 1000 rpm; empty uses 4000. A display range set in Signal K on the revolutions takes precedence.'
   },
-  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true },
   {
     kind: 'tab', label: 'Engines', options: [
       {
-        kind: 'devices', key: 'engine.trackedDevices', label: 'Engine Instances', root: 'propulsion', wide: true,
+        kind: 'devices', key: 'engine.trackedDevices', label: 'Engine Instances', root: 'propulsion',
         hint: 'Leave empty to display all discovered engines.'
       }
     ]

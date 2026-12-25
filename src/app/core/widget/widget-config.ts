@@ -14,6 +14,8 @@ export interface WidgetConfig {
   displayName?: string;
   /** The name of its colour, for the title and the units. */
   color?: string;
+  /** The widget does not colour its values by the zones of their paths. */
+  ignoreZones?: boolean;
   /** The range of its scale. The path chosen can give it. */
   displayScale?: { lower?: number; upper?: number; type: TScaleType; power?: number };
   /** Its paths, by the key it observes them with. The paths of a list the user fills are in its items (`ListOption`). */

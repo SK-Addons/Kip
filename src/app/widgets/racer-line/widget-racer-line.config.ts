@@ -1,5 +1,6 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
+import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
   supportAutomaticHistoricalSeries: false,
@@ -103,10 +104,7 @@ export const DEFAULT_CONFIG = {
 export type RacerLineConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<RacerLineConfig> = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
-  { kind: 'number', key: 'numDecimal', label: 'Decimal Places', min: 0, max: 5, required: true },
+  { ...DECIMAL_PLACES },
   { kind: 'unit', key: 'convertUnitTo', label: 'Display Units', group: 'Length' },
-  { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' },
-  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true }
+  { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' }
 ];

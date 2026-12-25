@@ -19,6 +19,8 @@ interface OptionKind<O extends WidgetOption> {
   control: Type<unknown>;
   /** What the form checks for an option of this kind. */
   rules?(field: SchemaPath<never>, option: O, config: SchemaPath<never>): void;
+  /** Its control always takes the whole row of the dialog. The others take one column, unless the option is `wide`. */
+  fullRow?: true;
 }
 
 /**
@@ -30,9 +32,9 @@ export const OPTION_KINDS: { [K in Exclude<WidgetOption, OwnOption>['kind']]: Op
   number: { control: NumberOptionComponent, rules: numberRules },
   toggle: { control: ToggleOptionComponent },
   select: { control: SelectOptionComponent },
-  color: { control: ColorOptionComponent, rules: colorRules },
+  color: { control: ColorOptionComponent, rules: colorRules, fullRow: true },
   unit: { control: UnitOptionComponent, rules: unitRules },
-  devices: { control: DevicesOptionComponent }
+  devices: { control: DevicesOptionComponent, fullRow: true }
 };
 
 /** The options dialog as a widget's own control sees it. */
@@ -61,6 +63,18 @@ export async function loadOwnControls(options: WidgetOptions): Promise<void> {
 /** The control that shows an option. */
 export function controlOf(option: WidgetOption): Type<unknown> {
   return option.kind === 'own' ? ownControlOf(option).control : OPTION_KINDS[option.kind].control;
+}
+
+/**
+ * Whether an option takes the whole row of the dialog: by its kind, a widget's own control included, or because it is `wide`.
+ *
+ * @param option The option.
+ * @returns `true` for the whole row, `false` for one column.
+ * @example takesFullRow({ kind: 'color', key: 'bgColor', label: 'Background Color' }) // true
+ */
+export function takesFullRow(option: WidgetOption): boolean {
+  if (option.kind === 'own') return true;
+  return !!OPTION_KINDS[option.kind].fullRow || ('wide' in option && !!option.wide);
 }
 
 function ownControlOf(option: OwnOption): OwnControl {

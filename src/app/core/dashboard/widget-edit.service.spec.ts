@@ -8,7 +8,7 @@ import { DragStateService } from './drag-state.service';
 import type { WidgetConfig } from '../widget/widget-config';
 import { ToastService } from '../ui/toast.service';
 import { DialogService } from '../ui/dialog.service';
-import type { WidgetOptions } from '../widget/widget-options';
+import type { WidgetConfigFile } from '../widget/widget-definition';
 import { WidgetService } from '../widget/widget.service';
 import { WidgetEditService } from './widget-edit.service';
 
@@ -17,7 +17,7 @@ describe('WidgetEditService', () => {
   const isEditMode = signal(true);
   const isDragging = signal(false);
   const widgetClipboard = signal<object | null>(null);
-  const options: WidgetOptions = [{ kind: 'text', key: 'displayName', label: 'Widget Label' }];
+  const widget: WidgetConfigFile = { DEFAULT_CONFIG: { showMin: true }, OPTIONS: [{ kind: 'toggle', key: 'showMin', label: 'Show Min' }] };
   const openSheet = vi.fn();
   const showToast = vi.fn();
   const openDialog = vi.fn<(config: WidgetConfig) => Promise<unknown>>();
@@ -41,7 +41,7 @@ describe('WidgetEditService', () => {
         { provide: DashboardService, useValue: { ...actions, isEditMode, widgetClipboard, draftChanged: signal(0) } },
         { provide: DragStateService, useValue: { isDragging } },
         { provide: DialogService, useValue: { openWidgetOptions: openDialog } },
-        { provide: WidgetService, useValue: { getDefinition: (type: string) => type === 'widget-numeric' ? { config: { OPTIONS: options } } : undefined } },
+        { provide: WidgetService, useValue: { getDefinition: (type: string) => type === 'widget-numeric' ? { config: widget } : undefined } },
         { provide: ToastService, useValue: { show: showToast } },
         { provide: MatBottomSheet, useValue: { open: openSheet } }
       ]
@@ -141,7 +141,7 @@ describe('WidgetEditService', () => {
 
     it('gives the saved config to the widget', async () => {
       await service.openOptions('widget-numeric', config, save, 'Container Options');
-      expect(openDialog).toHaveBeenCalledExactlyOnceWith(config, 'Container Options', options);
+      expect(openDialog).toHaveBeenCalledExactlyOnceWith(config, 'Container Options', widget);
 
       closed.next({ displayName: 'Keel' });
 

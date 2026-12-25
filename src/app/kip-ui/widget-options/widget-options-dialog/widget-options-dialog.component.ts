@@ -23,13 +23,16 @@ import { PathOptionComponent } from '../../../widget-kit/options/path-option/pat
 import { type PathChoice, openPath, pathRules } from '../../../widget-kit/options/path-option/path-rules';
 import { fieldOf, OPTIONS_FORM, type OptionsForm, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
 import { WidgetOptionComponent } from '../../../widget-kit/options/widget-option/widget-option.component';
+import { standardOptions } from './standard-options';
 
 export { loadOwnControls } from '../../../widget-kit/options/option-kinds';
 
 export interface WidgetOptionsDialogData {
   /** The config to edit, with a value for every option. */
   config: WidgetConfig;
-  /** What the widget lets the user set. */
+  /** The widget's `DEFAULT_CONFIG`: its keys give the standard options. */
+  defaults: WidgetConfig;
+  /** What else the widget lets the user set. */
   options: WidgetOptions;
   title: string;
 }
@@ -43,8 +46,9 @@ type DisplayRow = { kind: 'heading'; text: string } | OptionHint
   | { kind: 'list'; option: ListOption; field: FieldTree<ListItem[]> };
 
 /**
- * The options dialog of a widget, built from what the widget declares (`WidgetOptions`) and from its paths. It closes
- * with the new config when the user saves. It knows no widget: a new option needs nothing here.
+ * The options dialog of a widget, built from the standard options its `DEFAULT_CONFIG` has, what the widget declares
+ * (`WidgetOptions`) and its paths. It closes with the new config when the user saves. It knows no widget: a new option
+ * needs nothing here.
  */
 @Component({
   selector: 'widget-options-dialog',
@@ -72,13 +76,14 @@ export class WidgetOptionsDialogComponent implements OptionsForm {
     .map(([key]) => key);
 
   private readonly config = signal(this.dialog.config as DialogConfig);
+  private readonly standard = standardOptions(this.dialog.defaults);
   protected readonly pathChoice = computed<PathChoice>(() => ({
     ownOnly: this.config().filterSelfPaths ?? false,
     publishedOnly: !this.settings.disablePathValidation()
   }), { equal: (a, b) => a.ownOnly === b.ownOnly && a.publishedOnly === b.publishedOnly });
 
   public readonly form = form(this.config, config => {
-    widgetOptionRules(config, flatOptions(this.dialog.options));
+    widgetOptionRules(config, [...this.standard, ...flatOptions(this.dialog.options)]);
     for (const key of this.pathKeys) {
       const path = config.paths[key] as SchemaPathTree<IWidgetPath>;
       pathRules(path as SchemaPathTree<PathSettings>, valueOf => valueOf(path as SchemaPath<IWidgetPath>), this.pathChoice, this.data);
@@ -88,7 +93,7 @@ export class WidgetOptionsDialogComponent implements OptionsForm {
     }
   });
 
-  protected readonly rows = this.rowsOf(this.dialog.options.filter(item => item.kind !== 'list' && item.kind !== 'tab'));
+  protected readonly rows = this.rowsOf([...this.standard, ...this.dialog.options.filter(item => item.kind !== 'list' && item.kind !== 'tab')]);
   protected readonly tabs = this.dialog.options.filter(item => item.kind === 'tab').map(({ label, options }) => {
     const rows = this.rowsOf(options);
     return { label, rows, invalid: computed(() => rows.some(row => 'field' in row && row.field().invalid())) };
@@ -96,7 +101,7 @@ export class WidgetOptionsDialogComponent implements OptionsForm {
   /** The lists that have a tab of their own. */
   protected readonly lists = this.dialog.options.filter(item => item.kind === 'list').map(option => this.listOf(option));
   protected readonly pathFields = this.pathKeys.map(key => ({ key, field: this.form.paths[key] as FieldTree<IWidgetPath> }));
-  protected readonly ownPathsField = this.form.filterSelfPaths as FieldTree<boolean> | undefined;
+  protected readonly ownPathsField = 'filterSelfPaths' in this.dialog.defaults ? this.form.filterSelfPaths as FieldTree<boolean> : undefined;
   protected readonly pathsInvalid = computed(() => this.pathFields.some(({ field }) => field().invalid()));
 
   constructor() {

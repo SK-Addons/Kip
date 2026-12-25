@@ -1,5 +1,6 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
+import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
   supportAutomaticHistoricalSeries: true,
@@ -40,12 +41,10 @@ export const DEFAULT_CONFIG = {
 export type GaugeNgRadialConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<GaugeNgRadialConfig> = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
   { kind: 'number', key: 'displayScale.lower', label: 'Scale Start', placeholder: 'Enter number...' },
   { kind: 'number', key: 'displayScale.upper', label: 'Scale End', placeholder: 'Enter number...' },
   { kind: 'number', key: 'numInt', label: 'Integer Places', min: 1, max: 5, required: true },
-  { kind: 'number', key: 'numDecimal', label: 'Decimal Places', min: 0, max: 5, required: true },
-  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
+  { ...DECIMAL_PLACES },
   { kind: 'number', key: 'gauge.highlightsWidth', label: 'Highlights Width', min: 0, max: 25, required: true },
   { kind: 'toggle', key: 'gauge.enableNeedle', label: 'Show Needle Indicator' },
   {
@@ -65,6 +64,5 @@ export const OPTIONS: WidgetOptions<GaugeNgRadialConfig> = [
   {
     kind: 'number', key: 'gauge.scaleStart', label: 'Progress Bar Start Angle', min: 1, max: 360, required: true,
     shownWhen: config => config.gauge?.subType === 'capacity'
-  },
-  { kind: 'color', key: 'color', label: 'Color', wide: true }
+  }
 ];

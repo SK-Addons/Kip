@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { DialogService, IWidgetChoice } from './dialog.service';
 import type { DialogComponentData } from '../interfaces/dialog-data';
 import type { WidgetDefinition } from '../widget/widget-definition';
-import type { WidgetOptions } from '../widget/widget-options';
+import type { WidgetConfigFile } from '../widget/widget-definition';
 import { WidgetOptionsDialogComponent } from '../../kip-ui/widget-options/widget-options-dialog/widget-options-dialog.component';
 import type { IWidgetListPayload } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
 
@@ -27,18 +27,18 @@ describe('DialogService', () => {
 
     await service.openWidgetOptions({ displayName: 'Engines' }, 'Container Options');
 
-    expect(open.mock.calls[0][1]?.data).toMatchObject({ title: 'Container Options', options: [] });
+    expect(open.mock.calls[0][1]?.data).toMatchObject({ title: 'Container Options', defaults: {}, options: [] });
   });
 
   it('opens the options that a widget declares, with its config', async () => {
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(undefined) } as unknown as MatDialogRef<unknown>);
-    const config = { displayName: 'Depth' };
-    const options: WidgetOptions = [{ kind: 'text', key: 'displayName', label: 'Widget Label' }];
+    const config = { displayName: 'Depth', showMin: true };
+    const widget: WidgetConfigFile = { DEFAULT_CONFIG: { displayName: 'Label', showMin: false }, OPTIONS: [{ kind: 'toggle', key: 'showMin', label: 'Show Min' }] };
 
-    await service.openWidgetOptions(config, undefined, options);
+    await service.openWidgetOptions(config, undefined, widget);
 
     expect(open.mock.calls[0][0]).toBe(WidgetOptionsDialogComponent);
-    expect(open.mock.calls[0][1]?.data).toEqual({ config, options, title: 'Widget Options' });
+    expect(open.mock.calls[0][1]?.data).toEqual({ config, defaults: widget.DEFAULT_CONFIG, options: widget.OPTIONS, title: 'Widget Options' });
   });
 
   it('opens a dialog of a widget with the component and the panel class the widget gives', () => {

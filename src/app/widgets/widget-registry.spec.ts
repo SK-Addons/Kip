@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { get } from 'lodash-es';
 import { WidgetDataDirective } from '../core/widget/widget-data.directive';
 import { WidgetRuntimeDirective } from '../core/widget/widget-runtime.directive';
-import { flatOptions, listOptions } from '../core/widget/widget-options';
+import { flatOptions, listOptions, STANDARD_KEYS } from '../core/widget/widget-options';
 import { WIDGET_SIZE, widgetSize } from '../core/widget/widget-definition';
 import { WIDGET_REGISTRY } from './widget-registry';
 
@@ -36,8 +36,11 @@ describe('WIDGET_REGISTRY', () => {
     expect(missing).toEqual([]);
   });
 
-  it.each(WIDGET_REGISTRY.filter(widget => !widget.config.OPTIONS))('$selector declares no options, and has nothing to set', widget => {
-    expect(Object.keys(widget.config.DEFAULT_CONFIG).filter(key => key !== 'filterSelfPaths')).toEqual([]);
+  it.each(WIDGET_REGISTRY.filter(widget => !widget.config.OPTIONS))('$selector declares no options, and has nothing else to set', widget => {
+    const others = Object.keys(widget.config.DEFAULT_CONFIG)
+      .filter(key => !(STANDARD_KEYS as readonly string[]).includes(key) && key !== 'paths' && key !== 'supportAutomaticHistoricalSeries');
+
+    expect(others).toEqual([]);
   });
 
   it.each(WIDGET_REGISTRY.filter(widget => widget.load))('$selector shows with its default config, before any data', async widget => {

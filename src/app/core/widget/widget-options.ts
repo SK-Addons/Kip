@@ -20,8 +20,6 @@ interface OptionBase<C extends object, V> {
   /** The config key the option sets. It must have a value in the widget's `DEFAULT_CONFIG`. */
   key: OptionKey<C, V>;
   label: string;
-  /** The option takes a whole row of the dialog. */
-  wide?: boolean;
   /** The option can be changed only while this holds for the config being edited. Its value is kept meanwhile. */
   enabledWhen?(config: C): boolean;
   /**
@@ -37,8 +35,14 @@ interface FieldOption<C extends object, V> extends OptionBase<C, V> {
   hint?: string;
 }
 
+/** An option that takes one column of the dialog, unless it asks for the whole row. The other kinds always take the whole row. */
+interface ColumnOption {
+  /** The option takes a whole row of the dialog. */
+  wide?: boolean;
+}
+
 /** A line of text. */
-export interface TextOption<C extends object = object> extends FieldOption<C, string> {
+export interface TextOption<C extends object = object> extends FieldOption<C, string>, ColumnOption {
   kind: 'text';
   placeholder?: string;
   required?: boolean;
@@ -47,7 +51,7 @@ export interface TextOption<C extends object = object> extends FieldOption<C, st
 }
 
 /** A number, within limits when it has some. */
-export interface NumberOption<C extends object = object> extends FieldOption<C, number> {
+export interface NumberOption<C extends object = object> extends FieldOption<C, number>, ColumnOption {
   kind: 'number';
   placeholder?: string;
   min?: number;
@@ -58,14 +62,14 @@ export interface NumberOption<C extends object = object> extends FieldOption<C, 
 }
 
 /** On or off. */
-export interface ToggleOption<C extends object = object> extends OptionBase<C, boolean> {
+export interface ToggleOption<C extends object = object> extends OptionBase<C, boolean>, ColumnOption {
   kind: 'toggle';
   /** What to know before turning it on, after the label. */
   remark?: string;
 }
 
 /** One value of a list. */
-export interface SelectOption<C extends object = object> extends FieldOption<C, string> {
+export interface SelectOption<C extends object = object> extends FieldOption<C, string>, ColumnOption {
   kind: 'select';
   choices: readonly { value: string; label: string }[];
 }
@@ -76,7 +80,7 @@ export interface ColorOption<C extends object = object> extends FieldOption<C, s
 }
 
 /** The display unit of the widget's values. */
-export interface UnitOption<C extends object = object> extends FieldOption<C, string> {
+export interface UnitOption<C extends object = object> extends FieldOption<C, string>, ColumnOption {
   kind: 'unit';
   /** Only the units of this group, such as `Length`. */
   group?: string;
@@ -130,6 +134,17 @@ export type WidgetOption<C extends object = object> =
   TextOption<C> | NumberOption<C> | ToggleOption<C> | SelectOption<C> | ColorOption<C>
   | UnitOption<C> | DevicesOption<C> | OwnOption<C>;
 
+/**
+ * The keys of the options that KIP gives a widget: Widget Label, Color, Ignore Zones configuration and Restrict to own vessel. A widget
+ * that has one of them in its `DEFAULT_CONFIG` gets its option, with its control and place set by KIP; its `OPTIONS` cannot name it.
+ */
+export const STANDARD_KEYS = ['displayName', 'color', 'ignoreZones', 'filterSelfPaths'] as const;
+export type StandardKey = typeof STANDARD_KEYS[number];
+
+/** An option of the widget's config, one of the standard ones excepted. The options of an item may still set its `color`. */
+type ConfigOption<C extends object> = WithoutStandardKey<WidgetOption<C>>;
+type WithoutStandardKey<O> = O extends { key: infer K } ? Omit<O, 'key'> & { key: Exclude<K, StandardKey> } : never;
+
 /** A short explanation between options. */
 export interface OptionHint {
   kind: 'hint';
@@ -140,7 +155,7 @@ export interface OptionHint {
 export interface OptionGroup<C extends object = object> {
   kind: 'group';
   label: string;
-  options: readonly (WidgetOption<C> | OptionHint | ListOption<C>)[];
+  options: readonly (ConfigOption<C> | OptionHint | ListOption<C>)[];
 }
 
 /** An item of a list: KIP gives each one its id, which also names its path for `WidgetDataDirective.observe()`. */
@@ -177,22 +192,22 @@ export interface ListOption<C extends object = object, I extends ListItem = List
 export interface OptionTab<C extends object = object> {
   kind: 'tab';
   label: string;
-  options: readonly (WidgetOption<C> | OptionHint | OptionGroup<C> | ListOption<C>)[];
+  options: readonly (ConfigOption<C> | OptionHint | OptionGroup<C> | ListOption<C>)[];
 }
 
 /**
  * What the user can set on a widget, in the order of the dialog. The widget says what can be set; KIP builds the dialog
  * and decides how it looks. The paths are not listed: every path of the config with `isPathConfigurable` has its place.
+ * Nor are the standard options (`STANDARD_KEYS`): KIP gives them from the keys of `DEFAULT_CONFIG`.
  *
  * @template C The widget's config type: only its keys are accepted.
  * @example
- * export const OPTIONS: WidgetOptions<WidgetConfig> = [
- *   { kind: 'text', key: 'displayName', label: 'Widget Label', wide: true },
+ * export const OPTIONS: WidgetOptions<HorizonConfig> = [
  *   { kind: 'toggle', key: 'gauge.showPitch', label: 'Show Pitch' },
  *   { kind: 'toggle', key: 'gauge.invertPitch', label: 'Reverse Pitch Axis', enabledWhen: config => !!config.gauge?.showPitch }
  * ];
  */
-export type WidgetOptions<C extends object = object> = readonly (WidgetOption<C> | OptionHint | OptionGroup<C> | OptionTab<C> | ListOption<C>)[];
+export type WidgetOptions<C extends object = object> = readonly (ConfigOption<C> | OptionHint | OptionGroup<C> | OptionTab<C> | ListOption<C>)[];
 
 /**
  * What the key of an option names, in a config, a form or its schema.

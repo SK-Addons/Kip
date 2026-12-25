@@ -42,12 +42,10 @@ export const OPTIONS: WidgetOptions<BmsConfig> = [
     kind: 'select', key: 'bmsLayout', label: 'Layout',
     choices: [{ value: 'rows', label: 'Rows' }, { value: 'rings', label: 'Rings' }]
   },
-  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true },
   {
     kind: 'tab', label: 'BMS', options: [
       {
-        kind: 'devices', key: 'bms.trackedDevices', label: 'Battery Instances', root: 'electrical.batteries', wide: true,
+        kind: 'devices', key: 'bms.trackedDevices', label: 'Battery Instances', root: 'electrical.batteries',
         hint: 'Leave empty to display all discovered batteries.'
       },
       { kind: 'group', label: 'Battery Banks', options: [BANKS] }

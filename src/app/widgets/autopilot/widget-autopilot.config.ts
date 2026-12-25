@@ -181,7 +181,7 @@ export const DEFAULT_CONFIG = {
 export type AutopilotConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<AutopilotConfig> = [
-  { kind: 'own', key: 'autopilot', wide: true, load: () => import('./autopilot-option/autopilot-option.component').then(m => m.AUTOPILOT) },
+  { kind: 'own', key: 'autopilot', load: () => import('./autopilot-option/autopilot-option.component').then(m => m.AUTOPILOT) },
   { kind: 'toggle', key: 'autopilot.headingDirectionTrue', label: 'Display True Heading', wide: true },
   { kind: 'toggle', key: 'autopilot.invertRudder', label: 'Invert Rudder Angle Indicator', wide: true }
 ];

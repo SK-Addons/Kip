@@ -18,8 +18,5 @@ export const DEFAULT_CONFIG = {
 export type RacerTimerConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<RacerTimerConfig> = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
-  { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' },
-  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true }
+  { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' }
 ];

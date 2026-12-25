@@ -18,12 +18,10 @@ export const DEFAULT_CONFIG = {
 export type AlternatorConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<AlternatorConfig> = [
-  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true },
   {
     kind: 'tab', label: 'Alternators', options: [
       {
-        kind: 'devices', key: 'alternator.trackedDevices', label: 'Alternator Instances', root: 'electrical.alternators', wide: true,
+        kind: 'devices', key: 'alternator.trackedDevices', label: 'Alternator Instances', root: 'electrical.alternators',
         hint: 'Leave empty to display all discovered alternators.'
       }
     ]

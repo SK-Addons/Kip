@@ -24,12 +24,10 @@ export const OPTIONS: WidgetOptions<AcConfig> = [
     kind: 'select', key: 'acLayout', label: 'Layout',
     choices: [{ value: 'rows', label: 'Rows' }, { value: 'cards', label: 'Cards' }, { value: 'compact', label: 'Compact strip' }]
   },
-  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true },
   {
     kind: 'tab', label: 'AC', options: [
       {
-        kind: 'devices', key: 'ac.trackedDevices', label: 'AC Instances', root: 'electrical.ac', wide: true,
+        kind: 'devices', key: 'ac.trackedDevices', label: 'AC Instances', root: 'electrical.ac',
         hint: 'Leave empty to display all discovered AC sources.'
       }
     ]

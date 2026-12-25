@@ -34,8 +34,6 @@ export const DEFAULT_CONFIG = {
 export type GaugeNgCompassConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<GaugeNgCompassConfig> = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
-  { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' },
   {
     kind: 'select', key: 'gauge.subType', label: 'Rotation Element', wide: true,
     choices: [
@@ -44,6 +42,5 @@ export const OPTIONS: WidgetOptions<GaugeNgCompassConfig> = [
     ]
   },
   { kind: 'toggle', key: 'gauge.showValueBox', label: 'Show value box' },
-  { kind: 'toggle', key: 'gauge.compassUseNumbers', label: 'Show cardinal degrees' },
-  { kind: 'color', key: 'color', label: 'Color', wide: true }
+  { kind: 'toggle', key: 'gauge.compassUseNumbers', label: 'Show cardinal degrees' }
 ];

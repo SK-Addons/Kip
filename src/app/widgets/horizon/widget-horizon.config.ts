@@ -46,7 +46,6 @@ export const DEFAULT_CONFIG = {
 export type HorizonConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<HorizonConfig> = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', placeholder: 'Enter a label to display', wide: true },
   {
     kind: 'select', key: 'gauge.readoutPosition', label: 'Values position',
     choices: [{ value: 'bottom', label: 'Bottom' }, { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]
@@ -56,6 +55,5 @@ export const OPTIONS: WidgetOptions<HorizonConfig> = [
   { kind: 'toggle', key: 'gauge.showRoll', label: 'Show Heel' },
   { kind: 'toggle', key: 'gauge.invertRoll', label: 'Reverse Heel Axis', enabledWhen: config => config.gauge?.showRoll === true },
   { kind: 'toggle', key: 'gauge.showPitch', label: 'Show Pitch' },
-  { kind: 'toggle', key: 'gauge.invertPitch', label: 'Reverse Pitch Axis', enabledWhen: config => config.gauge?.showPitch === true },
-  { kind: 'color', key: 'color', label: 'Color', wide: true }
+  { kind: 'toggle', key: 'gauge.invertPitch', label: 'Reverse Pitch Axis', enabledWhen: config => config.gauge?.showPitch === true }
 ];
