@@ -3,6 +3,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { MatIconRegistry } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
+import { SignalKConnectionService } from '../../../core/signalk/signalk-connection.service';
 import { ToastService } from '../../../core/ui/toast.service';
 import { WidgetWithPluginStatus, WidgetService } from '../../../core/widget/widget.service';
 import type { WidgetDefinition } from '../../../core/widget/widget-definition';
@@ -27,7 +28,9 @@ const delay = (ms: number): Promise<void> => new Promise(resolve => setTimeout(r
   selector: 'widgets-list',
   imports: [MatTabsModule, WidgetListCardComponent],
   templateUrl: './widgets-list.component.html',
-  styleUrl: './widgets-list.component.scss'
+  styleUrl: './widgets-list.component.scss',
+  // Back from the App Store, maybe with a plugin installed: the cards are read again.
+  host: { '(window:focus)': 'onReturn()' }
 })
 export class WidgetsListComponent implements OnInit {
   /** Handles the chosen widget. The list stays open: whoever opened it moves on or closes it. */
@@ -39,6 +42,10 @@ export class WidgetsListComponent implements OnInit {
   private readonly plugins = inject(PluginConfigClientService);
   private readonly toast = inject(ToastService);
   protected readonly work = signal<PluginWork | null>(null);
+  private readonly connection = inject(SignalKConnectionService);
+  /** The App Store of the server's admin, searched for a plugin by its id (it is in the name of its package). */
+  protected readonly appStore = (plugin: string): string =>
+    `${this.connection.serverUrl}/admin/#/apps/store?q=${encodeURIComponent(plugin)}`;
   private destroyed = false;
 
   constructor() {
@@ -117,6 +124,10 @@ export class WidgetsListComponent implements OnInit {
       await delay(WAIT_MS);
     }
     return false;
+  }
+
+  protected onReturn(): void {
+    if (!this.work()) void this.refresh();
   }
 
   /** The plugins' states read again. */

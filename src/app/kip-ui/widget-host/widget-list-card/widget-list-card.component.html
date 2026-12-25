@@ -27,6 +27,11 @@
           <button type="button" class="state action" [disabled]="waiting()" (click)="askTurnOn($event, plugins)">
             <span class="dot off" aria-hidden="true"></span>Turn on
           </button>
+        } @else if (row.install; as url) {
+          <a class="state action" [href]="url" target="_blank" rel="noopener" [attr.aria-label]="'Install ' + row.name + ' from the App Store'"
+            [class.disabled]="waiting()" [attr.aria-disabled]="waiting() ? 'true' : null" (click)="keepChoice($event)">
+            <span class="dot missing" aria-hidden="true"></span>Install
+          </a>
         } @else {
           <span class="state"><span [class]="'dot ' + row.state" aria-hidden="true"></span>{{ row.stateText }}</span>
         }

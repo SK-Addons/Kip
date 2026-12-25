@@ -101,6 +101,24 @@ describe('WidgetListCardComponent', () => {
       expect(chosen).not.toHaveBeenCalled();
     });
 
+    it('opens the App Store from a plugin that is not installed, without choosing the widget', () => {
+      const chosen = vi.fn();
+      fixture.componentRef.setInput('appStore', (plugin: string) => `https://boat/admin/#/apps/store?q=${plugin}`);
+      const element = show({
+        isDependencyValid: false, pluginsStatus: [{ name: 'anchoralarm', required: true, state: 'missing' }],
+        verdict: { text: 'Install anchoralarm to add this widget.', kind: 'action' }
+      });
+      fixture.componentInstance.chosen.subscribe(chosen);
+      const link = element.querySelector<HTMLAnchorElement>('a.action')!;
+      link.addEventListener('click', event => event.preventDefault());
+
+      link.click();
+
+      expect(link.href).toBe('https://boat/admin/#/apps/store?q=anchoralarm');
+      expect(link.target).toBe('_blank');
+      expect(chosen).not.toHaveBeenCalled();
+    });
+
     it('waits while another action runs', () => {
       fixture.componentRef.setInput('waiting', true);
       const element = show(offWidget);

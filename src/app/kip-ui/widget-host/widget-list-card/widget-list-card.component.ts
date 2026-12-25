@@ -12,6 +12,8 @@ interface PluginRow {
   stateText: string;
   /** The plugins its Turn on button turns on; none when there is no button. */
   turnOn: string[] | null;
+  /** The page of the server's App Store that its Install link opens; none when there is no link. */
+  install: string | null;
 }
 
 /** An administrator's action on plugins that a card needs: the step it is at. */
@@ -26,8 +28,8 @@ const STATE_TEXT: Record<TPluginState, string> = { on: 'On', off: 'Off', missing
 
 /**
  * A widget in the Add Widget list: its icon, name and description, the plugins it needs and, when it cannot be chosen,
- * why. A widget whose plugins are all set sums them up in one line. An administrator turns a plugin on from its line;
- * while that runs, the card shows its steps instead.
+ * why. A widget whose plugins are all set sums them up in one line. An administrator turns a plugin on from its line,
+ * or opens the server's App Store to install it; while a plugin is turned on, the card shows the steps instead.
  *
  * @example <widget-list-card [widget]="widget" [work]="workOf(widget)" (chosen)="add(widget)" (turnOn)="turnOn($event)" />
  */
@@ -45,6 +47,8 @@ export class WidgetListCardComponent {
   public readonly work = input<CardWork | null>(null);
   /** An action on other plugins runs: this card's buttons wait. */
   public readonly waiting = input(false);
+  /** The server's App Store, searched for a plugin by its id: where an administrator installs it. */
+  public readonly appStore = input<((plugin: string) => string) | null>(null);
   /** The user chose the widget. A widget that cannot be chosen gives nothing. */
   public readonly chosen = output();
   /** An administrator asks to turn these plugins on. */
@@ -52,7 +56,9 @@ export class WidgetListCardComponent {
 
   protected readonly rows = computed(() => {
     const { pluginsStatus, verdict } = this.widget();
-    return pluginRows(pluginsStatus, verdict?.kind === 'action');
+    const appStore = verdict?.kind === 'action' ? this.appStore() : null;
+    return pluginRows(pluginsStatus, verdict?.kind === 'action').map(row =>
+      ({ ...row, install: appStore && row.state === 'missing' ? appStore(row.name) : null }));
   });
   protected readonly progress = computed(() => {
     const work = this.work();
@@ -68,9 +74,14 @@ export class WidgetListCardComponent {
     event.stopPropagation();
     this.turnOn.emit(plugins);
   }
+
+  /** The card behind the link would take the press as a choice. */
+  protected keepChoice(event: Event): void {
+    event.stopPropagation();
+  }
 }
 
-function pluginRows(plugins: IWidgetPluginStatus[], canAct: boolean): PluginRow[] {
+function pluginRows(plugins: IWidgetPluginStatus[], canAct: boolean): Omit<PluginRow, 'install'>[] {
   const required = plugins.filter(plugin => plugin.required);
   const anyOf = plugins.filter(plugin => !plugin.required);
   const allSet = required.every(plugin => plugin.state === 'on') && (!anyOf.length || anyOf.some(plugin => plugin.state === 'on'));
@@ -93,7 +104,7 @@ function pluginRows(plugins: IWidgetPluginStatus[], canAct: boolean): PluginRow[
   }];
 }
 
-function rowsOf(plugins: IWidgetPluginStatus[], role: string, turnOn: (plugin: IWidgetPluginStatus) => string[] | null): PluginRow[] {
+function rowsOf(plugins: IWidgetPluginStatus[], role: string, turnOn: (plugin: IWidgetPluginStatus) => string[] | null): Omit<PluginRow, 'install'>[] {
   return plugins.map((plugin, index) => ({
     role: index ? '' : role, name: plugin.name, title: plugin.name, state: plugin.state, stateText: STATE_TEXT[plugin.state],
     turnOn: plugin.state === 'off' ? turnOn(plugin) : null

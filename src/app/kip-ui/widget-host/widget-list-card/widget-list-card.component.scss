@@ -145,6 +145,7 @@ $disabled-opacity: 0.38;
   color: var(--mat-sys-on-secondary-container);
   font: var(--mat-sys-label-medium);
   letter-spacing: var(--mat-sys-label-medium-tracking);
+  text-decoration: none;
   cursor: pointer;
 
   @media (hover: hover) {
@@ -158,9 +159,11 @@ $disabled-opacity: 0.38;
     outline-offset: 2px;
   }
 
-  &:disabled {
+  &:disabled,
+  &.disabled {
     opacity: 0.38;
     cursor: default;
+    pointer-events: none;
   }
 }
 

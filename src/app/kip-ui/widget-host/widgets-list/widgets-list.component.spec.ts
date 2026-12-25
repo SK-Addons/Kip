@@ -4,6 +4,7 @@ import { WidgetsListComponent } from './widgets-list.component';
 import { WidgetWithPluginStatus, WidgetService } from '../../../core/widget/widget.service';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { ToastService } from '../../../core/ui/toast.service';
+import { SignalKConnectionService } from '../../../core/signalk/signalk-connection.service';
 
 const TEXT = {
   selector: 'widget-text', name: 'Text', description: 'Shows text', category: 'Core',
@@ -30,7 +31,8 @@ describe('WidgetsListComponent', () => {
       providers: [
         { provide: WidgetService, useValue: { categories: ['Core', 'Racing'], getKipWidgetsWithStatus } },
         { provide: PluginConfigClientService, useValue: plugins },
-        { provide: ToastService, useValue: toast }
+        { provide: ToastService, useValue: toast },
+        { provide: SignalKConnectionService, useValue: { serverUrl: 'https://boat.local' } }
       ]
     })
     .compileComponents();
@@ -85,6 +87,20 @@ describe('WidgetsListComponent', () => {
     select({ name: 'Autopilot', selector: 'widget-autopilot', isDependencyValid: false });
 
     expect(choose).not.toHaveBeenCalled();
+  });
+
+  it('links a plugin to the App Store of the server, searched by its id', () => {
+    const appStore = (component as unknown as { appStore: (plugin: string) => string }).appStore;
+
+    expect(appStore('signalk-racer')).toBe('https://boat.local/admin/#/apps/store?q=signalk-racer');
+  });
+
+  it('reads the cards again when the user comes back, from the App Store', async () => {
+    await fixture.whenStable();
+
+    window.dispatchEvent(new Event('focus'));
+
+    expect(getKipWidgetsWithStatus).toHaveBeenCalledTimes(2);
   });
 
   describe('turning plugins on', () => {

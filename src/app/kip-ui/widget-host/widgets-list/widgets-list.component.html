@@ -6,7 +6,7 @@
 <mat-tab-nav-panel #panel class="panel">
   <div class="cards">
     @for (widget of shownWidgets(); track widget.selector) {
-      <widget-list-card [widget]="widget" [work]="workOf(widget)" [waiting]="!!work()" (chosen)="onSelectWidget(widget)" (turnOn)="turnOn($event)" />
+      <widget-list-card [widget]="widget" [work]="workOf(widget)" [waiting]="!!work()" [appStore]="appStore" (chosen)="onSelectWidget(widget)" (turnOn)="turnOn($event)" />
     }
   </div>
 </mat-tab-nav-panel>
