@@ -14,7 +14,7 @@ export const DEFAULT_CONFIG = {
   inverterRatedPowerW: null as number | null,
   inverterShowAcPv: false,
   inverterPvRatedPowerW: null as number | null,
-  // The Paths tab's picker lists only this boat's paths.
+  // The Data tab's picker lists only this boat's paths.
   filterSelfPaths: true,
   paths: {
     acPvPower: { path: '', source: 'default', sampleTime: 1000 }

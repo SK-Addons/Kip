@@ -89,7 +89,7 @@ describe('WidgetOptionsFormComponent', () => {
   const select = async (label: string) => (await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl(MatSelectHarness))!;
   const errorsOf = async (label: string | RegExp) => (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getTextErrors();
   const unitSelect = () => loader.getHarness(MatSelectHarness.with({ ancestor: 'path-unit' }));
-  const showPaths = async () => (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Data/ });
+  const showData = async () => (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Data/ });
   const saveButton = () => loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
   const save = async () => {
     await (await saveButton()).click();
@@ -383,7 +383,7 @@ describe('WidgetOptionsFormComponent', () => {
   });
 
   describe('paths', () => {
-    it('has no Paths tab when the user can configure no path', async () => {
+    it('has no Data tab when the user can configure no path', async () => {
       await open(horizon);
 
       expect(await (await loader.getHarness(MatTabGroupHarness)).getTabs({ label: /Data/ })).toEqual([]);
@@ -402,7 +402,7 @@ describe('WidgetOptionsFormComponent', () => {
       await open(windsteer, { paths: Object.fromEntries(Object.keys(windsteer.DEFAULT_CONFIG.paths!).map(key => [key, { path: '' }])) });
       expect(await cannotSave()).toBe(false);
 
-      await showPaths();
+      await showData();
       await typePath('self.not.published');
 
       expect(await errorsOf(/^Path/)).toEqual(['Unknown path. Choose one from the list.']);
@@ -411,7 +411,7 @@ describe('WidgetOptionsFormComponent', () => {
 
     it('takes the source, unit, name and scale of the path chosen', async () => {
       await open({ ...numeric, DEFAULT_CONFIG: { ...numeric.DEFAULT_CONFIG, displayScale: { lower: 0, upper: 100, type: 'linear' } } });
-      await showPaths();
+      await showData();
 
       await typePath(DEPTH);
 
@@ -444,7 +444,7 @@ describe('WidgetOptionsFormComponent', () => {
 
     it('says in the row when the unit is missing, and opens Display on Save', async () => {
       await numericWith({ path: DEPTH, source: 'default', convertUnitTo: '' });
-      await showPaths();
+      await showData();
 
       expect(await cannotSave()).toBe(true);
       await fixture.whenStable();
@@ -457,7 +457,7 @@ describe('WidgetOptionsFormComponent', () => {
       await numericWith({ path: SPEED, source: 'default', convertUnitTo: 'knots' });
       expect(await cannotSave()).toBe(true);
 
-      await showPaths();
+      await showData();
       const source = await select('Data Source');
       await source.open();
       expect(await Promise.all((await source.getOptions()).map(option => option.getText()))).toEqual(['gps.1', 'gps.2']);
@@ -468,7 +468,7 @@ describe('WidgetOptionsFormComponent', () => {
 
     it('disables the source, sample time and unit of a path without data', async () => {
       await numericWith({ path: 'self.gone', source: 'default', convertUnitTo: 'm' });
-      await showPaths();
+      await showData();
 
       expect(await (await select('Data Source')).isDisabled()).toBe(true);
       expect(await (await input('Sample Time')).isDisabled()).toBe(true);
@@ -480,7 +480,7 @@ describe('WidgetOptionsFormComponent', () => {
       await numericWith({ path: OTHER_VESSEL, source: 'default', convertUnitTo: 'knots' }, { filterSelfPaths: false });
       expect(await cannotSave()).toBe(false);
 
-      await showPaths();
+      await showData();
       await (await checkbox('Restrict to own vessel')).check();
 
       expect(await cannotSave()).toBe(true);
@@ -495,7 +495,7 @@ describe('WidgetOptionsFormComponent', () => {
 
     it('offers every path when it opens on a saved one, then those that match what is typed', async () => {
       await numericWith({ path: DEPTH, source: 'default', convertUnitTo: 'm' });
-      await showPaths();
+      await showData();
       const field = await loader.getHarness(MatAutocompleteHarness);
 
       await field.focus();
@@ -508,7 +508,7 @@ describe('WidgetOptionsFormComponent', () => {
 
     it('lists the paths of the unit filtered on, one list open at a time, and keeps the filter while typing', async () => {
       await numericWith({ path: '' });
-      await showPaths();
+      await showData();
       const paths = await loader.getHarness(MatAutocompleteHarness);
       await paths.focus();
       expect(await paths.isOpen()).toBe(true);

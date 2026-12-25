@@ -31,6 +31,23 @@ In the dark theme, `on-surface-variant` is neutral-variant 80, as in the M3 dark
 
 A field keeps the line under it for its hint or its error (Material's default `subscriptSizing: 'fixed'`), so an error never moves the form. That line is the space between fields stacked one under the other: no gap or margin between them. A compact field in a toolbar, such as a search, sets `subscriptSizing="dynamic"`; so does the Configurations page.
 
+## Sections and columns
+
+Options that belong together sit in a section (`options-section`, `widget-kit/options/layout/`): an outline-variant line, 12px corners, 16px inside, a 48px title bar in Title Small and `primary`, and 8px under its content only. A closed section is its title bar. Sections are 16px apart, inside a body with 24px of padding (16px on a phone).
+
+Inside a section, fields go in two columns with Material 3's 24px gutter, one column on a phone (`options-grid`). A colour, a list or a widget's own control takes the whole row. A line of text in a section (a hint, why it is disabled) is a 40px row of Body Medium in `on-surface-variant`.
+
+The settings of a field that belong to it, such as the source and sample time of a path, are a group inset 16px under it, without a line.
+
+## Checkbox or switch
+
+| Control | For |
+| ------- | --- |
+| Switch | One setting, on or off, in the body of a section |
+| Checkbox | What opens or closes a set (the title of a section: its options are hidden while it is off), and states or choices in a list |
+
+A disabled section has its title and checkbox at 38 % and says why in its body.
+
 ## Page margins
 
 The margin around a page's content, under its header, depends on what the user does there:
