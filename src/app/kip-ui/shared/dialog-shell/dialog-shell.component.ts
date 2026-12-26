@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { NgComponentOutlet } from '@angular/common';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, Injector, signal, type StaticProvider, type Type, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -12,6 +12,8 @@ import { map } from 'rxjs';
 /** What a dialog shows in KIP's dialog shell: a title, and a component for its body with that component's inputs. */
 export interface DialogShellData {
   title: string;
+  /** What the dialog is about, before its title and a middle dot ("Depth · Options"): cut first when the bar is short. */
+  subject?: string;
   /** An image before the title, such as the icon of an AIS target. */
   iconHref?: string;
   /** The component of the body. */
@@ -48,7 +50,7 @@ export interface DialogShellContent {
  */
 @Component({
   selector: 'dialog-shell',
-  imports: [MatButtonModule, MatDialogModule, MatDividerModule, MatIconModule, MatProgressBarModule, NgComponentOutlet],
+  imports: [MatButtonModule, MatDialogModule, MatDividerModule, MatIconModule, MatProgressBarModule, NgComponentOutlet, NgTemplateOutlet],
   templateUrl: './dialog-shell.component.html',
   styleUrl: './dialog-shell.component.scss',
   host: { '[class.compact]': 'compact()' }

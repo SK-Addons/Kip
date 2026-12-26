@@ -57,6 +57,13 @@ describe('upgradeConfig', () => {
     expect(widgets[0]['props']['widgetProperties']['config']['gauge']).toEqual({ type: 'ngLinear', enableNeedle: true });
   });
 
+  it('calls the width of a gauge\'s bands zoneWidth, and where its scale starts startPosition', () => {
+    const gauge = { type: 'ngRadial', highlightsWidth: 8, barStartPosition: 'right' };
+    const { widgets } = upgraded(version11([widget('gauge', { w: 1, h: 1 }, { gauge })]));
+
+    expect(widgets[0]['props']['widgetProperties']['config']['gauge']).toEqual({ type: 'ngRadial', zoneWidth: 8, startPosition: 'right' });
+  });
+
   it('calls the name of a widget its title, and its switch Show Title, in a group too', () => {
     const group = { id: 'g', x: 0, y: 0, selector: 'widget-host2', input: { widgetProperties: { uuid: 'g', type: 'group-widget', config: { displayName: 'Engine', showLabel: false } } },
       subGridOpts: { children: [widget('child', { x: 0, y: 0 }, { displayName: 'Oil', showLabel: true })] } };

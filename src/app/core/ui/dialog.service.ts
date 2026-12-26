@@ -347,6 +347,7 @@ export class DialogService {
    *
    * @param config The config to edit.
    * @param title Title of the dialog, 'Widget Options' by default.
+   * @param subject What it is about, before the title and a middle dot: the widget's title, cut first when the bar is short.
    * @param widget The widget's `.config.ts`: its `DEFAULT_CONFIG` gives the standard options, its `OPTIONS` the others, its
    * `PATHS` describe its paths.
    * @returns The dialog; it closes with the new config when the user saves. Undefined for a widget with nothing to set:
@@ -354,12 +355,12 @@ export class DialogService {
    * @example
    * const dialog = await this.dialog.openWidgetOptions(config, undefined, definition.config);
    */
-  public async openWidgetOptions(config: WidgetConfig, title?: string, widget: WidgetConfigFile = { DEFAULT_CONFIG: {} }): Promise<MatDialogRef<unknown, WidgetConfig> | undefined> {
+  public async openWidgetOptions(config: WidgetConfig, title?: string, widget: WidgetConfigFile = { DEFAULT_CONFIG: {} }, subject?: string): Promise<MatDialogRef<unknown, WidgetConfig> | undefined> {
     const form = await this.loadOptionsForm(widget);
     if (!form.hasOptions) return undefined;
     return this.open<DialogShellComponent, DialogShellData, WidgetConfig>(DialogShellComponent, {
       ...FLOW_DIALOG, closeOnNavigation: true,
-      data: { ...form.step(config, title ?? 'Widget Options'), fullScreenOnPhone: true }
+      data: { ...form.step(config, title ?? 'Widget Options'), subject, fullScreenOnPhone: true }
     });
   }
 

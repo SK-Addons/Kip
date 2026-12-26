@@ -10,7 +10,7 @@
       [minorTicks]="scale().minorTicks ?? []"
       [labelTicks]="scale().labelTicks ?? []"
       [highlights]="highlights()"
-      [zoneWidth]="normalizedConfig().gauge?.highlightsWidth ?? 5"
+      [zoneWidth]="normalizedConfig().gauge?.zoneWidth ?? 5"
       [color]="barColor()"
       [orientation]="normalizedConfig().gauge?.subType === 'horizontal' ? 'horizontal' : 'vertical'"
       [showTicks]="normalizedConfig().gauge?.enableTicks ?? true"

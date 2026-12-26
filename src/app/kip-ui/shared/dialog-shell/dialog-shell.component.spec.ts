@@ -36,6 +36,14 @@ describe('DialogShellComponent', () => {
     return fixture.nativeElement as HTMLElement;
   };
 
+  it('puts the subject before the title and a middle dot, apart, so only the subject is cut', () => {
+    const element = open({ title: 'Options', subject: 'Depth', content: TestBodyComponent });
+
+    expect(element.querySelector('h2 .subject')?.textContent).toBe('Depth');
+    expect(element.querySelector('h2 .title-text')?.textContent).toBe('Options');
+    expect(element.querySelector('h2')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Depth · Options');
+  });
+
   it('shows the title, and the body component with its inputs', () => {
     const element = open({ title: 'Target', content: TestBodyComponent, inputs: { text: 'MMSI 123' } });
 

@@ -254,12 +254,28 @@ describe('WidgetOptionsFormComponent', () => {
     });
 
     it('hides the options of a section whose checkbox is off, and keeps their values', async () => {
-      await open(horizon, { gauge: { invertPitch: true } });
+      await open({
+        DEFAULT_CONFIG: { showGraph: true, invert: true, wrap: false },
+        OPTIONS: [
+          { kind: 'group', key: 'showGraph', label: 'Graph', options: [{ kind: 'toggle', key: 'invert', label: 'Invert' }] },
+          { kind: 'group', label: 'Text', options: [{ kind: 'toggle', key: 'wrap', label: 'Wrap' }] }
+        ]
+      });
 
-      await (await checkbox(/Pitch/)).uncheck();
+      await (await checkbox(/Graph/)).uncheck();
 
-      expect(await loader.getAllHarnesses(MatSlideToggleHarness.with({ label: 'Reverse Pitch Axis' }))).toEqual([]);
-      expect(await (await toggle('Reverse Heel Axis')).isDisabled()).toBe(false);
+      expect(await loader.getAllHarnesses(MatSlideToggleHarness.with({ label: 'Invert' }))).toEqual([]);
+      expect(await (await toggle('Wrap')).isDisabled()).toBe(false);
+      expect(await save()).toMatchObject({ showGraph: false, invert: true });
+    });
+
+    it('disables the reverse of an axis while the axis is hidden, and keeps its value', async () => {
+      await open(horizon, { gauge: { ...horizon.DEFAULT_CONFIG.gauge, showPitch: true, invertPitch: true } });
+
+      await (await toggle('Show Pitch')).uncheck();
+
+      expect(await (await toggle('Reverse Pitch Axis')).isDisabled()).toBe(true);
+      expect(await (await toggle('Reverse Heel Axis')).isDisabled()).toBe(!horizon.DEFAULT_CONFIG.gauge.showRoll);
       expect(get(await save(), 'gauge')).toMatchObject({ showPitch: false, invertPitch: true });
     });
 
@@ -679,21 +695,35 @@ describe('WidgetOptionsFormComponent', () => {
   it('shows and checks an option only while it has a meaning, and keeps its value', async () => {
     const labels = async () => Promise.all((await loader.getAllHarnesses(MatFormFieldHarness)).map(field => field.getLabel()));
     await open(radial, { paths: { gaugePath: { path: DEPTH, source: 'default', convertUnitTo: 'm' } }, gauge: { ...radial.DEFAULT_CONFIG.gauge!, subType: 'capacity', scaleStart: 400 } });
-    expect(await labels()).toContain('Progress Bar Start Angle');
-    expect(await labels()).not.toContain('Progress Bar Start Position');
-    expect(await errorsOf('Progress Bar Start Angle')).toEqual(['Enter a number from 1 to 360.']);
+    expect(await labels()).toContain('Start Angle');
+    expect(await labels()).not.toContain('Start Position');
+    expect(await errorsOf('Start Angle')).toEqual(['Enter a number from 1 to 360.']);
+    expect(await loader.getAllHarnesses(MatSlideToggleHarness.with({ label: 'Show Ticks' }))).toEqual([]);
 
     const type = await select('Gauge Type');
     await type.open();
     await type.clickOptions({ text: 'Measuring' });
 
-    expect(await labels()).toContain('Progress Bar Start Position');
-    expect(await labels()).not.toContain('Progress Bar Start Angle');
-    expect(get(await save(), 'gauge')).toMatchObject({ subType: 'measuring', scaleStart: 400 });
+    expect(await labels()).toContain('Start Position');
+    expect(await labels()).not.toContain('Start Angle');
+    expect(await loader.getAllHarnesses(MatSlideToggleHarness.with({ label: 'Show Ticks' }))).toHaveLength(1);
+    expect(get(await save(), 'gauge')).toMatchObject({ subType: 'measuring', scaleStart: 400, enableTicks: true });
+  });
+
+  it('puts the sections of a gauge in their order: Appearance, Readout, Scale, Layout, Units', async () => {
+    await open(steel, { paths: { gaugePath: { path: DEPTH, source: 'default', convertUnitTo: 'm' } } });
+    const titles = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section h3')].map(title => title.textContent?.trim());
+
+    expect(titles).toEqual(['Appearance', 'Readout', 'Scale', 'Layout', 'Units']);
+    expect(await Promise.all((await (await loader.getHarness(MatTabGroupHarness)).getTabs()).map(tab => tab.getLabel()))).toEqual(['Display', 'Data']);
   });
 
   it('gives options a tab of their own', async () => {
-    await open(steel, { paths: { gaugePath: { path: DEPTH, source: 'default', convertUnitTo: 'm' } } });
+    await open({
+      DEFAULT_CONFIG: { gauge: { radialSize: 'full' } },
+      OPTIONS: [{ kind: 'tab', label: 'Settings', options: [{ kind: 'select', key: 'gauge.radialSize', label: 'Dial Size',
+        choices: [{ value: 'quarter', label: '1/4' }, { value: 'full', label: 'Full' }] }] }]
+    });
 
     await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: 'Settings' });
     const size = await select('Dial Size');

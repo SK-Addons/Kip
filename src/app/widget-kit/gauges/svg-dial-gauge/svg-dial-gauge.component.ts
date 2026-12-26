@@ -25,7 +25,7 @@ const R_NEEDLE_BASE = 58;
 const NEEDLE_HALF_WIDTH = 7;
 const SWEEP_START = -135;
 const SWEEP_END = 135;
-/** Zone band width per unit of the highlightsWidth setting. */
+/** Zone band width per unit of the zoneWidth setting. */
 const ZONE_WIDTH_SCALE = 1.4;
 /** Room for the title inside the numerals, and its font sizes (user units). */
 const LABEL_MAX_WIDTH = 120;
@@ -65,7 +65,7 @@ export class SvgDialGaugeComponent implements OnDestroy {
   public readonly minorTicks = input<number[]>([]);
   public readonly labelTicks = input<number[]>([]);
   public readonly highlights = input<IDataHighlight[]>([]);
-  /** Zone band width (the gauge highlightsWidth setting). */
+  /** Zone band width (the gauge zoneWidth setting). */
   public readonly zoneWidth = input<number>(5);
   /** Bar and needle colour. */
   public readonly color = input<string>('var(--kip-contrast-color)');

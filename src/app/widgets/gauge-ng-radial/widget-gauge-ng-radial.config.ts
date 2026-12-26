@@ -13,9 +13,9 @@ export const DEFAULT_CONFIG = {
   gauge: {
     type: 'ngRadial',
     subType: 'measuring',
-    highlightsWidth: 5,
+    zoneWidth: 5,
     scaleStart: 180,
-    barStartPosition: 'left' as 'left' | 'middle' | 'right',
+    startPosition: 'left' as 'left' | 'middle' | 'right',
     enableTicks: true,
     enableProgressbar: true,
     enableNeedle: true,
@@ -35,32 +35,32 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<GaugeNgRadialConfig> = [
   {
-    kind: 'group', label: 'Scale', options: [
-      { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
-      { kind: 'number', key: 'displayScale.upper', label: 'Scale End' },
-      { kind: 'toggle', key: 'gauge.enableTicks', label: 'Show Ticks' },
-      { kind: 'number', key: 'gauge.highlightsWidth', label: 'Highlights Width', min: 0, max: 25, required: true }
-    ]
-  },
-  {
     kind: 'group', label: 'Readout', options: [
       { kind: 'number', key: 'numInt', label: 'Integer Places', min: 1, max: 5, required: true },
       DECIMAL_PLACES
     ]
   },
   {
-    kind: 'group', label: 'Gauge', options: [
+    kind: 'group', label: 'Scale', options: [
+      { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
+      { kind: 'number', key: 'displayScale.upper', label: 'Scale End' },
+      { kind: 'toggle', key: 'gauge.enableTicks', label: 'Show Ticks', shownWhen: config => config.gauge?.subType !== 'capacity' },
+      { kind: 'number', key: 'gauge.zoneWidth', label: 'Color Bands Width', min: 0, max: 25, required: true }
+    ]
+  },
+  {
+    kind: 'group', label: 'Layout', options: [
       {
         kind: 'select', key: 'gauge.subType', label: 'Gauge Type',
-        choices: [{ value: 'measuring', label: 'Measuring' }, { value: 'capacity', label: 'Capacity' }]
+        choices: [{ value: 'measuring', label: 'Measuring' }, { value: 'capacity', label: 'Capacity' }], wide: true
       },
       { kind: 'toggle', key: 'gauge.enableProgressbar', label: 'Show Progress Bar' },
       {
-        kind: 'select', key: 'gauge.barStartPosition', label: 'Progress Bar Start Position', shownWhen: config => config.gauge?.subType === 'measuring',
+        kind: 'select', key: 'gauge.startPosition', label: 'Start Position', shownWhen: config => config.gauge?.subType === 'measuring',
         choices: [{ value: 'left', label: 'Left' }, { value: 'middle', label: 'Middle' }, { value: 'right', label: 'Right' }]
       },
       {
-        kind: 'number', key: 'gauge.scaleStart', label: 'Progress Bar Start Angle', min: 1, max: 360, required: true,
+        kind: 'number', key: 'gauge.scaleStart', label: 'Start Angle', min: 1, max: 360, required: true,
         shownWhen: config => config.gauge?.subType === 'capacity'
       },
       { kind: 'toggle', key: 'gauge.enableNeedle', label: 'Show Needle Indicator' },

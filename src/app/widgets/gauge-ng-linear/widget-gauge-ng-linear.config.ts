@@ -13,7 +13,7 @@ export const DEFAULT_CONFIG = {
   gauge: {
     type: 'ngLinear',
     subType: 'vertical', // vertical | horizontal
-    highlightsWidth: 5,
+    zoneWidth: 5,
     enableTicks: true,
     enableNeedle: false
   },
@@ -31,22 +31,26 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<GaugeNgLinearConfig> = [
   {
-    kind: 'group', label: 'Scale', options: [
-      { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
-      { kind: 'number', key: 'displayScale.upper', label: 'Scale End' },
-      { kind: 'number', key: 'gauge.highlightsWidth', label: 'Highlights Width', min: 0, max: 25, required: true },
-      { kind: 'toggle', key: 'gauge.enableNeedle', label: 'Show Needle Indicator' },
-      { kind: 'toggle', key: 'gauge.enableTicks', label: 'Show Ticks' },
-      {
-        kind: 'select', key: 'gauge.subType', label: 'Orientation', wide: true,
-        choices: [{ value: 'vertical', label: 'Vertical' }, { value: 'horizontal', label: 'Horizontal' }]
-      }
-    ]
-  },
-  {
     kind: 'group', label: 'Readout', options: [
       { kind: 'number', key: 'numInt', label: 'Integer Places', min: 1, max: 5, required: true },
       DECIMAL_PLACES
+    ]
+  },
+  {
+    kind: 'group', label: 'Scale', options: [
+      { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
+      { kind: 'number', key: 'displayScale.upper', label: 'Scale End' },
+      { kind: 'toggle', key: 'gauge.enableTicks', label: 'Show Ticks' },
+      { kind: 'number', key: 'gauge.zoneWidth', label: 'Color Bands Width', min: 0, max: 25, required: true }
+    ]
+  },
+  {
+    kind: 'group', label: 'Layout', options: [
+      {
+        kind: 'select', key: 'gauge.subType', label: 'Orientation',
+        choices: [{ value: 'vertical', label: 'Vertical' }, { value: 'horizontal', label: 'Horizontal' }]
+      },
+      { kind: 'toggle', key: 'gauge.enableNeedle', label: 'Show Needle Indicator' }
     ]
   }
 ];

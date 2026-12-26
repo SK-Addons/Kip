@@ -59,7 +59,7 @@ export class WidgetEditService {
    * @param type The widget's type, e.g. `widget-numeric`: it says what can be set.
    * @param config The widget's current config.
    * @param save Gets the new config, only when the user saves.
-   * @param title Title of the dialog, when it is not the one of a widget.
+   * @param title Title of the dialog, when it is not the one of a widget: "<its title> · Options" (`subjectOf()`).
    * @returns Settles once the dialog is open, or cannot be.
    * @example
    * this.widgetEdit.openOptions(this.widgetProperties().type, this.runtime.options(), saved => this.applyRuntimeConfig(saved));
@@ -71,7 +71,8 @@ export class WidgetEditService {
     const definition = this._widgets.getDefinition(type);
     let dialog: Awaited<ReturnType<DialogService['openWidgetOptions']>>;
     try {
-      dialog = await this._dialog.openWidgetOptions(cloneDeep(config), title, definition?.config);
+      const subject = title ? undefined : subjectOf(config, definition?.name);
+      dialog = await this._dialog.openWidgetOptions(cloneDeep(config), title ?? (subject && 'Options'), definition?.config, subject);
     } catch (error) {
       this._isOpen = false;
       console.error('[WidgetEditService] Failed to load the options dialog', error);
@@ -109,4 +110,17 @@ export class WidgetEditService {
         break;
     }
   }
+}
+
+/**
+ * What a widget's options are about, before "· Options": its own title, else the name of its type.
+ *
+ * @param config The widget's config.
+ * @param name The name of its type, as Add Widget shows it.
+ * @returns The subject; undefined when the widget has neither.
+ * @example subjectOf({ title: 'Depth' }, 'Numeric') // 'Depth'
+ */
+function subjectOf(config: WidgetConfig, name: string | undefined): string | undefined {
+  const own = typeof config.title === 'string' ? config.title.trim() : '';
+  return own || name || undefined;
 }

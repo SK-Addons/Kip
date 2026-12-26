@@ -38,24 +38,21 @@ export const PATHS = {
   }
 } satisfies WidgetPaths;
 
+const showsHeel = (config: HorizonConfig): boolean => config.gauge?.showRoll === true;
+const showsPitch = (config: HorizonConfig): boolean => config.gauge?.showPitch === true;
+
 export const OPTIONS: WidgetOptions<HorizonConfig> = [
   {
-    kind: 'group', label: 'Horizon', options: [
+    kind: 'group', label: 'Layout', options: [
       {
         kind: 'select', key: 'gauge.readoutPosition', label: 'Values position',
         choices: [{ value: 'bottom', label: 'Bottom' }, { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]
       },
-      { kind: 'toggle', key: 'gauge.sideLabel', label: 'Show Direction Labels' }
-    ]
-  },
-  {
-    kind: 'group', key: 'gauge.showRoll', label: 'Heel', options: [
-      { kind: 'toggle', key: 'gauge.invertRoll', label: 'Reverse Heel Axis' }
-    ]
-  },
-  {
-    kind: 'group', key: 'gauge.showPitch', label: 'Pitch', options: [
-      { kind: 'toggle', key: 'gauge.invertPitch', label: 'Reverse Pitch Axis' }
+      { kind: 'toggle', key: 'gauge.sideLabel', label: 'Show Direction Labels' },
+      { kind: 'toggle', key: 'gauge.showRoll', label: 'Show Heel' },
+      { kind: 'toggle', key: 'gauge.invertRoll', label: 'Reverse Heel Axis', enabledWhen: showsHeel },
+      { kind: 'toggle', key: 'gauge.showPitch', label: 'Show Pitch' },
+      { kind: 'toggle', key: 'gauge.invertPitch', label: 'Reverse Pitch Axis', enabledWhen: showsPitch }
     ]
   }
 ];
