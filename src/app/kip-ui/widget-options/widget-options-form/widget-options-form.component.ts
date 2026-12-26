@@ -5,6 +5,7 @@ import { ErrorStateMatcher } from '@angular/material/core';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MatTabsModule } from '@angular/material/tabs';
+import { defaults } from 'lodash-es';
 import { ConfigService } from '../../../core/config/config.service';
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
@@ -84,6 +85,8 @@ interface DisplayBlock {
 
 /** What a section shows: a group of the widget, or one of KIP's own (Appearance), whose options may be standard ones. */
 type SectionSpec = Omit<OptionGroup, 'kind' | 'options'> & { options: readonly (WidgetOption | ListOption)[] };
+/** An item of a tab: what the widget declares, or a section of KIP's own (Appearance, with the standard options). */
+type TabItem = WidgetOptions[number] | (SectionSpec & { kind: 'group' });
 
 /**
  * The options form of a widget, built from the standard options its `DEFAULT_CONFIG` has, what the widget declares
@@ -139,7 +142,10 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
    * The Display tab: Appearance (the standard options, then those the widget declares in it), then the widget's options;
    * Units comes last (`unitPaths`).
    */
-  protected readonly blocks = this.displayBlocks();
+  protected readonly blocks = this.blocksOf([
+    { kind: 'group', section: 'appearance', options: this.standard },
+    ...this.options.filter(item => item.kind !== 'list' && item.kind !== 'tab')
+  ]);
   protected readonly tabs = this.options.filter(item => item.kind === 'tab').map(({ label, options, shownWhen }) => {
     const blocks = this.blocksOf(options);
     return {
@@ -194,28 +200,23 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     this.selectedTab.set(this.firstTab());
   }
 
-  private displayBlocks(): DisplayBlock[] {
-    const isAppearance = (item: WidgetOptions[number]): item is OptionGroup => item.kind === 'group' && item.section === 'appearance';
-    const appearance = [...this.standard, ...this.options.filter(isAppearance).flatMap(group => group.options)];
-    return [
-      ...(appearance.length ? [this.sectionOf({ section: 'appearance', options: appearance })] : []),
-      ...this.blocksOf(this.options.filter(item => item.kind !== 'list' && item.kind !== 'tab' && !isAppearance(item)))
-    ];
-  }
-
-  /** The blocks of a tab: each group is a section, the shared ones first; the options between groups make a block without a title. */
-  private blocksOf(items: WidgetOptions): DisplayBlock[] {
+  /**
+   * The blocks of a tab: each group is a section, the shared ones first and each once (its groups' options together, in
+   * their order); an empty one is not shown. The options between groups make a block without a title.
+   */
+  private blocksOf(items: readonly TabItem[]): DisplayBlock[] {
     const blocks: DisplayBlock[] = [];
     let loose: DisplayRow[] = [];
     const endLoose = (): void => {
       if (loose.length) blocks.push(blockOf(loose));
       loose = [];
     };
-    for (const item of inSectionOrder(items)) {
+    for (const item of sharedOnce(inSectionOrder(items))) {
       if (item.kind === 'tab') continue;
       if (item.kind === 'group') {
         endLoose();
-        blocks.push(this.sectionOf(item));
+        // KIP's Appearance without a standard option to show; a section of a widget always shows, its checkbox at least.
+        if (item.options.length || item.key) blocks.push(this.sectionOf(item));
       } else {
         loose.push(this.rowOf(item));
       }
@@ -317,6 +318,22 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     }
     if (leaf) afterNextRender(() => leaf().focusBoundControl(), { injector: this.injector });
   }
+}
+
+/**
+ * The items of a tab, each shared section once: the groups that name it make one, with their options in their order, and
+ * what each says of the section (hint, checkbox, conditions), the first one's first.
+ */
+function sharedOnce(items: readonly TabItem[]): TabItem[] {
+  return items.reduce<TabItem[]>((merged, item) => {
+    const last = merged.at(-1);
+    if (item.kind === 'group' && item.section && last?.kind === 'group' && last.section === item.section) {
+      merged[merged.length - 1] = { ...defaults({ ...last }, item), options: [...last.options, ...item.options] } as TabItem;
+    } else {
+      merged.push(item);
+    }
+    return merged;
+  }, []);
 }
 
 function blockOf(rows: DisplayRow[]): DisplayBlock {

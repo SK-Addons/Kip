@@ -14,13 +14,10 @@
     <div>
       <mat-slide-toggle
         [checked]="unsubscribeRemoteSources()"
-        (change)="setUnsubscribeRemoteSources($event.checked)"
-        aria-describedby="remote-sources-hint">
+        (change)="setUnsubscribeRemoteSources($event.checked)">
         Unsubscribe from remote sources messages such as AIS and DSC targets
+        <span class="settings-hint">On hardware with very limited resources, this can lighten the load.</span>
       </mat-slide-toggle>
-      <p id="remote-sources-hint" class="settings-hint" role="note">
-        On hardware with very limited resources, this can lighten the load.
-      </p>
     </div>
   </section>
 

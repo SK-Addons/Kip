@@ -1,6 +1,8 @@
+@use '../../../../../styles-common/help-text';
+
 // The controls that depend on the switch above them, lined up with its label.
 .optional-field {
-  margin-left: 64px;
+  margin-left: help-text.$switch-label-inset;
   margin-top: 10px;
 }
 

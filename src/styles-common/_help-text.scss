@@ -4,6 +4,9 @@
 // A disabled control's texts: on-surface at 38 %, as Material greys a disabled control.
 $disabled-text-color: color-mix(in srgb, var(--mat-sys-on-surface) 38%, transparent);
 
+// Where a switch's label starts, after the switch (52px) and its 12px: what depends on the switch lines up there.
+$switch-label-inset: 64px;
+
 // The colour of the texts of a control that Material does not draw (its hint, its remark, the title over swatches):
 // on-surface-variant, greyed with its control while that is disabled (`--kip-control-text-color`, set by `widget-option`).
 $control-text-color: var(--kip-control-text-color, var(--mat-sys-on-surface-variant));

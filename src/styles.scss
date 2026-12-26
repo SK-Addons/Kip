@@ -413,6 +413,11 @@ body {
     }
   }
 
+  // Disabled, the texts in its label that Material does not grey, its hint or its remark, follow its label.
+  .mdc-switch--disabled + label {
+    --kip-control-text-color: #{help-text.$disabled-text-color};
+  }
+
   // A switch as wide as its row (`fullWidth`, the widget options): the whole row is its target, but Material puts the
   // label's text at the row's end. It stays by the switch, on every width.
   &.mat-slide-toggle-full-width .mat-internal-form-field > label {

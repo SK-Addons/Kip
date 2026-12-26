@@ -294,6 +294,40 @@ describe('WidgetOptionsFormComponent', () => {
       ]);
     });
 
+    it('shows a shared section once, the options of each group that names it in their order, in a tab too', async () => {
+      await open({
+        DEFAULT_CONFIG: { a: false, b: false, c: false, d: false },
+        OPTIONS: [
+          { kind: 'group', section: 'readout', options: [{ kind: 'toggle', key: 'a', label: 'A' }] },
+          { kind: 'group', label: 'Own', options: [{ kind: 'toggle', key: 'b', label: 'B' }] },
+          { kind: 'group', section: 'readout', options: [{ kind: 'toggle', key: 'c', label: 'C' }] },
+          { kind: 'tab', label: 'More', options: [{ kind: 'group', section: 'appearance', options: [{ kind: 'toggle', key: 'd', label: 'D' }] }] }
+        ]
+      });
+      const sections = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')]
+        .map(section => [section.querySelector('h3')?.textContent?.trim(), ...[...section.querySelectorAll('widget-option')].map(option => option.textContent?.trim())]);
+
+      expect(sections()).toEqual([['Readout', 'A', 'C'], ['Own', 'B']]);
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: 'More' });
+      expect(sections()).toContainEqual(['Appearance', 'D']);
+    });
+
+    it('keeps what a later group says of a shared section, and a section that has only its checkbox', async () => {
+      await open({
+        DEFAULT_CONFIG: { a: false, showB: true },
+        OPTIONS: [
+          { kind: 'group', section: 'layout', options: [{ kind: 'toggle', key: 'a', label: 'A' }] },
+          { kind: 'group', section: 'layout', hint: 'How it is laid out.', options: [] },
+          { kind: 'group', key: 'showB', label: 'B', options: [] }
+        ]
+      });
+      const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
+
+      expect(sections.map(section => section.querySelector('h3')?.textContent?.trim())).toEqual(['Layout', 'B']);
+      expect(sections[0].textContent).toContain('How it is laid out.');
+      expect(await (await checkbox('B')).isChecked()).toBe(true);
+    });
+
     it('puts the options a widget declares in Appearance after the standard ones', async () => {
       await open(label);
       const [appearance] = (fixture.nativeElement as HTMLElement).querySelectorAll('options-section');

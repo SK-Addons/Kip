@@ -49,11 +49,9 @@
     <mat-slide-toggle class="full-width"
       [ngModel]="isLightTheme()"
       (ngModelChange)="setLightTheme($event)">
-        Use the Light theme in daytime, for bright conditions.
+      Use the Light theme in daytime, for bright conditions.
+      <span class="settings-hint">Night mode and the automatic sunset switch always use Dark.</span>
     </mat-slide-toggle>
-    <p class="settings-hint" role="note">
-      Night mode and the automatic sunset switch always use Dark.
-    </p>
   </mat-expansion-panel>
   <mat-expansion-panel>
     <mat-expansion-panel-header>
@@ -217,12 +215,9 @@
     </mat-expansion-panel-header>
     <mat-slide-toggle class="full-width"
       [ngModel]="config.disablePathValidation()"
-      (ngModelChange)="config.setDisablePathValidation($event)"
-      aria-describedby="path-validation-helper">
+      (ngModelChange)="config.setDisablePathValidation($event)">
       Allow saving widgets with invalid paths (testing only)
+      <span class="settings-hint">Use only for development and troubleshooting. This temporary setting is reset when the app restarts.</span>
     </mat-slide-toggle>
-    <p id="path-validation-helper" class="settings-hint" role="note">
-      Use only for development and troubleshooting. This temporary setting is reset when the app restarts.
-    </p>
   </mat-expansion-panel>
 </mat-accordion>
