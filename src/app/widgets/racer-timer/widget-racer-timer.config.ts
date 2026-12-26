@@ -39,5 +39,9 @@ export const PATHS = {
 } satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<RacerTimerConfig> = [
-  { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' }
+  {
+    kind: 'group', label: 'Sound', options: [
+      { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' }
+    ]
+  }
 ];

@@ -1,6 +1,6 @@
 .unit-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, auto));
-  // The line each field keeps under it is the space between rows.
+  // The space between rows is the one each field keeps under it: its supporting line and 8px (`styles.scss`).
   column-gap: 10px;
 }

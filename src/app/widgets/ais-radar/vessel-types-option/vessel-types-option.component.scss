@@ -8,8 +8,7 @@ mat-chip-listbox {
   @include options.filter-chips;
 }
 
-// What the radar shows with the types chosen.
+// What the radar shows with the types chosen: the hint of the chips.
 .line {
-  @include options.item-detail;
-  margin: 0;
+  @include options.control-hint;
 }

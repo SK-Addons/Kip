@@ -12,9 +12,7 @@
 
 // Under them, as a field's hint or error.
 .line {
-  margin: 0;
-  padding: 4px 0 0;
-  @include options.item-detail;
+  @include options.control-hint;
 
   &.error {
     color: var(--mat-sys-error);

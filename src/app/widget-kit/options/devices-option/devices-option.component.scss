@@ -13,12 +13,8 @@ mat-chip-listbox {
   font-weight: 400;
 }
 
-// What the widget shows with the devices chosen.
-.line {
-  @include options.item-detail;
-  margin: 0;
-}
-
+// What the widget shows with the devices chosen, or that none was found: the hint of the chips.
+.line,
 .empty {
-  @include options.hint-line;
+  @include options.control-hint;
 }

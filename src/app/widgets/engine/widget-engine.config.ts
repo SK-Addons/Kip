@@ -30,19 +30,27 @@ const isClassic = (config: EngineConfig): boolean => config.engineLayout === 'cl
 
 export const OPTIONS: WidgetOptions<EngineConfig> = [
   {
-    kind: 'select', key: 'engineLayout', label: 'Layout',
-    choices: [{ value: 'classic', label: 'Classic dials' }, { value: 'dial', label: 'Rev dial and readings' }, { value: 'columns', label: 'Columns' }, { value: 'compact', label: 'Compact strip' }]
+    kind: 'group', label: 'Layout', options: [
+      {
+        kind: 'select', key: 'engineLayout', label: 'Layout',
+        choices: [{ value: 'classic', label: 'Classic dials' }, { value: 'dial', label: 'Rev dial and readings' }, { value: 'columns', label: 'Columns' }, { value: 'compact', label: 'Compact strip' }]
+      },
+      {
+        kind: 'number', key: 'engineMaxRpm', label: 'Tachometer Maximum', min: 1000,
+        hint: 'Rpm. Empty: 4000; Signal K\'s range wins.'
+      }
+    ]
   },
-  // The classic dials: applied to the tachometer and every small dial together.
-  { kind: 'toggle', key: 'engineShowBar', label: 'Show Progress Bar', shownWhen: isClassic },
-  { kind: 'toggle', key: 'engineShowNeedle', label: 'Show Needle Indicator', shownWhen: isClassic },
   {
-    kind: 'select', key: 'engineNeedleStyle', label: 'Needle Style', shownWhen: config => isClassic(config) && config.engineShowNeedle === true,
-    choices: [{ value: 'floating', label: 'Needle' }, { value: 'cursor', label: 'Cursor' }, { value: 'pointer', label: 'Pointer' }]
-  },
-  {
-    kind: 'number', key: 'engineMaxRpm', label: 'Tachometer Maximum', min: 1000,
-    hint: 'Rpm. Empty: 4000; Signal K\'s range wins.'
+    kind: 'group', label: 'Classic Dials', shownWhen: isClassic, options: [
+      // The classic dials: applied to the tachometer and every small dial together.
+      { kind: 'toggle', key: 'engineShowBar', label: 'Show Progress Bar' },
+      { kind: 'toggle', key: 'engineShowNeedle', label: 'Show Needle Indicator' },
+      {
+        kind: 'select', key: 'engineNeedleStyle', label: 'Needle Style', shownWhen: config => config.engineShowNeedle === true,
+        choices: [{ value: 'floating', label: 'Needle' }, { value: 'cursor', label: 'Cursor' }, { value: 'pointer', label: 'Pointer' }]
+      }
+    ]
   },
   {
     kind: 'tab', label: 'Engines', options: [

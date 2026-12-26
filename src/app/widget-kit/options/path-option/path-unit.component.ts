@@ -8,8 +8,9 @@ import type { PathSettings } from '../../../core/widget/widget-options';
 let nextId = 0;
 
 /**
- * The display unit of a path, as a row: the last part of the path, the whole path under it, and the unit to choose at
- * the end. An error of the unit takes the place of the path, so nothing moves. Its rules are in `pathRules`.
+ * The display unit of a path, as a row: the last part of the path as its name, with a capital ("belowKeel" → "BelowKeel"),
+ * its error under it, and the unit to choose at the end. The whole path is its title and the select's description, not
+ * shown. Its rules are in `pathRules`.
  *
  * @example <path-unit [field]="form.paths.numericPath" />
  */
@@ -26,7 +27,10 @@ export class PathUnitComponent {
 
   protected readonly id = `path-unit-${nextId++}`;
   protected readonly path = computed(() => this.field().path().value() ?? '');
-  protected readonly leaf = computed(() => this.path().split('.').pop());
+  protected readonly leaf = computed(() => {
+    const leaf = this.path().split('.').pop() ?? '';
+    return leaf.charAt(0).toUpperCase() + leaf.slice(1);
+  });
   protected readonly unitField = computed(() => this.field().convertUnitTo as FieldTree<string>);
   protected readonly error = computed(() => this.unitField()().errors()[0]?.message);
   protected readonly unitGroups = computed(() => this.unitField()().disabled() ? [] : this.units.getConversionsForPath(this.path()).conversions);

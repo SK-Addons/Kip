@@ -69,13 +69,32 @@
   }
 }
 
-// A line of text in the body: its hint, why it is disabled.
+// The section's text (its hint, why it is disabled): the first 4px under the title, whose line is centred in its 48px
+// bar; 16px above the controls. A list's intro that opens the body takes the same place (`--options-text-lift`).
+.body {
+  --options-text-lift: -10px;
+}
+
 .line {
-  @include options.supporting-line;
+  @include options.section-text;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+
+  &:first-child {
+    margin-top: var(--options-text-lift);
+  }
+
+  // A closed section: only its text, then the body's 8px.
+  &:last-child {
+    margin-bottom: 0;
+  }
 }
 
 .line-icon {
   @include options.text-icon;
+  margin-top: 1px;
 }
 
 :host(.invalid) {
@@ -89,5 +108,5 @@
 
 // Disabled: the title in on-surface at 38 %, as Material dims a disabled control; the checkbox dims itself.
 :host(.disabled) .title {
-  color: color-mix(in srgb, var(--mat-sys-on-surface) 38%, transparent);
+  color: options.$disabled-text-color;
 }

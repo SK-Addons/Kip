@@ -82,9 +82,7 @@
 <ng-template #optionRows let-rows>
   <options-grid>
     @for (row of rows; track $index) {
-      @if (row.kind === 'hint') {
-        <p class="hint">{{ row.text }}</p>
-      } @else if (!row.field().hidden()) {
+      @if (!row.field().hidden()) {
         @if (row.kind === 'option') {
           <widget-option [option]="row.option" [field]="row.field" />
         } @else {

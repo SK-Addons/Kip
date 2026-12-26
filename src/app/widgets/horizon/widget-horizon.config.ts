@@ -40,13 +40,22 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<HorizonConfig> = [
   {
-    kind: 'select', key: 'gauge.readoutPosition', label: 'Values position',
-    choices: [{ value: 'bottom', label: 'Bottom' }, { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]
+    kind: 'group', label: 'Horizon', options: [
+      {
+        kind: 'select', key: 'gauge.readoutPosition', label: 'Values position',
+        choices: [{ value: 'bottom', label: 'Bottom' }, { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]
+      },
+      { kind: 'toggle', key: 'gauge.sideLabel', label: 'Show Direction Labels' }
+    ]
   },
-  { kind: 'toggle', key: 'gauge.sideLabel', label: 'Show Direction Labels' },
-  // Each axis with its reverse option, heel before pitch.
-  { kind: 'toggle', key: 'gauge.showRoll', label: 'Show Heel' },
-  { kind: 'toggle', key: 'gauge.invertRoll', label: 'Reverse Heel Axis', enabledWhen: config => config.gauge?.showRoll === true },
-  { kind: 'toggle', key: 'gauge.showPitch', label: 'Show Pitch' },
-  { kind: 'toggle', key: 'gauge.invertPitch', label: 'Reverse Pitch Axis', enabledWhen: config => config.gauge?.showPitch === true }
+  {
+    kind: 'group', key: 'gauge.showRoll', label: 'Heel', options: [
+      { kind: 'toggle', key: 'gauge.invertRoll', label: 'Reverse Heel Axis' }
+    ]
+  },
+  {
+    kind: 'group', key: 'gauge.showPitch', label: 'Pitch', options: [
+      { kind: 'toggle', key: 'gauge.invertPitch', label: 'Reverse Pitch Axis' }
+    ]
+  }
 ];

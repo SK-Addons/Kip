@@ -12,7 +12,15 @@ export const DEFAULT_CONFIG = {
 export type LabelConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<LabelConfig> = [
-  { kind: 'toggle', key: 'wordWrap', label: 'Word wrap' },
-  { kind: 'toggle', key: 'noBgColor', label: 'Disable background color' },
-  { kind: 'color', key: 'bgColor', label: 'Background Color' }
+  {
+    kind: 'group', label: 'Text', options: [
+      { kind: 'toggle', key: 'wordWrap', label: 'Word wrap' }
+    ]
+  },
+  {
+    kind: 'group', label: 'Background', options: [
+      { kind: 'toggle', key: 'noBgColor', label: 'Disable background color' },
+      { kind: 'color', key: 'bgColor', label: 'Background Color', enabledWhen: config => !config.noBgColor }
+    ]
+  }
 ];

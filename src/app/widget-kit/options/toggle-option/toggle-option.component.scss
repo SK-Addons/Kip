@@ -4,17 +4,11 @@
   display: block;
 }
 
-// A row of a list, as tall as its touch target: the label at the start, the switch at the end.
-mat-slide-toggle {
-  @include options.switch-label;
-}
+// The switch at the start, its label 12px after it, the row 48px (every switch of KIP, `styles.scss`): the switches of
+// a section line up, each near its label.
 
-// What to know before turning it on, under the label.
+// What to know before turning it on, under the label; greyed with the switch (`widget-option`).
 .remark {
   @include options.item-detail;
-}
-
-// Material dims the label of a disabled switch; its remark follows.
-mat-slide-toggle:has(.mdc-switch--disabled) .remark {
-  color: inherit;
+  display: block;
 }

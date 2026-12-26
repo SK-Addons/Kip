@@ -13,7 +13,7 @@ import type { WidgetConfig } from '../../../core/widget/widget-config';
 import type { WidgetConfigFile } from '../../../core/widget/widget-definition';
 import { resolvedConfig, savedConfig } from '../../../core/widget/widget-paths';
 import { normalizeDeviceSelections } from '../../../core/utils/tracked-devices.util';
-import { flatOptions, type ListItem, type ListOption, listOptions, type OptionGroup, type OptionHint, type PathSettings, valueAt, type WidgetOption, type WidgetOptions } from '../../../core/widget/widget-options';
+import { flatOptions, type ListItem, type ListOption, listOptions, type OptionGroup, type PathSettings, valueAt, type WidgetOption, type WidgetOptions } from '../../../core/widget/widget-options';
 import { InvalidErrorStateMatcher } from '../../../widget-kit/options/invalid-error-state-matcher';
 import { ErrorLabelComponent } from '../../../widget-kit/options/layout/error-label/error-label.component';
 import { OptionsGridComponent } from '../../../widget-kit/options/layout/options-grid/options-grid.component';
@@ -49,9 +49,8 @@ export const WIDGET_OPTIONS_FORM_DATA = new InjectionToken<WidgetOptionsFormData
 /** The config as the form edits it: its paths by key. */
 type DialogConfig = WidgetConfig & { paths: Record<string, IWidgetPath> };
 
-/** A line of a section: a hint, or an option or a list with its field. */
-type DisplayRow = OptionHint
-  | { kind: 'option'; option: WidgetOption; field: FieldTree<unknown> }
+/** A line of a section: an option or a list, with its field. */
+type DisplayRow = { kind: 'option'; option: WidgetOption; field: FieldTree<unknown> }
   | ({ kind: 'list' } & ListBlock);
 
 /** A list of items, and the id of the item open in it. */
@@ -81,7 +80,7 @@ interface DisplayBlock {
 }
 
 /** What a section shows: a group of the widget, or one of KIP's own (Appearance), whose options may be standard ones. */
-type SectionSpec = Omit<OptionGroup, 'kind' | 'options'> & { options: readonly (WidgetOption | OptionHint | ListOption)[] };
+type SectionSpec = Omit<OptionGroup, 'kind' | 'options'> & { options: readonly (WidgetOption | ListOption)[] };
 
 /**
  * The options form of a widget, built from the standard options its `DEFAULT_CONFIG` has, what the widget declares
@@ -224,12 +223,8 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     };
   }
 
-  private rowOf(item: OptionHint | ListOption | WidgetOption): DisplayRow {
-    switch (item.kind) {
-      case 'hint': return item;
-      case 'list': return { kind: 'list', ...this.listOf(item) };
-      default: return { kind: 'option', option: item, field: fieldOf(this.form, item) };
-    }
+  private rowOf(item: ListOption | WidgetOption): DisplayRow {
+    return item.kind === 'list' ? { kind: 'list', ...this.listOf(item) } : { kind: 'option', option: item, field: fieldOf(this.form, item) };
   }
 
   /** A list, with the item open in it: kept while its tab is not shown, and opened on its first error by Save. */

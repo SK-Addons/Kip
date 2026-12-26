@@ -20,6 +20,10 @@ export const PATHS = {
 } satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<DatetimeConfig> = [
-  { kind: 'text', key: 'dateFormat', label: 'Date & Time Format', hint: 'For example dd/MM/yyyy HH:mm:ss', required: true, wide: true },
-  { kind: 'own', key: 'dateTimezone', load: () => import('./time-zone-option/time-zone-option.component').then(m => m.TIME_ZONE) }
+  {
+    kind: 'group', label: 'Date & Time', options: [
+      { kind: 'text', key: 'dateFormat', label: 'Date & Time Format', hint: 'For example dd/MM/yyyy HH:mm:ss', required: true, wide: true },
+      { kind: 'own', key: 'dateTimezone', load: () => import('./time-zone-option/time-zone-option.component').then(m => m.TIME_ZONE) }
+    ]
+  }
 ];

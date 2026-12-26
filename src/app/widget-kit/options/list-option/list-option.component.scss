@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../styles-common/options';
 @use '../../../../styles-common/tile' as *;
 
 :host {
@@ -9,12 +10,11 @@
   grid-column: 1 / -1;
 }
 
-// How the list works, in the style of the intros of the Settings tabs.
+// How the list works, the text of its tab: 12px under the tabs (4px under a section's title), 24px above the list
+// with the host's gap.
 .hint {
-  margin: 0;
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-on-surface-variant);
+  @include options.section-text;
+  margin: var(--options-text-lift, -4px) 0 16px;
 }
 
 // No item yet: centred, the same space above and under it. No icon: it would look like an item.

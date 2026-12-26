@@ -1,17 +1,7 @@
 // The text and sizes that the widget options share: their sections, grids and controls (widget-kit/options/), and the form
-// that holds them (kip-ui/widget-options/).
-
-// A line of supporting text among options, as tall as a row of a list: a hint, why a section is disabled.
-@mixin supporting-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  margin: 0;
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-on-surface-variant);
-}
+// that holds them (kip-ui/widget-options/). The help texts come with them (`_help-text.scss`).
+@forward 'help-text';
+@use 'help-text';
 
 // A two-line item, as a path in the list of paths: its name, then what it is in supporting text.
 @mixin item-name {
@@ -23,22 +13,7 @@
 @mixin item-detail {
   font: var(--mat-sys-body-small);
   letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-on-surface-variant);
-}
-
-// On a mat-slide-toggle: its label and a line under it, as tall as the touch target, the whole label a target.
-@mixin switch-label {
-  ::ng-deep .mat-internal-form-field {
-    min-height: 48px;
-    gap: 12px;
-
-    > label {
-      display: flex;
-      flex-direction: column;
-      padding: 4px 0;
-      cursor: pointer;
-    }
-  }
+  color: help-text.$control-text-color;
 }
 
 // On a mat-chip-listbox of filter chips: Material 3's chips, 8px apart, each row as tall as a touch target.
@@ -51,15 +26,6 @@
   mat-chip-option {
     margin: 8px 0;
   }
-}
-
-// A line in the style and place of a field's hint, where there is no field: what was found, or that nothing was.
-@mixin hint-line {
-  @include item-detail;
-  box-sizing: border-box;
-  min-height: 20px;
-  margin: 0;
-  padding: 4px 16px 0;
 }
 
 // An icon in a line of text: an error before a title, an info before a reason.

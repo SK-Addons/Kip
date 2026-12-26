@@ -84,34 +84,32 @@ export const PATHS = {
   speedPath: { description: 'Boat Speed (STW or SOG)', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' }
 } satisfies WidgetPaths;
 
-/** The markers that turn with the compass card. */
-const inCompassMode = (config: WindsteerConfig): boolean => config.compassModeEnabled === true;
+const showsLaylines = (config: WindsteerConfig): boolean => config.laylineEnable === true;
+const showsWindSectors = (config: WindsteerConfig): boolean => config.windSectorEnable === true;
 
 export const OPTIONS: WidgetOptions<WindsteerConfig> = [
   {
     kind: 'group', label: 'Wind Guides', options: [
       { kind: 'toggle', key: 'laylineEnable', label: 'Close-hauled Lines' },
-      { kind: 'number', key: 'laylineAngle', label: 'Optimal Close-hauled Angle', min: 10, max: 90 },
+      { kind: 'number', key: 'laylineAngle', label: 'Optimal Close-hauled Angle', min: 10, max: 90, enabledWhen: showsLaylines },
       { kind: 'toggle', key: 'windSectorEnable', label: 'Wind Sectors' },
-      { kind: 'number', key: 'windSectorWindowSeconds', label: 'Sector Duration (sec)', min: 1, max: 90 },
+      { kind: 'number', key: 'windSectorWindowSeconds', label: 'Sector Duration (sec)', min: 1, max: 90, enabledWhen: showsWindSectors },
       { kind: 'toggle', key: 'twaEnable', label: 'True Wind Angle Indicator', wide: true }
     ]
   },
   {
-    kind: 'group', label: 'Compass Markers', options: [
-      { kind: 'toggle', key: 'compassModeEnabled', label: 'Enable Advanced Compass Mode', wide: true },
-      { kind: 'hint', text: 'The markers below need Advanced Compass Mode.' },
-      { kind: 'toggle', key: 'courseOverGroundEnable', label: 'Course Over Ground', enabledWhen: inCompassMode },
-      { kind: 'toggle', key: 'waypointEnable', label: 'Next Waypoint', enabledWhen: inCompassMode },
-      { kind: 'toggle', key: 'driftEnable', label: 'Drift', enabledWhen: inCompassMode, wide: true }
+    kind: 'group', key: 'compassModeEnabled', label: 'Advanced Compass Modes', options: [
+      { kind: 'toggle', key: 'courseOverGroundEnable', label: 'Course Over Ground' },
+      { kind: 'toggle', key: 'waypointEnable', label: 'Next Waypoint' },
+      { kind: 'toggle', key: 'driftEnable', label: 'Drift', wide: true }
     ]
   },
   {
     kind: 'group', label: 'Corner Readouts', options: [
-      { kind: 'toggle', key: 'awsEnable', label: 'Apparent Wind Speed (top left)' },
-      { kind: 'toggle', key: 'twsEnable', label: 'True Wind Speed (top right)' },
-      { kind: 'toggle', key: 'speedEnable', label: 'Boat Speed (bottom left)' },
-      { kind: 'toggle', key: 'depthEnable', label: 'Depth (bottom right)' }
+      { kind: 'toggle', key: 'awsEnable', label: 'Apparent Wind Speed', remark: 'Top left' },
+      { kind: 'toggle', key: 'twsEnable', label: 'True Wind Speed', remark: 'Top right' },
+      { kind: 'toggle', key: 'speedEnable', label: 'Boat Speed', remark: 'Bottom left' },
+      { kind: 'toggle', key: 'depthEnable', label: 'Depth', remark: 'Bottom right' }
     ]
   }
 ];

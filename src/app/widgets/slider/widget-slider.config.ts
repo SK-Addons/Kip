@@ -27,11 +27,19 @@ export const PATHS = {
 } satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<SliderConfig> = [
-  { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
-  { kind: 'number', key: 'displayScale.upper', label: 'Scale End' },
   {
-    kind: 'select', key: 'sliderValueDisplay', label: 'Value Display',
-    choices: [{ value: 'percent', label: 'Percentage' }, { value: 'value', label: 'Value' }, { value: 'none', label: 'None' }]
+    kind: 'group', label: 'Scale', options: [
+      { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
+      { kind: 'number', key: 'displayScale.upper', label: 'Scale End' }
+    ]
   },
-  { ...DECIMAL_PLACES, enabledWhen: config => config.sliderValueDisplay === 'value' }
+  {
+    kind: 'group', label: 'Readout', options: [
+      {
+        kind: 'select', key: 'sliderValueDisplay', label: 'Value Display',
+        choices: [{ value: 'percent', label: 'Percentage' }, { value: 'value', label: 'Value' }, { value: 'none', label: 'None' }]
+      },
+      { ...DECIMAL_PLACES, enabledWhen: config => config.sliderValueDisplay === 'value' }
+    ]
+  }
 ];

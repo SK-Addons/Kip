@@ -1,5 +1,5 @@
 <!-- The whole row is the switch's label: a tap anywhere on it turns the option on or off. -->
-<mat-slide-toggle [formField]="field()" labelPosition="before" fullWidth hideIcon>
+<mat-slide-toggle [formField]="field()" fullWidth hideIcon>
   <span class="label">{{ option().label }}</span>
   @if (option().remark; as remark) {
     <span class="remark">{{ remark }}</span>

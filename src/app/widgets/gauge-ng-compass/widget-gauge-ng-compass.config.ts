@@ -33,12 +33,16 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<GaugeNgCompassConfig> = [
   {
-    kind: 'select', key: 'gauge.subType', label: 'Rotation Element', wide: true,
-    choices: [
-      { value: 'marineCompass', label: 'Dial (Marine Compass)' },
-      { value: 'baseplateCompass', label: 'Needle (Base plate compass)' }
+    kind: 'group', label: 'Dial', options: [
+      {
+        kind: 'select', key: 'gauge.subType', label: 'Rotation Element', wide: true,
+        choices: [
+          { value: 'marineCompass', label: 'Dial (Marine Compass)' },
+          { value: 'baseplateCompass', label: 'Needle (Base plate compass)' }
+        ]
+      },
+      { kind: 'toggle', key: 'gauge.showValueBox', label: 'Show value box' },
+      { kind: 'toggle', key: 'gauge.compassUseNumbers', label: 'Show cardinal degrees' }
     ]
-  },
-  { kind: 'toggle', key: 'gauge.showValueBox', label: 'Show value box' },
-  { kind: 'toggle', key: 'gauge.compassUseNumbers', label: 'Show cardinal degrees' }
+  }
 ];

@@ -152,12 +152,6 @@ export type StandardKey = typeof STANDARD_KEYS[number];
 type ConfigOption<C extends object> = WithoutStandardKey<WidgetOption<C>>;
 type WithoutStandardKey<O> = O extends { key: infer K } ? Omit<O, 'key'> & { key: Exclude<K, StandardKey> } : never;
 
-/** A short explanation between options. */
-export interface OptionHint {
-  kind: 'hint';
-  text: string;
-}
-
 /**
  * Options that belong together: a section, under a title. What it says of itself holds for every option in it.
  *
@@ -184,7 +178,7 @@ export interface OptionGroup<C extends object = object> {
   disabledHint?: string;
   /** The section has a meaning only while this holds. It is not shown nor checked otherwise, and its values are kept. */
   shownWhen?(config: C): boolean;
-  options: readonly (ConfigOption<C> | OptionHint | ListOption<C>)[];
+  options: readonly (ConfigOption<C> | ListOption<C>)[];
 }
 
 /** An item of a list: KIP gives each one its id, which also names its path for `WidgetDataDirective.observe()`. */
@@ -243,7 +237,7 @@ export interface OptionTab<C extends object = object> {
   label: string;
   /** The tab has a meaning only while this holds. It is not shown nor checked otherwise, and its values are kept. */
   shownWhen?(config: C): boolean;
-  options: readonly (ConfigOption<C> | OptionHint | OptionGroup<C> | ListOption<C>)[];
+  options: readonly (ConfigOption<C> | OptionGroup<C> | ListOption<C>)[];
 }
 
 /**
@@ -258,7 +252,7 @@ export interface OptionTab<C extends object = object> {
  *   { kind: 'toggle', key: 'gauge.invertPitch', label: 'Reverse Pitch Axis', enabledWhen: config => !!config.gauge?.showPitch }
  * ];
  */
-export type WidgetOptions<C extends object = object> = readonly (ConfigOption<C> | OptionHint | OptionGroup<C> | OptionTab<C> | ListOption<C>)[];
+export type WidgetOptions<C extends object = object> = readonly (ConfigOption<C> | OptionGroup<C> | OptionTab<C> | ListOption<C>)[];
 
 /**
  * What the key of an option names, in a config, a form or its schema.
@@ -276,11 +270,11 @@ export function valueAt<T>(root: object, key: string): T {
  * The options of a widget in one list, groups and tabs opened. Its lists of items are apart: `listOptions()`.
  *
  * @param options The widget's options.
- * @returns Its options, without headings and hints.
+ * @returns Its options, without the groups and tabs.
  * @example flatOptions(OPTIONS).map(option => option.key)
  */
 export function flatOptions(options: WidgetOptions): WidgetOption[] {
-  return opened(options).filter((item): item is WidgetOption => item.kind !== 'hint' && item.kind !== 'list');
+  return opened(options).filter((item): item is WidgetOption => item.kind !== 'list');
 }
 
 /**
@@ -293,7 +287,6 @@ export function flatOptions(options: WidgetOptions): WidgetOption[] {
 export function optionKeys(options: WidgetOptions): string[] {
   return options.flatMap(item => {
     switch (item.kind) {
-      case 'hint': return [];
       case 'tab': return optionKeys(item.options);
       case 'group': return [...(item.key ? [item.key] : []), ...optionKeys(item.options)];
       default: return [item.key];
@@ -307,7 +300,7 @@ export function listOptions(options: WidgetOptions): ListOption[] {
 }
 
 /** The options without the groups and tabs around them. */
-function opened(options: WidgetOptions): (WidgetOption | OptionHint | ListOption)[] {
+function opened(options: WidgetOptions): (WidgetOption | ListOption)[] {
   return options.flatMap(item => item.kind === 'group' || item.kind === 'tab' ? opened(item.options) : [item]);
 }
 

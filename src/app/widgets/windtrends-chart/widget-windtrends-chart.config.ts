@@ -12,16 +12,19 @@ export type WindtrendsChartConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<WindtrendsChartConfig> = [
   {
-    kind: 'select', key: 'directionStyle', label: 'Wind Direction Style', wide: true,
-    choices: [{ value: 'wave', label: 'Wave' }, { value: 'bars', label: 'Bars' }]
-  },
-  {
-    kind: 'select', key: 'timeScale', label: 'Scale Span', wide: true,
-    choices: [
-      { value: 'Last Minute', label: '1 Minute' },
-      { value: 'Last 5 Minutes', label: '5 Minutes' },
-      { value: 'Last 30 Minutes', label: '30 Minutes' }
+    kind: 'group', label: 'Chart', hint: 'Wind Trends can be pre-filled with historical data from the Signal K History API. See Help, History API.', options: [
+      {
+        kind: 'select', key: 'directionStyle', label: 'Wind Direction Style', wide: true,
+        choices: [{ value: 'wave', label: 'Wave' }, { value: 'bars', label: 'Bars' }]
+      },
+      {
+        kind: 'select', key: 'timeScale', label: 'Scale Span', wide: true,
+        choices: [
+          { value: 'Last Minute', label: '1 Minute' },
+          { value: 'Last 5 Minutes', label: '5 Minutes' },
+          { value: 'Last 30 Minutes', label: '30 Minutes' }
+        ]
+      }
     ]
-  },
-  { kind: 'hint', text: 'Wind Trends can be pre-filled with historical data from the Signal K History API. See Help, History API.' }
+  }
 ];

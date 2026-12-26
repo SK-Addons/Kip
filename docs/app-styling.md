@@ -29,7 +29,7 @@ In the dark theme, `on-surface-variant` is neutral-variant 80, as in the M3 dark
 
 ## Form fields
 
-A field keeps the line under it for its hint or its error (Material's default `subscriptSizing: 'fixed'`), so an error never moves the form. That line is the space between fields stacked one under the other: no gap or margin between them. A compact field in a toolbar, such as a search, sets `subscriptSizing="dynamic"`; so does the Configurations page.
+A field keeps the line under it for its hint or its error (Material's default `subscriptSizing: 'fixed'`), so an error never moves the form. Every such field has 8px after that line (`styles.scss`), with a hint or without one: a hint or an error never touches the next field, and the rows of a form keep one rhythm. No other gap or margin between fields stacked one under the other. A compact field in a toolbar, such as a search, sets `subscriptSizing="dynamic"`; so does the Configurations page.
 
 The fields of the widget options have no placeholder: their label says what goes in, and an example or a unit goes in the hint line ("In milliseconds"). What a field needs to be filled in is that line, Material 3's supporting text under it: one short line, not a line of text above the field.
 
@@ -43,9 +43,18 @@ A choice with a description, as a path in the list of a Path field, is a Materia
 
 Options that belong together sit in a section (`options-section`, `widget-kit/options/layout/`): an outline-variant line, 12px corners, 16px inside, a 48px title bar in Title Small and `primary`, and 8px under its content only. A closed section is its title bar. Sections are 16px apart, inside a body with 24px of padding (16px on a phone). The devices of a widget are always flat: no outline, the title at the tab's edge and the content 16px in, as Material 3 sets a list under its header. So is a group of cards, such as the arrays of the Solar Charger or the banks of a BMS (`flat`).
 
-Inside a section, fields go in two columns with Material 3's 24px gutter, one column on a phone (`options-grid`). A colour, a list or a widget's own control takes the whole row. A switch declared `wide` is alone on its row but keeps the width of a column, its switch near its label. A line of text in a section (a hint, why it is disabled) is a 40px row of Body Medium in `on-surface-variant`.
+Inside a section, fields go in two columns with Material 3's 24px gutter, one column on a phone (`options-grid`). A colour, a list or a widget's own control takes the whole row. A switch declared `wide` is alone on its row but keeps the width of a column.
 
 The settings of a field that belong to it, such as the source and sample time of a path, are a group inset 32px under it, without a line, against its right edge: one alone takes the last column.
+
+## Help texts
+
+A help text, on every page and dialog of KIP but the widgets themselves, has one of two levels, set by what it explains, both in `on-surface-variant` (the mixins of `styles-common/_help-text.scss`):
+
+- **A control's hint** (`control-hint`): Material 3's supporting text, Body Small, 4px under its control, where the control's text starts: 16px under a filled field (its `mat-hint`), under a switch's label, 0 under chips, swatches or a button, or in place of a control (what was found, or that nothing was). Its error takes its place, in `error`. In Settings: `.settings-hint`, `.settings-warning.under-switch`.
+
+A disabled control is greyed whole, its texts included, in on-surface at 38 % (`$disabled-text-color`), as Material 3 greys a disabled control; it shows no error, since a disabled field is not checked. Material greys its own parts; the hint of a field (`mat-hint`) follows through Material's own state class (`styles.scss`). A widget option's texts that Material does not draw (its control's hint, a switch's remark, the title over the swatches) take `$control-text-color`, which `widget-option` greys while its field is disabled (`enabledWhen`, its own or its group's). In Settings, a `.settings-hint` right after a disabled switch is greyed with it.
+- **A section's, a panel's or a tab's text** (`section-text`): what a set of controls is for, Body Medium, any number of lines. It stays close to what it explains and apart from what follows: 4px under its section's title and 16px above the controls; a tab's intro 12px under the tabs and 24px above its list. Why a section or a panel is disabled, or does not work now, takes the same style, after its icon. In Settings: `.settings-tab-intro`, `.settings-description`, `.settings-warning`. A dialog's supporting text is Body Medium too (Material's own).
 
 ## Checkbox or switch
 
@@ -56,7 +65,7 @@ The settings of a field that belong to it, such as the source and sample time of
 
 A disabled section has its title and checkbox at 38 % and says why in its body.
 
-A switch fills its row (`toggle-option`): its label at the start, with what to know under it, the switch at the end, and the whole row, 48px high, toggles it.
+Every switch of KIP, in the widget options as on the Settings pages, has one look (`styles.scss`): the switch at the start, as Material sets it, then its label 12px after it, with what to know under it; the row is 48px high and the whole label toggles it. Stacked switches have no space between their rows, so they line up, each near its label. A widget option's switch fills its row (`toggle-option`). What depends on a switch, its hint or a control, lines up with its label, 64px in.
 
 ## Colour
 

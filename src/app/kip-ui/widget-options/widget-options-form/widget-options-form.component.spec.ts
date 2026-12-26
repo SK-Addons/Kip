@@ -253,12 +253,12 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await cannotSave()).toBe(true);
     });
 
-    it('disables an option that another one makes useless, and keeps its value', async () => {
+    it('hides the options of a section whose checkbox is off, and keeps their values', async () => {
       await open(horizon, { gauge: { invertPitch: true } });
 
-      await (await toggle('Show Pitch')).uncheck();
+      await (await checkbox(/Pitch/)).uncheck();
 
-      expect(await (await toggle('Reverse Pitch Axis')).isDisabled()).toBe(true);
+      expect(await loader.getAllHarnesses(MatSlideToggleHarness.with({ label: 'Reverse Pitch Axis' }))).toEqual([]);
       expect(await (await toggle('Reverse Heel Axis')).isDisabled()).toBe(false);
       expect(get(await save(), 'gauge')).toMatchObject({ showPitch: false, invertPitch: true });
     });
@@ -292,15 +292,12 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await save()).toEqual({ showMin: false, displayName: 'Old', color: 'blue' });
     });
 
-    it('shows each group as a section, its hints inside it, in the order declared, then Units', async () => {
+    it('shows each group as a section, in the order declared, then Units', async () => {
       await open(windsteer);
       await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
-      const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
-      const textsOf = (section: Element): string[] => [...section.querySelectorAll('h3, .hint')].map(element => element.textContent?.trim() ?? '');
+      const titles = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section h3')].map(title => title.textContent?.trim());
 
-      expect(sections.map(textsOf)).toEqual([
-        ['Wind Guides'], ['Compass Markers', 'The markers below need Advanced Compass Mode.'], ['Corner Readouts'], ['Units']
-      ]);
+      expect(titles).toEqual(['Wind Guides', 'Advanced Compass Modes', 'Corner Readouts', 'Units']);
     });
 
     it('marks the section that holds an error', async () => {
@@ -364,6 +361,22 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await (await input('Minutes')).isDisabled()).toBe(true);
       expect(section().textContent).toContain('Needs Keep History.');
       expect(await save()).toMatchObject({ history: false, showGraph: true, graphMinutes: 5 });
+    });
+
+    it('greys the whole of an option that another one makes useless, its hint included, and shows no error for it', async () => {
+      await open(windsteer, { laylineEnable: true, laylineAngle: 5 });
+      const angle = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('widget-option')]
+        .find(option => option.textContent?.includes('Optimal Close-hauled Angle'))!;
+      expect(await errorsOf('Optimal Close-hauled Angle')).not.toEqual([]);
+      expect(angle().classList).not.toContain('disabled');
+
+      await (await toggle('Close-hauled Lines')).uncheck();
+
+      expect(await (await input('Optimal Close-hauled Angle')).isDisabled()).toBe(true);
+      expect(angle().classList).toContain('disabled');
+      expect(angle().querySelector('.mat-form-field-disabled mat-hint')).not.toBeNull();
+      expect(await errorsOf('Optimal Close-hauled Angle')).toEqual([]);
+      expect(await (await input('Optimal Close-hauled Angle')).getValue()).toBe('5');
     });
 
     it('shows a section, or a tab, only while it has a meaning, and keeps its values', async () => {
@@ -536,13 +549,15 @@ describe('WidgetOptionsFormComponent', () => {
       expect(saved).toMatchObject({ displayName: 'Keel Depth', displayScale: { lower: 3, upper: 60, type: 'linear' } });
     });
 
-    it('sets the display unit of a chosen path in Units, at the end of Display', async () => {
+    it('sets the display unit of a chosen path in Units, at the end of Display, named by its last part', async () => {
       await numericWith({ path: DEPTH, source: 'default', convertUnitTo: 'm' });
       const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
       const units = sections.at(-1)!;
       expect(units.querySelector('h3')?.textContent?.trim()).toBe('Units');
-      expect(units.querySelector('path-unit')?.textContent).toContain('belowKeel');
-      expect(units.querySelector('path-unit')?.textContent).toContain(DEPTH);
+      expect(units.querySelector('path-unit .leaf')?.textContent).toBe('BelowKeel');
+      const described = units.querySelector('path-unit mat-select')?.getAttribute('aria-describedby');
+      expect(units.querySelector(`[id="${described}"]`)?.classList).toContain('cdk-visually-hidden');
+      expect(units.querySelector(`[id="${described}"]`)?.textContent).toBe(DEPTH);
 
       const unit = await unitSelect();
       await unit.open();

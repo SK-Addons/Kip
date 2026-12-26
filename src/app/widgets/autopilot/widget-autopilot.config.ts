@@ -140,6 +140,10 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<AutopilotConfig> = [
   { kind: 'group', label: 'Autopilot', options: [{ kind: 'own', key: 'autopilot', load: () => import('./autopilot-option/autopilot-option.component').then(m => m.AUTOPILOT) }] },
-  { kind: 'toggle', key: 'autopilot.headingDirectionTrue', label: 'Display True Heading', wide: true },
-  { kind: 'toggle', key: 'autopilot.invertRudder', label: 'Invert Rudder Angle Indicator', wide: true }
+  {
+    kind: 'group', label: 'Indicators', options: [
+      { kind: 'toggle', key: 'autopilot.headingDirectionTrue', label: 'Display True Heading', wide: true },
+      { kind: 'toggle', key: 'autopilot.invertRudder', label: 'Invert Rudder Angle Indicator', wide: true }
+    ]
+  }
 ];

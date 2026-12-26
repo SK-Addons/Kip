@@ -133,8 +133,8 @@ The widget is configured in the Options dialog under the Display and Filter tabs
 
 | Option | Values | Effect |
 |---|---|---|
-| Plot target COG vector | On or Off | Draws target motion vectors for moving vessel-like targets. |
-| COG plot length (minutes) | Numeric | Sets projection length for motion vectors (of Plot target COG vector). |
+| COG Vectors (the checkbox of its section) | On or Off | Draws target motion vectors for moving vessel-like targets. |
+| COG plot length (minutes) | Numeric | Sets projection length for motion vectors (in the COG Vectors section). |
 | Show unconfirmed targets | On or Off | Includes or hides unconfirmed targets. |
 | Show lost targets | On or Off | Includes or hides lost targets. |
 

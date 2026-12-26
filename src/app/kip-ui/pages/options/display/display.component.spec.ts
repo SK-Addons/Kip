@@ -152,6 +152,20 @@ describe('SettingsDisplayComponent', () => {
             expect(config.setSettings).toHaveBeenCalledWith({ isRemoteControl: true, instanceName: 'Mast' });
         });
 
+        it('says at once that it needs a name when it is turned on, before the field is touched', async () => {
+            const error = () => fixture.nativeElement.querySelector('mat-error') as HTMLElement | null;
+            expect(error()).toBeNull();
+
+            toggleNamed('Allow remote KIP instances').click();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            expect(error()?.textContent).toContain('This field is required.');
+            type('Mast');
+            fixture.detectChanges();
+            expect(error()).toBeNull();
+        });
+
         it('keeps the name typed when the page closes before the field is left', async () => {
             toggleNamed('Allow remote KIP instances').click();
             await fixture.whenStable();

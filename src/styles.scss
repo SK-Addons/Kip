@@ -15,6 +15,7 @@
 @use './styles-common/grid-edit';
 // KIP's look of stale data: a widget's veil, and the dashboard's when the connection is lost
 @use './styles-common/stale-data';
+@use './styles-common/help-text';
 
 @use 'sass:map';
 @use '@angular/material' as mat;
@@ -377,6 +378,45 @@ body {
       container-shape: 0,
       container-small-max-width: 100vw,
     ));
+  }
+}
+
+// Every field of KIP's pages and dialogs that keeps its supporting line (Material's default `subscriptSizing: 'fixed'`):
+// 8px after that line, so a hint or an error that fills it never touches the next field. The same space under every
+// field, with a hint or without one, so the rows of a form keep one rhythm and nothing moves when an error shows. A
+// compact field (`dynamic`, toolbars) has no line and no space.
+.mat-mdc-form-field-subscript-wrapper:not(.mat-mdc-form-field-subscript-dynamic-size) {
+  margin-bottom: 8px;
+}
+
+// The hint of a disabled field, greyed as the rest of the field: Material 3 greys its supporting text to on-surface at
+// 38 %, Angular Material leaves it as it is.
+.mat-mdc-form-field.mat-form-field-disabled .mat-mdc-form-field-hint {
+  color: help-text.$disabled-text-color;
+}
+
+// Every switch of KIP's pages and dialogs, as in the widget options: the switch at the start, its label 12px after it,
+// the row as tall as its touch target and the whole label a target. The label is text, bold words included; what to
+// know under it is a block of its own. Disabled, its label is greyed as every disabled control of KIP, on-surface at
+// 38 % (Material leaves it at full strength). No widget has one.
+.mat-mdc-slide-toggle {
+  @include mat.slide-toggle-overrides((
+    disabled-label-text-color: help-text.$disabled-text-color,
+  ));
+
+  .mat-internal-form-field {
+    min-height: 48px;
+    gap: 12px;
+
+    > label {
+      padding: 4px 0;
+    }
+  }
+
+  // A switch as wide as its row (`fullWidth`, the widget options): the whole row is its target, but Material puts the
+  // label's text at the row's end. It stays by the switch, on every width.
+  &.mat-slide-toggle-full-width .mat-internal-form-field > label {
+    text-align: start;
   }
 }
 

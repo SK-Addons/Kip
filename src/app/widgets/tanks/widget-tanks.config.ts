@@ -23,8 +23,12 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<TanksConfig> = [
   {
-    kind: 'select', key: 'tankLayout', label: 'Layout',
-    choices: [{ value: 'columns', label: 'Columns' }, { value: 'rows', label: 'Rows' }]
+    kind: 'group', label: 'Layout', options: [
+      {
+        kind: 'select', key: 'tankLayout', label: 'Layout',
+        choices: [{ value: 'columns', label: 'Columns' }, { value: 'rows', label: 'Rows' }]
+      }
+    ]
   },
   {
     kind: 'tab', label: 'Tanks', options: [

@@ -32,22 +32,16 @@ form,
   padding: 16px var(--kip-shell-padding) 24px;
 }
 
-// A short explanation between options, on a row of its own.
-.hint {
-  @include options.supporting-line;
-  grid-column: 1 / -1;
-}
-
 // Restrict to own vessel: a switch at the start, what it does under its name, all in on-surface-variant: it serves
 // the paths, it is not one of the widget's options.
 .own-paths {
   @include mat.slide-toggle-overrides((label-text-color: var(--mat-sys-on-surface-variant)));
-  @include options.switch-label;
   align-self: flex-start;
 }
 
 .own-paths-detail {
   @include options.item-detail;
+  display: block;
 }
 
 // The rows of Units, 8px apart.

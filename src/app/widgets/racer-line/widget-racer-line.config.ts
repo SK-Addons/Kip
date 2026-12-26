@@ -74,7 +74,15 @@ export const PATHS = {
 } satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<RacerLineConfig> = [
-  DECIMAL_PLACES,
-  { kind: 'unit', key: 'convertUnitTo', label: 'Display Units', group: 'Length' },
-  { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' }
+  {
+    kind: 'group', label: 'Readout', options: [
+      DECIMAL_PLACES,
+      { kind: 'unit', key: 'convertUnitTo', label: 'Display Units', group: 'Length' }
+    ]
+  },
+  {
+    kind: 'group', label: 'Sound', options: [
+      { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' }
+    ]
+  }
 ];

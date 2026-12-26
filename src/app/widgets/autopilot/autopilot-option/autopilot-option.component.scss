@@ -6,5 +6,5 @@
 
 // Under the field, in the style of its hint: what Signal K found.
 .line {
-  @include options.hint-line;
+  @include options.control-hint(16px);
 }

@@ -43,7 +43,7 @@ const SHELL_PANEL = 'kip-dialog-shell';
 const FLOW_DIALOG: MatDialogConfig = {
   panelClass: [SHELL_PANEL, 'kip-dialog-flow'],
   width: '760px',
-  height: '660px',
+  height: '760px',
   maxWidth: 'calc(100vw - 32px)',
   maxHeight: 'calc(100dvh - 32px)'
 };

@@ -5,7 +5,8 @@ import type { WidgetOption } from '../../../core/widget/widget-options';
 import { controlOf, takesFullRow } from '../option-kinds';
 
 /**
- * An option of a widget in the options dialog, with the control of its kind.
+ * An option of a widget in the options dialog, with the control of its kind. Disabled (`enabledWhen`, its group's), the
+ * texts of its control that Material does not draw are greyed with it.
  *
  * @example <widget-option [option]="option" [field]="fieldOf(option)" />
  */
@@ -14,7 +15,11 @@ import { controlOf, takesFullRow } from '../option-kinds';
   templateUrl: './widget-option.component.html',
   styleUrl: './widget-option.component.scss',
   imports: [NgComponentOutlet],
-  host: { '[class.full-row]': 'fullRow()', '[class.switch-row]': 'fullRow() && option().kind === \'toggle\'' }
+  host: {
+    '[class.full-row]': 'fullRow()',
+    '[class.switch-row]': 'fullRow() && option().kind === \'toggle\'',
+    '[class.disabled]': 'field()().disabled()'
+  }
 })
 export class WidgetOptionComponent {
   public readonly option = input.required<WidgetOption>();

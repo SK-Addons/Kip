@@ -51,8 +51,12 @@ const BANKS: ListOption<BmsConfig, ElectricalGroupConfig> = {
 
 export const OPTIONS: WidgetOptions<BmsConfig> = [
   {
-    kind: 'select', key: 'bmsLayout', label: 'Layout',
-    choices: [{ value: 'rows', label: 'Rows' }, { value: 'rings', label: 'Rings' }]
+    kind: 'group', label: 'Layout', options: [
+      {
+        kind: 'select', key: 'bmsLayout', label: 'Layout',
+        choices: [{ value: 'rows', label: 'Rows' }, { value: 'rings', label: 'Rings' }]
+      }
+    ]
   },
   {
     kind: 'tab', label: 'BMS', options: [

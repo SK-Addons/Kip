@@ -10,7 +10,7 @@
         Adjust night mode settings to enhance visibility in low-light environments.
       </mat-panel-description>
     </mat-expansion-panel-header>
-    <mat-slide-toggle class="full-width sliders"
+    <mat-slide-toggle class="full-width"
       [ngModel]="autoNightMode()"
       (ngModelChange)="setAutoNightMode($event)">
       Follow the sun: your theme by day, Dark at sunset and dawn, night mode when it's dark.
@@ -19,7 +19,7 @@
       <p class="settings-warning under-switch"><mat-icon aria-hidden="true">warning</mat-icon><span>KIP isn't receiving sun data from Signal K, so it won't switch automatically yet. The Derived Data plugin must be installed and enabled, with its sun option on and a GPS position on the server.</span></p>
     }
     <mat-slide-toggle
-      class="full-width sliders"
+      class="full-width"
       [ngModel]="settings.redNightMode()"
       (ngModelChange)="config.setSettings({ redNightMode: $event })">
       Enable red-only night mode.
@@ -168,7 +168,7 @@
         (keydown.enter)="saveRemoteControl()"
         [disabled]="!isRemoteControl() || !canWrite()"
         [required]="isRemoteControl() && canWrite()">
-      @if (isRemoteControl() && instanceNameModel.invalid && instanceNameModel.touched) {
+      @if (instanceNameModel.hasError('required')) {
         <mat-error>This field is required.</mat-error>
       }
     </mat-form-field>

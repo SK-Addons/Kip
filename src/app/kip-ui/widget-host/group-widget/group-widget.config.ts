@@ -11,5 +11,9 @@ export const DEFAULT_CONFIG = {
 export type GroupConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<GroupConfig> = [
-  { kind: 'toggle', key: 'centerLabel', label: 'Center Label' }
+  {
+    kind: 'group', label: 'Title', options: [
+      { kind: 'toggle', key: 'centerLabel', label: 'Center Label' }
+    ]
+  }
 ];

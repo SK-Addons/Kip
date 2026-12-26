@@ -38,7 +38,7 @@
 // Source and Sample Time: the path's own settings, a group inset 32px under it, in the columns of the dialog, against
 // its right edge: alone, Source takes the last column.
 .settings {
-  padding: 4px 0 0 32px;
+  padding-left: 32px;
 
   > :only-child {
     grid-column: -2 / -1;

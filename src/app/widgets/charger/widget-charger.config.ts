@@ -22,8 +22,12 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<ChargerConfig> = [
   {
-    kind: 'select', key: 'chargerLayout', label: 'Layout',
-    choices: [{ value: 'rows', label: 'Rows' }, { value: 'cards', label: 'Cards' }]
+    kind: 'group', label: 'Layout', options: [
+      {
+        kind: 'select', key: 'chargerLayout', label: 'Layout',
+        choices: [{ value: 'rows', label: 'Rows' }, { value: 'cards', label: 'Cards' }]
+      }
+    ]
   },
   {
     kind: 'tab', label: 'Chargers', options: [

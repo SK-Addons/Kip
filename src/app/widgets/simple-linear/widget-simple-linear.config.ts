@@ -24,12 +24,20 @@ export const PATHS = {
 } satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<SimpleLinearConfig> = [
-  { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
-  { kind: 'number', key: 'displayScale.upper', label: 'Scale End' },
-  { kind: 'number', key: 'numInt', label: 'Integer Places', min: 1, max: 5, required: true },
-  DECIMAL_PLACES,
   {
-    kind: 'select', key: 'gauge.unitLabelFormat', label: 'Unit Label', wide: true,
-    choices: [{ value: 'full', label: 'Full Label' }, { value: 'abr', label: 'First Letter Only' }]
+    kind: 'group', label: 'Scale', options: [
+      { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
+      { kind: 'number', key: 'displayScale.upper', label: 'Scale End' },
+      {
+        kind: 'select', key: 'gauge.unitLabelFormat', label: 'Unit Label', wide: true,
+        choices: [{ value: 'full', label: 'Full Label' }, { value: 'abr', label: 'First Letter Only' }]
+      }
+    ]
+  },
+  {
+    kind: 'group', label: 'Readout', options: [
+      { kind: 'number', key: 'numInt', label: 'Integer Places', min: 1, max: 5, required: true },
+      DECIMAL_PLACES
+    ]
   }
 ];

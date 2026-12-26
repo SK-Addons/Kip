@@ -2,7 +2,7 @@
 @use '../../../../styles-common/options';
 @use '../../../../styles-common/breakpoints';
 
-// A row of a list: the path's name over the path, and the unit at the end, 16px apart.
+// A row of a list: the path's name, its error under it, and the unit at the end, 16px apart.
 :host {
   display: flex;
   align-items: center;
@@ -18,7 +18,7 @@
 }
 
 .leaf,
-.detail {
+.error {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -28,12 +28,9 @@
   @include options.item-name;
 }
 
-.detail {
+.error {
   @include options.item-detail;
-
-  &.error {
-    color: var(--mat-sys-error);
-  }
+  color: var(--mat-sys-error);
 }
 
 // No label: the row names it. 48px high, as the row.
