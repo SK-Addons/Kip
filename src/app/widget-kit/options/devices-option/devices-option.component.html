@@ -1,4 +1,5 @@
-<options-section [label]="option().label" [hint]="option().hint" [flat]="!!option().flat">
+<!-- Without an outline, as every devices' tab: the title on the tab, the chips and their line 16px in. -->
+<options-section [label]="option().label" [hint]="option().hint" flat>
   @if (devices().length) {
     <mat-chip-listbox multiple [formField]="field()" [compareWith]="isSame" [attr.aria-label]="option().label" [attr.aria-describedby]="lineId">
       @for (device of devices(); track device.id) {

@@ -60,7 +60,7 @@ export const OPTIONS: WidgetOptions<BmsConfig> = [
         kind: 'devices', key: 'bms.trackedDevices', label: 'Battery Instances', root: 'electrical.batteries',
         noun: { one: 'battery', many: 'batteries' }
       },
-      { kind: 'group', label: 'Battery Banks', options: [BANKS] }
+      { kind: 'group', label: 'Battery Banks', flat: true, options: [BANKS] }
     ]
   }
 ];

@@ -861,6 +861,8 @@ describe('WidgetOptionsFormComponent', () => {
       await open(bms);
       await showTab(/BMS/);
 
+      // Without an outline, as every devices' tab.
+      expect((fixture.nativeElement as HTMLElement).querySelector('devices-option options-section')?.classList).toContain('flat');
       expect(await Promise.all((await chips('Battery Instances')).map(option => option.getText()))).toEqual(['house', 'start']);
       expect(lineUnder('Battery Instances')).toBe('None chosen: shows every battery found, new ones too.');
       await pick('Battery Instances', 'house');

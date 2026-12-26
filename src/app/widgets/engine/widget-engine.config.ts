@@ -41,8 +41,8 @@ export const OPTIONS: WidgetOptions<EngineConfig> = [
     choices: [{ value: 'floating', label: 'Needle' }, { value: 'cursor', label: 'Cursor' }, { value: 'pointer', label: 'Pointer' }]
   },
   {
-    kind: 'number', key: 'engineMaxRpm', label: 'Tachometer maximum (rpm)', min: 1000,
-    hint: 'At least 1000 rpm; empty uses 4000. A display range set in Signal K on the revolutions takes precedence.'
+    kind: 'number', key: 'engineMaxRpm', label: 'Tachometer Maximum', min: 1000,
+    hint: 'Rpm. Empty: 4000; Signal K\'s range wins.'
   },
   {
     kind: 'tab', label: 'Engines', options: [

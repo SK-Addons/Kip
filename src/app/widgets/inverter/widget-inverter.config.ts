@@ -51,13 +51,13 @@ export const OPTIONS: WidgetOptions<InverterConfig> = [
     choices: [{ value: 'flow', label: 'Flow' }, { value: 'rows', label: 'Rows' }]
   },
   {
-    kind: 'number', key: 'inverterRatedPowerW', label: 'Inverter rating (W)', min: 0,
-    hint: 'Optional. The output bar fills against this; empty uses the display range in Signal K on the output power (or current), else the highest output seen.'
+    kind: 'number', key: 'inverterRatedPowerW', label: 'Inverter Rating', min: 0,
+    hint: 'Watts. Empty: Signal K\'s range or the highest seen.'
   },
-  { kind: 'toggle', key: 'inverterShowAcPv', label: 'Show AC PV (AC-coupled solar on the inverter\'s output)' },
+  { kind: 'toggle', key: 'inverterShowAcPv', label: 'Show AC PV', remark: 'AC-coupled solar on the inverter\'s output' },
   {
-    kind: 'number', key: 'inverterPvRatedPowerW', label: 'AC PV rating (W)', min: 0,
-    hint: 'Optional. For AC-coupled PV: the AC PV bar fills against this; empty uses the display range in Signal K on the PV power, else the highest output seen.',
+    kind: 'number', key: 'inverterPvRatedPowerW', label: 'AC PV Rating', min: 0,
+    hint: 'Watts. Empty: Signal K\'s range or the highest seen.',
     shownWhen: config => config.inverterShowAcPv === true
   },
   {

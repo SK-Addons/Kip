@@ -1,4 +1,4 @@
-import { afterNextRender, Component, computed, type ElementRef, inject, Injector, input, viewChild } from '@angular/core';
+import { afterNextRender, booleanAttribute, Component, computed, type ElementRef, inject, Injector, input, viewChild } from '@angular/core';
 import { FormField, type FieldTree } from '@angular/forms/signals';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
@@ -35,7 +35,7 @@ export class OptionsSectionComponent {
   /** Why the section cannot be changed, shown in it while it is disabled. */
   public readonly disabledHint = input<string>();
   /** Without its outline: the title on the tab, the content set 16px in. */
-  public readonly flat = input(false);
+  public readonly flat = input(false, { transform: booleanAttribute });
 
   protected readonly isDisabled = computed(() => this.field()?.().disabled() ?? this.disabled());
   /** The content is shown: no checkbox, or it is on. */

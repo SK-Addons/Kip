@@ -100,8 +100,6 @@ export interface DevicesOption<C extends object = object> extends FieldOption<C,
    * found, new ones too.
    */
   membersOf?: string;
-  /** Without its outline: its title on the tab, its content set 16px in, as Material 3 sets a list under its header. For a tab of cards. */
-  flat?: boolean;
 }
 
 /** What a widget gives for an option with a control of its own. */
