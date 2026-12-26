@@ -66,7 +66,7 @@
 <!-- What is read of the path: its group, inset under it. -->
 <options-grid class="settings" role="group" aria-label="Path settings">
   <mat-form-field>
-    <mat-label>Data Source</mat-label>
+    <mat-label>Source</mat-label>
     <mat-select [formField]="field().source">
       @for (source of sources(); track source) {
         <mat-option [value]="source">{{ source }}</mat-option>

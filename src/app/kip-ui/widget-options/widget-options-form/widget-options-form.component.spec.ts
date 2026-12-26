@@ -32,6 +32,7 @@ import type { WidgetPaths } from '../../../core/widget/widget-paths';
 import * as horizon from '../../../widgets/horizon/widget-horizon.config';
 import * as numeric from '../../../widgets/numeric/widget-numeric.config';
 import * as switchPanel from '../../../widgets/boolean-switch/widget-boolean-switch.config';
+import * as zonesPanel from '../../../widgets/zones-state-panel/widget-zones-state-panel.config';
 import * as radial from '../../../widgets/gauge-ng-radial/widget-gauge-ng-radial.config';
 import * as steel from '../../../widgets/gauge-steel/widget-gauge-steel.config';
 import * as alternator from '../../../widgets/alternator/widget-alternator.config';
@@ -493,6 +494,15 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await cannotSave()).toBe(true);
     });
 
+    it('says in the error which paths the list offers, when only some are', async () => {
+      await open(zonesPanel);
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Controls/ });
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('list-option .add')!.click();
+      await fixture.whenStable();
+
+      expect(await errorsOf(/^Path/)).toEqual(['Choose a path with zones.']);
+    });
+
     it('accepts an empty path when the widget can do without it, not an unknown one', async () => {
       await open(windsteer, { paths: Object.fromEntries(Object.keys(windsteer.DEFAULT_CONFIG.paths!).map(key => [key, { path: '' }])) });
       expect(await cannotSave()).toBe(false);
@@ -553,7 +563,7 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await cannotSave()).toBe(true);
 
       await showData();
-      const source = await select('Data Source');
+      const source = await select('Source');
       await source.open();
       expect(await Promise.all((await source.getOptions()).map(option => option.getText()))).toEqual(['gps.1', 'gps.2']);
       await source.clickOptions({ text: 'gps.2' });
@@ -565,7 +575,7 @@ describe('WidgetOptionsFormComponent', () => {
       await numericWith({ path: 'self.gone', source: 'default', convertUnitTo: 'm' });
       await showData();
 
-      expect(await (await select('Data Source')).isDisabled()).toBe(true);
+      expect(await (await select('Source')).isDisabled()).toBe(true);
       expect(await (await input('Sample Time')).isDisabled()).toBe(true);
       await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
       expect(await (await unitSelect()).isDisabled()).toBe(true);
@@ -717,7 +727,7 @@ describe('WidgetOptionsFormComponent', () => {
       await add();
       expect(rows()[0].getAttribute('aria-expanded')).toBe('true');
       expect(rows()[0].querySelector('.title')?.textContent).toContain('New control');
-      expect(rows()[0].querySelector('.summary')?.textContent).toBe('Label is required. Choose a path.');
+      expect(rows()[0].querySelector('.summary')?.textContent).toBe('Label is required. Choose a path that accepts commands.');
       expect(await cannotSave()).toBe(true);
       expect(await errorsOf('Label')).toEqual(['Label is required.']);
       await (await input('Label')).setValue('Pump');
@@ -774,7 +784,7 @@ describe('WidgetOptionsFormComponent', () => {
       await fixture.whenStable();
 
       expect(rows().map(row => row.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
-      expect(rows()[1].querySelector('.summary')?.textContent).toBe('Choose a path.');
+      expect(rows()[1].querySelector('.summary')?.textContent).toBe('Choose a path that accepts commands.');
     });
 
     it('takes the source of a path once another option makes it suit', async () => {

@@ -45,7 +45,7 @@ Options that belong together sit in a section (`options-section`, `widget-kit/op
 
 Inside a section, fields go in two columns with Material 3's 24px gutter, one column on a phone (`options-grid`). A colour, a list or a widget's own control takes the whole row. A line of text in a section (a hint, why it is disabled) is a 40px row of Body Medium in `on-surface-variant`.
 
-The settings of a field that belong to it, such as the source and sample time of a path, are a group inset 16px under it, without a line.
+The settings of a field that belong to it, such as the source and sample time of a path, are a group inset 32px under it, without a line.
 
 ## Checkbox or switch
 

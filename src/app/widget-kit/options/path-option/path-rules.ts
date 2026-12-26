@@ -26,8 +26,17 @@ export function suitablePaths(data: DataService, spec: PathSpec, ownOnly: boolea
 }
 
 // A new error each time: Signal Forms writes into an error the field it belongs to.
-/** The error of a path that the widget needs and that is not set. */
-export const missingPath = () => ({ kind: 'required', message: 'Choose a path.' });
+/**
+ * The error of a path that the widget needs and that is not set. It says which paths the list offers, when only some
+ * are: shown at once, it is there while the user looks for one.
+ *
+ * @param spec What the widget says of the path; without it, any path.
+ * @example missingPath({ supportsPut: true }).message; // 'Choose a path that accepts commands.'
+ */
+export const missingPath = (spec: Pick<PathSpec, 'supportsPut' | 'zonesOnlyPaths'> = {}) => ({
+  kind: 'required',
+  message: spec.zonesOnlyPaths ? 'Choose a path with zones.' : spec.supportsPut ? 'Choose a path that accepts commands.' : 'Choose a path.'
+});
 /** The error of a path that is not among those to choose from. */
 export const unknownPath = () => ({ kind: 'requireMatch', message: 'Unknown path. Choose one from the list.' });
 
@@ -131,12 +140,13 @@ export type ValueOf = FieldContext<unknown>['valueOf'];
 export function pathRules(path: SchemaPathTree<PathSettings>, specOf: (valueOf: ValueOf) => PathSpec, choice: () => PathChoice, data: DataService): void {
   validate(path.path, ({ valueOf }) => {
     const chosen = valueOf(path.path);
-    if (isAllowed(data, chosen, specOf(valueOf), choice())) return undefined;
-    return chosen ? unknownPath() : missingPath();
+    const spec = specOf(valueOf);
+    if (isAllowed(data, chosen, spec, choice())) return undefined;
+    return chosen ? unknownPath() : missingPath(spec);
   });
 
   const unit = path.convertUnitTo as SchemaPath<string>;
-  required(path.source, { message: 'Data Source is required.' });
+  required(path.source, { message: 'Source is required.' });
   required(path.sampleTime, { message: 'Sample Time is required.', when: ({ valueOf }) => !specOf(valueOf).zonesOnlyPaths });
   required(unit, { message: 'Display Format is required.', when: ({ valueOf }) => hasUnitChoice(specOf(valueOf)) });
   for (const setting of [path.source, path.sampleTime, unit] as SchemaPath<unknown>[]) {
