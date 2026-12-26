@@ -136,16 +136,16 @@ describe('WidgetEditService', () => {
   });
 
   describe('options', () => {
-    const config: WidgetConfig = { displayName: 'Depth', paths: {} };
+    const config: WidgetConfig = { title: 'Depth', paths: {} };
     const save = vi.fn();
 
     it('gives the saved config to the widget', async () => {
       await service.openOptions('widget-numeric', config, save, 'Container Options');
       expect(openDialog).toHaveBeenCalledExactlyOnceWith(config, 'Container Options', widget);
 
-      closed.next({ displayName: 'Keel' });
+      closed.next({ title: 'Keel' });
 
-      expect(save).toHaveBeenCalledExactlyOnceWith({ displayName: 'Keel' });
+      expect(save).toHaveBeenCalledExactlyOnceWith({ title: 'Keel' });
       // The edit's draft follows: a chart's dataset records with its new options before Save.
       expect(TestBed.inject(DashboardService).draftChanged()).toBe(1);
     });
@@ -154,7 +154,7 @@ describe('WidgetEditService', () => {
       const original = structuredClone(config);
       await service.openOptions('widget-numeric', config, save);
       const edited = openDialog.mock.lastCall![0];
-      edited.displayName = 'Keel';
+      edited.title = 'Keel';
       (edited.paths as Record<string, unknown>)['added'] = {};
 
       closed.next(undefined);

@@ -23,6 +23,7 @@ import { listRules, openItems } from '../../../widget-kit/options/list-option/li
 import { PathOptionComponent } from '../../../widget-kit/options/path-option/path-option.component';
 import { hasUnitChoice, type PathChoice, openPath, pathRules } from '../../../widget-kit/options/path-option/path-rules';
 import { PathUnitComponent } from '../../../widget-kit/options/path-option/path-unit.component';
+import { pathNames } from '../../../widget-kit/options/path-option/path-names';
 import { choosesPath, fieldOf, OPTIONS_FORM, type OptionsForm, sectionRules, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
 import { WidgetOptionComponent } from '../../../widget-kit/options/widget-option/widget-option.component';
 import { standardOptions } from './standard-options';
@@ -165,6 +166,8 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   });
   /** The paths whose display unit the user chooses now: those with a unit to choose, once chosen and while shown. */
   protected readonly unitPaths = computed(() => this.pathFields.filter(({ field, hasUnit }) => hasUnit && !!field.path().value() && !field().hidden()));
+  /** The name of each row of Units, told apart from the others. */
+  protected readonly unitNames = computed(() => pathNames(this.unitPaths().map(({ field }) => field.path().value() ?? '')));
   protected readonly unitsInvalid = computed(() => this.unitPaths().some(({ unit }) => !!unit?.().invalid()));
   protected readonly displayInvalid = computed(() => this.blocks.some(block => block.invalid()) || this.unitsInvalid());
   protected readonly ownPathsField = 'filterSelfPaths' in this.dialog.widget.DEFAULT_CONFIG ? this.form.filterSelfPaths as FieldTree<boolean> : undefined;
@@ -242,13 +245,13 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     return path as unknown as FieldTree<PathSettings>;
   }
 
-  /** The label and the scale of the widget follow the metadata of the path just chosen. */
+  /** The title and the scale of the widget follow the metadata of the path just chosen. */
   protected useMetadataOf(path: PathSettings): void {
     const meta = this.data.getPathMeta(path.path ?? '');
     if (!meta) return;
     this.config.update(config => {
       const next = { ...config };
-      if (meta.displayName && config.displayName !== undefined) next.displayName = meta.displayName;
+      if (meta.displayName && config.title !== undefined) next.title = meta.displayName;
       if (meta.displayScale && config.displayScale) {
         const { lower, upper, type, power } = meta.displayScale;
         const inUnit = (value: number): number => this.units.convertToUnit(path.convertUnitTo ?? '', value) as number;

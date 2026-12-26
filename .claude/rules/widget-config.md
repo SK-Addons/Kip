@@ -14,8 +14,9 @@ How the options work: `docs/architecture.md`, "Folders".
 ## Options declared by the widget
 
 - An option is an entry of `OPTIONS` in the widget's `.config.ts`, with a value for its key in `DEFAULT_CONFIG`. The dialog names no widget: nothing to add there.
-- The standard options (`STANDARD_KEYS`: label, Show Label, colour, Ignore Zones, own vessel) are KIP's: their key in `DEFAULT_CONFIG` is all a widget writes.
+- The standard options (`STANDARD_KEYS`: Title, Show Title, colour, Ignore Zones, own vessel) are KIP's: their key in `DEFAULT_CONFIG` is all a widget writes.
 - The kind sets the width; `wide` only on a text, number, toggle, select or unit that needs the whole row.
+- A group holds one colour at most: its title says what the swatches colour, they show no label.
 - A layout to change: first what the widget declares in its `OPTIONS` (groups and their order, `wide`, `hint`, `enabledWhen` / `shownWhen`). A style or a control changes only for what every widget shows the same way, in the shared control, the form or `styles.scss`; never for one widget.
 - A number input takes `kipNumberField`.
 - Items the user adds (`kind: 'list'`) hold everything of their own, path included, in one object. Do not add a second array or map matched by id.

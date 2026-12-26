@@ -3,8 +3,8 @@ import type { StandardKey, WidgetOption } from '../../../core/widget/widget-opti
 
 /** The options KIP gives every widget, in their order at the top of the Display tab. Restrict to own vessel goes with the paths. */
 const STANDARD_OPTIONS: readonly (WidgetOption & { key: Exclude<StandardKey, 'filterSelfPaths'> })[] = [
-  { kind: 'text', key: 'displayName', label: 'Widget Label', wide: true },
-  { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
+  { kind: 'text', key: 'title', label: 'Title', wide: true },
+  { kind: 'toggle', key: 'showTitle', label: 'Show Title' },
   { kind: 'color', key: 'color', label: 'Color' },
   { kind: 'toggle', key: 'ignoreZones', label: 'Ignore Zones configuration' }
 ];
@@ -14,7 +14,7 @@ const STANDARD_OPTIONS: readonly (WidgetOption & { key: Exclude<StandardKey, 'fi
  *
  * @param defaults The widget's `DEFAULT_CONFIG`.
  * @returns Its standard options, in the order of the dialog.
- * @example standardOptions({ displayName: 'Depth', color: 'contrast' }) // Widget Label, Color
+ * @example standardOptions({ title: 'Depth', color: 'contrast' }) // Title, Color
  */
 export function standardOptions(defaults: WidgetConfig): WidgetOption[] {
   return STANDARD_OPTIONS.filter(option => option.key in defaults);

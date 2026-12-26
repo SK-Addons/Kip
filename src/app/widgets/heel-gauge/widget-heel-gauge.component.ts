@@ -136,7 +136,7 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
   protected readonly animationMs = computed(() => gaugeTweenMs(this.anglePathConfig()?.sampleTime));
 
   // Display name signal (fallback to Heel)
-  protected readonly displayName = computed(() => this.normalizedConfig().displayName || 'Heel');
+  protected readonly title = computed(() => this.normalizedConfig().title || 'Heel');
   protected readonly colorRole = computed(() => this.normalizedConfig().color || 'contrast');
 
   constructor() {

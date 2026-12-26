@@ -17,7 +17,7 @@ describe('WidgetBooleanSwitchComponent', () => {
     const callbacks = new Map<string, PathUpdateCallback>();
     const options = signal({
       ...DEFAULT_CONFIG,
-      displayName: 'Cabin',
+      title: 'Cabin',
       controls: [
         { id: 'a', label: 'Light', type: 'toggle', color: 'blue', numeric: false, path: { path: 'self.light.state', source: 'default', sampleTime: 500 } },
         { id: 'b', label: 'Pump', type: 'toggle', color: 'blue', numeric: true, path: { path: 'self.pump.state', source: 'default', sampleTime: 500 } }

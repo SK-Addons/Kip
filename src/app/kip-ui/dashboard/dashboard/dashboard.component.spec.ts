@@ -226,10 +226,10 @@ describe('DashboardComponent', () => {
         beforeEach(() => mockDashboardService.isEditMode.set(true));
 
         it('should show the options of the chosen widget in the same dialog, then add it', async () => {
-            const choice = await choose({ name: 'Numeric', selector: 'widget-numeric', minWidth: 1, minHeight: 2, config: { DEFAULT_CONFIG: { displayName: 'Default' } } });
+            const choice = await choose({ name: 'Numeric', selector: 'widget-numeric', minWidth: 1, minHeight: 2, config: { DEFAULT_CONFIG: { title: 'Default' } } });
 
             await vi.waitFor(() => expect(gridMock.grid.addWidget).toHaveBeenCalledTimes(1));
-            expect(choice.options).toHaveBeenCalledWith({ displayName: 'Default' }, 'New Numeric');
+            expect(choice.options).toHaveBeenCalledWith({ title: 'Default' }, 'New Numeric');
             expect(choice.close).not.toHaveBeenCalled();
         });
 
@@ -246,7 +246,7 @@ describe('DashboardComponent', () => {
     });
 
     describe('a widget whose plugin is not on', () => {
-        const racer = { name: 'Racer', selector: 'widget-racer-line', requiredPlugins: ['signalk-racer'], minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 6, config: { DEFAULT_CONFIG: { displayName: 'Default' } } };
+        const racer = { name: 'Racer', selector: 'widget-racer-line', requiredPlugins: ['signalk-racer'], minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 6, config: { DEFAULT_CONFIG: { title: 'Default' } } };
         const tryAdd = (widget: object) => addChosen(choiceOf(widget));
         const plugins = () => vi.mocked(TestBed.inject(PluginConfigClientService));
         const toast = () => vi.mocked(TestBed.inject(ToastService));
@@ -277,8 +277,8 @@ describe('DashboardComponent', () => {
     });
 
     describe('adding a new widget', () => {
-        const numeric = { name: 'Numeric', selector: 'widget-numeric', minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 6, config: { DEFAULT_CONFIG: { displayName: 'Default' } } };
-        const group = { name: 'Group Widget', selector: 'group-widget', minWidth: 1, minHeight: 2, defaultWidth: 3, defaultHeight: 4, config: { DEFAULT_CONFIG: { displayName: 'Gauge Label', color: 'contrast' } } };
+        const numeric = { name: 'Numeric', selector: 'widget-numeric', minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 6, config: { DEFAULT_CONFIG: { title: 'Default' } } };
+        const group = { name: 'Group Widget', selector: 'group-widget', minWidth: 1, minHeight: 2, defaultWidth: 3, defaultHeight: 4, config: { DEFAULT_CONFIG: { title: 'Group', color: 'contrast' } } };
         const add = (widget: typeof numeric, saved?: WidgetConfig | null) => {
             const choice = choiceOf(widget, saved);
             return addChosen(choice).then(() => choice);
@@ -287,11 +287,11 @@ describe('DashboardComponent', () => {
         beforeEach(() => mockDashboardService.isEditMode.set(true));
 
         it('should show its options on its defaults, then add it with the options the user adds it with', async () => {
-            const choice = await add(numeric, { displayName: 'Speed' });
+            const choice = await add(numeric, { title: 'Speed' });
 
-            expect(choice.options).toHaveBeenCalledWith({ displayName: 'Default' }, 'New Numeric');
+            expect(choice.options).toHaveBeenCalledWith({ title: 'Default' }, 'New Numeric');
             const added = gridMock.grid.addWidget.mock.lastCall?.[0];
-            expect(added).toMatchObject({ component: 'widget-host2', props: { widgetProperties: { type: 'widget-numeric', config: { displayName: 'Speed' } } } });
+            expect(added).toMatchObject({ component: 'widget-host2', props: { widgetProperties: { type: 'widget-numeric', config: { title: 'Speed' } } } });
             expect(added.props.widgetProperties.uuid).toBe(added.id);
         });
 
@@ -330,7 +330,7 @@ describe('DashboardComponent', () => {
         it('should show the options of a new group as a container, then add it empty', async () => {
             const choice = await add(group);
 
-            expect(choice.options).toHaveBeenCalledWith(expect.objectContaining({ displayName: 'Group', color: 'contrast' }), 'Container Options');
+            expect(choice.options).toHaveBeenCalledWith(expect.objectContaining({ title: 'Group', color: 'contrast' }), 'Container Options');
             expect(gridMock.grid.addWidget.mock.lastCall?.[0]).toMatchObject({ component: 'group-widget', subGridOpts: { children: [] } });
         });
     });
@@ -339,7 +339,7 @@ describe('DashboardComponent', () => {
         mockDashboardService.isEditMode.set(true);
         // A widget takes the rows from 10: the press is on row 9, the last free one.
         gridMock.grid.isAreaEmpty.mockImplementation((_x: number, y: number, _w: number, h: number) => y + h <= 10);
-        const label = { name: 'Label', selector: 'widget-label', minWidth: 2, minHeight: 2, defaultWidth: 6, defaultHeight: 4, config: { DEFAULT_CONFIG: { displayName: 'Default' } } };
+        const label = { name: 'Label', selector: 'widget-label', minWidth: 2, minHeight: 2, defaultWidth: 6, defaultHeight: 4, config: { DEFAULT_CONFIG: { title: 'Default' } } };
 
         await (component as unknown as {
             addWidgetToGrid: (grid: unknown, choice: unknown, x: number, y: number) => Promise<void>;
@@ -349,7 +349,7 @@ describe('DashboardComponent', () => {
     });
 
     describe('adding a widget near the right edge', () => {
-        const label = { name: 'Label', selector: 'widget-label', minWidth: 2, minHeight: 2, defaultWidth: 6, defaultHeight: 4, config: { DEFAULT_CONFIG: { displayName: 'Default' } } };
+        const label = { name: 'Label', selector: 'widget-label', minWidth: 2, minHeight: 2, defaultWidth: 6, defaultHeight: 4, config: { DEFAULT_CONFIG: { title: 'Default' } } };
         const add = (widget: typeof label, x: number) => (component as unknown as {
             addWidgetToGrid: (grid: unknown, choice: unknown, x: number, y: number) => Promise<void>;
         }).addWidgetToGrid(gridMock.grid, choiceOf(widget), x, 0);
@@ -405,7 +405,7 @@ describe('DashboardComponent', () => {
     });
 
     it('should duplicate a widget with its config', () => {
-        const sourceConfig = { displayName: 'Source' };
+        const sourceConfig = { title: 'Source' };
         const item = {
             gridstackNode: {
                 w: 2,
@@ -439,7 +439,7 @@ describe('DashboardComponent', () => {
             props: {
                 widgetProperties: {
                     type: 'widget-numeric',
-                    config: { displayName: 'Clipboard' }
+                    config: { title: 'Clipboard' }
                 }
             }
         });
@@ -450,7 +450,7 @@ describe('DashboardComponent', () => {
 
         const pastedWidget = vi.mocked(gridMock.grid.addWidget).mock.lastCall?.[0];
         expect(pastedWidget).toBeDefined();
-        expect(pastedWidget!.props.widgetProperties.config).toEqual({ displayName: 'Clipboard' });
+        expect(pastedWidget!.props.widgetProperties.config).toEqual({ title: 'Clipboard' });
     });
 
     it('should not add a widget when add-widget dialog is canceled', () => {
@@ -485,7 +485,7 @@ describe('DashboardComponent', () => {
     });
 
     describe('widgets in a group', () => {
-        const widgetProps = (uuid: string, type = 'widget-label') => ({ widgetProperties: { type, uuid, config: { displayName: uuid } } });
+        const widgetProps = (uuid: string, type = 'widget-label') => ({ widgetProperties: { type, uuid, config: { title: uuid } } });
         const act = (id: string, operation: string) =>
             (mockDashboardService.widgetAction$ as Subject<{ id: string; operation: string }>).next({ id, operation });
         const children = [
@@ -519,7 +519,7 @@ describe('DashboardComponent', () => {
             act('child-1', 'duplicate');
 
             const copy = subGrid.addWidget.mock.lastCall?.[0];
-            expect(copy.props.widgetProperties.config).toEqual({ displayName: 'child-1' });
+            expect(copy.props.widgetProperties.config).toEqual({ title: 'child-1' });
             expect(copy.id).not.toBe('child-1');
             expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
         });
@@ -576,7 +576,7 @@ describe('DashboardComponent', () => {
 
             it('should add a new widget there', async () => {
                 vi.mocked(TestBed.inject(DialogService).openAddWidgetDialog).mockImplementation(handle => void handle(choiceOf(
-                    { name: 'Label', selector: 'widget-label', minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 4, config: { DEFAULT_CONFIG: { displayName: 'Default' } } }) as unknown as IWidgetChoice));
+                    { name: 'Label', selector: 'widget-label', minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 4, config: { DEFAULT_CONFIG: { title: 'Default' } } }) as unknown as IWidgetChoice));
 
                 choose('add');
 

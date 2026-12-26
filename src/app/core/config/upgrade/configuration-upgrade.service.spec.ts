@@ -54,7 +54,7 @@ describe('ConfigurationUpgradeService', () => {
     });
     const v13Widget = (id: string, component = 'widget-host2') => ({
         id, x: 1, y: 2, w: 3, h: 4, component,
-        props: { widgetProperties: { uuid: id, type: 'widget-numeric', config: { displayName: id } } }
+        props: { widgetProperties: { uuid: id, type: 'widget-numeric', config: { title: id } } }
     });
     const v12Config = () => ({
         app: { configVersion: 12, instanceName: 'Helm' },

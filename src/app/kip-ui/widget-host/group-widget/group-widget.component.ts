@@ -76,7 +76,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
   }
 
   protected hasTitle(config: Partial<GroupConfig> | undefined): boolean {
-    return config?.showLabel !== false && !!config?.displayName?.trim();
+    return config?.showTitle !== false && !!config?.title?.trim();
   }
 
   /**
@@ -214,7 +214,7 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
   /** Opens the group's options in edit mode, and applies them when the user saves. */
   public openOptions(): void {
     void this._widgetEdit.openOptions(this.widgetProperties().type, this.runtime.options(), saved => {
-      const config: Partial<GroupConfig> = this.makeRoomForTitle(saved) ? saved : { ...saved, showLabel: false };
+      const config: Partial<GroupConfig> = this.makeRoomForTitle(saved) ? saved : { ...saved, showTitle: false };
       this.runtime.setRuntimeConfig(config);
       this.syncConfigToWidget();
       this.fitGridToGroup();

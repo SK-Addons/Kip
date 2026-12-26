@@ -1,17 +1,17 @@
-// Swatches of 28px in a 44px target, 4px apart. The chosen one has a primary ring, apart from the dot by the dialog's
+// Swatches of 28px in a 40px target, 2px apart: the 8 of them on one row from 334px, most phones. The chosen one has a primary ring, apart from the dot by the dialog's
 // colour, so it shows on any swatch; each dot has a line, so the one that matches the surface still shows.
 :host {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 2px;
 }
 
 .swatch {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 0;
   border-radius: var(--mat-sys-corner-full);

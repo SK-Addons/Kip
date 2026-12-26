@@ -10,8 +10,8 @@
         <ng-container *ngTemplateOutlet="optionBlocks; context: { $implicit: blocks }" />
         @if (unitPaths().length) {
           <options-section label="Units" [invalid]="unitsInvalid()">
-            @for (path of unitPaths(); track path.key) {
-              <path-unit [field]="settingsOf(path.field)" />
+            @for (path of unitPaths(); track path.key; let index = $index) {
+              <path-unit [field]="settingsOf(path.field)" [name]="unitNames()[index]" />
             }
           </options-section>
         }

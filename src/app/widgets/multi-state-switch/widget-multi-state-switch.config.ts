@@ -2,8 +2,8 @@ import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetPaths } from '../../core/widget/widget-paths';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Switch Label',
-  showLabel: true,
+  title: 'Mode Switch',
+  showTitle: true,
   filterSelfPaths: true,
   paths: {
     controlPath: { path: null, source: null, sampleTime: 500 }

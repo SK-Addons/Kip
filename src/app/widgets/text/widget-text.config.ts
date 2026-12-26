@@ -2,7 +2,7 @@ import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetPaths } from '../../core/widget/widget-paths';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Gauge Label',
+  title: 'Text',
   filterSelfPaths: true,
   paths: {
     stringPath: { path: null, source: null, sampleTime: 500 }

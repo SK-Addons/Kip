@@ -16,8 +16,9 @@ const SPLIT_SHELL_DEFAULTS: Partial<IAppConfig> = {
 /**
  * Converts a saved configuration to the current version, one step after the other:
  * - 11 (KIP 3) -> 12: 24-column grid, Host2 widgets, datasets kept in the Data Charts
- * - 12 (KIP 4) -> 13: gridstack's widget format, `selector`/`input` become `component`/`props`, and
- *   the controls of the Switch and Zones State panels hold their path
+ * - 12 (KIP 4) -> 13: gridstack's widget format, `selector`/`input` become `component`/`props`, the
+ *   controls of the Switch and Zones State panels hold their path, and a widget's `displayName` and `showLabel`
+ *   become `title` and `showTitle`
  *
  * @param config The configuration, of version 11 or 12. It does not change.
  * @param log Told what each step changed.
@@ -100,6 +101,7 @@ function toVersion13(widgets: TLegacyWidget[]): NgGridStackWidget[] {
     // `<id>||<source>`: a device is now one id, read from the widget's one source.
     normalizeDeviceSelections((converted.props as { widgetProperties?: { config?: unknown } } | undefined)?.widgetProperties?.config);
     convertPanelControls((converted.props as TLegacyWidget['input'])?.widgetProperties);
+    renameTitleKeys((converted.props as TLegacyWidget['input'])?.widgetProperties?.config);
     const children = converted.subGridOpts?.children;
     if (Array.isArray(children)) {
       converted.subGridOpts = { ...converted.subGridOpts, children: toVersion13(children as TLegacyWidget[]) };
@@ -138,4 +140,17 @@ function convertPanelControls(widget: { type?: string; config?: unknown } | unde
   delete config.multiChildCtrls;
   delete config.paths;
   delete config.zonesOnlyPaths;
+}
+
+/** The title of a widget, groups included: KIP 4 called it `displayName`, and its switch `showLabel`. */
+const TITLE_KEYS: Record<string, string> = { displayName: 'title', showLabel: 'showTitle' };
+
+function renameTitleKeys(config: unknown): void {
+  if (!config || typeof config !== 'object') return;
+  const keys = config as Record<string, unknown>;
+  for (const [legacy, current] of Object.entries(TITLE_KEYS)) {
+    if (!(legacy in keys)) continue;
+    keys[current] ??= keys[legacy];
+    delete keys[legacy];
+  }
 }

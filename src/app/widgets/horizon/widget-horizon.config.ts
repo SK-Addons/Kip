@@ -3,7 +3,7 @@ import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Pitch & Heel',
+  title: 'Pitch & Heel',
   filterSelfPaths: true,
   gauge: {
     type: 'horizon',

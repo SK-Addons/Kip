@@ -566,7 +566,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   /** The config the options of a new widget start from: its type's defaults; undefined when its code cannot be loaded. */
   private async getNewWidgetConfig(widget: WidgetDefinition, isGroup: boolean): Promise<WidgetConfig | undefined> {
     // A copy: the defaults are shared by every widget of the type.
-    if (isGroup) return { ...structuredClone(widget.config.DEFAULT_CONFIG), displayName: 'Group' };
+    if (isGroup) return structuredClone(widget.config.DEFAULT_CONFIG);
     // Loads the widget's code first: options are no use for a widget that cannot be shown.
     return await this._widgets.getComponentType(widget.selector) ? structuredClone(widget.config.DEFAULT_CONFIG) : undefined;
   }

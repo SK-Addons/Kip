@@ -3,7 +3,7 @@ import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Time Label',
+  title: 'Date & Time',
   filterSelfPaths: true,
   paths: {
     gaugePath: { path: null, source: null, sampleTime: 1000 }

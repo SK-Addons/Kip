@@ -1,6 +1,6 @@
 @if (shouldRenderGauge()) {
   <svg-dial-gauge
-    [label]="displayName()"
+    [label]="title()"
     [valueText]="valueText()"
     [unit]="unitLabel()"
     [value]="value() ?? null"

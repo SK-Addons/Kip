@@ -71,13 +71,13 @@ describe('WidgetDataChartComponent', () => {
 
   const buildRuntimeConfig = () => ({
     ...DEFAULT_CONFIG,
-    displayName: 'Chart Label',
+    title: 'Data Chart',
     datachartPath: 'navigation.speedOverGround',
     datachartSource: null,
     timeScale: 'minute',
     period: 10,
     color: 'contrast',
-    showLabel: true,
+    showTitle: true,
     showYScale: false,
     showTimeScale: false,
     verticalChart: false,

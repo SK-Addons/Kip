@@ -1,6 +1,6 @@
 @if (hasTitle(runtime.options())) {
   <widget-title
-    [text]="runtime.options()?.displayName ?? ''"
+    [text]="runtime.options()?.title ?? ''"
     [color]="runtime.options()?.color"
     [dim]="false"
     [class.centered]="runtime.options()?.centerLabel === true" />

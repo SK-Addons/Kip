@@ -9,8 +9,8 @@ export interface ZoneControl extends ListItem {
 }
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Zones State Panel Label',
-  showLabel: true,
+  title: 'Zone States',
+  showTitle: true,
   filterSelfPaths: true,
   color: 'contrast',
   controls: [] as ZoneControl[]

@@ -48,7 +48,7 @@ import { Signal } from '@angular/core';
  *     uuid: 'ap-xte',
  *     type: 'widget-numeric',
  *     config: {
- *       displayName: 'XTE',
+ *       title: 'XTE',
  *       paths: { numericPath: { path: 'self.navigation.course.calcValues.crossTrackError', source: 'default', sampleTime: 500, convertUnitTo: 'm' } }
  *     }
  *   };

@@ -288,7 +288,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
       }
 
       const familyDescriptor = getElectricalWidgetFamilyDescriptor(this.widgetProperties().type);
-      const title = this.widgetProperties().config?.displayName
+      const title = this.widgetProperties().config?.title
         || familyDescriptor?.displayTitle
         || 'Widget Data History';
 

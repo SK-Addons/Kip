@@ -12,8 +12,8 @@ export interface SwitchControl extends ListItem {
 }
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Switch Panel Label',
-  showLabel: true,
+  title: 'Switches Panel',
+  showTitle: true,
   filterSelfPaths: true,
   color: 'contrast',
   putEnable: true,

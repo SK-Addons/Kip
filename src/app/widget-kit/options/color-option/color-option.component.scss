@@ -4,8 +4,8 @@
   display: block;
 }
 
-// Over the swatches, as a field's label: Body Small in on-surface-variant.
-.title {
+// Over the swatches, as a field's label: Body Small, in the colour chosen.
+.name {
   margin: 4px 0 6px;
   @include options.item-detail;
 }

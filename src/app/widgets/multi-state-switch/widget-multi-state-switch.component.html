@@ -1,6 +1,6 @@
-<widget-layout [titleText]="showLabel() ? displayName() : ''" [color]="colorRole()">
+<widget-layout [titleText]="showTitle() ? title() : ''" [color]="colorRole()">
   @if (hasOptions()) {
-    <div class="controls" [style.--rows]="optionsCount() || 1" [style.--ctrl-color]="colors().color" [style.--ctrl-dim]="colors().dim" [style.--ctrl-on-color]="colors().onColor" role="radiogroup" [attr.aria-label]="displayName()" [attr.aria-disabled]="!canPut()">
+    <div class="controls" [style.--rows]="optionsCount() || 1" [style.--ctrl-color]="colors().color" [style.--ctrl-dim]="colors().dim" [style.--ctrl-on-color]="colors().onColor" role="radiogroup" [attr.aria-label]="title()" [attr.aria-disabled]="!canPut()">
       @for (opt of sortedOptions(); track opt.raw.value) {
         <button
           type="button"

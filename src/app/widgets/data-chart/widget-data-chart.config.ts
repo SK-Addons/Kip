@@ -3,7 +3,7 @@ import type { WidgetOptions } from '../../core/widget/widget-options';
 import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Chart Label',
+  title: 'Data Chart',
   color: 'contrast',
   filterSelfPaths: true,
   datachartPath: null as string | null,
@@ -20,7 +20,7 @@ export const DEFAULT_CONFIG = {
   showDatasetMinimumValueLine: false,
   showDatasetMaximumValueLine: false,
   showDatasetAverageValueLine: true,
-  showLabel: true,
+  showTitle: true,
   showTimeScale: false,
   startScaleAtZero: false,
   verticalChart: false,

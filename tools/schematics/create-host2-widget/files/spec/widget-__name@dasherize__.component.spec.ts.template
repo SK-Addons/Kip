@@ -26,7 +26,7 @@ const THEME = {
 /** The config as the host gives it to the widget. */
 function configWith(path: string | null, overrides: Partial<WidgetConfig> = {}): WidgetConfig {
   return resolvedConfig(config, {
-    displayName: 'Test Widget',
+    title: 'Test Widget',
     paths: { signalKPath: { ...DEFAULT_CONFIG.paths.signalKPath, path } },
     ...overrides
   });

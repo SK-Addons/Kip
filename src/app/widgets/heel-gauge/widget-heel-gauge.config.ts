@@ -3,7 +3,7 @@ import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Heel',
+  title: 'Heel',
   filterSelfPaths: true,
   paths: {
     angle: { path: 'self.navigation.attitude.roll', source: 'default', sampleTime: 1000, convertUnitTo: 'deg' }

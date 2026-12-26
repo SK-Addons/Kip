@@ -26,7 +26,7 @@ describe('WidgetHeelGaugeComponent', () => {
                 },
               },
               numDecimal: 1,
-              displayName: 'Heel',
+              title: 'Heel',
               color: 'contrast',
             }),
           },

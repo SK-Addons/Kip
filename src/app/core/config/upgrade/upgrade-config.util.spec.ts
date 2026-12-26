@@ -57,6 +57,15 @@ describe('upgradeConfig', () => {
     expect(widgets[0]['props']['widgetProperties']['config']['gauge']).toEqual({ type: 'ngLinear', enableNeedle: true });
   });
 
+  it('calls the name of a widget its title, and its switch Show Title, in a group too', () => {
+    const group = { id: 'g', x: 0, y: 0, selector: 'widget-host2', input: { widgetProperties: { uuid: 'g', type: 'group-widget', config: { displayName: 'Engine', showLabel: false } } },
+      subGridOpts: { children: [widget('child', { x: 0, y: 0 }, { displayName: 'Oil', showLabel: true })] } };
+    const { widgets } = upgraded({ app: { configVersion: 12 }, theme: {}, dashboards: [{ id: 'd', configuration: [group] }] } as unknown as IConfig);
+
+    expect(widgets[0]['props']['widgetProperties']['config']).toEqual({ title: 'Engine', showTitle: false });
+    expect(widgets[0]['subGridOpts']['children'][0]['props']['widgetProperties']['config']).toEqual({ title: 'Oil', showTitle: true });
+  });
+
   it('puts the path of each control of a panel in the control, in a group too', () => {
     const panel = (type: string, config: object) => ({ id: type, w: 1, h: 1, selector: 'widget-host2', input: { widgetProperties: { uuid: type, type, config } } });
     const path = (pathID: string, value: string | null) => ({ pathID, path: value, source: 'n2k.1', sampleTime: '500', pathType: 'boolean', supportsPut: true });
@@ -80,7 +89,7 @@ describe('upgradeConfig', () => {
     const { widgets } = upgraded(config);
 
     expect(widgets[0]['props']['widgetProperties']['config']).toEqual({
-      displayName: 'Cabin',
+      title: 'Cabin',
       controls: [
         { id: 'b', label: 'Pump', type: 'push', color: 'blue', numeric: true, path: { path: 'self.pump.state', source: 'n2k.1', sampleTime: 500 } },
         { id: 'a', label: 'Light', type: 'indicator', color: 'green', numeric: false, path: { path: 'self.light.state', source: 'n2k.1', sampleTime: 500 } }

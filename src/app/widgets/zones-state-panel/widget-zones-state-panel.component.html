@@ -1,5 +1,5 @@
-<widget-layout [titleText]="showTitle() ? displayName() : ''" [color]="colorRole()">
-  <div class="controls" [style.--rows]="rows().length || 1" role="list" [attr.aria-label]="displayName()">
+<widget-layout [titleText]="showTitle() ? title() : ''" [color]="colorRole()">
+  <div class="controls" [style.--rows]="rows().length || 1" role="list" [attr.aria-label]="title()">
     @for (row of rows(); track row.id) {
       <zone-state-row class="control" role="listitem" [control]="row" [theme]="theme()" />
     }

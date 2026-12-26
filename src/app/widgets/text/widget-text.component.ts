@@ -25,7 +25,7 @@ export class WidgetTextComponent {
   private readonly dataValue = signal<string | null>(null);
   private streamRegistered = false;
 
-  protected readonly displayName = computed(() => this.normalizedConfig().displayName ?? 'Gauge Label');
+  protected readonly title = computed(() => this.normalizedConfig().title ?? 'Text');
   protected readonly valueText = computed(() => this.dataValue() ?? '--');
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.normalizedConfig().color ?? 'contrast');

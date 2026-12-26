@@ -1,4 +1,4 @@
-<widget-layout [titleText]="displayName()" [color]="colorRole()">
+<widget-layout [titleText]="title()" [color]="colorRole()">
   <!-- One drawing for both scales, so they scale together; the viewBox is cut to its edges. -->
   <svg #container [attr.viewBox]="viewBox" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
     <!-- Fine scale (-5 .. +5), then coarse scale (-40 .. +40) -->

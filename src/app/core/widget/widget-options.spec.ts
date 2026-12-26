@@ -25,8 +25,8 @@ describe('withListPaths', () => {
   });
 
   it('leaves the config of a widget without a list as it is', () => {
-    const config = { displayName: 'Depth' };
+    const config = { title: 'Depth' };
 
-    expect(withListPaths(config, [{ kind: 'text', key: 'displayName', label: 'Widget Label' }])).toBe(config);
+    expect(withListPaths(config, [{ kind: 'text', key: 'title', label: 'Title' }])).toBe(config);
   });
 });

@@ -4,7 +4,7 @@ import type { WidgetOptions } from '../../core/widget/widget-options';
 import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Gauge Label',
+  title: 'Simple Linear',
   filterSelfPaths: true,
   paths: {
     gaugePath: { path: null, source: null, sampleTime: 500, convertUnitTo: 'V' }

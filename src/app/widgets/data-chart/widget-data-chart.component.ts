@@ -86,10 +86,10 @@ export class WidgetDataChartComponent implements OnDestroy {
   private lastAverageValue: number | null = null;
   // Header (title, current value, unit) is HTML so it scales with the tile like the other widgets.
   protected readonly valueText = signal('--');
-  protected readonly displayName = computed(() => this.config().displayName ?? '');
+  protected readonly title = computed(() => this.config().title ?? '');
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
-  protected readonly showLabel = computed(() => this.config().showLabel ?? true);
+  protected readonly showTitle = computed(() => this.config().showTitle ?? true);
   /** The value scale is shown beside the chart. A vertical chart has it above. */
   protected readonly scaleBeside = computed(() => {
     const cfg = this.config();

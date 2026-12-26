@@ -1133,7 +1133,7 @@ describe('DashboardHistorySeriesSyncService', () => {
             uuid: 'widget-horizon-1',
             type: 'widget-horizon',
             config: {
-                displayName: 'Horizon'
+                title: 'Horizon'
             }
         };
 

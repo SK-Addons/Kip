@@ -2,8 +2,8 @@ import type { ConfigOf, WidgetConfig } from '../../../core/widget/widget-config'
 import type { WidgetOptions } from '../../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Gauge Label',
-  showLabel: true,
+  title: 'Group',
+  showTitle: true,
   centerLabel: false,
   color: 'contrast'
 } satisfies WidgetConfig;

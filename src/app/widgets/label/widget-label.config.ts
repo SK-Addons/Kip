@@ -2,7 +2,7 @@ import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Static Label',
+  title: 'Static Label',
   color: 'green',
   bgColor: 'grey',
   noBgColor: true,

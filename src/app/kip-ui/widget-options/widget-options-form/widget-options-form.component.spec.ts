@@ -181,26 +181,26 @@ describe('WidgetOptionsFormComponent', () => {
     const known = { path: DEPTH, source: 'default', convertUnitTo: 'm' };
 
     it('saves what the user changed and keeps the rest of the config', async () => {
-      await numericWith(known, { displayName: 'Depth' });
+      await numericWith(known, { title: 'Depth' });
 
-      await (await input('Widget Label')).setValue('Keel');
+      await (await input('Title')).setValue('Keel');
       await (await input('Decimal Places')).setValue('2');
       await (await toggle('Show Min recorded value')).check();
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[role="radio"][aria-label="Blue"]')!.click();
 
       expect(await save()).toEqual({
         ...merge(cloneDeep(numeric.DEFAULT_CONFIG), { paths: { numericPath: known } }),
-        displayName: 'Keel', numDecimal: 2, showMin: true, color: 'blue'
+        title: 'Keel', numDecimal: 2, showMin: true, color: 'blue'
       });
     });
 
     it('saves from the Enter key in a field, as from Save', async () => {
       await numericWith(known);
 
-      await (await input('Widget Label')).setValue('Keel');
+      await (await input('Title')).setValue('Keel');
       (fixture.nativeElement as HTMLElement).querySelector('form')!.requestSubmit();
 
-      expect(close.mock.lastCall?.[0]).toMatchObject({ displayName: 'Keel' });
+      expect(close.mock.lastCall?.[0]).toMatchObject({ title: 'Keel' });
     });
 
     const selectedTab = async () => (await (await loader.getHarness(MatTabGroupHarness)).getSelectedTab()).getLabel();
@@ -263,33 +263,36 @@ describe('WidgetOptionsFormComponent', () => {
       expect(get(await save(), 'gauge')).toMatchObject({ showPitch: false, invertPitch: true });
     });
 
+    // An option by its text; the swatches by their name, which only screen readers get.
+    const nameOf = (option: Element) => option.querySelector('color-swatches')?.getAttribute('aria-label') ?? option.textContent;
+
     it('gives the standard options of the widget first, in Appearance, from the keys of its DEFAULT_CONFIG', async () => {
       await numericWith(known);
       const [appearance] = (fixture.nativeElement as HTMLElement).querySelectorAll('options-section');
       const options = [...appearance.querySelectorAll('widget-option')];
 
       expect(appearance.querySelector('h3')?.textContent?.trim()).toBe('Appearance');
-      expect(options.map(option => option.textContent)).toEqual([
-        expect.stringContaining('Widget Label'), expect.stringContaining('Color'), expect.stringContaining('Ignore Zones configuration')
+      expect(options.map(nameOf)).toEqual([
+        expect.stringContaining('Title'), expect.stringContaining('Color'), expect.stringContaining('Ignore Zones configuration')
       ]);
     });
 
-    it('puts Show Label under Widget Label, before Color', async () => {
+    it('puts Show Title under Title, before Color', async () => {
       await open(chart);
       await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
       const [appearance] = (fixture.nativeElement as HTMLElement).querySelectorAll('options-section');
 
-      expect([...appearance.querySelectorAll('widget-option')].map(option => option.textContent)).toEqual([
-        expect.stringContaining('Widget Label'), expect.stringContaining('Show Label'), expect.stringContaining('Color')
+      expect([...appearance.querySelectorAll('widget-option')].map(nameOf)).toEqual([
+        expect.stringContaining('Title'), expect.stringContaining('Show Title'), expect.stringContaining('Color')
       ]);
     });
 
     it('gives no standard option whose key the widget does not have, even saved in an older config', async () => {
       const widget = { DEFAULT_CONFIG: { showMin: false }, OPTIONS: [{ kind: 'toggle', key: 'showMin', label: 'Show Min' }] } as const;
-      await open(widget, { displayName: 'Old', color: 'blue' });
+      await open(widget, { title: 'Old', color: 'blue' });
 
       expect(await loader.getAllHarnesses(MatFormFieldHarness)).toEqual([]);
-      expect(await save()).toEqual({ showMin: false, displayName: 'Old', color: 'blue' });
+      expect(await save()).toEqual({ showMin: false, title: 'Old', color: 'blue' });
     });
 
     it('shows each group as a section, in the order declared, then Units', async () => {
@@ -338,6 +341,9 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await labels()).toEqual([]);
       expect(await loader.getAllHarnesses(MatSlideToggleHarness.with({ label: 'Show Scale' }))).toEqual([]);
       expect((fixture.nativeElement as HTMLElement).querySelector('options-section')?.textContent).toContain('A chart behind the value.');
+      const hint = (fixture.nativeElement as HTMLElement).querySelector('options-section .checkbox-hint')!;
+      expect(hint.textContent?.trim()).toBe('A chart behind the value.');
+      expect((fixture.nativeElement as HTMLElement).querySelector('options-section input[type="checkbox"]')?.getAttribute('aria-describedby')).toBe(hint.id);
       expect(await save()).toMatchObject({ showGraph: false, graphMinutes: null, scale: true });
     });
 
@@ -416,13 +422,14 @@ describe('WidgetOptionsFormComponent', () => {
     const swatches = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('color-swatches [role="radio"]')];
     const option = () => (fixture.nativeElement as HTMLElement).querySelector('color-option')!;
 
-    it('shows the theme colours as swatches, the name of the one chosen in the title, its hint under them', async () => {
+    it('shows the theme colours as swatches named by the option, the name of the one chosen over them, its hint under them', async () => {
       await open(colorOf);
 
       expect(swatches().map(swatch => swatch.getAttribute('aria-label'))).toEqual(['Contrast', 'Blue']);
       expect(swatches().map(swatch => swatch.getAttribute('aria-checked'))).toEqual(['false', 'true']);
-      expect(option().querySelector('.title')?.textContent?.trim()).toBe('Bar Color · Blue');
-      expect(option().querySelector<HTMLElement>('.title .name')?.style.color).toBe('var(--kip-blue-color)');
+      expect(option().querySelector('color-swatches')?.getAttribute('aria-label')).toBe('Bar Color');
+      expect(option().querySelector('.name')?.textContent?.trim()).toBe('Blue');
+      expect(option().querySelector<HTMLElement>('.name')?.style.color).toBe('var(--kip-blue-color)');
       expect(option().textContent).toContain('The bar only.');
     });
 
@@ -431,7 +438,7 @@ describe('WidgetOptionsFormComponent', () => {
 
       swatches()[0].click();
       await fixture.whenStable();
-      expect(option().querySelector('.title')?.textContent?.trim()).toBe('Bar Color · Contrast');
+      expect(option().querySelector('.name')?.textContent?.trim()).toBe('Contrast');
       swatches()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
       await fixture.whenStable();
 
@@ -546,7 +553,7 @@ describe('WidgetOptionsFormComponent', () => {
 
       const saved = await save();
       expect(saved?.paths).toMatchObject({ numericPath: { path: DEPTH, source: 'default', convertUnitTo: 'feet', sampleTime: 500 } });
-      expect(saved).toMatchObject({ displayName: 'Keel Depth', displayScale: { lower: 3, upper: 60, type: 'linear' } });
+      expect(saved).toMatchObject({ title: 'Keel Depth', displayScale: { lower: 3, upper: 60, type: 'linear' } });
     });
 
     it('sets the display unit of a chosen path in Units, at the end of Display, named by its last part', async () => {
@@ -555,9 +562,7 @@ describe('WidgetOptionsFormComponent', () => {
       const units = sections.at(-1)!;
       expect(units.querySelector('h3')?.textContent?.trim()).toBe('Units');
       expect(units.querySelector('path-unit .leaf')?.textContent).toBe('BelowKeel');
-      const described = units.querySelector('path-unit mat-select')?.getAttribute('aria-describedby');
-      expect(units.querySelector(`[id="${described}"]`)?.classList).toContain('cdk-visually-hidden');
-      expect(units.querySelector(`[id="${described}"]`)?.textContent).toBe(DEPTH);
+      expect(units.querySelector('path-unit')?.textContent).not.toContain(DEPTH);
 
       const unit = await unitSelect();
       await unit.open();

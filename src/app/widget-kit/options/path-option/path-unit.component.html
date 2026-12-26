@@ -1,13 +1,11 @@
 <span class="name">
-  <span class="leaf" [id]="id" [title]="path()">{{ leaf() }}</span>
-  <!-- Not shown: the whole path, for the screen readers, which tells apart two paths that end the same way. -->
-  <span class="cdk-visually-hidden" [id]="id + '-path'">{{ path() }}</span>
+  <span class="leaf" [id]="id">{{ name() }}</span>
   @if (error(); as message) {
     <span class="error" role="alert">{{ message }}</span>
   }
 </span>
 <mat-form-field class="unit-field" subscriptSizing="dynamic">
-  <mat-select [formField]="unitField()" [attr.aria-labelledby]="id" [attr.aria-describedby]="id + '-path'">
+  <mat-select [formField]="unitField()" [attr.aria-labelledby]="id">
     @for (group of unitGroups(); track group.group) {
       <mat-optgroup [label]="group.group">
         @for (unit of group.units; track unit.measure) {

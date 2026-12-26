@@ -1,5 +1,5 @@
 @if (hasPath()) {
-  <widget-layout [titleText]="showLabel() ? displayName() : ''" [color]="colorRole()">
+  <widget-layout [titleText]="showTitle() ? title() : ''" [color]="colorRole()">
     <span widgetHeaderEnd class="reading" [style.--reading-em]="readingEm()">
       <span class="value">{{ valueText() }}</span>
       @if (unitText()) {

@@ -4,7 +4,7 @@ import type { WidgetOptions } from '../../core/widget/widget-options';
 import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'DTS',
+  title: 'DTS',
   filterSelfPaths: true,
   playBeeps: true,
   convertUnitTo: 'm',

@@ -67,7 +67,7 @@ export class WidgetRacerTimerComponent {
   });
   protected readonly valueStateColor = computed(() => this.readingState().color);
   protected readonly ocs = computed(() => this.readingState().ocs);
-  protected readonly displayName = computed(() => this.normalizedConfig().displayName || 'TTS');
+  protected readonly title = computed(() => this.normalizedConfig().title || 'TTS');
   protected readonly valueText = computed(() => formatClock(this.tts()));
   /** Countdown width in em (digits measured as 8, so the size doesn't jump), for the fit-to-width size. */
   protected readonly readingEm = computed(() => readingWidthEm(this.valueText(), 'bold'));

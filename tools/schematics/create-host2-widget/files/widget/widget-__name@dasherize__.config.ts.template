@@ -4,10 +4,10 @@ import type { WidgetOptions } from '../../core/widget/widget-options';
 import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';<% } %>
 
 <% if (todoBlock) { %>// TODO: Give every option the widget uses a default value here, and its control in OPTIONS, in a group the widget names.
-// KIP gives Widget Label, Show Label, Color, Ignore Zones configuration and Restrict to own vessel from their keys. Each path the user sets has its default here
+// KIP gives Title, Show Title, Color, Ignore Zones configuration and Restrict to own vessel from their keys. Each path the user sets has its default here
 // and its description in PATHS; a path of the code is in PATHS only.
 <% } %>export const DEFAULT_CONFIG = {
-  displayName: <%= sq(title) %>,
+  title: <%= sq(title) %>,
   filterSelfPaths: true,
   paths: {
     signalKPath: {

@@ -54,7 +54,7 @@ A help text, on every page and dialog of KIP but the widgets themselves, has one
 - **A control's hint** (`control-hint`): Material 3's supporting text, Body Small, 4px under its control, where the control's text starts: 16px under a filled field (its `mat-hint`), under a switch's label, 0 under chips, swatches or a button, or in place of a control (what was found, or that nothing was). Its error takes its place, in `error`. In Settings: `.settings-hint`, `.settings-warning.under-switch`.
 
 A disabled control is greyed whole, its texts included, in on-surface at 38 % (`$disabled-text-color`), as Material 3 greys a disabled control; it shows no error, since a disabled field is not checked. Material greys its own parts; the hint of a field (`mat-hint`) follows through Material's own state class (`styles.scss`). A widget option's texts that Material does not draw (its control's hint, a switch's remark, the title over the swatches) take `$control-text-color`, which `widget-option` greys while its field is disabled (`enabledWhen`, its own or its group's). In Settings, a `.settings-hint` right after a disabled switch is greyed with it.
-- **A section's, a panel's or a tab's text** (`section-text`): what a set of controls is for, Body Medium, any number of lines. It stays close to what it explains and apart from what follows: 4px under its section's title and 16px above the controls; a tab's intro 12px under the tabs and 24px above its list. Why a section or a panel is disabled, or does not work now, takes the same style, after its icon. In Settings: `.settings-tab-intro`, `.settings-description`, `.settings-warning`. A dialog's supporting text is Body Medium too (Material's own).
+- **A section's, a panel's or a tab's text** (`section-text`): what a set of controls is for, Body Medium, any number of lines. It stays close to what it explains and apart from what follows: 4px under its section's title and 16px above the controls; a tab's intro 12px under the tabs and 24px above its list. Why a section or a panel is disabled, or does not work now, takes the same style, after its icon. A section whose title is a checkbox has a control's hint instead: what the checkbox turns on, under the title's text, as a switch's remark under its label. In Settings: `.settings-tab-intro`, `.settings-description`, `.settings-warning`. A dialog's supporting text is Body Medium too (Material's own).
 
 ## Checkbox or switch
 
@@ -69,7 +69,7 @@ Every switch of KIP, in the widget options as on the Settings pages, has one loo
 
 ## Colour
 
-A theme colour is chosen from swatches (`color-option`): 28px dots in 44px targets, the chosen one ringed in `primary`, the arrow keys moving the choice. Its name is in the title ("Color · Blue"), not under the swatches: in the night theme, they all look alike.
+A theme colour is chosen from swatches (`color-option`): 28px dots in 40px targets 2px apart, so the 8 of them fit one row on most phones, the chosen one ringed in `primary`, the arrow keys moving the choice. Over them, the name of the colour chosen alone ("Blue"), in that colour: in the night theme, the swatches all look alike. The option's label names the swatches for screen readers only: on screen, its section says what they colour, so a section holds one colour at most.
 
 ## Lists of items
 

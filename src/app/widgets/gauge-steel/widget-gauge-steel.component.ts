@@ -24,7 +24,7 @@ export class WidgetSteelGaugeComponent {
   protected readonly dataValue = signal<number>(0);
   protected readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
   private readonly gaugePathConfig = computed(() => this.normalizedConfig().paths?.gaugePath);
-  protected readonly displayName = computed(() => this.normalizedConfig().displayName || 'Gauge Label');
+  protected readonly title = computed(() => this.normalizedConfig().title || 'Classic');
   protected readonly gaugeUnits = computed(() => this.gaugePathConfig()?.convertUnitTo ?? '');
   protected readonly zones = computed<ISkZone[]>(() =>
     this.normalizedConfig().ignoreZones ? [] : this.streams.metaOf('gaugePath')()?.zones ?? []);

@@ -16,17 +16,17 @@ const widget = (id: string, type: string, place: { x: number; y: number; w: numb
   ({ id, ...place, component: 'widget-host2', props: { widgetProperties: { type, uuid: id, config } } });
 
 const chart = (id: string, path: string, place: { x: number; y: number; w: number; h: number }) => widget(id, 'widget-data-chart', place, {
-  displayName: id, datachartPath: path, datachartSource: 'default', timeScale: 'minute', period: 10, convertUnitTo: 'knots'
+  title: id, datachartPath: path, datachartSource: 'default', timeScale: 'minute', period: 10, convertUnitTo: 'knots'
 });
 
 const numeric = widget('speed', 'widget-numeric', { x: 6, y: 0, w: 6, h: 6 }, {
-  displayName: 'Speed', showMiniChart: true,
+  title: 'Speed', showMiniChart: true,
   paths: { numericPath: { path: 'self.navigation.speedOverGround', source: 'default', convertUnitTo: 'knots', sampleTime: 500 } }
 });
 
 const group = {
   id: 'group', x: 18, y: 0, w: 6, h: 12, component: 'group-widget',
-  props: { widgetProperties: { type: 'group-widget', uuid: 'group', config: { displayName: 'Group', color: 'contrast' } } },
+  props: { widgetProperties: { type: 'group-widget', uuid: 'group', config: { title: 'Group', color: 'contrast' } } },
   subGridOpts: { children: [chart('course', 'self.navigation.courseOverGroundTrue', { x: 0, y: 0, w: 6, h: 6 })] }
 };
 
@@ -56,7 +56,7 @@ async function seed(page: Page, app: object = {}): Promise<void> {
 }
 
 /** The dashboards this browser keeps. */
-const saved = (page: Page): Promise<{ id: string; configuration?: { id: string; x?: number; y?: number; props?: { widgetProperties: { config: { displayName?: string } } }; subGridOpts?: { children: { id: string }[] } }[] }[]> =>
+const saved = (page: Page): Promise<{ id: string; configuration?: { id: string; x?: number; y?: number; props?: { widgetProperties: { config: { title?: string } } }; subGridOpts?: { children: { id: string }[] } }[] }[]> =>
   page.evaluate(() => JSON.parse(localStorage.getItem('dashboardsConfig') ?? 'null'));
 
 const savedIds = async (page: Page, dashboard = 0): Promise<string[]> =>
@@ -196,11 +196,11 @@ test('a widget\'s options are saved with the dashboard', async ({ page }) => {
   // A double tap opens the options. Before the widget is chosen, the first one may only choose it: then once more.
   await page.mouse.dblclick(box.x + box.width / 2, box.y + 15);
   await dialog.waitFor({ timeout: 3_000 }).catch(() => page.mouse.dblclick(box.x + box.width / 2, box.y + 15));
-  await dialog.getByLabel('Widget Label').fill('Speed over ground');
+  await dialog.getByLabel('Title', { exact: true }).fill('Speed over ground');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await save(page);
 
-  await expect.poll(async () => (await saved(page))[0].configuration![0].props!.widgetProperties.config.displayName).toBe('Speed over ground');
+  await expect.poll(async () => (await saved(page))[0].configuration![0].props!.widgetProperties.config.title).toBe('Speed over ground');
 });
 
 test('changing dashboard and coming back shows each one as saved', async ({ page }) => {

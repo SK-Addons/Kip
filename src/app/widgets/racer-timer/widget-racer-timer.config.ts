@@ -3,7 +3,7 @@ import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'TTS',
+  title: 'TTS',
   playBeeps: true,
   filterSelfPaths: true,
   color: 'contrast',

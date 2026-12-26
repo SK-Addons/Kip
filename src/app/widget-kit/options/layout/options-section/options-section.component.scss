@@ -21,7 +21,7 @@
   color: var(--mat-sys-primary);
 
   // The checkbox's label is the title: the whole bar toggles it, and its box lines up with the content (the 40px target
-  // around the 18px box overhangs by 11px).
+  // around the 18px box overhangs by 11px); its text starts after the target and Material's 4px.
   @include mat.checkbox-overrides((
     label-text-color: var(--mat-sys-primary),
     label-text-font: var(--mat-sys-title-small-font),
@@ -37,18 +37,17 @@
   min-width: 0;
   margin-left: -11px;
 
-  ::ng-deep .mdc-form-field {
+  ::ng-deep .mat-internal-form-field {
     display: flex;
     width: 100%;
     height: 48px;
 
-    > label {
+    > .mat-internal-form-field-label {
       flex: 1;
       display: flex;
       align-items: center;
       gap: 4px;
       height: 100%;
-      padding-left: 0;
       cursor: pointer;
     }
   }
@@ -92,6 +91,18 @@
   }
 }
 
+// The hint of a section's checkbox, as a switch's remark: a control's hint, where the title's text starts (the
+// checkbox's 40px target, less its 11px overhang, and Material's 4px), 4px under it: its line ends 14px above the bar's
+// bottom. 16px above the controls.
+.checkbox-hint {
+  @include options.control-hint(33px);
+  margin: -14px 0 16px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
 .line-icon {
   @include options.text-icon;
   margin-top: 1px;
@@ -106,7 +117,12 @@
   }
 }
 
-// Disabled: the title in on-surface at 38 %, as Material dims a disabled control; the checkbox dims itself.
-:host(.disabled) .title {
-  color: options.$disabled-text-color;
+// Disabled: the title in on-surface at 38 %, as Material dims a disabled control; the checkbox dims itself, and its hint
+// follows. Why it is disabled stays readable.
+:host(.disabled) {
+  --kip-control-text-color: #{options.$disabled-text-color};
+
+  .title {
+    color: options.$disabled-text-color;
+  }
 }

@@ -75,7 +75,7 @@ function makeCfg(opts: {
         }
     };
     return {
-        displayName: 'Test Widget',
+        title: 'Test Widget',
         filterSelfPaths: true,
         paths,
         color: 'contrast',

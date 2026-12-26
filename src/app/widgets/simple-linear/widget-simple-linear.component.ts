@@ -37,7 +37,7 @@ export class WidgetSimpleLinearComponent {
   private readonly currentState = signal<string>(States.Normal);
 
   protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
-  protected readonly displayName = computed(() => this.cfg().displayName ?? 'Gauge Label');
+  protected readonly title = computed(() => this.cfg().title ?? 'Simple Linear');
   protected readonly min = computed(() => this.cfg().displayScale?.lower ?? 0);
   protected readonly max = computed(() => this.cfg().displayScale?.upper ?? 15);
   private readonly gaugePathConfig = computed(() => this.cfg().paths?.gaugePath);

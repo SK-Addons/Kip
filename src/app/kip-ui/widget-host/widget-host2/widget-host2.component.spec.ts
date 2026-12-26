@@ -149,7 +149,7 @@ describe('WidgetHost2Component', () => {
             uuid: 'widget-1',
             type: 'widget-numeric',
             config: {
-                displayName: 'STW',
+                title: 'STW',
                 timeScale: 'minute',
                 period: 10,
                 paths: {
@@ -280,11 +280,11 @@ describe('WidgetHost2Component', () => {
         const widgetEdit = TestBed.inject(WidgetEditService);
         const open = vi.spyOn(widgetEdit, 'openOptions').mockResolvedValue();
         const runtime = (component as unknown as { runtime: { options: () => unknown } }).runtime;
-        vi.spyOn(runtime, 'options').mockReturnValue({ displayName: 'Merged', timeScale: 'minute' });
+        vi.spyOn(runtime, 'options').mockReturnValue({ title: 'Merged', timeScale: 'minute' });
 
         component.openOptions();
 
-        expect(open).toHaveBeenCalledWith('widget-numeric', { displayName: 'Merged', timeScale: 'minute' }, expect.any(Function));
+        expect(open).toHaveBeenCalledWith('widget-numeric', { title: 'Merged', timeScale: 'minute' }, expect.any(Function));
     });
 
     it('ignores options dialog open request when dashboard is locked', () => {
@@ -339,7 +339,7 @@ describe('WidgetHost2Component', () => {
         ['on the dashboard', (saved: NgGridStackWidget) => [saved]],
         ['in a group', (saved: NgGridStackWidget) => [{ id: 'group-1', subGridOpts: { children: [saved] } }]]
     ])('restores the saved config when layout editing is canceled, for a widget %s', async (_where, wrap) => {
-        const savedConfig = { displayName: 'Saved name' };
+        const savedConfig = { title: 'Saved name' };
         dashboard.dashboards.set([{
             id: 'd-0',
             configuration: wrap({ id: 'widget-1', props: { widgetProperties: { uuid: 'widget-1', type: 'widget-numeric', config: savedConfig } } })
@@ -347,13 +347,13 @@ describe('WidgetHost2Component', () => {
         widgetServiceMock.getComponentType.mockResolvedValue(TestHost2ChildComponent);
         fixture.detectChanges();
         const runtime = fixture.debugElement.injector.get(WidgetRuntimeDirective);
-        await vi.waitFor(() => expect(runtime.options()?.displayName).toBe('STW'));
+        await vi.waitFor(() => expect(runtime.options()?.title).toBe('STW'));
 
-        runtime.setRuntimeConfig({ displayName: 'Unsaved edit' });
+        runtime.setRuntimeConfig({ title: 'Unsaved edit' });
         dashboard.layoutEditCanceled.set(1);
         fixture.detectChanges();
 
-        expect(runtime.options()?.displayName).toBe('Saved name');
+        expect(runtime.options()?.title).toBe('Saved name');
     });
 
     it('sets the unit symbol colour from the widget colour, and follows a change', () => {
