@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, inject, InjectionToken, Injector, type Signal, signal, type WritableSignal } from '@angular/core';
 import { FormField, form, type FieldTree, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
 import { ErrorStateMatcher } from '@angular/material/core';
-import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ConfigService } from '../../../core/config/config.service';
@@ -91,7 +91,7 @@ type SectionSpec = Omit<OptionGroup, 'kind' | 'options'> & { options: readonly (
   templateUrl: './widget-options-form.component.html',
   styleUrl: './widget-options-form.component.scss',
   imports: [
-    ErrorLabelComponent, FormField, ListOptionComponent, MatCheckboxModule, MatTabsModule, NgTemplateOutlet, OptionsGridComponent,
+    ErrorLabelComponent, FormField, ListOptionComponent, MatSlideToggleModule, MatTabsModule, NgTemplateOutlet, OptionsGridComponent,
     OptionsSectionComponent, PathOptionComponent, PathUnitComponent, WidgetOptionComponent
   ],
   providers: [

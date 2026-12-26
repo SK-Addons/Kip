@@ -26,6 +26,21 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+// On a mat-slide-toggle: its label and a line under it, as tall as the touch target, the whole label a target.
+@mixin switch-label {
+  ::ng-deep .mat-internal-form-field {
+    min-height: 48px;
+    gap: 12px;
+
+    > label {
+      display: flex;
+      flex-direction: column;
+      padding: 4px 0;
+      cursor: pointer;
+    }
+  }
+}
+
 // An icon in a line of text: an error before a title, an info before a reason.
 @mixin text-icon {
   flex: none;

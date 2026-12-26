@@ -586,7 +586,9 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await cannotSave()).toBe(false);
 
       await showData();
-      await (await checkbox('Restrict to own vessel')).check();
+      const own = await toggle(/Restrict to own vessel/);
+      expect(await own.getLabelText()).toContain('Lists only this boat\'s paths in Path');
+      await own.check();
 
       expect(await cannotSave()).toBe(true);
     });
@@ -696,6 +698,12 @@ describe('WidgetOptionsFormComponent', () => {
     };
     const hint = () => element().querySelector('list-option .hint')?.textContent?.trim();
     const savedControls = async () => ((await save()) as switchPanel.SwitchPanelConfig).controls;
+
+    it('ends with the switch that restricts every Path of the widget to the own vessel', async () => {
+      await openPanel();
+
+      expect(await (await toggle(/Restrict to own vessel/)).getLabelText()).toContain('Lists only this boat\'s paths in every Path of this widget');
+    });
 
     it('says there is none yet, and how the list works', async () => {
       await openPanel();

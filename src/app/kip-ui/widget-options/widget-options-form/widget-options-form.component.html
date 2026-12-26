@@ -24,7 +24,7 @@
         </ng-template>
         <div class="paths">
           <list-option [option]="list.option" [field]="list.field" [choice]="pathChoice()" [(openId)]="list.open" />
-          <ng-container *ngTemplateOutlet="ownPaths" />
+          <ng-container *ngTemplateOutlet="ownPaths; context: { $implicit: true }" />
         </div>
       </mat-tab>
     }
@@ -51,7 +51,7 @@
               <path-option [field]="settingsOf(path.field)" [spec]="path.field().value()" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
             </options-section>
           }
-          <ng-container *ngTemplateOutlet="ownPaths" />
+          <ng-container *ngTemplateOutlet="ownPaths; context: { $implicit: pathFields.length > 1 }" />
         </div>
       </mat-tab>
     }
@@ -89,8 +89,12 @@
   </options-grid>
 </ng-template>
 
-<ng-template #ownPaths>
+<!-- At the end of the tab of the paths: one switch for every Path of the widget. -->
+<ng-template #ownPaths let-several>
   @if (ownPathsField) {
-    <mat-checkbox [formField]="ownPathsField">Restrict to own vessel</mat-checkbox>
+    <mat-slide-toggle class="own-paths" [formField]="ownPathsField" hideIcon>
+      <span class="own-paths-label">Restrict to own vessel</span>
+      <span class="own-paths-detail">Lists only this boat's paths in {{ several ? 'every Path of this widget' : 'Path' }}</span>
+    </mat-slide-toggle>
   }
 </ng-template>
