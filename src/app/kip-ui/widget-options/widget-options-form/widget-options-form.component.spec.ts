@@ -241,28 +241,6 @@ describe('WidgetOptionsFormComponent', () => {
       expect(document.activeElement?.closest('path-option')).not.toBeNull();
     });
 
-    it('tells the dialog once the user changed something', async () => {
-      await numericWith(known);
-      const form = fixture.debugElement.query(node => node.componentInstance instanceof WidgetOptionsFormComponent).componentInstance as WidgetOptionsFormComponent;
-      expect(form.dirty()).toBe(false);
-
-      await (await input('Widget Label')).setValue('Keel');
-
-      expect(form.dirty()).toBe(true);
-    });
-
-    it('takes a change made with a button as a change too, and what it sets up on its own as none', async () => {
-      await open(switchPanel);
-      const form = fixture.debugElement.query(node => node.componentInstance instanceof WidgetOptionsFormComponent).componentInstance as WidgetOptionsFormComponent;
-      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Controls/ });
-      expect(form.dirty()).toBe(false);
-
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('list-option .add')!.click();
-      await fixture.whenStable();
-
-      expect(form.dirty()).toBe(true);
-    });
-
     it('does not save a number outside its limits, and says why', async () => {
       await numericWith(known);
 

@@ -1,5 +1,4 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { isEqual } from 'lodash-es';
 import { afterNextRender, Component, computed, inject, InjectionToken, Injector, type Signal, signal, type WritableSignal } from '@angular/core';
 import { FormField, form, type FieldTree, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
 import { ErrorStateMatcher } from '@angular/material/core';
@@ -98,8 +97,7 @@ type SectionSpec = Omit<OptionGroup, 'kind' | 'options'> & { options: readonly (
   providers: [
     { provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher },
     { provide: OPTIONS_FORM, useExisting: WidgetOptionsFormComponent }
-  ],
-  host: { '(pointerdown)': 'onFirstTouch()', '(keydown)': 'onFirstTouch()' }
+  ]
 })
 export class WidgetOptionsFormComponent implements OptionsForm, DialogShellContent {
   protected readonly dialog = inject(WIDGET_OPTIONS_FORM_DATA);
@@ -180,17 +178,6 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   /** The tab shown: set when the form opens (`firstTab()`); Save with an error opens the tab of the first one. */
   protected readonly selectedTab = signal(0);
   private readonly injector = inject(Injector);
-  /**
-   * The config when the user first touched the form: what `dirty` compares with. Taken then, not when the form opens, so
-   * what the form and its controls set up on their own counts as no change.
-   */
-  private readonly before = signal<DialogConfig | null>(null);
-  /** The user changed something, typed or done with a button (an item added, a path picked): the dialog asks before losing it. */
-  public readonly dirty = computed(() => {
-    const before = this.before();
-    return !!before && !isEqual(this.config(), before);
-  });
-
   constructor() {
     for (const { field } of this.pathFields) {
       field().value.update(path => openPath(path, path, this.pathChoice(), this.data));
@@ -278,11 +265,6 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
       }
       return next;
     });
-  }
-
-  /** The first press or key of the user in the form. */
-  protected onFirstTouch(): void {
-    if (!this.before()) this.before.set(structuredClone(this.config()));
   }
 
   /**
