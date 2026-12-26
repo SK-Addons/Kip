@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { MatChipListboxHarness } from '@angular/material/chips/testing';
+import { MatInputHarness } from '@angular/material/input/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetsListComponent } from './widgets-list.component';
 import { WidgetWithPluginStatus, WidgetService } from '../../../core/widget/widget.service';
@@ -62,18 +65,37 @@ describe('WidgetsListComponent', () => {
     expect(choose).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'Text', selector: 'widget-text' }));
   });
 
-  it('should show every widget under All, and those of a category under its tab', async () => {
+  const names = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('widget-list-card .name')].map(name => name.textContent);
+
+  it('shows every widget while no category is chosen, those of one while it is, and all again when it is tapped again', async () => {
     await fixture.whenStable();
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
-    const names = () => [...element.querySelectorAll('widget-list-card .name')].map(name => name.textContent);
-    expect([...element.querySelectorAll('[mat-tab-link]')].map(tab => tab.textContent?.trim())).toEqual(['All', 'Core', 'Racing']);
+    const chips = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatChipListboxHarness);
+    expect(await Promise.all((await chips.getChips()).map(chip => chip.getText()))).toEqual(['Core', 'Racing']);
+    expect(await chips.getChips({ selected: true })).toEqual([]);
     expect(names()).toEqual(['Text', 'Racer Line']);
 
-    element.querySelectorAll<HTMLButtonElement>('[mat-tab-link]')[2].click();
-    fixture.detectChanges();
-
+    await chips.selectChips({ text: 'Racing' });
     expect(names()).toEqual(['Racer Line']);
+
+    const [racing] = await chips.getChips({ text: 'Racing' });
+    await racing.toggle();
+    expect(await chips.getChips({ selected: true })).toEqual([]);
+    expect(names()).toEqual(['Text', 'Racer Line']);
+  });
+
+  it('finds a widget by its name, its description or its category, within the category chosen', async () => {
+    await fixture.whenStable();
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const search = await loader.getHarness(MatInputHarness);
+
+    await search.setValue('racer');
+    expect(names()).toEqual(['Racer Line']);
+    await search.setValue('shows TEXT');
+    expect(names()).toEqual(['Text', 'Racer Line']);
+    await (await loader.getHarness(MatChipListboxHarness)).selectChips({ text: 'Core' });
+    expect(names()).toEqual(['Text']);
+    await search.setValue('nothing like it');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.empty')?.textContent).toBe('No widget matches.');
   });
 
   it('should take another choice once the first is handled', async () => {

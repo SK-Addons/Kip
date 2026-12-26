@@ -1,7 +1,10 @@
-import { Component, computed, DestroyRef, inject, input, signal, OnInit } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, type ElementRef, inject, input, signal, OnInit, viewChild } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
-import { MatIconRegistry } from '@angular/material/icon';
-import { MatTabsModule } from '@angular/material/tabs';
+import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { turnOnPlugins } from '../../../core/plugin/turn-on-plugins';
 import { SignalKConnectionService } from '../../../core/signalk/signalk-connection.service';
@@ -25,7 +28,7 @@ const delay = (ms: number): Promise<void> => new Promise(resolve => setTimeout(r
 
 @Component({
   selector: 'widgets-list',
-  imports: [MatTabsModule, WidgetListCardComponent],
+  imports: [MatButtonModule, MatChipsModule, MatFormFieldModule, MatIconModule, MatInputModule, WidgetListCardComponent],
   templateUrl: './widgets-list.component.html',
   styleUrl: './widgets-list.component.scss',
   // Back from the App Store, maybe with a plugin installed: the cards are read again.
@@ -47,15 +50,47 @@ export class WidgetsListComponent implements OnInit {
     `${this.connection.serverUrl}/admin/#/apps/store?q=${encodeURIComponent(plugin)}`;
   private readonly destroyRef = inject(DestroyRef);
   private readonly widgets = signal<WidgetWithPluginStatus[]>([]);
-  protected readonly categories = ['All', ...this._widgets.categories];
-  protected readonly selectedCategory = signal('All');
+  protected readonly loaded = signal(false);
+  protected readonly categories = this._widgets.categories;
+  /** The category chosen; none shows every widget. */
+  protected readonly category = signal<string | null>(null);
+  protected readonly query = signal('');
   protected readonly shownWidgets = computed(() => {
-    const category = this.selectedCategory();
-    return category === 'All' ? this.widgets() : this.widgets().filter(widget => widget.category === category);
+    const category = this.category();
+    const words = this.query().trim().toLowerCase();
+    return this.widgets().filter(widget => (!category || widget.category === category)
+      && (!words || [widget.name, widget.description, widget.category].some(text => text.toLowerCase().includes(words))));
   });
+  private readonly row = viewChild.required<ElementRef<HTMLElement>>('row');
+  /** Chips hidden on the left of the row, or on its right: their arrow shows. */
+  protected readonly moreLeft = signal(false);
+  protected readonly moreRight = signal(false);
+
+  constructor() {
+    afterNextRender(() => {
+      const row = this.row().nativeElement;
+      const resized = new ResizeObserver(() => this.measure());
+      resized.observe(row);
+      if (row.firstElementChild) resized.observe(row.firstElementChild);
+      this.destroyRef.onDestroy(() => resized.disconnect());
+    });
+  }
 
   ngOnInit(): void {
     void this.loadWidgets();
+  }
+
+  /** Which sides of the row of categories hide chips. */
+  protected measure(): void {
+    const { scrollLeft, clientWidth, scrollWidth } = this.row().nativeElement;
+    this.moreLeft.set(scrollLeft > 1);
+    this.moreRight.set(scrollLeft + clientWidth < scrollWidth - 1);
+  }
+
+  /** Scrolls the row of categories by most of its width. */
+  protected scrollCategories(direction: -1 | 1): void {
+    const row = this.row().nativeElement;
+    row.scrollBy({ left: direction * row.clientWidth * 0.8, behavior: 'smooth' });
   }
 
   private async loadWidgets(): Promise<void> {
@@ -65,6 +100,7 @@ export class WidgetsListComponent implements OnInit {
       this.iconRegistry.addSvgIconLiteral(selector, this.sanitizer.bypassSecurityTrustHtml(icon));
     }
     this.widgets.set(widgets);
+    this.loaded.set(true);
   }
 
   /** The step of the action that a card shows: when the card needs one of its plugins. */

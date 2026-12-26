@@ -1,12 +1,40 @@
-<nav mat-tab-nav-bar class="categories" [tabPanel]="panel" mat-stretch-tabs="false" mat-align-tabs="center" aria-label="Widget categories">
-  @for (category of categories; track category) {
-    <button mat-tab-link type="button" [active]="category === selectedCategory()" (click)="selectedCategory.set(category)">{{ category }}</button>
-  }
-</nav>
-<mat-tab-nav-panel #panel class="panel">
+<div class="filters">
+  <mat-form-field class="search" floatLabel="always" subscriptSizing="dynamic">
+    <mat-label>Search</mat-label>
+    <mat-icon matPrefix>search</mat-icon>
+    <input matInput type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Name, description or category" />
+  </mat-form-field>
+
+  <!-- One row of filter chips: none chosen shows every widget, a second tap on the chosen one too. ‹ and › show while
+       chips are hidden on their side, and the chips fade out inside them. -->
+  <div class="categories">
+    @if (moreLeft()) {
+      <button mat-icon-button type="button" class="scroll" aria-label="Scroll the categories left" (click)="scrollCategories(-1)">
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+    }
+    <div #row class="row" [class.fade-left]="moreLeft()" [class.fade-right]="moreRight()" (scroll)="measure()">
+      <mat-chip-listbox aria-label="Widget categories" [value]="category()" (change)="category.set($event.value ?? null)">
+        @for (name of categories; track name) {
+          <mat-chip-option [value]="name">{{ name }}</mat-chip-option>
+        }
+      </mat-chip-listbox>
+    </div>
+    @if (moreRight()) {
+      <button mat-icon-button type="button" class="scroll" aria-label="Scroll the categories right" (click)="scrollCategories(1)">
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    }
+  </div>
+</div>
+<div class="panel">
   <div class="cards">
     @for (widget of shownWidgets(); track widget.selector) {
       <widget-list-card [widget]="widget" [work]="workOf(widget)" [waiting]="!!work()" [appStore]="appStore" (chosen)="onSelectWidget(widget)" (turnOn)="turnOn($event)" />
+    } @empty {
+      @if (loaded()) {
+        <p class="empty" role="status">No widget matches.</p>
+      }
     }
   </div>
-</mat-tab-nav-panel>
+</div>
