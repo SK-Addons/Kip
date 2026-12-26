@@ -140,10 +140,10 @@ export type WidgetOption<C extends object = object> =
   | UnitOption<C> | DevicesOption<C> | OwnOption<C>;
 
 /**
- * The keys of the options that KIP gives a widget: Widget Label, Color, Ignore Zones configuration and Restrict to own vessel. A widget
+ * The keys of the options that KIP gives a widget: Widget Label, Show Label, Color, Ignore Zones configuration and Restrict to own vessel. A widget
  * that has one of them in its `DEFAULT_CONFIG` gets its option, with its control and place set by KIP; its `OPTIONS` cannot name it.
  */
-export const STANDARD_KEYS = ['displayName', 'color', 'ignoreZones', 'filterSelfPaths'] as const;
+export const STANDARD_KEYS = ['displayName', 'showLabel', 'color', 'ignoreZones', 'filterSelfPaths'] as const;
 export type StandardKey = typeof STANDARD_KEYS[number];
 
 /** An option of the widget's config, one of the standard ones excepted. The options of an item may still set its `color`. */

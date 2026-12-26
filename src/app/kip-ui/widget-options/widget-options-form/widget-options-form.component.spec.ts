@@ -274,6 +274,16 @@ describe('WidgetOptionsFormComponent', () => {
       ]);
     });
 
+    it('puts Show Label under Widget Label, before Color', async () => {
+      await open(chart);
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
+      const [appearance] = (fixture.nativeElement as HTMLElement).querySelectorAll('options-section');
+
+      expect([...appearance.querySelectorAll('widget-option')].map(option => option.textContent)).toEqual([
+        expect.stringContaining('Widget Label'), expect.stringContaining('Show Label'), expect.stringContaining('Color')
+      ]);
+    });
+
     it('gives no standard option whose key the widget does not have, even saved in an older config', async () => {
       const widget = { DEFAULT_CONFIG: { showMin: false }, OPTIONS: [{ kind: 'toggle', key: 'showMin', label: 'Show Min' }] } as const;
       await open(widget, { displayName: 'Old', color: 'blue' });
@@ -908,13 +918,13 @@ describe('WidgetOptionsFormComponent', () => {
       await open(solar);
       await showTab(/Solar/);
       const names = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.name')].map(name => name.textContent);
-      expect(names()).toEqual(['bow', 'roof']);
+      expect(names()).toEqual(['Bow', 'Roof']);
 
       await pick('Charger Instances', 'roof');
-      expect(names()).toEqual(['roof']);
-      await (await input('Array Rated Power (W)')).setValue('-1');
+      expect(names()).toEqual(['Roof']);
+      await (await input('Array Rated Power')).setValue('-1');
       expect(await cannotSave()).toBe(true);
-      await (await input('Array Rated Power (W)')).setValue('400');
+      await (await input('Array Rated Power')).setValue('400');
 
       expect(get(await save(), 'solarCharger.optionsById.roof')).toEqual({ arrayRatedPowerW: 400 });
     });

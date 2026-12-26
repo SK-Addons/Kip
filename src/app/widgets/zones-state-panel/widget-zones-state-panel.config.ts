@@ -30,6 +30,5 @@ const CONTROLS: ListOption<ZonesStatePanelConfig, ZoneControl> = {
 };
 
 export const OPTIONS: WidgetOptions<ZonesStatePanelConfig> = [
-  { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
   CONTROLS
 ];

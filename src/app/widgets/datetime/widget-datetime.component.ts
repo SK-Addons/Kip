@@ -26,7 +26,8 @@ export class WidgetDatetimeComponent {
   protected dataValue = signal<string | null>(null);
 
   protected displayName = computed(() => this.config().displayName ?? 'Time Label');
-  protected dateFormat = computed(() => this.config().dateFormat ?? 'dd/MM/yyyy HH:mm:ss');
+  /** Empty, the format of the example in its option's hint. */
+  protected dateFormat = computed(() => this.config().dateFormat || 'dd/MM/yyyy HH:mm:ss');
   protected dateTimezone = computed(() => this.config().dateTimezone ?? SYSTEM_TIME_ZONE);
   /** Timezone for formatDate: the configured zone's abbreviation or GMT offset ('' for the system zone). */
   private readonly timeZoneGMT = computed(() => this.getGMTOffset(this.dateTimezone()));

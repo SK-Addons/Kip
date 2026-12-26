@@ -1,3 +1,5 @@
+@use '../../../../styles-common/breakpoints';
+
 :host {
   display: block;
 }
@@ -5,4 +7,18 @@
 // An option that takes the whole row (`takesFullRow()`), in an `options-grid`.
 :host(.full-row) {
   grid-column: 1 / -1;
+}
+
+// A switch alone on its row keeps the width of a column, its switch near its label: the columns of the grid, the switch
+// in the first.
+:host(.switch-row) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+@include breakpoints.phone {
+  :host(.switch-row) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

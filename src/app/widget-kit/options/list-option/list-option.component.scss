@@ -101,6 +101,18 @@ mat-panel-title {
   gap: 16px;
 }
 
+// Open, a line in the panel's outline sets the header apart from the settings, 16px above them.
+.item.open {
+  mat-expansion-panel-header {
+    border-bottom: 1px solid var(--mat-sys-outline);
+    border-radius: var(--mat-sys-corner-medium) var(--mat-sys-corner-medium) 0 0;
+  }
+
+  options-grid {
+    padding-top: 16px;
+  }
+}
+
 .icon {
   flex: none;
   align-self: center;
@@ -134,8 +146,10 @@ mat-panel-title {
   color: var(--mat-sys-error);
 }
 
+// After the colours or a switch, neither with a line under it as a field has: the space of that line.
 .path {
   grid-column: 1 / -1;
+  margin-top: 12px;
 }
 
 // Move at the start in on-surface-variant, Delete at the end in primary.

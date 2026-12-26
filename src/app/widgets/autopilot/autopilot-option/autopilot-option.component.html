@@ -1,24 +1,33 @@
-<mat-card appearance="filled">
-  <mat-card-content>
-    <h3 class="title">Signal K Service Discovery</h3>
-    <ul>
-      <li><b>API Version:</b> {{ config().apiVersion }}</li>
-      <li><b>Plugin:</b> {{ config().pluginId }}</li>
-    </ul>
-  </mat-card-content>
-</mat-card>
-<mat-form-field>
-  <mat-label>Target Autopilot</mat-label>
-  <mat-select [formField]="instanceField()" (selectionChange)="useModesOf($event.value)">
-    <mat-option value="">No autopilot</mat-option>
-    @for (instance of instances(); track instance) {
-      <mat-option [value]="instance">{{ instance | titlecase }}</mat-option>
+<options-grid>
+  <mat-form-field>
+    <mat-label>Target Autopilot</mat-label>
+    <mat-select [formField]="instanceField()" (selectionChange)="useModesOf($event.value)">
+      <mat-option value="">No autopilot</mat-option>
+      @for (instance of instances(); track instance) {
+        <mat-option [value]="instance">{{ instance | titlecase }}</mat-option>
+      }
+    </mat-select>
+    @if (instanceField()().errors()[0]; as error) {
+      <mat-error>{{ error.message }}</mat-error>
     }
-  </mat-select>
-  @if (instanceField()().errors()[0]; as error) {
-    <mat-error>{{ error.message }}</mat-error>
-  }
-</mat-form-field>
-<mat-card appearance="filled">
-  <mat-card-content><b>Supported modes:</b> {{ modes() }}</mat-card-content>
-</mat-card>
+  </mat-form-field>
+</options-grid>
+<!-- What Signal K found, read only: Material 3 list items, each fact's name over its value. -->
+@if (config().apiVersion) {
+  <mat-list class="facts" aria-label="Found by Signal K">
+    <mat-list-item>
+      <span matListItemTitle>API Version</span>
+      <span matListItemLine>{{ config().apiVersion }}</span>
+    </mat-list-item>
+    <mat-list-item>
+      <span matListItemTitle>Plugin</span>
+      <span matListItemLine>{{ config().pluginId }}</span>
+    </mat-list-item>
+    <mat-list-item>
+      <span matListItemTitle>Supported Modes</span>
+      <span matListItemLine>{{ modes() || 'Choose an autopilot to see its modes.' }}</span>
+    </mat-list-item>
+  </mat-list>
+} @else {
+  <p class="line" role="status">No autopilot found yet. Signal K lists those its plugins provide.</p>
+}

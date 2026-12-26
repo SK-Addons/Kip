@@ -14,7 +14,7 @@ import { controlOf, takesFullRow } from '../option-kinds';
   templateUrl: './widget-option.component.html',
   styleUrl: './widget-option.component.scss',
   imports: [NgComponentOutlet],
-  host: { '[class.full-row]': 'fullRow()' }
+  host: { '[class.full-row]': 'fullRow()', '[class.switch-row]': 'fullRow() && option().kind === \'toggle\'' }
 })
 export class WidgetOptionComponent {
   public readonly option = input.required<WidgetOption>();

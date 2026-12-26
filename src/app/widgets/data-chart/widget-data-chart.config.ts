@@ -35,7 +35,6 @@ export const DEFAULT_CONFIG = {
 export type DataChartConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<DataChartConfig> = [
-  { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
   {
     kind: 'group', label: 'Series', options: [
       { ...DECIMAL_PLACES, label: 'Value Decimal Places' },
@@ -52,11 +51,11 @@ export const OPTIONS: WidgetOptions<DataChartConfig> = [
       { kind: 'toggle', key: 'enableMinMaxScaleLimit', label: 'Fixed Scale', remark: 'The scale is automatic otherwise', wide: true },
       { kind: 'number', key: 'yScaleMin', label: 'Min', required: true, enabledWhen: config => config.enableMinMaxScaleLimit === true },
       { kind: 'number', key: 'yScaleMax', label: 'Max', required: true, enabledWhen: config => config.enableMinMaxScaleLimit === true },
-      { kind: 'toggle', key: 'showYScale', label: 'Show Scale Ticks' },
+      { kind: 'toggle', key: 'showYScale', label: 'Show Ticks' },
       { kind: 'toggle', key: 'inverseYAxis', label: 'Inverse Scale' }
     ]
   },
-  { kind: 'group', label: 'Time Scale', options: [{ kind: 'toggle', key: 'showTimeScale', label: 'Show Scale Ticks' }] },
+  { kind: 'group', label: 'Time Scale', options: [{ kind: 'toggle', key: 'showTimeScale', label: 'Show Ticks' }] },
   {
     kind: 'group', label: 'Dataset', options: [
       { kind: 'toggle', key: 'showDatasetMaximumValueLine', label: 'Show Maximum' },

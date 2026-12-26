@@ -46,6 +46,5 @@ const CONTROLS: ListOption<SwitchPanelConfig, SwitchControl> = {
 };
 
 export const OPTIONS: WidgetOptions<SwitchPanelConfig> = [
-  { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
   CONTROLS
 ];

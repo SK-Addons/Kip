@@ -33,7 +33,9 @@ export class ArrayRatingsOptionComponent {
   protected readonly ratings = computed(() => {
     const fields = this.field();
     const values = fields().value();
-    return this.ids().filter(id => values[id]).map(id => ({ id, field: fields[id].arrayRatedPowerW as FieldTree<number | null> }));
+    return this.ids().filter(id => values[id]).map(id => ({
+      id, name: id.charAt(0).toUpperCase() + id.slice(1), field: fields[id].arrayRatedPowerW as FieldTree<number | null>
+    }));
   });
 
   constructor() {

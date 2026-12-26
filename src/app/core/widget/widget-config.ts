@@ -13,6 +13,8 @@ export interface WidgetConfig {
   [key: string]: unknown;
   /** The name shown on the widget. The path chosen can give it. */
   displayName?: string;
+  /** The widget shows its name. */
+  showLabel?: boolean;
   /** The name of its colour, for the title and the units. */
   color?: string;
   /** The widget does not colour its values by the zones of their paths. */

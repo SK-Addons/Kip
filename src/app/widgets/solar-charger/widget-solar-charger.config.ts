@@ -37,7 +37,6 @@ export const OPTIONS: WidgetOptions<SolarChargerConfig> = [
       },
       {
         kind: 'group', label: 'Solar Array Rated Power', options: [
-          { kind: 'hint', text: 'Set each charger\'s panel/array rated capacity in watts (W).' },
           { kind: 'own', key: 'solarCharger.optionsById', load: () => import('./array-ratings-option/array-ratings-option.component').then(m => m.ARRAY_RATINGS) }
         ]
       }

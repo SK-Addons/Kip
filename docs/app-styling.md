@@ -31,7 +31,7 @@ In the dark theme, `on-surface-variant` is neutral-variant 80, as in the M3 dark
 
 A field keeps the line under it for its hint or its error (Material's default `subscriptSizing: 'fixed'`), so an error never moves the form. That line is the space between fields stacked one under the other: no gap or margin between them. A compact field in a toolbar, such as a search, sets `subscriptSizing="dynamic"`; so does the Configurations page.
 
-The fields of the widget options have no placeholder: their label says what goes in, and an example or a unit goes in the hint line ("In milliseconds").
+The fields of the widget options have no placeholder: their label says what goes in, and an example or a unit goes in the hint line ("In milliseconds"). What a field needs to be filled in is that line, Material 3's supporting text under it: one short line, not a line of text above the field.
 
 A number with limits says them in that line ("From 0 to 5"), unless it has a hint of its own; its error says them too.
 
@@ -43,9 +43,9 @@ A choice with a description, as a path in the list of a Path field, is a Materia
 
 Options that belong together sit in a section (`options-section`, `widget-kit/options/layout/`): an outline-variant line, 12px corners, 16px inside, a 48px title bar in Title Small and `primary`, and 8px under its content only. A closed section is its title bar. Sections are 16px apart, inside a body with 24px of padding (16px on a phone).
 
-Inside a section, fields go in two columns with Material 3's 24px gutter, one column on a phone (`options-grid`). A colour, a list or a widget's own control takes the whole row. A line of text in a section (a hint, why it is disabled) is a 40px row of Body Medium in `on-surface-variant`.
+Inside a section, fields go in two columns with Material 3's 24px gutter, one column on a phone (`options-grid`). A colour, a list or a widget's own control takes the whole row. A switch declared `wide` is alone on its row but keeps the width of a column, its switch near its label. A line of text in a section (a hint, why it is disabled) is a 40px row of Body Medium in `on-surface-variant`.
 
-The settings of a field that belong to it, such as the source and sample time of a path, are a group inset 32px under it, without a line.
+The settings of a field that belong to it, such as the source and sample time of a path, are a group inset 32px under it, without a line, against its right edge: one alone takes the last column.
 
 ## Checkbox or switch
 
@@ -64,7 +64,7 @@ A theme colour is chosen from swatches (`color-option`): 28px dots in 44px targe
 
 ## Lists of items
 
-Items the user adds, as the controls of a panel, are a list (`list-option`): a line at the top says how it works, then a Material accordion (`mat-accordion`) with one panel per item, each a card. Its header is a 72px row, Material 3's two-line list item: a Material Symbol for what it is, its name (in its colour) over a summary, and the expand arrow. A tap opens the panel on its settings, one panel open at a time. All panels closed, one is held and dragged to reorder (a 300ms hold with a finger, so that a swipe still scrolls). The open panel ends with an action row: the buttons that move it one place up or down, the way to reorder without dragging, and Delete, at once, with an Undo in the toast. An item with an error has its name, its outline and its summary in `error`, the summary saying what is missing; Save opens it. A dashed "+ Add" row ends the list, empty or not; an empty list says so, centred, with no icon.
+Items the user adds, as the controls of a panel, are a list (`list-option`): a line at the top says how it works, then a Material accordion (`mat-accordion`) with one panel per item, each a card. Its header is a 72px row, Material 3's two-line list item: a Material Symbol for what it is, its name (in its colour) over a summary, and the expand arrow. A tap opens the panel on its settings, one panel open at a time, a line in the panel's outline under its header. All panels closed, one is held and dragged to reorder (a 300ms hold with a finger, so that a swipe still scrolls). The open panel ends with an action row: the buttons that move it one place up or down, the way to reorder without dragging, and Delete, at once, with an Undo in the toast. An item with an error has its name, its outline and its summary in `error`, the summary saying what is missing; Save opens it. A dashed "+ Add" row ends the list, empty or not; an empty list says so, centred, with no icon.
 
 ## Devices
 
