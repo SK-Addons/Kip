@@ -1,4 +1,4 @@
-import { booleanAttribute, DestroyRef, Directive, inject, input } from '@angular/core';
+import { booleanAttribute, DestroyRef, Directive, ElementRef, inject, input } from '@angular/core';
 import { vibrate } from '../platform/vibration.util';
 
 /**
@@ -35,10 +35,7 @@ export function signalDragHold(): void {
   selector: '[kipDragHold]',
   host: {
     '[style.--touch-drag-delay]': 'holdCss',
-    '(pointerdown)': 'start($event)',
-    '(pointermove)': 'move($event)',
-    '(pointerup)': 'cancel()',
-    '(pointercancel)': 'cancel()'
+    '(pointerdown)': 'start($event)'
   }
 })
 export class DragHoldDirective {
@@ -46,8 +43,15 @@ export class DragHoldDirective {
   public readonly enabled = input(true, { alias: 'kipDragHold', transform: booleanAttribute });
 
   protected readonly holdCss = `${TOUCH_DRAG_DELAY_MS}ms`;
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private timer?: ReturnType<typeof setTimeout>;
   private origin?: { x: number; y: number };
+  // The moves and the end of a hold are listened to only while a finger holds the item: as host listeners, every move of
+  // a mouse over it would check its view.
+  private readonly move = (event: PointerEvent): void => {
+    if (this.origin && Math.abs(event.clientX - this.origin.x) + Math.abs(event.clientY - this.origin.y) >= HOLD_SLOP_PX) this.cancel();
+  };
+  private readonly end = (): void => this.cancel();
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancel());
@@ -56,19 +60,21 @@ export class DragHoldDirective {
   protected start(event: PointerEvent): void {
     if (!this.enabled() || event.pointerType !== 'touch' || this.origin) return;
     this.origin = { x: event.clientX, y: event.clientY };
+    this.element.addEventListener('pointermove', this.move, { passive: true });
+    this.element.addEventListener('pointerup', this.end);
+    this.element.addEventListener('pointercancel', this.end);
     this.timer = setTimeout(() => {
       this.cancel();
       signalDragHold();
     }, TOUCH_DRAG_DELAY_MS);
   }
 
-  protected move(event: PointerEvent): void {
-    if (this.origin && Math.abs(event.clientX - this.origin.x) + Math.abs(event.clientY - this.origin.y) >= HOLD_SLOP_PX) this.cancel();
-  }
-
-  protected cancel(): void {
+  private cancel(): void {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.origin = undefined;
+    this.element.removeEventListener('pointermove', this.move);
+    this.element.removeEventListener('pointerup', this.end);
+    this.element.removeEventListener('pointercancel', this.end);
   }
 }

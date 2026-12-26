@@ -9,21 +9,7 @@
 }
 
 // A path of the list: Material 3's list item, the path over its whole description.
-.choice {
-  @include options.choice;
-}
-
-.choice-text {
-  @include options.choice-text;
-}
-
-.choice-headline {
-  @include options.choice-headline;
-}
-
-.choice-supporting {
-  @include options.choice-supporting;
-}
+@include options.choice-list;
 
 // Source and Display Format: the path's own settings, inset 32px under it, as those of a path in Data.
 .settings {

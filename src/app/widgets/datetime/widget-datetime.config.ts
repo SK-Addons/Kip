@@ -8,7 +8,7 @@ export const DEFAULT_CONFIG = {
   paths: {
     gaugePath: { path: null, source: null, sampleTime: 1000 }
   },
-  dateFormat: '',
+  dateFormat: 'dd/MM/yyyy HH:mm:ss',
   dateTimezone: 'Atlantic/Azores',
   color: 'contrast'
 } satisfies WidgetConfig;

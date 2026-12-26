@@ -17,15 +17,10 @@ $thick-line: 2px;
     var(--tile-accent) calc(var(--mat-sys-#{$state}-state-layer-opacity) * 100%), transparent);
 }
 
-// On the element that takes the click.
-@mixin tile($accent) {
-  --tile-accent: #{$accent};
+// The thin line of a tile alone, on an element that has its own surface and states (a Material expansion panel),
+// so that it can be held and dragged as a tile. Its colour may change with the element's state (`border-color`).
+@mixin tile-line {
   position: relative;
-  box-sizing: border-box;
-  border-radius: var(--mat-sys-corner-medium);
-  background-color: var(--mat-sys-surface-container);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 
   &::after {
     content: '';
@@ -35,6 +30,17 @@ $thick-line: 2px;
     border-radius: inherit;
     pointer-events: none;
   }
+}
+
+// On the element that takes the click.
+@mixin tile($accent) {
+  --tile-accent: #{$accent};
+  box-sizing: border-box;
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface-container);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  @include tile-line;
 
   // Not on a touch screen, where the last tile touched would stay highlighted.
   @media (hover: hover) {
@@ -73,21 +79,6 @@ $thick-line: 2px;
     &:active::after {
       transition-delay: var(--touch-drag-delay);
     }
-  }
-}
-
-// The thin line of a tile alone, on an element that has its own surface and states (a Material expansion panel),
-// so that it can be held and dragged as a tile. Its colour may change with the element's state (`border-color`).
-@mixin tile-line {
-  position: relative;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border: $line solid var(--mat-sys-outline-variant);
-    border-radius: inherit;
-    pointer-events: none;
   }
 }
 

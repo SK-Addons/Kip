@@ -53,7 +53,10 @@
   }
 }
 
+// The section's text (its hint, why it is disabled): the first 4px under the title, whose line is centred in its 48px
+// bar; 16px above the controls. A list's intro that opens the body takes the same place (`--options-text-lift`).
 .body {
+  --options-text-lift: -10px;
   padding-bottom: 8px;
 }
 
@@ -66,12 +69,6 @@
   .body {
     padding-left: 16px;
   }
-}
-
-// The section's text (its hint, why it is disabled): the first 4px under the title, whose line is centred in its 48px
-// bar; 16px above the controls. A list's intro that opens the body takes the same place (`--options-text-lift`).
-.body {
-  --options-text-lift: -10px;
 }
 
 .line {

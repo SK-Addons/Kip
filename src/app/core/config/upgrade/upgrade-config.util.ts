@@ -100,12 +100,13 @@ function toVersion13(widgets: TLegacyWidget[]): NgGridStackWidget[] {
     if (input !== undefined) converted.props ??= input;
     // KIP 4.8 saved a device selection per device and source, and charger and alternator groups by
     // `<id>||<source>`: a device is now one id, read from the widget's one source.
-    normalizeDeviceSelections((converted.props as { widgetProperties?: { config?: unknown } } | undefined)?.widgetProperties?.config);
-    convertPanelControls((converted.props as TLegacyWidget['input'])?.widgetProperties);
-    const config = (converted.props as TLegacyWidget['input'])?.widgetProperties?.config as { gauge?: unknown } | undefined;
+    const properties = (converted.props as TLegacyWidget['input'])?.widgetProperties;
+    const config = properties?.config as Record<string, unknown> | undefined;
+    normalizeDeviceSelections(config);
+    convertPanelControls(properties);
     renameKeys(config, TITLE_KEYS);
-    renameKeys(config?.gauge, GAUGE_KEYS);
-    showBackgroundOf(config as Record<string, unknown> | undefined);
+    renameKeys(config?.['gauge'], GAUGE_KEYS);
+    showBackgroundOf(config);
     const children = converted.subGridOpts?.children;
     if (Array.isArray(children)) {
       converted.subGridOpts = { ...converted.subGridOpts, children: toVersion13(children as TLegacyWidget[]) };

@@ -34,10 +34,8 @@
 }
 
 .empty-text {
+  @include options.section-text;
   max-width: 320px;
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-on-surface-variant);
 }
 
 .items {
@@ -58,7 +56,7 @@
   ));
   @include tile-line;
 
-  &.open {
+  &.mat-expanded {
     @include mat.expansion-overrides((container-background-color: var(--mat-sys-surface-container-high)));
 
     &::after {
@@ -102,7 +100,7 @@ mat-panel-title {
 }
 
 // Open, a line in the panel's outline sets the header apart from the settings, 16px above them.
-.item.open {
+.item.mat-expanded {
   mat-expansion-panel-header {
     border-bottom: 1px solid var(--mat-sys-outline);
     border-radius: var(--mat-sys-corner-medium) var(--mat-sys-corner-medium) 0 0;
@@ -120,10 +118,8 @@ mat-panel-title {
 }
 
 .text {
+  @include options.choice-text;
   flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .title {
@@ -134,9 +130,7 @@ mat-panel-title {
 }
 
 .summary {
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-on-surface-variant);
+  @include options.choice-supporting;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

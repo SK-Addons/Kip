@@ -1,7 +1,7 @@
 import type { WidgetConfig } from '../../../core/widget/widget-config';
 import type { StandardKey, WidgetOption } from '../../../core/widget/widget-options';
 
-/** The options KIP gives every widget, in their order at the top of the Display tab. Restrict to own vessel goes with the paths. */
+/** The options KIP gives every widget, in their order in the Appearance section. Restrict to own vessel goes with the paths. */
 const STANDARD_OPTIONS: readonly (WidgetOption & { key: Exclude<StandardKey, 'filterSelfPaths'> })[] = [
   { kind: 'text', key: 'title', label: 'Title', wide: true },
   { kind: 'toggle', key: 'showTitle', label: 'Show Title' },

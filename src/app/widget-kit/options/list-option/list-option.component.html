@@ -8,8 +8,8 @@
 <mat-accordion class="items" displayMode="flat" role="list" [attr.aria-label]="option().label" cdkDropList
   [cdkDropListDisabled]="!!openId()" (cdkDropListDropped)="drop($event.previousIndex, $event.currentIndex)">
   @for (item of items(); track item.id; let index = $index, first = $first, last = $last) {
-    <mat-expansion-panel class="item" role="listitem" [attr.aria-label]="item.title" [class.open]="item.open" [class.invalid]="item.invalid"
-      [expanded]="item.open" (opened)="openId.set(item.id)" (closed)="closed(item.id)"
+    <mat-expansion-panel class="item" role="listitem" [attr.aria-label]="item.title" [class.invalid]="item.invalid"
+      [expanded]="item.id === openId()" (opened)="openId.set(item.id)" (closed)="closed(item.id)"
       cdkDrag [cdkDragStartDelay]="dragStartDelay" [kipDragHold]="!openId()" (cdkDragStarted)="setDragging(true)" (cdkDragEnded)="setDragging(false)">
       <mat-expansion-panel-header [attr.aria-describedby]="hintId">
         <mat-panel-title>

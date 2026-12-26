@@ -73,6 +73,8 @@ interface DisplayBlock {
   /** The section, when the block is a group. */
   section?: {
     group: SectionSpec;
+    /** Its title: the group's own, or KIP's for a shared section. */
+    title: string;
     /** The field of the group's checkbox. */
     checkbox?: FieldTree<boolean>;
     shown: Signal<boolean>;
@@ -137,7 +139,6 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
    * The Display tab: Appearance (the standard options, then those the widget declares in it), then the widget's options;
    * Units comes last (`unitPaths`).
    */
-  protected readonly sectionTitle = sectionTitle;
   protected readonly blocks = this.displayBlocks();
   protected readonly tabs = this.options.filter(item => item.kind === 'tab').map(({ label, options, shownWhen }) => {
     const blocks = this.blocksOf(options);
@@ -229,6 +230,7 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
       ...blockOf(group.options.map(option => this.rowOf(option))),
       section: {
         group,
+        title: sectionTitle(group),
         checkbox: group.key ? valueAt<FieldTree<boolean>>(this.form, group.key) : undefined,
         shown: computed(() => shownWhen?.(this.config()) ?? true),
         disabled: computed(() => !(enabledWhen?.(this.config()) ?? true))
@@ -310,8 +312,8 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     const list = [...this.listBlocks.values()].find(({ field: items }) => (items as FieldTree<unknown>) === field);
     if (list) {
       const items = list.field;
-      const index = items().value().findIndex((_item, at) => items[at]().invalid());
-      if (index >= 0) list.open.set(items().value()[index].id);
+      const item = items().value().find((_item, at) => items[at]().invalid());
+      if (item) list.open.set(item.id);
     }
     if (leaf) afterNextRender(() => leaf().focusBoundControl(), { injector: this.injector });
   }
@@ -319,11 +321,11 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
 
 function blockOf(rows: DisplayRow[]): DisplayBlock {
   return {
-    rows, invalid: computed(() => rows.some(row => 'field' in row && row.field().invalid())),
+    rows, invalid: computed(() => rows.some(row => row.field().invalid())),
     ownPaths: computed(() => rows.some(row => row.kind === 'option' && choosesPath(row.option) && !row.field().hidden()))
   };
 }
 
 function fieldsOf(rows: readonly DisplayRow[]): FieldTree<unknown>[] {
-  return rows.flatMap(row => ('field' in row ? [row.field as FieldTree<unknown>] : []));
+  return rows.map(row => row.field as FieldTree<unknown>);
 }

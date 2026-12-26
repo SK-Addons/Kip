@@ -71,8 +71,7 @@ export class WidgetEditService {
     const definition = this._widgets.getDefinition(type);
     let dialog: Awaited<ReturnType<DialogService['openWidgetOptions']>>;
     try {
-      const subject = title ? undefined : subjectOf(config, definition?.name);
-      dialog = await this._dialog.openWidgetOptions(cloneDeep(config), title ?? (subject && 'Options'), definition?.config, subject);
+      dialog = await this._dialog.openWidgetOptions(cloneDeep(config), title, definition?.config, title ? undefined : subjectOf(config, definition?.name));
     } catch (error) {
       this._isOpen = false;
       console.error('[WidgetEditService] Failed to load the options dialog', error);

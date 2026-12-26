@@ -2,7 +2,7 @@
   <mat-form-field class="search" floatLabel="always" subscriptSizing="dynamic">
     <mat-label>Search</mat-label>
     <mat-icon matPrefix>search</mat-icon>
-    <input matInput type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Name, description or category" />
+    <input #search matInput type="search" [value]="query()" (input)="query.set(search.value)" placeholder="Name, description or category" />
   </mat-form-field>
 
   <!-- One row of filter chips: none chosen shows every widget, a second tap on the chosen one too. ‹ and › show while
@@ -13,8 +13,8 @@
         <mat-icon>chevron_left</mat-icon>
       </button>
     }
-    <div #row class="row" [class.fade-left]="moreLeft()" [class.fade-right]="moreRight()" (scroll)="measure()">
-      <mat-chip-listbox aria-label="Widget categories" [value]="category()" (change)="category.set($event.value ?? null)">
+    <div #row class="row" [class.fade-left]="moreLeft()" [class.fade-right]="moreRight()" kipResizeObserver (resizeChange)="measure()">
+      <mat-chip-listbox kipResizeObserver (resizeChange)="measure()" aria-label="Widget categories" [value]="category()" (change)="category.set($event.value ?? null)">
         @for (name of categories; track name) {
           <mat-chip-option [value]="name">{{ name }}</mat-chip-option>
         }

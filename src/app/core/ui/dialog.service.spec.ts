@@ -32,6 +32,16 @@ describe('DialogService', () => {
     });
   });
 
+  it('titles the options of a widget "<subject> · Options", and "Widget Options" without a subject', async () => {
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(undefined) } as unknown as MatDialogRef<unknown>);
+    const widget: WidgetConfigFile = { DEFAULT_CONFIG: { title: 'Depth' } };
+
+    await service.openWidgetOptions({ title: 'Depth' }, undefined, widget, 'Depth');
+    await service.openWidgetOptions({ title: 'Depth' }, undefined, widget);
+
+    expect(open.mock.calls.map(([, options]) => options?.data)).toMatchObject([{ title: 'Options', subject: 'Depth' }, { title: 'Widget Options' }]);
+  });
+
   it('opens no options for a widget with nothing to set', async () => {
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
 

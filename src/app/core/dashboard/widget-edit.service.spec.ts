@@ -152,13 +152,13 @@ describe('WidgetEditService', () => {
 
     it('names the dialog by the type of a widget without a title', async () => {
       await service.openOptions('widget-numeric', { ...config, title: ' ' }, save);
-      expect([openDialog.mock.lastCall![1], openDialog.mock.lastCall![3]]).toEqual(['Options', 'Numeric']);
+      expect(openDialog.mock.lastCall!.slice(1)).toEqual([undefined, widget, 'Numeric']);
     });
 
     it('leaves the widget as it was when the dialog is canceled, whatever was changed in it', async () => {
       const original = structuredClone(config);
       await service.openOptions('widget-numeric', config, save);
-      expect([openDialog.mock.lastCall![1], openDialog.mock.lastCall![3]]).toEqual(['Options', 'Depth']);
+      expect(openDialog.mock.lastCall!.slice(1)).toEqual([undefined, widget, 'Depth']);
       const edited = openDialog.mock.lastCall![0];
       edited.title = 'Keel';
       (edited.paths as Record<string, unknown>)['added'] = {};

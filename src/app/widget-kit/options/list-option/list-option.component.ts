@@ -70,7 +70,6 @@ export class ListOptionComponent {
       const invalid = state.invalid();
       return {
         id: item.id, row, invalid,
-        open: item.id === this.openId(),
         title: row.title || `New ${option.itemLabel}`,
         // What is missing, instead of what it is.
         summary: invalid ? [...new Set(state.errorSummary().map(error => error.message))].join(' ') : row.summary,

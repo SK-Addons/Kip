@@ -62,7 +62,7 @@
   @for (block of blocks; track $index) {
     @if (block.section; as section) {
       @if (section.shown()) {
-        <options-section [label]="sectionTitle(section.group)" [field]="section.checkbox" [hint]="section.group.hint" [flat]="!!section.group.flat"
+        <options-section [label]="section.title" [field]="section.checkbox" [hint]="section.group.hint" [flat]="section.group.flat"
           [invalid]="block.invalid()" [disabled]="section.disabled()" [disabledHint]="section.group.disabledHint">
           <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
         </options-section>
@@ -97,7 +97,7 @@
 <ng-template #ownPaths let-several>
   @if (ownPathsField) {
     <mat-slide-toggle class="own-paths" [formField]="ownPathsField" hideIcon>
-      <span class="own-paths-label">Restrict to own vessel</span>
+      <span>Restrict to own vessel</span>
       <span class="own-paths-detail">Lists only this boat's paths in {{ several ? 'every Path of this widget' : 'Path' }}</span>
     </mat-slide-toggle>
   }

@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../styles-common/search-field';
 
 // Angular Material components, tuned through their own tokens; colours from Material roles.
 :host {
@@ -18,12 +19,7 @@
 }
 
 .search {
-  width: 100%;
-
-  // The example shows in the empty field until it is clicked into.
-  input:focus::placeholder {
-    color: transparent;
-  }
+  @include search-field.search-field;
 }
 
 // The table's bottom bar: the live count on the left, the pages on the right.

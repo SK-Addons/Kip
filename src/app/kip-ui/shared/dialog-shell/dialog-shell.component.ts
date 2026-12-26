@@ -71,10 +71,6 @@ export class DialogShellComponent {
   protected readonly compact = computed(() => this.fullScreenOnPhone && this.phone());
 
   private readonly outlet = viewChild(NgComponentOutlet);
-  private readonly content = computed(() => {
-    this.step();
-    return this.outlet()?.componentInstance as DialogShellContent | undefined;
-  });
 
   /**
    * Shows another step in the same dialog: its title, body and action replace those of the step before.
@@ -103,7 +99,7 @@ export class DialogShellComponent {
   }
 
   protected submit(): void {
-    this.content()?.submit();
+    (this.outlet()?.componentInstance as DialogShellContent | undefined)?.submit();
   }
 
   /** The first button of the phone's top bar: back to the step before, or close as canceled. */

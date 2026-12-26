@@ -346,7 +346,7 @@ export class DialogService {
    * use: only editing needs it.
    *
    * @param config The config to edit.
-   * @param title Title of the dialog, 'Widget Options' by default.
+   * @param title Title of the dialog: 'Options' after a subject, 'Widget Options' without one, by default.
    * @param subject What it is about, before the title and a middle dot: the widget's title, cut first when the bar is short.
    * @param widget The widget's `.config.ts`: its `DEFAULT_CONFIG` gives the standard options, its `OPTIONS` the others, its
    * `PATHS` describe its paths.
@@ -360,7 +360,7 @@ export class DialogService {
     if (!form.hasOptions) return undefined;
     return this.open<DialogShellComponent, DialogShellData, WidgetConfig>(DialogShellComponent, {
       ...FLOW_DIALOG, closeOnNavigation: true,
-      data: { ...form.step(config, title ?? 'Widget Options'), subject, fullScreenOnPhone: true }
+      data: { ...form.step(config, title ?? (subject ? 'Options' : 'Widget Options')), subject, fullScreenOnPhone: true }
     });
   }
 

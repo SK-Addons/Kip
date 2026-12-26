@@ -217,7 +217,7 @@ export function sectionTitle(group: { label?: string; section?: SharedSection })
  */
 export function inSectionOrder<T extends { kind: string; section?: SharedSection }>(items: readonly T[]): T[] {
   const order = Object.keys(SHARED_SECTIONS);
-  const rank = (item: T): number => item.kind === 'group' && item.section ? order.indexOf(item.section) : order.length;
+  const rank = (item: T): number => item.section ? order.indexOf(item.section) : order.length;
   return [...items].sort((a, b) => rank(a) - rank(b));
 }
 
