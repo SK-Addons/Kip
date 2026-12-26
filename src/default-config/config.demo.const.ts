@@ -79,7 +79,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
             "type": "widget-numeric",
             "uuid": "339698a7-2cff-4ab9-9b50-d8056f971471",
             "config": {
-              "displayName": "Depth",
+              "title": "Depth",
               "filterSelfPaths": true,
               "paths": {
                 "numericPath": {
@@ -153,12 +153,6 @@ export const DemoDashboardsConfig: Dashboard[] = [
                   "convertUnitTo": "deg",
                   "sampleTime": 500
                 },
-                "nextWaypointBearing": {
-                  "path": "self.navigation.course.calcValues.bearingTrue",
-                  "source": "default",
-                  "convertUnitTo": "deg",
-                  "sampleTime": 500
-                },
                 "set": {
                   "path": "self.environment.current.setTrue",
                   "source": "default",
@@ -198,7 +192,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
             "type": "widget-gauge-ng-radial",
             "uuid": "24406c15-7738-4dc1-a206-7a4862c2931d",
             "config": {
-              "displayName": "SOG",
+              "title": "SOG",
               "filterSelfPaths": true,
               "paths": {
                 "gaugePath": {
@@ -219,9 +213,9 @@ export const DemoDashboardsConfig: Dashboard[] = [
                 "enableTicks": true,
                 "enableNeedle": true,
                 "enableProgressbar": true,
-                "highlightsWidth": 5,
+                "zoneWidth": 5,
                 "scaleStart": 180,
-                "barStartPosition": "left"
+                "startPosition": "left"
               },
               "numInt": 1,
               "numDecimal": 1,
@@ -243,7 +237,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
             "type": "widget-numeric",
             "uuid": "c6bcaa53-afa1-42c7-ad92-d5f7dba14734",
             "config": {
-              "displayName": "STW",
+              "title": "STW",
               "filterSelfPaths": true,
               "paths": {
                 "numericPath": {
@@ -279,14 +273,13 @@ export const DemoDashboardsConfig: Dashboard[] = [
             "type": "widget-data-chart",
             "uuid": "973c8804-be09-4923-bb5d-48c13b65db69",
             "config": {
-              "displayName": "Chart Label",
+              "title": "Chart Label",
               "filterSelfPaths": true,
               "datachartPath": "self.environment.wind.speedApparent",
               "datachartSource": "default",
               "period": 1,
               "timeScale": "minute",
               "convertUnitTo": "knots",
-              "timeScaleFormat": "minute",
               "inverseYAxis": false,
               "datasetAverageArray": "sma",
               "showAverageData": true,
@@ -294,7 +287,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "showDatasetMinimumValueLine": false,
               "showDatasetMaximumValueLine": false,
               "showDatasetAverageValueLine": true,
-              "showLabel": false,
+              "showTitle": false,
               "showTimeScale": true,
               "startScaleAtZero": false,
               "verticalChart": false,
@@ -305,9 +298,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "yScaleMin": null,
               "yScaleMax": null,
               "numDecimal": 1,
-              "color": "orange",
-              "invertData": false,
-              "verticalGraph": false
+              "color": "orange"
             }
           }
         },
@@ -328,7 +319,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
             "type": "widget-position",
             "uuid": "5289a84d-18fd-4ee7-9724-72249af403f2",
             "config": {
-              "displayName": "Position",
+              "title": "Position",
               "filterSelfPaths": true,
               "paths": {
                 "longPath": {
@@ -359,7 +350,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
             "type": "widget-simple-linear",
             "uuid": "1a7a3f79-2eb4-4092-a0c3-9a61db8a8586",
             "config": {
-              "displayName": "House Bank",
+              "title": "House Bank",
               "filterSelfPaths": true,
               "paths": {
                 "gaugePath": {
@@ -408,7 +399,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
             "type": "widget-gauge-ng-compass",
             "uuid": "26a2a150-5af8-4f1d-aaab-0cb2a406fc17",
             "config": {
-              "displayName": "COG (T)",
+              "title": "COG (T)",
               "filterSelfPaths": true,
               "paths": {
                 "gaugePath": {
@@ -442,7 +433,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
             "type": "widget-datetime",
             "uuid": "caf9ca47-fcf6-4736-a314-2b5210edaf03",
             "config": {
-              "displayName": "Next WP Arrival",
+              "title": "Next WP Arrival",
               "filterSelfPaths": true,
               "paths": {
                 "gaugePath": {
@@ -472,54 +463,6 @@ export const DemoDashboardsConfig: Dashboard[] = [
             "config": {
               "filterSelfPaths": true,
               "paths": {
-                "autopilotState": {
-                  "path": "self.steering.autopilot.state",
-                  "source": "default",
-                  "convertUnitTo": "",
-                  "sampleTime": 500
-                },
-                "autopilotMode": {
-                  "path": "self.steering.autopilot.mode",
-                  "source": "default",
-                  "convertUnitTo": "",
-                  "sampleTime": 500
-                },
-                "autopilotEngaged": {
-                  "path": "self.steering.autopilot.engaged",
-                  "source": "default",
-                  "convertUnitTo": "",
-                  "sampleTime": 500
-                },
-                "autopilotV2Target": {
-                  "path": "self.steering.autopilot.target",
-                  "source": "default",
-                  "convertUnitTo": "deg",
-                  "sampleTime": 500
-                },
-                "autopilotTargetHeading": {
-                  "path": "self.steering.autopilot.target.headingMagnetic",
-                  "source": "default",
-                  "convertUnitTo": "deg",
-                  "sampleTime": 500
-                },
-                "autopilotTargetWindHeading": {
-                  "path": "self.steering.autopilot.target.windAngleApparent",
-                  "source": "default",
-                  "convertUnitTo": "deg",
-                  "sampleTime": 500
-                },
-                "rudderAngle": {
-                  "path": "self.steering.rudderAngle",
-                  "source": "default",
-                  "convertUnitTo": "deg",
-                  "sampleTime": 500
-                },
-                "courseXte": {
-                  "path": "self.navigation.course.calcValues.crossTrackError",
-                  "source": "default",
-                  "convertUnitTo": "m",
-                  "sampleTime": 500
-                },
                 "headingMag": {
                   "path": "self.navigation.headingMagnetic",
                   "source": "default",
@@ -553,11 +496,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
                 "instanceId": null,
                 "pluginId": null,
                 "modes": null
-              },
-              "invertRudder": true,
-              "headingDirectionTrue": false,
-              "courseDirectionTrue": false,
-              "autopilotInstance": "_default"
+              }
             }
           }
         }
