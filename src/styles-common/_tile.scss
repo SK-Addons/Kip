@@ -56,6 +56,41 @@ $thick-line: 2px;
   }
 }
 
+// On a tile that a finger moves after a hold (`DRAG_START_DELAY`, given by `DragHoldDirective` as
+// `--touch-drag-delay`): its thick line shows once the hold lets it move, as a widget's outline on the dashboard, and
+// stays while it moves (`tile-dragged`). Before, the finger may still scroll; the line goes out at once. A mouse has no
+// hold: the line shows at the press. Works on any element with the line layer of `tile` or `tile-line`.
+@mixin tile-held {
+  &:active::after {
+    @include -line($thick-line, pressed);
+  }
+
+  @media (pointer: coarse) {
+    &::after {
+      transition: border-color 0s, border-width 0s, background-color 0s;
+    }
+
+    &:active::after {
+      transition-delay: var(--touch-drag-delay);
+    }
+  }
+}
+
+// The thin line of a tile alone, on an element that has its own surface and states (a Material expansion panel),
+// so that it can be held and dragged as a tile. Its colour may change with the element's state (`border-color`).
+@mixin tile-line {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: $line solid var(--mat-sys-outline-variant);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+}
+
 // On the tile that follows the pointer: `.cdk-drag-preview` with the Angular CDK.
 @mixin tile-dragged {
   box-shadow: var(--mat-sys-level4);

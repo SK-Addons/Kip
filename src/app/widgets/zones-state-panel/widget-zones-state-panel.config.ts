@@ -25,7 +25,8 @@ const CONTROLS: ListOption<ZonesStatePanelConfig, ZoneControl> = {
     { kind: 'color', key: 'color', label: 'Color' },
     { kind: 'path', key: 'path', spec: () => ({ pathType: 'number', zonesOnlyPaths: true }) }
   ],
-  newItem: { label: '', color: 'contrast', path: NEW_PATH }
+  newItem: { label: '', color: 'contrast', path: NEW_PATH },
+  row: ({ label, color, path }) => ({ icon: 'traffic', title: label, color, summary: path.path || 'No path yet' })
 };
 
 export const OPTIONS: WidgetOptions<ZonesStatePanelConfig> = [

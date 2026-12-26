@@ -1,33 +1,54 @@
-@for (item of items(); track item.id) {
-  <mat-card appearance="filled" class="form-card">
-    <mat-card-content class="item">
-      <div class="fields">
-        @for (entry of item.entries; track $index) {
-          @if (entry.kind === 'path') {
-            <path-option class="path" [field]="entry.field" [spec]="entry.spec" [choice]="choice()" />
-          } @else {
-            <widget-option class="field" [class.text]="entry.option.kind === 'text'" [option]="entry.option" [field]="entry.field" />
-          }
-        }
-      </div>
-      <div class="actions">
-        @if (!$first) {
-          <button mat-icon-button class="up" type="button" [attr.aria-label]="'Move ' + option().itemLabel + ' up in the list'" (click)="move($index, -1)">
-            <mat-icon>arrow_drop_up</mat-icon>
-          </button>
-        }
-        @if (!$last) {
-          <button mat-icon-button class="down" type="button" [attr.aria-label]="'Move ' + option().itemLabel + ' down in the list'" (click)="move($index, 1)">
-            <mat-icon>arrow_drop_down</mat-icon>
-          </button>
-        }
-        <button mat-icon-button class="delete" type="button" [attr.aria-label]="'Delete ' + option().itemLabel" (click)="remove($index)">
-          <mat-icon>delete</mat-icon>
-        </button>
-      </div>
-    </mat-card-content>
-  </mat-card>
+<p class="hint" [id]="hintId">{{ hint() }}</p>
+@if (!items().length) {
+  <div class="empty" role="status">
+    <span class="empty-title">No {{ option().itemLabel }}s yet</span>
+    <span class="empty-text">{{ option().emptyText ?? 'Add the first one to show it on the panel.' }}</span>
+  </div>
 }
-<button class="add" type="button" mat-mini-fab [attr.aria-label]="'Add ' + option().itemLabel" (click)="add()">
-  <mat-icon>add</mat-icon>
+<mat-accordion class="items" displayMode="flat" role="list" [attr.aria-label]="option().label" cdkDropList
+  [cdkDropListDisabled]="!!openId()" (cdkDropListDropped)="drop($event.previousIndex, $event.currentIndex)">
+  @for (item of items(); track item.id; let index = $index, first = $first, last = $last) {
+    <mat-expansion-panel class="item" role="listitem" [attr.aria-label]="item.title" [class.open]="item.open" [class.invalid]="item.invalid"
+      [expanded]="item.open" (opened)="openId.set(item.id)" (closed)="closed(item.id)"
+      cdkDrag [cdkDragStartDelay]="dragStartDelay" [kipDragHold]="!openId()" (cdkDragStarted)="setDragging(true)" (cdkDragEnded)="setDragging(false)">
+      <mat-expansion-panel-header [attr.aria-describedby]="hintId">
+        <mat-panel-title>
+          <mat-icon class="icon" aria-hidden="true">{{ item.row.icon }}</mat-icon>
+          <span class="text">
+            <options-error-label class="title" [label]="item.title" [invalid]="item.invalid"
+              [style.color]="item.invalid || !item.row.color ? null : 'var(--kip-' + item.row.color + '-color)'" />
+            <span class="summary">{{ item.summary }}</span>
+          </span>
+        </mat-panel-title>
+      </mat-expansion-panel-header>
+      <ng-template matExpansionPanelContent>
+        <options-grid>
+          @for (entry of item.entries; track $index) {
+            @if (entry.kind === 'path') {
+              <path-option class="path" [field]="entry.field" [spec]="entry.spec" [choice]="choice()" />
+            } @else if (!entry.field().hidden()) {
+              <widget-option [option]="entry.option" [field]="entry.field" />
+            }
+          }
+        </options-grid>
+      </ng-template>
+      <mat-action-row class="actions">
+        <button mat-icon-button type="button" [disabled]="first" [attr.aria-label]="'Move ' + item.title + ' up'" (click)="move(index, -1)">
+          <mat-icon>arrow_upward</mat-icon>
+        </button>
+        <button mat-icon-button type="button" [disabled]="last" [attr.aria-label]="'Move ' + item.title + ' down'" (click)="move(index, 1)">
+          <mat-icon>arrow_downward</mat-icon>
+        </button>
+        <span class="spacer"></span>
+        <button mat-button type="button" [attr.aria-label]="'Delete ' + item.title" (click)="remove(index)">
+          <mat-icon>delete</mat-icon>
+          Delete
+        </button>
+      </mat-action-row>
+    </mat-expansion-panel>
+  }
+</mat-accordion>
+<button type="button" class="add" (click)="add()">
+  <mat-icon aria-hidden="true">add</mat-icon>
+  Add {{ option().itemLabel }}
 </button>

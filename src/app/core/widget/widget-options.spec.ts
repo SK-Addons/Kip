@@ -11,7 +11,8 @@ type PanelConfig = { controls: Control[] };
 const CONTROLS: ListOption<PanelConfig, Control> = {
   kind: 'list', key: 'controls', label: 'Controls', itemLabel: 'control',
   options: [{ kind: 'path', key: 'path', spec: ({ numeric }) => ({ pathType: numeric ? 'number' : 'boolean', supportsPut: true }) }],
-  newItem: { numeric: false, path: { path: null, source: 'default', sampleTime: 500 } }
+  newItem: { numeric: false, path: { path: null, source: 'default', sampleTime: 500 } },
+  row: ({ path }) => ({ icon: 'toggle_on', title: '', summary: path.path ?? '' })
 };
 
 describe('withListPaths', () => {

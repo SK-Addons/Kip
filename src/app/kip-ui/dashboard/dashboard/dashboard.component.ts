@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, DestroyRef, inject, OnDestroy, viewChild, effect, untracked, signal, computed } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, ElementRef, inject, OnDestroy, viewChild, effect, untracked, signal, computed } from '@angular/core';
 import { GestureDirective, GesturePoint, TOUCH_DOUBLE_TAP_MS } from '../../../core/input/gesture.directive';
 import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 import { GridstackComponent, NgGridStackNode, NgGridStackWidget, NgGridStackOptions, elementCB, GridItemCompHTMLElement, nodesCB } from 'gridstack/dist/angular';
@@ -24,7 +24,8 @@ import { WidgetHost2Component } from '../../widget-host/widget-host2/widget-host
 import { groupWidget } from '../../widget-host/group-widget/group-widget.definition';
 import { GroupWidgetComponent } from '../../widget-host/group-widget/group-widget.component';
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
-import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, GroupGridEngine, syncGroupCellHeight } from '../../../core/dashboard/gridstack.util';
+import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, GroupGridEngine, syncGroupCellHeight, watchGridHold } from '../../../core/dashboard/gridstack.util';
+import { signalDragHold } from '../../../core/input/drag-hold.directive';
 import { hideHandlesAround, isTooSmallForHandles, showHandlesAround } from './handles-out.util';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { DataService } from '../../../core/data/data.service';
@@ -120,6 +121,13 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     fromEvent(window, 'mousemove')
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.showFullGroup());
+
+    // A finger has held a widget long enough to move or resize it. Watched in edit mode only: the widgets change
+    // their classes as their data comes.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    effect(onCleanup => {
+      if (this.dashboard.isEditMode()) onCleanup(watchGridHold(host, signalDragHold));
+    });
 
     GridstackComponent.registerComponents([
       WidgetHost2Component,

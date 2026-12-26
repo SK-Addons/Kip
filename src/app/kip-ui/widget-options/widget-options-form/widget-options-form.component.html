@@ -23,7 +23,7 @@
           <options-error-label [label]="list.option.label" [invalid]="list.field().invalid()" />
         </ng-template>
         <div class="paths">
-          <list-option [option]="list.option" [field]="list.field" [choice]="pathChoice()" />
+          <list-option [option]="list.option" [field]="list.field" [choice]="pathChoice()" [(openId)]="list.open" />
           <ng-container *ngTemplateOutlet="ownPaths" />
         </div>
       </mat-tab>
@@ -82,7 +82,7 @@
         @if (row.kind === 'option') {
           <widget-option [option]="row.option" [field]="row.field" />
         } @else {
-          <list-option [option]="row.option" [field]="row.field" [choice]="pathChoice()" />
+          <list-option [option]="row.option" [field]="row.field" [choice]="pathChoice()" [(openId)]="row.open" />
         }
       }
     }

@@ -211,6 +211,26 @@ export interface ListOption<C extends object = object, I extends ListItem = List
   options: readonly (WidgetOption<I> | ItemPathOption<I>)[];
   /** A new item, before the user sets it. */
   newItem: Omit<I, 'id'>;
+  /** How an item shows in its row of the list, closed or open. */
+  row(item: I): ListRow;
+  /** Under "No controls yet", while the list is empty. "Add the first one to show it on the panel." by default. */
+  emptyText?: string;
+}
+
+/**
+ * The row of an item in its list: a Material Symbol for what it is, its name over a summary.
+ *
+ * @example { icon: 'toggle_on', title: 'Anchor Light', summary: 'Toggle · electrical.switches.anchor.state', color: 'blue' }
+ */
+export interface ListRow {
+  /** A Material Symbol, such as `toggle_on`. */
+  icon: string;
+  /** Its name; "New control" while empty. */
+  title: string;
+  /** What it is, on one line: its type, its path. */
+  summary: string;
+  /** A theme colour, such as `blue`, for its name. */
+  color?: string;
 }
 
 /** Options with a tab of their own. */

@@ -14,9 +14,10 @@ import { MatMenuHarness } from '@angular/material/menu/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatTabGroupHarness } from '@angular/material/tabs/testing';
 import { cloneDeep, get, merge } from 'lodash-es';
-import { EMPTY } from 'rxjs';
+import { EMPTY, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '../../../core/config/config.service';
+import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { DataService } from '../../../core/data/data.service';
 import { PathDiscoveryService } from '../../../core/data/path-discovery.service';
 import { UnitsService } from '../../../core/data/units.service';
@@ -24,6 +25,7 @@ import type { WidgetConfig } from '../../../core/widget/widget-config';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { AutopilotApiClientService } from '../../../core/signalk/autopilot-api-client.service';
 import { ThemeService } from '../../../core/theme/theme.service';
+import { ToastService } from '../../../core/ui/toast.service';
 import type { WidgetConfigFile } from '../../../core/widget/widget-definition';
 import type { WidgetOptions } from '../../../core/widget/widget-options';
 import type { WidgetPaths } from '../../../core/widget/widget-paths';
@@ -69,6 +71,8 @@ const DEVICE_PATHS = ['self.electrical.batteries.house.voltage', 'self.electrica
 
 describe('WidgetOptionsFormComponent', () => {
   const autopilotApi = { listDevices: vi.fn(), getInfo: vi.fn() };
+  const toast = vi.fn();
+  let undo = new Subject<void>();
   const close = vi.fn<(config?: WidgetConfig) => void>();
   const disablePathValidation = signal(false);
   let fixture: ComponentFixture<DialogShellComponent>;
@@ -116,6 +120,8 @@ describe('WidgetOptionsFormComponent', () => {
 
   beforeEach(() => {
     close.mockReset();
+    undo = new Subject<void>();
+    toast.mockReset().mockImplementation(() => ({ onAction: () => undo, dismiss: vi.fn() }));
     // Only the timer of the typing delay: the test harnesses need the others.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     disablePathValidation.set(false);
@@ -124,6 +130,8 @@ describe('WidgetOptionsFormComponent', () => {
       providers: [
         { provide: MAT_DIALOG_DATA, useFactory: () => data },
         { provide: MatDialogRef, useValue: { close } },
+        DragStateService,
+        { provide: ToastService, useValue: { show: toast } },
         {
           provide: PathDiscoveryService, useValue: {
             register: ({ patterns }: { patterns: string[] }) => patterns[0],
@@ -249,7 +257,8 @@ describe('WidgetOptionsFormComponent', () => {
       await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Controls/ });
       expect(form.dirty()).toBe(false);
 
-      await (await loader.getHarness(MatButtonHarness.with({ selector: 'list-option .add' }))).click();
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('list-option .add')!.click();
+      await fixture.whenStable();
 
       expect(form.dirty()).toBe(true);
     });
@@ -677,20 +686,60 @@ describe('WidgetOptionsFormComponent', () => {
     const control = (id: string, change: Partial<switchPanel.SwitchControl> = {}): switchPanel.SwitchControl => ({
       id, label: id, type: 'toggle', color: 'blue', numeric: false, path: { path: SWITCH, source: 'default', sampleTime: 500 }, ...change
     });
+    const element = () => fixture.nativeElement as HTMLElement;
+    const rows = () => [...element().querySelectorAll<HTMLElement>('list-option mat-expansion-panel-header')];
+    const openRow = async (title: string) => {
+      element().querySelector<HTMLElement>(`list-option mat-expansion-panel[aria-label="${title}"] mat-expansion-panel-header`)!.click();
+      await fixture.whenStable();
+    };
+    /** Opens the panel on its list, its first item open. */
     const openPanel = async (...controls: switchPanel.SwitchControl[]) => {
       await open(switchPanel, { controls });
       await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Controls/ });
+      if (controls.length) await openRow(controls[0].label);
     };
-    const press = async (name: string, index = 0) => {
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(`button[aria-label="${name}"]`)[index].click();
+    const press = async (name: string) => {
+      element().querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!.click();
       await fixture.whenStable();
     };
+    const add = async () => {
+      element().querySelector<HTMLButtonElement>('list-option .add')!.click();
+      await fixture.whenStable();
+    };
+    const hint = () => element().querySelector('list-option .hint')?.textContent?.trim();
     const savedControls = async () => ((await save()) as switchPanel.SwitchPanelConfig).controls;
 
-    it('adds an item, which needs its label and its path before Save', async () => {
+    it('says there is none yet, and how the list works', async () => {
       await openPanel();
 
-      await press('Add control');
+      expect(element().querySelector('list-option .empty')?.textContent).toContain('No controls yet');
+      expect(hint()).toBe('Tap a control to set it up. Press and drag to reorder.');
+      expect(element().querySelector('list-option .add')?.textContent?.trim()).toContain('Add control');
+    });
+
+    it('shows each item as a panel: what it is, its name and a summary; one opens at a time', async () => {
+      await open(switchPanel, { controls: [control('pump'), control('lamp', { type: 'indicator', path: { path: LAMP, source: 'default', sampleTime: 500 } })] });
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Controls/ });
+
+      expect(rows().map(row => [row.querySelector('.icon')?.textContent, row.querySelector('.title')?.textContent?.trim(), row.querySelector('.summary')?.textContent]))
+        .toEqual([['toggle_on', 'pump', `Toggle · ${SWITCH}`], ['lightbulb', 'lamp', `Indicator · ${LAMP}`]]);
+      expect(element().querySelector('list-option .items')?.classList).not.toContain('cdk-drop-list-disabled');
+
+      await openRow('pump');
+      await openRow('lamp');
+      expect(rows().map(row => row.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
+      expect(hint()).toBe('Use the arrows to move it, or close it to drag.');
+      // An item open: no drag, the arrows move it.
+      expect(element().querySelector('list-option .items')?.classList).toContain('cdk-drop-list-disabled');
+    });
+
+    it('adds an item open, which needs its label and its path before Save', async () => {
+      await openPanel();
+
+      await add();
+      expect(rows()[0].getAttribute('aria-expanded')).toBe('true');
+      expect(rows()[0].querySelector('.title')?.textContent).toContain('New control');
+      expect(rows()[0].querySelector('.summary')?.textContent).toBe('Label is required. Choose a path.');
       expect(await cannotSave()).toBe(true);
       expect(await errorsOf('Label')).toEqual(['Label is required.']);
       await (await input('Label')).setValue('Pump');
@@ -705,19 +754,49 @@ describe('WidgetOptionsFormComponent', () => {
       const lamp = control('lamp', { type: 'indicator', path: { path: LAMP, source: 'default', sampleTime: 500 } });
       await openPanel(control('pump'), lamp, control('fan'));
 
-      await press('Move control up in the list', 0);
-      await press('Delete control', 2);
+      expect(element().querySelector<HTMLButtonElement>('button[aria-label="Move pump up"]')?.disabled).toBe(true);
+      await openRow('lamp');
+      await press('Move lamp up');
+      await openRow('fan');
+      expect(element().querySelector<HTMLButtonElement>('button[aria-label="Move fan down"]')?.disabled).toBe(true);
+      await press('Delete fan');
 
       expect(await savedControls()).toEqual([lamp, control('pump')]);
+    });
+
+    it('puts a deleted item back in its place with Undo, keeping what was changed since', async () => {
+      await openPanel(control('pump'), control('fan'));
+
+      await press('Delete pump');
+      expect(toast).toHaveBeenCalledWith('pump deleted', 4000, true, 'message', 'Undo');
+      expect(rows().map(row => row.querySelector('.title')?.textContent?.trim())).toEqual(['fan']);
+      await openRow('fan');
+      await (await input('Label')).setValue('Vent');
+      undo.next();
+      await fixture.whenStable();
+
+      expect((await savedControls()).map(({ id, label }) => [id, label])).toEqual([['pump', 'pump'], ['fan', 'Vent']]);
     });
 
     it('keeps the field of an item on it when the list changes', async () => {
       await openPanel(control('pump'), control('fan'));
 
-      await press('Delete control', 0);
+      await press('Delete pump');
+      await openRow('fan');
       await (await input('Label')).setValue('Vent');
 
       expect((await savedControls()).map(({ id, label }) => [id, label])).toEqual([['fan', 'Vent']]);
+    });
+
+    it('opens the item with an error on Save', async () => {
+      await open(switchPanel, { controls: [control('pump'), control('fan', { path: { path: null, source: 'default', sampleTime: 500 } })] });
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: 'Display' });
+
+      expect(await cannotSave()).toBe(true);
+      await fixture.whenStable();
+
+      expect(rows().map(row => row.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
+      expect(rows()[1].querySelector('.summary')?.textContent).toBe('Choose a path.');
     });
 
     it('takes the source of a path once another option makes it suit', async () => {
@@ -785,7 +864,7 @@ describe('WidgetOptionsFormComponent', () => {
     it('says how many batteries a bank has', async () => {
       await open(bms);
       await showTab(/BMS/);
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Add bank"]')!.click();
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('list-option .add')!.click();
       await fixture.whenStable();
 
       expect(lineUnder('Battery Members')).toBe('No battery in this bank yet.');
@@ -807,7 +886,7 @@ describe('WidgetOptionsFormComponent', () => {
       await showTab(/BMS/);
 
       await pick('Battery Instances', 'house');
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Add bank"]')!.click();
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('list-option .add')!.click();
       await fixture.whenStable();
       await pick('Battery Members', 'start');
       await choose('Connection Mode', 'Series');

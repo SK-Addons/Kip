@@ -28,6 +28,9 @@ export const PATHS = {
   [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.electrical.batteries.*', 'Batteries')
 } satisfies WidgetPaths;
 
+const CONNECTION_MODES = [{ value: 'parallel', label: 'Parallel' }, { value: 'series', label: 'Series' }] as const;
+const batteries = (count: number): string => count ? `${count} ${count === 1 ? 'battery' : 'batteries'}` : 'No battery yet';
+
 const BANKS: ListOption<BmsConfig, ElectricalGroupConfig> = {
   kind: 'list', key: 'bms.groups', label: 'Battery Banks', itemLabel: 'bank',
   options: [
@@ -36,12 +39,14 @@ const BANKS: ListOption<BmsConfig, ElectricalGroupConfig> = {
       kind: 'devices', key: 'memberIds', label: 'Battery Members', root: 'electrical.batteries', asIds: true,
       noun: { one: 'battery', many: 'batteries' }, membersOf: 'bank'
     },
-    {
-      kind: 'select', key: 'connectionMode', label: 'Connection Mode',
-      choices: [{ value: 'parallel', label: 'Parallel' }, { value: 'series', label: 'Series' }]
-    }
+    { kind: 'select', key: 'connectionMode', label: 'Connection Mode', choices: CONNECTION_MODES }
   ],
-  newItem: { name: 'New Bank', memberIds: [], connectionMode: 'parallel' }
+  newItem: { name: 'New Bank', memberIds: [], connectionMode: 'parallel' },
+  row: ({ name, memberIds, connectionMode }) => ({
+    icon: 'battery_full', title: name,
+    summary: `${batteries(memberIds?.length ?? 0)} · ${CONNECTION_MODES.find(({ value }) => value === connectionMode)?.label ?? ''}`
+  }),
+  emptyText: 'Add the first one to show its batteries together.'
 };
 
 export const OPTIONS: WidgetOptions<BmsConfig> = [

@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, Component, computed, inject, InjectionToken, Injector, type Signal, signal } from '@angular/core';
 import { isEqual } from 'lodash-es';
+import { afterNextRender, Component, computed, inject, InjectionToken, Injector, type Signal, signal, type WritableSignal } from '@angular/core';
 import { FormField, form, type FieldTree, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -53,7 +53,14 @@ type DialogConfig = WidgetConfig & { paths: Record<string, IWidgetPath> };
 /** A line of a section: a hint, or an option or a list with its field. */
 type DisplayRow = OptionHint
   | { kind: 'option'; option: WidgetOption; field: FieldTree<unknown> }
-  | { kind: 'list'; option: ListOption; field: FieldTree<ListItem[]> };
+  | ({ kind: 'list' } & ListBlock);
+
+/** A list of items, and the id of the item open in it. */
+interface ListBlock {
+  option: ListOption;
+  field: FieldTree<ListItem[]>;
+  open: WritableSignal<string | null>;
+}
 
 /**
  * A block of the Display tab, or of a tab of the widget: a group of the widget as a section, or the options between
@@ -102,6 +109,7 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   private readonly settings = inject(ConfigService);
 
   private readonly options = this.dialog.widget.OPTIONS ?? [];
+  private readonly listBlocks = new Map<ListOption, ListBlock>();
   private readonly config = signal(resolvedConfig(this.dialog.widget, this.dialog.config) as DialogConfig);
   /** The paths the user can configure; the others belong to the widget's code. */
   private readonly pathKeys = Object.entries(this.config().paths ?? {})
@@ -235,8 +243,14 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     }
   }
 
-  private listOf(option: ListOption): { option: ListOption; field: FieldTree<ListItem[]> } {
-    return { option, field: fieldOf(this.form, option) as FieldTree<ListItem[]> };
+  /** A list, with the item open in it: kept while its tab is not shown, and opened on its first error by Save. */
+  private listOf(option: ListOption): ListBlock {
+    let list = this.listBlocks.get(option);
+    if (!list) {
+      list = { option, field: fieldOf(this.form, option) as FieldTree<ListItem[]>, open: signal<string | null>(null) };
+      this.listBlocks.set(option, list);
+    }
+    return list;
   }
 
   /** The part of a path that `path-option` edits: the rest of it is the widget's. */
@@ -300,6 +314,13 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     // one be in no tab.
     const leaf = field ? field().errorSummary()[0]?.fieldTree ?? field : this.form().errorSummary()[0]?.fieldTree;
     if (tab >= 0) this.selectedTab.set(tab);
+    // In the list of the error, its item opens, so that its field is there to take the focus.
+    const list = [...this.listBlocks.values()].find(({ field: items }) => (items as FieldTree<unknown>) === field);
+    if (list) {
+      const items = list.field;
+      const index = items().value().findIndex((_item, at) => items[at]().invalid());
+      if (index >= 0) list.open.set(items().value()[index].id);
+    }
     if (leaf) afterNextRender(() => leaf().focusBoundControl(), { injector: this.injector });
   }
 }
