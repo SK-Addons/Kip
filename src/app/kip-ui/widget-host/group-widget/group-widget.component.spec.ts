@@ -53,7 +53,7 @@ describe('GroupWidgetComponent', () => {
     fixture.componentRef.setInput('widgetProperties', {
       uuid: 'group-widget-test',
       type: 'group-widget',
-      config: { displayName: 'Batteries', color: 'blue' }
+      config: { title: 'Batteries', color: 'blue' }
     });
     const item = document.createElement('div');
     item.className = 'grid-stack-item';
@@ -97,7 +97,7 @@ describe('GroupWidgetComponent', () => {
     const moveControl = () => fixture.nativeElement.querySelector('.group-handle');
     expect(moveControl()).not.toBeNull();
 
-    fixture.componentRef.injector.get(WidgetRuntimeDirective).setRuntimeConfig({ showLabel: false });
+    fixture.componentRef.injector.get(WidgetRuntimeDirective).setRuntimeConfig({ showTitle: false });
     fixture.detectChanges();
     expect(fixture.nativeElement.classList).not.toContain('has-title');
     expect(moveControl()).not.toBeNull();
@@ -108,8 +108,8 @@ describe('GroupWidgetComponent', () => {
     dashboard.isEditMode.set(true);
   });
 
-  it.each([true, false])('opens its menu and its options from its move control, with a title: %s', showLabel => {
-    fixture.componentRef.injector.get(WidgetRuntimeDirective).setRuntimeConfig({ showLabel });
+  it.each([true, false])('opens its menu and its options from its move control, with a title: %s', showTitle => {
+    fixture.componentRef.injector.get(WidgetRuntimeDirective).setRuntimeConfig({ showTitle });
     fixture.detectChanges();
     const moveControl = fixture.debugElement.query(By.css('.group-handle'));
 
@@ -146,36 +146,36 @@ describe('GroupWidgetComponent', () => {
   });
 
   it('gives its edited options to a copy', () => {
-    widgetEdit.openOptions.mockImplementation(async (_type, _config, save) => save({ displayName: 'Engines', color: 'green' }));
+    widgetEdit.openOptions.mockImplementation(async (_type, _config, save) => save({ title: 'Engines', color: 'green' }));
 
     component.openOptions();
 
     const { widgetProperties } = component as unknown as { widgetProperties: () => { config: unknown } };
-    expect(widgetProperties().config).toMatchObject({ displayName: 'Engines', color: 'green' });
+    expect(widgetProperties().config).toMatchObject({ title: 'Engines', color: 'green' });
   });
 
   it('restores the saved title and colour when the edit is canceled', () => {
-    widgetEdit.openOptions.mockImplementation(async (_type, _config, save) => save({ displayName: 'Engines', color: 'green' }));
-    const { runtime } = component as unknown as { runtime: { options: () => { displayName: string } } };
+    widgetEdit.openOptions.mockImplementation(async (_type, _config, save) => save({ title: 'Engines', color: 'green' }));
+    const { runtime } = component as unknown as { runtime: { options: () => { title: string } } };
     const titleColor = () => fixture.nativeElement.querySelector('widget-title').style.color;
     component.openOptions();
     fixture.detectChanges();
-    expect(runtime.options().displayName).toBe('Engines');
+    expect(runtime.options().title).toBe('Engines');
     expect(titleColor()).toBe('var(--kip-green-color)');
 
     // Gridstack gives the saved widget back when the dashboard loads its saved layout.
     component.deserialize({
-      props: { widgetProperties: { type: 'group-widget', uuid: 'group-widget-test', config: { displayName: 'Batteries', color: 'blue' } } }
+      props: { widgetProperties: { type: 'group-widget', uuid: 'group-widget-test', config: { title: 'Batteries', color: 'blue' } } }
     });
     fixture.detectChanges();
 
-    expect(runtime.options().displayName).toBe('Batteries');
+    expect(runtime.options().title).toBe('Batteries');
     expect(titleColor()).toBe('var(--kip-blue-color)');
   });
 
   describe('its grid', () => {
-    const saveOptions = (options: { showLabel: boolean; displayName?: string }) => {
-      widgetEdit.openOptions.mockImplementation(async (_type, _config, save) => save({ displayName: 'Batteries', color: 'blue', ...options }));
+    const saveOptions = (options: { showTitle: boolean; title?: string }) => {
+      widgetEdit.openOptions.mockImplementation(async (_type, _config, save) => save({ title: 'Batteries', color: 'blue', ...options }));
       component.openOptions();
       fixture.detectChanges();
     };
@@ -185,7 +185,7 @@ describe('GroupWidgetComponent', () => {
       expect(fixture.nativeElement.classList).toContain('has-title');
     });
 
-    it.each([{ showLabel: false }, { showLabel: true, displayName: ' ' }])('gets the row of the title when the group has none: %o', options => {
+    it.each([{ showTitle: false }, { showTitle: true, title: ' ' }])('gets the row of the title when the group has none: %o', options => {
       saveOptions(options);
 
       expect(subGrid.opts.maxRow).toBe(10);
@@ -194,10 +194,10 @@ describe('GroupWidgetComponent', () => {
     });
 
     it('refuses a title when its widgets use all the rows', () => {
-      saveOptions({ showLabel: false });
+      saveOptions({ showTitle: false });
       subGrid.engine.nodes = [{ x: 0, y: 0, w: 5, h: 10 }];
 
-      saveOptions({ showLabel: true });
+      saveOptions({ showTitle: true });
 
       expect(widgetEdit.openOptions).toHaveBeenCalledTimes(2);
       expect(subGrid.opts.maxRow).toBe(10);
@@ -206,13 +206,13 @@ describe('GroupWidgetComponent', () => {
     });
 
     it('gives its free first row to a new title when a widget uses the last one', () => {
-      saveOptions({ showLabel: false });
+      saveOptions({ showTitle: false });
       const createNode = (y: number, h: number): GridStackNode => ({ x: 0, y, w: 5, h, el: document.createElement('div') });
       const low = createNode(6, 4);
       const high = createNode(1, 5);
       subGrid.engine.nodes = [low, high];
 
-      saveOptions({ showLabel: true });
+      saveOptions({ showTitle: true });
 
       // The highest first: the other way, gridstack would push it.
       expect(subGrid.update.mock.calls).toEqual([[high.el, { y: 0 }], [low.el, { y: 5 }]]);
@@ -224,8 +224,8 @@ describe('GroupWidgetComponent', () => {
     it('keeps its widgets in their cells when its title is hidden, then shown again', () => {
       subGrid.engine.nodes = [{ x: 0, y: 1, w: 5, h: 8, el: document.createElement('div') }];
 
-      saveOptions({ showLabel: false });
-      saveOptions({ showLabel: true });
+      saveOptions({ showTitle: false });
+      saveOptions({ showTitle: true });
 
       expect(subGrid.update).not.toHaveBeenCalled();
       expect(subGrid.opts.maxRow).toBe(9);
@@ -235,7 +235,7 @@ describe('GroupWidgetComponent', () => {
     it('does not move its widgets when the options of a group with a title change', () => {
       subGrid.engine.nodes = [{ x: 0, y: 3, w: 5, h: 4, el: document.createElement('div') }];
 
-      saveOptions({ showLabel: true, displayName: 'Engines' });
+      saveOptions({ showTitle: true, title: 'Engines' });
 
       expect(subGrid.update).not.toHaveBeenCalled();
     });

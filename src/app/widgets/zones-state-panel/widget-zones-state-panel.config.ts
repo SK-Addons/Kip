@@ -9,8 +9,8 @@ export interface ZoneControl extends ListItem {
 }
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Zones State Panel Label',
-  showLabel: true,
+  title: 'Zone States',
+  showTitle: true,
   filterSelfPaths: true,
   color: 'contrast',
   controls: [] as ZoneControl[]
@@ -21,14 +21,14 @@ export type ZonesStatePanelConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 const CONTROLS: ListOption<ZonesStatePanelConfig, ZoneControl> = {
   kind: 'list', key: 'controls', label: 'Controls', itemLabel: 'control',
   options: [
-    { kind: 'text', key: 'label', label: 'Label', placeholder: 'Enter a display label...', required: true },
+    { kind: 'text', key: 'label', label: 'Label', required: true },
     { kind: 'color', key: 'color', label: 'Color' },
     { kind: 'path', key: 'path', spec: () => ({ pathType: 'number', zonesOnlyPaths: true }) }
   ],
-  newItem: { label: '', color: 'contrast', path: NEW_PATH }
+  newItem: { label: '', color: 'contrast', path: NEW_PATH },
+  row: ({ label, color, path }) => ({ icon: 'traffic', title: label, color, summary: path.path || 'No path yet' })
 };
 
 export const OPTIONS: WidgetOptions<ZonesStatePanelConfig> = [
-  { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
   CONTROLS
 ];

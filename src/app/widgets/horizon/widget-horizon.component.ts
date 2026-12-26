@@ -172,7 +172,7 @@ export class WidgetHorizonComponent implements OnDestroy {
     return position === 'left' || position === 'right' ? position : 'bottom';
   });
 
-  protected readonly displayName = computed(() => this.config().displayName ?? '');
+  protected readonly title = computed(() => this.config().title ?? '');
   protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
   protected readonly dimColor = computed(() => paletteColorVar(this.colorRole(), 'dim'));
   protected readonly dimmerColor = computed(() => paletteColorVar(this.colorRole(), 'dimmer'));

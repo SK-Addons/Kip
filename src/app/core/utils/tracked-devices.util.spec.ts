@@ -32,7 +32,7 @@ describe('tracked devices', () => {
 
   it('puts every device family of a config in the current form, and leaves the rest', () => {
     const config = {
-      displayName: 'Power',
+      title: 'Power',
       charger: {
         trackedDevices: [{ id: 'c1', source: 'a', key: 'c1||a' }, { id: 'c1', source: 'b', key: 'c1||b' }],
         groups: [{ id: 'g', memberIds: ['c1||a', 'c1||b'] }]
@@ -42,7 +42,7 @@ describe('tracked devices', () => {
     };
     normalizeDeviceSelections(config);
     expect(config).toEqual({
-      displayName: 'Power',
+      title: 'Power',
       charger: { trackedDevices: [{ id: 'c1' }], groups: [{ id: 'g', memberIds: ['c1'] }] },
       tank: { trackedDevices: [{ id: 'fuel.0' }] },
       paths: { devices: { path: 'self.electrical.chargers.*' } }

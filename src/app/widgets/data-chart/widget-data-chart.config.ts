@@ -3,7 +3,7 @@ import type { WidgetOptions } from '../../core/widget/widget-options';
 import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Chart Label',
+  title: 'Data Chart',
   color: 'contrast',
   filterSelfPaths: true,
   datachartPath: null as string | null,
@@ -20,7 +20,7 @@ export const DEFAULT_CONFIG = {
   showDatasetMinimumValueLine: false,
   showDatasetMaximumValueLine: false,
   showDatasetAverageValueLine: true,
-  showLabel: true,
+  showTitle: true,
   showTimeScale: false,
   startScaleAtZero: false,
   verticalChart: false,
@@ -35,7 +35,6 @@ export const DEFAULT_CONFIG = {
 export type DataChartConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<DataChartConfig> = [
-  { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
   {
     kind: 'group', label: 'Series', options: [
       { ...DECIMAL_PLACES, label: 'Value Decimal Places' },
@@ -49,14 +48,14 @@ export const OPTIONS: WidgetOptions<DataChartConfig> = [
     kind: 'group', label: 'Data Scale', options: [
       { kind: 'number', key: 'yScaleSuggestedMin', label: 'Suggested Min', enabledWhen: config => !config.enableMinMaxScaleLimit },
       { kind: 'number', key: 'yScaleSuggestedMax', label: 'Suggested Max', enabledWhen: config => !config.enableMinMaxScaleLimit },
-      { kind: 'toggle', key: 'enableMinMaxScaleLimit', label: 'Fixed Scale', remark: '(The scale is automatic otherwise)', wide: true },
+      { kind: 'toggle', key: 'enableMinMaxScaleLimit', label: 'Fixed Scale', remark: 'The scale is automatic otherwise', wide: true },
       { kind: 'number', key: 'yScaleMin', label: 'Min', required: true, enabledWhen: config => config.enableMinMaxScaleLimit === true },
       { kind: 'number', key: 'yScaleMax', label: 'Max', required: true, enabledWhen: config => config.enableMinMaxScaleLimit === true },
-      { kind: 'toggle', key: 'showYScale', label: 'Show Scale Ticks' },
+      { kind: 'toggle', key: 'showYScale', label: 'Show Ticks' },
       { kind: 'toggle', key: 'inverseYAxis', label: 'Inverse Scale' }
     ]
   },
-  { kind: 'group', label: 'Time Scale', options: [{ kind: 'toggle', key: 'showTimeScale', label: 'Show Scale Ticks' }] },
+  { kind: 'group', label: 'Time Scale', options: [{ kind: 'toggle', key: 'showTimeScale', label: 'Show Ticks' }] },
   {
     kind: 'group', label: 'Dataset', options: [
       { kind: 'toggle', key: 'showDatasetMaximumValueLine', label: 'Show Maximum' },
@@ -66,14 +65,22 @@ export const OPTIONS: WidgetOptions<DataChartConfig> = [
   },
   {
     kind: 'tab', label: 'Dataset', options: [
-      { kind: 'own', key: 'datachartPath', load: () => import('./dataset-option/dataset-option.component').then(m => m.DATASET) },
-      { kind: 'hint', text: 'Time scale and duration set how much history the chart shows (the chart window). Data is sampled to keep roughly 120 points across the window; very short windows may show fewer points for performance.' },
       {
-        kind: 'select', key: 'timeScale', label: 'Time Scale',
-        choices: [{ value: 'day', label: 'Days' }, { value: 'hour', label: 'Hours' }, { value: 'minute', label: 'Minutes' }, { value: 'second', label: 'Seconds' }]
+        kind: 'group', label: 'Charted Path', options: [
+          { kind: 'own', key: 'datachartPath', load: () => import('./dataset-option/dataset-option.component').then(m => m.DATASET) }
+        ]
       },
-      { kind: 'number', key: 'period', label: 'Duration', min: 1, maxFor: config => config.timeScale === 'day' ? 365 : 60, required: true },
-      { kind: 'hint', text: 'When the time scale is minutes or longer, the Data Chart can be pre-filled with historical data. See Help, History API.' }
+      {
+        kind: 'group', label: 'Chart Window',
+        hint: 'Time Scale and Duration set how much history the chart shows, sampled to about 120 points: a very short window may show fewer. From minutes up, the chart starts with the history of the path (Help, History API).',
+        options: [
+          {
+            kind: 'select', key: 'timeScale', label: 'Time Scale',
+            choices: [{ value: 'day', label: 'Days' }, { value: 'hour', label: 'Hours' }, { value: 'minute', label: 'Minutes' }, { value: 'second', label: 'Seconds' }]
+          },
+          { kind: 'number', key: 'period', label: 'Duration', min: 1, maxFor: config => config.timeScale === 'day' ? 365 : 60, required: true }
+        ]
+      }
     ]
   }
 ];

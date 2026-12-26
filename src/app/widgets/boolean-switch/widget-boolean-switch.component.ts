@@ -31,8 +31,8 @@ export class WidgetBooleanSwitchComponent {
     (this.config()?.controls ?? []).map(control => ({ ...control, value: this.readings().get(control.id) })));
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.config()?.color ?? 'contrast');
-  protected readonly displayName = computed(() => this.config()?.displayName ?? '');
-  protected readonly showTitle = computed(() => this.config()?.showLabel !== false);
+  protected readonly title = computed(() => this.config()?.title ?? '');
+  protected readonly showTitle = computed(() => this.config()?.showTitle !== false);
 
   constructor() {
     effect(() => {
@@ -57,6 +57,6 @@ export class WidgetBooleanSwitchComponent {
   protected operate({ numeric, path }: SwitchControl, value: boolean): void {
     if (!this.config()?.putEnable || !path.path) return;
     const command = numeric ? Number(value) : value;
-    this.signalkRequestsService.putRequest(path.path, command, this.id(), `Toggle Widget ${this.displayName() || 'Switch Panel'}`);
+    this.signalkRequestsService.putRequest(path.path, command, this.id(), `Toggle Widget ${this.title() || 'Switch Panel'}`);
   }
 }

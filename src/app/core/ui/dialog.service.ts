@@ -38,12 +38,12 @@ export interface IWidgetChoice {
 const SHELL_PANEL = 'kip-dialog-shell';
 /**
  * Add Widget and the options of a widget: one size for every step, so the dialog does not jump; full screen on a phone
- * (`styles.scss`), where the body's content pads itself. The shell asks before losing changes (`confirmDiscard`).
+ * (`styles.scss`), where the body's content pads itself.
  */
 const FLOW_DIALOG: MatDialogConfig = {
   panelClass: [SHELL_PANEL, 'kip-dialog-flow'],
   width: '760px',
-  height: '660px',
+  height: '760px',
   maxWidth: 'calc(100vw - 32px)',
   maxHeight: 'calc(100dvh - 32px)'
 };
@@ -104,7 +104,7 @@ export class DialogService {
   public openAddWidgetDialog(handle: (choice: IWidgetChoice) => Promise<void>): void {
     const list: DialogShellData = {
       title: 'Add Widget', content: WidgetsListComponent, inputs: { choose: (widget: WidgetDefinition) => handle(choiceOf(widget)) },
-      fullScreenOnPhone: true, confirmDiscard: () => this.confirmDiscard()
+      fullScreenOnPhone: true
     };
     const dialog = this.open<DialogShellComponent, DialogShellData, WidgetConfig | false>(DialogShellComponent, { ...FLOW_DIALOG, data: list });
     // Kept: the dialog forgets it once closed, and a choice can still be handled then.
@@ -138,17 +138,6 @@ export class DialogService {
       };
       shell.show({ ...form.step(config, title, true), action: 'Add', back });
     });
-  }
-
-  /** Asks whether to lose the changes made in a widget's options. Escape keeps editing. */
-  private confirmDiscard(): Promise<boolean> {
-    const question = this.open<DialogChoiceComponent, IDialogChoiceData, boolean>(DialogChoiceComponent, {
-      data: { title: 'Discard changes?', message: ['The changes to this widget are lost.'], primaryLabel: 'Discard', secondaryLabel: 'Keep editing', textPrimary: true },
-      panelClass: SHELL_PANEL,
-      width: '312px',
-      maxWidth: 'calc(100vw - 32px)'
-    });
-    return firstValueFrom(question.afterClosed(), { defaultValue: false }).then(answer => answer === true);
   }
 
   /** The options form of a widget, its code and the widget's own controls loaded: whether it has anything to show, and its step in the dialog shell. */
@@ -357,7 +346,8 @@ export class DialogService {
    * use: only editing needs it.
    *
    * @param config The config to edit.
-   * @param title Title of the dialog, 'Widget Options' by default.
+   * @param title Title of the dialog: 'Options' after a subject, 'Widget Options' without one, by default.
+   * @param subject What it is about, before the title and a middle dot: the widget's title, cut first when the bar is short.
    * @param widget The widget's `.config.ts`: its `DEFAULT_CONFIG` gives the standard options, its `OPTIONS` the others, its
    * `PATHS` describe its paths.
    * @returns The dialog; it closes with the new config when the user saves. Undefined for a widget with nothing to set:
@@ -365,12 +355,12 @@ export class DialogService {
    * @example
    * const dialog = await this.dialog.openWidgetOptions(config, undefined, definition.config);
    */
-  public async openWidgetOptions(config: WidgetConfig, title?: string, widget: WidgetConfigFile = { DEFAULT_CONFIG: {} }): Promise<MatDialogRef<unknown, WidgetConfig> | undefined> {
+  public async openWidgetOptions(config: WidgetConfig, title?: string, widget: WidgetConfigFile = { DEFAULT_CONFIG: {} }, subject?: string): Promise<MatDialogRef<unknown, WidgetConfig> | undefined> {
     const form = await this.loadOptionsForm(widget);
     if (!form.hasOptions) return undefined;
     return this.open<DialogShellComponent, DialogShellData, WidgetConfig>(DialogShellComponent, {
       ...FLOW_DIALOG, closeOnNavigation: true,
-      data: { ...form.step(config, title ?? 'Widget Options'), fullScreenOnPhone: true, confirmDiscard: () => this.confirmDiscard() }
+      data: { ...form.step(config, title ?? (subject ? 'Options' : 'Widget Options')), subject, fullScreenOnPhone: true }
     });
   }
 

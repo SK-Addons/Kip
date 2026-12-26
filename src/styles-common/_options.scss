@@ -1,17 +1,7 @@
 // The text and sizes that the widget options share: their sections, grids and controls (widget-kit/options/), and the form
-// that holds them (kip-ui/widget-options/).
-
-// A line of supporting text among options, as tall as a row of a list: a hint, why a section is disabled.
-@mixin supporting-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  margin: 0;
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-on-surface-variant);
-}
+// that holds them (kip-ui/widget-options/). The help texts come with them (`_help-text.scss`).
+@forward 'help-text';
+@use 'help-text';
 
 // A two-line item, as a path in the list of paths: its name, then what it is in supporting text.
 @mixin item-name {
@@ -23,7 +13,19 @@
 @mixin item-detail {
   font: var(--mat-sys-body-small);
   letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-on-surface-variant);
+  color: help-text.$control-text-color;
+}
+
+// On a mat-chip-listbox of filter chips: Material 3's chips, 8px apart, each row as tall as a touch target.
+@mixin filter-chips {
+  ::ng-deep .mdc-evolution-chip-set__chips {
+    gap: 0 8px;
+    margin-left: 0;
+  }
+
+  mat-chip-option {
+    margin: 8px 0;
+  }
 }
 
 // An icon in a line of text: an error before a title, an info before a reason.
@@ -32,4 +34,40 @@
   width: 18px;
   height: 18px;
   font-size: 18px;
+}
+
+// A list of choices with their descriptions, as the paths of a Path field: Material 3's list item, each choice's name
+// (`.choice-headline`, Body Large in on-surface; a path has no space and breaks anywhere instead of being cut) over its
+// whole description (`.choice-supporting`), 8px above and under. The classes the panel's options use, in their component.
+@mixin choice-list {
+  .choice {
+    padding-block: 8px;
+  }
+
+  .choice-text {
+    @include choice-text;
+  }
+
+  .choice-headline {
+    font: var(--mat-sys-body-large);
+    letter-spacing: var(--mat-sys-body-large-tracking);
+    color: var(--mat-sys-on-surface);
+    overflow-wrap: anywhere;
+  }
+
+  .choice-supporting {
+    @include choice-supporting;
+  }
+}
+
+// The text of a two-line item, its name over what it is.
+@mixin choice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+// What an item is, under its name: Body Medium in on-surface-variant, as a section's text.
+@mixin choice-supporting {
+  @include help-text.section-text;
 }

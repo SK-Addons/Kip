@@ -45,8 +45,8 @@ export class WidgetMultiStateSwitchComponent {
   /** The control path's Signal K metadata: its possible values and whether it takes a PUT. */
   private readonly controlMeta = this.streams.metaOf('controlPath');
   protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
-  protected readonly displayName = computed(() => this.cfg().displayName ?? 'Switch Label');
-  protected readonly showLabel = computed(() => this.cfg().showLabel ?? true);
+  protected readonly title = computed(() => this.cfg().title ?? 'Mode Switch');
+  protected readonly showTitle = computed(() => this.cfg().showTitle ?? true);
   private readonly controlPath = computed(() => this.getControlPath(this.cfg()));
 
   /** Name of the widget's colour. */
@@ -105,7 +105,7 @@ export class WidgetMultiStateSwitchComponent {
   protected select(option: ISkPossibleValue): void {
     const path = this.getControlPath(this.cfg());
     if (!path) return;
-    this.signalkRequestsService.putRequest(path, option.value, this.id(), `Multi-State Switch ${this.displayName()}`);
+    this.signalkRequestsService.putRequest(path, option.value, this.id(), `Multi-State Switch ${this.title()}`);
   }
 
   protected onOptionKey(event: Event, option: UiOption): void {

@@ -1,4 +1,5 @@
 import { Component, ElementRef, inject, OnDestroy, viewChild } from '@angular/core';
+import { DRAG_START_DELAY, DragHoldDirective } from '../../../core/input/drag-hold.directive';
 import { GestureDirective, WIDGET_EDIT_LONG_PRESS_MS } from '../../../core/input/gesture.directive';
 import { Dashboard, DashboardService } from '../../../core/dashboard/dashboard.service';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,12 +8,6 @@ import { CdkDropList, CdkDrag, CdkDragDrop, CdkDragMove } from '@angular/cdk/dra
 import { DashboardsBottomSheetComponent } from '../dashboards-bottom-sheet/dashboards-bottom-sheet.component';
 import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
-
-/**
- * Hold (ms) before a finger moves a dashboard tile, as gridstack waits on the dashboard: a quick swipe
- * over the tiles opens the side menus instead. A mouse moves the tile at once.
- */
-const TOUCH_DRAG_DELAY_MS = 300;
 
 /**
  * Band (px) at the top and bottom of the list where a dragged tile scrolls it. The CDK's own band is 5% of the
@@ -45,7 +40,7 @@ export function autoScrollStep(pointerY: number, top: number, bottom: number): n
 
 @Component({
   selector: 'dashboards-editor',
-  imports: [MatBottomSheetModule, MatIconModule, CdkDropList, CdkDrag, GestureDirective],
+  imports: [MatBottomSheetModule, MatIconModule, CdkDropList, CdkDrag, DragHoldDirective, GestureDirective],
   templateUrl: './dashboards-editor.component.html',
   styleUrl: './dashboards-editor.component.scss'
 })
@@ -55,7 +50,7 @@ export class DashboardsEditorComponent implements OnDestroy {
   protected _dashboard = inject(DashboardService);
   private _drag = inject(DragStateService);
   private _dialog = inject(DialogService);
-  protected readonly dragStartDelay = { touch: TOUCH_DRAG_DELAY_MS, mouse: 0 };
+  protected readonly dragStartDelay = DRAG_START_DELAY;
   /** As for the widgets on the dashboard: time to start moving a tile after the hold, before its menu opens. */
   protected readonly longPressMs = WIDGET_EDIT_LONG_PRESS_MS;
   /** True while the options of a dashboard are open */

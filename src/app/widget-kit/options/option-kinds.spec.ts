@@ -4,7 +4,7 @@ import { takesFullRow } from './option-kinds';
 describe('takesFullRow', () => {
   it('gives the whole row to a colour, devices and a widget\'s own control', () => {
     expect(takesFullRow({ kind: 'color', key: 'bgColor', label: 'Background Color' })).toBe(true);
-    expect(takesFullRow({ kind: 'devices', key: 'memberIds', label: 'Members', root: 'electrical.batteries' })).toBe(true);
+    expect(takesFullRow({ kind: 'devices', key: 'memberIds', label: 'Members', root: 'electrical.batteries', noun: { one: 'battery', many: 'batteries' } })).toBe(true);
     expect(takesFullRow({ kind: 'own', key: 'autopilot', load: () => Promise.reject(new Error('not loaded')) })).toBe(true);
   });
 

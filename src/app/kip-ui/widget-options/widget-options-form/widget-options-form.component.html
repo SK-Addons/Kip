@@ -10,8 +10,8 @@
         <ng-container *ngTemplateOutlet="optionBlocks; context: { $implicit: blocks }" />
         @if (unitPaths().length) {
           <options-section label="Units" [invalid]="unitsInvalid()">
-            @for (path of unitPaths(); track path.key) {
-              <path-unit [field]="settingsOf(path.field)" />
+            @for (path of unitPaths(); track path.key; let index = $index) {
+              <path-unit [field]="settingsOf(path.field)" [name]="unitNames()[index]" />
             }
           </options-section>
         }
@@ -23,8 +23,8 @@
           <options-error-label [label]="list.option.label" [invalid]="list.field().invalid()" />
         </ng-template>
         <div class="paths">
-          <list-option [option]="list.option" [field]="list.field" [choice]="pathChoice()" />
-          <ng-container *ngTemplateOutlet="ownPaths" />
+          <list-option [option]="list.option" [field]="list.field" [choice]="pathChoice()" [(openId)]="list.open" />
+          <ng-container *ngTemplateOutlet="ownPaths; context: { $implicit: true }" />
         </div>
       </mat-tab>
     }
@@ -51,7 +51,7 @@
               <path-option [field]="settingsOf(path.field)" [spec]="path.field().value()" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
             </options-section>
           }
-          <ng-container *ngTemplateOutlet="ownPaths" />
+          <ng-container *ngTemplateOutlet="ownPaths; context: { $implicit: pathFields.length > 1 }" />
         </div>
       </mat-tab>
     }
@@ -62,13 +62,19 @@
   @for (block of blocks; track $index) {
     @if (block.section; as section) {
       @if (section.shown()) {
-        <options-section [label]="section.group.label" [field]="section.checkbox" [hint]="section.group.hint"
+        <options-section [label]="section.title" [field]="section.checkbox" [hint]="section.group.hint" [flat]="section.group.flat"
           [invalid]="block.invalid()" [disabled]="section.disabled()" [disabledHint]="section.group.disabledHint">
           <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
         </options-section>
+        @if (block.ownPaths()) {
+          <ng-container *ngTemplateOutlet="ownPaths; context: { $implicit: false }" />
+        }
       }
     } @else {
       <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
+      @if (block.ownPaths()) {
+        <ng-container *ngTemplateOutlet="ownPaths; context: { $implicit: false }" />
+      }
     }
   }
 </ng-template>
@@ -76,21 +82,23 @@
 <ng-template #optionRows let-rows>
   <options-grid>
     @for (row of rows; track $index) {
-      @if (row.kind === 'hint') {
-        <p class="hint">{{ row.text }}</p>
-      } @else if (!row.field().hidden()) {
+      @if (!row.field().hidden()) {
         @if (row.kind === 'option') {
           <widget-option [option]="row.option" [field]="row.field" />
         } @else {
-          <list-option [option]="row.option" [field]="row.field" [choice]="pathChoice()" />
+          <list-option [option]="row.option" [field]="row.field" [choice]="pathChoice()" [(openId)]="row.open" />
         }
       }
     }
   </options-grid>
 </ng-template>
 
-<ng-template #ownPaths>
+<!-- At the end of the tab of the paths: one switch for every Path of the widget. -->
+<ng-template #ownPaths let-several>
   @if (ownPathsField) {
-    <mat-checkbox [formField]="ownPathsField">Restrict to own vessel</mat-checkbox>
+    <mat-slide-toggle class="own-paths" [formField]="ownPathsField" hideIcon>
+      <span>Restrict to own vessel</span>
+      <span class="own-paths-detail">Lists only this boat's paths in {{ several ? 'every Path of this widget' : 'Path' }}</span>
+    </mat-slide-toggle>
   }
 </ng-template>

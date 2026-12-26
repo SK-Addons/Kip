@@ -8,10 +8,10 @@ import type { PathSettings } from '../../../core/widget/widget-options';
 let nextId = 0;
 
 /**
- * The display unit of a path, as a row: the last part of the path, the whole path under it, and the unit to choose at
- * the end. An error of the unit takes the place of the path, so nothing moves. Its rules are in `pathRules`.
+ * The display unit of a path, as a row: its name (`pathNames()`, told apart from the other rows'), its error under it,
+ * and the unit to choose at the end. Its rules are in `pathRules`.
  *
- * @example <path-unit [field]="form.paths.numericPath" />
+ * @example <path-unit [field]="form.paths.numericPath" name="BelowKeel" />
  */
 @Component({
   selector: 'path-unit',
@@ -23,10 +23,11 @@ export class PathUnitComponent {
   private readonly units = inject(UnitsService);
 
   public readonly field = input.required<FieldTree<PathSettings>>();
+  /** What the row is named: the path's last part, or more of it where another row ends the same way. */
+  public readonly name = input.required<string>();
 
   protected readonly id = `path-unit-${nextId++}`;
   protected readonly path = computed(() => this.field().path().value() ?? '');
-  protected readonly leaf = computed(() => this.path().split('.').pop());
   protected readonly unitField = computed(() => this.field().convertUnitTo as FieldTree<string>);
   protected readonly error = computed(() => this.unitField()().errors()[0]?.message);
   protected readonly unitGroups = computed(() => this.unitField()().disabled() ? [] : this.units.getConversionsForPath(this.path()).conversions);

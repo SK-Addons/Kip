@@ -1,4 +1,4 @@
-<widget-layout [titleText]="displayNameSafe()" [color]="colorRole()">
+<widget-layout [titleText]="title()" [color]="colorRole()">
   <div class="slider" data-no-swipe [class.no-reading]="!hasReading()" [style.--pos]="fraction() * 100 + '%'" [style.--ctrl-color]="colors().color"
     [style.--chars]="knobChars()">
     <div
@@ -6,7 +6,7 @@
       class="track-area"
       role="slider"
       tabindex="0"
-      [attr.aria-label]="displayNameSafe()"
+      [attr.aria-label]="title()"
       aria-valuemin="0"
       aria-valuemax="100"
       [attr.aria-valuenow]="hasReading() ? percent() : null"

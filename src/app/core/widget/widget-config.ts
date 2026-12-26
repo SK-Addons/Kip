@@ -11,8 +11,10 @@ import { WidgetRuntimeDirective } from './widget-runtime.directive';
 export interface WidgetConfig {
   /** The keys of the widget. */
   [key: string]: unknown;
-  /** The name shown on the widget. The path chosen can give it. */
-  displayName?: string;
+  /** The title shown on the widget. The path chosen can give it. */
+  title?: string;
+  /** The widget shows its title. */
+  showTitle?: boolean;
   /** The name of its colour, for the title and the units. */
   color?: string;
   /** The widget does not colour its values by the zones of their paths. */

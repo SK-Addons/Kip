@@ -1,6 +1,6 @@
 <h3 #title class="title">
   @if (field(); as checkbox) {
-    <mat-checkbox class="title-checkbox" [formField]="checkbox" (change)="keepTitleInView()">
+    <mat-checkbox class="title-checkbox" [formField]="checkbox" [aria-describedby]="hint() ? hintId : ''" (change)="keepTitleInView()">
       <options-error-label [label]="label()" [invalid]="invalid()" />
     </mat-checkbox>
   } @else {
@@ -10,7 +10,12 @@
 @if (hint() || (isDisabled() && disabledHint()) || open()) {
   <div class="body">
     @if (hint(); as text) {
-      <p class="line">{{ text }}</p>
+      @if (field()) {
+        <!-- What the checkbox turns on: its hint, under its label, as a switch's remark under its label. -->
+        <p class="checkbox-hint" [id]="hintId">{{ text }}</p>
+      } @else {
+        <p class="line">{{ text }}</p>
+      }
     }
     @if (isDisabled() && disabledHint()) {
       <p class="line">

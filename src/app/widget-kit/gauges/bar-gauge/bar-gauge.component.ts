@@ -12,7 +12,7 @@ interface IBarMark { pos: number; minor: boolean; }
 
 /** Width of a Roboto tabular digit, in em. */
 const DIGIT_WIDTH_EM = 0.56;
-/** Zone strip thickness in px per unit of the highlightsWidth setting (5 -> 4px). */
+/** Zone strip thickness in px per unit of the zoneWidth setting (5 -> 4px). */
 const ZONE_WIDTH_SCALE = 0.8;
 const TWEEN = 'value';
 
@@ -42,7 +42,7 @@ export class BarGaugeComponent implements OnDestroy {
   public readonly minorTicks = input<number[]>([]);
   public readonly labelTicks = input<number[]>([]);
   public readonly highlights = input<IDataHighlight[]>([]);
-  /** Zone strip thickness (the gauge highlightsWidth setting). */
+  /** Zone strip thickness (the gauge zoneWidth setting). */
   public readonly zoneWidth = input<number>(5);
   /** Fill, marker and value colour. */
   public readonly color = input<string>('var(--kip-contrast-color)');

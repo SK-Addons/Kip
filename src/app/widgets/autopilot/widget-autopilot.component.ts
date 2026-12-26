@@ -113,7 +113,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  // Exposed for template access (displayName)
   protected readonly config = widgetConfig(DEFAULT_CONFIG, PATHS);
   private readonly streams = inject(WidgetDataDirective);
 
@@ -274,7 +273,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     type: 'widget-position',
     uuid: 'db473695-42b1-4435-9d3d-ac2f27bf9665',
     config: {
-      displayName: 'Next WPT',
+      title: 'Next WPT',
       paths: {
         longPath: { path: 'self.navigation.courseGreatCircle.nextPoint.position.longitude', source: 'default', sampleTime: 500, convertUnitTo: 'longitudeMin' },
         latPath: { path: 'self.navigation.courseGreatCircle.nextPoint.position.latitude', source: 'default', sampleTime: 500, convertUnitTo: 'latitudeMin' }
@@ -285,7 +284,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     type: 'widget-datetime',
     uuid: '544ca35d-18bf-4a90-9aa8-b12312e3fc60',
     config: {
-      displayName: 'ETA',
+      title: 'ETA',
       paths: { gaugePath: { path: 'self.navigation.course.calcValues.estimatedTimeOfArrival', source: 'default', sampleTime: 500 } },
       dateFormat: 'EEE HH:mm',
       dateTimezone: 'System Timezone -'
@@ -295,7 +294,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     type: 'widget-numeric',
     uuid: 'ee02ef2f-ee23-41a7-b0b1-0928dc28864d',
     config: {
-      displayName: 'DTWpt',
+      title: 'DTWpt',
       paths: { numericPath: { path: 'self.navigation.course.calcValues.distance', source: 'default', sampleTime: 500, convertUnitTo: 'nm' } }
     }
   };
@@ -303,7 +302,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     type: 'widget-numeric',
     uuid: '9234856b-7573-4154-a44f-3baf7c6f119c',
     config: {
-      displayName: 'XTE',
+      title: 'XTE',
       paths: { numericPath: { path: 'self.navigation.course.calcValues.crossTrackError', source: 'default', sampleTime: 500, convertUnitTo: 'm' } }
     }
   };

@@ -1,7 +1,11 @@
-import { Component, computed, DestroyRef, inject, input, signal, OnInit } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, type ElementRef, inject, input, signal, OnInit, viewChild } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
-import { MatIconRegistry } from '@angular/material/icon';
-import { MatTabsModule } from '@angular/material/tabs';
+import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { turnOnPlugins } from '../../../core/plugin/turn-on-plugins';
 import { SignalKConnectionService } from '../../../core/signalk/signalk-connection.service';
@@ -25,7 +29,7 @@ const delay = (ms: number): Promise<void> => new Promise(resolve => setTimeout(r
 
 @Component({
   selector: 'widgets-list',
-  imports: [MatTabsModule, WidgetListCardComponent],
+  imports: [MatButtonModule, MatChipsModule, MatFormFieldModule, MatIconModule, MatInputModule, KipResizeObserverDirective, WidgetListCardComponent],
   templateUrl: './widgets-list.component.html',
   styleUrl: './widgets-list.component.scss',
   // Back from the App Store, maybe with a plugin installed: the cards are read again.
@@ -46,16 +50,50 @@ export class WidgetsListComponent implements OnInit {
   protected readonly appStore = (plugin: string): string =>
     `${this.connection.serverUrl}/admin/#/apps/store?q=${encodeURIComponent(plugin)}`;
   private readonly destroyRef = inject(DestroyRef);
-  private readonly widgets = signal<WidgetWithPluginStatus[]>([]);
-  protected readonly categories = ['All', ...this._widgets.categories];
-  protected readonly selectedCategory = signal('All');
+  /** The widgets with their plugins' states; null until read. */
+  private readonly widgets = signal<WidgetWithPluginStatus[] | null>(null);
+  protected readonly loaded = computed(() => this.widgets() !== null);
+  protected readonly categories = this._widgets.categories;
+  /** The category chosen; none shows every widget. */
+  protected readonly category = signal<string | null>(null);
+  protected readonly query = signal('');
   protected readonly shownWidgets = computed(() => {
-    const category = this.selectedCategory();
-    return category === 'All' ? this.widgets() : this.widgets().filter(widget => widget.category === category);
+    const category = this.category();
+    const words = this.query().trim().toLowerCase();
+    return (this.widgets() ?? []).filter(widget => (!category || widget.category === category)
+      && (!words || [widget.name, widget.description, widget.category].some(text => text.toLowerCase().includes(words))));
   });
+  private readonly row = viewChild.required<ElementRef<HTMLElement>>('row');
+  /** Chips hidden on the left of the row, or on its right: their arrow shows. */
+  protected readonly moreLeft = signal(false);
+  protected readonly moreRight = signal(false);
+
+  constructor() {
+    // Its scroll is listened to outside the template: a scroll event would otherwise check the list at every frame, while
+    // the arrows change only when a side starts or stops hiding chips.
+    afterNextRender(() => {
+      const row = this.row().nativeElement;
+      const measure = (): void => this.measure();
+      row.addEventListener('scroll', measure, { passive: true });
+      this.destroyRef.onDestroy(() => row.removeEventListener('scroll', measure));
+    });
+  }
 
   ngOnInit(): void {
     void this.loadWidgets();
+  }
+
+  /** Which sides of the row of categories hide chips. */
+  protected measure(): void {
+    const { scrollLeft, clientWidth, scrollWidth } = this.row().nativeElement;
+    this.moreLeft.set(scrollLeft > 1);
+    this.moreRight.set(scrollLeft + clientWidth < scrollWidth - 1);
+  }
+
+  /** Scrolls the row of categories by most of its width. */
+  protected scrollCategories(direction: -1 | 1): void {
+    const row = this.row().nativeElement;
+    row.scrollBy({ left: direction * row.clientWidth * 0.8, behavior: 'smooth' });
   }
 
   private async loadWidgets(): Promise<void> {

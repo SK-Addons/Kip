@@ -52,7 +52,7 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## Setup UI
 
-- Device pickers are options of kind `devices`: they use the shared discovery, list each device once by id (no sources), save `{ id }` and compare selections by id.
+- Device pickers are options of kind `devices`: they use the shared discovery, list each device once by id (no sources), save `{ id }` and compare selections by id. The option names the device (`noun`), for the line under the chips that says what the widget shows.
 
 ## Tests
 

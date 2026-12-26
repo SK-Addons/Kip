@@ -100,7 +100,7 @@ export const OPTIONS: WidgetOptions<RacesteerConfig> = [
     kind: 'group', label: 'Wind Guides', options: [
       { kind: 'toggle', key: 'laylineEnable', label: 'Target Laylines', wide: true },
       { kind: 'toggle', key: 'windSectorEnable', label: 'Wind Sectors' },
-      { kind: 'number', key: 'windSectorWindowSeconds', label: 'Sector Duration (sec)', placeholder: 'Select or enter duration...', min: 1, max: 90 }
+      { kind: 'number', key: 'windSectorWindowSeconds', label: 'Sector Duration (sec)', min: 1, max: 90 }
     ]
   },
   {

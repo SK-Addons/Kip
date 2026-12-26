@@ -58,7 +58,7 @@ export class WidgetGaugeNgRadialComponent {
     return getHighlights(zones, theme, pathCfg.convertUnitTo ?? '', this.unitsService, scale.min, scale.max);
   });
 
-  protected displayName = computed(() => this.normalizedConfig().displayName ?? 'Gauge Label');
+  protected title = computed(() => this.normalizedConfig().title ?? 'Radial');
 
   protected unitLabel = computed(() => this.unitsService.getSymbol(this.gaugePathConfig()?.convertUnitTo));
 

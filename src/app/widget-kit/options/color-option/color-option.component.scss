@@ -1,0 +1,20 @@
+@use '../../../../styles-common/options';
+
+:host {
+  display: block;
+}
+
+// Over the swatches, as a field's label: Body Small, in the colour chosen.
+.name {
+  margin: 4px 0 6px;
+  @include options.item-detail;
+}
+
+// Under them, as a field's hint or error.
+.line {
+  @include options.control-hint;
+
+  &.error {
+    color: var(--mat-sys-error);
+  }
+}

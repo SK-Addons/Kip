@@ -1,5 +1,5 @@
-<widget-layout [titleText]="showTitle() ? displayName() : ''" [color]="colorRole()">
-  <div class="controls" [style.--rows]="controls().length || 1" role="group" [attr.aria-label]="displayName()">
+<widget-layout [titleText]="showTitle() ? title() : ''" [color]="colorRole()">
+  <div class="controls" [style.--rows]="controls().length || 1" role="group" [attr.aria-label]="title()">
     @for (control of controls(); track control.id) {
       <boolean-control class="control" [control]="control" [theme]="theme()" (toggleClick)="operate(control, $event)" />
     }

@@ -5,6 +5,8 @@ import type { HarnessLoader } from '@angular/cdk/testing';
 import { MatAutocompleteHarness } from '@angular/material/autocomplete/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatCheckboxHarness } from '@angular/material/checkbox/testing';
+import { MatChipOptionHarness } from '@angular/material/chips/testing';
+import { MatSlideToggleHarness } from '@angular/material/slide-toggle/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
@@ -12,9 +14,10 @@ import { MatMenuHarness } from '@angular/material/menu/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatTabGroupHarness } from '@angular/material/tabs/testing';
 import { cloneDeep, get, merge } from 'lodash-es';
-import { EMPTY } from 'rxjs';
+import { EMPTY, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '../../../core/config/config.service';
+import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { DataService } from '../../../core/data/data.service';
 import { PathDiscoveryService } from '../../../core/data/path-discovery.service';
 import { UnitsService } from '../../../core/data/units.service';
@@ -22,14 +25,17 @@ import type { WidgetConfig } from '../../../core/widget/widget-config';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { AutopilotApiClientService } from '../../../core/signalk/autopilot-api-client.service';
 import { ThemeService } from '../../../core/theme/theme.service';
+import { ToastService } from '../../../core/ui/toast.service';
 import type { WidgetConfigFile } from '../../../core/widget/widget-definition';
 import type { WidgetOptions } from '../../../core/widget/widget-options';
 import type { WidgetPaths } from '../../../core/widget/widget-paths';
 import * as horizon from '../../../widgets/horizon/widget-horizon.config';
 import * as numeric from '../../../widgets/numeric/widget-numeric.config';
 import * as switchPanel from '../../../widgets/boolean-switch/widget-boolean-switch.config';
+import * as zonesPanel from '../../../widgets/zones-state-panel/widget-zones-state-panel.config';
 import * as radial from '../../../widgets/gauge-ng-radial/widget-gauge-ng-radial.config';
 import * as steel from '../../../widgets/gauge-steel/widget-gauge-steel.config';
+import * as alternator from '../../../widgets/alternator/widget-alternator.config';
 import * as autopilot from '../../../widgets/autopilot/widget-autopilot.config';
 import * as bms from '../../../widgets/bms/widget-bms.config';
 import * as chart from '../../../widgets/data-chart/widget-data-chart.config';
@@ -38,6 +44,7 @@ import * as racerLine from '../../../widgets/racer-line/widget-racer-line.config
 import * as radar from '../../../widgets/ais-radar/widget-ais-radar.config';
 import * as solar from '../../../widgets/solar-charger/widget-solar-charger.config';
 import * as windsteer from '../../../widgets/windsteer/widget-windsteer.config';
+import * as label from '../../../widgets/label/widget-label.config';
 import { ensureTestIconsReady } from '../../../../test-helpers/icon-test-utils';
 import { DialogShellComponent, type DialogShellData } from '../../shared/dialog-shell/dialog-shell.component';
 import { loadOwnControls, WIDGET_OPTIONS_FORM_DATA, WidgetOptionsFormComponent } from './widget-options-form.component';
@@ -66,6 +73,8 @@ const DEVICE_PATHS = ['self.electrical.batteries.house.voltage', 'self.electrica
 
 describe('WidgetOptionsFormComponent', () => {
   const autopilotApi = { listDevices: vi.fn(), getInfo: vi.fn() };
+  const toast = vi.fn();
+  let undo = new Subject<void>();
   const close = vi.fn<(config?: WidgetConfig) => void>();
   const disablePathValidation = signal(false);
   let fixture: ComponentFixture<DialogShellComponent>;
@@ -85,6 +94,7 @@ describe('WidgetOptionsFormComponent', () => {
   };
   const numericWith = (path: object, config: object = {}) => open(numeric, { ...config, paths: { numericPath: path } });
   const checkbox = (label: string | RegExp) => loader.getHarness(MatCheckboxHarness.with({ label }));
+  const toggle = (label: string | RegExp) => loader.getHarness(MatSlideToggleHarness.with({ label }));
   const input = async (label: string) => (await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl(MatInputHarness))!;
   const select = async (label: string) => (await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl(MatSelectHarness))!;
   const errorsOf = async (label: string | RegExp) => (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getTextErrors();
@@ -112,6 +122,8 @@ describe('WidgetOptionsFormComponent', () => {
 
   beforeEach(() => {
     close.mockReset();
+    undo = new Subject<void>();
+    toast.mockReset().mockImplementation(() => ({ onAction: () => undo, dismiss: vi.fn() }));
     // Only the timer of the typing delay: the test harnesses need the others.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     disablePathValidation.set(false);
@@ -120,6 +132,8 @@ describe('WidgetOptionsFormComponent', () => {
       providers: [
         { provide: MAT_DIALOG_DATA, useFactory: () => data },
         { provide: MatDialogRef, useValue: { close } },
+        DragStateService,
+        { provide: ToastService, useValue: { show: toast } },
         {
           provide: PathDiscoveryService, useValue: {
             register: ({ patterns }: { patterns: string[] }) => patterns[0],
@@ -168,27 +182,26 @@ describe('WidgetOptionsFormComponent', () => {
     const known = { path: DEPTH, source: 'default', convertUnitTo: 'm' };
 
     it('saves what the user changed and keeps the rest of the config', async () => {
-      await numericWith(known, { displayName: 'Depth' });
+      await numericWith(known, { title: 'Depth' });
 
-      await (await input('Widget Label')).setValue('Keel');
+      await (await input('Title')).setValue('Keel');
       await (await input('Decimal Places')).setValue('2');
-      await (await checkbox('Show Min recorded value')).check();
-      await (await select('Color')).open();
-      await (await select('Color')).clickOptions({ text: 'Blue' });
+      await (await toggle('Show Min recorded value')).check();
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[role="radio"][aria-label="Blue"]')!.click();
 
       expect(await save()).toEqual({
         ...merge(cloneDeep(numeric.DEFAULT_CONFIG), { paths: { numericPath: known } }),
-        displayName: 'Keel', numDecimal: 2, showMin: true, color: 'blue'
+        title: 'Keel', numDecimal: 2, showMin: true, color: 'blue'
       });
     });
 
     it('saves from the Enter key in a field, as from Save', async () => {
       await numericWith(known);
 
-      await (await input('Widget Label')).setValue('Keel');
+      await (await input('Title')).setValue('Keel');
       (fixture.nativeElement as HTMLElement).querySelector('form')!.requestSubmit();
 
-      expect(close.mock.lastCall?.[0]).toMatchObject({ displayName: 'Keel' });
+      expect(close.mock.lastCall?.[0]).toMatchObject({ title: 'Keel' });
     });
 
     const selectedTab = async () => (await (await loader.getHarness(MatTabGroupHarness)).getSelectedTab()).getLabel();
@@ -230,27 +243,6 @@ describe('WidgetOptionsFormComponent', () => {
       expect(document.activeElement?.closest('path-option')).not.toBeNull();
     });
 
-    it('tells the dialog once the user changed something', async () => {
-      await numericWith(known);
-      const form = fixture.debugElement.query(node => node.componentInstance instanceof WidgetOptionsFormComponent).componentInstance as WidgetOptionsFormComponent;
-      expect(form.dirty()).toBe(false);
-
-      await (await input('Widget Label')).setValue('Keel');
-
-      expect(form.dirty()).toBe(true);
-    });
-
-    it('takes a change made with a button as a change too, and what it sets up on its own as none', async () => {
-      await open(switchPanel);
-      const form = fixture.debugElement.query(node => node.componentInstance instanceof WidgetOptionsFormComponent).componentInstance as WidgetOptionsFormComponent;
-      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Controls/ });
-      expect(form.dirty()).toBe(false);
-
-      await (await loader.getHarness(MatButtonHarness.with({ selector: 'list-option .add' }))).click();
-
-      expect(form.dirty()).toBe(true);
-    });
-
     it('does not save a number outside its limits, and says why', async () => {
       await numericWith(known);
 
@@ -262,15 +254,34 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await cannotSave()).toBe(true);
     });
 
-    it('disables an option that another one makes useless, and keeps its value', async () => {
-      await open(horizon, { gauge: { invertPitch: true } });
+    it('hides the options of a section whose checkbox is off, and keeps their values', async () => {
+      await open({
+        DEFAULT_CONFIG: { showGraph: true, invert: true, wrap: false },
+        OPTIONS: [
+          { kind: 'group', key: 'showGraph', label: 'Graph', options: [{ kind: 'toggle', key: 'invert', label: 'Invert' }] },
+          { kind: 'group', label: 'Text', options: [{ kind: 'toggle', key: 'wrap', label: 'Wrap' }] }
+        ]
+      });
 
-      await (await checkbox('Show Pitch')).uncheck();
+      await (await checkbox(/Graph/)).uncheck();
 
-      expect(await (await checkbox('Reverse Pitch Axis')).isDisabled()).toBe(true);
-      expect(await (await checkbox('Reverse Heel Axis')).isDisabled()).toBe(false);
+      expect(await loader.getAllHarnesses(MatSlideToggleHarness.with({ label: 'Invert' }))).toEqual([]);
+      expect(await (await toggle('Wrap')).isDisabled()).toBe(false);
+      expect(await save()).toMatchObject({ showGraph: false, invert: true });
+    });
+
+    it('disables the reverse of an axis while the axis is hidden, and keeps its value', async () => {
+      await open(horizon, { gauge: { ...horizon.DEFAULT_CONFIG.gauge, showPitch: true, invertPitch: true } });
+
+      await (await toggle('Show Pitch')).uncheck();
+
+      expect(await (await toggle('Reverse Pitch Axis')).isDisabled()).toBe(true);
+      expect(await (await toggle('Reverse Heel Axis')).isDisabled()).toBe(!horizon.DEFAULT_CONFIG.gauge.showRoll);
       expect(get(await save(), 'gauge')).toMatchObject({ showPitch: false, invertPitch: true });
     });
+
+    // An option by its text; the swatches by their name, which only screen readers get.
+    const nameOf = (option: Element) => option.querySelector('color-swatches')?.getAttribute('aria-label') ?? option.textContent;
 
     it('gives the standard options of the widget first, in Appearance, from the keys of its DEFAULT_CONFIG', async () => {
       await numericWith(known);
@@ -278,28 +289,89 @@ describe('WidgetOptionsFormComponent', () => {
       const options = [...appearance.querySelectorAll('widget-option')];
 
       expect(appearance.querySelector('h3')?.textContent?.trim()).toBe('Appearance');
-      expect(options.map(option => option.textContent)).toEqual([
-        expect.stringContaining('Widget Label'), expect.stringContaining('Color'), expect.stringContaining('Ignore Zones configuration')
+      expect(options.map(nameOf)).toEqual([
+        expect.stringContaining('Title'), expect.stringContaining('Color'), expect.stringContaining('Ignore Zones configuration')
+      ]);
+    });
+
+    it('shows a shared section once, the options of each group that names it in their order, in a tab too', async () => {
+      await open({
+        DEFAULT_CONFIG: { a: false, b: false, c: false, d: false },
+        OPTIONS: [
+          { kind: 'group', section: 'readout', options: [{ kind: 'toggle', key: 'a', label: 'A' }] },
+          { kind: 'group', label: 'Own', options: [{ kind: 'toggle', key: 'b', label: 'B' }] },
+          { kind: 'group', section: 'readout', options: [{ kind: 'toggle', key: 'c', label: 'C' }] },
+          { kind: 'tab', label: 'More', options: [{ kind: 'group', section: 'appearance', options: [{ kind: 'toggle', key: 'd', label: 'D' }] }] }
+        ]
+      });
+      const sections = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')]
+        .map(section => [section.querySelector('h3')?.textContent?.trim(), ...[...section.querySelectorAll('widget-option')].map(option => option.textContent?.trim())]);
+
+      expect(sections()).toEqual([['Readout', 'A', 'C'], ['Own', 'B']]);
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: 'More' });
+      expect(sections()).toContainEqual(['Appearance', 'D']);
+    });
+
+    it('keeps what a later group says of a shared section, and a section that has only its checkbox', async () => {
+      await open({
+        DEFAULT_CONFIG: { a: false, showB: true },
+        OPTIONS: [
+          { kind: 'group', section: 'layout', options: [{ kind: 'toggle', key: 'a', label: 'A' }] },
+          { kind: 'group', section: 'layout', hint: 'How it is laid out.', options: [] },
+          { kind: 'group', key: 'showB', label: 'B', options: [] }
+        ]
+      });
+      const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
+
+      expect(sections.map(section => section.querySelector('h3')?.textContent?.trim())).toEqual(['Layout', 'B']);
+      expect(sections[0].textContent).toContain('How it is laid out.');
+      expect(await (await checkbox('B')).isChecked()).toBe(true);
+    });
+
+    it('puts the options a widget declares in Appearance after the standard ones', async () => {
+      await open(label);
+      const [appearance] = (fixture.nativeElement as HTMLElement).querySelectorAll('options-section');
+
+      expect([...appearance.querySelectorAll('widget-option')].map(nameOf)).toEqual([
+        expect.stringContaining('Title'), 'Color', expect.stringContaining('Word wrap')
+      ]);
+    });
+
+    it('shows the Label\'s background colour while its section\'s checkbox is on', async () => {
+      await open(label);
+      expect(await (await checkbox('Background Color')).isChecked()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('color-swatches')).toHaveLength(1);
+
+      await (await checkbox('Background Color')).check();
+
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('color-swatches')).toHaveLength(2);
+      expect(await save()).toMatchObject({ showBgColor: true, bgColor: 'grey' });
+    });
+
+    it('puts Show Title under Title, before Color', async () => {
+      await open(chart);
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
+      const [appearance] = (fixture.nativeElement as HTMLElement).querySelectorAll('options-section');
+
+      expect([...appearance.querySelectorAll('widget-option')].map(nameOf)).toEqual([
+        expect.stringContaining('Title'), expect.stringContaining('Show Title'), expect.stringContaining('Color')
       ]);
     });
 
     it('gives no standard option whose key the widget does not have, even saved in an older config', async () => {
       const widget = { DEFAULT_CONFIG: { showMin: false }, OPTIONS: [{ kind: 'toggle', key: 'showMin', label: 'Show Min' }] } as const;
-      await open(widget, { displayName: 'Old', color: 'blue' });
+      await open(widget, { title: 'Old', color: 'blue' });
 
       expect(await loader.getAllHarnesses(MatFormFieldHarness)).toEqual([]);
-      expect(await save()).toEqual({ showMin: false, displayName: 'Old', color: 'blue' });
+      expect(await save()).toEqual({ showMin: false, title: 'Old', color: 'blue' });
     });
 
-    it('shows each group as a section, its hints inside it, in the order declared, then Units', async () => {
+    it('shows each group as a section, in the order declared, then Units', async () => {
       await open(windsteer);
       await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
-      const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
-      const textsOf = (section: Element): string[] => [...section.querySelectorAll('h3, .hint')].map(element => element.textContent?.trim() ?? '');
+      const titles = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section h3')].map(title => title.textContent?.trim());
 
-      expect(sections.map(textsOf)).toEqual([
-        ['Wind Guides'], ['Compass Markers', 'The markers below need Advanced Compass Mode.'], ['Corner Readouts'], ['Units']
-      ]);
+      expect(titles).toEqual(['Wind Guides', 'Corner Readouts', 'Advanced', 'Units']);
     });
 
     it('marks the section that holds an error', async () => {
@@ -338,8 +410,11 @@ describe('WidgetOptionsFormComponent', () => {
       await (await checkbox(/Background Graph/)).uncheck();
 
       expect(await labels()).toEqual([]);
-      expect(await loader.getAllHarnesses(MatCheckboxHarness.with({ label: 'Show Scale' }))).toEqual([]);
+      expect(await loader.getAllHarnesses(MatSlideToggleHarness.with({ label: 'Show Scale' }))).toEqual([]);
       expect((fixture.nativeElement as HTMLElement).querySelector('options-section')?.textContent).toContain('A chart behind the value.');
+      const hint = (fixture.nativeElement as HTMLElement).querySelector('options-section .checkbox-hint')!;
+      expect(hint.textContent?.trim()).toBe('A chart behind the value.');
+      expect((fixture.nativeElement as HTMLElement).querySelector('options-section input[type="checkbox"]')?.getAttribute('aria-describedby')).toBe(hint.id);
       expect(await save()).toMatchObject({ showGraph: false, graphMinutes: null, scale: true });
     });
 
@@ -357,12 +432,28 @@ describe('WidgetOptionsFormComponent', () => {
       const section = () => (fixture.nativeElement as HTMLElement).querySelector('options-section')!;
       expect(section().textContent).not.toContain('Needs Keep History.');
 
-      await (await checkbox('Keep History')).uncheck();
+      await (await toggle('Keep History')).uncheck();
 
       expect(await (await checkbox('Background Graph')).isDisabled()).toBe(true);
       expect(await (await input('Minutes')).isDisabled()).toBe(true);
       expect(section().textContent).toContain('Needs Keep History.');
       expect(await save()).toMatchObject({ history: false, showGraph: true, graphMinutes: 5 });
+    });
+
+    it('greys the whole of an option that another one makes useless, its hint included, and shows no error for it', async () => {
+      await open(windsteer, { laylineEnable: true, laylineAngle: 5 });
+      const angle = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('widget-option')]
+        .find(option => option.textContent?.includes('Optimal Close-hauled Angle'))!;
+      expect(await errorsOf('Optimal Close-hauled Angle')).not.toEqual([]);
+      expect(angle().classList).not.toContain('disabled');
+
+      await (await toggle('Close-hauled Lines')).uncheck();
+
+      expect(await (await input('Optimal Close-hauled Angle')).isDisabled()).toBe(true);
+      expect(angle().classList).toContain('disabled');
+      expect(angle().querySelector('.mat-form-field-disabled mat-hint')).not.toBeNull();
+      expect(await errorsOf('Optimal Close-hauled Angle')).toEqual([]);
+      expect(await (await input('Optimal Close-hauled Angle')).getValue()).toBe('5');
     });
 
     it('shows a section, or a tab, only while it has a meaning, and keeps its values', async () => {
@@ -389,12 +480,104 @@ describe('WidgetOptionsFormComponent', () => {
   });
 
   it('explains any option with a field, under it', async () => {
-    const kinds = ['text', 'number', 'select', 'color', 'unit'] as const;
+    const kinds = ['text', 'number', 'select', 'unit'] as const;
     const options = kinds.map(kind => ({ kind, key: `${kind}Key`, label: kind, hint: `About ${kind}`, choices: [] }));
-    await open({ DEFAULT_CONFIG: { textKey: '', numberKey: 1, selectKey: '', colorKey: 'blue', unitKey: 'm' }, OPTIONS: options });
+    await open({ DEFAULT_CONFIG: { textKey: '', numberKey: 1, selectKey: '', unitKey: 'm' }, OPTIONS: options });
 
     const fields = await loader.getAllHarnesses(MatFormFieldHarness);
     expect(await Promise.all(fields.map(field => field.getTextHints()))).toEqual(kinds.map(kind => [`About ${kind}`]));
+  });
+
+  describe('colour', () => {
+    const colorOf = { DEFAULT_CONFIG: { colorKey: 'blue' }, OPTIONS: [{ kind: 'color', key: 'colorKey', label: 'Bar Color', hint: 'The bar only.' }] } as const;
+    const swatches = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('color-swatches [role="radio"]')];
+    const option = () => (fixture.nativeElement as HTMLElement).querySelector('color-option')!;
+
+    it('shows the theme colours as swatches named by the option, the name of the one chosen over them, its hint under them', async () => {
+      await open(colorOf);
+
+      expect(swatches().map(swatch => swatch.getAttribute('aria-label'))).toEqual(['Contrast', 'Blue']);
+      expect(swatches().map(swatch => swatch.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+      expect(option().querySelector('color-swatches')?.getAttribute('aria-label')).toBe('Bar Color');
+      expect(option().querySelector('.name')?.textContent?.trim()).toBe('Blue');
+      expect(option().querySelector<HTMLElement>('.name')?.style.color).toBe('var(--kip-blue-color)');
+      expect(option().textContent).toContain('The bar only.');
+    });
+
+    it('chooses with a tap or the arrow keys, and saves the colour chosen', async () => {
+      await open(colorOf);
+
+      swatches()[0].click();
+      await fixture.whenStable();
+      expect(option().querySelector('.name')?.textContent?.trim()).toBe('Contrast');
+      swatches()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(swatches()[1]);
+      expect(await save()).toMatchObject({ colorKey: 'blue' });
+    });
+  });
+
+  describe('number', () => {
+    const hintsOf = async (label: string) => (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getTextHints();
+
+    it('shows its limits under it when it has no hint of its own', async () => {
+      await open({
+        DEFAULT_CONFIG: { places: 1, minutes: 5, start: 0, sector: 10 },
+        OPTIONS: [
+          { kind: 'number', key: 'places', label: 'Places', min: 0, max: 5 },
+          { kind: 'number', key: 'minutes', label: 'Minutes', min: 1 },
+          { kind: 'number', key: 'start', label: 'Start' },
+          { kind: 'number', key: 'sector', label: 'Sector', min: 1, max: 90, hint: 'Seconds of wind.' }
+        ]
+      });
+
+      expect(await hintsOf('Places')).toEqual(['From 0 to 5']);
+      expect(await hintsOf('Minutes')).toEqual(['At least 1']);
+      expect(await hintsOf('Start')).toEqual([]);
+      expect(await hintsOf('Sector')).toEqual(['Seconds of wind.']);
+    });
+
+    it('shows a limit that depends on another option as it changes', async () => {
+      await open({
+        DEFAULT_CONFIG: { inDays: false, period: 2 },
+        OPTIONS: [
+          { kind: 'toggle', key: 'inDays', label: 'In Days' },
+          { kind: 'number', key: 'period', label: 'Period', min: 1, maxFor: (config: { inDays: boolean }) => config.inDays ? 365 : 60 }
+        ]
+      });
+      expect(await hintsOf('Period')).toEqual(['From 1 to 60']);
+
+      await (await toggle('In Days')).check();
+
+      expect(await hintsOf('Period')).toEqual(['From 1 to 365']);
+    });
+  });
+
+  describe('switch', () => {
+    const graphOf = {
+      DEFAULT_CONFIG: { showGraph: false },
+      OPTIONS: [{ kind: 'toggle', key: 'showGraph', label: 'Show Graph', remark: 'Too many graphs may affect performance' }]
+    } as const;
+    const option = () => (fixture.nativeElement as HTMLElement).querySelector('toggle-option')!;
+
+    it('shows an on/off option as a switch, its remark under its label', async () => {
+      await open(graphOf);
+
+      expect(await (await toggle(/Show Graph/)).isChecked()).toBe(false);
+      expect(option().querySelector('.label')?.textContent?.trim()).toBe('Show Graph');
+      expect(option().querySelector('.remark')?.textContent?.trim()).toBe('Too many graphs may affect performance');
+    });
+
+    it('turns on with a tap on its label, and saves it', async () => {
+      await open(graphOf);
+
+      option().querySelector<HTMLElement>('.label')!.click();
+      await fixture.whenStable();
+
+      expect(await (await toggle(/Show Graph/)).isChecked()).toBe(true);
+      expect(await save()).toMatchObject({ showGraph: true });
+    });
   });
 
   describe('paths', () => {
@@ -411,6 +594,15 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await tab.getLabel()).toContain('(has errors)');
       expect(await errorsOf(/^Path/)).toEqual(['Choose a path.']);
       expect(await cannotSave()).toBe(true);
+    });
+
+    it('says in the error which paths the list offers, when only some are', async () => {
+      await open(zonesPanel);
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Controls/ });
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('list-option .add')!.click();
+      await fixture.whenStable();
+
+      expect(await errorsOf(/^Path/)).toEqual(['Choose a path with zones.']);
     });
 
     it('accepts an empty path when the widget can do without it, not an unknown one', async () => {
@@ -432,16 +624,16 @@ describe('WidgetOptionsFormComponent', () => {
 
       const saved = await save();
       expect(saved?.paths).toMatchObject({ numericPath: { path: DEPTH, source: 'default', convertUnitTo: 'feet', sampleTime: 500 } });
-      expect(saved).toMatchObject({ displayName: 'Keel Depth', displayScale: { lower: 3, upper: 60, type: 'linear' } });
+      expect(saved).toMatchObject({ title: 'Keel Depth', displayScale: { lower: 3, upper: 60, type: 'linear' } });
     });
 
-    it('sets the display unit of a chosen path in Units, at the end of Display', async () => {
+    it('sets the display unit of a chosen path in Units, at the end of Display, named by its last part', async () => {
       await numericWith({ path: DEPTH, source: 'default', convertUnitTo: 'm' });
       const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
       const units = sections.at(-1)!;
       expect(units.querySelector('h3')?.textContent?.trim()).toBe('Units');
-      expect(units.querySelector('path-unit')?.textContent).toContain('belowKeel');
-      expect(units.querySelector('path-unit')?.textContent).toContain(DEPTH);
+      expect(units.querySelector('path-unit .leaf')?.textContent).toBe('BelowKeel');
+      expect(units.querySelector('path-unit')?.textContent).not.toContain(DEPTH);
 
       const unit = await unitSelect();
       await unit.open();
@@ -473,7 +665,7 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await cannotSave()).toBe(true);
 
       await showData();
-      const source = await select('Data Source');
+      const source = await select('Source');
       await source.open();
       expect(await Promise.all((await source.getOptions()).map(option => option.getText()))).toEqual(['gps.1', 'gps.2']);
       await source.clickOptions({ text: 'gps.2' });
@@ -485,7 +677,7 @@ describe('WidgetOptionsFormComponent', () => {
       await numericWith({ path: 'self.gone', source: 'default', convertUnitTo: 'm' });
       await showData();
 
-      expect(await (await select('Data Source')).isDisabled()).toBe(true);
+      expect(await (await select('Source')).isDisabled()).toBe(true);
       expect(await (await input('Sample Time')).isDisabled()).toBe(true);
       await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
       expect(await (await unitSelect()).isDisabled()).toBe(true);
@@ -496,7 +688,9 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await cannotSave()).toBe(false);
 
       await showData();
-      await (await checkbox('Restrict to own vessel')).check();
+      const own = await toggle(/Restrict to own vessel/);
+      expect(await own.getLabelText()).toContain('Lists only this boat\'s paths in Path');
+      await own.check();
 
       expect(await cannotSave()).toBe(true);
     });
@@ -539,26 +733,52 @@ describe('WidgetOptionsFormComponent', () => {
 
       expect(await Promise.all((await paths.getOptions()).map(option => option.getText()))).toEqual([expect.stringContaining(DEPTH)]);
     });
+
+    it('lists each path over its whole description, in the taller list of choices', async () => {
+      await numericWith({ path: '' });
+      await showData();
+      const paths = await loader.getHarness(MatAutocompleteHarness);
+
+      await paths.enterText('self.environment');
+
+      const option = document.querySelector('.kip-choice-list mat-option')!;
+      expect(option.querySelector('.choice-headline')?.textContent?.trim()).toBe(DEPTH);
+      expect(option.querySelector('.choice-supporting')?.textContent?.trim()).toBe('Depth below keel');
+    });
   });
 
   it('shows and checks an option only while it has a meaning, and keeps its value', async () => {
     const labels = async () => Promise.all((await loader.getAllHarnesses(MatFormFieldHarness)).map(field => field.getLabel()));
     await open(radial, { paths: { gaugePath: { path: DEPTH, source: 'default', convertUnitTo: 'm' } }, gauge: { ...radial.DEFAULT_CONFIG.gauge!, subType: 'capacity', scaleStart: 400 } });
-    expect(await labels()).toContain('Progress Bar Start Angle');
-    expect(await labels()).not.toContain('Progress Bar Start Position');
-    expect(await errorsOf('Progress Bar Start Angle')).toEqual(['Enter a number from 1 to 360.']);
+    expect(await labels()).toContain('Start Angle');
+    expect(await labels()).not.toContain('Start Position');
+    expect(await errorsOf('Start Angle')).toEqual(['Enter a number from 1 to 360.']);
+    expect(await loader.getAllHarnesses(MatSlideToggleHarness.with({ label: 'Show Ticks' }))).toEqual([]);
 
     const type = await select('Gauge Type');
     await type.open();
     await type.clickOptions({ text: 'Measuring' });
 
-    expect(await labels()).toContain('Progress Bar Start Position');
-    expect(await labels()).not.toContain('Progress Bar Start Angle');
-    expect(get(await save(), 'gauge')).toMatchObject({ subType: 'measuring', scaleStart: 400 });
+    expect(await labels()).toContain('Start Position');
+    expect(await labels()).not.toContain('Start Angle');
+    expect(await loader.getAllHarnesses(MatSlideToggleHarness.with({ label: 'Show Ticks' }))).toHaveLength(1);
+    expect(get(await save(), 'gauge')).toMatchObject({ subType: 'measuring', scaleStart: 400, enableTicks: true });
+  });
+
+  it('puts the sections of a gauge in their order: Appearance, Readout, Scale, Layout, Units', async () => {
+    await open(steel, { paths: { gaugePath: { path: DEPTH, source: 'default', convertUnitTo: 'm' } } });
+    const titles = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section h3')].map(title => title.textContent?.trim());
+
+    expect(titles).toEqual(['Appearance', 'Readout', 'Scale', 'Layout', 'Units']);
+    expect(await Promise.all((await (await loader.getHarness(MatTabGroupHarness)).getTabs()).map(tab => tab.getLabel()))).toEqual(['Display', 'Data']);
   });
 
   it('gives options a tab of their own', async () => {
-    await open(steel, { paths: { gaugePath: { path: DEPTH, source: 'default', convertUnitTo: 'm' } } });
+    await open({
+      DEFAULT_CONFIG: { gauge: { radialSize: 'full' } },
+      OPTIONS: [{ kind: 'tab', label: 'Settings', options: [{ kind: 'select', key: 'gauge.radialSize', label: 'Dial Size',
+        choices: [{ value: 'quarter', label: '1/4' }, { value: 'full', label: 'Full' }] }] }]
+    });
 
     await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: 'Settings' });
     const size = await select('Dial Size');
@@ -572,20 +792,66 @@ describe('WidgetOptionsFormComponent', () => {
     const control = (id: string, change: Partial<switchPanel.SwitchControl> = {}): switchPanel.SwitchControl => ({
       id, label: id, type: 'toggle', color: 'blue', numeric: false, path: { path: SWITCH, source: 'default', sampleTime: 500 }, ...change
     });
+    const element = () => fixture.nativeElement as HTMLElement;
+    const rows = () => [...element().querySelectorAll<HTMLElement>('list-option mat-expansion-panel-header')];
+    const openRow = async (title: string) => {
+      element().querySelector<HTMLElement>(`list-option mat-expansion-panel[aria-label="${title}"] mat-expansion-panel-header`)!.click();
+      await fixture.whenStable();
+    };
+    /** Opens the panel on its list, its first item open. */
     const openPanel = async (...controls: switchPanel.SwitchControl[]) => {
       await open(switchPanel, { controls });
       await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Controls/ });
+      if (controls.length) await openRow(controls[0].label);
     };
-    const press = async (name: string, index = 0) => {
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(`button[aria-label="${name}"]`)[index].click();
+    const press = async (name: string) => {
+      element().querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!.click();
       await fixture.whenStable();
     };
+    const add = async () => {
+      element().querySelector<HTMLButtonElement>('list-option .add')!.click();
+      await fixture.whenStable();
+    };
+    const hint = () => element().querySelector('list-option .hint')?.textContent?.trim();
     const savedControls = async () => ((await save()) as switchPanel.SwitchPanelConfig).controls;
 
-    it('adds an item, which needs its label and its path before Save', async () => {
+    it('ends with the switch that restricts every Path of the widget to the own vessel', async () => {
       await openPanel();
 
-      await press('Add control');
+      expect(await (await toggle(/Restrict to own vessel/)).getLabelText()).toContain('Lists only this boat\'s paths in every Path of this widget');
+    });
+
+    it('says there is none yet, and how the list works', async () => {
+      await openPanel();
+
+      expect(element().querySelector('list-option .empty')?.textContent).toContain('No controls yet');
+      expect(hint()).toBe('Tap a control to set it up. Press and drag to reorder.');
+      expect(element().querySelector('list-option .add')?.textContent?.trim()).toContain('Add control');
+    });
+
+    it('shows each item as a panel: what it is, its name and a summary; one opens at a time', async () => {
+      await open(switchPanel, { controls: [control('pump'), control('lamp', { type: 'indicator', path: { path: LAMP, source: 'default', sampleTime: 500 } })] });
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Controls/ });
+
+      expect(rows().map(row => [row.querySelector('.icon')?.textContent, row.querySelector('.title')?.textContent?.trim(), row.querySelector('.summary')?.textContent]))
+        .toEqual([['toggle_on', 'pump', `Toggle · ${SWITCH}`], ['lightbulb', 'lamp', `Indicator · ${LAMP}`]]);
+      expect(element().querySelector('list-option .items')?.classList).not.toContain('cdk-drop-list-disabled');
+
+      await openRow('pump');
+      await openRow('lamp');
+      expect(rows().map(row => row.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
+      expect(hint()).toBe('Use the arrows to move it, or close it to drag.');
+      // An item open: no drag, the arrows move it.
+      expect(element().querySelector('list-option .items')?.classList).toContain('cdk-drop-list-disabled');
+    });
+
+    it('adds an item open, which needs its label and its path before Save', async () => {
+      await openPanel();
+
+      await add();
+      expect(rows()[0].getAttribute('aria-expanded')).toBe('true');
+      expect(rows()[0].querySelector('.title')?.textContent).toContain('New control');
+      expect(rows()[0].querySelector('.summary')?.textContent).toBe('Label is required. Choose a path that accepts commands.');
       expect(await cannotSave()).toBe(true);
       expect(await errorsOf('Label')).toEqual(['Label is required.']);
       await (await input('Label')).setValue('Pump');
@@ -600,19 +866,49 @@ describe('WidgetOptionsFormComponent', () => {
       const lamp = control('lamp', { type: 'indicator', path: { path: LAMP, source: 'default', sampleTime: 500 } });
       await openPanel(control('pump'), lamp, control('fan'));
 
-      await press('Move control up in the list', 0);
-      await press('Delete control', 2);
+      expect(element().querySelector<HTMLButtonElement>('button[aria-label="Move pump up"]')?.disabled).toBe(true);
+      await openRow('lamp');
+      await press('Move lamp up');
+      await openRow('fan');
+      expect(element().querySelector<HTMLButtonElement>('button[aria-label="Move fan down"]')?.disabled).toBe(true);
+      await press('Delete fan');
 
       expect(await savedControls()).toEqual([lamp, control('pump')]);
+    });
+
+    it('puts a deleted item back in its place with Undo, keeping what was changed since', async () => {
+      await openPanel(control('pump'), control('fan'));
+
+      await press('Delete pump');
+      expect(toast).toHaveBeenCalledWith('pump deleted', 4000, true, 'message', 'Undo');
+      expect(rows().map(row => row.querySelector('.title')?.textContent?.trim())).toEqual(['fan']);
+      await openRow('fan');
+      await (await input('Label')).setValue('Vent');
+      undo.next();
+      await fixture.whenStable();
+
+      expect((await savedControls()).map(({ id, label }) => [id, label])).toEqual([['pump', 'pump'], ['fan', 'Vent']]);
     });
 
     it('keeps the field of an item on it when the list changes', async () => {
       await openPanel(control('pump'), control('fan'));
 
-      await press('Delete control', 0);
+      await press('Delete pump');
+      await openRow('fan');
       await (await input('Label')).setValue('Vent');
 
       expect((await savedControls()).map(({ id, label }) => [id, label])).toEqual([['fan', 'Vent']]);
+    });
+
+    it('opens the item with an error on Save', async () => {
+      await open(switchPanel, { controls: [control('pump'), control('fan', { path: { path: null, source: 'default', sampleTime: 500 } })] });
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: 'Display' });
+
+      expect(await cannotSave()).toBe(true);
+      await fixture.whenStable();
+
+      expect(rows().map(row => row.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
+      expect(rows()[1].querySelector('.summary')?.textContent).toBe('Choose a path that accepts commands.');
     });
 
     it('takes the source of a path once another option makes it suit', async () => {
@@ -620,7 +916,7 @@ describe('WidgetOptionsFormComponent', () => {
 
       await typePath(NUMERIC);
       expect(await cannotSave()).toBe(true);
-      await (await checkbox('Use numeric path')).check();
+      await (await toggle('Use numeric path')).check();
       await fixture.whenStable();
 
       expect((await savedControls())[0].path).toEqual({ path: NUMERIC, source: 'default', sampleTime: 500 });
@@ -637,7 +933,7 @@ describe('WidgetOptionsFormComponent', () => {
 
       await typePath(SWITCH);
       expect(await cannotSave()).toBe(false);
-      await (await checkbox('Use numeric path')).check();
+      await (await toggle('Use numeric path')).check();
       expect(await cannotSave()).toBe(true);
     });
   });
@@ -659,14 +955,54 @@ describe('WidgetOptionsFormComponent', () => {
   });
 
   describe('devices', () => {
+    const chips = async (label: string) => (await loader.getChildLoader(`mat-chip-listbox[aria-label="${label}"]`)).getAllHarnesses(MatChipOptionHarness);
+    const chip = async (label: string, text: string | RegExp) =>
+      (await loader.getChildLoader(`mat-chip-listbox[aria-label="${label}"]`)).getHarness(MatChipOptionHarness.with({ text }));
+    const pick = async (label: string, text: string | RegExp) => (await chip(label, text)).toggle();
+    const lineUnder = (label: string) => (fixture.nativeElement as HTMLElement)
+      .querySelector(`mat-chip-listbox[aria-label="${label}"]`)?.nextElementSibling?.textContent?.trim();
+
+    it('shows each device found as a chip, and says what the widget shows with those chosen', async () => {
+      await open(bms);
+      await showTab(/BMS/);
+
+      // Without an outline, as every devices' tab.
+      expect((fixture.nativeElement as HTMLElement).querySelector('devices-option options-section')?.classList).toContain('flat');
+      expect(await Promise.all((await chips('Battery Instances')).map(option => option.getText()))).toEqual(['house', 'start']);
+      expect(lineUnder('Battery Instances')).toBe('None chosen: shows every battery found, new ones too.');
+      await pick('Battery Instances', 'house');
+      expect(await (await chip('Battery Instances', 'house')).isSelected()).toBe(true);
+      expect(lineUnder('Battery Instances')).toBe('Shows only the batteries chosen.');
+    });
+
+    it('says how many batteries a bank has', async () => {
+      await open(bms);
+      await showTab(/BMS/);
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('list-option .add')!.click();
+      await fixture.whenStable();
+
+      expect(lineUnder('Battery Members')).toBe('No battery in this bank yet.');
+      await pick('Battery Members', 'house');
+      await pick('Battery Members', 'start');
+      expect(lineUnder('Battery Members')).toBe('2 in this bank.');
+    });
+
+    it('says when no device is found yet', async () => {
+      await open(alternator);
+      await showTab('Alternators');
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('devices-option [role="status"]')?.textContent?.trim())
+        .toBe('No alternators found yet. They show here once Signal K sends their data.');
+    });
+
     it('saves the devices chosen and the banks made of them', async () => {
       await open(bms);
       await showTab(/BMS/);
 
-      await choose('Battery Instances', 'house');
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Add bank"]')!.click();
+      await pick('Battery Instances', 'house');
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('list-option .add')!.click();
       await fixture.whenStable();
-      await choose('Battery Members', 'start');
+      await pick('Battery Members', 'start');
       await choose('Connection Mode', 'Series');
 
       expect(get(await save(), 'bms')).toEqual({
@@ -679,9 +1015,10 @@ describe('WidgetOptionsFormComponent', () => {
       await open(bms, { bms: { trackedDevices: [{ id: 'spare' }] } });
       await showTab(/BMS/);
 
-      await choose('Battery Instances', 'house');
+      expect(await (await chip('Battery Instances', 'spare · not found now')).isSelected()).toBe(true);
+      await pick('Battery Instances', 'house');
       expect(get(await save(), 'bms.trackedDevices')).toEqual([{ id: 'house' }, { id: 'spare' }]);
-      await choose('Battery Instances', 'spare');
+      await pick('Battery Instances', /^spare/);
       expect(get(await save(), 'bms.trackedDevices')).toEqual([{ id: 'house' }]);
     });
 
@@ -689,13 +1026,13 @@ describe('WidgetOptionsFormComponent', () => {
       await open(solar);
       await showTab(/Solar/);
       const names = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.name')].map(name => name.textContent);
-      expect(names()).toEqual(['bow', 'roof']);
+      expect(names()).toEqual(['Bow', 'Roof']);
 
-      await choose('Charger Instances', 'roof');
-      expect(names()).toEqual(['roof']);
-      await (await input('Array Rated Power (W)')).setValue('-1');
+      await pick('Charger Instances', 'roof');
+      expect(names()).toEqual(['Roof']);
+      await (await input('Array Rated Power')).setValue('-1');
       expect(await cannotSave()).toBe(true);
-      await (await input('Array Rated Power (W)')).setValue('400');
+      await (await input('Array Rated Power')).setValue('400');
 
       expect(get(await save(), 'solarCharger.optionsById.roof')).toEqual({ arrayRatedPowerW: 400 });
     });
@@ -705,19 +1042,31 @@ describe('WidgetOptionsFormComponent', () => {
       await showTab(/Solar/);
       expect(await cannotSave()).toBe(true);
 
-      await choose('Charger Instances', 'bow');
+      await pick('Charger Instances', 'bow');
 
       expect(await cannotSave()).toBe(false);
     });
+  });
+
+  it('keeps a saved type of vessel that has no chip', async () => {
+    await open(radar, { ais: { filters: { vesselTypes: ['vessel/spare'] } } });
+    await showTab('Filter');
+
+    await (await loader.getHarness(MatChipOptionHarness.with({ text: 'Fishing' }))).toggle();
+
+    expect(get(await save(), 'ais.filters.vesselTypes')).toEqual(['vessel/spare', 'vessel/fishing']);
   });
 
   it('hides the types of vessels chosen', async () => {
     await open(radar);
     await showTab('Filter');
 
-    await (await checkbox('Pleasure Craft')).check();
-    await (await checkbox('All AtoN')).check();
+    const line = () => (fixture.nativeElement as HTMLElement).querySelector('vessel-types-option .line')?.textContent;
+    expect(line()).toBe('None chosen: shows every type.');
+    await (await loader.getHarness(MatChipOptionHarness.with({ text: 'Pleasure Craft' }))).toggle();
+    await (await toggle('All AtoN')).check();
 
+    expect(line()).toBe('Hides the types chosen.');
     expect(get(await save(), 'ais.filters')).toMatchObject({ allAton: true, vesselTypes: ['vessel/pleasurecraft'] });
   });
 
@@ -755,6 +1104,9 @@ describe('WidgetOptionsFormComponent', () => {
 
       await choose('Target Autopilot', '_Default');
 
+      // What Signal K found, in the hint of the field and a hint line under it.
+      expect(await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: 'Target Autopilot' }))).getTextHints()).toEqual(['autopilot · API v2']);
+      expect((fixture.nativeElement as HTMLElement).querySelector('autopilot-option .line')?.textContent?.trim()).toBe('Modes: auto, wind');
       expect(get(await save(), 'autopilot')).toMatchObject({ apiVersion: 'v2', pluginId: 'autopilot', instanceId: '_default', modes: ['auto', 'wind'] });
     });
   });
@@ -763,7 +1115,12 @@ describe('WidgetOptionsFormComponent', () => {
     it('takes the source of the path chosen, and asks for its unit', async () => {
       await open(chart);
       await showTab(/Dataset/);
-      expect(await errorsOf('Signal K Path')).toEqual(['Choose a path.']);
+      expect(await errorsOf(/^Path/)).toEqual(['Choose a path.']);
+      // As in Data, the switch of the own vessel, right under the path.
+      expect(await (await toggle(/Restrict to own vessel/)).getLabelText()).toContain('Lists only this boat\'s paths in Path');
+      const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
+      expect(sections.map(section => section.querySelector('h3')?.textContent?.trim())).toEqual([expect.stringContaining('Charted Path'), 'Chart Window']);
+      expect(sections[0].nextElementSibling?.matches('mat-slide-toggle')).toBe(true);
 
       await typePath(DEPTH);
       expect(await cannotSave()).toBe(true);
@@ -804,7 +1161,7 @@ describe('WidgetOptionsFormComponent', () => {
       await open(chart, { datachartPath: DEPTH, datachartSource: 'default', convertUnitTo: 'm' });
       expect(await cannotSave()).toBe(false);
 
-      await (await checkbox(/Fixed Scale/)).check();
+      await (await toggle(/Fixed Scale/)).check();
       expect(await cannotSave()).toBe(true);
       await (await input('Min')).setValue('0');
       await (await input('Max')).setValue('20');

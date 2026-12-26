@@ -49,7 +49,7 @@ export class WidgetGaugeNgCompassComponent {
   ];
 
   protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
-  protected displayName = computed(() => this.cfg().displayName ?? '');
+  protected title = computed(() => this.cfg().title ?? '');
   private gaugePathConfig = computed(() => this.cfg().paths?.gaugePath);
   protected mode = computed(() => this.cfg().gauge?.subType === 'marineCompass' ? 'card' : 'needle');
 

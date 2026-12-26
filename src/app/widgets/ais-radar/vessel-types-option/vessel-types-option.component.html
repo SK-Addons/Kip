@@ -1,3 +1,7 @@
-@for (type of types; track type.key) {
-  <mat-checkbox [checked]="field()().value().includes(type.key)" (change)="toggle(type.key, $event.checked)">{{ type.label }}</mat-checkbox>
-}
+<!-- Material 3's filter chips, as the devices of a widget: a type chosen is hidden. -->
+<mat-chip-listbox multiple [value]="field()().value()" (change)="choose($event.value)" aria-label="Types of vessels" [attr.aria-describedby]="lineId">
+  @for (type of types; track type.key) {
+    <mat-chip-option [value]="type.key">{{ type.label }}</mat-chip-option>
+  }
+</mat-chip-listbox>
+<p class="line" [id]="lineId">{{ field()().value().length ? 'Hides the types chosen.' : 'None chosen: shows every type.' }}</p>

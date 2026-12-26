@@ -72,7 +72,7 @@ describe('savedConfig', () => {
   });
 
   it('saves the config as it is for a widget without PATHS', () => {
-    const config = { displayName: 'Group' };
+    const config = { title: 'Group' };
 
     expect(savedConfig({ DEFAULT_CONFIG: {} }, config)).toBe(config);
   });

@@ -1,17 +1,19 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { NgComponentOutlet } from '@angular/common';
-import { Component, computed, inject, Injector, signal, type Signal, type StaticProvider, type Type, viewChild } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, Injector, signal, type StaticProvider, type Type, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { filter, map, merge } from 'rxjs';
+import { map } from 'rxjs';
 
 /** What a dialog shows in KIP's dialog shell: a title, and a component for its body with that component's inputs. */
 export interface DialogShellData {
   title: string;
+  /** What the dialog is about, before its title and a middle dot ("Depth · Options"): cut first when the bar is short. */
+  subject?: string;
   /** An image before the title, such as the icon of an AIS target. */
   iconHref?: string;
   /** The component of the body. */
@@ -30,19 +32,11 @@ export interface DialogShellData {
    * the whole dialog.
    */
   fullScreenOnPhone?: boolean;
-  /**
-   * Asks the user whether to lose the changes of a body that has some, before the dialog closes; settles with true to
-   * close. Taken from the first step, for the whole dialog: with it, Escape and the backdrop come to the shell too.
-   */
-  confirmDiscard?: () => Promise<boolean>;
 }
-
 
 /** A body with a main action: the shell's action button calls `submit()`. */
 export interface DialogShellContent {
   submit(): void;
-  /** The user changed something: closing the dialog asks first (`DialogShellData.confirmDiscard`). */
-  readonly dirty?: Signal<boolean>;
 }
 
 /**
@@ -56,7 +50,7 @@ export interface DialogShellContent {
  */
 @Component({
   selector: 'dialog-shell',
-  imports: [MatButtonModule, MatDialogModule, MatDividerModule, MatIconModule, MatProgressBarModule, NgComponentOutlet],
+  imports: [MatButtonModule, MatDialogModule, MatDividerModule, MatIconModule, MatProgressBarModule, NgComponentOutlet, NgTemplateOutlet],
   templateUrl: './dialog-shell.component.html',
   styleUrl: './dialog-shell.component.scss',
   host: { '[class.compact]': 'compact()' }
@@ -65,10 +59,8 @@ export class DialogShellComponent {
   private readonly parent = inject(Injector);
   private readonly dialogRef = inject(MatDialogRef);
 
-  private asking = false;
   private readonly phone = toSignal(inject(BreakpointObserver).observe(Breakpoints.XSmall).pipe(map(state => state.matches)), { initialValue: false });
   protected readonly step = signal(inject<DialogShellData>(MAT_DIALOG_DATA));
-  private readonly confirmDiscard = this.step().confirmDiscard;
   private readonly fullScreenOnPhone = !!this.step().fullScreenOnPhone;
   protected readonly injector = computed(() => {
     const { providers } = this.step();
@@ -78,20 +70,7 @@ export class DialogShellComponent {
   /** The phone's top bar instead of the header and the bottom row. */
   protected readonly compact = computed(() => this.fullScreenOnPhone && this.phone());
 
-  constructor() {
-    // Escape and the backdrop come here, to ask first as ✕ does, when there is a question to ask.
-    if (this.confirmDiscard) {
-      this.dialogRef.disableClose = true;
-      merge(this.dialogRef.backdropClick(), this.dialogRef.keydownEvents().pipe(filter(event => event.key === 'Escape')))
-        .pipe(takeUntilDestroyed())
-        .subscribe(() => this.close());
-    }
-  }
   private readonly outlet = viewChild(NgComponentOutlet);
-  private readonly content = computed(() => {
-    this.step();
-    return this.outlet()?.componentInstance as DialogShellContent | undefined;
-  });
 
   /**
    * Shows another step in the same dialog: its title, body and action replace those of the step before.
@@ -120,7 +99,7 @@ export class DialogShellComponent {
   }
 
   protected submit(): void {
-    this.content()?.submit();
+    (this.outlet()?.componentInstance as DialogShellContent | undefined)?.submit();
   }
 
   /** The first button of the phone's top bar: back to the step before, or close as canceled. */
@@ -129,30 +108,13 @@ export class DialogShellComponent {
     else this.close();
   }
 
-  /** Back to the step before: a body with changes asks first, as closing does. */
+  /** Back to the step before. */
   protected goBack(): void {
-    const { back } = this.step();
-    this.leave(() => back?.());
+    this.step().back?.();
   }
 
-  /**
-   * Closes the dialog as canceled: from ✕, Cancel, Escape or the backdrop. A body with changes asks first, when the
-   * opener gave the question; so does the back arrow.
-   */
+  /** Closes the dialog as canceled: from ✕ or Cancel. */
   protected close(): void {
-    this.leave(() => this.dialogRef.close(false));
-  }
-
-  /** Leaves the step: at once without changes, else once the user discards them. */
-  private leave(then: () => void): void {
-    if (this.asking) return;
-    if (!this.content()?.dirty?.() || !this.confirmDiscard) {
-      then();
-      return;
-    }
-    this.asking = true;
-    void this.confirmDiscard()
-      .then(discard => { if (discard) then(); })
-      .finally(() => { this.asking = false; });
+    this.dialogRef.close(false);
   }
 }

@@ -110,6 +110,17 @@ function unlessHolds<C extends object>(config: SchemaPathTree<C>, holds: (config
   return { when: ({ valueOf }: FieldContext<unknown>) => !holds(valueOf(config as SchemaPath<C>)) };
 }
 
+/**
+ * Whether an option is a widget's own control that chooses a path (`OwnControl.choosesPath`).
+ *
+ * @param option The option.
+ * @returns `true` when its tab ends with Restrict to own vessel.
+ * @example options.some(choosesPath)
+ */
+export function choosesPath(option: WidgetOption): boolean {
+  return option.kind === 'own' && !!ownControlOf(option).choosesPath;
+}
+
 function ownControlOf(option: OwnOption): OwnControl {
   const own = ownControls.get(option);
   if (!own) throw new Error(`The control of the option '${option.key}' is not loaded: see loadOwnControls().`);

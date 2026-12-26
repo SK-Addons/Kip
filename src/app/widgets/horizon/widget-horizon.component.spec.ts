@@ -243,7 +243,7 @@ describe('WidgetHorizonComponent', () => {
 
   it('opens a config saved by the former Horizon widget, merged over the defaults as the host does', () => {
     const saved = {
-      displayName: 'Horizon',
+      title: 'Horizon',
       paths: {
         gaugePitchPath: { path: 'self.navigation.attitude.pitch', sampleTime: 25 },
         gaugeRollPath: { path: 'self.navigation.attitude.roll', sampleTime: 25 },

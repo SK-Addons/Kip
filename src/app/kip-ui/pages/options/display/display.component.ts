@@ -10,17 +10,20 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSliderModule } from '@angular/material/slider';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatInputModule } from '@angular/material/input';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSelectModule } from '@angular/material/select';
 import { MatRadioModule } from '@angular/material/radio';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { WidgetTitleComponent } from '../../../../widget-kit/layout/widget-title/widget-title.component';
+import { InvalidErrorStateMatcher } from '../../../../widget-kit/options/invalid-error-state-matcher';
 import type { WidgetTitleSize } from '../../../../core/interfaces/app-settings.interfaces';
 import { HistoryApiClientService, KIP_HISTORY_PROVIDER_ID } from '../../../../core/history/history-api-client.service';
 
 
 /**
- * Settings › Display. Each change applies and is saved at once; the instance name when the user leaves its field.
+ * Settings › Display. Each change applies and is saved at once; the instance name when the user leaves its field. A
+ * field in error shows it at once, as in the widget options: Remote Control turned on says right away that it needs a name.
  */
 @Component({
     selector: 'settings-display',
@@ -37,6 +40,7 @@ import { HistoryApiClientService, KIP_HISTORY_PROVIDER_ID } from '../../../../co
         MatRadioModule,
         WidgetTitleComponent
     ],
+    providers: [{ provide: ErrorStateMatcher, useClass: InvalidErrorStateMatcher }],
 })
 export class SettingsDisplayComponent implements OnInit, OnDestroy {
   private readonly LIGHT_THEME_NAME = "light-theme";

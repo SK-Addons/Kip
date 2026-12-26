@@ -24,8 +24,8 @@ export class WidgetZonesStatePanelComponent {
   private readonly config = widgetConfig(DEFAULT_CONFIG);
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.config()?.color ?? 'contrast');
-  protected readonly displayName = computed(() => this.config()?.displayName ?? '');
-  protected readonly showTitle = computed(() => this.config()?.showLabel !== false);
+  protected readonly title = computed(() => this.config()?.title ?? '');
+  protected readonly showTitle = computed(() => this.config()?.showTitle !== false);
 
   /** The latest notification of each path of the user's own vessel. One that is gone leaves its last state. */
   private readonly latest = linkedSignal<INotification[] | undefined, ReadonlyMap<string, INotification['value']>>({

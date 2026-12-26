@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { upperFirst } from 'lodash-es';
 import { applyEach, FormField, type FieldTree, min, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -33,7 +34,9 @@ export class ArrayRatingsOptionComponent {
   protected readonly ratings = computed(() => {
     const fields = this.field();
     const values = fields().value();
-    return this.ids().filter(id => values[id]).map(id => ({ id, field: fields[id].arrayRatedPowerW as FieldTree<number | null> }));
+    return this.ids().filter(id => values[id]).map(id => ({
+      id, name: upperFirst(id), field: fields[id].arrayRatedPowerW as FieldTree<number | null>
+    }));
   });
 
   constructor() {

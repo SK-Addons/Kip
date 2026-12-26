@@ -20,7 +20,7 @@ describe('WidgetEditService', () => {
   const widget: WidgetConfigFile = { DEFAULT_CONFIG: { showMin: true }, OPTIONS: [{ kind: 'toggle', key: 'showMin', label: 'Show Min' }] };
   const openSheet = vi.fn();
   const showToast = vi.fn();
-  const openDialog = vi.fn<(config: WidgetConfig) => Promise<unknown>>();
+  const openDialog = vi.fn<(config: WidgetConfig, title?: string, widget?: unknown, subject?: string) => Promise<unknown>>();
   const closeDialog = vi.fn();
   let dismissed: Subject<string | undefined>;
   let closed: Subject<WidgetConfig | undefined>;
@@ -136,25 +136,31 @@ describe('WidgetEditService', () => {
   });
 
   describe('options', () => {
-    const config: WidgetConfig = { displayName: 'Depth', paths: {} };
+    const config: WidgetConfig = { title: 'Depth', paths: {} };
     const save = vi.fn();
 
     it('gives the saved config to the widget', async () => {
       await service.openOptions('widget-numeric', config, save, 'Container Options');
-      expect(openDialog).toHaveBeenCalledExactlyOnceWith(config, 'Container Options', widget);
+      expect(openDialog).toHaveBeenCalledExactlyOnceWith(config, 'Container Options', widget, undefined);
 
-      closed.next({ displayName: 'Keel' });
+      closed.next({ title: 'Keel' });
 
-      expect(save).toHaveBeenCalledExactlyOnceWith({ displayName: 'Keel' });
+      expect(save).toHaveBeenCalledExactlyOnceWith({ title: 'Keel' });
       // The edit's draft follows: a chart's dataset records with its new options before Save.
       expect(TestBed.inject(DashboardService).draftChanged()).toBe(1);
+    });
+
+    it('names the dialog by the type of a widget without a title', async () => {
+      await service.openOptions('widget-numeric', { ...config, title: ' ' }, save);
+      expect(openDialog.mock.lastCall!.slice(1)).toEqual([undefined, widget, 'Numeric']);
     });
 
     it('leaves the widget as it was when the dialog is canceled, whatever was changed in it', async () => {
       const original = structuredClone(config);
       await service.openOptions('widget-numeric', config, save);
+      expect(openDialog.mock.lastCall!.slice(1)).toEqual([undefined, widget, 'Depth']);
       const edited = openDialog.mock.lastCall![0];
-      edited.displayName = 'Keel';
+      edited.title = 'Keel';
       (edited.paths as Record<string, unknown>)['added'] = {};
 
       closed.next(undefined);

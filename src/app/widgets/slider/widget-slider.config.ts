@@ -4,7 +4,7 @@ import type { WidgetOptions } from '../../core/widget/widget-options';
 import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Slider Label',
+  title: 'Slider',
   filterSelfPaths: true,
   paths: {
     gaugePath: { path: null, source: null, sampleTime: 500 }
@@ -27,11 +27,19 @@ export const PATHS = {
 } satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<SliderConfig> = [
-  { kind: 'number', key: 'displayScale.lower', label: 'Scale Start', placeholder: 'Enter number...' },
-  { kind: 'number', key: 'displayScale.upper', label: 'Scale End', placeholder: 'Enter number...' },
   {
-    kind: 'select', key: 'sliderValueDisplay', label: 'Value Display',
-    choices: [{ value: 'percent', label: 'Percentage' }, { value: 'value', label: 'Value' }, { value: 'none', label: 'None' }]
+    kind: 'group', section: 'scale', options: [
+      { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
+      { kind: 'number', key: 'displayScale.upper', label: 'Scale End' }
+    ]
   },
-  { ...DECIMAL_PLACES, enabledWhen: config => config.sliderValueDisplay === 'value' }
+  {
+    kind: 'group', section: 'readout', options: [
+      {
+        kind: 'select', key: 'sliderValueDisplay', label: 'Value Display',
+        choices: [{ value: 'percent', label: 'Percentage' }, { value: 'value', label: 'Value' }, { value: 'none', label: 'None' }]
+      },
+      { ...DECIMAL_PLACES, enabledWhen: config => config.sliderValueDisplay === 'value' }
+    ]
+  }
 ];

@@ -4,7 +4,7 @@
     <button mat-icon-button type="button" class="lead" [attr.aria-label]="current.back ? 'Back' : 'Close'" (click)="lead()">
       <mat-icon>{{ current.back ? 'arrow_back' : 'close' }}</mat-icon>
     </button>
-    <h2 mat-dialog-title class="title">{{ current.title }}</h2>
+    <h2 mat-dialog-title class="title"><ng-container *ngTemplateOutlet="titleText" /></h2>
     @if (current.action) {
       <button mat-button type="button" class="top-action" (click)="submit()">{{ current.action }}</button>
     }
@@ -20,7 +20,7 @@
       @if (current.iconHref) {
         <img class="title-icon" [src]="current.iconHref" alt="" aria-hidden="true" />
       }
-      {{ current.title }}
+      <ng-container *ngTemplateOutlet="titleText" />
     </h2>
     <button mat-icon-button type="button" class="close" aria-label="Close" (click)="close()">
       <mat-icon>close</mat-icon>
@@ -42,3 +42,12 @@
     <button type="button" mat-flat-button (click)="submit()">{{ current.action }}</button>
   </mat-dialog-actions>
 }
+
+<!-- The subject first, then the title after a middle dot; the subject is cut first, so the title stays whole:
+     "Port Engine Oi… · Options". -->
+<ng-template #titleText>
+  @if (step().subject; as subject) {
+    <span class="subject">{{ subject }}</span>&ngsp;<span class="separator">·</span>&ngsp;
+  }
+  <span class="title-text">{{ step().title }}</span>
+</ng-template>

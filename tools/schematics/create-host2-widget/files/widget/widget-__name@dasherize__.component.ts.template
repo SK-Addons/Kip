@@ -30,7 +30,7 @@ export class <%= className %> {
   private readonly state = signal<TState | null>(null);<% } %>
   private streamRegistered = false;
 
-  protected readonly displayName = computed(() => this.config().displayName);
+  protected readonly title = computed(() => this.config().title);
   /** Name of the widget's colour: widget-layout gives it to the title and the content. */
   protected readonly colorRole = computed(() => this.config().color);<% if (zonesSupport) { %>
   /** Zone colour for alert states; nominal keeps the widget colour. */

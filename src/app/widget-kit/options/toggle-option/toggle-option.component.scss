@@ -1,0 +1,14 @@
+@use '../../../../styles-common/options';
+
+:host {
+  display: block;
+}
+
+// The switch at the start, its label 12px after it, the row 48px (every switch of KIP, `styles.scss`): the switches of
+// a section line up, each near its label.
+
+// What to know before turning it on, under the label; greyed with the switch (`widget-option`).
+.remark {
+  @include options.item-detail;
+  display: block;
+}

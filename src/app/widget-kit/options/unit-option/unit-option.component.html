@@ -1,6 +1,6 @@
 <mat-form-field class="full-width">
   <mat-label>{{ option().label }}</mat-label>
-  <mat-select placeholder="Select unit" [formField]="field()">
+  <mat-select [formField]="field()">
     @for (group of groups(); track group.group) {
       <mat-optgroup [label]="group.group">
         @for (unit of group.units; track unit.measure) {

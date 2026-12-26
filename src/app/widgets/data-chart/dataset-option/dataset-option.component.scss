@@ -1,17 +1,17 @@
+@use '../../../../styles-common/options';
+
 :host {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: block;
 }
 
-.row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: 10px;
+.path-field {
+  width: 100%;
 }
 
-.description {
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-on-surface-variant);
+// A path of the list: Material 3's list item, the path over its whole description.
+@include options.choice-list;
+
+// Source and Display Format: the path's own settings, inset 32px under it, as those of a path in Data.
+.settings {
+  padding: 4px 0 0 32px;
 }

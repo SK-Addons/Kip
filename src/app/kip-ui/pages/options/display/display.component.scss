@@ -1,10 +1,9 @@
-.optional-field {
-  margin-left: 55px;
-  margin-top: 10px;
-}
+@use '../../../../../styles-common/help-text';
 
-.sliders {
-  margin: 5px 0px 5px 0px;
+// The controls that depend on the switch above them, lined up with its label.
+.optional-field {
+  margin-left: help-text.$switch-label-inset;
+  margin-top: 10px;
 }
 
 // The night mode brightness: its name over its slider.

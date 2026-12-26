@@ -23,30 +23,23 @@ describe('DialogService', () => {
   it('opens the options of a widget with the title given', async () => {
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(undefined) } as unknown as MatDialogRef<unknown>);
 
-    const group: WidgetConfigFile = { DEFAULT_CONFIG: { displayName: 'Group' } };
+    const group: WidgetConfigFile = { DEFAULT_CONFIG: { title: 'Group' } };
 
-    await service.openWidgetOptions({ displayName: 'Engines' }, 'Container Options', group);
+    await service.openWidgetOptions({ title: 'Engines' }, 'Container Options', group);
 
     expect(open.mock.calls[0][1]?.data).toMatchObject({
       title: 'Container Options', providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { widget: group } }]
     });
   });
 
-  it('asks before losing the changes made in the options, Discard or Keep editing', async () => {
-    const answer = new Subject<boolean | undefined>();
-    const open = vi.spyOn(TestBed.inject(MatDialog), 'open')
-      .mockReturnValueOnce({ afterClosed: () => of(undefined) } as unknown as MatDialogRef<unknown>)
-      .mockReturnValueOnce({ afterClosed: () => answer } as unknown as MatDialogRef<unknown>);
-    await service.openWidgetOptions({ displayName: 'Depth' }, undefined, { DEFAULT_CONFIG: { displayName: 'Label' } });
+  it('titles the options of a widget "<subject> · Options", and "Widget Options" without a subject', async () => {
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(undefined) } as unknown as MatDialogRef<unknown>);
+    const widget: WidgetConfigFile = { DEFAULT_CONFIG: { title: 'Depth' } };
 
-    const discard = (open.mock.calls[0][1]?.data as DialogShellData).confirmDiscard!();
-    answer.next(true);
-    answer.complete();
+    await service.openWidgetOptions({ title: 'Depth' }, undefined, widget, 'Depth');
+    await service.openWidgetOptions({ title: 'Depth' }, undefined, widget);
 
-    expect(await discard).toBe(true);
-    expect(open.mock.calls[1][1]).toMatchObject({
-      width: '312px', data: { title: 'Discard changes?', primaryLabel: 'Discard', secondaryLabel: 'Keep editing', textPrimary: true }
-    });
+    expect(open.mock.calls.map(([, options]) => options?.data)).toMatchObject([{ title: 'Options', subject: 'Depth' }, { title: 'Widget Options' }]);
   });
 
   it('opens no options for a widget with nothing to set', async () => {
@@ -58,18 +51,18 @@ describe('DialogService', () => {
 
   it('opens the options that a widget declares, with its config', async () => {
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(undefined) } as unknown as MatDialogRef<unknown>);
-    const config = { displayName: 'Depth', showMin: true };
-    const widget: WidgetConfigFile = { DEFAULT_CONFIG: { displayName: 'Label', showMin: false }, OPTIONS: [{ kind: 'toggle', key: 'showMin', label: 'Show Min' }] };
+    const config = { title: 'Depth', showMin: true };
+    const widget: WidgetConfigFile = { DEFAULT_CONFIG: { title: 'Label', showMin: false }, OPTIONS: [{ kind: 'toggle', key: 'showMin', label: 'Show Min' }] };
 
     await service.openWidgetOptions(config, undefined, widget);
 
     expect(open.mock.calls[0][0]).toBe(DialogShellComponent);
     // One size, within the screen; full screen on a phone.
     expect(open.mock.calls[0][1]).toMatchObject({
-      width: '760px', height: '660px', maxHeight: 'calc(100dvh - 32px)', panelClass: ['kip-dialog-shell', 'kip-dialog-flow']
+      width: '760px', height: '760px', maxHeight: 'calc(100dvh - 32px)', panelClass: ['kip-dialog-shell', 'kip-dialog-flow']
     });
     expect(open.mock.calls[0][1]?.data).toEqual({
-      title: 'Widget Options', content: WidgetOptionsFormComponent, action: 'Save', fullScreenOnPhone: true, confirmDiscard: expect.any(Function),
+      title: 'Widget Options', content: WidgetOptionsFormComponent, action: 'Save', fullScreenOnPhone: true,
       providers: [{ provide: WIDGET_OPTIONS_FORM_DATA, useValue: { config, widget, adding: false } }]
     });
   });
@@ -145,7 +138,7 @@ describe('DialogService', () => {
   });
 
   describe('the Add Widget dialog', () => {
-    const text = { name: 'Text', selector: 'widget-text', config: { DEFAULT_CONFIG: { displayName: 'Text' } } } as unknown as WidgetDefinition;
+    const text = { name: 'Text', selector: 'widget-text', config: { DEFAULT_CONFIG: { title: 'Text' } } } as unknown as WidgetDefinition;
     const plain = { name: 'Anchor', selector: 'widget-anchor', config: { DEFAULT_CONFIG: {} } } as unknown as WidgetDefinition;
     let afterClosed: Subject<unknown>;
     let dialog: { close: Mock; componentInstance: { show: Mock; whileLoading: Mock } };
@@ -176,17 +169,17 @@ describe('DialogService', () => {
 
     it('shows the options of the chosen widget in the same dialog, with Add, and gives the config the user adds', async () => {
       await choose(text);
-      const added = choice!.options({ displayName: 'Text' }, 'New Text');
+      const added = choice!.options({ title: 'Text' }, 'New Text');
 
       await vi.waitFor(() => expect(dialog.componentInstance.show).toHaveBeenCalledWith(expect.objectContaining({ title: 'New Text', action: 'Add', back: expect.any(Function) })));
-      afterClosed.next({ displayName: 'Speed' });
+      afterClosed.next({ title: 'Speed' });
 
-      expect(await added).toEqual({ displayName: 'Speed' });
+      expect(await added).toEqual({ title: 'Speed' });
     });
 
     it('goes back to the list from the options, and adds nothing', async () => {
       await choose(text);
-      const added = choice!.options({ displayName: 'Text' }, 'New Text');
+      const added = choice!.options({ title: 'Text' }, 'New Text');
       await vi.waitFor(() => expect(dialog.componentInstance.show).toHaveBeenCalled());
 
       (dialog.componentInstance.show.mock.lastCall![0] as DialogShellData).back!();

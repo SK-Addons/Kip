@@ -22,14 +22,18 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<ChargerConfig> = [
   {
-    kind: 'select', key: 'chargerLayout', label: 'Layout',
-    choices: [{ value: 'rows', label: 'Rows' }, { value: 'cards', label: 'Cards' }]
+    kind: 'group', section: 'layout', options: [
+      {
+        kind: 'select', key: 'chargerLayout', label: 'Layout',
+        choices: [{ value: 'rows', label: 'Rows' }, { value: 'cards', label: 'Cards' }]
+      }
+    ]
   },
   {
     kind: 'tab', label: 'Chargers', options: [
       {
         kind: 'devices', key: 'charger.trackedDevices', label: 'Charger Instances', root: 'electrical.chargers',
-        hint: 'Leave empty to display all discovered chargers.'
+        noun: { one: 'charger', many: 'chargers' }
       }
     ]
   }

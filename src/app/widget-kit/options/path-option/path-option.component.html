@@ -8,7 +8,7 @@
       <span class="optional-label">(optional)</span>
     }
   </mat-label>
-  <input matInput type="text" placeholder="Type to use autocomplete or select from list"
+  <input matInput type="text"
     [formField]="field().path" [matAutocomplete]="pathList" #pathTrigger="matAutocompleteTrigger" (input)="narrowed.set(true); picked.set(false)" />
   <!-- The paths listed, narrowed to one unit: a menu before the field, the unit chosen in its label. The block holds
     one element, so that the field puts it in its place. One list at a time: the click stays on the button, as on the
@@ -32,16 +32,15 @@
   @if (field().path().errors()[0]; as error) {
     <mat-error>{{ error.message }}</mat-error>
   }
-  <mat-autocomplete #pathList="matAutocomplete" (optionSelected)="narrowed.set(true); picked.set(true)">
+  <mat-autocomplete #pathList="matAutocomplete" class="kip-choice-list" (optionSelected)="narrowed.set(true); picked.set(true)">
     @for (option of matchingPaths(); track option.path) {
-      <mat-option [value]="option.path">
-        @if (option.meta) {
-          <span>{{ option.path }}</span>
-          <br>
-          <small class="path-option-description">{{ option.meta.description }}</small>
-        } @else {
-          {{ option.path }}
-        }
+      <mat-option [value]="option.path" class="choice">
+        <span class="choice-text">
+          <span class="choice-headline">{{ option.path }}</span>
+          @if (option.meta?.description; as description) {
+            <span class="choice-supporting">{{ description }}</span>
+          }
+        </span>
       </mat-option>
     }
   </mat-autocomplete>
@@ -55,7 +54,7 @@
     <button mat-menu-item role="menuitemradio" [attr.aria-checked]="unitFilter() === item" (click)="filterBy(item)">
       <mat-icon [class.hidden-check]="unitFilter() !== item">check</mat-icon>
       <span class="unit-choice">
-        <span class="unit-name">{{ item.properties.quantity }}</span>
+        {{ item.properties.quantity }}
         @if (item !== unitless) {
           <span class="unit-symbol">{{ item.properties.display }}</span>
         }
@@ -67,8 +66,8 @@
 <!-- What is read of the path: its group, inset under it. -->
 <options-grid class="settings" role="group" aria-label="Path settings">
   <mat-form-field>
-    <mat-label>Data Source</mat-label>
-    <mat-select placeholder="Select source" [formField]="field().source">
+    <mat-label>Source</mat-label>
+    <mat-select [formField]="field().source">
       @for (source of sources(); track source) {
         <mat-option [value]="source">{{ source }}</mat-option>
       }
@@ -80,7 +79,8 @@
   @if (!spec().zonesOnlyPaths) {
     <mat-form-field>
       <mat-label>Sample Time</mat-label>
-      <input matInput type="number" kipNumberField placeholder="Sample time in milliseconds" [formField]="field().sampleTime" />
+      <input matInput type="number" kipNumberField [formField]="field().sampleTime" />
+      <mat-hint>In milliseconds</mat-hint>
       @if (field().sampleTime().errors()[0]; as error) {
         <mat-error>{{ error.message }}</mat-error>
       }

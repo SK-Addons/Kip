@@ -51,7 +51,7 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   private readonly unitKey = computed(() => this.numericPathConfig()?.convertUnitTo ?? '');
   protected readonly showMiniChart = computed(() => !!this.config().showMiniChart);
 
-  protected readonly displayName = computed(() => this.config().displayName ?? '');
+  protected readonly title = computed(() => this.config().title ?? '');
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
   /** Value: zone colour for alert states; nominal keeps the widget colour, as in KIP. */

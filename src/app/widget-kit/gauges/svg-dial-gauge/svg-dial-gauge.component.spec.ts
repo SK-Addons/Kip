@@ -56,7 +56,7 @@ describe('SvgDialGaugeComponent', () => {
     expect(y).toBeLessThan(0);
   });
 
-  it('draws the zone bands as wide as the highlightsWidth setting', () => {
+  it('draws the zone bands as wide as the zoneWidth setting', () => {
     // d3 ring arc: outer arc then inner arc, radii in the A commands.
     const bandWidth = (): number => {
       const radii = [...(queryAll('.zone')[0].getAttribute('d') ?? '').matchAll(/A([\d.]+),/g)].map(m => Number(m[1]));

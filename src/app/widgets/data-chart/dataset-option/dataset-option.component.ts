@@ -3,7 +3,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { disabled, FormField, type FieldTree, required, type SchemaPathTree, validate } from '@angular/forms/signals';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatIconButton } from '@angular/material/button';
-import { MatCheckbox } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -12,6 +11,7 @@ import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
 import type { OwnControl, PathSpec } from '../../../core/widget/widget-options';
 import type { DataChartConfig } from '../widget-data-chart.config';
+import { OptionsGridComponent } from '../../../widget-kit/options/layout/options-grid/options-grid.component';
 import { OPTIONS_FORM } from '../../../widget-kit/options/option-kinds';
 import { chosenPath } from '../../../widget-kit/options/path-option/chosen-path';
 import { isSuitable, missingPath, sourcesOf, suitablePaths, unknownPath } from '../../../widget-kit/options/path-option/path-rules';
@@ -23,7 +23,7 @@ const CHARTED: PathSpec = { pathType: 'number' };
   selector: 'dataset-option',
   templateUrl: './dataset-option.component.html',
   styleUrl: './dataset-option.component.scss',
-  imports: [FormField, MatAutocompleteModule, MatCheckbox, MatFormFieldModule, MatIconButton, MatIconModule, MatInputModule, MatSelectModule]
+  imports: [FormField, MatAutocompleteModule, MatFormFieldModule, MatIconButton, MatIconModule, MatInputModule, MatSelectModule, OptionsGridComponent]
 })
 export class DatasetOptionComponent implements OnInit {
   private readonly data = inject(DataService);
@@ -73,6 +73,7 @@ export class DatasetOptionComponent implements OnInit {
 
 export const DATASET: OwnControl = {
   control: DatasetOptionComponent,
+  choosesPath: true,
   rules: (path: SchemaPathTree<string | null>, config: SchemaPathTree<DataChartConfig>) => {
     const data = inject(DataService);
     validate(path, ({ value, valueOf }) => {

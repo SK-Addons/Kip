@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import type { GridStack, GridStackNode } from 'gridstack';
 import type { NgGridStackNode } from 'gridstack/dist/angular';
 import { describe, expect, it, vi } from 'vitest';
-import { adoptWidgetView, GroupGridEngine, cancelPendingWidgetMove, findGridItem, findNearestFreePlace, syncGroupCellHeight } from './gridstack.util';
+import { adoptWidgetView, GroupGridEngine, cancelPendingWidgetMove, findGridItem, findNearestFreePlace, syncGroupCellHeight, watchGridHold } from './gridstack.util';
 
 describe('cancelPendingWidgetMove', () => {
   function createItem(): { item: HTMLElement; content: HTMLElement; prepareDragDrop: ReturnType<typeof vi.fn> } {
@@ -182,5 +182,34 @@ describe('GroupGridEngine', () => {
       expect([left, right].map(({ x, y, w, h }) => ({ x, y, w, h }))).toEqual(expected.map(cell => ({ ...cell, w: 4, h: 5 })));
       expect(onChange.mock.lastCall?.[0]).toHaveLength(2); // written to the page
     }
+  });
+});
+
+describe('watchGridHold', () => {
+  it('tells each hold that arms a widget or a resize control, in a group too, until it stops', async () => {
+    const grid = document.createElement('div');
+    const item = grid.appendChild(document.createElement('div'));
+    item.className = 'grid-stack-item';
+    const child = item.appendChild(document.createElement('div'));
+    child.className = 'grid-stack-item';
+    const handle = child.appendChild(document.createElement('div'));
+    const dial = child.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+    const onHold = vi.fn();
+    const stop = watchGridHold(grid, onHold);
+    const changes = () => new Promise(resolve => setTimeout(resolve));
+
+    dial.classList.add('state-warn'); // a widget's own classes, SVG too
+    item.classList.add('ui-draggable-armed');
+    await changes();
+    item.classList.add('ui-draggable-dragging'); // still armed: the same hold
+    await changes();
+    handle.classList.add('ui-resizable-armed');
+    await changes();
+    expect(onHold).toHaveBeenCalledTimes(2);
+
+    stop();
+    child.classList.add('ui-draggable-armed');
+    await changes();
+    expect(onHold).toHaveBeenCalledTimes(2);
   });
 });

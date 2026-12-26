@@ -56,7 +56,7 @@ describe('WidgetHistoryChartDialogComponent', () => {
     uuid: 'widget-bms-1',
     type: 'widget-bms',
     config: {
-      displayName: 'Battery History',
+      title: 'Battery History',
       color: 'blue'
     }
   } as IWidget;
@@ -343,7 +343,7 @@ describe('WidgetHistoryChartDialogComponent', () => {
         uuid: 'widget-solar-1',
         type: 'widget-solar-charger',
         config: {
-          displayName: 'Solar Charger',
+          title: 'Solar Charger',
           convertUnitTo: 'kW'
         }
       } as IWidget,
@@ -378,7 +378,7 @@ describe('WidgetHistoryChartDialogComponent', () => {
         uuid: 'widget-solar-1',
         type: 'widget-solar-charger',
         config: {
-          displayName: 'Solar Charger'
+          title: 'Solar Charger'
         }
       } as IWidget
     };
@@ -452,7 +452,7 @@ describe('WidgetHistoryChartDialogComponent', () => {
         uuid: 'widget-ac-1',
         type: 'widget-ac',
         config: {
-          displayName: 'AC'
+          title: 'AC'
         }
       } as IWidget
     };

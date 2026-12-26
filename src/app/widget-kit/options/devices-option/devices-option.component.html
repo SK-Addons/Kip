@@ -1,11 +1,18 @@
-<mat-form-field class="full-width">
-  <mat-label>{{ option().label }}</mat-label>
-  <mat-select multiple [formField]="field()" [compareWith]="isSame">
-    @for (device of devices(); track device.id) {
-      <mat-option [value]="option().asIds ? device.id : device">{{ device.id }}</mat-option>
-    }
-  </mat-select>
-  @if (option().hint; as hint) {
-    <mat-hint>{{ hint }}</mat-hint>
+<!-- Without an outline, as every devices' tab: the title on the tab, the chips and their line 16px in. -->
+<options-section [label]="option().label" [hint]="option().hint" flat>
+  @if (devices().length) {
+    <mat-chip-listbox multiple [formField]="field()" [compareWith]="isSame" [attr.aria-label]="option().label" [attr.aria-describedby]="lineId">
+      @for (device of devices(); track device.id) {
+        <mat-chip-option [value]="option().asIds ? device.id : device">
+          {{ device.id }}
+          @if (device.gone) {
+            <span class="gone">· not found now</span>
+          }
+        </mat-chip-option>
+      }
+    </mat-chip-listbox>
+    <p class="line" [id]="lineId">{{ line() }}</p>
+  } @else {
+    <p class="empty" role="status">No {{ option().noun.many }} found yet. They show here once Signal K sends their data.</p>
   }
-</mat-form-field>
+</options-section>

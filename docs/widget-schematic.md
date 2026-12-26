@@ -34,7 +34,7 @@ In a terminal, the schematics CLI prompts for every option that has an `x-prompt
 | Option (flag) | Default | Notes |
 | ------------- | ------- | ----- |
 | `name` | (required) | Kebab-case base name; `widget-` is added to the selector and the file names, not to the folder |
-| `title` | `Widget Label` | Widget name in the Add Widget dialog and the default `displayName` |
+| `title` | `Widget Label` | Widget name in the Add Widget dialog and the default `title` |
 | `description` (`--description`) | TODO text | Description in the Add Widget dialog |
 | `registerWidget` (`--register-widget`) | (required) | `Core`, `Gauge`, `Component`, `Racing`, or `No` to leave it out of the registry |
 | `pathType` (`--path-type`) | `number` | `number`, `string`, `boolean` or `Date` |
@@ -58,7 +58,7 @@ src/app/widgets/<name>/widget-<name>.component.scss
 src/app/widgets/<name>/widget-<name>.component.spec.ts (unless --no-add-spec)
 ```
 
-The definition describes the widget and loads its component on first use. The icon is a placeholder. The config is a complete `DEFAULT_CONFIG` with one path key, `signalKPath`, which also gives the config its type, `PATHS` with what the path is, and, for a number, `OPTIONS` with its decimal places (`DECIMAL_PLACES`). KIP gives the label, colour and Ignore Zones options from their keys. The component follows `.claude/rules/widgets.md`: the stream observed from a config effect inside `untracked()`; `widget-layout` for the title and the space under it, and `widget-fit-text` for the reading; the widget's colour given by name to `widget-layout`, and `resolveZoneAwareColor` for the reading with zones. Number readings use `formatFixed`, a `numDecimal` option, and show the path's unit after the value.
+The definition describes the widget and loads its component on first use. The icon is a placeholder. The config is a complete `DEFAULT_CONFIG` with one path key, `signalKPath`, which also gives the config its type, `PATHS` with what the path is, and, for a number, `OPTIONS` with its decimal places (`DECIMAL_PLACES`) in the shared Readout section (`section: 'readout'`). KIP gives the Title, Show Title, colour and Ignore Zones options from their keys. The component follows `.claude/rules/widgets.md`: the stream observed from a config effect inside `untracked()`; `widget-layout` for the title and the space under it, and `widget-fit-text` for the reading; the widget's colour given by name to `widget-layout`, and `resolveZoneAwareColor` for the reading with zones. Number readings use `formatFixed`, a `numDecimal` option, and show the path's unit after the value.
 
 The spec renders the widget with fake runtime and stream directives and checks the placeholder, that no stream is observed without a path, the displayed value and, with zones, the zone colour and `ignoreZones`.
 
@@ -68,7 +68,7 @@ Unless `registerWidget` is `No`, the schematic also adds the widget to `src/app/
 
 - Draw the icon in `widget-<name>.icon.svg` (`docs/widget-styling.md`, Icon).
 - Replace the TODO description if `--description` was not given.
-- Add paths to `DEFAULT_CONFIG` as needed (observe new paths in the same effect), and options to both `DEFAULT_CONFIG` and `OPTIONS` (the standard ones only to `DEFAULT_CONFIG`).
+- Add paths to `DEFAULT_CONFIG` as needed (observe new paths in the same effect), and options to both `DEFAULT_CONFIG` and `OPTIONS`, each in a group the widget names (the standard ones only to `DEFAULT_CONFIG`).
 - Extend the spec with the widget's own behaviour.
 
 ### Use Schematic vs Manual

@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use './breakpoints';
+@use './help-text';
 
 
 .form-card {
@@ -23,7 +24,7 @@
   justify-content: space-between;
   align-items: center;
   align-content: flex-start;
-  // The line each field keeps under it for its hint or error is the space between rows.
+  // The space between rows is the one each field keeps under it: its supporting line and 8px (`styles.scss`).
   column-gap: 10px;
 }
 
@@ -46,14 +47,6 @@
   &:first-child {
     margin-top: 0;
   }
-}
-
-// Short explanation under a group heading.
-.options-section-hint {
-  margin: -6px 0 0;
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-on-surface-variant);
 }
 
 .radio-group {
@@ -121,24 +114,18 @@
   }
 }
 
-// Texts of the Settings tabs, one class per role. Descriptions, hints and warnings are secondary text: Material's
-// on-surface-variant, as everywhere in KIP; the outline role is for borders only. Errors of a field are Material's own
-// `mat-error`.
+// Texts of the Settings tabs, one class per role, in the two levels of KIP's help texts (`_help-text.scss`). Errors of
+// a field are Material's own `mat-error`.
 
 // What a tab is for, at its top.
 .settings-tab-intro {
-  margin: 0;
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
-  color: var(--mat-sys-on-surface-variant);
+  @include help-text.section-text;
 }
 
-// What a section's controls do, above them.
+// What a panel's controls do, above them.
 .settings-description {
-  margin: 0 0 12px;
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-on-surface-variant);
+  @include help-text.section-text;
+  margin-bottom: 16px;
 }
 
 // The title of a control that has no label of its own (a slider, a group of choices), linked to it by
@@ -151,32 +138,30 @@
   color: var(--mat-sys-on-surface);
 
   &.disabled {
-    color: color-mix(in srgb, var(--mat-sys-on-surface) 38%, transparent);
+    color: help-text.$disabled-text-color;
   }
 }
 
-// Supporting text under a switch, lined up with its label.
+// The hint of a switch, in its label: under the label's text, greyed with it (`styles.scss`), a tap on it toggles it.
 .settings-hint {
-  margin: 4px 0 0 55px;
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-on-surface-variant);
+  @include help-text.control-hint;
+  display: block;
 }
 
-// Why a choice is greyed or does not work now: supporting text with a warning icon. Material has no warning role,
+// Why a panel's controls are greyed or do not work now: its text, after a warning icon. Material has no warning role,
 // so the icon takes KIP's warning colour.
 .settings-warning {
+  @include help-text.section-text;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
-  margin: 0 0 8px;
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
-  color: var(--mat-sys-on-surface-variant);
+  margin-bottom: 16px;
 
-  // Under a switch, lined up with its label.
+  // Of one switch: lined up with its label, 8px above the next control.
   &.under-switch {
-    margin: 4px 0 8px 55px;
+    @include help-text.control-hint(help-text.$switch-label-inset);
+    display: flex;
+    margin-bottom: 8px;
   }
 
   mat-icon {
@@ -188,10 +173,9 @@
   }
 }
 
-// Switches stacked in a section.
+// Switches stacked in a section, each row 48px, as in the widget options.
 .settings-switches {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
 }

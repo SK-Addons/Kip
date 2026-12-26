@@ -12,7 +12,7 @@ class PlainWidgetComponent {}
 
 const PLAIN: WidgetDefinition = {
   selector: 'widget-plain', name: 'Plain', description: '', icon: '', category: 'Core',
-  config: { DEFAULT_CONFIG: { displayName: 'Plain' } }, load: async () => PlainWidgetComponent
+  config: { DEFAULT_CONFIG: { title: 'Plain' } }, load: async () => PlainWidgetComponent
 };
 const DEFINITIONS: WidgetDefinition[] = [
   PLAIN,
@@ -22,7 +22,7 @@ const DEFINITIONS: WidgetDefinition[] = [
   { ...PLAIN, selector: 'widget-mixed', requiredPlugins: ['a'], anyOfPlugins: ['b', 'c'] },
   {
     ...PLAIN, selector: 'widget-speed', config: {
-      DEFAULT_CONFIG: { displayName: 'Speed', paths: { speed: { path: null, source: 'default', sampleTime: 500 } } },
+      DEFAULT_CONFIG: { title: 'Speed', paths: { speed: { path: null, source: 'default', sampleTime: 500 } } },
       PATHS: { speed: { description: 'Speed', pathType: 'number' } }
     }
   }
@@ -124,7 +124,7 @@ describe('WidgetService', () => {
     const config = service.followedConfig('widget-speed', { paths: { speed: { path: 'self.navigation.speedThroughWater', source: 'default', sampleTime: 500 } } });
 
     expect(config).toEqual({
-      displayName: 'Speed',
+      title: 'Speed',
       paths: { speed: { path: 'self.navigation.speedThroughWater', source: 'default', sampleTime: 500, description: 'Speed', pathType: 'number', isPathConfigurable: true } }
     });
   });

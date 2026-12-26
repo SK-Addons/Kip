@@ -1,4 +1,4 @@
-<widget-layout [titleText]="displayName()" [color]="colorRole()">
+<widget-layout [titleText]="title()" [color]="colorRole()">
   <!-- Beside the title: OCS when over the line, and the named line in use -->
   @if (overLine() || startLineName()) {
     <span widgetHeaderEnd class="marks">

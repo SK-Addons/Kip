@@ -1,0 +1,7 @@
+@for (color of colors(); track color.value; let index = $index) {
+  <button #swatch type="button" class="swatch" role="radio" [attr.aria-checked]="color.value === value()"
+    [attr.aria-label]="color.label" [tabindex]="index === focusable() ? 0 : -1" [disabled]="disabled()"
+    (click)="choose(index)" (keydown)="onKey($event, index)">
+    <span class="dot" [class.chosen]="color.value === value()" [style.background]="'var(--kip-' + color.value + '-color)'"></span>
+  </button>
+}

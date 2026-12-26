@@ -32,7 +32,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
 
   protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
   private readonly gaugePathConfig = computed(() => this.cfg().paths?.gaugePath);
-  protected readonly displayNameSafe = computed(() => this.cfg().displayName ?? 'Slider Label');
+  protected readonly title = computed(() => this.cfg().title ?? 'Slider');
   private readonly displayScale = computed(() => ({
     lower: this.cfg().displayScale?.lower ?? 0,
     upper: this.cfg().displayScale?.upper ?? 1,
@@ -139,7 +139,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     if (!path || value === this.sentValue) return;
     this.sentValue = value;
     this.hold();
-    this.pendingRequestId = this.signalkRequestsService.putRequest(path, value, this.id(), `Slider Widget ${this.displayNameSafe()}`);
+    this.pendingRequestId = this.signalkRequestsService.putRequest(path, value, this.id(), `Slider Widget ${this.title()}`);
     if (!this.pendingRequestId) this.onAnswer(false);
   }
 

@@ -1,24 +1,23 @@
-<mat-card appearance="filled">
-  <mat-card-content>
-    <h3 class="title">Signal K Service Discovery</h3>
-    <ul>
-      <li><b>API Version:</b> {{ config().apiVersion }}</li>
-      <li><b>Plugin:</b> {{ config().pluginId }}</li>
-    </ul>
-  </mat-card-content>
-</mat-card>
-<mat-form-field>
-  <mat-label>Target Autopilot</mat-label>
-  <mat-select placeholder="Select autopilot..." [formField]="instanceField()" (selectionChange)="useModesOf($event.value)">
-    <mat-option value="">No autopilot</mat-option>
-    @for (instance of instances(); track instance) {
-      <mat-option [value]="instance">{{ instance | titlecase }}</mat-option>
+<options-grid>
+  <mat-form-field>
+    <mat-label>Target Autopilot</mat-label>
+    <mat-select [formField]="instanceField()" (selectionChange)="useModesOf($event.value)">
+      <mat-option value="">No autopilot</mat-option>
+      @for (instance of instances(); track instance) {
+        <mat-option [value]="instance">{{ instance | titlecase }}</mat-option>
+      }
+    </mat-select>
+    <!-- What Signal K found, in the field's hint: the plugin that provides it, and its API. -->
+    @if (config().apiVersion) {
+      <mat-hint>{{ config().pluginId }} · API {{ config().apiVersion }}</mat-hint>
     }
-  </mat-select>
-  @if (instanceField()().errors()[0]; as error) {
-    <mat-error>{{ error.message }}</mat-error>
-  }
-</mat-form-field>
-<mat-card appearance="filled">
-  <mat-card-content><b>Supported modes:</b> {{ modes() }}</mat-card-content>
-</mat-card>
+    @if (instanceField()().errors()[0]; as error) {
+      <mat-error>{{ error.message }}</mat-error>
+    }
+  </mat-form-field>
+</options-grid>
+@if (!config().apiVersion) {
+  <p class="line" role="status">No autopilot found yet. Signal K lists those its plugins provide.</p>
+} @else if (modes()) {
+  <p class="line">Modes: {{ modes() }}</p>
+}

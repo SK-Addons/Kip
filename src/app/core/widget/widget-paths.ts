@@ -25,7 +25,8 @@ export interface PathDescription extends Omit<PathSpec, 'showConvertUnitTo'>, Pa
 /** The paths of a widget, by the key it observes them with. */
 export type WidgetPaths = Readonly<Record<string, PathDescription>>;
 
-const SETTING_KEYS = ['path', 'source', 'sampleTime', 'convertUnitTo'] as const satisfies readonly (keyof PathSettings)[];
+/** What the user sets of a path, the rest being the widget's. */
+export const SETTING_KEYS = ['path', 'source', 'sampleTime', 'convertUnitTo'] as const satisfies readonly (keyof PathSettings)[];
 
 /** Whether the code sets the path, and not the user. */
 function isFixed(path: PathDescription): boolean {

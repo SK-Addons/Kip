@@ -12,8 +12,8 @@ export interface SwitchControl extends ListItem {
 }
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Switch Panel Label',
-  showLabel: true,
+  title: 'Switches Panel',
+  showTitle: true,
   filterSelfPaths: true,
   color: 'contrast',
   putEnable: true,
@@ -22,14 +22,14 @@ export const DEFAULT_CONFIG = {
 
 export type SwitchPanelConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
+const TYPES = [{ value: 'toggle', label: 'Toggle' }, { value: 'push', label: 'Push' }, { value: 'indicator', label: 'Indicator' }] as const;
+const TYPE_ICONS: Record<SwitchControl['type'], string> = { toggle: 'toggle_on', push: 'touch_app', indicator: 'lightbulb' };
+
 const CONTROLS: ListOption<SwitchPanelConfig, SwitchControl> = {
   kind: 'list', key: 'controls', label: 'Controls', itemLabel: 'control',
   options: [
-    { kind: 'text', key: 'label', label: 'Label', placeholder: 'Enter a display label...', required: true },
-    {
-      kind: 'select', key: 'type', label: 'Type',
-      choices: [{ value: 'toggle', label: 'Toggle' }, { value: 'push', label: 'Push' }, { value: 'indicator', label: 'Indicator' }]
-    },
+    { kind: 'text', key: 'label', label: 'Label', required: true },
+    { kind: 'select', key: 'type', label: 'Type', choices: TYPES },
     { kind: 'color', key: 'color', label: 'Color' },
     { kind: 'toggle', key: 'numeric', label: 'Use numeric path', wide: true },
     {
@@ -38,10 +38,13 @@ const CONTROLS: ListOption<SwitchPanelConfig, SwitchControl> = {
       spec: ({ numeric, type }) => ({ pathType: numeric ? 'number' : 'boolean', supportsPut: type !== 'indicator', showConvertUnitTo: false })
     }
   ],
-  newItem: { label: '', type: 'toggle', color: 'contrast', numeric: false, path: NEW_PATH }
+  newItem: { label: '', type: 'toggle', color: 'contrast', numeric: false, path: NEW_PATH },
+  row: ({ label, type, color, path }) => ({
+    icon: TYPE_ICONS[type], title: label, color,
+    summary: `${TYPES.find(({ value }) => value === type)?.label} · ${path.path || 'No path yet'}`
+  })
 };
 
 export const OPTIONS: WidgetOptions<SwitchPanelConfig> = [
-  { kind: 'toggle', key: 'showLabel', label: 'Show Label' },
   CONTROLS
 ];

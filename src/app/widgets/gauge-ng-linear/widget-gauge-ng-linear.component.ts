@@ -57,7 +57,7 @@ export class WidgetGaugeNgLinearComponent {
     if (!zones?.length || !theme || cfg.ignoreZones || !gaugePathCfg) return [];
     return getHighlights(zones, theme, gaugePathCfg.convertUnitTo ?? '', this.unitsService, this.scale().min, this.scale().max);
   });
-  protected displayName = computed(() => this.normalizedConfig().displayName || 'Gauge Label');
+  protected title = computed(() => this.normalizedConfig().title || 'Linear');
   protected unit = computed(() => this.unitsService.getSymbol(this.gaugePathConfig()?.convertUnitTo));
 
   protected valueText = computed(() => {

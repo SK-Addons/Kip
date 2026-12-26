@@ -1,8 +1,31 @@
+@use '../../../../styles-common/breakpoints';
+@use '../../../../styles-common/help-text';
+
 :host {
   display: block;
+}
+
+// Disabled, its control greys the texts that Material does not draw: its hint, its remark, the title over swatches
+// (`help-text.$control-text-color`). Material greys its own; a disabled field is not checked, so it shows no error.
+:host(.disabled) {
+  --kip-control-text-color: #{help-text.$disabled-text-color};
 }
 
 // An option that takes the whole row (`takesFullRow()`), in an `options-grid`.
 :host(.full-row) {
   grid-column: 1 / -1;
+}
+
+// A switch alone on its row keeps the width of a column, as the switches beside it: the columns of the grid, the switch
+// in the first.
+:host(.switch-row) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+@include breakpoints.phone {
+  :host(.switch-row) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

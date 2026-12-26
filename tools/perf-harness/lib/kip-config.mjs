@@ -55,7 +55,7 @@ export function numericWidget({ path = 'self.navigation.speedOverGround', unit =
   return (x, y) => node(w, h, x, y, {
     type: 'widget-numeric', uuid,
     config: {
-      displayName: 'N', filterSelfPaths: true,
+      title: 'N', filterSelfPaths: true,
       paths: { numericPath: { description: 'Numeric Data', path, source: 'default', pathType: 'number', isPathConfigurable: true, convertUnitTo: unit, sampleTime } },
       numDecimal: 1, showMiniChart: miniChart, color: 'blue', ignoreZones: false,
     },
@@ -67,7 +67,7 @@ export function radialGaugeWidget({ path = 'self.navigation.speedOverGround', un
   return (x, y) => node(4, 6, x, y, {
     type: 'widget-gauge-ng-radial', uuid,
     config: {
-      displayName: 'G', filterSelfPaths: true,
+      title: 'G', filterSelfPaths: true,
       paths: { gaugePath: { description: 'Gauge', path, source: 'default', pathType: 'number', isPathConfigurable: true, convertUnitTo: unit, sampleTime } },
       gauge: { type: 'ngRadial', subType: 'measuring' }, minValue: 0, maxValue: 30, numInt: 2, numDecimal: 1,
       color: 'blue',

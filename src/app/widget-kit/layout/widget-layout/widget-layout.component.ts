@@ -10,7 +10,7 @@ import { paletteColorVar } from '../../../core/theme/theme-colors.util';
  * inherits the colour of the widget.
  *
  * @example
- * <widget-layout [titleText]="displayName()" [color]="colorRole()">
+ * <widget-layout [titleText]="title()" [color]="colorRole()">
  *   <span widgetHeaderEnd>OCS</span> <!-- optional: at the right of the title -->
  *   <widget-fit-text [candidates]="[[valueText()]]" />
  * </widget-layout>

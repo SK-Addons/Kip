@@ -29,15 +29,32 @@ In the dark theme, `on-surface-variant` is neutral-variant 80, as in the M3 dark
 
 ## Form fields
 
-A field keeps the line under it for its hint or its error (Material's default `subscriptSizing: 'fixed'`), so an error never moves the form. That line is the space between fields stacked one under the other: no gap or margin between them. A compact field in a toolbar, such as a search, sets `subscriptSizing="dynamic"`; so does the Configurations page.
+A field keeps the line under it for its hint or its error (Material's default `subscriptSizing: 'fixed'`), so an error never moves the form. Every such field has 8px after that line (`styles.scss`), with a hint or without one: a hint or an error never touches the next field, and the rows of a form keep one rhythm. No other gap or margin between fields stacked one under the other. A compact field in a toolbar, such as a search, sets `subscriptSizing="dynamic"`; so does the Configurations page.
+
+The fields of the widget options have no placeholder: their label says what goes in, and an example or a unit goes in the hint line ("In milliseconds"). What a field needs to be filled in is that line, Material 3's supporting text under it: one short line, not a line of text above the field.
+
+A number with limits says them in that line ("From 0 to 5"), unless it has a hint of its own; its error says them too.
+
+## Lists of choices
+
+A choice with a description, as a path in the list of a Path field, is a Material 3 list item (the `choice` mixins of `styles-common/_options.scss`): its name in Body Large over its whole description in Body Medium and `on-surface-variant`, 8px above and under it. That space sets the items apart, not a line. A path breaks anywhere rather than being cut. Such a list takes up to 40 % of the screen (`kip-choice-list`). A menu item stays one line: a second piece of text, as the symbol of a unit, is trailing text in `on-surface-variant`.
 
 ## Sections and columns
 
-Options that belong together sit in a section (`options-section`, `widget-kit/options/layout/`): an outline-variant line, 12px corners, 16px inside, a 48px title bar in Title Small and `primary`, and 8px under its content only. A closed section is its title bar. Sections are 16px apart, inside a body with 24px of padding (16px on a phone).
+Options that belong together sit in a section (`options-section`, `widget-kit/options/layout/`): an outline-variant line, 12px corners, 16px inside, a 48px title bar in Title Small and `primary`, and 8px under its content only. A closed section is its title bar. Sections are 16px apart, inside a body with 24px of padding (16px on a phone). The devices of a widget are always flat: no outline, the title at the tab's edge and the content 16px in, as Material 3 sets a list under its header. So is a group of cards, such as the arrays of the Solar Charger or the banks of a BMS (`flat`).
 
-Inside a section, fields go in two columns with Material 3's 24px gutter, one column on a phone (`options-grid`). A colour, a list or a widget's own control takes the whole row. A line of text in a section (a hint, why it is disabled) is a 40px row of Body Medium in `on-surface-variant`.
+Inside a section, fields go in two columns with Material 3's 24px gutter, one column on a phone (`options-grid`). A colour, a list or a widget's own control takes the whole row. A switch declared `wide` is alone on its row but keeps the width of a column.
 
-The settings of a field that belong to it, such as the source and sample time of a path, are a group inset 16px under it, without a line.
+The settings of a field that belong to it, such as the source and sample time of a path, are a group inset 32px under it, without a line, against its right edge: one alone takes the last column.
+
+## Help texts
+
+A help text, on every page and dialog of KIP but the widgets themselves, has one of two levels, set by what it explains, both in `on-surface-variant` (the mixins of `styles-common/_help-text.scss`):
+
+- **A control's hint** (`control-hint`): Material 3's supporting text, Body Small, 4px under its control, where the control's text starts: 16px under a filled field (its `mat-hint`), under a switch's label, 0 under chips, swatches or a button, or in place of a control (what was found, or that nothing was). Its error takes its place, in `error`. In Settings: `.settings-hint`, `.settings-warning.under-switch`.
+
+A disabled control is greyed whole, its texts included, in on-surface at 38 % (`$disabled-text-color`), as Material 3 greys a disabled control; it shows no error, since a disabled field is not checked. Material greys its own parts; the hint of a field (`mat-hint`) follows through Material's own state class (`styles.scss`). A widget option's texts that Material does not draw (its control's hint, a switch's remark, the title over the swatches) take `$control-text-color`, which `widget-option` greys while its field is disabled (`enabledWhen`, its own or its group's). A switch's hint or remark, in its label, is greyed with it by Material's own disabled state (`styles.scss`), in the options and in Settings (`.settings-hint`).
+- **A section's, a panel's or a tab's text** (`section-text`): what a set of controls is for, Body Medium, any number of lines. It stays close to what it explains and apart from what follows: 4px under its section's title and 16px above the controls; a tab's intro 12px under the tabs and 24px above its list. Why a section or a panel is disabled, or does not work now, takes the same style, after its icon. A section whose title is a checkbox has a control's hint instead: what the checkbox turns on, under the title's text, as a switch's remark under its label. In Settings: `.settings-tab-intro`, `.settings-description`, `.settings-warning`. A dialog's supporting text is Body Medium too (Material's own).
 
 ## Checkbox or switch
 
@@ -48,13 +65,27 @@ The settings of a field that belong to it, such as the source and sample time of
 
 A disabled section has its title and checkbox at 38 % and says why in its body.
 
+Every switch of KIP, in the widget options as on the Settings pages, has one look (`styles.scss`): the switch at the start, as Material sets it, then its label 12px after it, with what to know under it, in the label (`.remark`, `.settings-hint`); the row is 48px high and the whole label toggles it. Stacked switches have no space between their rows, so they line up, each near its label. A widget option's switch fills its row (`toggle-option`). What depends on a switch, a warning or a control under it, lines up with its label, 64px in (`$switch-label-inset`).
+
+## Colour
+
+A theme colour is chosen from swatches (`color-option`): 28px dots in 40px targets 2px apart, so the 8 of them fit one row on most phones, the chosen one ringed in `primary`, the arrow keys moving the choice. Over them, the name of the colour chosen alone ("Blue"), in that colour: in the night theme, the swatches all look alike. The option's label names the swatches for screen readers only: on screen, its section says what they colour, so a section holds one colour at most.
+
+## Lists of items
+
+Items the user adds, as the controls of a panel, are a list (`list-option`): a line at the top says how it works, then a Material accordion (`mat-accordion`) with one panel per item, each a card. Its header is a 72px row, Material 3's two-line list item: a Material Symbol for what it is, its name (in its colour) over a summary, and the expand arrow. A tap opens the panel on its settings, one panel open at a time, a line in the panel's outline under its header. All panels closed, one is held and dragged to reorder (a 300ms hold with a finger, so that a swipe still scrolls). The open panel ends with an action row: the buttons that move it one place up or down, the way to reorder without dragging, and Delete, at once, with an Undo in the toast. An item with an error has its name, its outline and its summary in `error`, the summary saying what is missing; Save opens it. A dashed "+ Add" row ends the list, empty or not; an empty list says so, centred, with no icon.
+
+## Devices
+
+The devices a widget shows are Material 3 filter chips in their own section (`devices-option`): one per device found, then those chosen that Signal K does not send now ("· not found now"), so they can be taken off. A line in Body Small under them says what the widget shows: none chosen is every device found, new ones too, or for the members of a bank, none. Before any is found, the section says they show once Signal K sends their data.
+
 ## Phone
 
 KIP has one width breakpoint: a phone, under 600px (Material's compact window). Styles take it from `styles-common/_breakpoints.scss` (`@include breakpoints.phone`, or `phone-portrait`), never a width of their own; code takes CDK's `Breakpoints.XSmall` or `HandsetPortrait`, the same widths, so styles and code switch together.
 
 ## Touch screens
 
-A touch screen keeps a hover after a tap, or a scroll that starts on an item, and a tap leaves a focus. So the hover state shows only with a pointer that hovers (`@media (hover: hover)`), the focus state only with the keyboard (`:focus-visible`), and nothing gets the browser's tap highlight (`-webkit-tap-highlight-color: transparent`). With a mouse, the hover is Material's state layer (`on-surface` at the hover opacity) on the whole item. KIP's tiles (`_tile.scss`) and the cards of Add Widget do it themselves; `styles.scss` does it for Material's menus and the lists of a select or an autocomplete.
+A touch screen keeps a hover after a tap, or a scroll that starts on an item, and a tap leaves a focus. So the hover state shows only with a pointer that hovers (`@media (hover: hover)`), the focus state only with the keyboard (`:focus-visible`), and nothing gets the browser's tap highlight (`-webkit-tap-highlight-color: transparent`). With a mouse, the hover is Material's state layer (`on-surface` at the hover opacity) on the whole item. KIP's tiles (`_tile.scss`) and the cards of Add Widget do it themselves; `styles.scss` does it for Material's menus and the lists of a select or an autocomplete. Whatever a finger moves after a hold (300ms, `DRAG_START_DELAY`, the same as gridstack's) says when it can move: the phone vibrates where the browser can (`signalDragHold()`; Chrome on Android, not Safari), and its outline thickens, as a widget's on the dashboard. A dashboard tile in Settings and an item of a list of options share the look of tiles (`tile-held`, then `tile-dragged` while it moves, `_tile.scss`) and `DragHoldDirective`; the dashboard watches gridstack's holds (`watchGridHold()`).
 
 ## Page margins
 

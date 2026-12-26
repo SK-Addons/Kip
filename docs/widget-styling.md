@@ -42,7 +42,7 @@ These are in `src/app/widget-kit/`, except the paths that start with `core/`. Wh
 ## Title and content
 
 ```html
-<widget-layout [titleText]="displayName()" [color]="colorRole()">
+<widget-layout [titleText]="title()" [color]="colorRole()">
   <span widgetHeaderEnd>OCS</span>
   <widget-fit-text [candidates]="[[valueText()]]" />
 </widget-layout>

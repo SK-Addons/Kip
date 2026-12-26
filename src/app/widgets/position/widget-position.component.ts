@@ -26,7 +26,7 @@ export class WidgetPositionComponent {
   private readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
   private readonly positionPaths = computed(() => this.normalizedConfig().paths);
 
-  protected readonly displayName = computed(() => this.normalizedConfig().displayName || 'Position');
+  protected readonly title = computed(() => this.normalizedConfig().title || 'Position');
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.normalizedConfig().color ?? 'contrast');
   /** Line arrangement for widget-fit-text: latitude over longitude. */

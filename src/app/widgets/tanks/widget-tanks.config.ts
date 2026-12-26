@@ -23,14 +23,18 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<TanksConfig> = [
   {
-    kind: 'select', key: 'tankLayout', label: 'Layout',
-    choices: [{ value: 'columns', label: 'Columns' }, { value: 'rows', label: 'Rows' }]
+    kind: 'group', section: 'layout', options: [
+      {
+        kind: 'select', key: 'tankLayout', label: 'Layout',
+        choices: [{ value: 'columns', label: 'Columns' }, { value: 'rows', label: 'Rows' }]
+      }
+    ]
   },
   {
     kind: 'tab', label: 'Tanks', options: [
       {
         kind: 'devices', key: 'tank.trackedDevices', label: 'Tank Instances', root: 'tanks', idParts: 2,
-        hint: 'Leave empty to display all discovered tanks.'
+        noun: { one: 'tank', many: 'tanks' }
       }
     ]
   }

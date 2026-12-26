@@ -134,3 +134,27 @@ export function syncGroupCellHeight(grid: GridStack): void {
   const height = grid.getCellHeight(true);
   findGroups(grid).forEach(({ subGrid }) => subGrid?.cellHeight(height));
 }
+
+/** The classes that gridstack puts on a widget, or on its resize control, once a finger has held it long enough. */
+const ARMED_CLASSES = ['ui-draggable-armed', 'ui-resizable-armed'];
+
+/**
+ * Calls `onHold` each time a finger has held a widget of the grid long enough to move or resize it: gridstack sends no
+ * event for it, only its classes say it.
+ *
+ * @param grid The element of the grid; the widgets of its groups count too.
+ * @param onHold Called once per hold.
+ * @returns A function that stops watching.
+ * @example
+ * const stop = watchGridHold(grid.el, signalDragHold);
+ */
+export function watchGridHold(grid: Element, onHold: () => void): () => void {
+  // `classList`, not `className`: the latter is no string on an SVG element.
+  const isArmed = (target: Node) => target instanceof Element && ARMED_CLASSES.some(name => target.classList.contains(name));
+  const wasArmed = (classes: string | null) => ARMED_CLASSES.some(name => classes?.split(' ').includes(name));
+  const observer = new MutationObserver(records => {
+    if (records.some(record => isArmed(record.target) && !wasArmed(record.oldValue))) onHold();
+  });
+  observer.observe(grid, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  return () => observer.disconnect();
+}

@@ -1,20 +1,76 @@
-// The tabs stay at the top, edge to edge; the cards scroll under them.
+@use '../../../../styles-common/options';
+@use '../../../../styles-common/search-field';
+
+// The search and the categories stay at the top, the cards scroll under them.
 :host {
   display: flex;
   flex-direction: column;
   height: 100%;
 }
 
-.categories {
+// Within the dialog's margins; a 1px outline-variant line under them, edge to edge.
+.filters {
   flex: none;
-  margin-bottom: 12px;
+  padding: 4px var(--kip-shell-padding) 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.search {
+  @include search-field.search-field;
+}
+
+// One row of chips that scrolls; ‹ and › within the margins while chips are hidden on their side.
+.categories {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scroll {
+  flex: none;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.row {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  mat-chip-listbox {
+    display: block;
+    width: max-content;
+  }
+
+  @include options.filter-chips;
+
+  ::ng-deep .mdc-evolution-chip-set__chips {
+    flex-wrap: nowrap;
+  }
+}
+
+// The chips fade out over 24px on a side where some are hidden; a side of 0px shows them to its edge.
+.row {
+  mask-image: linear-gradient(to right, transparent, black var(--fade-left, 0px), black calc(100% - var(--fade-right, 0px)), transparent);
+
+  &.fade-left {
+    --fade-left: 24px;
+  }
+
+  &.fade-right {
+    --fade-right: 24px;
+  }
 }
 
 .panel {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 0 var(--kip-shell-padding) var(--kip-shell-padding);
+  padding: 12px var(--kip-shell-padding) var(--kip-shell-padding);
 }
 
 // Cards of a row share its height, so their plugin blocks line up at the bottom.
@@ -23,4 +79,11 @@
   grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 12px;
   align-items: stretch;
+}
+
+.empty {
+  @include options.section-text;
+  grid-column: 1 / -1;
+  margin: 40px 0;
+  text-align: center;
 }

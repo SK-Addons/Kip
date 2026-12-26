@@ -25,14 +25,18 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<AcConfig> = [
   {
-    kind: 'select', key: 'acLayout', label: 'Layout',
-    choices: [{ value: 'rows', label: 'Rows' }, { value: 'cards', label: 'Cards' }, { value: 'compact', label: 'Compact strip' }]
+    kind: 'group', section: 'layout', options: [
+      {
+        kind: 'select', key: 'acLayout', label: 'Layout',
+        choices: [{ value: 'rows', label: 'Rows' }, { value: 'cards', label: 'Cards' }, { value: 'compact', label: 'Compact strip' }]
+      }
+    ]
   },
   {
     kind: 'tab', label: 'AC', options: [
       {
         kind: 'devices', key: 'ac.trackedDevices', label: 'AC Instances', root: 'electrical.ac',
-        hint: 'Leave empty to display all discovered AC sources.'
+        noun: { one: 'AC source', many: 'AC sources' }
       }
     ]
   }

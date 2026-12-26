@@ -47,24 +47,30 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<InverterConfig> = [
   {
-    kind: 'select', key: 'inverterLayout', label: 'Layout',
-    choices: [{ value: 'flow', label: 'Flow' }, { value: 'rows', label: 'Rows' }]
+    kind: 'group', section: 'layout', options: [
+      {
+        kind: 'select', key: 'inverterLayout', label: 'Layout',
+        choices: [{ value: 'flow', label: 'Flow' }, { value: 'rows', label: 'Rows' }]
+      },
+      {
+        kind: 'number', key: 'inverterRatedPowerW', label: 'Inverter Rating', min: 0,
+        hint: 'Watts. Empty: Signal K\'s range or the highest seen.'
+      }
+    ]
   },
   {
-    kind: 'number', key: 'inverterRatedPowerW', label: 'Inverter rating (W)', placeholder: 'e.g. 3000', min: 0,
-    hint: 'Optional. The output bar fills against this; empty uses the display range in Signal K on the output power (or current), else the highest output seen.'
-  },
-  { kind: 'toggle', key: 'inverterShowAcPv', label: 'Show AC PV (AC-coupled solar on the inverter\'s output)' },
-  {
-    kind: 'number', key: 'inverterPvRatedPowerW', label: 'AC PV rating (W)', placeholder: 'e.g. 600', min: 0,
-    hint: 'Optional. For AC-coupled PV: the AC PV bar fills against this; empty uses the display range in Signal K on the PV power, else the highest output seen.',
-    shownWhen: config => config.inverterShowAcPv === true
+    kind: 'group', key: 'inverterShowAcPv', label: 'AC PV', hint: 'AC-coupled solar on the inverter\'s output.', options: [
+      {
+        kind: 'number', key: 'inverterPvRatedPowerW', label: 'AC PV Rating', min: 0,
+        hint: 'Watts. Empty: Signal K\'s range or the highest seen.'
+      }
+    ]
   },
   {
     kind: 'tab', label: 'Inverters', options: [
       {
         kind: 'devices', key: 'inverter.trackedDevices', label: 'Inverter Instances', root: 'electrical.inverters',
-        hint: 'Leave empty to display all discovered inverters.'
+        noun: { one: 'inverter', many: 'inverters' }
       }
     ]
   }

@@ -68,7 +68,7 @@ export class WidgetRacerLineComponent {
     return color;
   });
 
-  protected readonly displayName = computed(() => this.cfg().displayName || 'DTS');
+  protected readonly title = computed(() => this.cfg().title || 'DTS');
   protected readonly dtsText = computed(() => {
     const value = this.dts();
     return value === null ? '--' : value.toFixed(this.cfg().numDecimal ?? 0);

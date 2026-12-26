@@ -3,7 +3,7 @@ import type { WidgetPaths } from '../../core/widget/widget-paths';
 import type { WidgetOptions } from '../../core/widget/widget-options';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'TTS',
+  title: 'TTS',
   playBeeps: true,
   filterSelfPaths: true,
   color: 'contrast',
@@ -39,5 +39,9 @@ export const PATHS = {
 } satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<RacerTimerConfig> = [
-  { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' }
+  {
+    kind: 'group', label: 'Sound', options: [
+      { kind: 'toggle', key: 'playBeeps', label: 'Enable beeps on count down' }
+    ]
+  }
 ];

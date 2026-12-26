@@ -1,64 +1,206 @@
+@use '@angular/material' as mat;
+@use '../../../../styles-common/options';
+@use '../../../../styles-common/tile' as *;
+
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   // In an options-grid, a list takes the whole row.
   grid-column: 1 / -1;
 }
 
-.item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 80px;
-  align-items: start;
-  gap: 10px;
+// How the list works, the text of its tab: 12px under the tabs (4px under a section's title), 24px above the list
+// with the host's gap.
+.hint {
+  @include options.section-text;
+  margin: var(--options-text-lift, -4px) 0 16px;
 }
 
-.fields {
+// No item yet: centred, the same space above and under it. No icon: it would look like an item.
+.empty {
   display: flex;
-  flex-flow: row wrap;
-  align-items: start;
-  gap: 10px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 40px 16px;
+  text-align: center;
 }
 
-.field {
-  flex: 1 1 140px;
+.empty-title {
+  font: var(--mat-sys-title-medium);
+  letter-spacing: var(--mat-sys-title-medium-tracking);
+  color: var(--mat-sys-on-surface);
+}
 
-  &.text {
-    flex-grow: 2;
+.empty-text {
+  @include options.section-text;
+  max-width: 320px;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+// A Material expansion panel per item, as a card: its header a two-line row of Material 3's lists, 72px.
+.item {
+  --tile-accent: var(--mat-sys-primary);
+  @include mat.expansion-overrides((
+    container-background-color: var(--mat-sys-surface-container),
+    container-elevation-shadow: none,
+    actions-divider-color: var(--mat-sys-outline-variant),
+    header-collapsed-state-height: 72px,
+    header-expanded-state-height: 72px,
+  ));
+  @include tile-line;
+
+  &.mat-expanded {
+    @include mat.expansion-overrides((container-background-color: var(--mat-sys-surface-container-high)));
+
+    &::after {
+      border-color: var(--mat-sys-outline);
+    }
   }
 
-  // An option that takes the whole row (`takesFullRow`).
-  &.full-row {
-    flex-basis: 100%;
+  &.invalid::after {
+    border-color: var(--mat-sys-error);
   }
 }
 
+// In an accordion, Material squares the corners of the panels between others: here each one is a card, dragged too.
+.items .item,
+.item.cdk-drag-preview {
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+// All closed, a panel is held and dragged as a dashboard tile in Settings.
+.items:not(.cdk-drop-list-disabled) {
+  mat-expansion-panel-header {
+    cursor: grab;
+  }
+
+  .item {
+    @include tile-held;
+  }
+}
+
+// Material 3's list item: 16px before the icon and 16px between it and the text, the icon in the middle of the two
+// lines. Material leaves the header's state layers to the pointers that hover and to the keyboard; nor the browser's
+// tap colour.
+mat-expansion-panel-header {
+  padding-left: 16px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+mat-panel-title {
+  min-width: 0;
+  gap: 16px;
+}
+
+// Open, a line in the panel's outline sets the header apart from the settings, 16px above them.
+.item.mat-expanded {
+  mat-expansion-panel-header {
+    border-bottom: 1px solid var(--mat-sys-outline);
+    border-radius: var(--mat-sys-corner-medium) var(--mat-sys-corner-medium) 0 0;
+  }
+
+  options-grid {
+    padding-top: 16px;
+  }
+}
+
+.icon {
+  flex: none;
+  align-self: center;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.text {
+  @include options.choice-text;
+  flex: 1;
+}
+
+.title {
+  display: flex;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.summary {
+  @include options.choice-supporting;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.invalid .summary {
+  color: var(--mat-sys-error);
+}
+
+// After the colours or a switch, neither with a line under it as a field has: the space of that line.
 .path {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
+  margin-top: 12px;
 }
 
-// Up above down, and delete beside them.
+// Move at the start in on-surface-variant, Delete at the end in primary.
 .actions {
-  display: grid;
-  grid-template-columns: 40px 40px;
-  grid-template-rows: 40px 40px;
-  grid-template-areas:
-    "up delete"
-    "down delete";
-  place-items: center;
+  @include mat.icon-button-overrides((icon-color: var(--mat-sys-on-surface-variant)));
+  @include mat.button-overrides((text-label-text-color: var(--mat-sys-primary)));
+  padding: 8px 8px 8px 16px;
 }
 
-.up {
-  grid-area: up;
+.spacer {
+  flex: 1;
 }
 
-.down {
-  grid-area: down;
+// The panel being dragged, over the others; the place where it will land, dashed.
+.item.cdk-drag-preview {
+  @include tile-dragged;
 }
 
-.delete {
-  grid-area: delete;
+.item.cdk-drag-placeholder {
+  @include tile-landing;
 }
 
+.items.cdk-drop-list-dragging .item:not(.cdk-drag-placeholder),
+.cdk-drag-animating {
+  transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+// The last row of the list, the same one empty or not.
 .add {
-  display: block;
-  margin: 10px auto 0;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed var(--mat-sys-outline);
+  border-radius: var(--mat-sys-corner-medium);
+  background: transparent;
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-label-large);
+  letter-spacing: var(--mat-sys-label-large-tracking);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  @media (hover: hover) {
+    &:hover {
+      background: color-mix(in srgb, var(--mat-sys-primary) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), transparent);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
 }

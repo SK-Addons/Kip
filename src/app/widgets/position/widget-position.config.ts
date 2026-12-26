@@ -2,7 +2,7 @@ import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetPaths } from '../../core/widget/widget-paths';
 
 export const DEFAULT_CONFIG = {
-  displayName: 'Position',
+  title: 'Position',
   filterSelfPaths: true,
   paths: {
     longPath: { path: 'self.navigation.position.longitude', source: 'default', sampleTime: 500, convertUnitTo: 'longitudeMin' },

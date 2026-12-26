@@ -1,5 +1,14 @@
+@use '../../../../styles-common/options';
+
 :host {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 0 12px;
+  display: block;
+}
+
+mat-chip-listbox {
+  @include options.filter-chips;
+}
+
+// What the radar shows with the types chosen: the hint of the chips.
+.line {
+  @include options.control-hint;
 }

@@ -16,8 +16,10 @@ const SPLIT_SHELL_DEFAULTS: Partial<IAppConfig> = {
 /**
  * Converts a saved configuration to the current version, one step after the other:
  * - 11 (KIP 3) -> 12: 24-column grid, Host2 widgets, datasets kept in the Data Charts
- * - 12 (KIP 4) -> 13: gridstack's widget format, `selector`/`input` become `component`/`props`, and
- *   the controls of the Switch and Zones State panels hold their path
+ * - 12 (KIP 4) -> 13: gridstack's widget format, `selector`/`input` become `component`/`props`, the
+ *   controls of the Switch and Zones State panels hold their path, a widget's `displayName` and `showLabel`
+ *   become `title` and `showTitle`, a gauge's `highlightsWidth` and `barStartPosition` become `zoneWidth` and
+ *   `startPosition`, and the Label's `noBgColor` turns into `showBgColor`
  *
  * @param config The configuration, of version 11 or 12. It does not change.
  * @param log Told what each step changed.
@@ -98,8 +100,13 @@ function toVersion13(widgets: TLegacyWidget[]): NgGridStackWidget[] {
     if (input !== undefined) converted.props ??= input;
     // KIP 4.8 saved a device selection per device and source, and charger and alternator groups by
     // `<id>||<source>`: a device is now one id, read from the widget's one source.
-    normalizeDeviceSelections((converted.props as { widgetProperties?: { config?: unknown } } | undefined)?.widgetProperties?.config);
-    convertPanelControls((converted.props as TLegacyWidget['input'])?.widgetProperties);
+    const properties = (converted.props as TLegacyWidget['input'])?.widgetProperties;
+    const config = properties?.config as Record<string, unknown> | undefined;
+    normalizeDeviceSelections(config);
+    convertPanelControls(properties);
+    renameKeys(config, TITLE_KEYS);
+    renameKeys(config?.['gauge'], GAUGE_KEYS);
+    showBackgroundOf(config);
     const children = converted.subGridOpts?.children;
     if (Array.isArray(children)) {
       converted.subGridOpts = { ...converted.subGridOpts, children: toVersion13(children as TLegacyWidget[]) };
@@ -138,4 +145,27 @@ function convertPanelControls(widget: { type?: string; config?: unknown } | unde
   delete config.multiChildCtrls;
   delete config.paths;
   delete config.zonesOnlyPaths;
+}
+
+/** The title of a widget, groups included: KIP 4 called it `displayName`, and its switch `showLabel`. */
+const TITLE_KEYS: Record<string, string> = { displayName: 'title', showLabel: 'showTitle' };
+/** The Radial and Linear gauges: the width of their zone bands, and where their scale starts. */
+const GAUGE_KEYS: Record<string, string> = { highlightsWidth: 'zoneWidth', barStartPosition: 'startPosition' };
+
+/** Renames the keys of an object in place, a value under the new key kept. */
+function renameKeys(object: unknown, names: Record<string, string>): void {
+  if (!object || typeof object !== 'object') return;
+  const keys = object as Record<string, unknown>;
+  for (const [legacy, current] of Object.entries(names)) {
+    if (!(legacy in keys)) continue;
+    keys[current] ??= keys[legacy];
+    delete keys[legacy];
+  }
+}
+
+/** The Label said when its background was off (`noBgColor`); its section's checkbox says when it is on (`showBgColor`). */
+function showBackgroundOf(config: Record<string, unknown> | undefined): void {
+  if (!config || !('noBgColor' in config)) return;
+  config['showBgColor'] ??= config['noBgColor'] !== true;
+  delete config['noBgColor'];
 }

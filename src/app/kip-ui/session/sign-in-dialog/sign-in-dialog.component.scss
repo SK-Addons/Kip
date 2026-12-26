@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../styles-common/help-text';
 
 form {
   position: relative;
@@ -80,9 +81,8 @@ form {
 }
 
 .sso-hint {
-  margin: 16px 0 16px 0;
-  font: var(--mat-sys-body-small);
-  color: var(--mat-sys-on-surface-variant);
+  @include help-text.control-hint;
+  margin-bottom: 16px;
 }
 
 // Without SSO's form, the low-key actions stack on the left, as in the mock-up.
