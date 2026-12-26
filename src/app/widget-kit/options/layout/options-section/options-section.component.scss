@@ -58,6 +58,17 @@
   padding-bottom: 8px;
 }
 
+// Flat, on a tab of cards: no outline, the title at the tab's edge and the content 16px in, as Material 3 sets a list
+// under its header.
+:host(.flat) {
+  padding: 0;
+  border: 0;
+
+  .body {
+    padding-left: 16px;
+  }
+}
+
 // A line of text in the body: its hint, why it is disabled.
 .line {
   @include options.supporting-line;

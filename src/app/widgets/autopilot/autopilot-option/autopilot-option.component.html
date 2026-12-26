@@ -7,27 +7,17 @@
         <mat-option [value]="instance">{{ instance | titlecase }}</mat-option>
       }
     </mat-select>
+    <!-- What Signal K found, in the field's hint: the plugin that provides it, and its API. -->
+    @if (config().apiVersion) {
+      <mat-hint>{{ config().pluginId }} · API {{ config().apiVersion }}</mat-hint>
+    }
     @if (instanceField()().errors()[0]; as error) {
       <mat-error>{{ error.message }}</mat-error>
     }
   </mat-form-field>
 </options-grid>
-<!-- What Signal K found, read only: Material 3 list items, each fact's name over its value. -->
-@if (config().apiVersion) {
-  <mat-list class="facts" aria-label="Found by Signal K">
-    <mat-list-item>
-      <span matListItemTitle>API Version</span>
-      <span matListItemLine>{{ config().apiVersion }}</span>
-    </mat-list-item>
-    <mat-list-item>
-      <span matListItemTitle>Plugin</span>
-      <span matListItemLine>{{ config().pluginId }}</span>
-    </mat-list-item>
-    <mat-list-item>
-      <span matListItemTitle>Supported Modes</span>
-      <span matListItemLine>{{ modes() || 'Choose an autopilot to see its modes.' }}</span>
-    </mat-list-item>
-  </mat-list>
-} @else {
+@if (!config().apiVersion) {
   <p class="line" role="status">No autopilot found yet. Signal K lists those its plugins provide.</p>
+} @else if (modes()) {
+  <p class="line">Modes: {{ modes() }}</p>
 }

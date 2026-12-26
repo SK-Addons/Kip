@@ -10,7 +10,7 @@ import { OptionsSectionComponent } from './options-section.component';
   imports: [OptionsSectionComponent],
   template: `
     <options-section label="Background Graph" [field]="withCheckbox() ? model.on : undefined" hint="A chart behind the value."
-      [invalid]="invalid()" [disabled]="off()" disabledHint="Needs the History API.">
+      [invalid]="invalid()" [disabled]="off()" disabledHint="Needs the History API." [flat]="flat()">
       <p class="content">Content</p>
     </options-section>
   `
@@ -19,6 +19,7 @@ class HostComponent {
   public readonly withCheckbox = signal(false);
   public readonly invalid = signal(false);
   public readonly off = signal(false);
+  public readonly flat = signal(false);
   public readonly locked = signal(false);
   public readonly model = form(signal({ on: true }), path => disabled(path.on, { when: () => this.locked() }));
 }
@@ -46,6 +47,15 @@ describe('OptionsSectionComponent', () => {
     expect(section().querySelector('.content')).not.toBeNull();
     expect(section().classList.contains('invalid')).toBe(false);
     expect(section().textContent).not.toContain('Needs the History API.');
+  });
+
+  it('has an outline unless it is flat', () => {
+    expect(section().classList.contains('flat')).toBe(false);
+    fixture.componentInstance.flat.set(true);
+    fixture.detectChanges();
+
+    expect(section().classList.contains('flat')).toBe(true);
+    expect(section().querySelector('.content')).not.toBeNull();
   });
 
   it('shows an error icon and says so to a screen reader when an option inside has an error', () => {

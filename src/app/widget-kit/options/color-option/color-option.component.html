@@ -1,5 +1,5 @@
-<!-- The name of the colour chosen is in the title: in the night theme, all the swatches look alike. -->
-<p class="title">{{ option().label }} · {{ chosenName() }}</p>
+<!-- The name of the colour chosen is in the title, in that colour: in the night theme, all the swatches look alike. -->
+<p class="title">{{ option().label }} · <span class="name" [style.color]="'var(--kip-' + field()().value() + '-color)'">{{ chosenName() }}</span></p>
 <color-swatches [formField]="field()" [colors]="colors" [label]="option().label" />
 @if (field()().errors()[0]; as error) {
   <p class="line error" role="alert">{{ error.message }}</p>

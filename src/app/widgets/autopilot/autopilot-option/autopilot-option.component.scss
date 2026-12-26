@@ -4,11 +4,7 @@
   display: block;
 }
 
-// Its items' text, 16px in, lines up with the label of the field above.
-.facts {
-  padding: 0;
-}
-
+// Under the field, in the style of its hint: what Signal K found.
 .line {
-  @include options.supporting-line;
+  @include options.hint-line;
 }

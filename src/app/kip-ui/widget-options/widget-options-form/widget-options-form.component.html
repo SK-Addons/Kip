@@ -62,13 +62,19 @@
   @for (block of blocks; track $index) {
     @if (block.section; as section) {
       @if (section.shown()) {
-        <options-section [label]="section.group.label" [field]="section.checkbox" [hint]="section.group.hint"
+        <options-section [label]="section.group.label" [field]="section.checkbox" [hint]="section.group.hint" [flat]="!!section.group.flat"
           [invalid]="block.invalid()" [disabled]="section.disabled()" [disabledHint]="section.group.disabledHint">
           <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
         </options-section>
+        @if (block.ownPaths()) {
+          <ng-container *ngTemplateOutlet="ownPaths; context: { $implicit: false }" />
+        }
       }
     } @else {
       <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
+      @if (block.ownPaths()) {
+        <ng-container *ngTemplateOutlet="ownPaths; context: { $implicit: false }" />
+      }
     }
   }
 </ng-template>

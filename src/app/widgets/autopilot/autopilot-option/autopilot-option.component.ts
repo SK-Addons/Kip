@@ -2,7 +2,6 @@ import { TitleCasePipe } from '@angular/common';
 import { Component, computed, inject, input, type OnInit, signal } from '@angular/core';
 import { FormField, type FieldTree, required, type SchemaPathTree } from '@angular/forms/signals';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatListModule } from '@angular/material/list';
 import { MatSelectModule } from '@angular/material/select';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { AutopilotApiClientService, steeringModes } from '../../../core/signalk/autopilot-api-client.service';
@@ -22,7 +21,7 @@ const V1_MODES = 'standby, auto, wind, route';
   selector: 'autopilot-option',
   templateUrl: './autopilot-option.component.html',
   styleUrl: './autopilot-option.component.scss',
-  imports: [FormField, MatFormFieldModule, MatListModule, MatSelectModule, OptionsGridComponent, TitleCasePipe]
+  imports: [FormField, MatFormFieldModule, MatSelectModule, OptionsGridComponent, TitleCasePipe]
 })
 export class AutopilotOptionComponent implements OnInit {
   private readonly plugins = inject(PluginConfigClientService);

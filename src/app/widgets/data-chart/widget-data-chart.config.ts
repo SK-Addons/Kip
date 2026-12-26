@@ -65,14 +65,22 @@ export const OPTIONS: WidgetOptions<DataChartConfig> = [
   },
   {
     kind: 'tab', label: 'Dataset', options: [
-      { kind: 'own', key: 'datachartPath', load: () => import('./dataset-option/dataset-option.component').then(m => m.DATASET) },
-      { kind: 'hint', text: 'Time scale and duration set how much history the chart shows (the chart window). Data is sampled to keep roughly 120 points across the window; very short windows may show fewer points for performance.' },
       {
-        kind: 'select', key: 'timeScale', label: 'Time Scale',
-        choices: [{ value: 'day', label: 'Days' }, { value: 'hour', label: 'Hours' }, { value: 'minute', label: 'Minutes' }, { value: 'second', label: 'Seconds' }]
+        kind: 'group', label: 'Charted Path', options: [
+          { kind: 'own', key: 'datachartPath', load: () => import('./dataset-option/dataset-option.component').then(m => m.DATASET) }
+        ]
       },
-      { kind: 'number', key: 'period', label: 'Duration', min: 1, maxFor: config => config.timeScale === 'day' ? 365 : 60, required: true },
-      { kind: 'hint', text: 'When the time scale is minutes or longer, the Data Chart can be pre-filled with historical data. See Help, History API.' }
+      {
+        kind: 'group', label: 'Chart Window',
+        hint: 'Time Scale and Duration set how much history the chart shows, sampled to about 120 points: a very short window may show fewer. From minutes up, the chart starts with the history of the path (Help, History API).',
+        options: [
+          {
+            kind: 'select', key: 'timeScale', label: 'Time Scale',
+            choices: [{ value: 'day', label: 'Days' }, { value: 'hour', label: 'Hours' }, { value: 'minute', label: 'Minutes' }, { value: 'second', label: 'Seconds' }]
+          },
+          { kind: 'number', key: 'period', label: 'Duration', min: 1, maxFor: config => config.timeScale === 'day' ? 365 : 60, required: true }
+        ]
+      }
     ]
   }
 ];

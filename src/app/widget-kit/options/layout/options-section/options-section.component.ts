@@ -19,7 +19,7 @@ import { ErrorLabelComponent } from '../error-label/error-label.component';
   templateUrl: './options-section.component.html',
   styleUrl: './options-section.component.scss',
   imports: [ErrorLabelComponent, FormField, MatCheckboxModule, MatIconModule],
-  host: { '[class.invalid]': 'invalid()', '[class.disabled]': 'isDisabled()' }
+  host: { '[class.invalid]': 'invalid()', '[class.disabled]': 'isDisabled()', '[class.flat]': 'flat()' }
 })
 export class OptionsSectionComponent {
   /** The title of the section. */
@@ -34,6 +34,8 @@ export class OptionsSectionComponent {
   public readonly disabled = input(false);
   /** Why the section cannot be changed, shown in it while it is disabled. */
   public readonly disabledHint = input<string>();
+  /** Without its outline: the title on the tab, the content set 16px in. */
+  public readonly flat = input(false);
 
   protected readonly isDisabled = computed(() => this.field()?.().disabled() ?? this.disabled());
   /** The content is shown: no checkbox, or it is on. */

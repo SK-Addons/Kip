@@ -41,6 +41,27 @@
   }
 }
 
+// On a mat-chip-listbox of filter chips: Material 3's chips, 8px apart, each row as tall as a touch target.
+@mixin filter-chips {
+  ::ng-deep .mdc-evolution-chip-set__chips {
+    gap: 0 8px;
+    margin-left: 0;
+  }
+
+  mat-chip-option {
+    margin: 8px 0;
+  }
+}
+
+// A line in the style and place of a field's hint, where there is no field: what was found, or that nothing was.
+@mixin hint-line {
+  @include item-detail;
+  box-sizing: border-box;
+  min-height: 20px;
+  margin: 0;
+  padding: 4px 16px 0;
+}
+
 // An icon in a line of text: an error before a title, an info before a reason.
 @mixin text-icon {
   flex: none;

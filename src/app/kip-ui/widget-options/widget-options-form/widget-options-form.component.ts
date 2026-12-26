@@ -23,7 +23,7 @@ import { listRules, openItems } from '../../../widget-kit/options/list-option/li
 import { PathOptionComponent } from '../../../widget-kit/options/path-option/path-option.component';
 import { hasUnitChoice, type PathChoice, openPath, pathRules } from '../../../widget-kit/options/path-option/path-rules';
 import { PathUnitComponent } from '../../../widget-kit/options/path-option/path-unit.component';
-import { fieldOf, OPTIONS_FORM, type OptionsForm, sectionRules, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
+import { choosesPath, fieldOf, OPTIONS_FORM, type OptionsForm, sectionRules, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
 import { WidgetOptionComponent } from '../../../widget-kit/options/widget-option/widget-option.component';
 import { standardOptions } from './standard-options';
 import type { DialogShellContent } from '../../shared/dialog-shell/dialog-shell.component';
@@ -68,6 +68,8 @@ interface ListBlock {
 interface DisplayBlock {
   rows: DisplayRow[];
   invalid: Signal<boolean>;
+  /** A widget's own control chooses a path in it, shown: Restrict to own vessel comes right after it, as in Data. */
+  ownPaths: Signal<boolean>;
   /** The section, when the block is a group. */
   section?: {
     group: SectionSpec;
@@ -308,7 +310,10 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
 }
 
 function blockOf(rows: DisplayRow[]): DisplayBlock {
-  return { rows, invalid: computed(() => rows.some(row => 'field' in row && row.field().invalid())) };
+  return {
+    rows, invalid: computed(() => rows.some(row => 'field' in row && row.field().invalid())),
+    ownPaths: computed(() => rows.some(row => row.kind === 'option' && choosesPath(row.option) && !row.field().hidden()))
+  };
 }
 
 function fieldsOf(rows: readonly DisplayRow[]): FieldTree<unknown>[] {

@@ -33,10 +33,10 @@ export const OPTIONS: WidgetOptions<SolarChargerConfig> = [
     kind: 'tab', label: 'Solar Chargers', options: [
       {
         kind: 'devices', key: 'solarCharger.trackedDevices', label: 'Charger Instances', root: 'electrical.solar',
-        noun: { one: 'solar charger', many: 'solar chargers' }
+        noun: { one: 'solar charger', many: 'solar chargers' }, flat: true
       },
       {
-        kind: 'group', label: 'Solar Array Rated Power', options: [
+        kind: 'group', label: 'Solar Array Rated Power', flat: true, options: [
           { kind: 'own', key: 'solarCharger.optionsById', load: () => import('./array-ratings-option/array-ratings-option.component').then(m => m.ARRAY_RATINGS) }
         ]
       }

@@ -409,6 +409,7 @@ describe('WidgetOptionsFormComponent', () => {
       expect(swatches().map(swatch => swatch.getAttribute('aria-label'))).toEqual(['Contrast', 'Blue']);
       expect(swatches().map(swatch => swatch.getAttribute('aria-checked'))).toEqual(['false', 'true']);
       expect(option().querySelector('.title')?.textContent?.trim()).toBe('Bar Color · Blue');
+      expect(option().querySelector<HTMLElement>('.title .name')?.style.color).toBe('var(--kip-blue-color)');
       expect(option().textContent).toContain('The bar only.');
     });
 
@@ -940,13 +941,25 @@ describe('WidgetOptionsFormComponent', () => {
     });
   });
 
+  it('keeps a saved type of vessel that has no chip', async () => {
+    await open(radar, { ais: { filters: { vesselTypes: ['vessel/spare'] } } });
+    await showTab('Filter');
+
+    await (await loader.getHarness(MatChipOptionHarness.with({ text: 'Fishing' }))).toggle();
+
+    expect(get(await save(), 'ais.filters.vesselTypes')).toEqual(['vessel/spare', 'vessel/fishing']);
+  });
+
   it('hides the types of vessels chosen', async () => {
     await open(radar);
     await showTab('Filter');
 
-    await (await checkbox('Pleasure Craft')).check();
+    const line = () => (fixture.nativeElement as HTMLElement).querySelector('vessel-types-option .line')?.textContent;
+    expect(line()).toBe('None chosen: shows every type.');
+    await (await loader.getHarness(MatChipOptionHarness.with({ text: 'Pleasure Craft' }))).toggle();
     await (await toggle('All AtoN')).check();
 
+    expect(line()).toBe('Hides the types chosen.');
     expect(get(await save(), 'ais.filters')).toMatchObject({ allAton: true, vesselTypes: ['vessel/pleasurecraft'] });
   });
 
@@ -984,6 +997,9 @@ describe('WidgetOptionsFormComponent', () => {
 
       await choose('Target Autopilot', '_Default');
 
+      // What Signal K found, in the hint of the field and a hint line under it.
+      expect(await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: 'Target Autopilot' }))).getTextHints()).toEqual(['autopilot · API v2']);
+      expect((fixture.nativeElement as HTMLElement).querySelector('autopilot-option .line')?.textContent?.trim()).toBe('Modes: auto, wind');
       expect(get(await save(), 'autopilot')).toMatchObject({ apiVersion: 'v2', pluginId: 'autopilot', instanceId: '_default', modes: ['auto', 'wind'] });
     });
   });
@@ -992,7 +1008,12 @@ describe('WidgetOptionsFormComponent', () => {
     it('takes the source of the path chosen, and asks for its unit', async () => {
       await open(chart);
       await showTab(/Dataset/);
-      expect(await errorsOf('Signal K Path')).toEqual(['Choose a path.']);
+      expect(await errorsOf(/^Path/)).toEqual(['Choose a path.']);
+      // As in Data, the switch of the own vessel, right under the path.
+      expect(await (await toggle(/Restrict to own vessel/)).getLabelText()).toContain('Lists only this boat\'s paths in Path');
+      const sections = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section')];
+      expect(sections.map(section => section.querySelector('h3')?.textContent?.trim())).toEqual([expect.stringContaining('Charted Path'), 'Chart Window']);
+      expect(sections[0].nextElementSibling?.matches('mat-slide-toggle')).toBe(true);
 
       await typePath(DEPTH);
       expect(await cannotSave()).toBe(true);

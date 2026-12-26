@@ -1,4 +1,4 @@
-<options-section [label]="option().label" [hint]="option().hint">
+<options-section [label]="option().label" [hint]="option().hint" [flat]="!!option().flat">
   @if (devices().length) {
     <mat-chip-listbox multiple [formField]="field()" [compareWith]="isSame" [attr.aria-label]="option().label" [attr.aria-describedby]="lineId">
       @for (device of devices(); track device.id) {

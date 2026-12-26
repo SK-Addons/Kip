@@ -1,5 +1,6 @@
-<mat-form-field class="full-width">
-  <mat-label>Signal K Path</mat-label>
+<!-- As the card of a path in Data: the path, then its settings inset under it. -->
+<mat-form-field class="path-field">
+  <mat-label>Path</mat-label>
   <input matInput type="text" [formField]="field()" [matAutocomplete]="paths"
     (input)="narrowed.set(true); picked.set(false)" />
   @if (field()().value()) {
@@ -10,20 +11,20 @@
   @if (field()().errors()[0]; as error) {
     <mat-error>{{ error.message }}</mat-error>
   }
-  <mat-autocomplete #paths="matAutocomplete" (optionSelected)="picked.set(true)">
+  <mat-autocomplete #paths="matAutocomplete" class="kip-choice-list" (optionSelected)="picked.set(true)">
     @for (item of matchingPaths(); track item.path) {
-      <mat-option [value]="item.path">
-        {{ item.path }}
-        @if (item.meta?.description; as description) {
-          <br />
-          <span class="description">{{ description }}</span>
-        }
+      <mat-option [value]="item.path" class="choice">
+        <span class="choice-text">
+          <span class="choice-headline">{{ item.path }}</span>
+          @if (item.meta?.description; as description) {
+            <span class="choice-supporting">{{ description }}</span>
+          }
+        </span>
       </mat-option>
     }
   </mat-autocomplete>
 </mat-form-field>
-<mat-checkbox [formField]="ownPaths">Restrict to own vessel</mat-checkbox>
-<div class="row">
+<options-grid class="settings" role="group" aria-label="Path settings">
   <mat-form-field>
     <mat-label>Source</mat-label>
     <mat-select [formField]="source">
@@ -50,4 +51,4 @@
       <mat-error>{{ error.message }}</mat-error>
     }
   </mat-form-field>
-</div>
+</options-grid>

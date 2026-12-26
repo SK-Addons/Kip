@@ -41,7 +41,7 @@ A choice with a description, as a path in the list of a Path field, is a Materia
 
 ## Sections and columns
 
-Options that belong together sit in a section (`options-section`, `widget-kit/options/layout/`): an outline-variant line, 12px corners, 16px inside, a 48px title bar in Title Small and `primary`, and 8px under its content only. A closed section is its title bar. Sections are 16px apart, inside a body with 24px of padding (16px on a phone).
+Options that belong together sit in a section (`options-section`, `widget-kit/options/layout/`): an outline-variant line, 12px corners, 16px inside, a 48px title bar in Title Small and `primary`, and 8px under its content only. A closed section is its title bar. Sections are 16px apart, inside a body with 24px of padding (16px on a phone). A tab of cards, such as the arrays of the Solar Charger, sets its sections flat (`flat`): no outline, the title at the tab's edge and the content 16px in, as Material 3 sets a list under its header.
 
 Inside a section, fields go in two columns with Material 3's 24px gutter, one column on a phone (`options-grid`). A colour, a list or a widget's own control takes the whole row. A switch declared `wide` is alone on its row but keeps the width of a column, its switch near its label. A line of text in a section (a hint, why it is disabled) is a 40px row of Body Medium in `on-surface-variant`.
 

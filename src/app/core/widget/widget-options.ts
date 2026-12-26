@@ -100,6 +100,8 @@ export interface DevicesOption<C extends object = object> extends FieldOption<C,
    * found, new ones too.
    */
   membersOf?: string;
+  /** Without its outline: its title on the tab, its content set 16px in, as Material 3 sets a list under its header. For a tab of cards. */
+  flat?: boolean;
 }
 
 /** What a widget gives for an option with a control of its own. */
@@ -112,6 +114,8 @@ export interface OwnControl {
    * `SchemaPath<string>`, and `config` its own: `SchemaPathTree<EngineConfig>`.
    */
   rules?(field: never, config: never): void;
+  /** Its control chooses a path: its tab ends with Restrict to own vessel, as Data does. */
+  choosesPath?: true;
 }
 
 /**
@@ -174,6 +178,8 @@ export interface OptionGroup<C extends object = object> {
   key?: Exclude<OptionKey<C, boolean>, StandardKey>;
   /** A short explanation at the top of the section, shown even while its checkbox is off. */
   hint?: string;
+  /** Without its outline: its title on the tab, its content set 16px in, as Material 3 sets a list under its header. For a tab of cards. */
+  flat?: boolean;
   /** The section, its checkbox included, can be changed only while this holds. Its values are kept meanwhile. */
   enabledWhen?(config: C): boolean;
   /** Why the section cannot be changed, shown in it while `enabledWhen` does not hold. */
