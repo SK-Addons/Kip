@@ -33,7 +33,7 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<GaugeNgCompassConfig> = [
   {
-    kind: 'group', label: 'Layout', options: [
+    kind: 'group', section: 'layout', options: [
       {
         kind: 'select', key: 'gauge.subType', label: 'Rotation Element', wide: true,
         choices: [

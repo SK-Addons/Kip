@@ -153,16 +153,31 @@ type ConfigOption<C extends object> = WithoutStandardKey<WidgetOption<C>>;
 type WithoutStandardKey<O> = O extends { key: infer K } ? Omit<O, 'key'> & { key: Exclude<K, StandardKey> } : never;
 
 /**
- * Options that belong together: a section, under a title. What it says of itself holds for every option in it.
+ * The sections that several widgets have, by the name a widget gives in `section`, with their titles, in the order KIP
+ * shows them: before the widget's own sections and Units. Appearance holds KIP's standard options; a widget's options
+ * declared in it come after them.
+ */
+export const SHARED_SECTIONS = { appearance: 'Appearance', readout: 'Readout', scale: 'Scale', layout: 'Layout' } as const;
+export type SharedSection = keyof typeof SHARED_SECTIONS;
+
+/**
+ * Options that belong together: a section, under a title. What it says of itself holds for every option in it. A section
+ * that several widgets have (`section`) gets its title and its place from KIP; the widget's own come after it, in the
+ * order declared.
  *
  * @example
+ * { kind: 'group', section: 'readout', options: [DECIMAL_PLACES] }
  * { kind: 'group', key: 'showMiniChart', label: 'Background Graph', hint: 'A chart of the last minutes behind the value.', options: [
  *   { kind: 'toggle', key: 'miniChartShowScale', label: 'Show Scale' }
  * ] }
  */
-export interface OptionGroup<C extends object = object> {
+export type OptionGroup<C extends object = object> = GroupFields<C> & (
+  | { /** The title of the widget's own section. */ label: string; section?: undefined }
+  | { /** One of the sections that several widgets have (`SHARED_SECTIONS`). */ section: SharedSection; label?: undefined }
+);
+
+interface GroupFields<C extends object> {
   kind: 'group';
-  label: string;
   /**
    * A boolean of the config that the section's title sets, as a checkbox: off, the options of the section are hidden, and
    * their values kept.
@@ -179,6 +194,31 @@ export interface OptionGroup<C extends object = object> {
   /** The section has a meaning only while this holds. It is not shown nor checked otherwise, and its values are kept. */
   shownWhen?(config: C): boolean;
   options: readonly (ConfigOption<C> | ListOption<C>)[];
+}
+
+/**
+ * The title of a section: its own, or KIP's for a shared one.
+ *
+ * @param group The section.
+ * @returns Its title.
+ * @example sectionTitle({ kind: 'group', section: 'readout', options: [] }) // 'Readout'
+ */
+export function sectionTitle(group: { label?: string; section?: SharedSection }): string {
+  return group.section ? SHARED_SECTIONS[group.section] : group.label ?? '';
+}
+
+/**
+ * Items of a tab in the order KIP shows them: the shared sections first, in their order (`SHARED_SECTIONS`), then the rest
+ * as declared.
+ *
+ * @param items The items of a tab, as the widget declares them.
+ * @returns The same items, in that order.
+ * @example inSectionOrder([{ kind: 'group', section: 'scale', options }, { kind: 'group', section: 'readout', options }]) // readout, scale
+ */
+export function inSectionOrder<T extends { kind: string; section?: SharedSection }>(items: readonly T[]): T[] {
+  const order = Object.keys(SHARED_SECTIONS);
+  const rank = (item: T): number => item.kind === 'group' && item.section ? order.indexOf(item.section) : order.length;
+  return [...items].sort((a, b) => rank(a) - rank(b));
 }
 
 /** An item of a list: KIP gives each one its id, which also names its path for `WidgetDataDirective.observe()`. */

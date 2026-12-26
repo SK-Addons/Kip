@@ -16,7 +16,7 @@ export const DEFAULT_CONFIG = {
     depthPath: { path: 'self.environment.depth.belowTransducer', source: 'default', sampleTime: 1000, convertUnitTo: 'm' },
     speedPath: { path: 'self.navigation.speedThroughWater', source: 'default', sampleTime: 1000, convertUnitTo: 'knots' }
   },
-  compassModeEnabled: true,
+  compassModeEnabled: false,
   windSectorEnable: true,
   windSectorWindowSeconds: 5,
   laylineEnable: true,
@@ -98,18 +98,18 @@ export const OPTIONS: WidgetOptions<WindsteerConfig> = [
     ]
   },
   {
-    kind: 'group', key: 'compassModeEnabled', label: 'Advanced Compass Modes', options: [
-      { kind: 'toggle', key: 'courseOverGroundEnable', label: 'Course Over Ground' },
-      { kind: 'toggle', key: 'waypointEnable', label: 'Next Waypoint' },
-      { kind: 'toggle', key: 'driftEnable', label: 'Drift', wide: true }
-    ]
-  },
-  {
     kind: 'group', label: 'Corner Readouts', options: [
       { kind: 'toggle', key: 'awsEnable', label: 'Apparent Wind Speed', remark: 'Top left' },
       { kind: 'toggle', key: 'twsEnable', label: 'True Wind Speed', remark: 'Top right' },
       { kind: 'toggle', key: 'speedEnable', label: 'Boat Speed', remark: 'Bottom left' },
       { kind: 'toggle', key: 'depthEnable', label: 'Depth', remark: 'Bottom right' }
+    ]
+  },
+  {
+    kind: 'group', key: 'compassModeEnabled', label: 'Advanced', options: [
+      { kind: 'toggle', key: 'courseOverGroundEnable', label: 'Course Over Ground' },
+      { kind: 'toggle', key: 'waypointEnable', label: 'Next Waypoint' },
+      { kind: 'toggle', key: 'driftEnable', label: 'Drift', wide: true }
     ]
   }
 ];

@@ -62,7 +62,7 @@
   @for (block of blocks; track $index) {
     @if (block.section; as section) {
       @if (section.shown()) {
-        <options-section [label]="section.group.label" [field]="section.checkbox" [hint]="section.group.hint" [flat]="!!section.group.flat"
+        <options-section [label]="sectionTitle(section.group)" [field]="section.checkbox" [hint]="section.group.hint" [flat]="!!section.group.flat"
           [invalid]="block.invalid()" [disabled]="section.disabled()" [disabledHint]="section.group.disabledHint">
           <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
         </options-section>

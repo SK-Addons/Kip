@@ -18,8 +18,8 @@ const SPLIT_SHELL_DEFAULTS: Partial<IAppConfig> = {
  * - 11 (KIP 3) -> 12: 24-column grid, Host2 widgets, datasets kept in the Data Charts
  * - 12 (KIP 4) -> 13: gridstack's widget format, `selector`/`input` become `component`/`props`, the
  *   controls of the Switch and Zones State panels hold their path, a widget's `displayName` and `showLabel`
- *   become `title` and `showTitle`, and a gauge's `highlightsWidth` and `barStartPosition` become `zoneWidth` and
- *   `startPosition`
+ *   become `title` and `showTitle`, a gauge's `highlightsWidth` and `barStartPosition` become `zoneWidth` and
+ *   `startPosition`, and the Label's `noBgColor` turns into `showBgColor`
  *
  * @param config The configuration, of version 11 or 12. It does not change.
  * @param log Told what each step changed.
@@ -105,6 +105,7 @@ function toVersion13(widgets: TLegacyWidget[]): NgGridStackWidget[] {
     const config = (converted.props as TLegacyWidget['input'])?.widgetProperties?.config as { gauge?: unknown } | undefined;
     renameKeys(config, TITLE_KEYS);
     renameKeys(config?.gauge, GAUGE_KEYS);
+    showBackgroundOf(config as Record<string, unknown> | undefined);
     const children = converted.subGridOpts?.children;
     if (Array.isArray(children)) {
       converted.subGridOpts = { ...converted.subGridOpts, children: toVersion13(children as TLegacyWidget[]) };
@@ -159,4 +160,11 @@ function renameKeys(object: unknown, names: Record<string, string>): void {
     keys[current] ??= keys[legacy];
     delete keys[legacy];
   }
+}
+
+/** The Label said when its background was off (`noBgColor`); its section's checkbox says when it is on (`showBgColor`). */
+function showBackgroundOf(config: Record<string, unknown> | undefined): void {
+  if (!config || !('noBgColor' in config)) return;
+  config['showBgColor'] ??= config['noBgColor'] !== true;
+  delete config['noBgColor'];
 }

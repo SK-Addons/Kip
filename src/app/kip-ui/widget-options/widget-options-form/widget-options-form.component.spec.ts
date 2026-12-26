@@ -44,6 +44,7 @@ import * as racerLine from '../../../widgets/racer-line/widget-racer-line.config
 import * as radar from '../../../widgets/ais-radar/widget-ais-radar.config';
 import * as solar from '../../../widgets/solar-charger/widget-solar-charger.config';
 import * as windsteer from '../../../widgets/windsteer/widget-windsteer.config';
+import * as label from '../../../widgets/label/widget-label.config';
 import { ensureTestIconsReady } from '../../../../test-helpers/icon-test-utils';
 import { DialogShellComponent, type DialogShellData } from '../../shared/dialog-shell/dialog-shell.component';
 import { loadOwnControls, WIDGET_OPTIONS_FORM_DATA, WidgetOptionsFormComponent } from './widget-options-form.component';
@@ -293,6 +294,26 @@ describe('WidgetOptionsFormComponent', () => {
       ]);
     });
 
+    it('puts the options a widget declares in Appearance after the standard ones', async () => {
+      await open(label);
+      const [appearance] = (fixture.nativeElement as HTMLElement).querySelectorAll('options-section');
+
+      expect([...appearance.querySelectorAll('widget-option')].map(nameOf)).toEqual([
+        expect.stringContaining('Title'), 'Color', expect.stringContaining('Word wrap')
+      ]);
+    });
+
+    it('shows the Label\'s background colour while its section\'s checkbox is on', async () => {
+      await open(label);
+      expect(await (await checkbox('Background Color')).isChecked()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('color-swatches')).toHaveLength(1);
+
+      await (await checkbox('Background Color')).check();
+
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('color-swatches')).toHaveLength(2);
+      expect(await save()).toMatchObject({ showBgColor: true, bgColor: 'grey' });
+    });
+
     it('puts Show Title under Title, before Color', async () => {
       await open(chart);
       await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
@@ -316,7 +337,7 @@ describe('WidgetOptionsFormComponent', () => {
       await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
       const titles = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section h3')].map(title => title.textContent?.trim());
 
-      expect(titles).toEqual(['Wind Guides', 'Advanced Compass Modes', 'Corner Readouts', 'Units']);
+      expect(titles).toEqual(['Wind Guides', 'Corner Readouts', 'Advanced', 'Units']);
     });
 
     it('marks the section that holds an error', async () => {

@@ -43,7 +43,7 @@ const showsPitch = (config: HorizonConfig): boolean => config.gauge?.showPitch =
 
 export const OPTIONS: WidgetOptions<HorizonConfig> = [
   {
-    kind: 'group', label: 'Layout', options: [
+    kind: 'group', section: 'layout', options: [
       {
         kind: 'select', key: 'gauge.readoutPosition', label: 'Values position',
         choices: [{ value: 'bottom', label: 'Bottom' }, { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]

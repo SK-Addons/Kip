@@ -22,7 +22,7 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<ChargerConfig> = [
   {
-    kind: 'group', label: 'Layout', options: [
+    kind: 'group', section: 'layout', options: [
       {
         kind: 'select', key: 'chargerLayout', label: 'Layout',
         choices: [{ value: 'rows', label: 'Rows' }, { value: 'cards', label: 'Cards' }]

@@ -57,6 +57,12 @@ describe('upgradeConfig', () => {
     expect(widgets[0]['props']['widgetProperties']['config']['gauge']).toEqual({ type: 'ngLinear', enableNeedle: true });
   });
 
+  it('turns the Label\'s background off into its checkbox, on when the background shows', () => {
+    const { widgets } = upgraded(version11([widget('on', { w: 1, h: 1 }, { noBgColor: false }), widget('off', { w: 1, h: 1 }, { noBgColor: true })]));
+
+    expect(widgets.map(w => w['props']['widgetProperties']['config'])).toEqual([{ showBgColor: true }, { showBgColor: false }]);
+  });
+
   it('calls the width of a gauge\'s bands zoneWidth, and where its scale starts startPosition', () => {
     const gauge = { type: 'ngRadial', highlightsWidth: 8, barStartPosition: 'right' };
     const { widgets } = upgraded(version11([widget('gauge', { w: 1, h: 1 }, { gauge })]));

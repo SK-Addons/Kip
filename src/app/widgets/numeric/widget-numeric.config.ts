@@ -29,7 +29,7 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<NumericConfig> = [
   {
-    kind: 'group', label: 'Readout', options: [
+    kind: 'group', section: 'readout', options: [
       { ...DECIMAL_PLACES, wide: true },
       { kind: 'toggle', key: 'showMin', label: 'Show Min recorded value' },
       { kind: 'toggle', key: 'showMax', label: 'Show Max recorded value' }

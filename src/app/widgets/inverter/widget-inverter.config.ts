@@ -47,7 +47,7 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<InverterConfig> = [
   {
-    kind: 'group', label: 'Layout', options: [
+    kind: 'group', section: 'layout', options: [
       {
         kind: 'select', key: 'inverterLayout', label: 'Layout',
         choices: [{ value: 'flow', label: 'Flow' }, { value: 'rows', label: 'Rows' }]

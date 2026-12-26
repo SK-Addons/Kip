@@ -28,13 +28,13 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<SliderConfig> = [
   {
-    kind: 'group', label: 'Scale', options: [
+    kind: 'group', section: 'scale', options: [
       { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
       { kind: 'number', key: 'displayScale.upper', label: 'Scale End' }
     ]
   },
   {
-    kind: 'group', label: 'Readout', options: [
+    kind: 'group', section: 'readout', options: [
       {
         kind: 'select', key: 'sliderValueDisplay', label: 'Value Display',
         choices: [{ value: 'percent', label: 'Percentage' }, { value: 'value', label: 'Value' }, { value: 'none', label: 'None' }]

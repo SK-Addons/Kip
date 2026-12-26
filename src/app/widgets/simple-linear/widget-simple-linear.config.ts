@@ -25,7 +25,7 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<SimpleLinearConfig> = [
   {
-    kind: 'group', label: 'Scale', options: [
+    kind: 'group', section: 'scale', options: [
       { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
       { kind: 'number', key: 'displayScale.upper', label: 'Scale End' },
       {
@@ -35,7 +35,7 @@ export const OPTIONS: WidgetOptions<SimpleLinearConfig> = [
     ]
   },
   {
-    kind: 'group', label: 'Readout', options: [
+    kind: 'group', section: 'readout', options: [
       { kind: 'number', key: 'numInt', label: 'Integer Places', min: 1, max: 5, required: true },
       DECIMAL_PLACES
     ]

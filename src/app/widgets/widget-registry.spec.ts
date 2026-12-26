@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { get } from 'lodash-es';
 import { WidgetDataDirective } from '../core/widget/widget-data.directive';
 import { WidgetRuntimeDirective } from '../core/widget/widget-runtime.directive';
-import { listOptions, optionKeys, STANDARD_KEYS } from '../core/widget/widget-options';
+import { listOptions, optionKeys, SHARED_SECTIONS, STANDARD_KEYS, type WidgetOptions } from '../core/widget/widget-options';
 import { WIDGET_SIZE, widgetSize } from '../core/widget/widget-definition';
 import { resolvedConfig } from '../core/widget/widget-paths';
 import { WIDGET_REGISTRY } from './widget-registry';
@@ -35,6 +35,14 @@ describe('WIDGET_REGISTRY', () => {
     ];
 
     expect(missing).toEqual([]);
+  });
+
+  it.each(WIDGET_REGISTRY.filter(widget => widget.config.OPTIONS))('$selector names none of its own sections as a shared one, which KIP places', widget => {
+    const titles = (options: WidgetOptions): string[] => options.flatMap(item =>
+      item.kind === 'group' ? [item.label ?? ''] : item.kind === 'tab' ? titles(item.options) : []);
+    const shared: string[] = Object.values(SHARED_SECTIONS);
+
+    expect(titles(widget.config.OPTIONS!).filter(title => shared.includes(title))).toEqual([]);
   });
 
   it.each(WIDGET_REGISTRY.filter(widget => !widget.config.OPTIONS))('$selector declares no options, and has nothing else to set', widget => {

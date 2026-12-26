@@ -93,7 +93,7 @@ describe('create-host2-widget schematic', () => {
     expect(config).toContain('sampleTime: 500');
     expect(config).toContain("title: 'Alpha'");
     expect(config).not.toContain('ignoreZones');
-    expect(config).toContain("  { kind: 'group', label: 'Readout', options: [DECIMAL_PLACES] }\n];");
+    expect(config).toContain("  { kind: 'group', section: 'readout', options: [DECIMAL_PLACES] }\n];");
     expect(config).toContain("signalKPath: { description: 'Alpha', pathType: 'number', showPathSkUnitsFilter: true }");
     expect(config).not.toContain('isPathConfigurable');
   });

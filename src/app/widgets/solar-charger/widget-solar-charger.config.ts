@@ -26,7 +26,7 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<SolarChargerConfig> = [
   {
-    kind: 'group', label: 'Layout', options: [
+    kind: 'group', section: 'layout', options: [
       {
         kind: 'select', key: 'solarLayout', label: 'Layout',
         choices: [{ value: 'flow', label: 'Flow' }, { value: 'arc', label: 'Arc' }]

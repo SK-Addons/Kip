@@ -30,7 +30,7 @@ const isClassic = (config: EngineConfig): boolean => config.engineLayout === 'cl
 
 export const OPTIONS: WidgetOptions<EngineConfig> = [
   {
-    kind: 'group', label: 'Layout', options: [
+    kind: 'group', section: 'layout', options: [
       {
         kind: 'select', key: 'engineLayout', label: 'Layout',
         choices: [{ value: 'classic', label: 'Classic dials' }, { value: 'dial', label: 'Rev dial and readings' }, { value: 'columns', label: 'Columns' }, { value: 'compact', label: 'Compact strip' }]

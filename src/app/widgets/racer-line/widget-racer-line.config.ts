@@ -75,7 +75,7 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<RacerLineConfig> = [
   {
-    kind: 'group', label: 'Readout', options: [
+    kind: 'group', section: 'readout', options: [
       DECIMAL_PLACES,
       { kind: 'unit', key: 'convertUnitTo', label: 'Display Units', group: 'Length' }
     ]

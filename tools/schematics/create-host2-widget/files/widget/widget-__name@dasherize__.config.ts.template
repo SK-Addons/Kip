@@ -30,6 +30,6 @@ export const PATHS = {
 } satisfies WidgetPaths;
 <% if (isNumber) { %>
 export const OPTIONS: WidgetOptions<<%= configType %>> = [
-  { kind: 'group', label: 'Readout', options: [DECIMAL_PLACES] }
+  { kind: 'group', section: 'readout', options: [DECIMAL_PLACES] }
 ];
 <% } %>

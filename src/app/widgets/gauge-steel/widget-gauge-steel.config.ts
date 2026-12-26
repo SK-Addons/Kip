@@ -30,18 +30,18 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<GaugeSteelConfig> = [
   {
-    kind: 'group', label: 'Readout', options: [
+    kind: 'group', section: 'readout', options: [
       DECIMAL_PLACES
     ]
   },
   {
-    kind: 'group', label: 'Scale', options: [
+    kind: 'group', section: 'scale', options: [
       { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
       { kind: 'number', key: 'displayScale.upper', label: 'Scale End' }
     ]
   },
   {
-    kind: 'group', label: 'Layout', options: [
+    kind: 'group', section: 'layout', options: [
       {
         kind: 'select', key: 'gauge.subType', label: 'Gauge Type',
         choices: [{ value: 'linear', label: 'Linear' }, { value: 'radial', label: 'Radial' }]

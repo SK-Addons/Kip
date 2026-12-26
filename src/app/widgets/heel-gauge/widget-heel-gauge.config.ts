@@ -26,7 +26,7 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<HeelGaugeConfig> = [
   {
-    kind: 'group', label: 'Layout', options: [
+    kind: 'group', section: 'layout', options: [
       { kind: 'toggle', key: 'gauge.sideLabel', label: 'Show Direction Label' },
       { kind: 'toggle', key: 'gauge.invertAngle', label: 'Reverse Angle' }
     ]

@@ -13,7 +13,7 @@ import type { WidgetConfig } from '../../../core/widget/widget-config';
 import type { WidgetConfigFile } from '../../../core/widget/widget-definition';
 import { resolvedConfig, savedConfig } from '../../../core/widget/widget-paths';
 import { normalizeDeviceSelections } from '../../../core/utils/tracked-devices.util';
-import { flatOptions, type ListItem, type ListOption, listOptions, type OptionGroup, type PathSettings, valueAt, type WidgetOption, type WidgetOptions } from '../../../core/widget/widget-options';
+import { flatOptions, inSectionOrder, type ListItem, type ListOption, listOptions, type OptionGroup, type PathSettings, sectionTitle, valueAt, type WidgetOption, type WidgetOptions } from '../../../core/widget/widget-options';
 import { InvalidErrorStateMatcher } from '../../../widget-kit/options/invalid-error-state-matcher';
 import { ErrorLabelComponent } from '../../../widget-kit/options/layout/error-label/error-label.component';
 import { OptionsGridComponent } from '../../../widget-kit/options/layout/options-grid/options-grid.component';
@@ -133,11 +133,12 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     }
   });
 
-  /** The Display tab: Appearance (the standard options), then the widget's options; Units comes last (`unitPaths`). */
-  protected readonly blocks = [
-    ...(this.standard.length ? [this.sectionOf({ label: 'Appearance', options: this.standard })] : []),
-    ...this.blocksOf(this.options.filter(item => item.kind !== 'list' && item.kind !== 'tab'))
-  ];
+  /**
+   * The Display tab: Appearance (the standard options, then those the widget declares in it), then the widget's options;
+   * Units comes last (`unitPaths`).
+   */
+  protected readonly sectionTitle = sectionTitle;
+  protected readonly blocks = this.displayBlocks();
   protected readonly tabs = this.options.filter(item => item.kind === 'tab').map(({ label, options, shownWhen }) => {
     const blocks = this.blocksOf(options);
     return {
@@ -192,7 +193,16 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     this.selectedTab.set(this.firstTab());
   }
 
-  /** The blocks of a tab: each group is a section; the options between groups make a block without a title. */
+  private displayBlocks(): DisplayBlock[] {
+    const isAppearance = (item: WidgetOptions[number]): item is OptionGroup => item.kind === 'group' && item.section === 'appearance';
+    const appearance = [...this.standard, ...this.options.filter(isAppearance).flatMap(group => group.options)];
+    return [
+      ...(appearance.length ? [this.sectionOf({ section: 'appearance', options: appearance })] : []),
+      ...this.blocksOf(this.options.filter(item => item.kind !== 'list' && item.kind !== 'tab' && !isAppearance(item)))
+    ];
+  }
+
+  /** The blocks of a tab: each group is a section, the shared ones first; the options between groups make a block without a title. */
   private blocksOf(items: WidgetOptions): DisplayBlock[] {
     const blocks: DisplayBlock[] = [];
     let loose: DisplayRow[] = [];
@@ -200,7 +210,7 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
       if (loose.length) blocks.push(blockOf(loose));
       loose = [];
     };
-    for (const item of items) {
+    for (const item of inSectionOrder(items)) {
       if (item.kind === 'tab') continue;
       if (item.kind === 'group') {
         endLoose();

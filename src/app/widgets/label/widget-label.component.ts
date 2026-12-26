@@ -25,7 +25,7 @@ export class WidgetLabelComponent {
   protected readonly text = computed(() => this.config().title || '');
   protected readonly fgColor = computed(() => getColors(this.config().color ?? 'contrast', this.theme()).color);
   protected readonly bgColor = computed(() => getColors(this.config().bgColor ?? 'grey', this.theme()).color);
-  protected readonly showBackground = computed(() => !this.config().noBgColor);
+  protected readonly showBackground = computed(() => this.config().showBgColor === true);
 
   protected readonly wordWrap = computed(() => !!this.config().wordWrap);
 

@@ -35,13 +35,13 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<GaugeNgRadialConfig> = [
   {
-    kind: 'group', label: 'Readout', options: [
+    kind: 'group', section: 'readout', options: [
       { kind: 'number', key: 'numInt', label: 'Integer Places', min: 1, max: 5, required: true },
       DECIMAL_PLACES
     ]
   },
   {
-    kind: 'group', label: 'Scale', options: [
+    kind: 'group', section: 'scale', options: [
       { kind: 'number', key: 'displayScale.lower', label: 'Scale Start' },
       { kind: 'number', key: 'displayScale.upper', label: 'Scale End' },
       { kind: 'toggle', key: 'gauge.enableTicks', label: 'Show Ticks', shownWhen: config => config.gauge?.subType !== 'capacity' },
@@ -49,7 +49,7 @@ export const OPTIONS: WidgetOptions<GaugeNgRadialConfig> = [
     ]
   },
   {
-    kind: 'group', label: 'Layout', options: [
+    kind: 'group', section: 'layout', options: [
       {
         kind: 'select', key: 'gauge.subType', label: 'Gauge Type',
         choices: [{ value: 'measuring', label: 'Measuring' }, { value: 'capacity', label: 'Capacity' }], wide: true

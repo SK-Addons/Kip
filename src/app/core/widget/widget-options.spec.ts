@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type ListItem, type ListOption, type PathSettings, withListPaths } from './widget-options';
+import { inSectionOrder, type ListItem, type ListOption, type PathSettings, sectionTitle, type WidgetOptions, withListPaths } from './widget-options';
 
 interface Control extends ListItem {
   numeric: boolean;
@@ -28,5 +28,21 @@ describe('withListPaths', () => {
     const config = { title: 'Depth' };
 
     expect(withListPaths(config, [{ kind: 'text', key: 'title', label: 'Title' }])).toBe(config);
+  });
+});
+
+describe('the shared sections', () => {
+  const group = (name: string, section?: 'readout' | 'scale' | 'layout') =>
+    (section ? { kind: 'group', section, options: [] } : { kind: 'group', label: name, options: [] }) as WidgetOptions[number];
+  const titlesOf = (items: WidgetOptions) => inSectionOrder(items).map(item => item.kind === 'group' ? sectionTitle(item) : item.kind);
+
+  it('come first, in their order, the widget\'s own after them as declared', () => {
+    expect(titlesOf([group('Sound'), group('', 'layout'), group('Markers'), group('', 'scale'), group('', 'readout')]))
+      .toEqual(['Readout', 'Scale', 'Layout', 'Sound', 'Markers']);
+  });
+
+  it('take their title from KIP, the others keep theirs', () => {
+    expect(sectionTitle({ section: 'layout' })).toBe('Layout');
+    expect(sectionTitle({ label: 'Wind Guides' })).toBe('Wind Guides');
   });
 });

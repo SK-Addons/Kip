@@ -25,7 +25,7 @@ export const PATHS = {
 
 export const OPTIONS: WidgetOptions<AcConfig> = [
   {
-    kind: 'group', label: 'Layout', options: [
+    kind: 'group', section: 'layout', options: [
       {
         kind: 'select', key: 'acLayout', label: 'Layout',
         choices: [{ value: 'rows', label: 'Rows' }, { value: 'cards', label: 'Cards' }, { value: 'compact', label: 'Compact strip' }]
