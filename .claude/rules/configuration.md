@@ -13,7 +13,7 @@ paths:
 - `ConfigService`, a SignalStore, holds the active configuration: `settings.<key>()`, `dashboards()`, `access()`, `status()`, `currentDocument()`. Its methods are the only way to change it. Each applies the change at once, then hands it to the writer.
 - `config-settings.ts`: the settings (`IKipSettings`), their defaults (`DEFAULT_SETTINGS`), their checks (`RULES`) and where each is saved (`settingPath()`).
 - `ConfigWriterService` and `config-targets.ts`: save where `access()` says (the server's `applicationData`, this browser, or memory only), one request at a time, with retries and conflict handling.
-- `LocalConfigService`: this display's own settings (`kipUUID`, the sign-in choice, remote sources), kept in its browser, outside the engine.
+- `LocalConfigService`: this device's own settings (`kipUUID`, its name, Remote Control, the sign-in choice, remote sources), kept in its browser, outside the engine.
 
 ## Working with it
 

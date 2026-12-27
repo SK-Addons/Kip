@@ -20,10 +20,10 @@ only, is a fallback for the cases where the server cannot read or write them.
 Scope:
 - This file sets the **expected result**: where a configuration is read from, and whether changes are
   saved. How it is carried out (memory, browser, server, reading, validating, retrying) belongs to the
-  configuration engine (`core/config/`, #1268): `ConfigService` reads it for the session, saves its settings
+  configuration engine (`core/config/`): `ConfigService` reads it for the session, saves its settings
   and dashboards, and replaces it.
 - The Configuration page (Options › Configurations: backups, scopes, upload, restore) is not covered
-  here; its redesign is #1267.
+  here.
 
 ## 1. Criteria
 
@@ -62,7 +62,7 @@ Where a KIP configuration can live, and who may read or write it.
 | S2 | Server, device folder (`applicationData/users/<device id>/kip/`) | off | the device | the device, if approved readwrite or admin |
 | S3 | Server, Global (`applicationData/global/kip/`) | off | anyone, anonymous readers too (M2+/M3+) | admins |
 | S4 | Browser (localStorage) | yes | yes | yes |
-| S5 | Not saved: changes last until KIP reloads (kept by the configuration engine, #1268) | yes | yes | yes |
+| S5 | Not saved: changes last until KIP reloads (kept by the configuration engine) | yes | yes | yes |
 
 S3 holds the **default configuration template** (D2): the Global configuration named
 `defaultConfigTemplate`, which the admin saves by hand from Options › Configurations. KIP only reads it,
@@ -267,9 +267,8 @@ says where it is done: in KIP, in the Signal K Admin UI, or outside (fleet tools
   configuration, then saves it to Global as `defaultConfigTemplate`. Their own configuration is unchanged.
   [ok] (the name is typed by hand)
 - **U-ADM2 Spread the template across a fleet.** On a reference boat: U-ADM1, then Download. On each
-  other boat, signed in as admin: Upload, then Save to Global as `defaultConfigTemplate`. Today Upload
-  replaces the admin's active configuration, so the admin restores their own afterwards. How the
-  Configuration page supports this better belongs to its redesign (#1267). [ok]
+  other boat, signed in as admin: Upload, then Save to Global as `defaultConfigTemplate`. Upload
+  replaces the admin's active configuration, so the admin restores their own afterwards. [ok]
 - **U-ADM3 Approve, adjust and revoke a fixed display.** Request from the display (U-A4), approve with a
   level in the Admin UI, change it later in Devices, delete it to revoke. KIP on the display follows:
   C6/C7 after approval, the new level at the next session check (E5), E6 after revocation. [ok]
@@ -309,7 +308,7 @@ What happens to a running KIP. Applies to every participant unless said.
   older KIP's file on the server, else as a copy beside the new one when starting fresh. [ok]
   - Read-only account or device: KIP says it cannot save the upgrade and to ask the administrator, and asks for the visit:
     **Use a converted copy** or **Start fresh**. Nothing is saved, so it asks again at each start. [ok]
-  - KIP 4 signed in (config on the server): sign-in dialog once (KIP no longer stores the password), then
+  - KIP 4 signed in (config on the server): sign-in dialog once (KIP does not store the password), then
     the question; the KIP 4 config is upgraded into the KIP 5 file. [ok]
   - KIP 4 local (config in the browser): the question, then the browser config is upgraded in place; no sign-in dialog in
     M1 / M2+; sign-in dialog in M2− / M3−. [ok]
@@ -416,7 +415,7 @@ shows its background, then the startup spinner if it takes long. If the change f
 ## 7. Sign-in section
 
 The Sign-in section shows who is signed in, with which rights, and the actions that change it. Where the
-configuration is saved is not its subject: the Configuration page shows that (#1267).
+configuration is saved is not its subject: the Configuration page shows that.
 
 
 - P1/P2/P3: Sign out, Switch user. [ok]
@@ -479,7 +478,7 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   greys an offer it cannot carry out, saying why. A page that is of no use without the right is not offered
   (Remote Control in Settings); opened by its address, it says which right it needs. Reading data and
   history stays open to every session the server lets read. The KIP plugin applies the same rule on its
-  routes (#1067).
+  routes.
 - **D17 A fixed device keeps its id.** Its device access token is tied to the device's id
   (`kipUUID`). Resetting the connection configuration (Options › Configurations) would give it a new id,
   so it is greyed for a device, with a note: Remove device access first (D4).
@@ -504,7 +503,7 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   starts the device over: a new id, no name, Remote Control off.
   - Taken over in the update from KIP 4 (E9): KIP 4 kept them in the user's configuration (`instanceName`,
     `isRemoteControl`). The device that upgrades the configuration takes them, and the upgraded configuration
-    no longer holds them, so no two devices get the same name. The user's other devices start with no name and
+    does not hold them, so no two devices get the same name. The user's other devices start with no name and
     Remote Control off. [ok]
 
 ## 9. Open questions
