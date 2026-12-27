@@ -296,9 +296,9 @@ describe('AuthenticationService', () => {
 
       const send = () => {
         create();
-        const outcome = service.requestDeviceAccess('kip-uuid');
+        const outcome = service.requestDeviceAccess('kip-uuid', 'Mast');
         const post = httpMock.expectOne(REQUESTS_URL);
-        expect(post.request.body).toEqual({ clientId: 'kip-uuid', description: 'KIP Instrument MFD' });
+        expect(post.request.body).toEqual({ clientId: 'kip-uuid', description: 'KIP Device - Mast' });
         post.flush({ state: 'PENDING', href: '/signalk/v1/requests/r-1' }, { status: 202, statusText: 'Accepted' });
         return outcome;
       };
@@ -352,7 +352,7 @@ describe('AuthenticationService', () => {
         await vi.advanceTimersByTimeAsync(2000);
         expect(await first).toBe('cancelled');
 
-        const again = service.requestDeviceAccess('kip-uuid');
+        const again = service.requestDeviceAccess('kip-uuid', 'Mast');
         httpMock.expectOne(POLL_URL).flush({ state: 'PENDING' });
         await vi.advanceTimersByTimeAsync(0);
         httpMock.expectNone(REQUESTS_URL);
@@ -360,18 +360,52 @@ describe('AuthenticationService', () => {
         expect(await again).toBe('denied');
       });
 
+      it('U-A4 gives the name of an earlier request that still waits, and none once it is answered', async () => {
+        const first = send();
+        service.cancelDeviceAccessRequest();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(await first).toBe('cancelled');
+
+        const waiting = service.waitingAccessRequestName('kip-uuid');
+        httpMock.expectOne(POLL_URL).flush({ state: 'PENDING' });
+        expect(await waiting).toBe('Mast');
+
+        const answered = service.waitingAccessRequestName('kip-uuid');
+        httpMock.expectOne(POLL_URL).flush({ state: 'COMPLETED', accessRequest: { permission: 'DENIED' } });
+        expect(await answered).toBeNull();
+      });
+
+      it('U-A4 E8 keeps the name of an earlier request while the server does not answer', async () => {
+        const first = send();
+        service.cancelDeviceAccessRequest();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(await first).toBe('cancelled');
+
+        const waiting = service.waitingAccessRequestName('kip-uuid');
+        httpMock.expectOne(POLL_URL).error(new ProgressEvent('error'), { status: 0 });
+        expect(await waiting).toBe('Mast');
+      });
+
+      it('U-A4 D18 knows of no waiting request without one, nor for another id', async () => {
+        create();
+        expect(await service.waitingAccessRequestName('kip-uuid')).toBeNull();
+        localStorage.setItem('kipDeviceAccessRequest', JSON.stringify({ href: '/signalk/v1/requests/r-1', clientId: 'kip-old', deviceName: 'Mast' }));
+        expect(await service.waitingAccessRequestName('kip-uuid')).toBeNull();
+        httpMock.expectNone(POLL_URL);
+      });
+
       it('D18 sends a new request under a new id, instead of waiting on one sent under the old id', async () => {
         create();
-        const old = service.requestDeviceAccess('kip-uuid');
+        const old = service.requestDeviceAccess('kip-uuid', 'Mast');
         const post = httpMock.expectOne(REQUESTS_URL);
         // A reset while the request is being sent.
         service.cancelDeviceAccessRequest();
         post.flush({ state: 'PENDING', href: '/signalk/v1/requests/r-1' }, { status: 202, statusText: 'Accepted' });
         expect(await old).toBe('cancelled');
 
-        void service.requestDeviceAccess('kip-new');
+        void service.requestDeviceAccess('kip-new', 'Mast');
         await vi.advanceTimersByTimeAsync(0);
-        expect(httpMock.expectOne(REQUESTS_URL).request.body).toEqual({ clientId: 'kip-new', description: 'KIP Instrument MFD' });
+        expect(httpMock.expectOne(REQUESTS_URL).request.body).toEqual({ clientId: 'kip-new', description: 'KIP Device - Mast' });
         httpMock.expectNone(POLL_URL);
         service.cancelDeviceAccessRequest();
       });

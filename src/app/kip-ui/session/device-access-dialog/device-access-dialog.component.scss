@@ -16,6 +16,12 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+// The name, as wide as the dialog, 8px under the text.
+.name {
+  display: block;
+  margin-top: 8px;
+}
+
 // A text button under the paragraph, in the primary colour, lined up with the text.
 .help-link {
   margin-left: -12px;

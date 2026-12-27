@@ -136,18 +136,18 @@ describe('SettingsSessionComponent', () => {
 
   it.each([[true, 1], [false, 0]] as const)('U-A4 explains device access before requesting it (sent: %s)', async (confirmed, requests) => {
     const fixture = create(sessionOf('anonymous', { deviceAccessRequestsAllowed: true }));
-    openDeviceAccessDialog.mockReturnValue(of(confirmed));
+    openDeviceAccessDialog.mockReturnValue(of(confirmed ? 'Mast' : null));
 
     await click(fixture, 'request-device-access');
 
     expect(openDeviceAccessDialog).toHaveBeenCalled();
     expect(requestDeviceAccess).toHaveBeenCalledTimes(requests);
-    if (requests) expect(requestDeviceAccess).toHaveBeenCalledWith('kip-1');
+    if (requests) expect(requestDeviceAccess).toHaveBeenCalledWith('kip-1', 'Mast');
   });
 
   it.each(['denied', 'failed'] as const)('E7 E8 tells the user about a %s device access request', async outcome => {
     const fixture = create(sessionOf('anonymous', { deviceAccessRequestsAllowed: true }));
-    openDeviceAccessDialog.mockReturnValue(of(true));
+    openDeviceAccessDialog.mockReturnValue(of('Mast'));
     requestDeviceAccess.mockResolvedValueOnce(outcome);
 
     await click(fixture, 'request-device-access');

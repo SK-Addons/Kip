@@ -80,7 +80,18 @@ export function countLoads(page: Page): () => number {
 }
 
 /**
- * From the startup sign-in dialog: Request device access, then Send request.
+ * In the Request Device Access dialog: names this device, then Send request.
+ *
+ * @param page The KIP page, with the dialog open.
+ * @param deviceName The name the request sends.
+ */
+export async function sendDeviceAccessRequest(page: Page, deviceName = 'E2E device'): Promise<void> {
+  await page.getByRole('textbox', { name: 'Name of this device' }).fill(deviceName);
+  await action(page, 'send-request').click();
+}
+
+/**
+ * From the startup sign-in dialog: Request device access, then names this device and sends the request.
  *
  * @param page A new page: KIP is opened at its start page.
  * @returns The device's id (`kipUUID`), which the request names.
@@ -88,7 +99,7 @@ export function countLoads(page: Page): () => number {
 export async function requestDeviceAccessAtStartup(page: Page): Promise<string> {
   await openKip(page);
   await action(page, 'request-device').click();
-  await action(page, 'send-request').click();
+  await sendDeviceAccessRequest(page);
   return kipUUID(page);
 }
 

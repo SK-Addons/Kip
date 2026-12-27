@@ -208,7 +208,7 @@ describe('AppNetworkInitService', () => {
             storeConnection(true);
             startWith('signed-out');
             mockDialogs.openSignInDialog.mockReturnValueOnce(of('request-device')).mockImplementation(() => signsIn());
-            mockDialogs.openDeviceAccessDialog.mockReturnValue(of(true));
+            mockDialogs.openDeviceAccessDialog.mockReturnValue(of('Mast'));
             const waitClosed = new Subject<boolean>();
             mockDialogs.openDeviceAccessWaitDialog.mockReturnValue({ afterClosed: () => waitClosed, close: () => { waitClosed.next(true); waitClosed.complete(); } });
             mockAuth.requestDeviceAccess.mockImplementation(async () => {
@@ -218,7 +218,7 @@ describe('AppNetworkInitService', () => {
 
             await start();
 
-            expect(mockAuth.requestDeviceAccess).toHaveBeenCalledWith(TestBed.inject(LocalConfigService).kipUUID());
+            expect(mockAuth.requestDeviceAccess).toHaveBeenCalledWith(TestBed.inject(LocalConfigService).kipUUID(), 'Mast');
             if (outcome === 'approved') {
                 expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(1);
             } else {
@@ -411,7 +411,7 @@ describe('AppNetworkInitService', () => {
             storeConnection(true);
             startWith('signed-out');
             mockDialogs.openSignInDialog.mockReturnValueOnce(of('request-device'));
-            mockDialogs.openDeviceAccessDialog.mockReturnValue(of(true));
+            mockDialogs.openDeviceAccessDialog.mockReturnValue(of('Mast'));
             const waitClosed = new Subject<boolean>();
             mockDialogs.openDeviceAccessWaitDialog.mockReturnValue({ afterClosed: () => waitClosed, close: vi.fn() });
             mockDialogs.closeAll.mockImplementationOnce(async () => { waitClosed.next(false); waitClosed.complete(); });

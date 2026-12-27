@@ -156,12 +156,14 @@ export class SettingsSessionComponent {
         this.localConfig.setSignInExpected(false);
         await this.auth.logout();
         break;
-      case 'request-device-access':
-        if (await firstValueFrom(this.dialogs.openDeviceAccessDialog(false))) {
+      case 'request-device-access': {
+        const deviceName = await firstValueFrom(this.dialogs.openDeviceAccessDialog(false));
+        if (deviceName) {
           // Approved, KIP follows as the device, on this page (L-B6): nothing to say here.
-          this.tellDeviceAccessOutcome(await this.auth.requestDeviceAccess(this.localConfig.kipUUID()));
+          this.tellDeviceAccessOutcome(await this.auth.requestDeviceAccess(this.localConfig.kipUUID(), deviceName));
         }
         break;
+      }
       case 'remove-device-access':
         // KIP goes back to the startup sign-in: the user chooses how this display connects now (L-C2).
         this.localConfig.setSignInExpected(true);

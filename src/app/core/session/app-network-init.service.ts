@@ -299,7 +299,8 @@ export class AppNetworkInitService {
    * waits for the administrator's answer, which the user can stop waiting for. Approved, the display is signed in.
    */
   private async requestDeviceAccessAtStartup(): Promise<void> {
-    if (!await firstValueFrom(this.dialogs.openDeviceAccessDialog(true))) return;
+    const deviceName = await firstValueFrom(this.dialogs.openDeviceAccessDialog(true));
+    if (!deviceName) return;
     this.showStartupStep('Waiting for approval...');
     const waiting = this.dialogs.openDeviceAccessWaitDialog();
     let stopped = false;
@@ -307,7 +308,7 @@ export class AppNetworkInitService {
       stopped = true;
       this.auth.cancelDeviceAccessRequest();
     });
-    const outcome = await this.auth.requestDeviceAccess(this.localConfig.kipUUID());
+    const outcome = await this.auth.requestDeviceAccess(this.localConfig.kipUUID(), deviceName);
     if (!stopped) waiting.close();
     await closed;
     if (outcome === 'denied' || outcome === 'failed') {
