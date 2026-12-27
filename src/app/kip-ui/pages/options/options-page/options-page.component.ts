@@ -1,0 +1,51 @@
+import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
+import { MatTab, MatTabContent, MatTabGroup } from '@angular/material/tabs';
+import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
+import { PageContentDirective } from '../../../shared/page-content/page-content.directive';
+import { SettingsDisplayComponent } from '../display/display.component';
+import { SettingsUnitsComponent } from '../units/units.component';
+import { SettingsNotificationsComponent } from '../notifications/notifications.component';
+import { SettingsSignalkComponent } from '../signalk/signalk.component';
+import { SettingsConfigComponent } from '../configuration/config.component';
+import { OPTIONS_TABS } from './options-tabs';
+
+/**
+ * The Options page: one tab per subject. The address names the tab shown (`#/options/units`), so a reload opens the
+ * same one; choosing a tab changes the address in place, without a new step in the browser's history. A tab's
+ * content is created the first time the tab opens, then kept: what the user typed in a tab is still there when they
+ * come back to it.
+ */
+@Component({
+  selector: 'options-page',
+  templateUrl: './options-page.component.html',
+  styleUrl: './options-page.component.scss',
+  imports: [
+    PageHeaderComponent,
+    PageContentDirective,
+    MatTabGroup,
+    MatTab,
+    MatTabContent,
+    SettingsDisplayComponent,
+    SettingsUnitsComponent,
+    SettingsNotificationsComponent,
+    SettingsSignalkComponent,
+    SettingsConfigComponent
+  ]
+})
+export class OptionsPageComponent {
+  private readonly router = inject(Router);
+  private readonly tabKey = toSignal(inject(ActivatedRoute).paramMap.pipe(map(params => params.get('tab'))), { requireSync: true });
+
+  protected readonly pageTitle = 'Settings';
+  protected readonly tabs = OPTIONS_TABS;
+  /** The tab the address names; `optionsTabGuard` lets no other key through. */
+  protected readonly selectedIndex = computed(() => Math.max(0, this.tabs.findIndex(tab => tab.key === this.tabKey())));
+
+  /** Shows the tab chosen by changing the address in place. */
+  protected select(index: number): void {
+    void this.router.navigate(['/options', this.tabs[index].key], { replaceUrl: true });
+  }
+}

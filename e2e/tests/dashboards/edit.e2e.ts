@@ -191,8 +191,7 @@ test('another configuration replaces this one without reloading KIP, and opens i
   let loads = 0;
   page.on('load', () => loads++);
 
-  await openKip(page, 'options');
-  await page.getByRole('tab', { name: 'Configuration' }).click();
+  await openKip(page, 'options/configurations');
   await page.getByRole('button', { name: 'Demo' }).click();
 
   await page.waitForURL(/#\/(dashboard|chartplotter)\/0$/);

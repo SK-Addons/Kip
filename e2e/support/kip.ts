@@ -17,7 +17,7 @@ export function action(page: Page, name: string): Locator {
  * Opens KIP from the bench's Signal K.
  *
  * @param page The page to use.
- * @param route A KIP route, such as `options`; the start page when left out.
+ * @param route A KIP route, such as `options/units`; the start page when left out.
  */
 export async function openKip(page: Page, route = ''): Promise<void> {
   await page.goto(route ? `${bench.kipPath}#/${route}` : bench.kipPath);
@@ -156,7 +156,7 @@ export async function kipUUID(page: Page): Promise<string> {
  * @returns The Session block.
  */
 export async function sessionBlock(page: Page): Promise<Locator> {
-  await openKip(page, 'options');
+  await openKip(page, 'options/connection');
   return shownSessionBlock(page);
 }
 
@@ -175,15 +175,14 @@ export async function signInAtProvider(page: Page, username: string): Promise<vo
 }
 
 /**
- * Settings › Units › Speed. Outside the session UI, controls have no `data-action`: the tab is found by
- * role and name, the field by its label, which is the unit group's key, not text meant for users.
+ * Settings › Units › Speed. Outside the session UI, controls have no `data-action`: the tab is opened by
+ * its address, the field found by its label, which is the unit group's key, not text meant for users.
  *
  * @param page The KIP page.
  * @returns The Speed unit's select.
  */
 export async function speedUnit(page: Page): Promise<Locator> {
-  await openKip(page, 'options');
-  await page.getByRole('tab', { name: 'Units' }).click();
+  await openKip(page, 'options/units');
   return page.locator('settings-units mat-form-field', { has: page.locator('mat-label', { hasText: /^Speed$/ }) })
     .locator('mat-select');
 }

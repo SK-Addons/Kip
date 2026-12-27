@@ -59,7 +59,7 @@ test('L-B6 U-A4 C6 device access requested from the Session block and approved: 
   const session = shownSessionBlock(page);
   await expect(session.locator('h3')).toHaveText(`Device access: ${clientId}`, { timeout: 30_000 });
   await expect(session.locator('mat-chip')).toHaveText('Read/Write');
-  expect(new URL(page.url()).hash).toBe('#/options');
+  expect(new URL(page.url()).hash).toBe('#/options/connection');
   expect(loads()).toBe(0);
 });
 
@@ -109,7 +109,7 @@ test('L-B2 Sign in from KIP used without an account: KIP goes on as the user, on
   await signIn(page, bench.users.readWrite);
 
   await expect(session.locator('h3')).toHaveText(`Signed in as: ${bench.users.readWrite}`, { timeout: 30_000 });
-  expect(new URL(page.url()).hash).toBe('#/options');
+  expect(new URL(page.url()).hash).toBe('#/options/connection');
   expect(loads()).toBe(0);
 });
 
