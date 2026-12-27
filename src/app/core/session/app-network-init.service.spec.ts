@@ -36,8 +36,7 @@ describe('AppNetworkInitService', () => {
         cancelDeviceAccessRequest: vi.fn(),
         logout: vi.fn().mockResolvedValue(undefined),
         consumeDeviceAccessEnded: vi.fn(() => false),
-        identityChanged$: new Subject<void>(),
-        deviceAccessApproved$: new Subject<string>()
+        identityChanged$: new Subject<void>()
     };
     /** The session the server reports at startup. */
     const startWith = (kind: TSessionKind, level: TSkUserLevel | null = kind === 'user' || kind === 'device' ? 'readwrite' : null): void => {

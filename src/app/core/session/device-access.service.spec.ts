@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalConfigService } from '../config/local-config.service';
 import { DialogService } from '../ui/dialog.service';
 import { ToastService } from '../ui/toast.service';
-import { AuthenticationService, type TDeviceAccessOutcome } from './authentication.service';
+import { AuthenticationService, type IDeviceAccessResult } from './authentication.service';
 import { DeviceAccessService } from './device-access.service';
 
 describe('DeviceAccessService', () => {
@@ -14,8 +14,8 @@ describe('DeviceAccessService', () => {
   const auth = {
     isDeviceSession,
     deviceAccessPending,
-    requestDeviceAccess: vi.fn<(clientId: string, name: string) => Promise<TDeviceAccessOutcome>>(),
-    followDeviceAccessRequest: vi.fn<(clientId: string) => Promise<TDeviceAccessOutcome | null>>(),
+    requestDeviceAccess: vi.fn<(clientId: string, name: string) => Promise<IDeviceAccessResult>>(),
+    followDeviceAccessRequest: vi.fn<(clientId: string) => Promise<IDeviceAccessResult | null>>(),
     waitingAccessRequestName: vi.fn<(clientId: string) => Promise<string | null>>()
   };
   const localConfig = { kipUUID: () => 'kip-1', deviceName: signal('Mast'), setDevice: vi.fn() };
@@ -42,13 +42,22 @@ describe('DeviceAccessService', () => {
 
   it('U-A4 D20 keeps the name of this device, then sends the request under it', async () => {
     isDeviceSession.set(false);
-    auth.requestDeviceAccess.mockResolvedValue('denied');
+    auth.requestDeviceAccess.mockResolvedValue({ outcome: 'denied', approvedName: null });
 
     expect(await service.request('Helm')).toBe('denied');
 
     expect(localConfig.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Helm' });
     expect(auth.requestDeviceAccess).toHaveBeenCalledWith('kip-1', 'Helm');
     expect(toast.show).not.toHaveBeenCalled();
+  });
+
+  it('U-A7 D20 gives the device the name of the request approved, which may be an earlier one\'s', async () => {
+    isDeviceSession.set(false);
+    auth.requestDeviceAccess.mockResolvedValue({ outcome: 'approved', approvedName: 'Mast' });
+
+    expect(await service.request('Helm')).toBe('approved');
+
+    expect(localConfig.setDevice.mock.calls).toEqual([[{ deviceName: 'Helm' }], [{ deviceName: 'Mast' }]]);
   });
 
   it('U-A6 changes the name at once without device access, as typed', async () => {
@@ -60,15 +69,14 @@ describe('DeviceAccessService', () => {
     expect(dialogs.openRenameDeviceDialog).not.toHaveBeenCalled();
   });
 
-  it('U-A6 asks first, then sends a new request under the same id, and leaves the name until it is approved', async () => {
-    auth.requestDeviceAccess.mockResolvedValue('approved');
+  it('U-A6 asks first, then sends a new request under the same id, and takes the new name once it is approved', async () => {
+    auth.requestDeviceAccess.mockResolvedValue({ outcome: 'approved', approvedName: 'Helm' });
 
     await service.rename(' Helm ');
 
     expect(dialogs.openRenameDeviceDialog).toHaveBeenCalledWith('Helm');
     expect(auth.requestDeviceAccess).toHaveBeenCalledWith('kip-1', 'Helm');
-    // Approved, the device takes the name of the request from AuthenticationService (deviceAccessApproved$).
-    expect(localConfig.setDevice).not.toHaveBeenCalled();
+    expect(localConfig.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Helm' });
     expect(toast.show).not.toHaveBeenCalled();
   });
 
@@ -117,7 +125,7 @@ describe('DeviceAccessService', () => {
 
   it('U-A4 U-A6 follows a new name sent earlier that still decides, instead of sending another', async () => {
     auth.waitingAccessRequestName.mockResolvedValue('Helm');
-    auth.followDeviceAccessRequest.mockResolvedValue('approved');
+    auth.followDeviceAccessRequest.mockResolvedValue({ outcome: 'approved', approvedName: 'Helm' });
 
     await service.rename('Deck');
 
@@ -125,13 +133,14 @@ describe('DeviceAccessService', () => {
     expect(auth.requestDeviceAccess).not.toHaveBeenCalled();
     expect(auth.followDeviceAccessRequest).toHaveBeenCalledWith('kip-1');
     expect(toast.show.mock.calls[0][0]).toContain('"Helm" was sent already');
+    expect(localConfig.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Helm' });
   });
 
   it.each([
     ['denied', 'denied the new name'],
     ['failed', 'no longer has the request']
   ] as const)('U-A6 E8 keeps the old name when the request is %s, and says why', async (outcome, message) => {
-    auth.requestDeviceAccess.mockResolvedValue(outcome);
+    auth.requestDeviceAccess.mockResolvedValue({ outcome, approvedName: null });
 
     await service.rename('Helm');
 
@@ -140,7 +149,7 @@ describe('DeviceAccessService', () => {
   });
 
   it('U-A6 follows again, at the start of the session, the request of a new name, and says when it was denied meanwhile', async () => {
-    auth.followDeviceAccessRequest.mockResolvedValue('denied');
+    auth.followDeviceAccessRequest.mockResolvedValue({ outcome: 'denied', approvedName: null });
 
     await service.resume();
 
