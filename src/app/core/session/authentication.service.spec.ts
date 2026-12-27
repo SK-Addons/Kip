@@ -325,7 +325,7 @@ describe('AuthenticationService', () => {
       it('E7 reports a denied request', async () => {
         const outcome = send();
         await answer({ state: 'COMPLETED', accessRequest: { permission: 'DENIED' } });
-        expect((await outcome)?.outcome).toBe('denied');
+        expect((await outcome).outcome).toBe('denied');
         expect(service.deviceTokenToSend()).toBeNull();
       });
 
@@ -333,7 +333,7 @@ describe('AuthenticationService', () => {
         const outcome = send();
         await vi.advanceTimersByTimeAsync(2000);
         httpMock.expectOne(POLL_URL).flush({ message: 'Not found' }, { status: 404, statusText: 'Not Found' });
-        expect((await outcome)?.outcome).toBe('failed');
+        expect((await outcome).outcome).toBe('failed');
       });
 
       it('E8 keeps waiting on the same request while the server does not answer', async () => {
@@ -342,7 +342,7 @@ describe('AuthenticationService', () => {
         httpMock.expectOne(POLL_URL).error(new ProgressEvent('error'), { status: 0 });
         expect(service.deviceAccessPending()).toBe(true);
         await answer({ state: 'COMPLETED', accessRequest: { permission: 'DENIED' } });
-        expect((await outcome)?.outcome).toBe('denied');
+        expect((await outcome).outcome).toBe('denied');
         httpMock.expectNone(REQUESTS_URL);
       });
 
@@ -350,21 +350,21 @@ describe('AuthenticationService', () => {
         const first = send();
         service.cancelDeviceAccessRequest();
         await vi.advanceTimersByTimeAsync(2000);
-        expect((await first)?.outcome).toBe('cancelled');
+        expect((await first).outcome).toBe('cancelled');
 
         const again = service.requestDeviceAccess('kip-uuid', 'Mast');
         httpMock.expectOne(POLL_URL).flush({ state: 'PENDING' });
         await vi.advanceTimersByTimeAsync(0);
         httpMock.expectNone(REQUESTS_URL);
         await answer({ state: 'COMPLETED', accessRequest: { permission: 'DENIED' } });
-        expect((await again)?.outcome).toBe('denied');
+        expect((await again).outcome).toBe('denied');
       });
 
       it('U-A4 gives the name of an earlier request that still waits, and none once it is answered', async () => {
         const first = send();
         service.cancelDeviceAccessRequest();
         await vi.advanceTimersByTimeAsync(2000);
-        expect((await first)?.outcome).toBe('cancelled');
+        expect((await first).outcome).toBe('cancelled');
 
         const waiting = service.waitingAccessRequestName('kip-uuid');
         httpMock.expectOne(POLL_URL).flush({ state: 'PENDING' });
@@ -381,14 +381,14 @@ describe('AuthenticationService', () => {
         httpMock.expectOne(POLL_URL).flush({ message: 'Bad Gateway' }, { status: 502, statusText: 'Bad Gateway' });
         expect(service.deviceAccessPending()).toBe(true);
         await answer({ state: 'COMPLETED', accessRequest: { permission: 'DENIED' } });
-        expect((await outcome)?.outcome).toBe('denied');
+        expect((await outcome).outcome).toBe('denied');
       });
 
       it('U-A4 E8 keeps the name of an earlier request while the server does not answer', async () => {
         const first = send();
         service.cancelDeviceAccessRequest();
         await vi.advanceTimersByTimeAsync(2000);
-        expect((await first)?.outcome).toBe('cancelled');
+        expect((await first).outcome).toBe('cancelled');
 
         const waiting = service.waitingAccessRequestName('kip-uuid');
         httpMock.expectOne(POLL_URL).error(new ProgressEvent('error'), { status: 0 });
@@ -409,7 +409,7 @@ describe('AuthenticationService', () => {
         service.cancelDeviceAccessRequest();
         expect(service.requestedDeviceName()).toBeNull();
         await vi.advanceTimersByTimeAsync(2000);
-        expect((await first)?.outcome).toBe('cancelled');
+        expect((await first).outcome).toBe('cancelled');
 
         void service.requestDeviceAccess('kip-uuid', 'Helm');
         httpMock.expectOne(POLL_URL).flush({ state: 'PENDING' });
@@ -423,7 +423,7 @@ describe('AuthenticationService', () => {
         const first = send();
         service.cancelDeviceAccessRequest();
         await vi.advanceTimersByTimeAsync(2000);
-        expect((await first)?.outcome).toBe('cancelled');
+        expect((await first).outcome).toBe('cancelled');
 
         const again = service.requestDeviceAccess('kip-uuid', 'Deck');
         httpMock.expectOne(POLL_URL).flush({ state: 'COMPLETED', accessRequest: { permission: 'APPROVED', token } });
@@ -466,7 +466,7 @@ describe('AuthenticationService', () => {
         const first = send();
         service.cancelDeviceAccessRequest();
         await vi.advanceTimersByTimeAsync(2000);
-        expect((await first)?.outcome).toBe('cancelled');
+        expect((await first).outcome).toBe('cancelled');
 
         void service.requestDeviceAccess('kip-uuid', 'Mast');
         httpMock.expectOne(POLL_URL).flush({ state: 'COMPLETED', accessRequest: { permission: 'DENIED' } });
@@ -484,7 +484,7 @@ describe('AuthenticationService', () => {
         await removed;
         await vi.advanceTimersByTimeAsync(2000);
 
-        expect((await outcome)?.outcome).toBe('cancelled');
+        expect((await outcome).outcome).toBe('cancelled');
         httpMock.expectNone(POLL_URL);
       });
 
@@ -495,7 +495,7 @@ describe('AuthenticationService', () => {
         // A reset while the request is being sent.
         service.cancelDeviceAccessRequest();
         post.flush({ state: 'PENDING', href: '/signalk/v1/requests/r-1' }, { status: 202, statusText: 'Accepted' });
-        expect((await old)?.outcome).toBe('cancelled');
+        expect((await old).outcome).toBe('cancelled');
 
         void service.requestDeviceAccess('kip-new', 'Mast');
         await vi.advanceTimersByTimeAsync(0);
@@ -509,7 +509,7 @@ describe('AuthenticationService', () => {
         service.cancelDeviceAccessRequest();
         expect(service.deviceAccessPending()).toBe(false);
         await vi.advanceTimersByTimeAsync(2000);
-        expect((await outcome)?.outcome).toBe('cancelled');
+        expect((await outcome).outcome).toBe('cancelled');
       });
 
       it('keeps no token that arrives once cancelled: the display would sign in on its own', async () => {
@@ -520,7 +520,7 @@ describe('AuthenticationService', () => {
         service.cancelDeviceAccessRequest();
         poll.flush({ state: 'COMPLETED', accessRequest: { permission: 'APPROVED', token: jwt({ device: 'kip-uuid' }) } });
 
-        expect((await outcome)?.outcome).toBe('cancelled');
+        expect((await outcome).outcome).toBe('cancelled');
         expect(service.deviceTokenToSend()).toBeNull();
       });
     });

@@ -333,7 +333,8 @@ export class AuthenticationService {
    * server refuses anonymous read and without the WebSocket, then waits for the administrator's answer
    * (U-A4, U-A6, U-A7, D12 and E8 in `session-scenarios.md`). The wait survives a lost connection and, through the
    * request kept in this browser, a reload. An approved token is kept in this browser, also by a device that already
-   * has one (a new name). `requestedDeviceName` gives the name while it waits. `DeviceAccessService` sends it.
+   * has one (a new name). `requestedDeviceName` gives the name while it waits. Call it through `DeviceAccessService`,
+   * which keeps the approved name (D20).
    *
    * @param clientId This device's id (`kipUUID`).
    * @param deviceName The name of this device: the request describes it as "KIP Device - <name>" (D20).
@@ -347,7 +348,8 @@ export class AuthenticationService {
 
   /**
    * Follows again the request this device sent earlier, as `requestDeviceAccess` does, but sends none: after a reload,
-   * a device with access follows its new name (U-A6). A request the server no longer has has `failed`.
+   * a device with access follows its new name (U-A6). A request the server no longer has has `failed`. Call it through
+   * `DeviceAccessService`, which keeps the approved name (D20).
    *
    * @param clientId This device's id (`kipUUID`).
    * @returns How the request ended, as `requestDeviceAccess`; null when this device kept no named request.

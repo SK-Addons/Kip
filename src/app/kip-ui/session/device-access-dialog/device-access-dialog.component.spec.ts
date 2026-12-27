@@ -5,20 +5,20 @@ import { Router } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { DeviceAccessDialogComponent } from './device-access-dialog.component';
 import { LocalConfigService } from '../../../core/config/local-config.service';
-import { AuthenticationService } from '../../../core/session/authentication.service';
+import { DeviceAccessService } from '../../../core/session/device-access.service';
 
 describe('DeviceAccessDialogComponent', () => {
   const dialogRef = { close: vi.fn() };
   const router = { navigate: vi.fn().mockResolvedValue(true) };
-  const localConfig = { kipUUID: signal('kip-1'), deviceName: signal('') };
-  const auth = { waitingAccessRequestName: vi.fn() };
+  const localConfig = { deviceName: signal('') };
+  const deviceAccess = { waitingName: vi.fn() };
   let fixture: ReturnType<typeof TestBed.createComponent<DeviceAccessDialogComponent>>;
 
   const open = async (startup: boolean, deviceName = '', waitingName: string | null = null): Promise<HTMLElement> => {
     dialogRef.close.mockClear();
     router.navigate.mockClear();
     localConfig.deviceName.set(deviceName);
-    auth.waitingAccessRequestName.mockResolvedValue(waitingName);
+    deviceAccess.waitingName.mockResolvedValue(waitingName);
     TestBed.configureTestingModule({
       imports: [DeviceAccessDialogComponent],
       providers: [
@@ -26,7 +26,7 @@ describe('DeviceAccessDialogComponent', () => {
         { provide: MatDialogRef, useValue: dialogRef },
         { provide: Router, useValue: router },
         { provide: LocalConfigService, useValue: localConfig },
-        { provide: AuthenticationService, useValue: auth }
+        { provide: DeviceAccessService, useValue: deviceAccess }
       ]
     });
     fixture = TestBed.createComponent(DeviceAccessDialogComponent);
@@ -78,7 +78,7 @@ describe('DeviceAccessDialogComponent', () => {
     const element = await open(false, 'Helm', 'Mast');
     const name = element.querySelector('input') as HTMLInputElement;
 
-    expect(auth.waitingAccessRequestName).toHaveBeenCalledWith('kip-1');
+    expect(deviceAccess.waitingName).toHaveBeenCalled();
     expect(name.value).toBe('Mast');
     expect(name.disabled).toBe(true);
     expect(element.querySelector('mat-hint')?.textContent).toContain('was sent already');

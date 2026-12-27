@@ -18,7 +18,6 @@ describe('LocalConfigService', () => {
 
   afterEach(() => localStorage.clear());
 
-
   it('creates and keeps a configuration for a display that has none', () => {
     const service = start();
 

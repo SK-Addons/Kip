@@ -30,9 +30,18 @@ export class DeviceAccessService {
    * @param deviceName The name the Request Device Access dialog gave.
    * @returns How the request ended.
    */
-  public async request(deviceName: string): Promise<TDeviceAccessOutcome> {
+  public request(deviceName: string): Promise<TDeviceAccessOutcome> {
     this.localConfig.setDevice({ deviceName });
-    return this.keepApprovedName(await this.auth.requestDeviceAccess(this.localConfig.kipUUID(), deviceName));
+    return this.send(deviceName);
+  }
+
+  /**
+   * The name of this device's earlier request that a new one follows (`AuthenticationService.waitingAccessRequestName`).
+   *
+   * @returns The name; null when no earlier request decides.
+   */
+  public waitingName(): Promise<string | null> {
+    return this.auth.waitingAccessRequestName(this.localConfig.kipUUID());
   }
 
   /**
@@ -54,7 +63,7 @@ export class DeviceAccessService {
     let confirmed = false;
     try {
       // A new name sent earlier still decides: the server keeps it, so KIP follows it instead (U-A4).
-      earlier = await this.auth.waitingAccessRequestName(this.localConfig.kipUUID());
+      earlier = await this.waitingName();
       if (earlier === null) confirmed = await firstValueFrom(this.dialogs.openRenameDeviceDialog(newName));
     } finally {
       this.confirming = false;
@@ -64,7 +73,7 @@ export class DeviceAccessService {
       await this.resume();
       return;
     }
-    if (confirmed) this.tell(this.keepApprovedName(await this.auth.requestDeviceAccess(this.localConfig.kipUUID(), newName)));
+    if (confirmed) this.tell(await this.send(newName));
   }
 
   /**
@@ -75,6 +84,11 @@ export class DeviceAccessService {
     if (!this.auth.isDeviceSession() || this.auth.deviceAccessPending()) return;
     const result = await this.auth.followDeviceAccessRequest(this.localConfig.kipUUID());
     if (result) this.tell(this.keepApprovedName(result));
+  }
+
+  /** Sends a request under this name, and waits for its answer. */
+  private async send(deviceName: string): Promise<TDeviceAccessOutcome> {
+    return this.keepApprovedName(await this.auth.requestDeviceAccess(this.localConfig.kipUUID(), deviceName));
   }
 
   /** Signal K lists the device by the name of the request it approved, which may be an earlier one's (U-A7). */

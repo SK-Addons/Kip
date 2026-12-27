@@ -10,7 +10,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { deviceNameRules } from '../../../core/config/device-name-rules';
 import { LocalConfigService } from '../../../core/config/local-config.service';
-import { AuthenticationService } from '../../../core/session/authentication.service';
+import { DeviceAccessService } from '../../../core/session/device-access.service';
 import { InvalidErrorStateMatcher } from '../../../widget-kit/options/invalid-error-state-matcher';
 
 /** How the device access dialog is opened. */
@@ -23,8 +23,8 @@ export interface IDeviceAccessDialogData {
  * Says what device access is before KIP sends a request, with a link to the Device Access help (how it gets approved,
  * what each access level allows), and asks for the name of this device (U-A4, D20): the request carries it, so the
  * administrator tells the devices apart. Send request closes with the name, which `DeviceAccessService.request` keeps
- * and sends; closing otherwise gives null. While an earlier request of this device still waits, the name is that request's and cannot change: the
- * new request waits on it.
+ * and sends; closing otherwise gives null. While an earlier request of this device still waits, the name is that
+ * request's and cannot change: the new request waits on it.
  */
 @Component({
   selector: 'device-access-dialog',
@@ -41,11 +41,11 @@ export class DeviceAccessDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<DeviceAccessDialogComponent, string | null>>(MatDialogRef);
   private readonly router = inject(Router);
   private readonly localConfig = inject(LocalConfigService);
-  private readonly auth = inject(AuthenticationService);
+  private readonly deviceAccess = inject(DeviceAccessService);
 
   /** The name of this device's earlier request that still waits; null when none waits; undefined while KIP checks. */
   protected readonly waitingName = resource({
-    loader: () => this.auth.waitingAccessRequestName(this.localConfig.kipUUID())
+    loader: () => this.deviceAccess.waitingName()
   });
 
   private readonly model = linkedSignal(() => {

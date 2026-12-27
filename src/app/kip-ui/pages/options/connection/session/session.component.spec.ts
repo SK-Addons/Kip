@@ -93,7 +93,7 @@ describe('sessionView', () => {
 });
 
 describe('SettingsSessionComponent', () => {
-  const requestDeviceAccess = vi.fn().mockResolvedValue('cancelled');
+  const request = vi.fn().mockResolvedValue('cancelled');
   const show = vi.fn();
   const removeDeviceAccessToken = vi.fn();
   const setSignInExpected = vi.fn();
@@ -110,8 +110,8 @@ describe('SettingsSessionComponent', () => {
       imports: [SettingsSessionComponent],
       providers: [
         { provide: AuthenticationService, useValue: { session: signal(session), removeDeviceAccessToken, logout, cancelDeviceAccessRequest, requestedDeviceName: signal(requested) } },
-        { provide: DeviceAccessService, useValue: { request: requestDeviceAccess } },
-        { provide: LocalConfigService, useValue: { setSignInExpected, kipUUID: () => 'kip-1', deviceName: signal('Mast') } },
+        { provide: DeviceAccessService, useValue: { request } },
+        { provide: LocalConfigService, useValue: { setSignInExpected, deviceName: signal('Mast') } },
         { provide: ToastService, useValue: { show } },
         { provide: DialogService, useValue: { openSignInDialog, openDeviceAccessDialog } },
         { provide: SsoSignInService, useValue: { signIn: ssoSignIn } },
@@ -167,14 +167,14 @@ describe('SettingsSessionComponent', () => {
     await click(fixture, 'request-device-access');
 
     expect(openDeviceAccessDialog).toHaveBeenCalled();
-    expect(requestDeviceAccess).toHaveBeenCalledTimes(requests);
-    if (requests) expect(requestDeviceAccess).toHaveBeenCalledWith('Mast');
+    expect(request).toHaveBeenCalledTimes(requests);
+    if (requests) expect(request).toHaveBeenCalledWith('Mast');
   });
 
   it.each(['denied', 'failed'] as const)('E7 E8 tells the user about a %s device access request', async outcome => {
     const fixture = create(sessionOf('anonymous', { deviceAccessRequestsAllowed: true }));
     openDeviceAccessDialog.mockReturnValue(of('Mast'));
-    requestDeviceAccess.mockResolvedValueOnce(outcome);
+    request.mockResolvedValueOnce(outcome);
 
     await click(fixture, 'request-device-access');
 
