@@ -1,5 +1,4 @@
 import { computed, inject, Service, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { IConnectionConfig } from '../interfaces/app-settings.interfaces';
 import { AuthenticationService } from '../session/authentication.service';
 import { UUID } from '../utils/uuid.util';
@@ -94,11 +93,6 @@ export class LocalConfigService {
   public readonly unsubscribeRemoteSources = computed(() => this.config().unsubscribeRemoteSources);
   /** A device with a device token keeps its id: its token is tied to it (D17). */
   public readonly canReset = computed(() => !this.auth.isDeviceSession());
-
-  constructor() {
-    // Signal K lists the device by the name of the request it approved (D20, U-A6, U-A7).
-    this.auth.deviceAccessApproved$.pipe(takeUntilDestroyed()).subscribe(deviceName => this.setDevice({ deviceName }));
-  }
 
   /**
    * Whether a user signs in on this device. False when the user continues without signing in or signs out.

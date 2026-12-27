@@ -8,7 +8,7 @@ import { deviceNameRules } from '../../../../../core/config/device-name-rules';
 import { liveForm } from '../../../../../core/config/live-form';
 import { LocalConfigService } from '../../../../../core/config/local-config.service';
 import { AuthenticationService } from '../../../../../core/session/authentication.service';
-import { DeviceRenameService } from '../../../../../core/session/device-rename.service';
+import { DeviceAccessService } from '../../../../../core/session/device-access.service';
 import { InvalidErrorStateMatcher } from '../../../../../widget-kit/options/invalid-error-state-matcher';
 import { SettingsSectionComponent } from '../../shared/settings-section/settings-section.component';
 import { SettingsItemComponent } from '../../shared/settings-item/settings-item.component';
@@ -46,7 +46,7 @@ const NAME_PAUSE_MS = 500;
 export class ThisDeviceSettingsComponent {
   private readonly auth = inject(AuthenticationService);
   private readonly localConfig = inject(LocalConfigService);
-  private readonly deviceRename = inject(DeviceRenameService);
+  private readonly deviceAccess = inject(DeviceAccessService);
   /** Remote control publishes this device on the server: it needs Read/Write. */
   protected readonly canWrite = this.auth.canWrite;
   protected readonly form = liveForm(
@@ -56,7 +56,7 @@ export class ThisDeviceSettingsComponent {
     })),
     ({ deviceName, ...others }) => {
       // The name first: Remote Control turned on with it publishes this device under it.
-      if (deviceName !== undefined) void this.deviceRename.rename(deviceName);
+      if (deviceName !== undefined) void this.deviceAccess.rename(deviceName);
       if (Object.keys(others).length) this.localConfig.setDevice(others);
     },
     path => {

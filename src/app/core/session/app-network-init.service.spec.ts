@@ -15,7 +15,7 @@ import { DialogService } from '../ui/dialog.service';
 import { computed, signal } from '@angular/core';
 import type { TSessionKind, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
 import { fakeAuthSignals, sessionOf } from '../../../test-helpers/session.test-helper';
-import { DeviceRenameService } from './device-rename.service';
+import { DeviceAccessService } from './device-access.service';
 
 describe('AppNetworkInitService', () => {
     let service: AppNetworkInitService;
@@ -33,12 +33,10 @@ describe('AppNetworkInitService', () => {
     const mockAuth = {
         ...fakeAuthSignals(session),
         refreshLoginStatus: vi.fn(),
-        requestDeviceAccess: vi.fn(),
         cancelDeviceAccessRequest: vi.fn(),
         logout: vi.fn().mockResolvedValue(undefined),
         consumeDeviceAccessEnded: vi.fn(() => false),
-        identityChanged$: new Subject<void>(),
-        deviceAccessApproved$: new Subject<string>()
+        identityChanged$: new Subject<void>()
     };
     /** The session the server reports at startup. */
     const startWith = (kind: TSessionKind, level: TSkUserLevel | null = kind === 'user' || kind === 'device' ? 'readwrite' : null): void => {
@@ -72,7 +70,7 @@ describe('AppNetworkInitService', () => {
         loadForSession: vi.fn().mockResolvedValue({ kind: 'loaded', document: {} })
     };
 
-    const mockDeviceRename = { resume: vi.fn().mockResolvedValue(undefined) };
+    const mockDeviceAccess = { resume: vi.fn().mockResolvedValue(undefined), request: vi.fn() };
 
     const mockDatasetService = {
         waitUntilReady: vi.fn().mockResolvedValue(undefined)
@@ -132,7 +130,7 @@ describe('AppNetworkInitService', () => {
                 { provide: ConnectionStateMachine, useValue: mockConnectionStateMachine },
                 { provide: DialogService, useValue: mockDialogs },
                 { provide: StartupRetryService, useValue: retry },
-                { provide: DeviceRenameService, useValue: mockDeviceRename }
+                { provide: DeviceAccessService, useValue: mockDeviceAccess }
             ]
         });
         service = TestBed.inject(AppNetworkInitService);
@@ -171,10 +169,10 @@ describe('AppNetworkInitService', () => {
         beforeEach(() => mockDialogs.openSignInDialog.mockReset());
 
         it('U-A6 follows again, once the session starts, a new name that waits for approval', async () => {
-            mockDeviceRename.resume.mockClear();
+            mockDeviceAccess.resume.mockClear();
             startWith('device');
             expect(await start()).toBe('start');
-            expect(mockDeviceRename.resume).toHaveBeenCalledOnce();
+            expect(mockDeviceAccess.resume).toHaveBeenCalledOnce();
         });
 
         it('C2 loads the configuration from the server for a signed-in user, without asking to sign in', async () => {
@@ -223,14 +221,14 @@ describe('AppNetworkInitService', () => {
             mockDialogs.openDeviceAccessDialog.mockReturnValue(of('Mast'));
             const waitClosed = new Subject<boolean>();
             mockDialogs.openDeviceAccessWaitDialog.mockReturnValue({ afterClosed: () => waitClosed, close: () => { waitClosed.next(true); waitClosed.complete(); } });
-            mockAuth.requestDeviceAccess.mockImplementation(async () => {
+            mockDeviceAccess.request.mockImplementation(async () => {
                 if (outcome === 'approved') become('device');
                 return outcome;
             });
 
             await start();
 
-            expect(mockAuth.requestDeviceAccess).toHaveBeenCalledWith(TestBed.inject(LocalConfigService).kipUUID(), 'Mast');
+            expect(mockDeviceAccess.request).toHaveBeenCalledWith('Mast');
             if (outcome === 'approved') {
                 expect(mockDialogs.openSignInDialog).toHaveBeenCalledTimes(1);
             } else {
@@ -428,10 +426,10 @@ describe('AppNetworkInitService', () => {
             mockDialogs.openDeviceAccessWaitDialog.mockReturnValue({ afterClosed: () => waitClosed, close: vi.fn() });
             mockDialogs.closeAll.mockImplementationOnce(async () => { waitClosed.next(false); waitClosed.complete(); });
             let answer: (outcome: string) => void = () => undefined;
-            mockAuth.requestDeviceAccess.mockImplementation(() => new Promise(resolve => answer = resolve));
+            mockDeviceAccess.request.mockImplementation(() => new Promise(resolve => answer = resolve));
             mockAuth.cancelDeviceAccessRequest.mockImplementationOnce(() => answer('cancelled'));
             const signingIn = service.signIn();
-            await vi.waitFor(() => expect(mockAuth.requestDeviceAccess).toHaveBeenCalled());
+            await vi.waitFor(() => expect(mockDeviceAccess.request).toHaveBeenCalled());
 
             become('user');
 

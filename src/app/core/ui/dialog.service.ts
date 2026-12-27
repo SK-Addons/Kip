@@ -299,10 +299,10 @@ export class DialogService {
    * Opens the explanation shown before a device access request, which asks for the name of this device (U-A4).
    *
    * @param startup KIP is still starting: the dialog leaves out the link to the help, which is not there yet.
-   * @returns The name of this device when the user chooses Send request, kept on the device; null otherwise.
+   * @returns The name of this device when the user chooses Send request; null otherwise.
    * @example
    * const name = await firstValueFrom(dialogs.openDeviceAccessDialog(false));
-   * if (name) await auth.requestDeviceAccess(kipUUID, name);
+   * if (name) await deviceAccess.request(name);
    */
   public openDeviceAccessDialog(startup: boolean): Observable<string | null> {
     return this.open<DeviceAccessDialogComponent, IDeviceAccessDialogData, string | null>(DeviceAccessDialogComponent, {
