@@ -11,7 +11,7 @@ export interface IOptionsTab {
 export const OPTIONS_TABS: readonly IOptionsTab[] = [
   { key: 'display', label: 'Display' },
   { key: 'units', label: 'Units' },
-  { key: 'notifications', label: 'Notifications & Audio' },
+  { key: 'notifications', label: 'Notifications & Sounds' },
   { key: 'connection', label: 'Connection' },
   { key: 'configurations', label: 'Configurations' }
 ];

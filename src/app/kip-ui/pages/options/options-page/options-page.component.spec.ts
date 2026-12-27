@@ -12,9 +12,9 @@ import { PageContentDirective } from '../../../shared/page-content/page-content.
 // The tabs' own content needs the whole session: each tab here shows only its name.
 @Component({ selector: 'display-tab', template: 'display tab' })
 class DisplayTabStub {}
-@Component({ selector: 'settings-units', template: 'units tab' })
+@Component({ selector: 'units-tab', template: 'units tab' })
 class UnitsTabStub {}
-@Component({ selector: 'settings-notifications', template: 'notifications tab' })
+@Component({ selector: 'notifications-tab', template: 'notifications tab' })
 class NotificationsTabStub {}
 @Component({ selector: 'connection-tab', template: 'connection tab' })
 class ConnectionTabStub {}

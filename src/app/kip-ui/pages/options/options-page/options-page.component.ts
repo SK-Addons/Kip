@@ -6,8 +6,8 @@ import { MatTab, MatTabContent, MatTabGroup } from '@angular/material/tabs';
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
 import { PageContentDirective } from '../../../shared/page-content/page-content.directive';
 import { DisplayTabComponent } from '../display/display-tab.component';
-import { SettingsUnitsComponent } from '../units/units.component';
-import { SettingsNotificationsComponent } from '../notifications/notifications.component';
+import { UnitsTabComponent } from '../units/units-tab.component';
+import { NotificationsTabComponent } from '../notifications/notifications-tab.component';
 import { ConnectionTabComponent } from '../connection/connection-tab.component';
 import { ConfigurationsTabComponent } from '../configurations/configurations-tab.component';
 import { OPTIONS_TABS } from './options-tabs';
@@ -29,8 +29,8 @@ import { OPTIONS_TABS } from './options-tabs';
     MatTab,
     MatTabContent,
     DisplayTabComponent,
-    SettingsUnitsComponent,
-    SettingsNotificationsComponent,
+    UnitsTabComponent,
+    NotificationsTabComponent,
     ConnectionTabComponent,
     ConfigurationsTabComponent
   ]

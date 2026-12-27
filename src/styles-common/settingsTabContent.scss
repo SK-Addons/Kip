@@ -1,11 +1,5 @@
-@use '@angular/material' as mat;
 @use './breakpoints';
 @use './help-text';
-
-
-.form-card {
-  margin-top: 10px;
-}
 
 .formActionFooter {
   width: 100%;
@@ -32,33 +26,6 @@
   flex: 1 1 29%;
 }
 
-.mat-mdc-radio-button ~ .mat-radio-button {
-  margin-left: 16px;
-}
-
-// Group heading on a Settings tab (Connectivity). Material 3 title small in the primary colour, as Material settings
-// head a group of options.
-.options-section-title {
-  margin: 12px 0 0;
-  font: var(--mat-sys-title-small);
-  letter-spacing: var(--mat-sys-title-small-tracking);
-  color: var(--mat-sys-primary);
-
-  &:first-child {
-    margin-top: 0;
-  }
-}
-
-.radio-group {
-  display: flex;
-  flex-direction: column;
-  margin: 15px 0;
-}
-
-.radio-button {
-  margin-left: 16px;
-}
-
 .full-width {
   width: 100%;
 }
@@ -78,38 +45,6 @@
 
     @include breakpoints.phone {
       margin-inline-start: 0;
-    }
-  }
-
-  // Panel headers, the same on every tab and set only here. The title is what the user looks for; the description
-  // is read once: supporting text, body medium (the header's title medium otherwise), one tone under the title
-  // (the night theme's dim red is too dark to read there). An open panel's header, title, description and arrow,
-  // takes Material's primary colour, the active role. A phone in portrait has no width for the description (CDK's
-  // HandsetPortrait).
-  @include mat.expansion-overrides((
-    header-description-color: var(--kip-contrast-dim-color)
-  ));
-
-  .night-theme & {
-    @include mat.expansion-overrides((
-      header-description-color: var(--mat-sys-on-surface-variant)
-    ));
-  }
-
-  .mat-expansion-panel.mat-expanded {
-    @include mat.expansion-overrides((
-      header-text-color: var(--mat-sys-primary),
-      header-description-color: var(--mat-sys-primary),
-      header-indicator-color: var(--mat-sys-primary)
-    ));
-  }
-
-  .mat-expansion-panel-header-description {
-    font: var(--mat-sys-body-medium);
-    letter-spacing: var(--mat-sys-body-medium-tracking);
-
-    @include breakpoints.phone-portrait {
-      display: none;
     }
   }
 }
@@ -157,13 +92,6 @@
   gap: 8px;
   margin-bottom: 16px;
 
-  // Of one switch: lined up with its label, 8px above the next control.
-  &.under-switch {
-    @include help-text.control-hint(help-text.$switch-label-inset);
-    display: flex;
-    margin-bottom: 8px;
-  }
-
   mat-icon {
     flex: none;
     width: 18px;
@@ -171,11 +99,4 @@
     font-size: 18px;
     color: var(--kip-zone-warn-color);
   }
-}
-
-// Switches stacked in a section, each row 48px, as in the widget options.
-.settings-switches {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
 }

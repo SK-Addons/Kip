@@ -5,8 +5,8 @@
       <ng-template matTabContent>
         @switch (tab.key) {
           @case ('display') { <display-tab class="settings-tab" /> }
-          @case ('units') { <settings-units class="settings-tab" /> }
-          @case ('notifications') { <settings-notifications class="settings-tab" /> }
+          @case ('units') { <units-tab class="settings-tab" /> }
+          @case ('notifications') { <notifications-tab class="settings-tab" /> }
           @case ('connection') { <connection-tab class="settings-tab" /> }
           @case ('configurations') { <configurations-tab class="settings-tab" /> }
         }

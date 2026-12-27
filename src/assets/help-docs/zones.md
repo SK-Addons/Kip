@@ -22,7 +22,7 @@ As path values move between zone ranges, Signal K generates a notification sent 
 - KIP displays a notification in the Notifications menu for all zone states that include the **visual** method, except for the **Normal** and **Nominal** zones. Excluding the **visual** method for a zone does not prevent supporting widgets from displaying zones. This can be achieved by configuring individual widgets to ignore zones settings.
 - KIP emits audio prompts for all zone states that include the **sound** method, except for the **Normal** and **Nominal** zones.
 - KIP uses predefined, state specific sound files.
-- You can configure KIP to globally ignore audio prompts in **Settings > Notifications**; this applies globally to all notifications and paths.
+- You can turn off the sound of each notification state in **Settings > Notifications & Sounds**, under **Notification sounds**; this applies to all notifications and paths.
 
 >**Tips:**
 >1. You don’t need zones for every path.
@@ -84,6 +84,6 @@ When a notification shows where it comes from on the boat (for example *Engine R
 
 ## KIP Notification Configuration Override
 
-In **Settings > Notifications**, you can customize which notification states are displayed and enable or disable audio prompts to suit your preferences.
+In **Settings > Notifications & Sounds**, you can choose which notification states show and which play a sound.
 
-> **Note:** **Turn off all sounds** silences every KIP sound: notification alarms, messages, connection chimes and widget beeps. **Mute system sounds** mutes only the messages, the connection chimes (a falling pair of notes when KIP loses its connection to Signal K, a rising pair when it is back) and the widget beeps (such as the race timer countdown): notification alarms still sound.
+> **Note:** turned off, **Play sounds** silences every KIP sound: notification alarms, messages, connection chimes and widget beeps. Turned off, **System sounds** silences only the messages, the connection chimes (a falling pair of notes when KIP loses its connection to Signal K, a rising pair when it is back) and the widget beeps (such as the race timer countdown): notification alarms still sound.

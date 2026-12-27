@@ -183,7 +183,7 @@ export async function signInAtProvider(page: Page, username: string): Promise<vo
  */
 export async function speedUnit(page: Page): Promise<Locator> {
   await openKip(page, 'options/units');
-  return page.locator('settings-units mat-form-field', { has: page.locator('mat-label', { hasText: /^Speed$/ }) })
+  return page.locator('units-tab mat-form-field', { has: page.locator('mat-label', { hasText: /^Speed$/ }) })
     .locator('mat-select');
 }
 
