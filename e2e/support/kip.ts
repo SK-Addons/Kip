@@ -79,6 +79,10 @@ export function countLoads(page: Page): () => number {
   return () => loads;
 }
 
+/** The name field of the Request Device Access dialog: Options › Connection has one too, under it. */
+export const deviceAccessNameField = (page: Page): Locator =>
+  page.getByRole('dialog').getByRole('textbox', { name: 'Name of this device' });
+
 /** The name `sendDeviceAccessRequest` gives a device: the Sign-in section shows the device by it. */
 export const E2E_DEVICE_NAME = 'E2E device';
 
@@ -89,7 +93,7 @@ export const E2E_DEVICE_NAME = 'E2E device';
  * @param deviceName The name the request sends.
  */
 export async function sendDeviceAccessRequest(page: Page, deviceName = E2E_DEVICE_NAME): Promise<void> {
-  await page.getByRole('textbox', { name: 'Name of this device' }).fill(deviceName);
+  await deviceAccessNameField(page).fill(deviceName);
   await action(page, 'send-request').click();
 }
 

@@ -38,7 +38,7 @@ after the other on a shared one.
 | P2 | Crew member | Own account (form or SSO) | readwrite |
 | P3 | Guest with an account | Read-only account (form or SSO) | readonly |
 | P4 | Guest without an account | Nothing: opens KIP, continues without signing in | readonly (anonymous) |
-| P5 | Fixed display (screen under the mast, helm MFD) | Device access token, approved once by an admin | what the admin granted at approval |
+| P5 | Fixed device (a screen under the mast, the helm MFD) | Device access token, approved once by an admin | what the admin granted at approval |
 
 ### M: server modes
 
@@ -82,6 +82,16 @@ load sample dashboards (for example on demo.signalk.org).
 - A device's rights are the server's: when the access request names no permission, the admin picks it at
   approval (default Read only) and can change it later in Security › Devices, at once, without a new
   token. When the request names a permission, the admin can no longer change it at approval.
+- A device access request carries the device's client id and a description. The admin sees the
+  description in Access Requests, and Security › Devices keeps it. A device cannot read it back:
+  `loginStatus` gives only its client id and level, and the list of devices, like any change to one, is for
+  admins.
+- A device already approved can send a new access request under the same client id: the server refuses
+  only a second pending one. Approving it replaces the device's entry (the new description, the level chosen
+  then, a new token); until then the earlier token keeps working, and a denial changes nothing. The device's
+  folder is named after the client id, so its configuration stays.
+- A device cannot change or withdraw a request that waits: only the admin answers it. The server keeps requests
+  in memory and forgets them about an hour after they were sent, as a restart does (E8).
 - A denied write (rights too low) is answered with 401, like a missing session, not 403.
 - A revoked or expired device token is refused: `loginStatus` answers "not logged in" and every other
   request gets 401, even where anonymous read is allowed.
@@ -107,8 +117,10 @@ load sample dashboards (for example on demo.signalk.org).
   KIP; signing in shows the same page as that user, closing it changes nothing).
 - **Request device access** (only when nobody is signed in and the server accepts requests),
   **Cancel request**, **Remove device access**.
-- **Receive other vessels** (`unsubscribeRemoteSources` off, the default): per display, applies at once (D19).
-- **Reset the connection** (Options › Configurations): this display's settings start over, applied at once (D18).
+- **Receive other vessels** (`unsubscribeRemoteSources` off, the default): per device, applies at once (D19).
+- **Reset the connection** (Options › Configurations): this device's settings start over, applied at once (D18).
+- **Name of this device** and **Enable Remote Control** (Options › Connection): per device, kept in this
+  browser with its id. The name names the device in Remote Control and in its device access request (D20).
 
 ## 3. Combinations: what KIP does
 
@@ -122,7 +134,7 @@ configuration, in order. "Default" is KIP's blank configuration.
 | C3 | P3 | M2, M3 | Same as C2 | S1, else S3 template, else default | S5 | "Signed in as <name>", Read only, says it cannot change the boat data; Sign out, Switch user [ok] |
 | C4 | P4 | M2+, M3+ | When `signInExpected` | S4; first time: copied from S3 template, else default | S4 | "Connected without signing in", Read only; Request device access (if accepted), Sign in [ok] |
 | C5 | nobody | M2−, M3− | Always | nothing until sign-in | — | (sign-in dialog, with Request device access when the server accepts requests) [ok] |
-| C6 | P5 readwrite/admin | M2, M3 | Never | S2; none: first start (below) | S2 | "Device access: <id>", granted level; Remove device access only [ok] |
+| C6 | P5 readwrite/admin | M2, M3 | Never | S2; none: first start (below) | S2 | "Device access: <name>" (D20), its id on a line under it, granted level; Remove device access only [ok] |
 | C7 | P5 readonly | M2, M3 | Never | S2, else S3 template, else default | S5 | Same as C6, says it cannot change the boat data [ok] |
 | C8 | P5 | M1 | Never | Same as C1 (no token needed, device access not offered) | S4 | Same as C1 [ok] |
 
@@ -157,13 +169,40 @@ Each use case runs in every server mode where it makes sense and refers to the c
   sign-in dialog (C5) → Request device access. Before sending, KIP says what device access is for; once KIP
   runs, the dialog links to the Device Access help, which explains the approval and what each level
   allows (Read/Write keeps the display's own configuration, Admin adds what only an administrator can
-  do in KIP, Read only always starts from the template). The request names no permission. The skipper approves in the Admin UI → C6 or C7. [ok]
+  do in KIP, Read only always starts from the template). The request names no permission. It asks for the
+  Name of this device, required, filled in when the device has one, and sends "KIP Device - <name>" as the
+  request's description (D20). While an earlier request of this device still waits (after Cancel request), the
+  field shows that request's name and cannot be changed: Send request waits on it. The skipper approves in the
+  Admin UI → C6 or C7. [ok]
 - **U-A5 The fixed display stays a device.** A display with a token always connects as the device, also
   after a reload or a restart. To use it otherwise, Remove device access: KIP goes back to the normal
   choice (sign in, continue without signing in, or request device access again). [ok]
 
+- **U-A6 Rename a fixed device.** The skipper changes the Name of this device on a device
+  with device access. The server cannot rename it from there (it keeps the name of the request), so KIP says
+  first that a new device access request will be sent and must be approved in the Signal K Admin UI, that the
+  device keeps its access and its configuration while it waits, and that the admin chooses the level again
+  (Read only unless they pick another). Confirmed: KIP sends the request under the same id, with the new name.
+  On a device, the name is taken when the field is left or Enter is pressed, not while the skipper types.
+  Cancel keeps the old name and sends nothing.
+  - While it waits, the device keeps working with its token and its old name; the Sign-in section shows the
+    new name waiting (Open Access Requests, Remove device access) and the name field shows it, and cannot be
+    changed. There is no Cancel request: the device cannot withdraw its request, and the server would still
+    apply an approval. To stop it, the admin denies it. Remove device access stops KIP waiting.
+  - A reload or a restart follows the request again, at the start of the device's session, also when the admin
+    answered it meanwhile.
+  - Another new name while an earlier one still waits, or was approved meanwhile: KIP says so and follows the
+    earlier one (U-A4, U-A7).
+  - Approved: KIP keeps the new token, shows the new name and the level granted (E5, D9 when it is lower).
+  - Denied, or forgotten by the server (E8): the old name stays; KIP says why.
+  - Without device access (a user, a guest, security off), the name changes at once, with no request. [ok]
+- **U-A7 An earlier request was answered while KIP did not wait.** A request KIP stopped waiting for
+  (Cancel request) and that the admin approved meanwhile: the next Request device access takes its token
+  instead of sending a new one. Denied meanwhile: a new request is sent. [ok]
+
 Check on device: A2 (form and Create), A3 (two devices, sign out on one), A4 (request, approve with each
-level, reload, the display keeps its access), A5 (remove, choose again).
+level, reload, the display keeps its access), A5 (remove, choose again), A6 (rename, approve with another
+level, then deny one).
 
 ### B. Skipper and guests in read-only (P1, P3, P4, with or without P5)
 
@@ -382,7 +421,9 @@ configuration is saved is not its subject: the Configuration page shows that (#1
 
 - P1/P2/P3: Sign out, Switch user. [ok]
 - P4: Request device access (if the server accepts requests), Sign in. [ok]
-- P5: Remove device access only. [ok]
+- P5: "Device access: <name>" (D20), the device's id on a line under it, to find it in the Admin UI's
+  Security › Devices; Remove device access only. A new name waiting for approval shows under the title, with
+  Open Access Requests and Remove device access, no Cancel request (U-A6). [ok]
 - Device access requested: Cancel request. [ok]
 - An SSO user shows as any user, "Signed in as <name>": the server does not say how the session was
   opened. [ok]
@@ -439,10 +480,10 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   (Remote Control in Settings); opened by its address, it says which right it needs. Reading data and
   history stays open to every session the server lets read. The KIP plugin applies the same rule on its
   routes (#1067).
-- **D17 A device display keeps its id.** Its device access token is tied to the display's id
+- **D17 A fixed device keeps its id.** Its device access token is tied to the device's id
   (`kipUUID`). Resetting the connection configuration (Options › Configurations) would give it a new id,
   so it is greyed for a device, with a note: Remove device access first (D4).
-- **D18 Resetting the connection applies at once.** The display gets a new id, `signInExpected` is set
+- **D18 Resetting the connection applies at once.** The device gets a new id, `signInExpected` is set
   again and remote sources come back, without restarting KIP: remote control leaves the old id and goes on
   under the new one, KIP stops waiting on a device access request sent under the old id and sends any new one
   under the new id, and with no session KIP goes back to the startup sign-in (L-C4).
@@ -450,6 +491,21 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   vessels and aids to navigation, then opens its WebSocket again for this vessel only; turned on, it opens
   it again for every context. Opening it again is not a lost connection. Without a connection, the choice
   waits for the next one.
+
+- **D20 One name per device.** The Name of this device and Enable Remote Control belong to the
+  device, not to who uses it: kept in this browser beside its id (`kipUUID`), never in a user's
+  configuration, so two devices of the same user have their own name and their own Remote Control. Remote
+  Control lists the device by its name, and its device access request sends "KIP Device - <name>" as its
+  description, so the admin tells the devices apart in Access Requests and Devices. KIP cannot read the
+  description back from the server (§1), so the name KIP keeps is the one it shows; a description the admin
+  changes in the Admin UI does not come back to KIP. Once the admin approves a request, the device takes the
+  name that request carries (U-A6, U-A7). The name is required on a device with device access and
+  while Remote Control is on: empty there, its field shows its error at once. Resetting the connection (D18)
+  starts the device over: a new id, no name, Remote Control off.
+  - Taken over in the update from KIP 4 (E9): KIP 4 kept them in the user's configuration (`instanceName`,
+    `isRemoteControl`). The device that upgrades the configuration takes them, and the upgraded configuration
+    no longer holds them, so no two devices get the same name. The user's other devices start with no name and
+    Remote Control off. [ok]
 
 ## 9. Open questions
 

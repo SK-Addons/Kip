@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { bench } from '../../support/bench';
 import {
-  action, countLoads, E2E_DEVICE_NAME, kipUUID, openKip, opensDashboard, sendDeviceAccessRequest, sessionBlock, shell, shownSessionBlock, signIn
+  action, countLoads, deviceAccessNameField, E2E_DEVICE_NAME, kipUUID, openKip, opensDashboard, sendDeviceAccessRequest, sessionBlock, shell, shownSessionBlock, signIn
 } from '../../support/kip';
 import { SignalKAdmin } from '../../support/signalk-admin';
 
@@ -84,12 +84,30 @@ test('U-A4 Cancel request: the block offers the request again, and a new request
   // The server still has the first request: KIP waits on it instead of sending a second one, which the
   // server would refuse, and keeps its name, which a device cannot change.
   await action(page, 'request-device-access').click();
-  const name = page.getByRole('textbox', { name: 'Name of this device' });
+  const name = deviceAccessNameField(page);
   await expect(name).toHaveValue(E2E_DEVICE_NAME);
   await expect(name).toBeDisabled();
   await action(page, 'send-request').click();
   await expect(shownSessionBlock(page).locator('h3')).toHaveText('Device access requested');
   await admin.answerAccessRequest(clientId, 'approved', 'readwrite');
+  await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Device access: ${E2E_DEVICE_NAME}`, { timeout: 30_000 });
+});
+
+test('U-A7 a request approved after Cancel request: the next request takes its token, under its name', async ({ page }) => {
+  await continueWithoutSigningIn(page);
+  const clientId = await requestFromSessionBlock(page);
+  await admin.waitForAccessRequest(clientId);
+  await action(page, 'cancel-request').click();
+  await expect(action(page, 'request-device-access')).toBeVisible();
+
+  await admin.answerAccessRequest(clientId, 'approved', 'readwrite');
+
+  // The approved request still decides: its name shows, locked, and Send request takes its token.
+  await action(page, 'request-device-access').click();
+  const name = deviceAccessNameField(page);
+  await expect(name).toHaveValue(E2E_DEVICE_NAME);
+  await expect(name).toBeDisabled();
+  await action(page, 'send-request').click();
   await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Device access: ${E2E_DEVICE_NAME}`, { timeout: 30_000 });
 });
 
