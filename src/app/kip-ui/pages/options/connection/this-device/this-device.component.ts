@@ -9,7 +9,7 @@ import { AuthenticationService } from '../../../../../core/session/authenticatio
 import { InvalidErrorStateMatcher } from '../../../../../widget-kit/options/invalid-error-state-matcher';
 import { SettingsSectionComponent } from '../../shared/settings-section/settings-section.component';
 import { SettingsItemComponent } from '../../shared/settings-item/settings-item.component';
-import { SettingsWarningComponent } from '../../shared/settings-warning/settings-warning.component';
+import { SettingsWarningComponent } from '../../../../shared/settings-warning/settings-warning.component';
 
 /** How long the user stops typing before the name is taken. */
 const NAME_PAUSE_MS = 500;

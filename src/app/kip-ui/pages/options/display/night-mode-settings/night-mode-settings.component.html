@@ -13,8 +13,7 @@
         aria-labelledby="night-brightness-label"
         [value]="settings.nightModeBrightness()"
         (input)="previewBrightness(+brightness.value)"
-        (change)="saveBrightness(+brightness.value)"
-        (dragEnd)="saveBrightness($event.value)">
+        (change)="saveBrightness(+brightness.value)">
     </mat-slider>
   </settings-item>
   <settings-item>

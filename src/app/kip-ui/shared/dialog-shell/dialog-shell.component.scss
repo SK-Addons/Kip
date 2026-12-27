@@ -1,3 +1,4 @@
+@use '../../../../styles-common/header-bar';
 // The side paddings of a body's content, which it takes from here: of its text, and of its row of tabs, which goes edge to
 // edge.
 :host {
@@ -23,11 +24,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 20px 12px 8px 24px;
+  padding: 20px header-bar.$inset-end 8px header-bar.$inset-start;
 }
 
 .back {
-  margin-left: -12px;
+  @include header-bar.back-button;
 }
 
 .title.mat-mdc-dialog-title {
@@ -49,10 +50,7 @@
 // The title's parts on one line: the subject gives way first, cut with an ellipsis; the title, alone, does when it must.
 .subject,
 .title-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include header-bar.title-part;
 }
 
 .separator,
@@ -61,8 +59,7 @@
 }
 
 .header .title {
-  font: var(--mat-sys-headline-small);
-  letter-spacing: var(--mat-sys-headline-small-tracking);
+  @include header-bar.title;
 }
 
 .title-icon {

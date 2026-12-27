@@ -11,7 +11,7 @@ import { autoNightModeCheck } from '../../../../../core/theme/auto-night-mode';
 import { SettingsSectionComponent } from '../../shared/settings-section/settings-section.component';
 import { SettingsItemComponent } from '../../shared/settings-item/settings-item.component';
 import { SettingsDependentComponent } from '../../shared/settings-dependent/settings-dependent.component';
-import { SettingsWarningComponent } from '../../shared/settings-warning/settings-warning.component';
+import { SettingsWarningComponent } from '../../../../shared/settings-warning/settings-warning.component';
 
 interface INightModeForm {
   look: 'red' | 'dimmed';

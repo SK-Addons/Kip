@@ -62,7 +62,6 @@ function withChanges(config: INotificationConfig, changes: Partial<INotification
 @Component({
   selector: 'notifications-tab',
   templateUrl: './notifications-tab.component.html',
-  styleUrl: './notifications-tab.component.scss',
   imports: [FormField, MatSlideToggle, SettingsSectionComponent, SettingsItemComponent, SettingsDependentComponent]
 })
 export class NotificationsTabComponent {

@@ -15,19 +15,22 @@
     <p class="session-text">{{ text }}</p>
   }
   @if (v.buttons.length) {
-    <div class="session-actions">
-      @for (button of v.buttons; track button.action) {
-        @if (button.adminPath; as path) {
-          <a [matButton]="button.kind" [href]="adminUrl(path)" target="_blank" rel="noopener" [attr.data-action]="button.action">
-            <mat-icon aria-hidden="true">open_in_new</mat-icon>{{ button.label }}
-          </a>
-        } @else {
-          <button [matButton]="button.kind" type="button" [attr.data-action]="button.action" [disabled]="serverLost()" (click)="run(button.action)">{{ button.label }}</button>
-        }
+    <!-- The actions last, as Material 3 ends a card; what they also do just over them. -->
+    <div class="session-footer">
+      @if (v.hint; as hint) {
+        <p class="session-hint" [class.disabled]="serverLost()">{{ hint }}</p>
       }
+      <div class="session-actions">
+        @for (button of v.buttons; track button.action) {
+          @if (button.adminPath; as path) {
+            <a [matButton]="button.kind" [href]="adminUrl(path)" target="_blank" rel="noopener" [attr.data-action]="button.action">
+              <mat-icon aria-hidden="true">open_in_new</mat-icon>{{ button.label }}
+            </a>
+          } @else {
+            <button [matButton]="button.kind" type="button" [attr.data-action]="button.action" [disabled]="serverLost()" (click)="run(button.action)">{{ button.label }}</button>
+          }
+        }
+      </div>
     </div>
-  }
-  @if (v.hint; as hint) {
-    <p class="session-hint" [class.disabled]="serverLost()">{{ hint }}</p>
   }
 </div>

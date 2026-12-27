@@ -1,6 +1,7 @@
 import { Component, computed, DestroyRef, inject, linkedSignal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
+import { SettingsWarningComponent } from '../../shared/settings-warning/settings-warning.component';
 import { MatListModule } from '@angular/material/list';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSidenavModule } from '@angular/material/sidenav';
@@ -14,7 +15,7 @@ import { TileLargeIconComponent } from '../../shared/tile-large-icon/tile-large-
 
 @Component({
   selector: 'remote-control',
-  imports: [PageHeaderComponent, PageContentDirective, MatSidenavModule, MatListModule, MatProgressSpinnerModule, TileLargeIconComponent, MatIconModule],
+  imports: [PageHeaderComponent, PageContentDirective, MatSidenavModule, MatListModule, MatProgressSpinnerModule, TileLargeIconComponent, MatIconModule, SettingsWarningComponent],
   templateUrl: './remote-control.component.html',
   styleUrl: './remote-control.component.scss'
 })

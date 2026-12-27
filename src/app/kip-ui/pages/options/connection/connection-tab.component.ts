@@ -11,7 +11,7 @@ import { ConnectionStateMachine } from '../../../../core/signalk/connection-stat
 import { InternetReachabilityService } from '../../../../core/signalk/internet-reachability.service';
 import { SettingsSectionComponent } from '../shared/settings-section/settings-section.component';
 import { SettingsItemComponent } from '../shared/settings-item/settings-item.component';
-import { SettingsWarningComponent } from '../shared/settings-warning/settings-warning.component';
+import { SettingsWarningComponent } from '../../../shared/settings-warning/settings-warning.component';
 import { SettingsSessionComponent } from './session/session.component';
 import { SettingsSignalkTrafficComponent } from './traffic/traffic.component';
 import { ThisDeviceSettingsComponent } from './this-device/this-device.component';

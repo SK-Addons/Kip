@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { ConnectionTabComponent } from './connection-tab.component';
 
@@ -15,6 +15,9 @@ describe('ConnectionTabComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
   });
+
+  // The real LocalConfigService keeps this device's settings in the browser: none is left for the next test file.
+  afterEach(() => localStorage.clear());
 
   it('shows This device first, then Sign-in, the data received, the traffic and About', () => {
     expect([...element().querySelectorAll('settings-section > h2')].map(title => title.textContent))

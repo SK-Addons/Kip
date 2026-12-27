@@ -81,12 +81,16 @@
   ));
 }
 
-// What the actions also do: a control's hint under them, its 4px above it in place of the block's 16px gap, at their
-// right edge.
-// Greyed with them while KIP has lost the server.
+// The actions and, 8px over them, what they also do.
+.session-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+// What the actions also do, at their right edge. Greyed with them while KIP has lost the server.
 .session-hint {
   @include help-text.control-hint;
-  margin-top: -16px;
   padding-left: 56px;
   text-align: right;
 

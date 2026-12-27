@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { SettingsSectionComponent } from './settings-section.component';
 import { SettingsItemComponent } from '../settings-item/settings-item.component';
-import { SettingsWarningComponent } from '../settings-warning/settings-warning.component';
+import { SettingsWarningComponent } from '../../../../shared/settings-warning/settings-warning.component';
 
 @Component({
   imports: [SettingsSectionComponent, SettingsItemComponent, SettingsWarningComponent],

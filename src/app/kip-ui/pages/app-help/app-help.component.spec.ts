@@ -8,9 +8,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
-import { MatIconModule } from '@angular/material/icon';
 import { BehaviorSubject } from 'rxjs';
-import { DashboardService } from '../../../core/dashboard/dashboard.service';
 
 type NavArgs = [
     unknown
@@ -41,7 +39,6 @@ describe('AppHelpComponent', () => {
     let component: AppHelpComponent;
     let fixture: import('@angular/core/testing').ComponentFixture<AppHelpComponent>;
     let router: MockRouter;
-    const dashboard = { navigateToActive: vi.fn() };
     let activatedRoute: MockActivatedRoute;
     let httpMock: HttpTestingController;
     let appRef: ApplicationRef;
@@ -65,7 +62,6 @@ describe('AppHelpComponent', () => {
             imports: [AppHelpComponent],
             providers: [
                 { provide: Router, useValue: router },
-                { provide: DashboardService, useValue: dashboard },
                 { provide: ActivatedRoute, useValue: activatedRoute },
                 provideHttpClient(withXhr(), withInterceptorsFromDi()),
                 provideHttpClientTesting()
@@ -74,11 +70,9 @@ describe('AppHelpComponent', () => {
             .overrideComponent(AppHelpComponent, {
             set: {
                 // Re-declare only needed imports without real MarkdownComponent
-                imports: [MatButtonModule, MatMenuModule, MatDividerModule, MatIconModule, MarkdownStubComponent],
+                imports: [MatButtonModule, MatMenuModule, MatDividerModule, MarkdownStubComponent],
                 // Simplified template (no <markdown> usage) to focus on logic
                 template: `
-          <div class="fullpage-header">
-            <h6 class="fullpage-header-title">{{ pageTitle }}</h6>
             <button mat-flat-button [matMenuTriggerFor]="helpMenu" [disabled]="isLoading() || hasError() || helpFiles().length === 0">
               @if (isLoading()) { Loading... } @else { Table of Content }
             </button>
@@ -97,10 +91,6 @@ describe('AppHelpComponent', () => {
                 }
               </ng-template>
             </mat-menu>
-            <button mat-icon-button class="dialog-close-icon" (click)="closePage()" aria-label="Close">
-              <mat-icon>close</mat-icon>
-            </button>
-          </div>
           <mat-divider></mat-divider>
           @if (hasError()) {
             <div class="markdown-content">Unable to load help content.</div>
@@ -179,10 +169,4 @@ describe('AppHelpComponent', () => {
         expect(component['helpFiles']().length).toBe(0);
     });
 
-    it('goes back to the active dashboard when it is closed', async () => {
-        fixture.detectChanges();
-        await flushMenu();
-        component['closePage']();
-        expect(dashboard.navigateToActive).toHaveBeenCalledTimes(1);
-    });
 });
