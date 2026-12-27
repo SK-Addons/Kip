@@ -9,6 +9,12 @@ const CONFIGURATIONS = '/signalk/v1/applicationData/user/kip/13';
 
 interface IPendingAccessRequest {
   accessIdentifier: string;
+  accessDescription?: string;
+}
+
+interface IDevice {
+  clientId: string;
+  description?: string;
 }
 
 /**
@@ -57,6 +63,30 @@ export class SignalKAdmin {
   public async waitForAccessRequest(clientId: string): Promise<void> {
     await expect.poll(() => this.pendingAccessRequests(), { message: `access request of ${clientId}` })
       .toContain(clientId);
+  }
+
+  /**
+   * The description of a device's pending access request, as Security › Access Requests shows it.
+   *
+   * @param clientId The device's id (KIP's `kipUUID`).
+   * @returns The description; undefined when the device has no pending request.
+   */
+  public async accessRequestDescription(clientId: string): Promise<string | undefined> {
+    const answer = await this.api.get('/skServer/security/access/requests');
+    expect(answer.ok(), 'list of access requests').toBe(true);
+    return (await answer.json() as IPendingAccessRequest[]).find(pending => pending.accessIdentifier === clientId)?.accessDescription;
+  }
+
+  /**
+   * The description Security › Devices keeps for an approved device.
+   *
+   * @param clientId The device's id (KIP's `kipUUID`).
+   * @returns The description; undefined when the server has no such device.
+   */
+  public async deviceDescription(clientId: string): Promise<string | undefined> {
+    const answer = await this.api.get('/skServer/security/devices');
+    expect(answer.ok(), 'list of devices').toBe(true);
+    return (await answer.json() as IDevice[]).find(device => device.clientId === clientId)?.description;
   }
 
   /**

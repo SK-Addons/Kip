@@ -1,3 +1,4 @@
+import { EMPTY } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -76,7 +77,7 @@ describe('ConfigurationsTabComponent', () => {
       providers: [
         {
           provide: AuthenticationService,
-          useValue: { isSignedIn, isDeviceSession, isAdmin, cancelDeviceAccessRequest: vi.fn() }
+          useValue: { isSignedIn, isDeviceSession, isAdmin, cancelDeviceAccessRequest: vi.fn(), deviceAccessApproved$: EMPTY }
         },
         { provide: StorageService, useValue: storageMock },
         { provide: ToastService, useValue: toastMock },

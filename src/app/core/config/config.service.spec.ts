@@ -44,10 +44,10 @@ describe('ConfigService', () => {
   });
 
   it('takes a current configuration, with the defaults for what it lacks, and starts saving', () => {
-    config.load({ app: app({ instanceName: 'Helm' }), theme: { themeName: 'night' }, dashboards: [] });
+    config.load({ app: app({ splitShellSide: 'right' }), theme: { themeName: 'night' }, dashboards: [] });
 
     expect(config.status()).toBe('ready');
-    expect(config.settings.instanceName()).toBe('Helm');
+    expect(config.settings.splitShellSide()).toBe('right');
     expect(config.settings.themeName()).toBe('night');
     expect(config.settings.splitShellWidth()).toBe(DEFAULT_SETTINGS.splitShellWidth);
     expect(writer.setActive).toHaveBeenLastCalledWith(true);
@@ -69,10 +69,10 @@ describe('ConfigService', () => {
   });
 
   it('applies a change at once and saves only the settings that really change, for the identity it loaded for', () => {
-    config.load({ app: app({ instanceName: 'Helm' }), theme: null, dashboards: [] });
+    config.load({ app: app({ splitShellSide: 'right' }), theme: null, dashboards: [] });
     identity.set('user:skipper');
 
-    config.setSettings({ instanceName: 'Helm', autoNightMode: true, splitShellWidth: 5 });
+    config.setSettings({ splitShellSide: 'right', autoNightMode: true, splitShellWidth: 5 });
 
     expect(config.settings.autoNightMode()).toBe(true);
     expect(config.settings.splitShellWidth()).toBe(0.9);
@@ -113,34 +113,34 @@ describe('ConfigService', () => {
 
   it('C1/C4 loads this browser\'s configuration for a session without an account, and takes it', async () => {
     access.set(configAccessFor(sessionOf('anonymous')));
-    localStorage.setItem('appConfig', JSON.stringify(app({ instanceName: 'Browser' })));
+    localStorage.setItem('appConfig', JSON.stringify(app({ splitShellSide: 'right' })));
 
     const found = await config.loadForSession();
 
     expect(found.kind).toBe('loaded');
     expect(config.status()).toBe('ready');
-    expect(config.settings.instanceName()).toBe('Browser');
+    expect(config.settings.splitShellSide()).toBe('right');
     localStorage.clear();
   });
 
   it('replaces the whole configuration through the writer, then shows it without reloading KIP', async () => {
-    config.load({ app: app({ instanceName: 'Before' }), theme: null, dashboards: [{ id: 'old', configuration: [] }] });
-    const restored = { app: app({ instanceName: 'Helm' }), theme: { themeName: 'light-theme' }, dashboards: [{ id: 'restored', configuration: [] }] };
+    config.load({ app: app({ splitShellSide: 'left' }), theme: null, dashboards: [{ id: 'old', configuration: [] }] });
+    const restored = { app: app({ splitShellSide: 'right' }), theme: { themeName: 'light-theme' }, dashboards: [{ id: 'restored', configuration: [] }] };
 
     expect(await config.replaceDocument(restored)).toBe(true);
     expect(writer.replace).toHaveBeenCalledWith(restored, undefined);
-    expect(config.settings.instanceName()).toBe('Helm');
+    expect(config.settings.splitShellSide()).toBe('right');
     expect(config.dashboards().map(({ id }) => id)).toEqual(['restored']);
     expect(config.replaced()).toBe(1);
-    expect(config.currentDocument()).toMatchObject({ app: { instanceName: 'Helm', configVersion: 13 }, theme: { themeName: 'light-theme' }, dashboards: restored.dashboards });
+    expect(config.currentDocument()).toMatchObject({ app: { splitShellSide: 'right', configVersion: 13 }, theme: { themeName: 'light-theme' }, dashboards: restored.dashboards });
   });
 
   it('keeps what it shows when the new configuration is not saved', async () => {
-    config.load({ app: app({ instanceName: 'Before' }), theme: null, dashboards: [] });
+    config.load({ app: app({ splitShellSide: 'left' }), theme: null, dashboards: [] });
     writer.replace.mockResolvedValue({ ok: false, error: { reason: 'network', message: 'down' } });
 
-    expect(await config.replaceDocument({ app: app({ instanceName: 'Helm' }), theme: null, dashboards: [] })).toBe(false);
-    expect(config.settings.instanceName()).toBe('Before');
+    expect(await config.replaceDocument({ app: app({ splitShellSide: 'right' }), theme: null, dashboards: [] })).toBe(false);
+    expect(config.settings.splitShellSide()).toBe('left');
     expect(config.replaced()).toBe(0);
   });
 

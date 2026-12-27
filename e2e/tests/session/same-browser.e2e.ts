@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { bench } from '../../support/bench';
 import {
-  action, countLoads, openKip, opensDashboard, requestDeviceAccessAtStartup, returnToKip, returnToKipUntil, sessionBlock, signIn, signInInAnotherTab
+  action, countLoads, E2E_DEVICE_NAME, openKip, opensDashboard, requestDeviceAccessAtStartup, returnToKip, returnToKipUntil, sessionBlock, signIn, signInInAnotherTab
 } from '../../support/kip';
 import { SignalKAdmin } from '../../support/signalk-admin';
 
@@ -44,7 +44,7 @@ test('D11 U-C3 a user signs in to the Admin UI in the same browser: a device dis
   await opensDashboard(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
   await admin.dispose();
   const session = await sessionBlock(page);
-  await expect(session.locator('h3')).toHaveText(`Device access: ${clientId}`);
+  await expect(session.locator('h3')).toHaveText(`Device access: ${E2E_DEVICE_NAME}`);
 
   await signInInAnotherTab(page, bench.users.readWrite);
 
@@ -54,10 +54,10 @@ test('D11 U-C3 a user signs in to the Admin UI in the same browser: a device dis
     await returnToKip(page);
     expect((await (await check).json() as { username?: string }).username).toBe(clientId);
   }).toPass({ timeout: 30_000 });
-  await expect(session.locator('h3')).toHaveText(`Device access: ${clientId}`);
+  await expect(session.locator('h3')).toHaveText(`Device access: ${E2E_DEVICE_NAME}`);
 
   await page.reload();
-  await expect(session.locator('h3')).toHaveText(`Device access: ${clientId}`);
+  await expect(session.locator('h3')).toHaveText(`Device access: ${E2E_DEVICE_NAME}`);
   // The user stays signed in for the Admin UI of this browser.
   const status = await (await page.context().request.get('/skServer/loginStatus')).json() as { username?: string };
   expect(status.username).toBe(bench.users.readWrite);

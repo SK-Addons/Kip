@@ -185,7 +185,7 @@ describe('SessionScopeService', () => {
       } });
       TestBed.overrideProvider(LocalConfigService, { useValue: {
         signInExpected, setSignInExpected: vi.fn((expected: boolean) => signInExpected.set(expected)),
-        kipUUID: signal('display'), unsubscribeRemoteSources: signal(false)
+        kipUUID: signal('display'), unsubscribeRemoteSources: signal(false), deviceName: signal(''), remoteControl: signal(false)
       } });
       TestBed.overrideProvider(AppLifecycleService, { useValue: { visible: signal(true), resumed$: new Subject(), reloadApp } });
       scope = TestBed.inject(SessionScopeService);

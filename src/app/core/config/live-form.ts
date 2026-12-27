@@ -9,13 +9,19 @@ function changesOf<T extends object>(value: T, saved: T): Partial<T> | null {
   return changed.length ? Object.fromEntries(changed.map(key => [key, value[key]])) as Partial<T> : null;
 }
 
+/** The values of these keys only. */
+function pick<T extends object>(value: T, keys: readonly (keyof T)[]): Partial<T> {
+  return Object.fromEntries(keys.map(key => [key, value[key]])) as Partial<T>;
+}
+
 /** The same value for each key, compared as signals compare them. */
 const sameValues = <T extends object>(a: T, b: T): boolean => changesOf(a, b) === null;
 
 /**
  * A form whose every valid change is saved at once, for a page without a Save button. The form shows `saved`; a
- * value the user changes is handed to `save` as soon as the whole form is valid, and an invalid value stays in the
- * form, unsaved, until the user fixes it. Once saved, the form shows what was kept: a value the store refuses goes
+ * value the user changes is handed to `save` as soon as its field is valid, and an invalid value stays in the form,
+ * unsaved, until the user fixes it: the other fields are saved meanwhile. A value that needs another one says so in
+ * its own rule (`validate`). Once saved, the form shows what was kept: a value the store refuses goes
  * back to the saved one. A value changed elsewhere shows in its field; the other fields keep what the user is
  * changing. A field that writes to the form later (`debounce(path, 'blur')`) is saved too when the form goes, the page
  * closing before the user leaves the field. Call it in an injection context, such as a component's field.
@@ -36,12 +42,16 @@ export function liveForm<T extends object>(saved: Signal<T>, save: (changes: Par
     computation: (next, previous) => previous ? { ...previous.value, ...changesOf(next, previous.source) } : next
   });
   const fields = schema ? form(model, schema) : form(model);
+  const field = (key: keyof T) => (fields as unknown as Record<keyof T, FieldTree<unknown>>)[key];
   const saveValid = (value: T): void => {
-    if (!fields().valid()) return;
-    const changes = changesOf(value, values());
-    if (!changes) return;
-    save(changes);
-    model.set(values());
+    const changed = changesOf(value, values());
+    if (!changed) return;
+    const keys = Object.keys(changed) as (keyof T)[];
+    const ready = keys.filter(key => field(key)().valid());
+    if (!ready.length) return;
+    save(pick(value, ready));
+    // What was saved shows as the store kept it; what waits stays as the user left it.
+    model.set({ ...values(), ...pick(value, keys.filter(key => !ready.includes(key))) });
   };
   effect(() => {
     const value = model();
@@ -50,7 +60,6 @@ export function liveForm<T extends object>(saved: Signal<T>, save: (changes: Par
   // What a debounced field still holds goes to the form first, then is saved as any change. A parent's control value
   // leaves out its children's: each value is read from its own field.
   inject(DestroyRef).onDestroy(() => untracked(() => {
-    const field = (key: keyof T) => (fields as unknown as Record<keyof T, FieldTree<unknown>>)[key];
     const keys = Object.keys(model()) as (keyof T)[];
     model.set(Object.fromEntries(keys.map(key => [key, field(key)().controlValue()])) as T);
     saveValid(model());

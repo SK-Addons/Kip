@@ -1,4 +1,5 @@
 import { computed, inject, Service, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { IConnectionConfig } from '../interfaces/app-settings.interfaces';
 import { AuthenticationService } from '../session/authentication.service';
 import { UUID } from '../utils/uuid.util';
@@ -15,9 +16,15 @@ interface IConnectionConfigV12 {
   useSharedConfig?: boolean;
 }
 
+/** The settings of a device that has none yet: no name, Remote Control off. */
+const DEVICE_DEFAULTS = { deviceName: '', remoteControl: false } as const;
+
 function newLocalConfig(): IConnectionConfig {
-  return { configVersion: LOCAL_CONFIG_VERSION, kipUUID: UUID.create(), unsubscribeRemoteSources: false, signInExpected: true };
+  return { configVersion: LOCAL_CONFIG_VERSION, kipUUID: UUID.create(), unsubscribeRemoteSources: false, signInExpected: true, ...DEVICE_DEFAULTS };
 }
+
+/** This device's own settings, as `LocalConfigService.setDevice()` changes them. */
+export type TDeviceSettings = Pick<IConnectionConfig, 'deviceName' | 'remoteControl'>;
 
 /**
  * Reads the local configuration stored in this browser. A configuration saved by an older KIP (versions 9 to 12) is
@@ -38,8 +45,14 @@ export function readLocalConfig(raw: string | null): { config: IConnectionConfig
 
   const version = (stored as IConnectionConfigV12).configVersion;
   if (version === LOCAL_CONFIG_VERSION) {
-    const config = stored as IConnectionConfig;
-    return config.kipUUID ? { config, changed: false } : { config: { ...config, kipUUID: UUID.create() }, changed: true };
+    // Version 13 is still in development: a setting it gained since, or one of the wrong type, takes its default.
+    const saved = stored as Partial<Record<keyof IConnectionConfig, unknown>>;
+    const deviceName = typeof saved.deviceName === 'string' ? saved.deviceName : DEVICE_DEFAULTS.deviceName;
+    const remoteControl = typeof saved.remoteControl === 'boolean' ? saved.remoteControl : DEVICE_DEFAULTS.remoteControl;
+    const kipUUID = typeof saved.kipUUID === 'string' && saved.kipUUID ? saved.kipUUID : UUID.create();
+    const config = { ...(stored as IConnectionConfig), kipUUID, deviceName, remoteControl };
+    const changed = kipUUID !== saved.kipUUID || deviceName !== saved.deviceName || remoteControl !== saved.remoteControl;
+    return { config, changed };
   }
   if (typeof version === 'number' && version >= 9 && version < LOCAL_CONFIG_VERSION) {
     const old = stored as IConnectionConfigV12;
@@ -48,7 +61,8 @@ export function readLocalConfig(raw: string | null): { config: IConnectionConfig
         configVersion: LOCAL_CONFIG_VERSION,
         kipUUID: old.kipUUID || UUID.create(),
         unsubscribeRemoteSources: old.signalKSubscribeAll === false,
-        signInExpected: old.useSharedConfig ?? true
+        signInExpected: old.useSharedConfig ?? true,
+        ...DEVICE_DEFAULTS
       },
       changed: true
     };
@@ -58,23 +72,33 @@ export function readLocalConfig(raw: string | null): { config: IConnectionConfig
 
 /**
  * The local configuration: what stays in this browser, never on the server, and is read before any session,
- * unlike `ConfigService`'s, which follows the user or device. It holds this display's id (its remote control
- * paths, and the client id of a device access token), whether a user signs in on it, and whether its WebSocket
- * leaves out remote sources. The only owner of the stored `connectionConfig`.
+ * unlike `ConfigService`'s, which follows the user or device. It holds this device's id (its remote control
+ * paths, and the client id of a device access token), its name and whether Remote Control is on (D20), whether a
+ * user signs in on it, and whether its WebSocket leaves out remote sources. The only owner of the stored
+ * `connectionConfig`.
  */
 @Service()
 export class LocalConfigService {
   private readonly auth = inject(AuthenticationService);
   private readonly config = signal<IConnectionConfig>(this.load());
 
-  /** This display's id. */
+  /** This device's id. */
   public readonly kipUUID = computed(() => this.config().kipUUID);
+  /** This device's name; empty until it is given. */
+  public readonly deviceName = computed(() => this.config().deviceName);
+  /** Other KIP devices may view and control this one. */
+  public readonly remoteControl = computed(() => this.config().remoteControl);
   /** A user signs in on this device: with no session, KIP opens the sign-in page at startup. */
   public readonly signInExpected = computed(() => this.config().signInExpected);
   /** The WebSocket leaves out remote sources (AIS, DSC targets). `SignalKSubscriptionService` applies it at once. */
   public readonly unsubscribeRemoteSources = computed(() => this.config().unsubscribeRemoteSources);
-  /** A display with a device token keeps its id: its token is tied to it (D17). */
+  /** A device with a device token keeps its id: its token is tied to it (D17). */
   public readonly canReset = computed(() => !this.auth.isDeviceSession());
+
+  constructor() {
+    // Signal K lists the device by the name of the request it approved (D20, U-A6, U-A7).
+    this.auth.deviceAccessApproved$.pipe(takeUntilDestroyed()).subscribe(deviceName => this.setDevice({ deviceName }));
+  }
 
   /**
    * Whether a user signs in on this device. False when the user continues without signing in or signs out.
@@ -97,9 +121,19 @@ export class LocalConfigService {
   }
 
   /**
-   * Starts this display's settings over, with a new id. Refused for a display with a device token (D17). The services
-   * that use the id or the settings follow their signals; KIP stops waiting on a device access request sent under the
-   * old id.
+   * Changes this device's own settings: its name, and whether Remote Control is on.
+   *
+   * @param changes The settings to change.
+   * @example localConfig.setDevice({ deviceName: 'Mast' });
+   */
+  public setDevice(changes: Partial<TDeviceSettings>): void {
+    this.save({ ...this.config(), ...changes });
+  }
+
+  /**
+   * Starts this device's settings over, with a new id, no name and Remote Control off. Refused for a device with a
+   * device token (D17). The services that use the id or the settings follow their signals; KIP stops waiting on a
+   * device access request sent under the old id.
    *
    * @returns True when the settings were reset.
    * @example if (localConfig.reset()) toast.show('Connection settings reset.');

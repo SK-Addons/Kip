@@ -8,8 +8,6 @@ export const DemoAppConfig: IAppConfig = {
   "autoNightMode": false,
   "redNightMode": true,
   "nightModeBrightness": 0.27,
-  "isRemoteControl": false,
-  "instanceName": "",
   "splitShellEnabled": true,
   "splitShellSide": "left",
   "splitShellSwipeDisabled": false,
@@ -519,5 +517,7 @@ export const DemoConnectionConfig: IConnectionConfig = {
   "configVersion": 13,
   "kipUUID": UUID.create(),
   "unsubscribeRemoteSources": false,
-  "signInExpected": false
+  "signInExpected": false,
+  "deviceName": "",
+  "remoteControl": false
 }

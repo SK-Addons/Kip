@@ -6,6 +6,9 @@
     </span>
     <div class="session-title">
       <h3>{{ v.title }}</h3>
+      @if (v.id; as id) {
+        <span class="session-id">ID {{ id }}</span>
+      }
       @if (v.chip; as chip) {
         <mat-chip [class]="'chip-' + chip.tone" [disableRipple]="true">{{ chip.label }}</mat-chip>
       }

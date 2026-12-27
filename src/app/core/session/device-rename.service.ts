@@ -1,0 +1,74 @@
+import { inject, Service } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { LocalConfigService } from '../config/local-config.service';
+import { DialogService } from '../ui/dialog.service';
+import { ToastService } from '../ui/toast.service';
+import { AuthenticationService, type TDeviceAccessOutcome } from './authentication.service';
+
+/**
+ * Gives this device a new name (U-A6, D20). Without device access the name changes at once. With it, Signal K knows
+ * the device by the name of its access request: KIP asks first, then sends a new request under the same id, and
+ * keeps the new name once the administrator approves it. The device keeps its access and its name meanwhile.
+ *
+ * @example await inject(DeviceRenameService).rename('Helm');
+ */
+@Service()
+export class DeviceRenameService {
+  private readonly auth = inject(AuthenticationService);
+  private readonly localConfig = inject(LocalConfigService);
+  private readonly dialogs = inject(DialogService);
+  private readonly toast = inject(ToastService);
+  /** The confirmation is open: leaving the field again asks nothing more. */
+  private confirming = false;
+
+  /**
+   * Gives this device a new name: at once without device access, after the user confirms with it.
+   *
+   * @param name The new name.
+   */
+  public async rename(name: string): Promise<void> {
+    if (!this.auth.isDeviceSession()) {
+      // As typed: the user may still be typing.
+      this.localConfig.setDevice({ deviceName: name });
+      return;
+    }
+    const newName = name.trim();
+    if (!newName || newName === this.localConfig.deviceName().trim() || this.confirming) return;
+    // Set before the first wait: leaving the field again meanwhile asks nothing more.
+    this.confirming = true;
+    let earlier: string | null = null;
+    let confirmed = false;
+    try {
+      // A new name sent earlier still decides: the server keeps it, so KIP follows it instead (U-A4).
+      earlier = await this.auth.waitingAccessRequestName(this.localConfig.kipUUID());
+      if (earlier === null) confirmed = await firstValueFrom(this.dialogs.openRenameDeviceDialog(newName));
+    } finally {
+      this.confirming = false;
+    }
+    if (earlier !== null) {
+      this.toast.show(`A request for the name "${earlier}" was sent already: this device follows it.`, 5000, false, 'issue');
+      await this.resume();
+      return;
+    }
+    if (confirmed) this.tell(await this.auth.requestDeviceAccess(this.localConfig.kipUUID(), newName));
+  }
+
+  /**
+   * At the start of a device's session, follows again a new name that waited for approval, after a reload or a
+   * restart: also one the administrator answered meanwhile.
+   */
+  public async resume(): Promise<void> {
+    if (!this.auth.isDeviceSession() || this.auth.deviceAccessPending()) return;
+    const outcome = await this.auth.followDeviceAccessRequest(this.localConfig.kipUUID());
+    if (outcome) this.tell(outcome);
+  }
+
+  /** Approved, the device has its new name already (`AuthenticationService`): only a refusal is told. */
+  private tell(outcome: TDeviceAccessOutcome): void {
+    if (outcome === 'denied') {
+      this.toast.show('The server administrator denied the new name. This device keeps its name.', 5000, false, 'issue');
+    } else if (outcome === 'failed') {
+      this.toast.show('The Signal K server no longer has the request for the new name. This device keeps its name: change it again to send a new request.', 0, false, 'problem');
+    }
+  }
+}

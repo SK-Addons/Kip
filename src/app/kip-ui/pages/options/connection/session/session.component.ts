@@ -27,6 +27,8 @@ interface ISessionButton {
 export interface ISessionView {
   icon: 'account_circle' | 'monitor';
   title: string;
+  /** A device's id (`kipUUID`), under the title: the Admin UI's Security › Devices lists it by this id. */
+  id?: string;
   chip: { label: string; tone: TChipTone } | null;
   /** What the state means, in one sentence, under the title. */
   text: string | null;
@@ -48,23 +50,24 @@ const LEVEL_CHIPS: Record<TSkUserLevel, { label: string; tone: TChipTone }> = {
  * Builds the Sign-in section content for a session.
  *
  * @param session The current session.
- * @param pending A device access request waits for approval.
+ * @param requestedName The name a device access request carries while it waits for approval; null when none waits.
+ * @param deviceName The name of this device (D20); a device without one shows its id in its place.
  * @returns What to show.
- * @example sessionView(auth.session(), auth.deviceAccessPending())
+ * @example sessionView(auth.session(), auth.requestedDeviceName(), localConfig.deviceName())
  */
-export function sessionView(session: ISession, pending: boolean): ISessionView {
+export function sessionView(session: ISession, requestedName: string | null, deviceName = ''): ISessionView {
   const levelChip = session.level ? LEVEL_CHIPS[session.level] : null;
   const signIn: ISessionButton = { action: 'sign-in', label: 'Sign in', kind: 'filled' };
-  if (pending && session.kind !== 'user' && session.kind !== 'device') {
+  const openAccessRequests: ISessionButton = {
+    action: 'open-access-requests', label: 'Open Access Requests', kind: 'text', adminPath: 'security/access/requests'
+  };
+  if (requestedName !== null && session.kind !== 'user' && session.kind !== 'device') {
     return {
       icon: 'monitor',
       title: 'Device access requested',
       chip: { label: 'Waiting for approval', tone: 'tertiary' },
       text: 'Approve it in the Signal K Admin UI, under Security › Access Requests. KIP continues on its own as soon as it is approved.',
-      buttons: [
-        { action: 'open-access-requests', label: 'Open Access Requests', kind: 'text', adminPath: 'security/access/requests' },
-        { action: 'cancel-request', label: 'Cancel request', kind: 'outlined' }
-      ],
+      buttons: [openAccessRequests, { action: 'cancel-request', label: 'Cancel request', kind: 'outlined' }],
       hint: null
     };
   }
@@ -81,15 +84,22 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
         ],
         hint: SIGNED_IN_HINT
       };
-    case 'device':
+    case 'device': {
+      const removeDeviceAccess: ISessionButton = { action: 'remove-device-access', label: 'Remove device access', kind: 'outlined' };
+      // A new name waits for approval (U-A6): the device cannot withdraw it, so no Cancel request; the admin denies it.
+      const renaming = requestedName !== null;
       return {
         icon: 'monitor',
-        title: `Device access: ${session.name ?? 'this device'}`,
+        title: `Device access: ${deviceName.trim() || session.name || 'this device'}`,
+        id: session.name ?? undefined,
         chip: levelChip,
-        text: session.level === 'readonly' ? `${DEVICE_TEXT} It can view the boat data but not change it.` : DEVICE_TEXT,
-        buttons: [{ action: 'remove-device-access', label: 'Remove device access', kind: 'outlined' }],
+        text: renaming
+          ? `The new name "${requestedName}" waits for approval in the Signal K Admin UI, under Security › Access Requests. This device keeps its access meanwhile.`
+          : session.level === 'readonly' ? `${DEVICE_TEXT} It can view the boat data but not change it.` : DEVICE_TEXT,
+        buttons: renaming ? [openAccessRequests, removeDeviceAccess] : [removeDeviceAccess],
         hint: null
       };
+    }
     case 'open':
       return {
         icon: 'monitor',
@@ -135,7 +145,8 @@ export class SettingsSessionComponent {
   private readonly connection = inject(ConnectionStateMachine);
   private readonly server = inject(SignalKConnectionService);
 
-  protected readonly view = computed(() => sessionView(this.auth.session(), this.auth.deviceAccessPending()));
+  protected readonly view = computed(() =>
+    sessionView(this.auth.session(), this.auth.requestedDeviceName(), this.localConfig.deviceName()));
   /** Each action needs the server: they wait until it is back. */
   protected readonly serverLost = computed(() => this.connection.dataStreamLost().lost);
 
@@ -156,12 +167,14 @@ export class SettingsSessionComponent {
         this.localConfig.setSignInExpected(false);
         await this.auth.logout();
         break;
-      case 'request-device-access':
-        if (await firstValueFrom(this.dialogs.openDeviceAccessDialog(false))) {
+      case 'request-device-access': {
+        const deviceName = await firstValueFrom(this.dialogs.openDeviceAccessDialog(false));
+        if (deviceName) {
           // Approved, KIP follows as the device, on this page (L-B6): nothing to say here.
-          this.tellDeviceAccessOutcome(await this.auth.requestDeviceAccess(this.localConfig.kipUUID()));
+          this.tellDeviceAccessOutcome(await this.auth.requestDeviceAccess(this.localConfig.kipUUID(), deviceName));
         }
         break;
+      }
       case 'remove-device-access':
         // KIP goes back to the startup sign-in: the user chooses how this display connects now (L-C2).
         this.localConfig.setSignInExpected(true);

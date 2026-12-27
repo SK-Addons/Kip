@@ -1,6 +1,6 @@
 <div class="dialogue-header">
   <h5 mat-dialog-title>Request Device Access</h5>
-  <button mat-icon-button type="button" class="dialog-close-icon" [mat-dialog-close]="false" aria-label="Close" data-action="close">
+  <button mat-icon-button type="button" class="dialog-close-icon" [mat-dialog-close]="null" aria-label="Close" data-action="close">
     <mat-icon>close</mat-icon>
   </button>
 </div>
@@ -16,12 +16,24 @@
     follow you to any device you sign in on, and someone else can sign in on yours to get theirs.
   </p>
 
+  <mat-form-field class="name">
+    <mat-label>Name of this device</mat-label>
+    <input matInput [formField]="form.deviceName" (keydown.enter)="send()" />
+    @if (form.deviceName().errors()[0]; as error) {
+      <mat-error>{{ error.message }}</mat-error>
+    } @else if (waitingName.value()) {
+      <mat-hint>A request under this name was sent already: Send request follows it, under this name.</mat-hint>
+    } @else {
+      <mat-hint>Other KIP devices and the Signal K Admin Security list this device by this name.</mat-hint>
+    }
+  </mat-form-field>
+
   @if (!data.startup) {
     <button mat-button type="button" class="help-link" data-action="help" (click)="openHelp()">Read the Device Access help</button>
   }
 </mat-dialog-content>
 <mat-divider />
 <mat-dialog-actions align="end">
-  <button mat-button type="button" [mat-dialog-close]="false" data-action="cancel">Cancel</button>
-  <button mat-flat-button type="button" [mat-dialog-close]="true" data-action="send-request">Send request</button>
+  <button mat-button type="button" [mat-dialog-close]="null" data-action="cancel">Cancel</button>
+  <button mat-flat-button type="button" [disabled]="!canSend()" (click)="send()" data-action="send-request">Send request</button>
 </mat-dialog-actions>

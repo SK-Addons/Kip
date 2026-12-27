@@ -1,15 +1,21 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConfigService } from '../../../../../core/config/config.service';
+import { LocalConfigService, type TDeviceSettings } from '../../../../../core/config/local-config.service';
 import { AuthenticationService } from '../../../../../core/session/authentication.service';
-import { fakeConfigService, type IFakeConfigService } from '../../../../../../test-helpers/config.test-helper';
+import { DeviceRenameService } from '../../../../../core/session/device-rename.service';
 import { ThisDeviceSettingsComponent } from './this-device.component';
 
 describe('ThisDeviceSettingsComponent', () => {
   const canWrite = signal(true);
+  const isDeviceSession = signal(false);
+  const requestedDeviceName = signal<string | null>(null);
+  const auth = { canWrite, isDeviceSession, requestedDeviceName, deviceAccessPending: computed(() => requestedDeviceName() !== null) };
+  /** Renames as `DeviceRenameService` does without device access: at once. */
+  const rename = vi.fn((name: string) => { if (!isDeviceSession()) device.setDevice({ deviceName: name }); });
   let fixture: ComponentFixture<ThisDeviceSettingsComponent>;
-  let config: IFakeConfigService;
+  /** This device's own settings, as `LocalConfigService` keeps them. */
+  let device: ReturnType<typeof fakeDevice>;
   const element = () => fixture.nativeElement as HTMLElement;
   const nameField = () => element().querySelector('input[matInput]') as HTMLInputElement;
   const remoteControl = () => element().querySelector('mat-slide-toggle button[role="switch"]') as HTMLButtonElement;
@@ -19,20 +25,42 @@ describe('ThisDeviceSettingsComponent', () => {
     nameField().dispatchEvent(new Event('input'));
   };
 
-  async function open(initial = {}) {
-    config = fakeConfigService(initial);
+  function fakeDevice(initial: Partial<TDeviceSettings>) {
+    const deviceName = signal(initial.deviceName ?? '');
+    const remoteControl = signal(initial.remoteControl ?? false);
+    return {
+      deviceName,
+      remoteControl,
+      setDevice: vi.fn((changes: Partial<TDeviceSettings>) => {
+        if (changes.deviceName !== undefined) deviceName.set(changes.deviceName);
+        if (changes.remoteControl !== undefined) remoteControl.set(changes.remoteControl);
+      })
+    };
+  }
+
+  async function open(initial: Partial<TDeviceSettings> = {}) {
+    device = fakeDevice(initial);
     TestBed.configureTestingModule({
-      providers: [{ provide: ConfigService, useValue: config }, { provide: AuthenticationService, useValue: { canWrite } }]
+      providers: [
+        { provide: LocalConfigService, useValue: device },
+        { provide: AuthenticationService, useValue: auth },
+        { provide: DeviceRenameService, useValue: { rename } }
+      ]
     });
     fixture = TestBed.createComponent(ThisDeviceSettingsComponent);
     fixture.detectChanges();
     await fixture.whenStable();
   }
 
-  beforeEach(() => canWrite.set(true));
+  beforeEach(() => {
+    canWrite.set(true);
+    isDeviceSession.set(false);
+    requestedDeviceName.set(null);
+    rename.mockClear();
+  });
 
   it('shows the name of this device first, then Remote Control', async () => {
-    await open({ instanceName: 'Mast' });
+    await open({ deviceName: 'Mast' });
 
     expect(nameField().value).toBe('Mast');
     expect(element().querySelector('settings-item:first-child mat-form-field')).not.toBeNull();
@@ -44,57 +72,122 @@ describe('ThisDeviceSettingsComponent', () => {
     afterEach(() => vi.useRealTimers());
 
     it('saves the name once the user stops typing, not at each key', async () => {
-      await open({ instanceName: 'Mast' });
+      await open({ deviceName: 'Mast' });
 
       type('He');
       await vi.advanceTimersByTimeAsync(200);
       type('Helm');
       await vi.advanceTimersByTimeAsync(200);
-      expect(config.setSettings).not.toHaveBeenCalled();
+      expect(device.setDevice).not.toHaveBeenCalled();
 
       await vi.advanceTimersByTimeAsync(500);
-      expect(config.setSettings).toHaveBeenCalledExactlyOnceWith({ instanceName: 'Helm' });
+      expect(device.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Helm' });
     });
 
     it('turned on without a name, says it needs one, and clears its error once a name is typed', async () => {
-      await open({ instanceName: '' });
+      await open({ deviceName: '' });
 
       remoteControl().click();
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
       expect(error()?.textContent).toContain('This field is required.');
-      expect(config.setSettings).not.toHaveBeenCalled();
+      expect(device.setDevice).not.toHaveBeenCalled();
 
       type('Mast');
       await vi.advanceTimersByTimeAsync(500);
       fixture.detectChanges();
 
       expect(error()).toBeNull();
-      expect(config.setSettings).toHaveBeenCalledExactlyOnceWith({ instanceName: 'Mast', isRemoteControl: true });
+      expect(device.setDevice.mock.calls).toEqual([[{ deviceName: 'Mast' }], [{ remoteControl: true }]]);
     });
   });
 
   it('keeps the name typed when the page closes before the field is left', async () => {
-    await open({ instanceName: 'Mast' });
+    await open({ deviceName: 'Mast' });
     type('Helm');
 
     fixture.destroy();
 
-    expect(config.setSettings).toHaveBeenCalledExactlyOnceWith({ instanceName: 'Helm' });
+    expect(device.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Helm' });
   });
 
   it('keeps the name when Remote Control is turned off', async () => {
-    await open({ instanceName: 'Mast', isRemoteControl: true });
+    await open({ deviceName: 'Mast', remoteControl: true });
 
     remoteControl().click();
     await fixture.whenStable();
 
-    expect(config.setSettings).toHaveBeenCalledExactlyOnceWith({ isRemoteControl: false });
+    expect(device.setDevice).toHaveBeenCalledExactlyOnceWith({ remoteControl: false });
+  });
+
+  it('D20 needs the name on a device with device access, even with Remote Control off', async () => {
+    isDeviceSession.set(true);
+    await open({ deviceName: '' });
+    fixture.detectChanges();
+
+    expect(error()?.textContent).toContain('This field is required.');
+  });
+
+  it('D20 takes a name of spaces only for no name where the name is needed', async () => {
+    await open({ deviceName: 'Mast', remoteControl: true });
+
+    type('   ');
+    fixture.destroy();
+
+    expect(device.setDevice).not.toHaveBeenCalled();
+  });
+
+  it('D20 turns Remote Control off on a device without a name', async () => {
+    isDeviceSession.set(true);
+    await open({ deviceName: '', remoteControl: true });
+
+    remoteControl().click();
+    await fixture.whenStable();
+
+    expect(device.setDevice).toHaveBeenCalledExactlyOnceWith({ remoteControl: false });
+  });
+
+  it('U-A6 renames a device with device access once the user leaves the field, not while typing', async () => {
+    isDeviceSession.set(true);
+    await open({ deviceName: 'Mast' });
+
+    type('Helm');
+    await fixture.whenStable();
+    expect(rename).not.toHaveBeenCalled();
+
+    nameField().dispatchEvent(new Event('blur'));
+    await fixture.whenStable();
+    expect(rename).toHaveBeenCalledExactlyOnceWith('Helm');
+    expect(device.setDevice).not.toHaveBeenCalled();
+  });
+
+  it('U-A6 takes the new name of a device on Enter', async () => {
+    isDeviceSession.set(true);
+    await open({ deviceName: 'Mast' });
+    nameField().focus();
+
+    type('Helm');
+    nameField().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await fixture.whenStable();
+
+    expect(rename).toHaveBeenCalledExactlyOnceWith('Helm');
+  });
+
+  it('U-A4 U-A6 shows the name a request waits with, and keeps it from changing meanwhile', async () => {
+    isDeviceSession.set(true);
+    await open({ deviceName: 'Mast' });
+
+    requestedDeviceName.set('Helm');
+    await fixture.whenStable();
+
+    expect(nameField().value).toBe('Helm');
+    expect(nameField().disabled).toBe(true);
+    expect(rename).not.toHaveBeenCalled();
   });
 
   it('D16 greys Remote Control for a session that may not change data, and says why', async () => {
     canWrite.set(false);
-    await open({ instanceName: 'Mast' });
+    await open({ deviceName: 'Mast' });
     fixture.detectChanges();
 
     expect(remoteControl().disabled).toBe(true);

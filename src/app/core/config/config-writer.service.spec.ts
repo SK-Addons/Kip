@@ -107,7 +107,7 @@ describe('ConfigWriterService', () => {
 
   it('when the session ends, takes its notice away and tells nothing of a write still under way', async () => {
     patch.mockResolvedValue(failure('network'));
-    writer.queue([op('instanceName', 'Helm')]);
+    writer.queue([op('splitShellSide', 'right')]);
     await vi.advanceTimersByTimeAsync(5_000 + 15_000 + 60_000 + 500);
     expect(toastShow).toHaveBeenCalledTimes(1);
     let answer: (result: ISkHttpResult<unknown>) => void = () => undefined;
@@ -124,7 +124,7 @@ describe('ConfigWriterService', () => {
 
   it('saves nothing while paused, then what waited', async () => {
     writer.setActive(false);
-    writer.queue([op('instanceName', 'Helm')]);
+    writer.queue([op('splitShellSide', 'right')]);
     await vi.advanceTimersByTimeAsync(1000);
     expect(patch).not.toHaveBeenCalled();
 
@@ -134,7 +134,7 @@ describe('ConfigWriterService', () => {
   });
 
   it('drops a change made for another identity than the session\'s', async () => {
-    writer.queue([op('instanceName', 'Helm', 'user:skipper')]);
+    writer.queue([op('splitShellSide', 'right', 'user:skipper')]);
 
     await vi.advanceTimersByTimeAsync(500);
 
@@ -144,7 +144,7 @@ describe('ConfigWriterService', () => {
 
   it('tries again later when the server cannot be reached, and tells the user after a minute', async () => {
     patch.mockResolvedValue(failure('network'));
-    writer.queue([op('instanceName', 'Helm')]);
+    writer.queue([op('splitShellSide', 'right')]);
 
     await vi.advanceTimersByTimeAsync(500);
     expect(patch).toHaveBeenCalledTimes(1);
@@ -165,7 +165,7 @@ describe('ConfigWriterService', () => {
     patch.mockResolvedValue(failure('unauthorized', 401));
     const readOnly = sessionOf('user', { name: 'captain', level: 'readonly' });
     refreshLoginStatus.mockImplementation(async () => { session.set(readOnly); return readOnly; });
-    writer.queue([op('instanceName', 'Helm')]);
+    writer.queue([op('splitShellSide', 'right')]);
 
     await vi.advanceTimersByTimeAsync(500);
 
@@ -185,7 +185,7 @@ describe('ConfigWriterService', () => {
   ] as const)('drops what waits after %s, and asks to read the configuration again, without trying again', async (_, conflict) => {
     patch.mockResolvedValue(conflict);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    writer.queue([op('instanceName', 'Helm')]);
+    writer.queue([op('splitShellSide', 'right')]);
     writer.queueDashboards({ patch: [{ op: 'test', path: '/dashboards/0/id', value: 'a' }], dashboards: [], identity: 'user:captain' });
 
     await vi.advanceTimersByTimeAsync(500 + 60_000);
@@ -218,7 +218,7 @@ describe('ConfigWriterService', () => {
   ])('drops changes the server refuses for %s, says so, and does not try again', async (_, refusal) => {
     patch.mockResolvedValue(refusal);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    writer.queue([op('instanceName', 'Helm')]);
+    writer.queue([op('splitShellSide', 'right')]);
 
     await vi.advanceTimersByTimeAsync(500 + 60_000);
 

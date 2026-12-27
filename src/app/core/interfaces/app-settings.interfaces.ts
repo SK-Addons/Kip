@@ -5,7 +5,7 @@ import type { Dashboard } from '../dashboard/dashboard.service';
 /** What KIP keeps in this browser to start: who this display is and how it connects. */
 export interface IConnectionConfig {
   configVersion: number;
-  /** This display's id: remote control, and the client id of its device access token. */
+  /** This device's id: remote control, and the client id of its device access token. */
   kipUUID: string;
   /** The WebSocket leaves out remote sources (AIS, DSC targets): only this vessel's data. */
   unsubscribeRemoteSources: boolean;
@@ -14,6 +14,10 @@ export interface IConnectionConfig {
    * chose to continue without signing in, or signed out.
    */
   signInExpected: boolean;
+  /** The name of this device: Remote Control lists it by it, and its device access request names it (D20). */
+  deviceName: string;
+  /** Other KIP devices may view and control this one (Remote Control); it needs the device's name. */
+  remoteControl: boolean;
 }
 export interface IConfig {
   app: IAppConfig | null;
@@ -34,8 +38,10 @@ export interface IAppConfig {
   autoNightMode: boolean;
   redNightMode: boolean;
   nightModeBrightness: number;
-  isRemoteControl: boolean;
-  instanceName: string;
+  /** Written by KIP 4 and before: the upgrade moves them to the device that upgrades (D20). */
+  isRemoteControl?: boolean;
+  /** Written by KIP 4 and before: the upgrade moves them to the device that upgrades (D20). */
+  instanceName?: string;
   /** Read only from configurations of version 11 and before, to upgrade them: datasets now follow the widgets. */
   dataSets?: IDatasetServiceDatasetConfig[];
   unitDefaults: IUnitDefaults;

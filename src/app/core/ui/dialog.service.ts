@@ -11,6 +11,7 @@ import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialo
 import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component';
 import { ISignInDialogData, SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/session/sign-in-dialog/sign-in-dialog.component';
 import { DeviceAccessDialogComponent, IDeviceAccessDialogData } from '../../kip-ui/session/device-access-dialog/device-access-dialog.component';
+import { IRenameDeviceDialogData, RenameDeviceDialogComponent } from '../../kip-ui/session/rename-device-dialog/rename-device-dialog.component';
 import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/dialog-choice/dialog-choice.component';
 import { firstStartPrompt, IFirstStartSituation } from '../../kip-ui/session/first-start-prompt';
 import { startFreshPrompt } from '../../kip-ui/session/start-fresh-prompt';
@@ -46,6 +47,13 @@ const FLOW_DIALOG: MatDialogConfig = {
   height: '760px',
   maxWidth: 'calc(100vw - 32px)',
   maxHeight: 'calc(100dvh - 32px)'
+};
+
+/** A dialog to read before choosing (device access, renaming): a reading width, nearly the whole screen on a phone. */
+const READING_DIALOG: MatDialogConfig = {
+  width: '640px',
+  maxWidth: '90vw',
+  maxHeight: '95dvh'
 };
 
 /** Whether a dialog is open, and not closing. */
@@ -288,20 +296,33 @@ export class DialogService {
   }
 
   /**
-   * Opens the explanation shown before a device access request.
+   * Opens the explanation shown before a device access request, which asks for the name of this device (U-A4).
    *
    * @param startup KIP is still starting: the dialog leaves out the link to the help, which is not there yet.
-   * @returns True when the user chooses Send request.
-   * @example if (await firstValueFrom(dialogs.openDeviceAccessDialog(false))) await auth.requestDeviceAccess(kipUUID);
+   * @returns The name of this device when the user chooses Send request, kept on the device; null otherwise.
+   * @example
+   * const name = await firstValueFrom(dialogs.openDeviceAccessDialog(false));
+   * if (name) await auth.requestDeviceAccess(kipUUID, name);
    */
-  public openDeviceAccessDialog(startup: boolean): Observable<boolean> {
-    return this.open<DeviceAccessDialogComponent, IDeviceAccessDialogData, boolean>(DeviceAccessDialogComponent, {
-      data: { startup },
-      // A reading width on large screens, nearly the whole screen on a phone.
-      width: '640px',
-      maxWidth: '90vw',
-      maxHeight: '95dvh'
-    }).afterClosed().pipe(map(sent => sent === true));
+  public openDeviceAccessDialog(startup: boolean): Observable<string | null> {
+    return this.open<DeviceAccessDialogComponent, IDeviceAccessDialogData, string | null>(DeviceAccessDialogComponent, {
+      ...READING_DIALOG,
+      data: { startup }
+    }).afterClosed().pipe(map(name => name ?? null));
+  }
+
+  /**
+   * Asks before a device with device access takes a new name, which needs a new device access request (U-A6).
+   *
+   * @param newName The name the device would take.
+   * @returns True when the user chooses Send request.
+   * @example if (await firstValueFrom(dialogs.openRenameDeviceDialog('Helm'))) { … }
+   */
+  public openRenameDeviceDialog(newName: string): Observable<boolean> {
+    return this.open<RenameDeviceDialogComponent, IRenameDeviceDialogData, boolean>(RenameDeviceDialogComponent, {
+      ...READING_DIALOG,
+      data: { newName }
+    }).afterClosed().pipe(map(send => send === true));
   }
 
   /**
