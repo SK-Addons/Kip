@@ -5,7 +5,7 @@ Where KIP stores your configuration depends on whether you are signed in to the 
 - **Signed in** (recommended): the configuration is stored on the Signal K server, under your user. It loads on any device where you sign in with the same user (configuration sharing).
 - **Not signed in**: the configuration is saved in this browser only.
 
-At first start, KIP asks you to sign in when the server's security is on. Enter a Signal K user and password, or choose **Continue without signing in** when the server lets anyone read its data. KIP remembers the choice. To sign in, out, or as another user later, use the **Sign-in** section of **Settings › Connection**. See "Creating a Signal K user" below to create a user.
+At first start, KIP asks you to sign in when the server's security is on. Enter a Signal K user and password, or choose **Continue without signing in** when the server lets anyone read its data. KIP remembers the choice. To sign in, out, or as another user later, use the **Sign-in** section of **Options › Connection**. See "Creating a Signal K user" below to create a user.
 
 You can manage your configurations using the **Configurations** page, accessible from the right menu. Depending on whether you are signed in, different management options are available.
 

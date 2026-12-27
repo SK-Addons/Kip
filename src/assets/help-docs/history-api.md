@@ -39,7 +39,7 @@ Currently, two plugins support History API v2:
 
 A Signal K server can run several History API providers. One of them is the server's default: it answers every request that does not name a provider.
 
-Each display picks the provider in Settings → Options → Display → Widgets, **Read widget history from**, under **Show widget history**:
+Each display picks the provider in **Options › Display › Widgets**, **Read widget history from**, under **Show widget history**:
 - **KIP:** KIP asks its own provider by name, whatever the server's default is.
 - **Server default:** KIP asks the server's default provider.
 

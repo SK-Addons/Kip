@@ -12,7 +12,7 @@ const deltaStatusCodes: Record<number, string> = {
   202: "Request accepted and pending completion.",
   400: "Something is wrong with the client's request.",
   401: "Login failed. Your User ID or Password is incorrect.",
-  403: "DENIED: Authorization with R/W or Admin permission level is required to send commands. Sign in with such a user in Settings › Connection.",
+  403: "DENIED: Authorization with R/W or Admin permission level is required to send commands. Sign in with such a user in Options › Connection.",
   405: "The server does not support the request.",
   500: "The request failed.",
   502: "Something went wrong carrying out the request on the server.",

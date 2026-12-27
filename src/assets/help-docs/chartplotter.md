@@ -16,9 +16,9 @@ Use Chartplotter Mode when you want uninterrupted situational awareness (chart +
 
 
 ## Enabling & Basic Setup
-1. Open Actions → Settings → Display.
-2. Expand **Chartplotter Mode** and toggle “Enable Freeboard‑SK dual‑panel Chartplotter Mode.”.
-3. Choose the chart panel side (Left or Right).
+1. Open Actions → Settings → Options, then the **Display** tab.
+2. In **Chartplotter**, turn on **Chartplotter mode**.
+3. Choose the **Chart side** (Left or Right).
 4. Optionally, enable the per‑dashboard “Auto-collapse Freeboard-SK panel when displaying this dashboard” flag if you want that dashboard to hide the chart and use the full width.
 5. Enter dashboard edit mode if you wish to resize the split (see Resizing section), then Save to persist or Cancel to discard.
 
@@ -50,7 +50,7 @@ The transition is automatic; no manual toggle is required. The per‑dashboard c
 ## Swipes over the Chart
 Over the chart, KIP's swipes start near an edge of the chart, as on a phone, and go in any direction. Every movement that starts in the middle moves the chart, even a quick one.
 
-If you change dashboards by accident near the edges of the chart, turn on Settings → Display → Chartplotter Mode → “Disable swipe gestures over chart panel”. Keyboard shortcuts still work.
+If you change dashboards by accident near the edges of the chart, turn on **Disable swipe gestures over the chart** in Options › Display › Chartplotter. Keyboard shortcuts still work.
 
 
 ## Per‑Dashboard Collapse
@@ -63,7 +63,7 @@ Characteristics:
 
 
 ## Selecting Chart Panel Side
-Change side via Settings → Display → “Freeboard‑SK panel side”. This updates the split instantly. If a dashboard is collapsed, the side preference is applied the next time a non‑collapsed dashboard is shown.
+Change side with **Chart side** in Options › Display › Chartplotter. This updates the split instantly. If a dashboard is collapsed, the side preference is applied the next time a non‑collapsed dashboard is shown.
 
 
 ## Chartplotter Mode vs Freeboard‑SK Widget

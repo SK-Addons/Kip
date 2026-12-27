@@ -54,7 +54,7 @@ form {
 }
 
 // A warning, not an error: Material has no warning role, so KIP's warning colour on the icon, as in
-// Settings › Display. The text stays in the dialog's supporting colour.
+// the warnings of the Options page. The text stays in the dialog's supporting colour.
 .sign-in-notice {
   margin: 0 24px 8px;
   color: var(--mat-sys-on-surface-variant);

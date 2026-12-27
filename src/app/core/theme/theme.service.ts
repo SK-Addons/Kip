@@ -79,7 +79,7 @@ export class ThemeService {
   public isNightMode = signal<boolean>(false);
   /** Auto mode between day and night (sunset, dusk, dawn): the Dark theme without the night tint. */
   private readonly isTwilight = signal<boolean>(false);
-  /** A brightness shown while the user chooses it (Settings › Display), in place of the saved one; null otherwise. */
+  /** A brightness shown while the user chooses it (Options › Display), in place of the saved one; null otherwise. */
   public readonly brightnessPreview = signal<number | null>(null);
   private _environmentMode = toSignal(this._data.subscribePath(this.MODE_PATH, 'default'));
   private _environmentSun = toSignal(this._data.subscribePath(this.SUN_PATH, 'default'));

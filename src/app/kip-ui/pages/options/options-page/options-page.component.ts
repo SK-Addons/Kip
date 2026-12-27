@@ -39,7 +39,7 @@ export class OptionsPageComponent {
   private readonly router = inject(Router);
   private readonly tabKey = toSignal(inject(ActivatedRoute).paramMap.pipe(map(params => params.get('tab'))), { requireSync: true });
 
-  protected readonly pageTitle = 'Settings';
+  protected readonly pageTitle = 'Options';
   protected readonly tabs = OPTIONS_TABS;
   /** The tab the address names; `optionsTabGuard` lets no other key through. */
   protected readonly selectedIndex = computed(() => Math.max(0, this.tabs.findIndex(tab => tab.key === this.tabKey())));

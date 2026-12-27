@@ -34,7 +34,7 @@ function gridLabel(kbits: number, top: number): string {
 const WINDOW_MS = 60_000;
 
 /**
- * Settings › Connection: how much of the network Signal K's data takes, over the last minute. One layer per kind of
+ * Options › Connection: how much of the network Signal K's data takes, over the last minute. One layer per kind of
  * data, on top of each other: the top line is the total.
  */
 @Component({
