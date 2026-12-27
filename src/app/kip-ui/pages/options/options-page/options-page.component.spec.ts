@@ -18,7 +18,7 @@ class UnitsTabStub {}
 class NotificationsTabStub {}
 @Component({ selector: 'settings-signalk', template: 'connection tab' })
 class ConnectionTabStub {}
-@Component({ selector: 'settings-config', template: 'configurations tab' })
+@Component({ selector: 'configurations-tab', template: 'configurations tab' })
 class ConfigurationsTabStub {}
 
 function runGuard(...paths: string[]) {

@@ -243,3 +243,11 @@
     </mat-card-content>
   </mat-card>
 </div>
+<settings-section label="Advanced">
+  <settings-item>
+    <mat-slide-toggle [formField]="advanced.disablePathValidation">
+      Allow saving widgets with invalid paths
+      <span class="settings-hint">For development and troubleshooting only. Turned off again when KIP restarts.</span>
+    </mat-slide-toggle>
+  </settings-item>
+</settings-section>

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SettingsConfigComponent } from './config.component';
+import { ConfigurationsTabComponent } from './configurations-tab.component';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { StorageService } from '../../../../core/config/storage.service';
 import { ToastService } from '../../../../core/ui/toast.service';
@@ -20,9 +20,9 @@ const signInAsDevice = (admin = false): void => {
   isAdmin.set(admin);
 };
 
-describe('SettingsConfigComponent', () => {
-  let component: SettingsConfigComponent;
-  let fixture: ComponentFixture<SettingsConfigComponent>;
+describe('ConfigurationsTabComponent', () => {
+  let component: ConfigurationsTabComponent;
+  let fixture: ComponentFixture<ConfigurationsTabComponent>;
   let storageMock: {
     isAppDataSupported: boolean;
     listConfigs: ReturnType<typeof vi.fn>;
@@ -38,6 +38,8 @@ describe('SettingsConfigComponent', () => {
     replaceDocument: ReturnType<typeof vi.fn>;
     resetConfiguration: ReturnType<typeof vi.fn>;
     loadDemo: ReturnType<typeof vi.fn>;
+    disablePathValidation: ReturnType<typeof storeSignal<boolean>>;
+    setDisablePathValidation: ReturnType<typeof vi.fn>;
   };
   const signInIfNeeded = vi.fn().mockResolvedValue(undefined);
 
@@ -63,12 +65,14 @@ describe('SettingsConfigComponent', () => {
       currentDocument: storeSignal<unknown>({ app: { configVersion: 13 }, dashboards: [], theme: { themeName: '' } }),
       replaceDocument: vi.fn().mockResolvedValue(true),
       resetConfiguration: vi.fn().mockResolvedValue(true),
-      loadDemo: vi.fn().mockResolvedValue(true)
+      loadDemo: vi.fn().mockResolvedValue(true),
+      disablePathValidation: storeSignal(false),
+      setDisablePathValidation: vi.fn((disable: boolean) => configMock.disablePathValidation.set(disable))
     };
     signInIfNeeded.mockClear();
 
     await TestBed.configureTestingModule({
-      imports: [SettingsConfigComponent],
+      imports: [ConfigurationsTabComponent],
       providers: [
         {
           provide: AuthenticationService,
@@ -84,13 +88,24 @@ describe('SettingsConfigComponent', () => {
   });
 
   beforeEach(() => {
-    fixture = TestBed.createComponent(SettingsConfigComponent);
+    fixture = TestBed.createComponent(ConfigurationsTabComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
   it('should be created', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('Advanced lets the widget options save invalid paths, until KIP restarts', async () => {
+    const toggle = fixture.nativeElement.querySelector('settings-section mat-slide-toggle button[role="switch"]') as HTMLButtonElement;
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+
+    toggle.click();
+    await fixture.whenStable();
+
+    expect(configMock.setDisablePathValidation).toHaveBeenCalledExactlyOnceWith(true);
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
   });
 
   describe('reset connection', () => {
@@ -152,7 +167,7 @@ describe('SettingsConfigComponent', () => {
   it('deletes configuration using parsed key', () => {
     component.deleteConfigByKey('global::multi-test2');
 
-    expect(storageMock.removeItem).toHaveBeenCalledWith('global', 'multi-test2', undefined);
+    expect(storageMock.removeItem).toHaveBeenCalledWith('global', 'multi-test2');
   });
 
   it('shows error when delete key is invalid', () => {

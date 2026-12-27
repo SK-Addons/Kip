@@ -9,7 +9,7 @@ import { SettingsDisplayComponent } from '../display/display.component';
 import { SettingsUnitsComponent } from '../units/units.component';
 import { SettingsNotificationsComponent } from '../notifications/notifications.component';
 import { SettingsSignalkComponent } from '../signalk/signalk.component';
-import { SettingsConfigComponent } from '../configuration/config.component';
+import { ConfigurationsTabComponent } from '../configurations/configurations-tab.component';
 import { OPTIONS_TABS } from './options-tabs';
 
 /**
@@ -32,7 +32,7 @@ import { OPTIONS_TABS } from './options-tabs';
     SettingsUnitsComponent,
     SettingsNotificationsComponent,
     SettingsSignalkComponent,
-    SettingsConfigComponent
+    ConfigurationsTabComponent
   ]
 })
 export class OptionsPageComponent {

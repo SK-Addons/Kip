@@ -202,22 +202,3 @@
     </mat-slide-toggle>
   </mat-expansion-panel>
 </mat-accordion>
-<mat-accordion>
-  <mat-expansion-panel>
-    <mat-expansion-panel-header>
-      <mat-panel-title>
-        Advanced and Testing
-      </mat-panel-title>
-      <mat-panel-description>
-        Specialized options for development, troubleshooting, and test scenarios. Most users should leave these settings
-        off.
-      </mat-panel-description>
-    </mat-expansion-panel-header>
-    <mat-slide-toggle class="full-width"
-      [ngModel]="config.disablePathValidation()"
-      (ngModelChange)="config.setDisablePathValidation($event)">
-      Allow saving widgets with invalid paths (testing only)
-      <span class="settings-hint">Use only for development and troubleshooting. This temporary setting is reset when the app restarts.</span>
-    </mat-slide-toggle>
-  </mat-expansion-panel>
-</mat-accordion>

@@ -1,9 +1,3 @@
-:host {
-  display: block;
-  height: 100%;
-  width: 100%;
-}
-
 .flex-item-reset {
   flex: 1 1 100%;
 }
@@ -25,57 +19,11 @@ a:link, a:visited {
   text-decoration: none;
 }
 
-.warningText {
-  padding-left: 15px;
-}
-
 .no-token-notice {
   height: 58px;
   contain: content;
   text-align: center;
   font-style: italic;
-}
-
-.mat-mdc-radio-button ~ .mat-radio-button {
-  margin-right: 16px;
-  margin-left: 16px;
-}
-
-.config-row {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  width: 100%;
-}
-
-.config-column {
-  display: flex;
-  flex-direction: column;
-  flex-basis: 100%;
-  flex: 1;
-  margin: 0px 10px 0px 10px;
-}
-
-.sources-radio-group {
-  display: flex;
-  flex-direction: column;
-  margin: 15px 0;
-}
-
-.sources-radio-button {
-  margin: 5px;
-  margin-left: 0px !important;
-}
-
-.select-config {
-  margin-left: 0px;
-}
-
-.config-row {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  width: 100%;
 }
 
 .btn-div {

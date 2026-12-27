@@ -1,4 +1,6 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
+import { FormField } from '@angular/forms/signals';
+import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { UntypedFormBuilder, UntypedFormGroup, Validators, FormsModule, ReactiveFormsModule }    from '@angular/forms';
 
 import { AuthenticationService } from '../../../../core/session/authentication.service';
@@ -17,6 +19,9 @@ import { MatButton } from '@angular/material/button';
 import { MatDivider } from '@angular/material/divider';
 import { MatCard, MatCardContent } from '@angular/material/card';
 import { RouterLink } from '@angular/router';
+import { liveForm } from '../../../../core/config/live-form';
+import { SettingsSectionComponent } from '../shared/settings-section/settings-section.component';
+import { SettingsItemComponent } from '../shared/settings-item/settings-item.component';
 
 interface IRemoteConfig {
   scope: string,
@@ -27,13 +32,18 @@ interface IRemoteConfigOption extends IRemoteConfig {
   key: string
 }
 
+/**
+ * Options › Configurations: backups of the active configuration on the server, the file and reset actions, and the
+ * testing switch of the widget options (Advanced).
+ */
 @Component({
-    selector: 'settings-config',
-    templateUrl: './config.component.html',
-    styleUrls: ['./config.component.scss'],
-    imports: [RouterLink, FormsModule, MatCard, MatCardContent, MatDivider, MatButton, MatFormField, MatLabel, MatSelect, MatOption, MatInput, ReactiveFormsModule, MatInputModule]
+    selector: 'configurations-tab',
+    templateUrl: './configurations-tab.component.html',
+    styleUrl: './configurations-tab.component.scss',
+    imports: [RouterLink, FormsModule, MatCard, MatCardContent, MatDivider, MatButton, MatFormField, MatLabel, MatSelect, MatOption, MatInput, ReactiveFormsModule, MatInputModule,
+      FormField, MatSlideToggle, SettingsSectionComponent, SettingsItemComponent]
 })
-export class SettingsConfigComponent {
+export class ConfigurationsTabComponent {
   private readonly config = inject(ConfigService);
   private readonly sessionScope = inject(SessionScopeService);
   private readonly localConfig = inject(LocalConfigService);
@@ -46,8 +56,6 @@ export class SettingsConfigComponent {
 
   private serverConfigListSignal = signal<IRemoteConfig[]>([]);
 
-  protected readonly pageTitle: string = "Configurations";
-
   /** Server configurations need a signed-in user or device. */
   public readonly isSignedIn = this.auth.isSignedIn;
 
@@ -57,18 +65,14 @@ export class SettingsConfigComponent {
     name: config.name,
     key: `${config.scope}::${config.name}`
   })));
-  public serverUpgradableConfigList: IRemoteConfig[] = [];
 
   public copyConfigForm: UntypedFormGroup = this.fb.group({
     sourceTarget: [{value: '', disabled: false}, Validators.required]
   });
-  public storageLocation: string | null = null;
-  public locations: string[] = ["Local Storage", "Server Storage"];
 
   public saveConfigName: string | null = null;
   public saveConfigScope: string | null = null;
   public deleteConfigKey: string | null = null;
-  public jsonData: IConfig | null = null;
 
   private readonly authStateEffect = effect(() => {
     if (!this.supportApplicationData) {
@@ -85,19 +89,18 @@ export class SettingsConfigComponent {
     this.deleteConfigKey = null;
   });
 
-  public getServerConfigList(configFileVersionName?: number) {
+  /** Advanced: lets the widget options save a path Signal K does not send; for testing, until KIP restarts. */
+  protected readonly advanced = liveForm(
+    computed(() => ({ disablePathValidation: this.config.disablePathValidation() })),
+    ({ disablePathValidation }) => this.config.setDisablePathValidation(disablePathValidation === true)
+  );
+
+  public getServerConfigList() {
     if (this.supportApplicationData) {
-      this.storageSvc.listConfigs(configFileVersionName)
+      this.storageSvc.listConfigs()
       .then((configs) => {
         // Filter out entries with scope 'user' and name 'default'
-        const filteredConfigs = configs.filter(config => !(config.scope === 'user' && config.name === 'default'));
-
-        // see if we have an old config file
-        if(configFileVersionName) {
-          this.serverUpgradableConfigList = filteredConfigs;
-        } else {
-          this.serverConfigListSignal.set(filteredConfigs);
-        }
+        this.serverConfigListSignal.set(configs.filter(config => !(config.scope === 'user' && config.name === 'default')));
       })
       .catch((error: HttpErrorResponse) => {
         switch (error.status) {
@@ -112,7 +115,7 @@ export class SettingsConfigComponent {
     }
   }
 
-  public async saveConfig(conf: IConfig, scope: string, name: string, dontRefreshConfigList?: boolean): Promise<boolean> {
+  public async saveConfig(conf: IConfig, scope: string, name: string): Promise<boolean> {
     if (!this.supportApplicationData) {
       return false;
     }
@@ -132,9 +135,7 @@ export class SettingsConfigComponent {
     }
 
     this.toast.show(`Configuration [${name}] saved to [${scope}] storage scope`, 1000, true, 'confirmation');
-    if (!dontRefreshConfigList) {
-      this.getServerConfigList();
-    }
+    this.getServerConfigList();
     return true;
   }
 
@@ -177,21 +178,19 @@ export class SettingsConfigComponent {
     this.deleteConfig(config.scope, config.name);
   }
 
-  public async deleteConfig (scope: string, name: string, forceConfigFileVersion?: number, dontRefreshConfigList?: boolean) {
+  public async deleteConfig(scope: string, name: string) {
     // Await the delete so we only report success and refresh the list once the
     // server has actually removed the entry; otherwise the dropdown can still
     // show the just-deleted configuration and a failed delete looks successful.
     try {
-      await this.storageSvc.removeItem(scope, name, forceConfigFileVersion);
+      await this.storageSvc.removeItem(scope, name);
     } catch {
       this.toast.show(`Configuration [${name}] could not be deleted from [${scope}] storage scope`, 0, false, 'problem');
       return;
     }
 
     this.toast.show(`Configuration [${name}] deleted from [${scope}] storage scope`, 1000, false, 'confirmation');
-    if (!dontRefreshConfigList) {
-      this.getServerConfigList();
-    }
+    this.getServerConfigList();
   }
 
   private parseConfigKey(configKey: string | null): IRemoteConfig | null {
@@ -253,21 +252,22 @@ export class SettingsConfigComponent {
     if (file && file.type === "application/json") {
       const reader = new FileReader();
       reader.onload = async (e) => {
+        let jsonData: IConfig | null;
         try {
-          this.jsonData = JSON.parse(e.target?.result as string); // Parse JSON
+          jsonData = JSON.parse(e.target?.result as string);
         } catch (error) {
           this.toast.show("File does not contain valid JSON.", 0, false, 'problem');
           console.error("Invalid JSON file format:", error);
           return;
         }
 
-        if (!this.jsonData) {
+        if (!jsonData) {
           this.toast.show("Configuration not saved", 0, false, 'problem');
           return;
         }
         // On the server or in this browser, as the session's access says; KIP shows it once it is saved. A file
         // that is not a whole configuration is refused, and told.
-        if (await this.config.replaceDocument(this.jsonData)) this.confirm(`Configuration uploaded from ${file.name}.`);
+        if (await this.config.replaceDocument(jsonData)) this.confirm(`Configuration uploaded from ${file.name}.`);
       };
       reader.readAsText(file); // Read the file as text
     } else {
