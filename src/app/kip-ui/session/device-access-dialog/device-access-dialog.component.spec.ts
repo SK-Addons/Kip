@@ -10,14 +10,13 @@ import { AuthenticationService } from '../../../core/session/authentication.serv
 describe('DeviceAccessDialogComponent', () => {
   const dialogRef = { close: vi.fn() };
   const router = { navigate: vi.fn().mockResolvedValue(true) };
-  const localConfig = { kipUUID: signal('kip-1'), deviceName: signal(''), setDevice: vi.fn() };
+  const localConfig = { kipUUID: signal('kip-1'), deviceName: signal('') };
   const auth = { waitingAccessRequestName: vi.fn() };
   let fixture: ReturnType<typeof TestBed.createComponent<DeviceAccessDialogComponent>>;
 
   const open = async (startup: boolean, deviceName = '', waitingName: string | null = null): Promise<HTMLElement> => {
     dialogRef.close.mockClear();
     router.navigate.mockClear();
-    localConfig.setDevice.mockClear();
     localConfig.deviceName.set(deviceName);
     auth.waitingAccessRequestName.mockResolvedValue(waitingName);
     TestBed.configureTestingModule({
@@ -52,7 +51,6 @@ describe('DeviceAccessDialogComponent', () => {
     fixture.detectChanges();
     element.querySelector<HTMLButtonElement>('button[data-action="send-request"]')?.click();
 
-    expect(localConfig.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Helm' });
     expect(dialogRef.close).toHaveBeenCalledWith('Helm');
   });
 
@@ -86,7 +84,6 @@ describe('DeviceAccessDialogComponent', () => {
     expect(element.querySelector('mat-hint')?.textContent).toContain('was sent already');
     element.querySelector<HTMLButtonElement>('button[data-action="send-request"]')?.click();
 
-    expect(localConfig.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Mast' });
     expect(dialogRef.close).toHaveBeenCalledWith('Mast');
   });
 

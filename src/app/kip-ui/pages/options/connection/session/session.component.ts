@@ -8,6 +8,7 @@ import { LocalConfigService } from '../../../../../core/config/local-config.serv
 import { ToastService } from '../../../../../core/ui/toast.service';
 import { DialogService } from '../../../../../core/ui/dialog.service';
 import { SignInService } from '../../../../../core/session/sign-in.service';
+import { DeviceAccessService } from '../../../../../core/session/device-access.service';
 import type { ISession, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
 import { ConnectionStateMachine } from '../../../../../core/signalk/connection-state-machine.service';
 import { SignalKConnectionService } from '../../../../../core/signalk/signalk-connection.service';
@@ -142,6 +143,7 @@ export class SettingsSessionComponent {
   private readonly toast = inject(ToastService);
   private readonly dialogs = inject(DialogService);
   private readonly signInService = inject(SignInService);
+  private readonly deviceAccess = inject(DeviceAccessService);
   private readonly connection = inject(ConnectionStateMachine);
   private readonly server = inject(SignalKConnectionService);
 
@@ -171,7 +173,7 @@ export class SettingsSessionComponent {
         const deviceName = await firstValueFrom(this.dialogs.openDeviceAccessDialog(false));
         if (deviceName) {
           // Approved, KIP follows as the device, on this page (L-B6): nothing to say here.
-          this.tellDeviceAccessOutcome(await this.auth.requestDeviceAccess(this.localConfig.kipUUID(), deviceName));
+          this.tellDeviceAccessOutcome(await this.deviceAccess.request(deviceName));
         }
         break;
       }

@@ -6,9 +6,9 @@ import { LocalConfigService } from '../config/local-config.service';
 import { DialogService } from '../ui/dialog.service';
 import { ToastService } from '../ui/toast.service';
 import { AuthenticationService, type TDeviceAccessOutcome } from './authentication.service';
-import { DeviceRenameService } from './device-rename.service';
+import { DeviceAccessService } from './device-access.service';
 
-describe('DeviceRenameService', () => {
+describe('DeviceAccessService', () => {
   const isDeviceSession = signal(true);
   const deviceAccessPending = signal(false);
   const auth = {
@@ -21,7 +21,7 @@ describe('DeviceRenameService', () => {
   const localConfig = { kipUUID: () => 'kip-1', deviceName: signal('Mast'), setDevice: vi.fn() };
   const dialogs = { openRenameDeviceDialog: vi.fn() };
   const toast = { show: vi.fn() };
-  let service: DeviceRenameService;
+  let service: DeviceAccessService;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -37,7 +37,18 @@ describe('DeviceRenameService', () => {
         { provide: ToastService, useValue: toast }
       ]
     });
-    service = TestBed.inject(DeviceRenameService);
+    service = TestBed.inject(DeviceAccessService);
+  });
+
+  it('U-A4 D20 keeps the name of this device, then sends the request under it', async () => {
+    isDeviceSession.set(false);
+    auth.requestDeviceAccess.mockResolvedValue('denied');
+
+    expect(await service.request('Helm')).toBe('denied');
+
+    expect(localConfig.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Helm' });
+    expect(auth.requestDeviceAccess).toHaveBeenCalledWith('kip-1', 'Helm');
+    expect(toast.show).not.toHaveBeenCalled();
   });
 
   it('U-A6 changes the name at once without device access, as typed', async () => {

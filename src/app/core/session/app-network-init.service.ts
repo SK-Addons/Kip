@@ -9,7 +9,7 @@ import { ssoProviderName } from './sso-sign-in.util';
 import { LocalConfigService } from '../config/local-config.service';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../ui/dialog.service';
-import { DeviceRenameService } from './device-rename.service';
+import { DeviceAccessService } from './device-access.service';
 import { ConnectionStateMachine } from '../signalk/connection-state-machine.service';
 import type { DatasetStreamService } from '../history/dataset-stream.service';
 
@@ -92,7 +92,7 @@ export class AppNetworkInitService {
   private readonly connectionStateMachine = inject(ConnectionStateMachine);
   private readonly dialogs = inject(DialogService);
   private readonly retry = inject(StartupRetryService);
-  private readonly deviceRename = inject(DeviceRenameService);
+  private readonly deviceAccess = inject(DeviceAccessService);
   private readonly _startupStep = signal('');
   /** The step under way, for the startup spinner once Angular runs. */
   public readonly startupStep = this._startupStep.asReadonly();
@@ -166,7 +166,7 @@ export class AppNetworkInitService {
     await session.datasets.waitUntilReady();
     this.connectionStateMachine.enableWebSocketMode();
     this.connectionStateMachine.startWebSocketConnection();
-    void this.deviceRename.resume();
+    void this.deviceAccess.resume();
     return 'start';
   }
 
@@ -311,7 +311,7 @@ export class AppNetworkInitService {
       stopped = true;
       this.auth.cancelDeviceAccessRequest();
     });
-    const outcome = await this.auth.requestDeviceAccess(this.localConfig.kipUUID(), deviceName);
+    const outcome = await this.deviceAccess.request(deviceName);
     if (!stopped) waiting.close();
     await closed;
     if (outcome === 'denied' || outcome === 'failed') {

@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalConfigService, type TDeviceSettings } from '../../../../../core/config/local-config.service';
 import { AuthenticationService } from '../../../../../core/session/authentication.service';
-import { DeviceRenameService } from '../../../../../core/session/device-rename.service';
+import { DeviceAccessService } from '../../../../../core/session/device-access.service';
 import { ThisDeviceSettingsComponent } from './this-device.component';
 
 describe('ThisDeviceSettingsComponent', () => {
@@ -11,7 +11,7 @@ describe('ThisDeviceSettingsComponent', () => {
   const isDeviceSession = signal(false);
   const requestedDeviceName = signal<string | null>(null);
   const auth = { canWrite, isDeviceSession, requestedDeviceName, deviceAccessPending: computed(() => requestedDeviceName() !== null) };
-  /** Renames as `DeviceRenameService` does without device access: at once. */
+  /** Renames as `DeviceAccessService` does without device access: at once. */
   const rename = vi.fn((name: string) => { if (!isDeviceSession()) device.setDevice({ deviceName: name }); });
   let fixture: ComponentFixture<ThisDeviceSettingsComponent>;
   /** This device's own settings, as `LocalConfigService` keeps them. */
@@ -44,7 +44,7 @@ describe('ThisDeviceSettingsComponent', () => {
       providers: [
         { provide: LocalConfigService, useValue: device },
         { provide: AuthenticationService, useValue: auth },
-        { provide: DeviceRenameService, useValue: { rename } }
+        { provide: DeviceAccessService, useValue: { rename } }
       ]
     });
     fixture = TestBed.createComponent(ThisDeviceSettingsComponent);

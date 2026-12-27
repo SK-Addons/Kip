@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { signal } from '@angular/core';
 import { AuthenticationService } from '../../../../../core/session/authentication.service';
+import { DeviceAccessService } from '../../../../../core/session/device-access.service';
 import { LocalConfigService } from '../../../../../core/config/local-config.service';
 import { ToastService } from '../../../../../core/ui/toast.service';
 import { DialogService } from '../../../../../core/ui/dialog.service';
@@ -108,7 +109,8 @@ describe('SettingsSessionComponent', () => {
     TestBed.configureTestingModule({
       imports: [SettingsSessionComponent],
       providers: [
-        { provide: AuthenticationService, useValue: { session: signal(session), removeDeviceAccessToken, logout, requestDeviceAccess, cancelDeviceAccessRequest, requestedDeviceName: signal(requested) } },
+        { provide: AuthenticationService, useValue: { session: signal(session), removeDeviceAccessToken, logout, cancelDeviceAccessRequest, requestedDeviceName: signal(requested) } },
+        { provide: DeviceAccessService, useValue: { request: requestDeviceAccess } },
         { provide: LocalConfigService, useValue: { setSignInExpected, kipUUID: () => 'kip-1', deviceName: signal('Mast') } },
         { provide: ToastService, useValue: { show } },
         { provide: DialogService, useValue: { openSignInDialog, openDeviceAccessDialog } },
@@ -166,7 +168,7 @@ describe('SettingsSessionComponent', () => {
 
     expect(openDeviceAccessDialog).toHaveBeenCalled();
     expect(requestDeviceAccess).toHaveBeenCalledTimes(requests);
-    if (requests) expect(requestDeviceAccess).toHaveBeenCalledWith('kip-1', 'Mast');
+    if (requests) expect(requestDeviceAccess).toHaveBeenCalledWith('Mast');
   });
 
   it.each(['denied', 'failed'] as const)('E7 E8 tells the user about a %s device access request', async outcome => {

@@ -22,8 +22,8 @@ export interface IDeviceAccessDialogData {
 /**
  * Says what device access is before KIP sends a request, with a link to the Device Access help (how it gets approved,
  * what each access level allows), and asks for the name of this device (U-A4, D20): the request carries it, so the
- * administrator tells the devices apart. Sending keeps the name on this device and closes with it; closing otherwise
- * gives null. While an earlier request of this device still waits, the name is that request's and cannot change: the
+ * administrator tells the devices apart. Send request closes with the name, which `DeviceAccessService.request` keeps
+ * and sends; closing otherwise gives null. While an earlier request of this device still waits, the name is that request's and cannot change: the
  * new request waits on it.
  */
 @Component({
@@ -59,12 +59,10 @@ export class DeviceAccessDialogComponent {
   });
   protected readonly canSend = computed(() => !this.waitingName.isLoading() && !this.form().invalid());
 
-  /** Keeps the name on this device, and closes to send the request under it. */
+  /** Closes with the name, to send the request under it (`DeviceAccessService.request`). */
   protected send(): void {
     if (!this.canSend()) return;
-    const name = this.form.deviceName().value().trim();
-    this.localConfig.setDevice({ deviceName: name });
-    this.dialogRef.close(name);
+    this.dialogRef.close(this.form.deviceName().value().trim());
   }
 
   /** Closes without sending, and shows the Device Access help page. */

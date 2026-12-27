@@ -6,20 +6,34 @@ import { ToastService } from '../ui/toast.service';
 import { AuthenticationService, type TDeviceAccessOutcome } from './authentication.service';
 
 /**
- * Gives this device a new name (U-A6, D20). Without device access the name changes at once. With it, Signal K knows
- * the device by the name of its access request: KIP asks first, then sends a new request under the same id, and
- * keeps the new name once the administrator approves it. The device keeps its access and its name meanwhile.
+ * This device's access requests and its name (U-A4, U-A6, U-A7, D20): every request KIP sends for this device goes
+ * through here. A request carries the name of this device. Without device access a new name changes at once; with
+ * it, Signal K knows the device by the name of its access request, so KIP asks first, then sends a new request under
+ * the same id, and keeps the new name once the administrator approves it. The device keeps its access and its name
+ * meanwhile.
  *
- * @example await inject(DeviceRenameService).rename('Helm');
+ * @example const outcome = await inject(DeviceAccessService).request('Mast');
  */
 @Service()
-export class DeviceRenameService {
+export class DeviceAccessService {
   private readonly auth = inject(AuthenticationService);
   private readonly localConfig = inject(LocalConfigService);
   private readonly dialogs = inject(DialogService);
   private readonly toast = inject(ToastService);
   /** The confirmation is open: leaving the field again asks nothing more. */
   private confirming = false;
+
+  /**
+   * Sends a device access request under this name, kept on this device first (U-A4, D20), then waits for the
+   * administrator's answer (`AuthenticationService.requestDeviceAccess`).
+   *
+   * @param deviceName The name the Request Device Access dialog gave.
+   * @returns How the request ended.
+   */
+  public request(deviceName: string): Promise<TDeviceAccessOutcome> {
+    this.localConfig.setDevice({ deviceName });
+    return this.auth.requestDeviceAccess(this.localConfig.kipUUID(), deviceName);
+  }
 
   /**
    * Gives this device a new name: at once without device access, after the user confirms with it.
