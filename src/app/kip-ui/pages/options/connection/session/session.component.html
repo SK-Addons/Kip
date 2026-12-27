@@ -11,12 +11,8 @@
       }
     </div>
   </div>
-  @if (v.text.length) {
-    <div class="session-text">
-      @for (paragraph of v.text; track $index) {
-        <p>{{ paragraph }}</p>
-      }
-    </div>
+  @if (v.text; as text) {
+    <p class="session-text">{{ text }}</p>
   }
   @if (v.buttons.length) {
     <div class="session-actions">

@@ -21,7 +21,10 @@
 </settings-section>
 
 <settings-section label="Signal K Traffic">
-  <settings-signalk-traffic />
+  <!-- The chart draws 20 frames a second: only while it can be seen. It shows the last minute again when it comes back. -->
+  @if (active()) {
+    <settings-signalk-traffic />
+  }
 </settings-section>
 
 <settings-section label="About">

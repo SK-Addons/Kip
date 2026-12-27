@@ -47,6 +47,17 @@
       margin-inline-start: 0;
     }
   }
+
+  // A switch on its own row, as every setting of the segmented list.
+  mat-slide-toggle {
+    display: block;
+  }
+}
+
+// A segmented button (mat-button-toggle-group) on its own line, 8px above the next control.
+.settings-choice {
+  display: inline-flex;
+  margin: 4px 0 8px;
 }
 
 // Texts of the Settings tabs, one class per role, in the two levels of KIP's help texts (`_help-text.scss`). Errors of

@@ -21,6 +21,15 @@ describe('ConnectionTabComponent', () => {
       .toEqual(['This device', 'Sign-in', 'Data received', 'Signal K Traffic', 'About']);
   });
 
+  it('draws the traffic chart only while the tab is shown', () => {
+    expect(element().querySelector('settings-signalk-traffic')).not.toBeNull();
+
+    fixture.componentRef.setInput('active', false);
+    fixture.detectChanges();
+
+    expect(element().querySelector('settings-signalk-traffic')).toBeNull();
+  });
+
   it('receives other vessels by default; turned off, it unsubscribes from the remote sources at once', async () => {
     const receive = [...element().querySelectorAll('mat-slide-toggle')].find(toggle => toggle.textContent?.includes('Receive other vessels'))!
       .querySelector('button[role="switch"]') as HTMLButtonElement;

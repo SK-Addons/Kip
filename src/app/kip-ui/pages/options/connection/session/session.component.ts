@@ -28,8 +28,8 @@ export interface ISessionView {
   icon: 'account_circle' | 'monitor';
   title: string;
   chip: { label: string; tone: TChipTone } | null;
-  /** What the state means, one sentence at most, under the title. */
-  text: string[];
+  /** What the state means, in one sentence, under the title. */
+  text: string | null;
   buttons: ISessionButton[];
   /** What the actions also do, under them. */
   hint: string | null;
@@ -60,7 +60,7 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
       icon: 'monitor',
       title: 'Device access requested',
       chip: { label: 'Waiting for approval', tone: 'tertiary' },
-      text: ['Approve it in the Signal K Admin UI, under Security › Access Requests. KIP continues on its own as soon as it is approved.'],
+      text: 'Approve it in the Signal K Admin UI, under Security › Access Requests. KIP continues on its own as soon as it is approved.',
       buttons: [
         { action: 'open-access-requests', label: 'Open Access Requests', kind: 'text', adminPath: 'security/access/requests' },
         { action: 'cancel-request', label: 'Cancel request', kind: 'outlined' }
@@ -74,7 +74,7 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
         icon: 'account_circle',
         title: `Signed in as: ${session.name ?? 'unknown user'}`,
         chip: levelChip,
-        text: session.level === 'readonly' ? [READ_ONLY_TEXT] : [],
+        text: session.level === 'readonly' ? READ_ONLY_TEXT : null,
         buttons: [
           { action: 'sign-out', label: 'Sign out', kind: 'outlined' },
           { action: 'switch-user', label: 'Switch user', kind: 'text' }
@@ -86,7 +86,7 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
         icon: 'monitor',
         title: `Device access: ${session.name ?? 'this device'}`,
         chip: levelChip,
-        text: [session.level === 'readonly' ? `${DEVICE_TEXT} It can view the boat data but not change it.` : DEVICE_TEXT],
+        text: session.level === 'readonly' ? `${DEVICE_TEXT} It can view the boat data but not change it.` : DEVICE_TEXT,
         buttons: [{ action: 'remove-device-access', label: 'Remove device access', kind: 'outlined' }],
         hint: null
       };
@@ -95,7 +95,7 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
         icon: 'monitor',
         title: 'Connected, server security is off',
         chip: { label: 'Full access', tone: 'elevated' },
-        text: ['Anyone on this network can read and change the boat data. To sign in, turn on security in the Signal K Admin UI.'],
+        text: 'Anyone on this network can read and change the boat data. To sign in, turn on security in the Signal K Admin UI.',
         buttons: [],
         hint: null
       };
@@ -105,14 +105,14 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
         icon: 'account_circle',
         title: session.kind === 'anonymous' ? 'Connected without signing in' : 'Not signed in',
         chip: session.kind === 'anonymous' ? { label: 'Read only', tone: 'neutral' } : null,
-        text: session.kind === 'anonymous' ? [READ_ONLY_TEXT] : ['Sign in to use your Signal K account.'],
+        text: session.kind === 'anonymous' ? READ_ONLY_TEXT : 'Sign in to use your Signal K account.',
         buttons: session.deviceAccessRequestsAllowed
           ? [{ action: 'request-device-access', label: 'Request device access', kind: 'text' }, signIn]
           : [signIn],
         hint: null
       };
     default:
-      return { icon: 'account_circle', title: 'Checking sign-in…', chip: null, text: [], buttons: [], hint: null };
+      return { icon: 'account_circle', title: 'Checking sign-in…', chip: null, text: null, buttons: [], hint: null };
   }
 }
 

@@ -3,16 +3,14 @@ import { form, type FieldTree, type SchemaOrSchemaFn } from '@angular/forms/sign
 import { ConfigService } from './config.service';
 import type { IKipSettings, TSettingKey } from './config-settings';
 
-/** The same value for each key, compared as signals compare them. */
-function sameValues<T extends object>(a: T, b: T): boolean {
-  return (Object.keys(a) as (keyof T)[]).every(key => Object.is(a[key], b[key]));
-}
-
 /** The keys whose value differs from the saved one, with their new value; null when none does. */
 function changesOf<T extends object>(value: T, saved: T): Partial<T> | null {
   const changed = (Object.keys(value) as (keyof T)[]).filter(key => !Object.is(value[key], saved[key]));
   return changed.length ? Object.fromEntries(changed.map(key => [key, value[key]])) as Partial<T> : null;
 }
+
+/** The same value for each key, compared as signals compare them. */
+const sameValues = <T extends object>(a: T, b: T): boolean => changesOf(a, b) === null;
 
 /**
  * A form whose every valid change is saved at once, for a page without a Save button. The form shows `saved`; a
@@ -72,9 +70,6 @@ export function liveForm<T extends object>(saved: Signal<T>, save: (changes: Par
  */
 export function settingsForm<K extends TSettingKey>(keys: readonly K[], schema?: SchemaOrSchemaFn<Pick<IKipSettings, K>>): FieldTree<Pick<IKipSettings, K>> {
   const config = inject(ConfigService);
-  const saved = computed(() => {
-    const settings = config.settings();
-    return Object.fromEntries(keys.map(key => [key, settings[key]])) as Pick<IKipSettings, K>;
-  });
+  const saved = computed(() => Object.fromEntries(keys.map(key => [key, config.settings[key]()])) as Pick<IKipSettings, K>);
   return liveForm(saved, changes => config.setSettings(changes), schema);
 }

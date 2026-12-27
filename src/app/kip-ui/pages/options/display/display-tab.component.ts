@@ -40,7 +40,6 @@ function settingsOf(changes: Partial<IDisplayForm>): Partial<IKipSettings> {
 @Component({
   selector: 'display-tab',
   templateUrl: './display-tab.component.html',
-  styleUrl: './display-tab.component.scss',
   imports: [
     FormField,
     MatButtonToggleGroup,

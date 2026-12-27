@@ -3,7 +3,7 @@
 
 <settings-section label="Theme">
   <settings-item>
-    <mat-button-toggle-group class="choice" aria-label="Theme" [formField]="form.theme">
+    <mat-button-toggle-group class="settings-choice" aria-label="Theme" [formField]="form.theme">
       <mat-button-toggle value="dark">Dark</mat-button-toggle>
       <mat-button-toggle value="light">Light</mat-button-toggle>
     </mat-button-toggle-group>
@@ -23,7 +23,7 @@
     </mat-slide-toggle>
     <settings-dependent>
       <span id="chart-side-label" class="settings-label" [class.disabled]="form.chartSide().disabled()">Chart side</span>
-      <mat-button-toggle-group class="choice" aria-labelledby="chart-side-label" [formField]="form.chartSide">
+      <mat-button-toggle-group class="settings-choice" aria-labelledby="chart-side-label" [formField]="form.chartSide">
         <mat-button-toggle value="left">Left</mat-button-toggle>
         <mat-button-toggle value="right">Right</mat-button-toggle>
       </mat-button-toggle-group>

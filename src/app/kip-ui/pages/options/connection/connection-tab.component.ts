@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormField } from '@angular/forms/signals';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
@@ -37,6 +37,9 @@ import { ThisDeviceSettingsComponent } from './this-device/this-device.component
   ]
 })
 export class ConnectionTabComponent {
+  /** The tab is shown. A tab once opened stays while the page is open: hidden, its traffic chart stops drawing. */
+  public readonly active = input(true);
+
   private readonly localConfig = inject(LocalConfigService);
   private readonly internetReachability = inject(InternetReachabilityService);
   private readonly data = inject(DataService);

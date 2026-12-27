@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../../../../../styles-common/help-text';
+@use '../../../../../../styles-common/settings-card';
 
 :host {
   display: block;
@@ -9,10 +10,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 20px 24px;
-  border-radius: var(--mat-sys-corner-medium);
-  background: var(--mat-sys-surface-container-high);
-  color: var(--mat-sys-on-surface);
+  @include settings-card.settings-card;
 }
 
 // The icon is centred on the title and the access level chip under it.
@@ -39,18 +37,12 @@
   }
 }
 
+// What the state means as secondary text (on-surface-variant), as the sign-in dialog's intro.
 .session-text {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  margin: 0;
   padding-left: 56px;
-
-  // Descriptions as secondary text (on-surface-variant), as the sign-in dialog's intro.
-  p {
-    margin: 0;
-    font: var(--mat-sys-body-medium);
-    color: var(--mat-sys-on-surface-variant);
-  }
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .session-title {

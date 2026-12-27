@@ -37,16 +37,16 @@ describe('sessionView', () => {
   });
 
   it('C3 says a read-only user cannot change the boat data', () => {
-    expect(sessionView(session('user', 'readonly'), false).text).toEqual(['You can view the boat data but not change it.']);
-    expect(sessionView(session('user', 'readwrite'), false).text).toEqual([]);
+    expect(sessionView(session('user', 'readonly'), false).text).toBe('You can view the boat data but not change it.');
+    expect(sessionView(session('user', 'readwrite'), false).text).toBeNull();
   });
 
   it('C6/C7 shows a device session with the approved level in one sentence, and says when it cannot change the boat data', () => {
     const view = sessionView(session('device', 'readonly'), false);
     expect(view.title).toBe('Device access: helm-display');
-    expect(view.text).toEqual(['This device connects on its own: nobody needs to sign in. It can view the boat data but not change it.']);
+    expect(view.text).toBe('This device connects on its own: nobody needs to sign in. It can view the boat data but not change it.');
     expect(view.chip).toEqual({ label: 'Read only', tone: 'neutral' });
-    expect(sessionView(session('device', 'readwrite'), false).text).toEqual(['This device connects on its own: nobody needs to sign in.']);
+    expect(sessionView(session('device', 'readwrite'), false).text).toBe('This device connects on its own: nobody needs to sign in.');
   });
 
   it('offers sign-in and device access when nobody is signed in', () => {

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, RedirectCommand, Router, UrlSegment, type Route } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -17,7 +17,9 @@ class UnitsTabStub {}
 @Component({ selector: 'notifications-tab', template: 'notifications tab' })
 class NotificationsTabStub {}
 @Component({ selector: 'connection-tab', template: 'connection tab' })
-class ConnectionTabStub {}
+class ConnectionTabStub {
+  public readonly active = input(true);
+}
 @Component({ selector: 'configurations-tab', template: 'configurations tab' })
 class ConfigurationsTabStub {}
 

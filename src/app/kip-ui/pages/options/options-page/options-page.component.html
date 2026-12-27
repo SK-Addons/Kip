@@ -1,13 +1,13 @@
 <page-header [pageTitle]="pageTitle" svgIconId="settings" />
 <mat-tab-group class="content-area" [kipPageContent]="pageTitle" [preserveContent]="true" [selectedIndex]="selectedIndex()" (selectedIndexChange)="select($event)">
-  @for (tab of tabs; track tab.key) {
+  @for (tab of tabs; track tab.key; let index = $index) {
     <mat-tab [label]="tab.label">
       <ng-template matTabContent>
         @switch (tab.key) {
           @case ('display') { <display-tab class="settings-tab" /> }
           @case ('units') { <units-tab class="settings-tab" /> }
           @case ('notifications') { <notifications-tab class="settings-tab" /> }
-          @case ('connection') { <connection-tab class="settings-tab" /> }
+          @case ('connection') { <connection-tab class="settings-tab" [active]="selectedIndex() === index" /> }
           @case ('configurations') { <configurations-tab class="settings-tab" /> }
         }
       </ng-template>
