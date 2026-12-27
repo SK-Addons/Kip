@@ -10,7 +10,7 @@ Playwright drives KIP in Chromium against real Signal K servers, in Docker. Thes
 | Where | What |
 | --- | --- |
 | `e2e/tests/` | The tests, `*.e2e.ts`, one folder per domain |
-| `e2e/support/` | `bench.ts`: the addresses and accounts of the servers. `kip.ts`: what a test does in KIP. `signalk-admin.ts`: what an administrator does in Signal K |
+| `e2e/support/` | `bench.ts`: the addresses and accounts of the servers. `kip.ts`: what a test does in KIP. `dashboards.ts`: dashboards put in the browser, their edit and a widget's options. `signalk-admin.ts`: what an administrator does in Signal K |
 | `e2e/bench/docker-compose.yml` | The bench: the Docker servers. Its comments say what each one is |
 | `e2e/playwright.config.ts`, `global-setup.ts`, `global-teardown.ts` | Start the bench, run the tests, remove the bench |
 
