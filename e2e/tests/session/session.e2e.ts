@@ -44,7 +44,7 @@ test('L-B1 U-C2 Switch user: the dialog opens over KIP, which goes on as the oth
 
   await expect(session.locator('h3')).toHaveText(`Signed in as: ${bench.users.readOnly}`, { timeout: 30_000 });
   await expect(session.locator('mat-chip')).toHaveText('Read only');
-  expect(new URL(page.url()).hash).toBe('#/options');
+  expect(new URL(page.url()).hash).toBe('#/options/connection');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(loads()).toBe(0);
 });
@@ -61,7 +61,7 @@ test('L-B3 L-B4 Switch user: a wrong password keeps the dialog open, closing it 
 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(session.locator('h3')).toHaveText(`Signed in as: ${bench.users.readWrite}`);
-  expect(new URL(page.url()).hash).toBe('#/options');
+  expect(new URL(page.url()).hash).toBe('#/options/connection');
 });
 
 test('L-C3 E4 the session ends by itself while KIP runs: the startup sign-in says why, then the first dashboard', async ({ page, context }) => {
@@ -77,7 +77,7 @@ test('L-C3 E4 the session ends by itself while KIP runs: the startup sign-in say
 });
 
 test('L-A7 an address with a route is followed, after the sign-in and across a reload', async ({ page }) => {
-  await openKip(page, 'options');
+  await openKip(page, 'options/connection');
   await signIn(page, bench.users.readWrite);
   await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Signed in as: ${bench.users.readWrite}`);
 

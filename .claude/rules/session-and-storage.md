@@ -15,8 +15,8 @@ paths:
   - "src/app/core/signalk/signalk-requests.service.ts"
   - "src/app/core/signalk/signalk-delta.service.ts"
   - "src/app/core/interfaces/signalk-auth.interfaces.ts"
-  - "src/app/kip-ui/pages/options/signalk/**"
-  - "src/app/kip-ui/pages/options/configuration/**"
+  - "src/app/kip-ui/pages/options/connection/**"
+  - "src/app/kip-ui/pages/options/configurations/**"
 ---
 
 # Session and storage rules

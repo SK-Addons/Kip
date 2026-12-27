@@ -33,7 +33,7 @@ export type TSignInDialogResult = 'signed-in' | 'sso' | 'continue' | 'request-de
 /**
  * Signs in with a Signal K user and password, or offers SSO first when the server has it (D13). The
  * server keeps the session in its cookie; KIP then loads the user's session.
- * Opened at startup (over the startup spinner, cannot be closed) or from the Session block (Sign in,
+ * Opened at startup (over the startup spinner, cannot be closed) or from the Sign-in section (Sign in,
  * Switch user).
  */
 @Component({

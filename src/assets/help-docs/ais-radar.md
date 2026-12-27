@@ -17,7 +17,7 @@ This page explains:
 
 > AIS data must be available in the Signal K server for the widget to function correctly. This usually means using compatible AIS hardware receiver or connecting to a Virtual AIS service over the internet with a Server Connection of type WebSocket.
 
-If **Unsubscribe from remote sources messages** is on in Settings › Connectivity, the widget warns that AIS data is disabled and asks you to turn that option off.
+If **Receive other vessels** is off in Options › Connection, the widget warns that AIS data is disabled and asks you to turn that option on.
 
 The Derived Data plugin must be installed, enabled and it's Traffic section options must be configured with attention to provide collision risk information.
 

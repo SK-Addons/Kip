@@ -1,0 +1,35 @@
+// One box per size of the widget titles, each with a real title on the background of a tile.
+.title-sizes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.title-preview {
+  box-sizing: border-box;
+  width: 92px;
+  height: 72px; // the largest title fits
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--kip-widget-card-background-color);
+
+  // No tiles here to take a size from: a title of a small widget, and one of a large widget.
+  &.kip-titles-proportional widget-title {
+    font-size: 0.9rem;
+
+    + widget-title {
+      font-size: 2rem;
+    }
+  }
+}
+
+// The choices one under the other; the radio's 40px target overhangs by 10px, in line with the title above.
+.providers {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0 0 8px -10px;
+}

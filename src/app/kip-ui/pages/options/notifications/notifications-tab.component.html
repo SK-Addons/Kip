@@ -1,0 +1,36 @@
+<p class="settings-tab-intro">Notifications come from Signal K, each with its state and, when Signal K asks, a sound.
+  Choose which ones show, and which levels may play their sound.</p>
+
+<settings-section label="Notifications">
+  <settings-item>
+    <mat-slide-toggle [formField]="form.showNotifications">
+      Show notifications
+      <span class="settings-hint">Off: no notification shows, whatever its state, and the notifications sidebar goes away.</span>
+    </mat-slide-toggle>
+    <settings-dependent>
+      <mat-slide-toggle [formField]="form.showNormal">Show <b>Normal</b> state</mat-slide-toggle>
+      <mat-slide-toggle [formField]="form.showNominal">Show <b>Nominal</b> state</mat-slide-toggle>
+    </settings-dependent>
+  </settings-item>
+</settings-section>
+
+<settings-section label="Sounds">
+  <settings-item>
+    <mat-slide-toggle [formField]="form.playSounds">Play sounds</mat-slide-toggle>
+    <settings-dependent>
+      <mat-slide-toggle [formField]="form.systemSounds">
+        System sounds
+        <span class="settings-hint">Messages, connection chimes and widget beeps.</span>
+      </mat-slide-toggle>
+      <span id="notification-sounds-label" class="settings-label" [class.disabled]="form.alert().disabled()">Notification sounds</span>
+      <span id="notification-sounds-hint" class="settings-hint" [class.disabled]="form.alert().disabled()">A notification plays a sound when Signal K asks
+        for one. Turned off, a level never plays one, whatever Signal K asks; its notifications still show.</span>
+      <div role="group" aria-labelledby="notification-sounds-label" aria-describedby="notification-sounds-hint">
+        <mat-slide-toggle [formField]="form.alert"><b>Alert</b></mat-slide-toggle>
+        <mat-slide-toggle [formField]="form.warn"><b>Warn</b></mat-slide-toggle>
+        <mat-slide-toggle [formField]="form.alarm"><b>Alarm</b></mat-slide-toggle>
+        <mat-slide-toggle [formField]="form.emergency"><b>Emergency</b></mat-slide-toggle>
+      </div>
+    </settings-dependent>
+  </settings-item>
+</settings-section>

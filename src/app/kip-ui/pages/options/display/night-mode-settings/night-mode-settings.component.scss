@@ -1,0 +1,8 @@
+// Material's slider keeps its own 8px on each side, where its thumb fits at the ends: the thumb at its lowest lines
+// up with the label above it. On its own line, as wide as a field (320px) or the width there is, 8px above the next
+// control.
+.brightness {
+  display: block;
+  max-width: 320px;
+  margin-bottom: 8px;
+}

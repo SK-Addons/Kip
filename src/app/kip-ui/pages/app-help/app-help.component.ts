@@ -5,10 +5,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatDividerModule } from '@angular/material/divider';
-import { MatIconModule } from '@angular/material/icon';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
-import { DashboardService } from '../../../core/dashboard/dashboard.service';
 
 // Prism (code highlighting) and ClipboardJS (code copy buttons) are used ONLY by the markdown
 // help pages. They are imported here, in this lazily-loaded route component, so they ship in the
@@ -21,6 +19,7 @@ import 'prismjs/components/prism-bash';
 import 'prismjs/components/prism-typescript';
 import ClipboardJS from 'clipboard';
 import { PageContentDirective } from '../../shared/page-content/page-content.directive';
+import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 (window as unknown as { ClipboardJS?: typeof ClipboardJS }).ClipboardJS = ClipboardJS;
 
 interface HelpMenuEntry {
@@ -44,14 +43,13 @@ interface RawHelpMenuEntry {
 @Component({
   selector: 'app-help',
   standalone: true,
-  imports: [MarkdownComponent, PageContentDirective, MatButtonModule, MatMenuModule, MatDividerModule, MatIconModule],
+  imports: [MarkdownComponent, PageContentDirective, PageHeaderComponent, MatButtonModule, MatMenuModule, MatDividerModule],
   templateUrl: './app-help.component.html',
   styleUrl: './app-help.component.scss'
 })
 export class AppHelpComponent {
   protected readonly pageTitle = 'Help';
   private readonly _router = inject(Router);
-  private readonly _dashboard = inject(DashboardService);
   private readonly _route = inject(ActivatedRoute);
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _isMobileMenuMode = signal<boolean>(this.detectMobileMenuMode());
@@ -127,14 +125,6 @@ export class AppHelpComponent {
   protected selectFile(file: string): void {
     this.selectedFile.set(file);
     this._router.navigate(['/help', this.toPageSegment(file)]);
-  }
-
-  protected backPage() {
-    this._router.navigate(['/settings']);
-  }
-
-  protected closePage(): void {
-    this._dashboard.navigateToActive();
   }
 
   private resolveSelectedFile(page: string | null, files: HelpMenuEntry[]): string {

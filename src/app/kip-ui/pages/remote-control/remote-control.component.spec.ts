@@ -56,7 +56,7 @@ describe('RemoteControlComponent', () => {
     expect(screens).toHaveBeenCalledExactlyOnceWith('helm');
     expect(tiles().map(tile => tile.textContent?.trim())).toEqual(['Navigation', 'Engines']);
     expect(shown()).toEqual(['Navigation']);
-    expect(element.querySelector('.settings-warning')).toBeNull();
+    expect(element.querySelector('settings-warning')).toBeNull();
   });
 
   it('keeps the chosen display while it is there, then goes back to the first one', async () => {
@@ -115,7 +115,7 @@ describe('RemoteControlComponent', () => {
     canWrite.set(false);
     await fixture.whenStable();
 
-    expect(element.querySelector('.settings-warning')?.textContent).toContain('Read/Write');
+    expect(element.querySelector('settings-warning')?.textContent).toContain('Read/Write');
     expect(element.querySelector('mat-nav-list')).toBeNull();
     expect(tiles()).toEqual([]);
   });

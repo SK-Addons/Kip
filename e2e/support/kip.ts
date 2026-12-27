@@ -17,7 +17,7 @@ export function action(page: Page, name: string): Locator {
  * Opens KIP from the bench's Signal K.
  *
  * @param page The page to use.
- * @param route A KIP route, such as `options`; the start page when left out.
+ * @param route A KIP route, such as `options/units`; the start page when left out.
  */
 export async function openKip(page: Page, route = ''): Promise<void> {
   await page.goto(route ? `${bench.kipPath}#/${route}` : bench.kipPath);
@@ -41,7 +41,7 @@ export async function signIn(page: Page, username: string, typed: string = bench
     await expect(user).toHaveValue(username, { timeout: 1_000 });
     await expect(password).toHaveValue(typed, { timeout: 1_000 });
   }).toPass();
-  // The Session block behind the dialog has a Sign in button too.
+  // The Sign-in section behind the dialog has a Sign in button too.
   await page.locator('sign-in-dialog [data-action="sign-in"]').click();
 }
 
@@ -62,8 +62,8 @@ export async function opensDashboard(page: Page, cause: () => Promise<void>): Pr
 /** What KIP shows for a session: absent while the startup screen shows, with or without the sign-in. */
 export const shell = (page: Page): Locator => page.locator('kip-session-shell');
 
-/** The Session block of the page shown: KIP is not moved to it, as `sessionBlock()` does. */
-export const shownSessionBlock = (page: Page): Locator => page.locator('section[aria-label="Session"]');
+/** The Sign-in section of the page shown: KIP is not moved to it, as `sessionBlock()` does. */
+export const shownSessionBlock = (page: Page): Locator => page.locator('settings-session');
 
 /** The startup screen of a running KIP: no session behind the sign-in. */
 export const startupScreen = (page: Page): Locator => page.locator('kip-startup-screen');
@@ -150,13 +150,13 @@ export async function kipUUID(page: Page): Promise<string> {
 }
 
 /**
- * Opens Settings › Connectivity and returns its Session block.
+ * Opens Options › Connection and returns its Sign-in section.
  *
  * @param page The KIP page.
- * @returns The Session block.
+ * @returns The Sign-in section.
  */
 export async function sessionBlock(page: Page): Promise<Locator> {
-  await openKip(page, 'options');
+  await openKip(page, 'options/connection');
   return shownSessionBlock(page);
 }
 
@@ -175,21 +175,20 @@ export async function signInAtProvider(page: Page, username: string): Promise<vo
 }
 
 /**
- * Settings › Units › Speed. Outside the session UI, controls have no `data-action`: the tab is found by
- * role and name, the field by its label, which is the unit group's key, not text meant for users.
+ * Options › Units › Speed. Outside the session UI, controls have no `data-action`: the tab is opened by
+ * its address, the field found by its label, which is the unit group's key, not text meant for users.
  *
  * @param page The KIP page.
  * @returns The Speed unit's select.
  */
 export async function speedUnit(page: Page): Promise<Locator> {
-  await openKip(page, 'options');
-  await page.getByRole('tab', { name: 'Units' }).click();
-  return page.locator('settings-units mat-form-field', { has: page.locator('mat-label', { hasText: /^Speed$/ }) })
+  await openKip(page, 'options/units');
+  return page.locator('units-tab mat-form-field', { has: page.locator('mat-label', { hasText: /^Speed$/ }) })
     .locator('mat-select');
 }
 
 /**
- * Picks another Speed unit in Settings › Units: a change to the user's configuration, saved at once.
+ * Picks another Speed unit in Options › Units: a change to the user's configuration, saved at once.
  *
  * @param page The KIP page.
  * @returns The unit before, and the unit chosen.

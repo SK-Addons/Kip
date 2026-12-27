@@ -1,0 +1,38 @@
+<p class="settings-tab-intro">How this device works with your Signal K server: how others find and control it, who uses
+  it and what they are allowed to do, and the boat data it receives.</p>
+@if (serverLost()) {
+  <settings-warning>KIP has lost the Signal K server. The sign-in actions can be used once it is back.</settings-warning>
+}
+
+<this-device-settings />
+
+<settings-section label="Sign-in">
+  <settings-session />
+</settings-section>
+
+<settings-section label="Data received">
+  <settings-item>
+    <mat-slide-toggle [formField]="form.receiveOtherVessels">
+      Receive other vessels
+      <span class="settings-hint">AIS and DSC targets. On hardware with very limited resources, turning this off lightens
+        the load.</span>
+    </mat-slide-toggle>
+  </settings-item>
+</settings-section>
+
+<settings-section label="Signal K Traffic">
+  <!-- The chart draws 20 frames a second: only while it can be seen. It shows the last minute again when it comes back. -->
+  @if (active()) {
+    <settings-signalk-traffic />
+  }
+</settings-section>
+
+<settings-section label="About">
+  <settings-item class="versions">
+    <pre>KIP: {{ versions.kip }}
+{{ versions.browser }}, {{ versions.os }}</pre>
+    <pre>{{ endpoint().serverDescription }}
+{{ connectionStatus().message }}
+Internet: {{ internetAvailabilityLabel() }}</pre>
+  </settings-item>
+</settings-section>

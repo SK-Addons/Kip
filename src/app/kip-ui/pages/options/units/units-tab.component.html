@@ -1,0 +1,16 @@
+<p class="settings-tab-intro">Choose the units KIP shows by default. A widget can still use its own.</p>
+
+<settings-section label="Default units">
+  <settings-item class="unit-grid">
+    @for (group of groupUnits | keyvalue; track group.key) {
+      <mat-form-field>
+        <mat-label>{{ group.key }}</mat-label>
+        <mat-select [formField]="fieldOf(group.key)">
+          @for (unit of group.value; track unit.measure) {
+            <mat-option [value]="unit.measure">{{ unit.description }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+  </settings-item>
+</settings-section>

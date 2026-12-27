@@ -1,11 +1,6 @@
-@use '@angular/material' as mat;
 @use './breakpoints';
 @use './help-text';
-
-
-.form-card {
-  margin-top: 10px;
-}
+@use './options';
 
 .formActionFooter {
   width: 100%;
@@ -32,33 +27,6 @@
   flex: 1 1 29%;
 }
 
-.mat-mdc-radio-button ~ .mat-radio-button {
-  margin-left: 16px;
-}
-
-// Group heading on a Settings tab (Connectivity). Material 3 title small in the primary colour, as Material settings
-// head a group of options.
-.options-section-title {
-  margin: 12px 0 0;
-  font: var(--mat-sys-title-small);
-  letter-spacing: var(--mat-sys-title-small-tracking);
-  color: var(--mat-sys-primary);
-
-  &:first-child {
-    margin-top: 0;
-  }
-}
-
-.radio-group {
-  display: flex;
-  flex-direction: column;
-  margin: 15px 0;
-}
-
-.radio-button {
-  margin-left: 16px;
-}
-
 .full-width {
   width: 100%;
 }
@@ -81,37 +49,16 @@
     }
   }
 
-  // Panel headers, the same on every tab and set only here. The title is what the user looks for; the description
-  // is read once: supporting text, body medium (the header's title medium otherwise), one tone under the title
-  // (the night theme's dim red is too dark to read there). An open panel's header, title, description and arrow,
-  // takes Material's primary colour, the active role. A phone in portrait has no width for the description (CDK's
-  // HandsetPortrait).
-  @include mat.expansion-overrides((
-    header-description-color: var(--kip-contrast-dim-color)
-  ));
-
-  .night-theme & {
-    @include mat.expansion-overrides((
-      header-description-color: var(--mat-sys-on-surface-variant)
-    ));
+  // A switch on its own row, as every setting of the segmented list.
+  mat-slide-toggle {
+    display: block;
   }
+}
 
-  .mat-expansion-panel.mat-expanded {
-    @include mat.expansion-overrides((
-      header-text-color: var(--mat-sys-primary),
-      header-description-color: var(--mat-sys-primary),
-      header-indicator-color: var(--mat-sys-primary)
-    ));
-  }
-
-  .mat-expansion-panel-header-description {
-    font: var(--mat-sys-body-medium);
-    letter-spacing: var(--mat-sys-body-medium-tracking);
-
-    @include breakpoints.phone-portrait {
-      display: none;
-    }
-  }
+// A segmented button (mat-button-toggle-group) on its own line, 8px above the next control.
+.settings-choice {
+  display: inline-flex;
+  margin: 4px 0 8px;
 }
 
 // Texts of the Settings tabs, one class per role, in the two levels of KIP's help texts (`_help-text.scss`). Errors of
@@ -128,18 +75,20 @@
   margin-bottom: 16px;
 }
 
-// The title of a control that has no label of its own (a slider, a group of choices), linked to it by
-// `aria-labelledby`: Material 3 title small. Greyed as Material greys a disabled label: on-surface at 38 %.
+// The label of a control that has none of its own (a slider, a group of choices), linked to it by `aria-labelledby`:
+// a field's label, as over the colour swatches of the widget options (`options.item-detail`, Body Small in
+// on-surface-variant). Greyed as Material greys a disabled label: on-surface at 38 %. It heads its group: 16px from
+// the control above, as Material 3 sets a new group apart, and 4px over its own choices, so it reads with them, not
+// with what is above. At the top of a setting's block, the block's own space is enough.
 .settings-label {
+  @include options.item-detail;
   display: block;
-  margin: 0 0 4px;
-  font: var(--mat-sys-title-small);
-  letter-spacing: var(--mat-sys-title-small-tracking);
-  color: var(--mat-sys-on-surface);
+  margin: 16px 0 4px;
 
-  &.disabled {
-    color: help-text.$disabled-text-color;
-  }
+}
+
+settings-item > .settings-label:first-child {
+  margin-top: 0;
 }
 
 // The hint of a switch, in its label: under the label's text, greyed with it (`styles.scss`), a tap on it toggles it.
@@ -148,34 +97,10 @@
   display: block;
 }
 
-// Why a panel's controls are greyed or do not work now: its text, after a warning icon. Material has no warning role,
-// so the icon takes KIP's warning colour.
-.settings-warning {
-  @include help-text.section-text;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 16px;
-
-  // Of one switch: lined up with its label, 8px above the next control.
-  &.under-switch {
-    @include help-text.control-hint(help-text.$switch-label-inset);
-    display: flex;
-    margin-bottom: 8px;
-  }
-
-  mat-icon {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
-    color: var(--kip-zone-warn-color);
-  }
+// A group's label and its hint (not one in a switch's label, greyed by Material's state): greyed with the group, as
+// Material greys a disabled label, on-surface at 38 %.
+.settings-label.disabled,
+.settings-hint.disabled {
+  color: help-text.$disabled-text-color;
 }
 
-// Switches stacked in a section, each row 48px, as in the widget options.
-.settings-switches {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}

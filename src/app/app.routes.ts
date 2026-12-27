@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { DashboardComponent } from './kip-ui/dashboard/dashboard/dashboard.component';
 import { splitShellGuard } from './core/dashboard/split-shell.guard';
+import { OPTIONS_TABS, optionsTabGuard } from './kip-ui/pages/options/options-page/options-tabs';
 
 export const routes: Routes = [
   {
@@ -20,7 +21,13 @@ export const routes: Routes = [
   },
   {
     path: 'options',
-    loadComponent: () => import('./kip-ui/pages/options/tabs/tabs.component').then(m => m.TabsComponent),
+    redirectTo: `options/${OPTIONS_TABS[0].key}`,
+    pathMatch: 'full'
+  },
+  {
+    path: 'options/:tab',
+    loadComponent: () => import('./kip-ui/pages/options/options-page/options-page.component').then(m => m.OptionsPageComponent),
+    canMatch: [optionsTabGuard],
     title: 'KIP - Options'
   },
   {

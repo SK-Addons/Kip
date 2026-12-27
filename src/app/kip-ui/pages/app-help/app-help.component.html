@@ -1,13 +1,4 @@
-<div class="fullpage-header">
-  <div class="page-icon">
-    <mat-icon
-      svgIcon="help-center"
-      [style.width.px]="24"
-      [style.height.px]="24"
-      aria-hidden="false">
-    </mat-icon>
-    <h6 class="page-title">{{ pageTitle }}</h6>
-  </div>
+<page-header [pageTitle]="pageTitle" svgIconId="help-center">
   <button mat-flat-button [matMenuTriggerFor]="helpMenu" [disabled]="isLoading() || hasError() || helpFiles().length === 0">
     @if (isLoading()) { Loading... } @else { Table of Content }
   </button>
@@ -52,15 +43,7 @@
       }
     </ng-template>
   </mat-menu>
-  <div class="dialog-close-icon">
-    <button mat-icon-button aria-label="Back to Settings" (click)="backPage()">
-      <mat-icon>arrow_back_ios</mat-icon>
-    </button>
-    <button mat-icon-button aria-label="Close" (click)="closePage()">
-      <mat-icon>close</mat-icon>
-    </button>
-  </div>
-</div>
+</page-header>
 <mat-divider></mat-divider>
 
 @if (hasError()) {

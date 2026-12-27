@@ -21,8 +21,8 @@ test('D19 remote sources follow the choice at once: the WebSocket opens again, K
   const kip = await startKip(page);
   await expect.poll(() => kip.sockets.at(-1)).toContain('subscribe=all');
 
-  await openKip(page, 'options');
-  const remoteSources = page.getByRole('switch', { name: /Unsubscribe from remote sources/ });
+  await openKip(page, 'options/connection');
+  const remoteSources = page.getByRole('switch', { name: /Receive other vessels/ });
   await remoteSources.click();
   await expect.poll(() => kip.sockets.at(-1)).toContain('subscribe=self');
 
@@ -35,8 +35,7 @@ test('D18 resetting the connection gives this display a new id at once, without 
   const kip = await startKip(page);
   const id = await kipUUID(page);
 
-  await openKip(page, 'options');
-  await page.getByRole('tab', { name: 'Configuration' }).click();
+  await openKip(page, 'options/configurations');
   await action(page, 'reset-connection').click();
 
   await expect.poll(() => kipUUID(page)).not.toBe(id);

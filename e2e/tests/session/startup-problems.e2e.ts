@@ -61,7 +61,7 @@ test('R3 the configuration cannot be read while another user takes over: nothing
   await page.unroute(CONFIGURATION);
 
   await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Signed in as: ${bench.users.readOnly}`, { timeout: 30_000 });
-  expect(new URL(page.url()).hash).toBe('#/options');
+  expect(new URL(page.url()).hash).toBe('#/options/connection');
   expect(loads()).toBe(0);
 });
 
@@ -123,7 +123,7 @@ test.describe('R4 a configuration KIP cannot use', () => {
     await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Signed in as: ${bench.users.readWrite}`);
     expect(await (await page.context().request.get('/skServer/loginStatus')).json()).toMatchObject({ username: bench.users.readWrite });
     expect(await versionsOf('newer-switch-cancel')).toEqual([['default', 99]]);
-    expect(new URL(page.url()).hash).toBe('#/options');
+    expect(new URL(page.url()).hash).toBe('#/options/connection');
     expect(loads()).toBe(0);
   });
 
@@ -143,7 +143,7 @@ test.describe('R4 a configuration KIP cannot use', () => {
     await expect.poll(async () => (await versionsOf('newer-switch-fresh')).sort()).toEqual([['default', 13], ['default-copy', 99]]);
     await expect(shownSessionBlock(page).locator('h3')).toHaveText('Signed in as: newer-switch-fresh', { timeout: 30_000 });
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    expect(new URL(page.url()).hash).toBe('#/options');
+    expect(new URL(page.url()).hash).toBe('#/options/connection');
     expect(loads()).toBe(0);
   });
 

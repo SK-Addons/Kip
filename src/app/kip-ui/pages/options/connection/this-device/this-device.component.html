@@ -1,0 +1,22 @@
+<settings-section label="This device">
+  <settings-item>
+    <mat-form-field class="name">
+      <mat-label>Name of this device</mat-label>
+      <input matInput [formField]="form.instanceName" />
+      @if (form.instanceName().errors()[0]; as error) {
+        <mat-error>{{ error.message }}</mat-error>
+      } @else {
+        <mat-hint>Other KIP devices and the Signal K Admin Security list this device by this name.</mat-hint>
+      }
+    </mat-form-field>
+  </settings-item>
+  <settings-item>
+    @if (!canWrite()) {
+      <settings-warning>You need Read/Write access to turn on Remote Control.</settings-warning>
+    }
+    <mat-slide-toggle [formField]="form.isRemoteControl">
+      Enable Remote Control
+      <span class="settings-hint">Let other KIP devices view and control this one.</span>
+    </mat-slide-toggle>
+  </settings-item>
+</settings-section>

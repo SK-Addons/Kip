@@ -1,0 +1,114 @@
+@use '@angular/material' as mat;
+@use '../../../../../../styles-common/help-text';
+@use '../../../../../../styles-common/settings-card';
+
+:host {
+  display: block;
+}
+
+.session {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  @include settings-card.settings-card;
+}
+
+// The icon is centred on the title and the access level chip under it.
+.session-head {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.session-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+
+  &.device {
+    background: var(--mat-sys-surface-variant);
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+// What the state means as secondary text (on-surface-variant), as the sign-in dialog's intro.
+.session-text {
+  margin: 0;
+  padding-left: 56px;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.session-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+
+  h3 {
+    margin: 0;
+    font: var(--mat-sys-title-medium);
+  }
+
+  // A low chip under the title: Material's chip with a shorter container.
+  mat-chip {
+    @include mat.chips-overrides((
+      container-height: 20px,
+      label-text-size: var(--mat-sys-label-small-size)
+    ));
+  }
+}
+
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-left: 56px;
+
+  // Text actions (Request device access, Switch user, Cancel request) in regular weight, as in the
+  // sign-in dialog.
+  @include mat.button-overrides((
+    text-label-text-weight: var(--mat-sys-body-large-weight)
+  ));
+}
+
+// The actions and, 8px over them, what they also do.
+.session-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+// What the actions also do, at their right edge. Greyed with them while KIP has lost the server.
+.session-hint {
+  @include help-text.control-hint;
+  padding-left: 56px;
+  text-align: right;
+
+  &.disabled {
+    color: help-text.$disabled-text-color;
+  }
+}
+
+// Access level chips: Admin and Full access stand out; Read/Write, Read only and pending follow.
+@mixin chip($container, $label) {
+  @include mat.chips-overrides((
+    outline-color: transparent,
+    elevated-container-color: $container,
+    label-text-color: $label
+  ));
+}
+
+.chip-elevated { @include chip(var(--mat-sys-primary), var(--mat-sys-on-primary)); }
+.chip-primary { @include chip(var(--mat-sys-primary-container), var(--mat-sys-on-primary-container)); }
+.chip-neutral { @include chip(var(--mat-sys-surface-variant), var(--mat-sys-on-surface-variant)); }
+.chip-tertiary { @include chip(var(--mat-sys-tertiary-container), var(--mat-sys-on-tertiary-container)); }

@@ -1,0 +1,40 @@
+<settings-section label="Widgets">
+  <settings-item>
+    <p id="widget-title-size-helper" class="settings-description">
+      Small, Medium and Large give all the titles the same size, adapted to each screen. Proportional follows the size of
+      each widget. Titles inside round gauges keep their own size.
+    </p>
+    <mat-radio-group class="title-sizes"
+      aria-label="Size of the widget titles"
+      aria-describedby="widget-title-size-helper"
+      [formField]="form.titleSize">
+      @for (option of titleSizes; track option.value) {
+        <mat-radio-button class="title-size" [value]="option.value">
+          <span [class]="'title-preview kip-titles-' + option.value" aria-hidden="true">
+            <widget-title text="Aa" />
+            @if (option.value === 'proportional') {
+              <widget-title text="Aa" />
+            }
+          </span>
+          {{ option.label }}
+        </mat-radio-button>
+      }
+    </mat-radio-group>
+  </settings-item>
+  <settings-item>
+    <mat-slide-toggle [formField]="form.showHistory">
+      Show widget history
+      <span class="settings-hint">Two-finger tap or right-click a widget to see its recent values.</span>
+    </mat-slide-toggle>
+    <settings-dependent>
+      @if (!kipHistoryAvailable()) {
+        <settings-warning control>KIP history is not available: enable the KIP plugin on your Signal K server to use it.</settings-warning>
+      }
+      <span id="history-provider-label" class="settings-label" [class.disabled]="form.historyProvider().disabled()">Read widget history from</span>
+      <mat-radio-group class="providers" aria-labelledby="history-provider-label" [formField]="form.historyProvider">
+        <mat-radio-button value="kip" [disabled]="!kipHistoryAvailable()">KIP: the history KIP records for its widgets</mat-radio-button>
+        <mat-radio-button value="default">Server default: the History API provider chosen in Signal K</mat-radio-button>
+      </mat-radio-group>
+    </settings-dependent>
+  </settings-item>
+</settings-section>

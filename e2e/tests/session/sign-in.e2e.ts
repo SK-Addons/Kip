@@ -34,7 +34,7 @@ test('C3 a read-only user is told it cannot change the boat data', async ({ page
 
   const session = await sessionBlock(page);
   await expect(session.locator('mat-chip')).toHaveText('Read only');
-  await expect(session).toContainText('you can view the boat data but not change it');
+  await expect(session).toContainText('can view the boat data but not change it');
 });
 
 test('a wrong password keeps the sign-in dialog open with an error', async ({ page }) => {

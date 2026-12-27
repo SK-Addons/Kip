@@ -33,7 +33,7 @@ const nothing = (): Omit<ITrafficSample, 'timestamp'> =>
   ({ messages: 0, items: 0, size: { own: 0, others: 0, notifications: 0, metadata: 0, api: 0 } });
 
 /**
- * Measures what `SignalKDeltaService` and the v2 APIs receive, for the traffic chart of Settings › Connectivity. It measures all the
+ * Measures what `SignalKDeltaService` and the v2 APIs receive, for the traffic chart of Options › Connection. It measures all the
  * time, so the chart opens with its last minute: a few additions per message, and one sample a second.
  *
  * @example inject(SignalKTrafficService).samples().at(-1)?.size.own

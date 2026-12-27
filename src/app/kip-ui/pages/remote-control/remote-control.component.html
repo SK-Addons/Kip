@@ -39,7 +39,7 @@
           <mat-icon class="empty-state-icon" aria-hidden="true">cast</mat-icon>
           <div class="copy">
             <p>Select an available remote KIP in the menu.</p>
-            <p>To allow remote control of a dashboard, on that KIP device open Options → Display → Remote Control and enable it.</p>
+            <p>To allow remote control of a dashboard, on that KIP device open Options › Connection › This device and turn on Enable Remote Control.</p>
           </div>
         </div>
       }
@@ -47,6 +47,6 @@
   </mat-sidenav-container>
 } @else {
   <div class="no-access" [kipPageContent]="pageTitle">
-    <p class="settings-warning"><mat-icon aria-hidden="true">warning</mat-icon><span>You need Read/Write access to control another display.</span></p>
+    <settings-warning>You need Read/Write access to control another display.</settings-warning>
   </div>
 }

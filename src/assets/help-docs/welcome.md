@@ -64,7 +64,7 @@ KIP stops the screen from dimming and locking:
 - on mobile devices, when it is opened from the Home Screen (see Mobile App above),
 - on iPhone, in Safari, where fullscreen mode does not exist.
 
-To let the device dim and lock the screen as usual, turn on **Disable the wake lock** in **Settings > Display > Wake Lock**. Fullscreen mode still keeps the screen on.
+To let the device dim and lock the screen as usual, turn off **Keep the screen on** in **Options › Display › Screen**. Fullscreen mode still keeps the screen on.
 
 **For the best experience**, open KIP from the Home Screen, with Signal K served over HTTPS. The browser then gives KIP its full support: the screen stays on reliably, and KIP takes it back by itself when you return from another app. Over plain HTTP, or in a browser tab, KIP uses workarounds that work on most devices but stay limited.
 
@@ -75,15 +75,15 @@ Good to know:
 - If the screen still locks, set the device's own auto-lock to "Never" (iOS: Settings > Display & Brightness > Auto-Lock).
 
 ## Night Mode
-Save your night vision by letting KIP follow the sun. Enable **Follow the sun** in **Settings > Display > Night Mode** (requires the Signal K Derived Data plugin with its sun calculation enabled, and a GPS position on the server). KIP then switches in three steps:
+Save your night vision by letting KIP follow the sun. Enable **Follow the sun** in **Options › Display › Night mode** (requires the Signal K Derived Data plugin with its sun calculation enabled, and a GPS position on the server). KIP then switches in three steps:
 
 | Sun phase | KIP shows |
 |---|---|
 | Day | Your chosen theme |
 | Sunset, dusk, dawn | Dark, at full brightness |
-| Nautical dusk, night, nautical dawn | Night mode: Dark dimmed, or red-only if enabled |
+| Nautical dusk, night, nautical dawn | Night mode, in its look: Red only, or Dark dimmed to its brightness |
 
-You can also switch manually with the small Moon/Sun button in the upper right corner of the Actions menu. Note that if automatic switching is enabled, brightness will reset to the Signal K mode value.
+Choose the look of night mode in the same section, **Night mode look**: **Red only** (the default) or **Dimmed**, with its **Brightness**. You can also switch manually with the small Moon/Sun button in the upper right corner of the Actions menu. Note that if automatic switching is enabled, brightness will reset to the Signal K mode value.
 
 ## Chartplotter Mode
 Keep a live Freeboard‑SK chart visible while switching dashboards for an MFD‑style workflow. The chart persists (no reload or flicker), you can choose its side, collapse it per‑dashboard for full data pages, and drag resize the split. Layout auto‑stacks in portrait / narrow screens. See the dedicated Chartplotter Mode help page for setup, performance tips, and troubleshooting.
@@ -101,21 +101,21 @@ Control which dashboard is shown on another KIP instance (for example: a mast di
 
 ### Requirements
 - Both devices must be connected to the same Signal K server.
-- You must be signed in on both devices (Settings › Connectivity, Session block).
+- You must be signed in on both devices (Options › Connection, Sign-in section).
 - Both devices need Read/Write access. Without it, Settings does not show Remote Control.
-- The target device must explicitly allow remote control (Display tab → Remote Control option group).
+- The target device must allow remote control (Connection tab → This device → Enable Remote Control).
 
 ### Good Naming Practice
-If multiple devices log in with the same Signal K user to share configuration, they inevitably share the same Instance Name. Whilst being confusing, it will still work. To fix this, you must use different Signal K users and set a descriptive name on each configuration (e.g. Mast Display, Helm Port, Nav Station) so you can identify them quickly.
+If multiple devices log in with the same Signal K user to share configuration, they inevitably share the same Name of this device. Whilst being confusing, it will still work. To fix this, you must use different Signal K users and set a descriptive name on each configuration (e.g. Mast Display, Helm Port, Nav Station) so you can identify them quickly.
 
 ### Setup
 1. On the device you want to control (Target KIP)
-  - Open: Options → Display → Remote Control.
-  - Enable: Allow this KIP dashboard to be managed remotely.
-  - Set: Instance Name (this is what will appear in the controller list).
+  - Open: Options › Connection › This device.
+  - Set: Name of this device (this is what will appear in the controller list).
+  - Enable: Enable Remote Control.
 2. On the controlling device
   - Open: Actions menu → Settings → Remote Control.
-  - Select the target device by its Instance Name.
+  - Select the target device by its name.
   - Click / tap a dashboard tile to activate it on the target device.
 
 ### Using Remote Control
@@ -126,14 +126,14 @@ If multiple devices log in with the same Signal K user to share configuration, t
 ### Troubleshooting
 | Problem | What to Check |
 |---------|----------------|
-| Target device not listed | Is remote control enabled there? Is Instance Name set? Both on same Signal K server? |
+| Target device not listed | Is remote control enabled there? Is its Name of this device set? Both on same Signal K server? |
 | No highlight / not switching | Confirm target device stays online (no sleep / browser closed). Refresh controller panel. |
-| Remote Control is not in Settings | You need Read/Write access on the controlling device. See who is signed in, and with which access, in Settings › Connectivity. |
-| Wrong device switched | Two devices share same Instance Name—rename one. |
+| Remote Control is not in Settings | You need Read/Write access on the controlling device. See who is signed in, and with which access, in Options › Connection. |
+| Wrong device switched | Two devices share the same name—rename one. |
 | Works, then stops | Network drop or Signal K reconnect in progress—wait a few seconds or reload. |
 
 > **Tips**
->- Keep Instance Names short but meaningful (e.g. Mast, Helm, NavTV).
+>- Keep device names short but meaningful (e.g. Mast, Helm, NavTV).
 >- For unattended displays, keep the screen on with fullscreen mode, or open KIP from the Home Screen (see Keeping the Screen On).
 >- Combine with Night Mode + per‑profile layouts for role‑specific remote switching.
 >- Use different Signal K users if you want fully isolated configurations.
