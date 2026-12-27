@@ -375,6 +375,15 @@ describe('AuthenticationService', () => {
         expect(await answered).toBeNull();
       });
 
+      it('E8 keeps waiting while the server, or its proxy, fails as it restarts', async () => {
+        const outcome = send();
+        await vi.advanceTimersByTimeAsync(2000);
+        httpMock.expectOne(POLL_URL).flush({ message: 'Bad Gateway' }, { status: 502, statusText: 'Bad Gateway' });
+        expect(service.deviceAccessPending()).toBe(true);
+        await answer({ state: 'COMPLETED', accessRequest: { permission: 'DENIED' } });
+        expect(await outcome).toBe('denied');
+      });
+
       it('U-A4 E8 keeps the name of an earlier request while the server does not answer', async () => {
         const first = send();
         service.cancelDeviceAccessRequest();

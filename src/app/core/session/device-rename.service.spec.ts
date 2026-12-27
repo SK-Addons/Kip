@@ -91,6 +91,19 @@ describe('DeviceRenameService', () => {
     expect(dialogs.openRenameDeviceDialog).toHaveBeenCalledOnce();
   });
 
+  it('U-A6 asks nothing more while it checks for a request sent earlier', async () => {
+    let answer: (name: string | null) => void = () => undefined;
+    auth.waitingAccessRequestName.mockReturnValue(new Promise(resolve => answer = resolve));
+
+    const first = service.rename('Helm');
+    await service.rename('Deck');
+    answer(null);
+    await first;
+
+    expect(auth.waitingAccessRequestName).toHaveBeenCalledOnce();
+    expect(dialogs.openRenameDeviceDialog).toHaveBeenCalledExactlyOnceWith('Helm');
+  });
+
   it('U-A4 U-A6 follows a new name sent earlier that still decides, instead of sending another', async () => {
     auth.waitingAccessRequestName.mockResolvedValue('Helm');
     auth.followDeviceAccessRequest.mockResolvedValue('approved');

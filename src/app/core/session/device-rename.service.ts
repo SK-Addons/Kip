@@ -34,20 +34,23 @@ export class DeviceRenameService {
     }
     const newName = name.trim();
     if (!newName || newName === this.localConfig.deviceName().trim() || this.confirming) return;
-    // A new name sent earlier still decides: the server keeps it, so KIP follows it instead (U-A4).
-    const earlier = await this.auth.waitingAccessRequestName(this.localConfig.kipUUID());
+    // Set before the first wait: leaving the field again meanwhile asks nothing more.
+    this.confirming = true;
+    let earlier: string | null = null;
+    let confirmed = false;
+    try {
+      // A new name sent earlier still decides: the server keeps it, so KIP follows it instead (U-A4).
+      earlier = await this.auth.waitingAccessRequestName(this.localConfig.kipUUID());
+      if (earlier === null) confirmed = await firstValueFrom(this.dialogs.openRenameDeviceDialog(newName));
+    } finally {
+      this.confirming = false;
+    }
     if (earlier !== null) {
       this.toast.show(`A request for the name "${earlier}" was sent already: this device follows it.`, 5000, false, 'issue');
       await this.resume();
       return;
     }
-    this.confirming = true;
-    try {
-      if (!await firstValueFrom(this.dialogs.openRenameDeviceDialog(newName))) return;
-    } finally {
-      this.confirming = false;
-    }
-    this.tell(await this.auth.requestDeviceAccess(this.localConfig.kipUUID(), newName));
+    if (confirmed) this.tell(await this.auth.requestDeviceAccess(this.localConfig.kipUUID(), newName));
   }
 
   /**

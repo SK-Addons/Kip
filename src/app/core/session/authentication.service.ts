@@ -5,7 +5,7 @@ import { Subject, lastValueFrom, timeout } from 'rxjs';
 import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { AppLifecycleService } from '../platform/app-lifecycle.service';
 import { skHttpRequest } from '../signalk/signalk-http-request.util';
-import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
+import type { ISkHttpError, ISkHttpResult, TSkHttpErrorReason } from '../interfaces/signalk-http.interfaces';
 import type {
   IDeviceAccessToken, ISession, ISkLoginStatus, TSessionKind, TSkUserLevel
 } from '../interfaces/signalk-auth.interfaces';
@@ -77,9 +77,15 @@ function readPendingRequest(clientId: string): IPendingRequest | null {
 /** What became of an earlier request, from the server's answer about it. */
 type TEarlierRequestState = 'waiting' | 'approved' | 'answered' | 'gone';
 
-/** As the wait itself, a server that does not answer still has the request. */
+/**
+ * A failure that says nothing of the request: no answer, or a server (or its proxy) failing while it restarts. Only an
+ * answer without the request means the server forgot it.
+ */
+const SAYS_NOTHING_OF_THE_REQUEST: readonly TSkHttpErrorReason[] = ['network', 'server', 'unavailable'];
+
+/** As the wait itself, a server that says nothing of the request still has it. */
 function earlierState(answer: ISkHttpResult<IAccessRequestAnswer>): TEarlierRequestState {
-  if (!answer.ok) return answer.error.reason === 'network' ? 'waiting' : 'gone';
+  if (!answer.ok) return SAYS_NOTHING_OF_THE_REQUEST.includes(answer.error.reason) ? 'waiting' : 'gone';
   if (answer.data?.state !== 'COMPLETED') return 'waiting';
   return answer.data.accessRequest?.permission === 'APPROVED' ? 'approved' : 'answered';
 }
@@ -418,7 +424,7 @@ export class AuthenticationService {
       if (cancelled()) break; // nobody waits for this answer any more: a token would sign the display in on its own
       if (!answer.ok) {
         // No answer: keep waiting. An answer without the request (a server restart forgets it): it failed.
-        if (answer.error.reason === 'network') continue;
+        if (SAYS_NOTHING_OF_THE_REQUEST.includes(answer.error.reason)) continue;
         localStorage.removeItem(PENDING_ACCESS_REQUEST_KEY);
         return 'failed';
       }
