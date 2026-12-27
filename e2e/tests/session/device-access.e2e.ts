@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { bench, restartSignalK } from '../../support/bench';
 import {
-  action, kipUUID, opensDashboard, requestDeviceAccessAtStartup, sessionBlock, shownSessionBlock, signIn
+  action, E2E_DEVICE_NAME, kipUUID, opensDashboard, requestDeviceAccessAtStartup, sessionBlock, shownSessionBlock, signIn
 } from '../../support/kip';
 import { SignalKAdmin } from '../../support/signalk-admin';
 
@@ -12,13 +12,14 @@ let admin: SignalKAdmin;
 test.beforeEach(async () => { admin = await SignalKAdmin.signIn(); });
 test.afterEach(async () => { await admin.dispose(); });
 
-test('D12 U-A4 C6 device access approved at startup: KIP runs as the device', async ({ page }) => {
+test('D12 U-A4 C6 D20 device access approved at startup: KIP runs as the device, shown by its name and its id', async ({ page }) => {
   const clientId = await requestDeviceAccessAtStartup(page);
 
   await opensDashboard(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
 
   const session = await sessionBlock(page);
-  await expect(session.locator('h3')).toHaveText(`Device access: ${clientId}`);
+  await expect(session.locator('h3')).toHaveText(`Device access: ${E2E_DEVICE_NAME}`);
+  await expect(session.locator('.session-id')).toHaveText(`ID ${clientId}`);
   await expect(session.locator('mat-chip')).toHaveText('Read/Write');
   await expect(action(page, 'remove-device-access')).toBeVisible();
 });
@@ -36,11 +37,11 @@ test('D12 E7 device access denied at startup: KIP says so, then offers the choic
 test('U-A5 the device stays a device after a reload', async ({ page }) => {
   const clientId = await requestDeviceAccessAtStartup(page);
   await opensDashboard(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
-  await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Device access: ${clientId}`);
+  await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Device access: ${E2E_DEVICE_NAME}`);
 
   await page.reload();
 
-  await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Device access: ${clientId}`);
+  await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Device access: ${E2E_DEVICE_NAME}`);
 });
 
 test('L-C2 U-A5 Remove device access: KIP goes back to the startup sign-in, then the first dashboard', async ({ page }) => {
@@ -99,7 +100,7 @@ test('E8 the connection drops while the request waits: KIP keeps waiting on the 
   await expect(page.getByRole('dialog')).toContainText('Waiting for approval');
 
   await opensDashboard(page, () => context.setOffline(false));
-  await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Device access: ${clientId}`);
+  await expect((await sessionBlock(page)).locator('h3')).toHaveText(`Device access: ${E2E_DEVICE_NAME}`);
 });
 
 test('E8 a server restart forgets the request: KIP says the request failed', async ({ page }) => {

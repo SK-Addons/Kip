@@ -27,6 +27,8 @@ interface ISessionButton {
 export interface ISessionView {
   icon: 'account_circle' | 'monitor';
   title: string;
+  /** A device's id (`kipUUID`), under the title: the Admin UI's Security › Devices lists it by this id. */
+  id?: string;
   chip: { label: string; tone: TChipTone } | null;
   /** What the state means, in one sentence, under the title. */
   text: string | null;
@@ -49,10 +51,11 @@ const LEVEL_CHIPS: Record<TSkUserLevel, { label: string; tone: TChipTone }> = {
  *
  * @param session The current session.
  * @param pending A device access request waits for approval.
+ * @param deviceName The name of this device (D20); a device without one shows its id in its place.
  * @returns What to show.
- * @example sessionView(auth.session(), auth.deviceAccessPending())
+ * @example sessionView(auth.session(), auth.deviceAccessPending(), localConfig.deviceName())
  */
-export function sessionView(session: ISession, pending: boolean): ISessionView {
+export function sessionView(session: ISession, pending: boolean, deviceName = ''): ISessionView {
   const levelChip = session.level ? LEVEL_CHIPS[session.level] : null;
   const signIn: ISessionButton = { action: 'sign-in', label: 'Sign in', kind: 'filled' };
   if (pending && session.kind !== 'user' && session.kind !== 'device') {
@@ -84,7 +87,8 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
     case 'device':
       return {
         icon: 'monitor',
-        title: `Device access: ${session.name ?? 'this device'}`,
+        title: `Device access: ${deviceName.trim() || session.name || 'this device'}`,
+        ...(session.name ? { id: session.name } : {}),
         chip: levelChip,
         text: session.level === 'readonly' ? `${DEVICE_TEXT} It can view the boat data but not change it.` : DEVICE_TEXT,
         buttons: [{ action: 'remove-device-access', label: 'Remove device access', kind: 'outlined' }],
@@ -135,7 +139,8 @@ export class SettingsSessionComponent {
   private readonly connection = inject(ConnectionStateMachine);
   private readonly server = inject(SignalKConnectionService);
 
-  protected readonly view = computed(() => sessionView(this.auth.session(), this.auth.deviceAccessPending()));
+  protected readonly view = computed(() =>
+    sessionView(this.auth.session(), this.auth.deviceAccessPending(), this.localConfig.deviceName()));
   /** Each action needs the server: they wait until it is back. */
   protected readonly serverLost = computed(() => this.connection.dataStreamLost().lost);
 

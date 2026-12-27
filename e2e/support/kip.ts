@@ -79,13 +79,16 @@ export function countLoads(page: Page): () => number {
   return () => loads;
 }
 
+/** The name `sendDeviceAccessRequest` gives a device: the Sign-in section shows the device by it. */
+export const E2E_DEVICE_NAME = 'E2E device';
+
 /**
  * In the Request Device Access dialog: names this device, then Send request.
  *
  * @param page The KIP page, with the dialog open.
  * @param deviceName The name the request sends.
  */
-export async function sendDeviceAccessRequest(page: Page, deviceName = 'E2E device'): Promise<void> {
+export async function sendDeviceAccessRequest(page: Page, deviceName = E2E_DEVICE_NAME): Promise<void> {
   await page.getByRole('textbox', { name: 'Name of this device' }).fill(deviceName);
   await action(page, 'send-request').click();
 }

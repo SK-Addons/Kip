@@ -44,9 +44,17 @@ describe('sessionView', () => {
   it('C6/C7 shows a device session with the approved level in one sentence, and says when it cannot change the boat data', () => {
     const view = sessionView(session('device', 'readonly'), false);
     expect(view.title).toBe('Device access: helm-display');
+    expect(view.id).toBe('helm-display');
     expect(view.text).toBe('This device connects on its own: nobody needs to sign in. It can view the boat data but not change it.');
     expect(view.chip).toEqual({ label: 'Read only', tone: 'neutral' });
     expect(sessionView(session('device', 'readwrite'), false).text).toBe('This device connects on its own: nobody needs to sign in.');
+  });
+
+  it('C6/C7 D20 shows a device by its name, with its id under it to find it in the Admin UI', () => {
+    const view = sessionView(session('device', 'readwrite'), false, ' Mast ');
+    expect(view.title).toBe('Device access: Mast');
+    expect(view.id).toBe('helm-display');
+    expect(sessionView(session('user', 'admin'), false, 'Mast').id).toBeUndefined();
   });
 
   it('offers sign-in and device access when nobody is signed in', () => {
@@ -92,7 +100,7 @@ describe('SettingsSessionComponent', () => {
       imports: [SettingsSessionComponent],
       providers: [
         { provide: AuthenticationService, useValue: { session: signal(session), removeDeviceAccessToken, logout, requestDeviceAccess, cancelDeviceAccessRequest, deviceAccessPending: signal(pending) } },
-        { provide: LocalConfigService, useValue: { setSignInExpected, kipUUID: () => 'kip-1' } },
+        { provide: LocalConfigService, useValue: { setSignInExpected, kipUUID: () => 'kip-1', deviceName: signal('Mast') } },
         { provide: ToastService, useValue: { show } },
         { provide: DialogService, useValue: { openSignInDialog, openDeviceAccessDialog } },
         { provide: SsoSignInService, useValue: { signIn: ssoSignIn } },
@@ -111,6 +119,13 @@ describe('SettingsSessionComponent', () => {
     button.click();
     await fixture.whenStable();
   };
+
+  it('C6 D20 names the device in its title, and gives its id on a line under it', () => {
+    const element = create(sessionOf('device', { name: 'kip-1', level: 'readwrite' })).nativeElement as HTMLElement;
+
+    expect(element.querySelector('h3')?.textContent).toBe('Device access: Mast');
+    expect(element.querySelector('.session-id')?.textContent?.trim()).toBe('ID kip-1');
+  });
 
   it('links a waiting request to the Access Requests of the server\'s Admin UI, in a new tab', () => {
     const link = (create(sessionOf('anonymous', { deviceAccessRequestsAllowed: true }), true).nativeElement as HTMLElement)

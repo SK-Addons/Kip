@@ -58,6 +58,15 @@
     font: var(--mat-sys-title-medium);
   }
 
+  // A device's id, in monospace and Material's Body Small: long, and only there to be found in the Admin UI.
+  .session-id {
+    font-family: monospace;
+    font-size: var(--mat-sys-body-small-size);
+    line-height: var(--mat-sys-body-small-line-height);
+    color: var(--mat-sys-on-surface-variant);
+    overflow-wrap: anywhere;
+  }
+
   // A low chip under the title: Material's chip with a shorter container.
   mat-chip {
     @include mat.chips-overrides((

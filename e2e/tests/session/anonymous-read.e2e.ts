@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { bench } from '../../support/bench';
 import {
-  action, countLoads, kipUUID, openKip, opensDashboard, sendDeviceAccessRequest, sessionBlock, shell, shownSessionBlock, signIn
+  action, countLoads, E2E_DEVICE_NAME, kipUUID, openKip, opensDashboard, sendDeviceAccessRequest, sessionBlock, shell, shownSessionBlock, signIn
 } from '../../support/kip';
 import { SignalKAdmin } from '../../support/signalk-admin';
 
@@ -57,7 +57,7 @@ test('L-B6 U-A4 C6 device access requested from the Sign-in section and approved
 
   // A first start for the device (L-B5): nothing to choose here, so no question.
   const session = shownSessionBlock(page);
-  await expect(session.locator('h3')).toHaveText(`Device access: ${clientId}`, { timeout: 30_000 });
+  await expect(session.locator('h3')).toHaveText(`Device access: ${E2E_DEVICE_NAME}`, { timeout: 30_000 });
   await expect(session.locator('mat-chip')).toHaveText('Read/Write');
   expect(new URL(page.url()).hash).toBe('#/options/connection');
   expect(loads()).toBe(0);
@@ -85,12 +85,12 @@ test('U-A4 Cancel request: the block offers the request again, and a new request
   // server would refuse, and keeps its name, which a device cannot change.
   await action(page, 'request-device-access').click();
   const name = page.getByRole('textbox', { name: 'Name of this device' });
-  await expect(name).toHaveValue('E2E device');
+  await expect(name).toHaveValue(E2E_DEVICE_NAME);
   await expect(name).toBeDisabled();
   await action(page, 'send-request').click();
   await expect(shownSessionBlock(page).locator('h3')).toHaveText('Device access requested');
   await admin.answerAccessRequest(clientId, 'approved', 'readwrite');
-  await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Device access: ${clientId}`, { timeout: 30_000 });
+  await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Device access: ${E2E_DEVICE_NAME}`, { timeout: 30_000 });
 });
 
 test('E8 the connection drops while the Sign-in section request waits: KIP keeps waiting on the same request', async ({ page, context }) => {
@@ -103,7 +103,7 @@ test('E8 the connection drops while the Sign-in section request waits: KIP keeps
   await page.waitForEvent('requestfailed', request => request.url().includes('/signalk/v1/requests/'));
   await context.setOffline(false);
 
-  await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Device access: ${clientId}`, { timeout: 30_000 });
+  await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Device access: ${E2E_DEVICE_NAME}`, { timeout: 30_000 });
 });
 
 test('L-B2 Sign in from KIP used without an account: KIP goes on as the user, on the same page', async ({ page }) => {
