@@ -9,7 +9,7 @@ import { ssoProviderName } from './sso-sign-in.util';
 import { LocalConfigService } from '../config/local-config.service';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../ui/dialog.service';
-import { DeviceAccessService } from './device-access.service';
+import { DEVICE_ACCESS_ENDED_TEXT, DeviceAccessService } from './device-access.service';
 import { ConnectionStateMachine } from '../signalk/connection-state-machine.service';
 import type { DatasetStreamService } from '../history/dataset-stream.service';
 
@@ -315,13 +315,8 @@ export class AppNetworkInitService {
     if (!stopped) waiting.close();
     await closed;
     if (outcome === 'denied' || outcome === 'failed') {
-      await firstValueFrom(this.dialogs.openChoiceDialog({
-        title: outcome === 'denied' ? 'Device access denied' : 'Device access request failed',
-        message: [outcome === 'denied'
-          ? 'The administrator denied device access for this device.'
-          : 'The Signal K server did not accept the request. Check that it accepts device access requests, then try again.'],
-        primaryLabel: 'OK'
-      }));
+      const { title, message } = DEVICE_ACCESS_ENDED_TEXT[outcome];
+      await firstValueFrom(this.dialogs.openChoiceDialog({ title, message: [message], primaryLabel: 'OK' }));
     }
   }
 

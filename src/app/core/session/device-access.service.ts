@@ -6,6 +6,21 @@ import { ToastService } from '../ui/toast.service';
 import { AuthenticationService, type IDeviceAccessResult, type TDeviceAccessOutcome } from './authentication.service';
 
 /**
+ * What KIP tells the user when a device access request ends without approval: the startup shows it in a dialog,
+ * the Sign-in section in a toast.
+ */
+export const DEVICE_ACCESS_ENDED_TEXT: Readonly<Record<'denied' | 'failed', { title: string; message: string }>> = {
+  denied: {
+    title: 'Device access denied',
+    message: 'The server administrator denied device access for this device.'
+  },
+  failed: {
+    title: 'Device access request failed',
+    message: 'The Signal K server did not accept the request, or no longer has it. Check that it accepts device access requests, then request access again.'
+  }
+};
+
+/**
  * This device's access requests and its name (U-A4, U-A6, U-A7, D20): every request KIP sends for this device goes
  * through here. A request carries the name of this device. Without device access a new name changes at once; with
  * it, Signal K knows the device by the name of its access request, so KIP asks first, then sends a new request under
@@ -102,7 +117,7 @@ export class DeviceAccessService {
     if (outcome === 'denied') {
       this.toast.show('The server administrator denied the new name. This device keeps its name.', 5000, false, 'issue');
     } else if (outcome === 'failed') {
-      this.toast.show('The Signal K server no longer has the request for the new name. This device keeps its name: change it again to send a new request.', 0, false, 'problem');
+      this.toast.show('The Signal K server did not accept the new name, or no longer has its request. This device keeps its name: change it again to send a new request.', 0, false, 'problem');
     }
   }
 }

@@ -138,7 +138,7 @@ describe('DeviceAccessService', () => {
 
   it.each([
     ['denied', 'denied the new name'],
-    ['failed', 'no longer has the request']
+    ['failed', 'no longer has its request']
   ] as const)('U-A6 E8 keeps the old name when the request is %s, and says why', async (outcome, message) => {
     auth.requestDeviceAccess.mockResolvedValue({ outcome, approvedName: null });
 

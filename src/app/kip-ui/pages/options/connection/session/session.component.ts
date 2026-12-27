@@ -8,7 +8,7 @@ import { LocalConfigService } from '../../../../../core/config/local-config.serv
 import { ToastService } from '../../../../../core/ui/toast.service';
 import { DialogService } from '../../../../../core/ui/dialog.service';
 import { SignInService } from '../../../../../core/session/sign-in.service';
-import { DeviceAccessService } from '../../../../../core/session/device-access.service';
+import { DEVICE_ACCESS_ENDED_TEXT, DeviceAccessService } from '../../../../../core/session/device-access.service';
 import type { ISession, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
 import { ConnectionStateMachine } from '../../../../../core/signalk/connection-state-machine.service';
 import { SignalKConnectionService } from '../../../../../core/signalk/signalk-connection.service';
@@ -190,9 +190,9 @@ export class SettingsSessionComponent {
 
   private tellDeviceAccessOutcome(outcome: TDeviceAccessOutcome): void {
     if (outcome === 'denied') {
-      this.toast.show('The server administrator denied the device access request.', 5000, false, 'issue');
+      this.toast.show(DEVICE_ACCESS_ENDED_TEXT.denied.message, 5000, false, 'issue');
     } else if (outcome === 'failed') {
-      this.toast.show('The Signal K server did not accept the device access request, or no longer has it. Request it again.', 0, false, 'problem');
+      this.toast.show(DEVICE_ACCESS_ENDED_TEXT.failed.message, 0, false, 'problem');
     }
   }
 }
