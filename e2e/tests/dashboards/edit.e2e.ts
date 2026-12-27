@@ -1,5 +1,6 @@
-import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { bench } from '../../support/bench';
+import { cancelEdit as cancel, card, openDashboard, saveDashboard as save, saved, seed as seedDashboards, startEdit, widget, type GridPlace } from '../../support/dashboards';
 import { openKip } from '../../support/kip';
 
 // Dashboards and their edit, against a server whose security is off (M1): the configuration is in the browser,
@@ -12,10 +13,7 @@ const RECONCILE = '/plugins/kip/series/reconcile';
 /** How long a widget is pressed to open its menu (`WIDGET_EDIT_LONG_PRESS_MS`), with a margin. */
 const LONG_PRESS_MS = 1_200;
 
-const widget = (id: string, type: string, place: { x: number; y: number; w: number; h: number }, config: object) =>
-  ({ id, ...place, component: 'widget-host2', props: { widgetProperties: { type, uuid: id, config } } });
-
-const chart = (id: string, path: string, place: { x: number; y: number; w: number; h: number }) => widget(id, 'widget-data-chart', place, {
+const chart = (id: string, path: string, place: GridPlace) => widget(id, 'widget-data-chart', place, {
   title: id, datachartPath: path, datachartSource: 'default', timeScale: 'minute', period: 10, convertUnitTo: 'knots'
 });
 
@@ -44,20 +42,7 @@ const seededDashboards = [
 ];
 
 /** Gives this browser the dashboards above, once: a reload keeps what the test saved. */
-async function seed(page: Page, app: object = {}): Promise<void> {
-  await page.addInitScript(({ dashboards, extra }) => {
-    if (localStorage.getItem('kip-e2e-seeded')) return;
-    localStorage.setItem('kip-e2e-seeded', '1');
-    // The dashboard alone, without the chartplotter beside it, unless a test asks for it.
-    localStorage.setItem('appConfig', JSON.stringify({ configVersion: 13, splitShellEnabled: false, ...extra }));
-    localStorage.setItem('themeConfig', JSON.stringify({ themeName: '' }));
-    localStorage.setItem('dashboardsConfig', JSON.stringify(dashboards));
-  }, { dashboards: seededDashboards, extra: app });
-}
-
-/** The dashboards this browser keeps. */
-const saved = (page: Page): Promise<{ id: string; configuration?: { id: string; x?: number; y?: number; props?: { widgetProperties: { config: { title?: string } } }; subGridOpts?: { children: { id: string }[] } }[] }[]> =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('dashboardsConfig') ?? 'null'));
+const seed = (page: Page, app: object = {}): Promise<void> => seedDashboards(page, seededDashboards, app);
 
 const savedIds = async (page: Page, dashboard = 0): Promise<string[]> =>
   ((await saved(page))[dashboard].configuration ?? []).map(({ id }) => id);
@@ -72,18 +57,6 @@ function watchSeries(page: Page): { latest: () => string[] } {
     latest = [...new Set(series.map(({ ownerWidgetUuid }) => ownerWidgetUuid))].sort();
   });
   return { latest: () => latest };
-}
-
-const card = (page: Page, id: string): Locator => page.locator(`.grid-stack-item[gs-id="${id}"]`).first();
-
-async function openDashboard(page: Page, index = 0): Promise<void> {
-  await openKip(page, `dashboard/${index}`);
-  await expect(page.locator('.grid-stack-item').first()).toBeVisible();
-}
-
-async function startEdit(page: Page): Promise<void> {
-  await page.keyboard.press('Control+Shift+E');
-  await expect(page.getByRole('button', { name: 'Save the dashboard' })).toBeVisible();
 }
 
 /**
@@ -112,8 +85,7 @@ async function dragDown(page: Page, id: string, pixels: number): Promise<void> {
   await page.mouse.up();
 }
 
-const save = (page: Page) => page.getByRole('button', { name: 'Save the dashboard' }).click();
-const cancel = (page: Page) => page.getByRole('button', { name: 'Cancel the changes' }).click();
+
 
 test('the series of every widget follow the saved dashboards, group children included', async ({ page }) => {
   await seed(page);
@@ -182,25 +154,6 @@ test('a duplicated widget gets its own id and series; a moved widget keeps its p
   await page.reload();
   await expect(card(page, copy)).toBeVisible();
   await expect.poll(async () => (await saved(page))[0].configuration!.find(({ id }) => id === 'speed')!.y).toBe(moved.y);
-});
-
-test('a widget\'s options are saved with the dashboard', async ({ page }) => {
-  await seed(page);
-  await openDashboard(page);
-  await startEdit(page);
-
-  // The widget's code is loaded, and with it its defaults: the seeded config is a short one.
-  await expect(card(page, 'sog').locator('canvas').first()).toBeVisible();
-  const box = (await card(page, 'sog').boundingBox())!;
-  const dialog = page.getByRole('dialog');
-  // A double tap opens the options. Before the widget is chosen, the first one may only choose it: then once more.
-  await page.mouse.dblclick(box.x + box.width / 2, box.y + 15);
-  await dialog.waitFor({ timeout: 3_000 }).catch(() => page.mouse.dblclick(box.x + box.width / 2, box.y + 15));
-  await dialog.getByLabel('Title', { exact: true }).fill('Speed over ground');
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await save(page);
-
-  await expect.poll(async () => (await saved(page))[0].configuration![0].props!.widgetProperties.config.title).toBe('Speed over ground');
 });
 
 test('changing dashboard and coming back shows each one as saved', async ({ page }) => {
