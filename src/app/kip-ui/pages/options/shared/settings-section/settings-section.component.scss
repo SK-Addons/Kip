@@ -1,0 +1,29 @@
+@use '../../../../../../styles-common/help-text';
+
+// The title in Material 3's Title Small and primary, as a group of settings is headed; its text 4px under it and 16px
+// above the settings.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.title {
+  margin: 0;
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+  color: var(--mat-sys-primary);
+}
+
+.text {
+  @include help-text.section-text;
+  margin: -4px 0 8px;
+}
+
+// Material 3 Expressive's segmented list: the settings 2px apart, the group's corners on its first and last one
+// (`settings-item`).
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

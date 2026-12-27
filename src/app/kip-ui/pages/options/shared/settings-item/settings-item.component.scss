@@ -1,0 +1,31 @@
+@use '@angular/material' as mat;
+
+// A block of the segmented list on surface-container-high, 16px in. Its corners are 4px, 16px at the group's ends.
+// The labels of its switches and radio buttons are Material 3's Body Large, a size above what they explain.
+:host {
+  display: block;
+  padding: 8px 16px;
+  border-radius: var(--mat-sys-corner-extra-small);
+  background: var(--mat-sys-surface-container-high);
+
+  @include mat.slide-toggle-overrides((
+    label-text-size: var(--mat-sys-body-large-size),
+    label-text-line-height: var(--mat-sys-body-large-line-height),
+    label-text-tracking: var(--mat-sys-body-large-tracking)
+  ));
+  @include mat.radio-overrides((
+    label-text-size: var(--mat-sys-body-large-size),
+    label-text-line-height: var(--mat-sys-body-large-line-height),
+    label-text-tracking: var(--mat-sys-body-large-tracking)
+  ));
+}
+
+:host(:first-child) {
+  border-top-left-radius: var(--mat-sys-corner-large);
+  border-top-right-radius: var(--mat-sys-corner-large);
+}
+
+:host(:last-child) {
+  border-bottom-left-radius: var(--mat-sys-corner-large);
+  border-bottom-right-radius: var(--mat-sys-corner-large);
+}

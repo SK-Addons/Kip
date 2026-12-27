@@ -1,0 +1,26 @@
+@use '../../../../../../styles-common/help-text';
+
+// The text after a warning icon, at the level of what it explains (help texts, _help-text.scss): a section's text, 16px
+// above its settings; a control's hint, 8px above the next control. Material has no warning role: the icon takes KIP's
+// warning colour.
+:host {
+  @include help-text.section-text;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+:host(.control) {
+  @include help-text.control-hint;
+  display: flex;
+  margin-bottom: 8px;
+}
+
+mat-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  color: var(--kip-zone-warn-color);
+}

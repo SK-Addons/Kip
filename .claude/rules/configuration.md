@@ -18,6 +18,7 @@ paths:
 ## Working with it
 
 - Read settings and dashboards from `ConfigService`'s signals. Change them only through its methods: `setSettings()`; `addDashboard()`, `updateDashboard()`, `removeDashboard()`, `moveDashboard()`, `saveLayout()`; `replaceDocument()`, `resetConfiguration()`, `loadDemo()`. Nothing else writes the active configuration: no direct `ApplicationDataApiClientService` or `localStorage` write for it.
+- A page without a Save button binds its controls with `settingsForm()` (or `liveForm()` for other values, such as `LocalConfigService`'s), in `live-form.ts`: a signal form whose every valid change is saved at once.
 - KIP UI reaches dashboards through `DashboardService`, which keeps the UI state (active dashboard, edit mode, edit draft) and calls the store.
 - A new setting: its field in `IAppConfig`, then `IKipSettings`, `DEFAULT_SETTINGS`, its rule in `RULES`, and `settingPath()` if it is not saved under `/app`. A saved configuration without it gets the default; nothing is written at load. Raise the configuration version only when saved data must be converted (`upgrade/`).
 - A dashboard is addressed by its id, never by an index kept from earlier. One call is one request, which first tests the id at its position: a file changed elsewhere fails the test instead of being overwritten.
