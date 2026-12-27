@@ -1,0 +1,43 @@
+<p class="settings-tab-intro">Choose how KIP looks on this screen: its theme by day and by night, its widgets, and the
+  screen itself.</p>
+
+<settings-section label="Theme">
+  <settings-item>
+    <mat-button-toggle-group class="choice" aria-label="Theme" [formField]="form.theme">
+      <mat-button-toggle value="dark">Dark</mat-button-toggle>
+      <mat-button-toggle value="light">Light</mat-button-toggle>
+    </mat-button-toggle-group>
+  </settings-item>
+</settings-section>
+
+<night-mode-settings />
+
+<widgets-settings />
+
+<settings-section label="Chartplotter">
+  <settings-item>
+    <mat-slide-toggle [formField]="form.chartplotter">
+      Chartplotter mode
+      <span class="settings-hint">Shows the Freeboard-SK chart beside your dashboards, for a complete MFD. Each dashboard can
+        show or hide the chart in its own settings.</span>
+    </mat-slide-toggle>
+    <settings-dependent>
+      <span id="chart-side-label" class="settings-label" [class.disabled]="form.chartSide().disabled()">Chart side</span>
+      <mat-button-toggle-group class="choice" aria-labelledby="chart-side-label" [formField]="form.chartSide">
+        <mat-button-toggle value="left">Left</mat-button-toggle>
+        <mat-button-toggle value="right">Right</mat-button-toggle>
+      </mat-button-toggle-group>
+      <mat-slide-toggle [formField]="form.swipeDisabled">Disable swipe gestures over the chart</mat-slide-toggle>
+    </settings-dependent>
+  </settings-item>
+</settings-section>
+
+<settings-section label="Screen">
+  <settings-item>
+    <mat-slide-toggle [formField]="form.keepScreenOn">
+      Keep the screen on
+      <span class="settings-hint">On phones and tablets opened from the Home Screen, and in Safari on iPhone. Fullscreen
+        always keeps it on.</span>
+    </mat-slide-toggle>
+  </settings-item>
+</settings-section>

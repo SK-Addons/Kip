@@ -58,9 +58,9 @@ Time-Series automatically captures data according to each chart widget configura
 
 There are two places to configure it:
 1. **On the server** (an administrator): the KIP plugin, in the Signal K Admin UI under Server → Plugin Config → KIP. Turn off the series recording there if you record history with another provider and do not want KIP to record it too.
-2. **On each display**: **Settings → Options → Display**, Widget Historical Data section:
-   - **Read widget history from**: **KIP** reads the history KIP records; **Server default** reads from the History API provider chosen in Signal K (see [History-API Provider](#/help/history-api.md)). KIP is greyed when the KIP plugin is not a provider on the server.
-   - **Disable widget historical charts**: turns off the history chart dialog (two-finger tap, mouse right-click, or two-finger click on trackpads).
+2. **On each display**: **Settings → Options → Display**, Widgets section:
+   - **Show widget history**: the history chart dialog (two-finger tap, mouse right-click, or two-finger click on trackpads). Turned off, no widget opens it.
+   - **Read widget history from**, under it: **KIP** reads the history KIP records; **Server default** reads from the History API provider chosen in Signal K (see [History-API Provider](#/help/history-api.md)). KIP is greyed when the KIP plugin is not a provider on the server.
 
 Changing these settings on a display does not change the server.
 

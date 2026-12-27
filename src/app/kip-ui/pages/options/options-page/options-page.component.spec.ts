@@ -10,7 +10,7 @@ import { PageHeaderComponent } from '../../../shared/page-header/page-header.com
 import { PageContentDirective } from '../../../shared/page-content/page-content.directive';
 
 // The tabs' own content needs the whole session: each tab here shows only its name.
-@Component({ selector: 'settings-display', template: 'display tab' })
+@Component({ selector: 'display-tab', template: 'display tab' })
 class DisplayTabStub {}
 @Component({ selector: 'settings-units', template: 'units tab' })
 class UnitsTabStub {}

@@ -5,7 +5,7 @@ import { DefaultUnitsConfig } from "./config.blank.units.const";
 export const DefaultAppConfig: IAppConfig = {
   "configVersion": 13,
   "autoNightMode": false,
-  "redNightMode": false,
+  "redNightMode": true,
   "nightModeBrightness": 0.27,
   "isRemoteControl": false,
   "instanceName": "",

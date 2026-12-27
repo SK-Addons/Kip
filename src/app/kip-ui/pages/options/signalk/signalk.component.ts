@@ -10,6 +10,7 @@ import { MatIcon } from '@angular/material/icon';
 import { InternetReachabilityService } from '../../../../core/signalk/internet-reachability.service';
 import { SettingsSessionComponent } from './session/session.component';
 import { SettingsSignalkTrafficComponent } from './traffic/traffic.component';
+import { ThisDeviceSettingsComponent } from './this-device/this-device.component';
 
 /**
  * Settings › Connectivity: the session on the server that serves KIP, the stream subscription
@@ -20,7 +21,7 @@ import { SettingsSignalkTrafficComponent } from './traffic/traffic.component';
   providers: [InternetReachabilityService],
   templateUrl: './signalk.component.html',
   styleUrls: ['./signalk.component.scss'],
-  imports: [MatIcon, MatSlideToggle, SettingsSessionComponent, SettingsSignalkTrafficComponent]
+  imports: [MatIcon, MatSlideToggle, SettingsSessionComponent, SettingsSignalkTrafficComponent, ThisDeviceSettingsComponent]
 })
 
 export class SettingsSignalkComponent implements OnInit {

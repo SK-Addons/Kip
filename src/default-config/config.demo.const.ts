@@ -6,7 +6,7 @@ import { UUID } from "../app/core/utils/uuid.util"
 export const DemoAppConfig: IAppConfig = {
   "configVersion": 13,
   "autoNightMode": false,
-  "redNightMode": false,
+  "redNightMode": true,
   "nightModeBrightness": 0.27,
   "isRemoteControl": false,
   "instanceName": "",

@@ -1,4 +1,4 @@
-import { computed, effect, inject, linkedSignal, untracked, type Signal } from '@angular/core';
+import { computed, DestroyRef, effect, inject, linkedSignal, untracked, type Signal } from '@angular/core';
 import { form, type FieldTree, type SchemaOrSchemaFn } from '@angular/forms/signals';
 import { ConfigService } from './config.service';
 import type { IKipSettings, TSettingKey } from './config-settings';
@@ -19,11 +19,12 @@ function changesOf<T extends object>(value: T, saved: T): Partial<T> | null {
  * value the user changes is handed to `save` as soon as the whole form is valid, and an invalid value stays in the
  * form, unsaved, until the user fixes it. Once saved, the form shows what was kept: a value the store refuses goes
  * back to the saved one. A value changed elsewhere shows in its field; the other fields keep what the user is
- * changing. Call it in an injection context, such as a component's field.
+ * changing. A field that writes to the form later (`debounce(path, 'blur')`) is saved too when the form goes, the page
+ * closing before the user leaves the field. Call it in an injection context, such as a component's field.
  *
- * @param saved The values as they are saved. Each value is replaced, never changed in place.
+ * @param saved The values as they are saved, one field each. Each value is replaced, never changed in place.
  * @param save Saves the values the user changed, at once (`saved` shows the result when it returns).
- * @param schema The form's rules: what is required, what is disabled.
+ * @param schema The form's rules: what is required, what is disabled, when a field writes to the form.
  * @returns The form, to bind its fields to controls with `[formField]`.
  * @example
  * const saved = computed(() => ({ unsubscribe: localConfig.unsubscribeRemoteSources() }));
@@ -37,16 +38,25 @@ export function liveForm<T extends object>(saved: Signal<T>, save: (changes: Par
     computation: (next, previous) => previous ? { ...previous.value, ...changesOf(next, previous.source) } : next
   });
   const fields = schema ? form(model, schema) : form(model);
+  const saveValid = (value: T): void => {
+    if (!fields().valid()) return;
+    const changes = changesOf(value, values());
+    if (!changes) return;
+    save(changes);
+    model.set(values());
+  };
   effect(() => {
     const value = model();
-    if (!fields().valid()) return;
-    const changes = changesOf(value, untracked(values));
-    if (!changes) return;
-    untracked(() => {
-      save(changes);
-      model.set(values());
-    });
+    untracked(() => saveValid(value));
   });
+  // What a debounced field still holds goes to the form first, then is saved as any change. A parent's control value
+  // leaves out its children's: each value is read from its own field.
+  inject(DestroyRef).onDestroy(() => untracked(() => {
+    const field = (key: keyof T) => (fields as unknown as Record<keyof T, FieldTree<unknown>>)[key];
+    const keys = Object.keys(model()) as (keyof T)[];
+    model.set(Object.fromEntries(keys.map(key => [key, field(key)().controlValue()])) as T);
+    saveValid(model());
+  }));
   return fields;
 }
 

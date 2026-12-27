@@ -5,7 +5,7 @@ import { map } from 'rxjs';
 import { MatTab, MatTabContent, MatTabGroup } from '@angular/material/tabs';
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
 import { PageContentDirective } from '../../../shared/page-content/page-content.directive';
-import { SettingsDisplayComponent } from '../display/display.component';
+import { DisplayTabComponent } from '../display/display-tab.component';
 import { SettingsUnitsComponent } from '../units/units.component';
 import { SettingsNotificationsComponent } from '../notifications/notifications.component';
 import { SettingsSignalkComponent } from '../signalk/signalk.component';
@@ -28,7 +28,7 @@ import { OPTIONS_TABS } from './options-tabs';
     MatTabGroup,
     MatTab,
     MatTabContent,
-    SettingsDisplayComponent,
+    DisplayTabComponent,
     SettingsUnitsComponent,
     SettingsNotificationsComponent,
     SettingsSignalkComponent,

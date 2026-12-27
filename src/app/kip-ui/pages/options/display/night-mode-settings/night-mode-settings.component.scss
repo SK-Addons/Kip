@@ -1,0 +1,16 @@
+// A segmented button with its choices, on its own line: 8px above the next control.
+.choice {
+  display: inline-flex;
+  margin-bottom: 16px;
+}
+
+// Material's slider holds its thumb in a 48px target: its track starts 8px in, in line with the label above it.
+.brightness {
+  display: block;
+  width: min(320px, 100%);
+  margin: 0 -8px 8px;
+}
+
+mat-slide-toggle {
+  display: block;
+}

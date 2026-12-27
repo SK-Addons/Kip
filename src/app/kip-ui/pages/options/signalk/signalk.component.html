@@ -4,6 +4,8 @@
   @if (serverLost()) {
     <p class="settings-warning"><mat-icon aria-hidden="true">warning</mat-icon><span>KIP has lost the Signal K server. The session actions can be used once it is back.</span></p>
   }
+  <this-device-settings />
+
   <section class="connectivity-section">
     <h2 class="options-section-title">Session</h2>
     <settings-session />

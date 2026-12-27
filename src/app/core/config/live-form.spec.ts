@@ -1,6 +1,6 @@
-import { Injector, runInInjectionContext, signal } from '@angular/core';
+import { createEnvironmentInjector, EnvironmentInjector, Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { required } from '@angular/forms/signals';
+import { debounce, required } from '@angular/forms/signals';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { liveForm, settingsForm } from './live-form';
 import { ConfigService } from './config.service';
@@ -77,6 +77,20 @@ describe('liveForm', () => {
     expect(form.on().value()).toBe(true);
     expect(form.name().value()).toBe('');
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it('saves what a field waiting for the user to leave it holds when the form goes', () => {
+    const scope = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    const form = runInInjectionContext(scope, () => liveForm(saved, save, path => debounce(path.name, 'blur')));
+    TestBed.tick();
+
+    form.name().controlValue.set('Helm');
+    TestBed.tick();
+    expect(save).not.toHaveBeenCalled();
+
+    scope.destroy();
+
+    expect(save).toHaveBeenCalledExactlyOnceWith({ name: 'Helm' });
   });
 
   it('shows a change saved elsewhere', () => {

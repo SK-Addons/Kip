@@ -1,0 +1,33 @@
+<settings-section label="Night mode"
+  text="Night mode keeps the screen readable in the dark and protects your night vision. Turn it on from the menu, or let KIP follow the sun.">
+  <settings-item>
+    <span id="night-look-label" class="settings-label">Night mode look</span>
+    <mat-button-toggle-group class="choice" aria-labelledby="night-look-label" [formField]="form.look">
+      <mat-button-toggle value="red">Red only</mat-button-toggle>
+      <mat-button-toggle value="dimmed">Dimmed</mat-button-toggle>
+    </mat-button-toggle-group>
+    <!-- The brightness of Dimmed: greyed while Red only is chosen. -->
+    <span id="night-brightness-label" class="settings-label" [class.disabled]="form.look().value() === 'red'">Brightness</span>
+    <mat-slider class="brightness" [min]="minBrightness" max="1" step="0.01" [disabled]="form.look().value() === 'red'" discrete>
+      <input #brightness matSliderThumb
+        aria-labelledby="night-brightness-label"
+        [value]="settings.nightModeBrightness()"
+        (input)="previewBrightness(+brightness.value)"
+        (change)="saveBrightness(+brightness.value)"
+        (dragEnd)="saveBrightness($event.value)">
+    </mat-slider>
+  </settings-item>
+  <settings-item>
+    <mat-slide-toggle [formField]="form.followSun">
+      Follow the sun
+      <span class="settings-hint">Your theme by day, Dark at sunset and dawn, night mode at night. The menu button still
+        switches it until the next change.</span>
+    </mat-slide-toggle>
+    @if (form.followSun().value() && !hasSunData()) {
+      <settings-dependent>
+        <settings-warning control>KIP isn't receiving sun data from Signal K, so it won't switch yet. The Derived Data plugin
+          must be on, with its sun option and a GPS position on the server.</settings-warning>
+      </settings-dependent>
+    }
+  </settings-item>
+</settings-section>
