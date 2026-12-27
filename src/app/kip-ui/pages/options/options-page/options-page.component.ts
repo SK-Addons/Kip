@@ -8,7 +8,7 @@ import { PageContentDirective } from '../../../shared/page-content/page-content.
 import { DisplayTabComponent } from '../display/display-tab.component';
 import { SettingsUnitsComponent } from '../units/units.component';
 import { SettingsNotificationsComponent } from '../notifications/notifications.component';
-import { SettingsSignalkComponent } from '../signalk/signalk.component';
+import { ConnectionTabComponent } from '../connection/connection-tab.component';
 import { ConfigurationsTabComponent } from '../configurations/configurations-tab.component';
 import { OPTIONS_TABS } from './options-tabs';
 
@@ -31,7 +31,7 @@ import { OPTIONS_TABS } from './options-tabs';
     DisplayTabComponent,
     SettingsUnitsComponent,
     SettingsNotificationsComponent,
-    SettingsSignalkComponent,
+    ConnectionTabComponent,
     ConfigurationsTabComponent
   ]
 })

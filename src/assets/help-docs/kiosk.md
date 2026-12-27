@@ -203,7 +203,7 @@ http://<sk_server_IP>:3000/@mxtommy/kip/#/page/0
 
 ### Signing in on a kiosk
 
-Sign in once on the kiosk, with a keyboard or remotely: Chromium keeps the Signal K session, so KIP opens signed in at each start. Do not run Chromium in incognito or guest mode, which forgets the session. For a display without a user, request a device access token instead (Settings › Connectivity, Session block, **Request device access**) and approve it in the Signal K Admin UI.
+Sign in once on the kiosk, with a keyboard or remotely: Chromium keeps the Signal K session, so KIP opens signed in at each start. Do not run Chromium in incognito or guest mode, which forgets the session. For a display without a user, request a device access token instead (Settings › Connection, Sign-in section, **Request device access**) and approve it in the Signal K Admin UI.
 
 ## Troubleshooting
 

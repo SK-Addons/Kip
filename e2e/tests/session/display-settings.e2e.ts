@@ -22,7 +22,7 @@ test('D19 remote sources follow the choice at once: the WebSocket opens again, K
   await expect.poll(() => kip.sockets.at(-1)).toContain('subscribe=all');
 
   await openKip(page, 'options/connection');
-  const remoteSources = page.getByRole('switch', { name: /Unsubscribe from remote sources/ });
+  const remoteSources = page.getByRole('switch', { name: /Receive other vessels/ });
   await remoteSources.click();
   await expect.poll(() => kip.sockets.at(-1)).toContain('subscribe=self');
 

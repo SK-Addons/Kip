@@ -10,14 +10,17 @@ import { DialogService } from '../../../../../core/ui/dialog.service';
 import { SignInService } from '../../../../../core/session/sign-in.service';
 import type { ISession, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
 import { ConnectionStateMachine } from '../../../../../core/signalk/connection-state-machine.service';
+import { SignalKConnectionService } from '../../../../../core/signalk/signalk-connection.service';
 
-type TSessionAction = 'sign-in' | 'sign-out' | 'switch-user' | 'request-device-access' | 'remove-device-access' | 'cancel-request';
+type TSessionAction = 'sign-in' | 'sign-out' | 'switch-user' | 'request-device-access' | 'remove-device-access' | 'cancel-request' | 'open-access-requests';
 type TChipTone = 'elevated' | 'primary' | 'neutral' | 'tertiary';
 
 interface ISessionButton {
   action: TSessionAction;
   label: string;
   kind: 'filled' | 'outlined' | 'text';
+  /** A link to this page of the server's Admin UI, opened in a new tab, in place of an action. */
+  adminPath?: string;
 }
 
 /** What the Session block shows for one state. */
@@ -25,25 +28,16 @@ export interface ISessionView {
   icon: 'account_circle' | 'monitor';
   title: string;
   chip: { label: string; tone: TChipTone } | null;
-  /** Paragraphs under the title. */
+  /** What the state means, one sentence at most, under the title. */
   text: string[];
-  /** What the actions do, as bullet points under the text: the action, then its effect. */
-  notes: { action: string; effect: string }[];
   buttons: ISessionButton[];
+  /** What the actions also do, under them. */
+  hint: string | null;
 }
 
-const DEVICE_TEXT = 'This device connects to Signal K on its own and always opens with its own dashboards and settings, whoever uses it. Nobody needs to sign in. What it can do follows the access level approved in the Signal K Admin UI.';
-const SIGNED_IN_NOTES = [
-  {
-    action: 'Sign out',
-    effect: 'if the Signal K Admin UI is open in another tab of this same browser, you are signed out there too. Your other phones, tablets and computers stay signed in.'
-  },
-  {
-    action: 'Switch user',
-    effect: 'sign in with another Signal K account on this device. KIP then shows that user\'s dashboards and settings, and the Admin UI open in this browser switches to that user too.'
-  }
-];
-const READ_ONLY_TEXT = 'Read only: you can view the boat data but not change it.';
+const DEVICE_TEXT = 'This device connects on its own: nobody needs to sign in.';
+const SIGNED_IN_HINT = 'Sign out and Switch user also apply to the Signal K Admin UI open in this browser. Your other phones, tablets and computers stay signed in.';
+const READ_ONLY_TEXT = 'You can view the boat data but not change it.';
 const LEVEL_CHIPS: Record<TSkUserLevel, { label: string; tone: TChipTone }> = {
   admin: { label: 'Admin', tone: 'elevated' },
   readwrite: { label: 'Read/Write', tone: 'primary' },
@@ -67,8 +61,11 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
       title: 'Device access requested',
       chip: { label: 'Waiting for approval', tone: 'tertiary' },
       text: ['Approve it in the Signal K Admin UI, under Security › Access Requests. KIP continues on its own as soon as it is approved.'],
-      notes: [],
-      buttons: [{ action: 'cancel-request', label: 'Cancel request', kind: 'outlined' }]
+      buttons: [
+        { action: 'open-access-requests', label: 'Open Access Requests', kind: 'text', adminPath: 'security/access/requests' },
+        { action: 'cancel-request', label: 'Cancel request', kind: 'outlined' }
+      ],
+      hint: null
     };
   }
   switch (session.kind) {
@@ -78,23 +75,20 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
         title: `Signed in as: ${session.name ?? 'unknown user'}`,
         chip: levelChip,
         text: session.level === 'readonly' ? [READ_ONLY_TEXT] : [],
-        notes: SIGNED_IN_NOTES,
         buttons: [
           { action: 'sign-out', label: 'Sign out', kind: 'outlined' },
           { action: 'switch-user', label: 'Switch user', kind: 'text' }
-        ]
+        ],
+        hint: SIGNED_IN_HINT
       };
     case 'device':
       return {
         icon: 'monitor',
         title: `Device access: ${session.name ?? 'this device'}`,
         chip: levelChip,
-        text: [DEVICE_TEXT],
-        notes: [
-          { action: 'Remove device access', effect: 'this device stops connecting on its own. KIP then asks how to connect: sign in with a Signal K account, continue without signing in, or request device access again.' },
-          { action: 'Change the access level', effect: 'no need to remove device access. An administrator changes it in the Signal K Admin UI, under Security › Devices. This device uses the new level the next time KIP starts.' }
-        ],
-        buttons: [{ action: 'remove-device-access', label: 'Remove device access', kind: 'outlined' }]
+        text: [session.level === 'readonly' ? `${DEVICE_TEXT} It can view the boat data but not change it.` : DEVICE_TEXT],
+        buttons: [{ action: 'remove-device-access', label: 'Remove device access', kind: 'outlined' }],
+        hint: null
       };
     case 'open':
       return {
@@ -102,8 +96,8 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
         title: 'Connected, server security is off',
         chip: { label: 'Full access', tone: 'elevated' },
         text: ['Anyone on this network can read and change the boat data. To sign in, turn on security in the Signal K Admin UI.'],
-        notes: [],
-        buttons: []
+        buttons: [],
+        hint: null
       };
     case 'anonymous':
     case 'signed-out':
@@ -111,20 +105,20 @@ export function sessionView(session: ISession, pending: boolean): ISessionView {
         icon: 'account_circle',
         title: session.kind === 'anonymous' ? 'Connected without signing in' : 'Not signed in',
         chip: session.kind === 'anonymous' ? { label: 'Read only', tone: 'neutral' } : null,
-        text: session.kind === 'anonymous' ? [`${READ_ONLY_TEXT} Sign in to use your Signal K account.`] : ['Sign in to use your Signal K account.'],
-        notes: [],
+        text: session.kind === 'anonymous' ? [READ_ONLY_TEXT] : ['Sign in to use your Signal K account.'],
         buttons: session.deviceAccessRequestsAllowed
           ? [{ action: 'request-device-access', label: 'Request device access', kind: 'text' }, signIn]
-          : [signIn]
+          : [signIn],
+        hint: null
       };
     default:
-      return { icon: 'account_circle', title: 'Checking sign-in…', chip: null, text: [], notes: [], buttons: [] };
+      return { icon: 'account_circle', title: 'Checking sign-in…', chip: null, text: [], buttons: [], hint: null };
   }
 }
 
 /**
- * Session block of Settings › Connectivity: who is signed in on this browser, with which access,
- * and the actions that change it.
+ * Sign-in section of Options › Connection: who is signed in on this browser, with which access, and the actions that
+ * change it.
  */
 @Component({
   selector: 'settings-session',
@@ -139,10 +133,16 @@ export class SettingsSessionComponent {
   private readonly dialogs = inject(DialogService);
   private readonly signInService = inject(SignInService);
   private readonly connection = inject(ConnectionStateMachine);
+  private readonly server = inject(SignalKConnectionService);
 
   protected readonly view = computed(() => sessionView(this.auth.session(), this.auth.deviceAccessPending()));
   /** Each action needs the server: they wait until it is back. */
   protected readonly serverLost = computed(() => this.connection.dataStreamLost().lost);
+
+  /** The address of a page of the server's Admin UI. */
+  protected adminUrl(path: string): string {
+    return `${this.server.serverUrl}/admin/#/${path}`;
+  }
 
   protected async run(action: TSessionAction): Promise<void> {
     switch (action) {

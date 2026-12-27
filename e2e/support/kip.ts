@@ -63,7 +63,7 @@ export async function opensDashboard(page: Page, cause: () => Promise<void>): Pr
 export const shell = (page: Page): Locator => page.locator('kip-session-shell');
 
 /** The Session block of the page shown: KIP is not moved to it, as `sessionBlock()` does. */
-export const shownSessionBlock = (page: Page): Locator => page.locator('section[aria-label="Session"]');
+export const shownSessionBlock = (page: Page): Locator => page.locator('settings-session');
 
 /** The startup screen of a running KIP: no session behind the sign-in. */
 export const startupScreen = (page: Page): Locator => page.locator('kip-startup-screen');
@@ -150,7 +150,7 @@ export async function kipUUID(page: Page): Promise<string> {
 }
 
 /**
- * Opens Settings › Connectivity and returns its Session block.
+ * Opens Settings › Connection and returns its Sign-in section.
  *
  * @param page The KIP page.
  * @returns The Session block.

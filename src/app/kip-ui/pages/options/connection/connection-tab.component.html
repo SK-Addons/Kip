@@ -1,0 +1,35 @@
+<p class="settings-tab-intro">See how this device connects to your Signal K server, who is signed in, and what it
+  receives.</p>
+@if (serverLost()) {
+  <settings-warning>KIP has lost the Signal K server. The sign-in actions can be used once it is back.</settings-warning>
+}
+
+<this-device-settings />
+
+<settings-section label="Sign-in">
+  <settings-session />
+</settings-section>
+
+<settings-section label="Data received">
+  <settings-item>
+    <mat-slide-toggle [formField]="form.receiveOtherVessels">
+      Receive other vessels
+      <span class="settings-hint">AIS and DSC targets. On hardware with very limited resources, turning this off lightens
+        the load.</span>
+    </mat-slide-toggle>
+  </settings-item>
+</settings-section>
+
+<settings-section label="Signal K Traffic">
+  <settings-signalk-traffic />
+</settings-section>
+
+<settings-section label="About">
+  <settings-item class="versions">
+    <pre>KIP: {{ versions.kip }}
+{{ versions.browser }}, {{ versions.os }}</pre>
+    <pre>{{ endpoint().serverDescription }}
+{{ connectionStatus().message }}
+Internet: {{ internetAvailabilityLabel() }}</pre>
+  </settings-item>
+</settings-section>

@@ -16,7 +16,7 @@ class DisplayTabStub {}
 class UnitsTabStub {}
 @Component({ selector: 'settings-notifications', template: 'notifications tab' })
 class NotificationsTabStub {}
-@Component({ selector: 'settings-signalk', template: 'connection tab' })
+@Component({ selector: 'connection-tab', template: 'connection tab' })
 class ConnectionTabStub {}
 @Component({ selector: 'configurations-tab', template: 'configurations tab' })
 class ConfigurationsTabStub {}

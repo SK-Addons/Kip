@@ -11,6 +11,7 @@ import { SettingsSessionComponent, sessionView } from './session.component';
 import type { ISession, TSessionKind, TSkUserLevel } from '../../../../../core/interfaces/signalk-auth.interfaces';
 import { sessionOf } from '../../../../../../test-helpers/session.test-helper';
 import { ConnectionStateMachine } from '../../../../../core/signalk/connection-state-machine.service';
+import { SignalKConnectionService } from '../../../../../core/signalk/signalk-connection.service';
 
 const session = (kind: TSessionKind, level: TSkUserLevel | null = null, extra: Partial<ISession> = {}): ISession =>
   sessionOf(kind, { name: kind === 'user' ? 'captain' : kind === 'device' ? 'helm-display' : null, level, deviceAccessRequestsAllowed: true, ...extra });
@@ -30,20 +31,22 @@ describe('sessionView', () => {
     expect(sessionView(session('user', 'readonly'), false).chip).toEqual({ label: 'Read only', tone: 'neutral' });
   });
 
-  it('explains Sign out and Switch user to a signed-in user', () => {
-    expect(sessionView(session('user', 'admin'), false).notes.map(note => note.action)).toEqual(['Sign out', 'Switch user']);
+  it('says under Sign out and Switch user that they also apply to the Admin UI of this browser', () => {
+    expect(sessionView(session('user', 'admin'), false).hint).toContain('also apply to the Signal K Admin UI open in this browser');
+    expect(sessionView(session('device', 'readwrite'), false).hint).toBeNull();
   });
 
   it('C3 says a read-only user cannot change the boat data', () => {
-    expect(sessionView(session('user', 'readonly'), false).text[0]).toBe('Read only: you can view the boat data but not change it.');
-    expect(sessionView(session('user', 'readwrite'), false).text.join(' ')).not.toContain('Read only');
+    expect(sessionView(session('user', 'readonly'), false).text).toEqual(['You can view the boat data but not change it.']);
+    expect(sessionView(session('user', 'readwrite'), false).text).toEqual([]);
   });
 
-  it('C6/C7 shows a device session with the approved level, without explaining tokens', () => {
+  it('C6/C7 shows a device session with the approved level in one sentence, and says when it cannot change the boat data', () => {
     const view = sessionView(session('device', 'readonly'), false);
-    expect(view.text[0]).toMatch(/^This device connects to Signal K on its own/);
-    expect(view.notes.map(note => note.action)).toEqual(['Remove device access', 'Change the access level']);
+    expect(view.title).toBe('Device access: helm-display');
+    expect(view.text).toEqual(['This device connects on its own: nobody needs to sign in. It can view the boat data but not change it.']);
     expect(view.chip).toEqual({ label: 'Read only', tone: 'neutral' });
+    expect(sessionView(session('device', 'readwrite'), false).text).toEqual(['This device connects on its own: nobody needs to sign in.']);
   });
 
   it('offers sign-in and device access when nobody is signed in', () => {
@@ -61,7 +64,8 @@ describe('sessionView', () => {
     expect(actions('device', 'readwrite')).toEqual(['remove-device-access']);
     const pending = sessionView(session('anonymous'), true);
     expect(pending.chip).toEqual({ label: 'Waiting for approval', tone: 'tertiary' });
-    expect(pending.buttons.map(button => button.action)).toEqual(['cancel-request']);
+    expect(pending.buttons.map(button => button.action)).toEqual(['open-access-requests', 'cancel-request']);
+    expect(pending.buttons[0].adminPath).toBe('security/access/requests');
   });
 
   it('does not offer device access when the server refuses access requests', () => {
@@ -92,7 +96,8 @@ describe('SettingsSessionComponent', () => {
         { provide: ToastService, useValue: { show } },
         { provide: DialogService, useValue: { openSignInDialog, openDeviceAccessDialog } },
         { provide: SsoSignInService, useValue: { signIn: ssoSignIn } },
-        { provide: ConnectionStateMachine, useValue: { dataStreamLost } }
+        { provide: ConnectionStateMachine, useValue: { dataStreamLost } },
+        { provide: SignalKConnectionService, useValue: { serverUrl: 'http://boat.local:3000' } }
       ]
     });
     const fixture = TestBed.createComponent(SettingsSessionComponent);
@@ -106,6 +111,14 @@ describe('SettingsSessionComponent', () => {
     button.click();
     await fixture.whenStable();
   };
+
+  it('links a waiting request to the Access Requests of the server\'s Admin UI, in a new tab', () => {
+    const link = (create(sessionOf('anonymous', { deviceAccessRequestsAllowed: true }), true).nativeElement as HTMLElement)
+      .querySelector<HTMLAnchorElement>('a[data-action="open-access-requests"]');
+
+    expect(link?.href).toBe('http://boat.local:3000/admin/#/security/access/requests');
+    expect(link?.target).toBe('_blank');
+  });
 
   it('greys the session actions while KIP has lost the server, and gives them back when it returns', () => {
     const fixture = create(sessionOf('user', { level: 'admin' }));

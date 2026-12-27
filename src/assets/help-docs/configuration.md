@@ -5,7 +5,7 @@ Where KIP stores your configuration depends on whether you are signed in to the 
 - **Signed in** (recommended): the configuration is stored on the Signal K server, under your user. It loads on any device where you sign in with the same user (configuration sharing).
 - **Not signed in**: the configuration is saved in this browser only.
 
-At first start, KIP asks you to sign in when the server's security is on. Enter a Signal K user and password, or choose **Continue without signing in** when the server lets anyone read its data. KIP remembers the choice. To sign in, out, or as another user later, use the **Session** block at the top of **Settings › Connectivity**. See "Creating a Signal K user" below to create a user.
+At first start, KIP asks you to sign in when the server's security is on. Enter a Signal K user and password, or choose **Continue without signing in** when the server lets anyone read its data. KIP remembers the choice. To sign in, out, or as another user later, use the **Sign-in** section of **Settings › Connection**. See "Creating a Signal K user" below to create a user.
 
 You can manage your configurations using the **Configurations** page, accessible from the right menu. Depending on whether you are signed in, different management options are available.
 
@@ -16,7 +16,8 @@ KIP uses the Signal K server's own session, the same as the Signal K Admin UI:
 - Each browser keeps its own session. Signing in or out on your phone does not change the session of another device, and two devices can be signed in as different users.
 - In one browser, KIP and the Admin UI share the session: signing in as another user, or signing out, in one of them changes the other.
 - You stay signed in until you sign out. KIP never stores your password.
-- KIP shows your access level in the Session block: **Admin**, **Read/Write** or **Read only**. A Read only user loads its configuration but cannot save changes.
+- KIP shows your access level in the Sign-in section: **Admin**, **Read/Write** or **Read only**. A Read only user loads its configuration but cannot save changes.
+- **Switch user** signs in with another Signal K account on this device: KIP then shows that user's dashboards and settings, on the same page.
 - When the server uses single sign-on (SSO), the sign-in dialog shows **Sign in with** and the provider's name: it opens the provider's sign-in page, then brings you back to KIP, signed in. **Use a Signal K account** shows the user and password form instead, for an account made on the Signal K server. When the server signs in through SSO by itself, KIP goes to the provider's page at start without asking. Signing out of KIP does not sign you out of the provider: to sign in as someone else, use a Signal K account or sign out at the provider.
 - When the server's security is off, there is nothing to sign in to: everyone has full access, and the configuration stays in the browser.
 
@@ -78,5 +79,5 @@ If you do not sign in to the server, KIP saves and retrieves configuration chang
 Use advanced operations with caution. All changes affect your active configuration in real time and are irreversible.
 
 KIP separates configuration into two parts:
-1. **Server Connection**: This configuration is always stored locally in your browser and is never shared. It is used in the **Connectivity** tab of the **Settings** page.
+1. **Server Connection**: This configuration is always stored locally in your browser and is never shared. It is used in the **Connection** tab of the **Settings** page.
 2. **Application Settings**: This includes the configuration settings you can back up, delete, and restore with the **Configurations** page. It contains all dashboards, widgets and other configuration settings.

@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../../../styles-common/help-text';
 
 :host {
   display: block;
@@ -50,24 +51,6 @@
     font: var(--mat-sys-body-medium);
     color: var(--mat-sys-on-surface-variant);
   }
-
-  .session-notes {
-    margin: 0;
-    padding-left: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font: var(--mat-sys-body-medium);
-    color: var(--mat-sys-on-surface-variant);
-
-    li::marker {
-      color: var(--mat-sys-primary);
-    }
-
-    strong {
-      font-weight: var(--mat-sys-title-small-weight);
-    }
-  }
 }
 
 .session-title {
@@ -104,6 +87,20 @@
   @include mat.button-overrides((
     text-label-text-weight: var(--mat-sys-body-large-weight)
   ));
+}
+
+// What the actions also do: a control's hint under them, its 4px above it in place of the block's 16px gap, at their
+// right edge.
+// Greyed with them while KIP has lost the server.
+.session-hint {
+  @include help-text.control-hint;
+  margin-top: -16px;
+  padding-left: 56px;
+  text-align: right;
+
+  &.disabled {
+    color: help-text.$disabled-text-color;
+  }
 }
 
 // Access level chips: Admin and Full access stand out; Read/Write, Read only and pending follow.

@@ -1,5 +1,5 @@
 @let v = view();
-<section class="session" aria-label="Session">
+<div class="session">
   <div class="session-head">
     <span class="session-icon" [class.device]="v.icon === 'monitor'" aria-hidden="true">
       <mat-icon>{{ v.icon }}</mat-icon>
@@ -11,25 +11,27 @@
       }
     </div>
   </div>
-  @if (v.text.length || v.notes.length) {
+  @if (v.text.length) {
     <div class="session-text">
       @for (paragraph of v.text; track $index) {
         <p>{{ paragraph }}</p>
-      }
-      @if (v.notes.length) {
-        <ul class="session-notes">
-          @for (note of v.notes; track note.action) {
-            <li><strong>{{ note.action }}</strong>: {{ note.effect }}</li>
-          }
-        </ul>
       }
     </div>
   }
   @if (v.buttons.length) {
     <div class="session-actions">
       @for (button of v.buttons; track button.action) {
-        <button [matButton]="button.kind" type="button" [attr.data-action]="button.action" [disabled]="serverLost()" (click)="run(button.action)">{{ button.label }}</button>
+        @if (button.adminPath; as path) {
+          <a [matButton]="button.kind" [href]="adminUrl(path)" target="_blank" rel="noopener" [attr.data-action]="button.action">
+            <mat-icon aria-hidden="true">open_in_new</mat-icon>{{ button.label }}
+          </a>
+        } @else {
+          <button [matButton]="button.kind" type="button" [attr.data-action]="button.action" [disabled]="serverLost()" (click)="run(button.action)">{{ button.label }}</button>
+        }
       }
     </div>
   }
-</section>
+  @if (v.hint; as hint) {
+    <p class="session-hint" [class.disabled]="serverLost()">{{ hint }}</p>
+  }
+</div>

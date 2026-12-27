@@ -101,16 +101,16 @@ Control which dashboard is shown on another KIP instance (for example: a mast di
 
 ### Requirements
 - Both devices must be connected to the same Signal K server.
-- You must be signed in on both devices (Settings › Connectivity, Session block).
+- You must be signed in on both devices (Settings › Connection, Sign-in section).
 - Both devices need Read/Write access. Without it, Settings does not show Remote Control.
-- The target device must allow remote control (Connectivity tab → This device → Enable Remote Control).
+- The target device must allow remote control (Connection tab → This device → Enable Remote Control).
 
 ### Good Naming Practice
 If multiple devices log in with the same Signal K user to share configuration, they inevitably share the same Name of this device. Whilst being confusing, it will still work. To fix this, you must use different Signal K users and set a descriptive name on each configuration (e.g. Mast Display, Helm Port, Nav Station) so you can identify them quickly.
 
 ### Setup
 1. On the device you want to control (Target KIP)
-  - Open: Options → Connectivity → This device.
+  - Open: Options → Connection → This device.
   - Set: Name of this device (this is what will appear in the controller list).
   - Enable: Enable Remote Control.
 2. On the controlling device
@@ -128,7 +128,7 @@ If multiple devices log in with the same Signal K user to share configuration, t
 |---------|----------------|
 | Target device not listed | Is remote control enabled there? Is its Name of this device set? Both on same Signal K server? |
 | No highlight / not switching | Confirm target device stays online (no sleep / browser closed). Refresh controller panel. |
-| Remote Control is not in Settings | You need Read/Write access on the controlling device. See who is signed in, and with which access, in Settings › Connectivity. |
+| Remote Control is not in Settings | You need Read/Write access on the controlling device. See who is signed in, and with which access, in Settings › Connection. |
 | Wrong device switched | Two devices share the same name—rename one. |
 | Works, then stops | Network drop or Signal K reconnect in progress—wait a few seconds or reload. |
 

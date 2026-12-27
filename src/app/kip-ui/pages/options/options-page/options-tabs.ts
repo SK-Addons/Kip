@@ -12,7 +12,7 @@ export const OPTIONS_TABS: readonly IOptionsTab[] = [
   { key: 'display', label: 'Display' },
   { key: 'units', label: 'Units' },
   { key: 'notifications', label: 'Notifications & Audio' },
-  { key: 'connection', label: 'Connectivity' },
+  { key: 'connection', label: 'Connection' },
   { key: 'configurations', label: 'Configurations' }
 ];
 
