@@ -22,7 +22,7 @@
     @if (form.deviceName().errors()[0]; as error) {
       <mat-error>{{ error.message }}</mat-error>
     } @else if (waitingName.value()) {
-      <mat-hint>A request under this name already waits for approval: Send request waits on it. The name can change once it is answered.</mat-hint>
+      <mat-hint>A request under this name was sent already: Send request follows it, under this name.</mat-hint>
     } @else {
       <mat-hint>Other KIP devices and the Signal K Admin Security list this device by this name.</mat-hint>
     }

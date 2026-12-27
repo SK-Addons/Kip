@@ -25,5 +25,6 @@ The level can be changed later under **Security › Devices**, without a new req
 ### Afterwards
 
 - A device with device access always connects as that device, even when someone signs in to the Signal K Admin UI in the same browser.
+- To rename the device, change **Name of this device** in Options › Connection › This device. Signal K knows the device by the name of its request, so KIP asks, then sends a new request under the new name, to approve again under **Security › Access Requests**, where the administrator chooses the level again. Until then the device keeps its access and its name, and the Sign-in section shows the new name waiting. To stop it, the administrator denies it.
 - To use it otherwise, choose **Remove device access** in the Sign-in section of Options › Connection. KIP then asks how to connect: sign in with a Signal K account, continue without signing in, or request device access again.
 - When the server revokes the access, or it expires, KIP deletes it, says so, and you can request it again.

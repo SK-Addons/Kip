@@ -11,6 +11,7 @@ import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialo
 import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component';
 import { ISignInDialogData, SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/session/sign-in-dialog/sign-in-dialog.component';
 import { DeviceAccessDialogComponent, IDeviceAccessDialogData } from '../../kip-ui/session/device-access-dialog/device-access-dialog.component';
+import { IRenameDeviceDialogData, RenameDeviceDialogComponent } from '../../kip-ui/session/rename-device-dialog/rename-device-dialog.component';
 import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/dialog-choice/dialog-choice.component';
 import { firstStartPrompt, IFirstStartSituation } from '../../kip-ui/session/first-start-prompt';
 import { startFreshPrompt } from '../../kip-ui/session/start-fresh-prompt';
@@ -304,6 +305,22 @@ export class DialogService {
       maxWidth: '90vw',
       maxHeight: '95dvh'
     }).afterClosed().pipe(map(name => name ?? null));
+  }
+
+  /**
+   * Asks before a device with device access takes a new name, which needs a new device access request (U-A6).
+   *
+   * @param newName The name the device would take.
+   * @returns True when the user chooses Send request.
+   * @example if (await firstValueFrom(dialogs.openRenameDeviceDialog('Helm'))) { … }
+   */
+  public openRenameDeviceDialog(newName: string): Observable<boolean> {
+    return this.open<RenameDeviceDialogComponent, IRenameDeviceDialogData, boolean>(RenameDeviceDialogComponent, {
+      data: { newName },
+      width: '640px',
+      maxWidth: '90vw',
+      maxHeight: '95dvh'
+    }).afterClosed().pipe(map(send => send === true));
   }
 
   /**

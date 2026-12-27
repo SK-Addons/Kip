@@ -5,7 +5,7 @@ import { Subject, lastValueFrom, timeout } from 'rxjs';
 import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { AppLifecycleService } from '../platform/app-lifecycle.service';
 import { skHttpRequest } from '../signalk/signalk-http-request.util';
-import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
+import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type {
   IDeviceAccessToken, ISession, ISkLoginStatus, TSessionKind, TSkUserLevel
 } from '../interfaces/signalk-auth.interfaces';
@@ -21,7 +21,7 @@ const LOGOUT_PATH = '/signalk/v1/auth/logout';
 const ACCESS_REQUEST_PATH = '/signalk/v1/access/requests';
 /** How often KIP asks whether a device access request was answered. */
 const ACCESS_REQUEST_POLL_MS = 2000;
-/** How long KIP waits to learn whether an earlier request still waits: a hung server must not block the dialog. */
+/** How long KIP waits for the answer about an earlier request: a hung server must not block KIP. */
 const PENDING_CHECK_TIMEOUT_MS = 5000;
 /** How a device access request names this device in the Admin UI (D20): the admin tells the devices apart by it. */
 const accessDescription = (deviceName: string): string => `KIP Device - ${deviceName}`;
@@ -154,9 +154,17 @@ export class AuthenticationService {
   /** The device access token kept in this browser, if any. */
   private readonly _deviceToken = signal<IDeviceAccessToken | null>(this.loadDeviceToken());
 
-  private readonly _deviceAccessPending = signal(false);
-  /** A device access request of this display waits for the administrator's answer. */
-  public readonly deviceAccessPending = this._deviceAccessPending.asReadonly();
+  private readonly _requestedDeviceName = signal<string | null>(null);
+  /** The name a device access request of this device carries while KIP waits for the administrator's answer. */
+  public readonly requestedDeviceName = this._requestedDeviceName.asReadonly();
+  /** A device access request of this device waits for the administrator's answer. */
+  public readonly deviceAccessPending = computed(() => this._requestedDeviceName() !== null);
+  private readonly _deviceAccessApproved$ = new Subject<string>();
+  /**
+   * The name of a device access request the administrator approved: Signal K lists this device by it now, and
+   * `LocalConfigService` keeps it as the name of this device (D20).
+   */
+  public readonly deviceAccessApproved$ = this._deviceAccessApproved$.asObservable();
   /** Counts device access waits: a wait whose number is no longer current stops (cancelled or replaced). */
   private accessRequestRun = 0;
 
@@ -286,38 +294,57 @@ export class AuthenticationService {
     await this.refreshLoginStatus({ force: true });
   }
 
-  /** Keeps a device access token the server approved, then checks the session again. */
-  private async setDeviceAccessToken(token: string): Promise<void> {
+  /** Keeps a device access token the server approved, then checks the session again; false for an expired one. */
+  private async setDeviceAccessToken(token: string): Promise<boolean> {
     const deviceToken = this.toDeviceToken(token);
     if (!deviceToken) {
       console.warn('[Authentication Service] Received an expired device access token');
-      return;
+      return false;
     }
     const stored: IStoredDeviceToken = { token, isDeviceAccessToken: true };
     localStorage.setItem(DEVICE_TOKEN_KEY, JSON.stringify(stored));
     this._deviceToken.set(deviceToken);
     await this.refreshLoginStatus({ force: true });
+    return true;
   }
 
   /**
    * Asks the server for a device access token over HTTP, which works without an account even where the
    * server refuses anonymous read and without the WebSocket, then waits for the administrator's answer
-   * (U-A4, D12 and E8 in `session-scenarios.md`). The wait survives a lost connection and, through the
-   * request kept in this browser, a reload. An approved token is kept in this browser.
-   * `deviceAccessPending` is true while it waits.
+   * (U-A4, U-A6, U-A7, D12 and E8 in `session-scenarios.md`). The wait survives a lost connection and, through the
+   * request kept in this browser, a reload. An approved token is kept in this browser, also by a device that already
+   * has one (a new name), and the device takes the name of the request approved. `requestedDeviceName` gives the name
+   * while it waits.
    *
    * @param clientId This device's id (`kipUUID`).
    * @param deviceName The name of this device: the request describes it as "KIP Device - <name>" (D20).
    * @returns How the request ended; `cancelled` after `cancelDeviceAccessRequest`.
    * @example const outcome = await auth.requestDeviceAccess(kipUUID, 'Mast');
    */
-  public async requestDeviceAccess(clientId: string, deviceName: string): Promise<TDeviceAccessOutcome> {
+  public requestDeviceAccess(clientId: string, deviceName: string): Promise<TDeviceAccessOutcome> {
+    return this.runAccessRequest(clientId, deviceName, deviceName);
+  }
+
+  /**
+   * Follows again the request this device sent earlier, as `requestDeviceAccess` does, but sends none: after a reload,
+   * a device with access follows its new name (U-A6). A request the server no longer has has `failed`.
+   *
+   * @param clientId This device's id (`kipUUID`).
+   * @returns How the request ended; null when this device kept no named request.
+   * @example const outcome = await auth.followDeviceAccessRequest(kipUUID);
+   */
+  public async followDeviceAccessRequest(clientId: string): Promise<TDeviceAccessOutcome | null> {
+    const name = readPendingRequest(clientId)?.deviceName;
+    return name === undefined ? null : this.runAccessRequest(clientId, null, name);
+  }
+
+  private async runAccessRequest(clientId: string, sendName: string | null, shownName: string): Promise<TDeviceAccessOutcome> {
     const run = ++this.accessRequestRun;
-    this._deviceAccessPending.set(true);
+    this._requestedDeviceName.set(shownName);
     try {
-      return await this.waitForDeviceAccess(clientId, deviceName, () => run !== this.accessRequestRun);
+      return await this.waitForDeviceAccess(clientId, sendName, () => run !== this.accessRequestRun);
     } finally {
-      if (run === this.accessRequestRun) this._deviceAccessPending.set(false);
+      if (run === this.accessRequestRun) this._requestedDeviceName.set(null);
     }
   }
 
@@ -329,30 +356,57 @@ export class AuthenticationService {
    */
   public cancelDeviceAccessRequest(): void {
     this.accessRequestRun++;
-    this._deviceAccessPending.set(false);
+    this._requestedDeviceName.set(null);
   }
 
   /**
-   * The name under which this device's earlier access request still waits for the administrator. The server
-   * refuses a second request while one waits, and a device cannot change it, so a new request waits on it under
-   * that name (U-A4).
+   * The name of this device's earlier access request that a new request follows: one that still waits for the
+   * administrator, or that was approved meanwhile (U-A4, U-A7). The server refuses a second request while one waits,
+   * and a device cannot change it, so a new request follows it under that name.
    *
    * @param clientId This device's id (`kipUUID`).
-   * @returns The name of the waiting request; null when none waits, or when KIP does not know its name.
-   * @example const waiting = await auth.waitingAccessRequestName(kipUUID);
+   * @returns The name of that request; null when there is none, or when KIP does not know its name.
+   * @example const earlier = await auth.waitingAccessRequestName(kipUUID);
    */
   public async waitingAccessRequestName(clientId: string): Promise<string | null> {
     const earlier = readPendingRequest(clientId);
     if (earlier?.deviceName === undefined) return null;
-    return await this.pendingAccessRequest(earlier.href) ? earlier.deviceName : null;
+    // As the wait itself, a server that does not answer still has the request.
+    const answer = await this.readAccessRequest(earlier.href);
+    const followed = answer.ok
+      ? answer.data?.state !== 'COMPLETED' || answer.data.accessRequest?.permission === 'APPROVED'
+      : answer.error.reason === 'network';
+    return followed ? earlier.deviceName : null;
   }
 
-  private async waitForDeviceAccess(clientId: string, deviceName: string, cancelled: () => boolean): Promise<TDeviceAccessOutcome> {
-    // A request sent earlier and still waiting is waited on again: the server refuses a second one for the same
-    // display while the first waits.
-    // Only a request sent under this id: a reset of the connection gives the display a new one (D18).
+  /** Waits for the answer to the earlier request of this device, or to a new one sent under `sendName` (null: none). */
+  private async waitForDeviceAccess(clientId: string, sendName: string | null, cancelled: () => boolean): Promise<TDeviceAccessOutcome> {
+    // A request sent earlier and still waiting is waited on again, under its name: the server refuses a second one
+    // for the same device while the first waits. One the admin answered meanwhile gives its answer when it was
+    // approved, or when KIP sends none; denied, a new request goes (U-A7).
+    // Only a request sent under this id: a reset of the connection gives the device a new one (D18).
     const earlier = readPendingRequest(clientId);
-    const href = (earlier ? await this.pendingAccessRequest(earlier.href) : null) ?? await this.sendAccessRequest(clientId, deviceName);
+    let href: string | null = null;
+    let name = sendName;
+    if (earlier) {
+      // Shown at once, so the name cannot change while KIP asks.
+      if (earlier.deviceName !== undefined) this._requestedDeviceName.set(earlier.deviceName);
+      const answer = await this.readAccessRequest(earlier.href);
+      if (cancelled()) return 'cancelled';
+      if (answer.ok && answer.data?.state === 'COMPLETED') {
+        if (answer.data.accessRequest?.permission === 'APPROVED' || sendName === null) {
+          return this.takeAnswer(answer.data, earlier.deviceName ?? null);
+        }
+      } else if (answer.ok || answer.error.reason === 'network') {
+        href = earlier.href;
+        name = earlier.deviceName ?? null;
+      }
+      if (!href) {
+        localStorage.removeItem(PENDING_ACCESS_REQUEST_KEY);
+        if (sendName !== null) this._requestedDeviceName.set(sendName);
+      }
+    }
+    if (!href && sendName !== null) href = await this.sendAccessRequest(clientId, sendName);
     if (!href) return 'failed';
     while (!cancelled()) {
       await new Promise(resolve => setTimeout(resolve, ACCESS_REQUEST_POLL_MS));
@@ -366,13 +420,22 @@ export class AuthenticationService {
         return 'failed';
       }
       if (answer.data?.state !== 'COMPLETED') continue;
-      localStorage.removeItem(PENDING_ACCESS_REQUEST_KEY);
-      const token = answer.data.accessRequest?.token;
-      if (answer.data.accessRequest?.permission !== 'APPROVED' || !token) return 'denied';
-      await this.setDeviceAccessToken(token);
-      return 'approved';
+      return this.takeAnswer(answer.data, name);
     }
     return 'cancelled';
+  }
+
+  /**
+   * Ends a request the administrator answered: an approved one gives its token, kept in this browser, and its name to
+   * this device (D20, `deviceAccessApproved$`), which Signal K now lists it by.
+   */
+  private async takeAnswer(answer: IAccessRequestAnswer, deviceName: string | null): Promise<TDeviceAccessOutcome> {
+    localStorage.removeItem(PENDING_ACCESS_REQUEST_KEY);
+    const token = answer.accessRequest?.token;
+    if (answer.accessRequest?.permission !== 'APPROVED' || !token) return 'denied';
+    if (!await this.setDeviceAccessToken(token)) return 'failed';
+    if (deviceName !== null) this._deviceAccessApproved$.next(deviceName);
+    return 'approved';
   }
 
   /** Sends a device access request; its address, or null when the server did not take it. */
@@ -387,17 +450,9 @@ export class AuthenticationService {
     return href;
   }
 
-  /**
-   * The address of this device's earlier request when the server still has it waiting, or does not answer (as
-   * the wait itself, KIP keeps it then); null otherwise.
-   */
-  private async pendingAccessRequest(href: string): Promise<string | null> {
-    const answer = await skHttpRequest<IAccessRequestAnswer>(this.http, 'GET', this.connection.serverUrl + href, {
-      timeout: PENDING_CHECK_TIMEOUT_MS
-    });
-    if (answer.ok ? answer.data?.state !== 'COMPLETED' : answer.error.reason === 'network') return href;
-    localStorage.removeItem(PENDING_ACCESS_REQUEST_KEY);
-    return null;
+  /** The server's answer about an earlier request: a hung server must not block KIP. */
+  private readAccessRequest(href: string): Promise<ISkHttpResult<IAccessRequestAnswer>> {
+    return skHttpRequest<IAccessRequestAnswer>(this.http, 'GET', this.connection.serverUrl + href, { timeout: PENDING_CHECK_TIMEOUT_MS });
   }
 
   /**
@@ -411,6 +466,8 @@ export class AuthenticationService {
   }
 
   private forgetDeviceToken(): void {
+    // A new name waiting for approval goes with the token: an approval would sign the device in again on its own.
+    this.cancelDeviceAccessRequest();
     localStorage.removeItem(DEVICE_TOKEN_KEY);
     this._deviceToken.set(null);
   }

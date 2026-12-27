@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { Subject } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthenticationService } from '../session/authentication.service';
@@ -9,14 +10,24 @@ const stored = (): unknown => JSON.parse(localStorage.getItem(KEY) ?? 'null');
 
 describe('LocalConfigService', () => {
   const cancelDeviceAccessRequest = vi.fn();
+  const deviceAccessApproved$ = new Subject<string>();
   const start = (device = false): LocalConfigService => {
     TestBed.configureTestingModule({
-      providers: [{ provide: AuthenticationService, useValue: { isDeviceSession: signal(device), cancelDeviceAccessRequest } }]
+      providers: [{ provide: AuthenticationService, useValue: { isDeviceSession: signal(device), cancelDeviceAccessRequest, deviceAccessApproved$ } }]
     });
     return TestBed.inject(LocalConfigService);
   };
 
   afterEach(() => localStorage.clear());
+
+  it('D20 U-A6 U-A7 takes the name of the device access request the administrator approved', () => {
+    const local = start(true);
+
+    deviceAccessApproved$.next('Helm');
+
+    expect(local.deviceName()).toBe('Helm');
+    expect((stored() as { deviceName: string }).deviceName).toBe('Helm');
+  });
 
   it('creates and keeps a configuration for a display that has none', () => {
     const service = start();

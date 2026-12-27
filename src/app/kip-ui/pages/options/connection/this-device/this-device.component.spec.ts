@@ -1,13 +1,18 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalConfigService, type TDeviceSettings } from '../../../../../core/config/local-config.service';
 import { AuthenticationService } from '../../../../../core/session/authentication.service';
+import { DeviceRenameService } from '../../../../../core/session/device-rename.service';
 import { ThisDeviceSettingsComponent } from './this-device.component';
 
 describe('ThisDeviceSettingsComponent', () => {
   const canWrite = signal(true);
   const isDeviceSession = signal(false);
+  const requestedDeviceName = signal<string | null>(null);
+  const auth = { canWrite, isDeviceSession, requestedDeviceName, deviceAccessPending: computed(() => requestedDeviceName() !== null) };
+  /** Renames as `DeviceRenameService` does without device access: at once. */
+  const rename = vi.fn((name: string) => { if (!isDeviceSession()) device.setDevice({ deviceName: name }); });
   let fixture: ComponentFixture<ThisDeviceSettingsComponent>;
   /** This device's own settings, as `LocalConfigService` keeps them. */
   let device: ReturnType<typeof fakeDevice>;
@@ -38,7 +43,8 @@ describe('ThisDeviceSettingsComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: LocalConfigService, useValue: device },
-        { provide: AuthenticationService, useValue: { canWrite, isDeviceSession } }
+        { provide: AuthenticationService, useValue: auth },
+        { provide: DeviceRenameService, useValue: { rename } }
       ]
     });
     fixture = TestBed.createComponent(ThisDeviceSettingsComponent);
@@ -49,6 +55,8 @@ describe('ThisDeviceSettingsComponent', () => {
   beforeEach(() => {
     canWrite.set(true);
     isDeviceSession.set(false);
+    requestedDeviceName.set(null);
+    rename.mockClear();
   });
 
   it('shows the name of this device first, then Remote Control', async () => {
@@ -90,7 +98,7 @@ describe('ThisDeviceSettingsComponent', () => {
       fixture.detectChanges();
 
       expect(error()).toBeNull();
-      expect(device.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Mast', remoteControl: true });
+      expect(device.setDevice.mock.calls).toEqual([[{ deviceName: 'Mast' }], [{ remoteControl: true }]]);
     });
   });
 
@@ -128,6 +136,44 @@ describe('ThisDeviceSettingsComponent', () => {
     await fixture.whenStable();
 
     expect(device.setDevice).toHaveBeenCalledExactlyOnceWith({ remoteControl: false });
+  });
+
+  it('U-A6 renames a device with device access once the user leaves the field, not while typing', async () => {
+    isDeviceSession.set(true);
+    await open({ deviceName: 'Mast' });
+
+    type('Helm');
+    await fixture.whenStable();
+    expect(rename).not.toHaveBeenCalled();
+
+    nameField().dispatchEvent(new Event('blur'));
+    await fixture.whenStable();
+    expect(rename).toHaveBeenCalledExactlyOnceWith('Helm');
+    expect(device.setDevice).not.toHaveBeenCalled();
+  });
+
+  it('U-A6 takes the new name of a device on Enter', async () => {
+    isDeviceSession.set(true);
+    await open({ deviceName: 'Mast' });
+    nameField().focus();
+
+    type('Helm');
+    nameField().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await fixture.whenStable();
+
+    expect(rename).toHaveBeenCalledExactlyOnceWith('Helm');
+  });
+
+  it('U-A4 U-A6 shows the name a request waits with, and keeps it from changing meanwhile', async () => {
+    isDeviceSession.set(true);
+    await open({ deviceName: 'Mast' });
+
+    requestedDeviceName.set('Helm');
+    await fixture.whenStable();
+
+    expect(nameField().value).toBe('Helm');
+    expect(nameField().disabled).toBe(true);
+    expect(rename).not.toHaveBeenCalled();
   });
 
   it('D16 greys Remote Control for a session that may not change data, and says why', async () => {

@@ -50,24 +50,24 @@ const LEVEL_CHIPS: Record<TSkUserLevel, { label: string; tone: TChipTone }> = {
  * Builds the Sign-in section content for a session.
  *
  * @param session The current session.
- * @param pending A device access request waits for approval.
+ * @param requestedName The name a device access request carries while it waits for approval; null when none waits.
  * @param deviceName The name of this device (D20); a device without one shows its id in its place.
  * @returns What to show.
- * @example sessionView(auth.session(), auth.deviceAccessPending(), localConfig.deviceName())
+ * @example sessionView(auth.session(), auth.requestedDeviceName(), localConfig.deviceName())
  */
-export function sessionView(session: ISession, pending: boolean, deviceName = ''): ISessionView {
+export function sessionView(session: ISession, requestedName: string | null, deviceName = ''): ISessionView {
   const levelChip = session.level ? LEVEL_CHIPS[session.level] : null;
   const signIn: ISessionButton = { action: 'sign-in', label: 'Sign in', kind: 'filled' };
-  if (pending && session.kind !== 'user' && session.kind !== 'device') {
+  const openAccessRequests: ISessionButton = {
+    action: 'open-access-requests', label: 'Open Access Requests', kind: 'text', adminPath: 'security/access/requests'
+  };
+  if (requestedName !== null && session.kind !== 'user' && session.kind !== 'device') {
     return {
       icon: 'monitor',
       title: 'Device access requested',
       chip: { label: 'Waiting for approval', tone: 'tertiary' },
       text: 'Approve it in the Signal K Admin UI, under Security › Access Requests. KIP continues on its own as soon as it is approved.',
-      buttons: [
-        { action: 'open-access-requests', label: 'Open Access Requests', kind: 'text', adminPath: 'security/access/requests' },
-        { action: 'cancel-request', label: 'Cancel request', kind: 'outlined' }
-      ],
+      buttons: [openAccessRequests, { action: 'cancel-request', label: 'Cancel request', kind: 'outlined' }],
       hint: null
     };
   }
@@ -84,16 +84,29 @@ export function sessionView(session: ISession, pending: boolean, deviceName = ''
         ],
         hint: SIGNED_IN_HINT
       };
-    case 'device':
-      return {
-        icon: 'monitor',
+    case 'device': {
+      const device = {
+        icon: 'monitor' as const,
         title: `Device access: ${deviceName.trim() || session.name || 'this device'}`,
         ...(session.name ? { id: session.name } : {}),
         chip: levelChip,
-        text: session.level === 'readonly' ? `${DEVICE_TEXT} It can view the boat data but not change it.` : DEVICE_TEXT,
-        buttons: [{ action: 'remove-device-access', label: 'Remove device access', kind: 'outlined' }],
         hint: null
       };
+      const removeDeviceAccess: ISessionButton = { action: 'remove-device-access', label: 'Remove device access', kind: 'outlined' };
+      // A new name waits for approval (U-A6): the device cannot withdraw it, so no Cancel request; the admin denies it.
+      if (requestedName !== null) {
+        return {
+          ...device,
+          text: `The new name "${requestedName}" waits for approval in the Signal K Admin UI, under Security › Access Requests. This device keeps its access meanwhile.`,
+          buttons: [openAccessRequests, removeDeviceAccess]
+        };
+      }
+      return {
+        ...device,
+        text: session.level === 'readonly' ? `${DEVICE_TEXT} It can view the boat data but not change it.` : DEVICE_TEXT,
+        buttons: [removeDeviceAccess]
+      };
+    }
     case 'open':
       return {
         icon: 'monitor',
@@ -140,7 +153,7 @@ export class SettingsSessionComponent {
   private readonly server = inject(SignalKConnectionService);
 
   protected readonly view = computed(() =>
-    sessionView(this.auth.session(), this.auth.deviceAccessPending(), this.localConfig.deviceName()));
+    sessionView(this.auth.session(), this.auth.requestedDeviceName(), this.localConfig.deviceName()));
   /** Each action needs the server: they wait until it is back. */
   protected readonly serverLost = computed(() => this.connection.dataStreamLost().lost);
 

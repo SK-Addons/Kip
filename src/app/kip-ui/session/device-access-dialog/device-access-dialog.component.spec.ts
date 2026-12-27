@@ -83,7 +83,7 @@ describe('DeviceAccessDialogComponent', () => {
     expect(auth.waitingAccessRequestName).toHaveBeenCalledWith('kip-1');
     expect(name.value).toBe('Mast');
     expect(name.disabled).toBe(true);
-    expect(element.querySelector('mat-hint')?.textContent).toContain('already waits for approval');
+    expect(element.querySelector('mat-hint')?.textContent).toContain('was sent already');
     element.querySelector<HTMLButtonElement>('button[data-action="send-request"]')?.click();
 
     expect(localConfig.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Mast' });

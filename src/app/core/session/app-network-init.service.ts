@@ -9,6 +9,7 @@ import { ssoProviderName } from './sso-sign-in.util';
 import { LocalConfigService } from '../config/local-config.service';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../ui/dialog.service';
+import { DeviceRenameService } from './device-rename.service';
 import { ConnectionStateMachine } from '../signalk/connection-state-machine.service';
 import type { DatasetStreamService } from '../history/dataset-stream.service';
 
@@ -91,6 +92,7 @@ export class AppNetworkInitService {
   private readonly connectionStateMachine = inject(ConnectionStateMachine);
   private readonly dialogs = inject(DialogService);
   private readonly retry = inject(StartupRetryService);
+  private readonly deviceRename = inject(DeviceRenameService);
   private readonly _startupStep = signal('');
   /** The step under way, for the startup spinner once Angular runs. */
   public readonly startupStep = this._startupStep.asReadonly();
@@ -135,7 +137,7 @@ export class AppNetworkInitService {
   /**
    * Runs the session's part of the startup: loads the session's configuration (where it is read follows the
    * session), gives a user or device without one its first configuration, loads the datasets so the widgets find
-   * their data, then opens the live data stream.
+   * their data, then opens the live data stream. A device follows again a new name that waits for approval (U-A6).
    *
    * @param session The session's configuration, first start and datasets.
    * @returns 'refused' or 'canceled' when nothing opens for this user or device. Else 'start', also when someone
@@ -164,6 +166,7 @@ export class AppNetworkInitService {
     await session.datasets.waitUntilReady();
     this.connectionStateMachine.enableWebSocketMode();
     this.connectionStateMachine.startWebSocketConnection();
+    void this.deviceRename.resume();
     return 'start';
   }
 
