@@ -24,7 +24,7 @@ describe('LocalConfigService', () => {
     expect(service.kipUUID()).toMatch(/\S+/);
     expect(service.signInExpected()).toBe(true);
     expect(service.unsubscribeRemoteSources()).toBe(false);
-    expect(stored()).toEqual({ configVersion: 13, kipUUID: service.kipUUID(), unsubscribeRemoteSources: false, signInExpected: true });
+    expect(stored()).toEqual({ configVersion: 13, kipUUID: service.kipUUID(), unsubscribeRemoteSources: false, signInExpected: true, deviceName: '', remoteControl: false });
   });
 
   it('reads the stored configuration', () => {
@@ -47,19 +47,29 @@ describe('LocalConfigService', () => {
     expect(service.signInExpected()).toBe(false);
   });
 
-  it('gives a new id when it starts over', () => {
-    localStorage.setItem(KEY, JSON.stringify({ configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: true, signInExpected: false }));
+  it('D20 keeps the name of this device and whether Remote Control is on, in this browser', () => {
+    const service = start();
+
+    service.setDevice({ deviceName: 'Mast', remoteControl: true });
+
+    expect(service.deviceName()).toBe('Mast');
+    expect(service.remoteControl()).toBe(true);
+    expect(stored()).toMatchObject({ deviceName: 'Mast', remoteControl: true });
+  });
+
+  it('D18 D20 starts over with a new id, no name and Remote Control off', () => {
+    localStorage.setItem(KEY, JSON.stringify({ configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: true, signInExpected: false, deviceName: 'Mast', remoteControl: true }));
     const service = start();
 
     expect(service.reset()).toBe(true);
 
     expect(service.kipUUID()).not.toBe('kip-1');
-    expect(stored()).toEqual({ configVersion: 13, kipUUID: service.kipUUID(), unsubscribeRemoteSources: false, signInExpected: true });
+    expect(stored()).toEqual({ configVersion: 13, kipUUID: service.kipUUID(), unsubscribeRemoteSources: false, signInExpected: true, deviceName: '', remoteControl: false });
     // No more waiting on a request sent under the old id.
     expect(cancelDeviceAccessRequest).toHaveBeenCalled();
   });
 
-  it('D17 keeps the id of a display with device access', () => {
+  it('D17 keeps the id of a device with device access', () => {
     localStorage.setItem(KEY, JSON.stringify({ configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: true }));
     const service = start(true);
 
@@ -77,7 +87,7 @@ describe('readLocalConfig', () => {
     });
 
     expect(readLocalConfig(raw)).toEqual({
-      config: { configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: useSharedConfig },
+      config: { configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: useSharedConfig, deviceName: '', remoteControl: false },
       changed: true
     });
   });
@@ -97,8 +107,14 @@ describe('readLocalConfig', () => {
   });
 
   it('leaves a current configuration as it is', () => {
-    const config = { configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: true };
+    const config = { configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: true, deviceName: 'Mast', remoteControl: true };
 
     expect(readLocalConfig(JSON.stringify(config))).toEqual({ config, changed: false });
+  });
+
+  it('D20 gives a version 13 configuration saved before the device settings no name and Remote Control off', () => {
+    const saved = { configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: true, signInExpected: false };
+
+    expect(readLocalConfig(JSON.stringify(saved))).toEqual({ config: { ...saved, deviceName: '', remoteControl: false }, changed: true });
   });
 });

@@ -519,5 +519,7 @@ export const DemoConnectionConfig: IConnectionConfig = {
   "configVersion": 13,
   "kipUUID": UUID.create(),
   "unsubscribeRemoteSources": false,
-  "signInExpected": false
+  "signInExpected": false,
+  "deviceName": "",
+  "remoteControl": false
 }
