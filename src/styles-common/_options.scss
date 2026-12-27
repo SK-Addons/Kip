@@ -3,6 +3,14 @@
 @forward 'help-text';
 @use 'help-text';
 
+// The title of a group of options or settings (options-section, settings-section): Material 3's Title Small in primary,
+// as a group is headed.
+@mixin section-title {
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+  color: var(--mat-sys-primary);
+}
+
 // A two-line item, as a path in the list of paths: its name, then what it is in supporting text.
 @mixin item-name {
   font: var(--mat-sys-body-medium);
