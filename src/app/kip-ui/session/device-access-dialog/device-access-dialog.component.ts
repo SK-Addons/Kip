@@ -1,6 +1,6 @@
-import { Component, inject, linkedSignal, resource, untracked } from '@angular/core';
+import { Component, computed, inject, linkedSignal, resource, untracked } from '@angular/core';
 import { Router } from '@angular/router';
-import { disabled, form, FormField, required, validate } from '@angular/forms/signals';
+import { disabled, form, FormField } from '@angular/forms/signals';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
@@ -8,6 +8,7 @@ import { MatDivider } from '@angular/material/divider';
 import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
+import { deviceNameRules } from '../../../core/config/device-name-rules';
 import { LocalConfigService } from '../../../core/config/local-config.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
 import { InvalidErrorStateMatcher } from '../../../widget-kit/options/invalid-error-state-matcher';
@@ -53,15 +54,14 @@ export class DeviceAccessDialogComponent {
   });
 
   protected readonly form = form(this.model, path => {
-    required(path.deviceName, { message: 'This field is required.' });
-    validate(path.deviceName, ({ value }) =>
-      value() && !value().trim() ? { kind: 'blank', message: 'This field is required.' } : undefined);
+    deviceNameRules(path.deviceName);
     disabled(path.deviceName, () => this.waitingName.value() !== null);
   });
+  protected readonly canSend = computed(() => !this.waitingName.isLoading() && !this.form().invalid());
 
   /** Keeps the name on this device, and closes to send the request under it. */
   protected send(): void {
-    if (this.waitingName.isLoading() || this.form().invalid()) return;
+    if (!this.canSend()) return;
     const name = this.form.deviceName().value().trim();
     this.localConfig.setDevice({ deviceName: name });
     this.dialogRef.close(name);

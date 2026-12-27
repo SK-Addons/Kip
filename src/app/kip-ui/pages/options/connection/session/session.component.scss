@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../../../../../styles-common/help-text';
+@use '../../../../../../styles-common/options';
 @use '../../../../../../styles-common/settings-card';
 
 :host {
@@ -60,10 +61,8 @@
 
   // A device's id, in monospace and Material's Body Small: long, and only there to be found in the Admin UI.
   .session-id {
-    font-family: monospace;
-    font-size: var(--mat-sys-body-small-size);
-    line-height: var(--mat-sys-body-small-line-height);
-    color: var(--mat-sys-on-surface-variant);
+    @include options.item-detail;
+    font-family: monospace; // after the mixin: its font shorthand sets the family
     overflow-wrap: anywhere;
   }
 

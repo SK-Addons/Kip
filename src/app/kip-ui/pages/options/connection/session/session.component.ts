@@ -85,26 +85,19 @@ export function sessionView(session: ISession, requestedName: string | null, dev
         hint: SIGNED_IN_HINT
       };
     case 'device': {
-      const device = {
-        icon: 'monitor' as const,
-        title: `Device access: ${deviceName.trim() || session.name || 'this device'}`,
-        ...(session.name ? { id: session.name } : {}),
-        chip: levelChip,
-        hint: null
-      };
       const removeDeviceAccess: ISessionButton = { action: 'remove-device-access', label: 'Remove device access', kind: 'outlined' };
       // A new name waits for approval (U-A6): the device cannot withdraw it, so no Cancel request; the admin denies it.
-      if (requestedName !== null) {
-        return {
-          ...device,
-          text: `The new name "${requestedName}" waits for approval in the Signal K Admin UI, under Security › Access Requests. This device keeps its access meanwhile.`,
-          buttons: [openAccessRequests, removeDeviceAccess]
-        };
-      }
+      const renaming = requestedName !== null;
       return {
-        ...device,
-        text: session.level === 'readonly' ? `${DEVICE_TEXT} It can view the boat data but not change it.` : DEVICE_TEXT,
-        buttons: [removeDeviceAccess]
+        icon: 'monitor',
+        title: `Device access: ${deviceName.trim() || session.name || 'this device'}`,
+        id: session.name ?? undefined,
+        chip: levelChip,
+        text: renaming
+          ? `The new name "${requestedName}" waits for approval in the Signal K Admin UI, under Security › Access Requests. This device keeps its access meanwhile.`
+          : session.level === 'readonly' ? `${DEVICE_TEXT} It can view the boat data but not change it.` : DEVICE_TEXT,
+        buttons: renaming ? [openAccessRequests, removeDeviceAccess] : [removeDeviceAccess],
+        hint: null
       };
     }
     case 'open':

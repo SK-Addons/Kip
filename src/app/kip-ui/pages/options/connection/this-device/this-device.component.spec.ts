@@ -128,6 +128,15 @@ describe('ThisDeviceSettingsComponent', () => {
     expect(error()?.textContent).toContain('This field is required.');
   });
 
+  it('D20 takes a name of spaces only for no name where the name is needed', async () => {
+    await open({ deviceName: 'Mast', remoteControl: true });
+
+    type('   ');
+    fixture.destroy();
+
+    expect(device.setDevice).not.toHaveBeenCalled();
+  });
+
   it('D20 turns Remote Control off on a device without a name', async () => {
     isDeviceSession.set(true);
     await open({ deviceName: '', remoteControl: true });

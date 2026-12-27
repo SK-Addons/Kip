@@ -4,6 +4,7 @@ import { ConfigService } from '../config.service';
 import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from '../config-file';
 import { LocalConfigService } from '../local-config.service';
 import { deviceSettingsOf, upgradeConfig } from './upgrade-config.util';
+import type { IConfig } from '../../interfaces/app-settings.interfaces';
 
 /** localStorage key that keeps the version 12 configuration as it was before its upgrade: local storage has no files. */
 export const LOCAL_V12_BACKUP_KEY = 'configBackupV12';
@@ -133,7 +134,7 @@ export class ConfigurationUpgradeService {
    * This device takes the name and the Remote Control that the user's configuration held, unless it already has a
    * name (D20): the upgraded configuration no longer holds them, so the user's other devices start without.
    */
-  private takeDeviceSettings(config: Parameters<typeof deviceSettingsOf>[0]): void {
+  private takeDeviceSettings(config: IConfig): void {
     const device = deviceSettingsOf(config);
     if (device && !this._localConfig.deviceName()) {
       this._localConfig.setDevice(device);

@@ -49,6 +49,13 @@ const FLOW_DIALOG: MatDialogConfig = {
   maxHeight: 'calc(100dvh - 32px)'
 };
 
+/** A dialog to read before choosing (device access, renaming): a reading width, nearly the whole screen on a phone. */
+const READING_DIALOG: MatDialogConfig = {
+  width: '640px',
+  maxWidth: '90vw',
+  maxHeight: '95dvh'
+};
+
 /** Whether a dialog is open, and not closing. */
 function isOpen(dialog: MatDialogRef<unknown, unknown>): boolean {
   return dialog.getState() === MatDialogState.OPEN;
@@ -299,11 +306,8 @@ export class DialogService {
    */
   public openDeviceAccessDialog(startup: boolean): Observable<string | null> {
     return this.open<DeviceAccessDialogComponent, IDeviceAccessDialogData, string | null>(DeviceAccessDialogComponent, {
-      data: { startup },
-      // A reading width on large screens, nearly the whole screen on a phone.
-      width: '640px',
-      maxWidth: '90vw',
-      maxHeight: '95dvh'
+      ...READING_DIALOG,
+      data: { startup }
     }).afterClosed().pipe(map(name => name ?? null));
   }
 
@@ -316,10 +320,8 @@ export class DialogService {
    */
   public openRenameDeviceDialog(newName: string): Observable<boolean> {
     return this.open<RenameDeviceDialogComponent, IRenameDeviceDialogData, boolean>(RenameDeviceDialogComponent, {
-      data: { newName },
-      width: '640px',
-      maxWidth: '90vw',
-      maxHeight: '95dvh'
+      ...READING_DIALOG,
+      data: { newName }
     }).afterClosed().pipe(map(send => send === true));
   }
 

@@ -1,9 +1,10 @@
 import { Component, computed, inject } from '@angular/core';
-import { applyWhen, debounce, disabled, FormField, required, validate } from '@angular/forms/signals';
+import { applyWhen, debounce, disabled, FormField, validate } from '@angular/forms/signals';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
+import { deviceNameRules } from '../../../../../core/config/device-name-rules';
 import { liveForm } from '../../../../../core/config/live-form';
 import { LocalConfigService } from '../../../../../core/config/local-config.service';
 import { AuthenticationService } from '../../../../../core/session/authentication.service';
@@ -59,12 +60,7 @@ export class ThisDeviceSettingsComponent {
       if (Object.keys(others).length) this.localConfig.setDevice(others);
     },
     path => {
-      required(path.deviceName, {
-        when: ({ valueOf }) => valueOf(path.remoteControl) || this.auth.isDeviceSession(),
-        message: 'This field is required.'
-      });
-      validate(path.deviceName, ({ value }) =>
-        value() && !value().trim() && this.auth.isDeviceSession() ? { kind: 'blank', message: 'This field is required.' } : undefined);
+      deviceNameRules(path.deviceName, ({ valueOf }) => valueOf(path.remoteControl) || this.auth.isDeviceSession());
       // Remote Control turned on waits for the name; turned off, it is saved even without one.
       validate(path.remoteControl, ({ value, valueOf }) =>
         value() && !valueOf(path.deviceName).trim() ? { kind: 'needsName', message: 'Give this device a name first.' } : undefined);

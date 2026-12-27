@@ -1,3 +1,5 @@
+@use '../../../../styles-common/help-text';
+
 // The look of the Request Device Access dialog: title on the left, close button on the right.
 .dialogue-header {
   display: flex;
@@ -11,7 +13,6 @@
 
 // Descriptions as secondary text (on-surface-variant), as in the Request Device Access dialog.
 .description {
-  margin: 0 0 8px;
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface-variant);
+  @include help-text.section-text;
+  margin-bottom: 8px;
 }

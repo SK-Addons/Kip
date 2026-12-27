@@ -47,7 +47,7 @@ export class DeviceRenameService {
     } finally {
       this.confirming = false;
     }
-    await this.follow(newName);
+    this.tell(await this.auth.requestDeviceAccess(this.localConfig.kipUUID(), newName));
   }
 
   /**
@@ -58,10 +58,6 @@ export class DeviceRenameService {
     if (!this.auth.isDeviceSession() || this.auth.deviceAccessPending()) return;
     const outcome = await this.auth.followDeviceAccessRequest(this.localConfig.kipUUID());
     if (outcome) this.tell(outcome);
-  }
-
-  private async follow(newName: string): Promise<void> {
-    this.tell(await this.auth.requestDeviceAccess(this.localConfig.kipUUID(), newName));
   }
 
   /** Approved, the device has its new name already (`AuthenticationService`): only a refusal is told. */
