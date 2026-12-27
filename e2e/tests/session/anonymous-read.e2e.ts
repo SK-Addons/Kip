@@ -6,21 +6,21 @@ import {
 import { SignalKAdmin } from '../../support/signalk-admin';
 
 // The server with anonymous read (M2+): at the first start the sign-in dialog offers Continue without
-// signing in; KIP then runs read-only, and device access is requested from the Session block.
+// signing in; KIP then runs read-only, and device access is requested from the Sign-in section.
 test.use({ baseURL: bench.servers.anonymousRead });
 
 let admin: SignalKAdmin;
 test.beforeEach(async () => { admin = await SignalKAdmin.signIn(bench.servers.anonymousRead); });
 test.afterEach(async () => { await admin.dispose(); });
 
-/** First start: Continue without signing in, then the Session block. */
+/** First start: Continue without signing in, then the Sign-in section. */
 async function continueWithoutSigningIn(page: Page) {
   await openKip(page);
   await action(page, 'continue').click();
   return sessionBlock(page);
 }
 
-/** From the Session block: Request device access, then Send request. Returns this display's id. */
+/** From the Sign-in section: Request device access, then Send request. Returns this display's id. */
 async function requestFromSessionBlock(page: Page): Promise<string> {
   const session = shownSessionBlock(page);
   await action(page, 'request-device-access').click();
@@ -48,7 +48,7 @@ test('U-A2 C4 first start: Continue without signing in runs KIP read-only, and o
   await expect(action(page, 'sign-in')).toBeVisible();
 });
 
-test('L-B6 U-A4 C6 device access requested from the Session block and approved: KIP goes on as the device, on the same page', async ({ page }) => {
+test('L-B6 U-A4 C6 device access requested from the Sign-in section and approved: KIP goes on as the device, on the same page', async ({ page }) => {
   await continueWithoutSigningIn(page);
   const clientId = await requestFromSessionBlock(page);
 
@@ -63,7 +63,7 @@ test('L-B6 U-A4 C6 device access requested from the Session block and approved: 
   expect(loads()).toBe(0);
 });
 
-test('E7 device access denied from the Session block: a toast says so, and the block offers the request again', async ({ page }) => {
+test('E7 device access denied from the Sign-in section: a toast says so, and the section offers the request again', async ({ page }) => {
   await continueWithoutSigningIn(page);
   const clientId = await requestFromSessionBlock(page);
 
@@ -88,7 +88,7 @@ test('U-A4 Cancel request: the block offers the request again, and a new request
   await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Device access: ${clientId}`, { timeout: 30_000 });
 });
 
-test('E8 the connection drops while the Session block request waits: KIP keeps waiting on the same request', async ({ page, context }) => {
+test('E8 the connection drops while the Sign-in section request waits: KIP keeps waiting on the same request', async ({ page, context }) => {
   await continueWithoutSigningIn(page);
   const clientId = await requestFromSessionBlock(page);
   await admin.waitForAccessRequest(clientId);

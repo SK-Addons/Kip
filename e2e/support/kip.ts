@@ -41,7 +41,7 @@ export async function signIn(page: Page, username: string, typed: string = bench
     await expect(user).toHaveValue(username, { timeout: 1_000 });
     await expect(password).toHaveValue(typed, { timeout: 1_000 });
   }).toPass();
-  // The Session block behind the dialog has a Sign in button too.
+  // The Sign-in section behind the dialog has a Sign in button too.
   await page.locator('sign-in-dialog [data-action="sign-in"]').click();
 }
 
@@ -62,7 +62,7 @@ export async function opensDashboard(page: Page, cause: () => Promise<void>): Pr
 /** What KIP shows for a session: absent while the startup screen shows, with or without the sign-in. */
 export const shell = (page: Page): Locator => page.locator('kip-session-shell');
 
-/** The Session block of the page shown: KIP is not moved to it, as `sessionBlock()` does. */
+/** The Sign-in section of the page shown: KIP is not moved to it, as `sessionBlock()` does. */
 export const shownSessionBlock = (page: Page): Locator => page.locator('settings-session');
 
 /** The startup screen of a running KIP: no session behind the sign-in. */
@@ -150,10 +150,10 @@ export async function kipUUID(page: Page): Promise<string> {
 }
 
 /**
- * Opens Settings › Connection and returns its Sign-in section.
+ * Opens Options › Connection and returns its Sign-in section.
  *
  * @param page The KIP page.
- * @returns The Session block.
+ * @returns The Sign-in section.
  */
 export async function sessionBlock(page: Page): Promise<Locator> {
   await openKip(page, 'options/connection');
@@ -175,7 +175,7 @@ export async function signInAtProvider(page: Page, username: string): Promise<vo
 }
 
 /**
- * Settings › Units › Speed. Outside the session UI, controls have no `data-action`: the tab is opened by
+ * Options › Units › Speed. Outside the session UI, controls have no `data-action`: the tab is opened by
  * its address, the field found by its label, which is the unit group's key, not text meant for users.
  *
  * @param page The KIP page.
@@ -188,7 +188,7 @@ export async function speedUnit(page: Page): Promise<Locator> {
 }
 
 /**
- * Picks another Speed unit in Settings › Units: a change to the user's configuration, saved at once.
+ * Picks another Speed unit in Options › Units: a change to the user's configuration, saved at once.
  *
  * @param page The KIP page.
  * @returns The unit before, and the unit chosen.

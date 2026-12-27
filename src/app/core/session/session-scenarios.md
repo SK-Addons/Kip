@@ -4,7 +4,7 @@ The sign-in, access and configuration-storage behaviour KIP supports. Code in `c
 SSO, interceptor, where the configuration goes), `kip-ui/session/` (sign-in, device access and first-start
 dialogs), `app-network-init.service.ts`,
 `storage.service.ts`, `signalk-requests.service.ts`, `core/config/` (the configuration engine, and this
-display's id and sign-in choice) and the Session block follows this file. When a change
+display's id and sign-in choice) and the Sign-in section follows this file. When a change
 contradicts it, decide first whether the scenario or the code changes; a scenario and its test change
 together. Each combination (`C3`), use case (`U-B3`) and event (`E4`) has an id that its test names.
 
@@ -22,7 +22,7 @@ Scope:
   saved. How it is carried out (memory, browser, server, reading, validating, retrying) belongs to the
   configuration engine (`core/config/`, #1268): `ConfigService` reads it for the session, saves its settings
   and dashboards, and replaces it.
-- The Configuration page (Settings › Configuration: backups, scopes, upload, restore) is not covered
+- The Configuration page (Options › Configurations: backups, scopes, upload, restore) is not covered
   here; its redesign is #1267.
 
 ## 1. Criteria
@@ -65,7 +65,7 @@ Where a KIP configuration can live, and who may read or write it.
 | S5 | Not saved: changes last until KIP reloads (kept by the configuration engine, #1268) | yes | yes | yes |
 
 S3 holds the **default configuration template** (D2): the Global configuration named
-`defaultConfigTemplate`, which the admin saves by hand from Settings › Configuration. KIP only reads it,
+`defaultConfigTemplate`, which the admin saves by hand from Options › Configurations. KIP only reads it,
 as the starting configuration of whoever has none. Without it, KIP starts from its blank configuration
 (`config.blank.const.ts`). The demo configuration is not a fallback: it stays a choice the user makes to
 load sample dashboards (for example on demo.signalk.org).
@@ -107,15 +107,15 @@ load sample dashboards (for example on demo.signalk.org).
   KIP; signing in shows the same page as that user, closing it changes nothing).
 - **Request device access** (only when nobody is signed in and the server accepts requests),
   **Cancel request**, **Remove device access**.
-- **Unsubscribe from remote sources** (`unsubscribeRemoteSources`, off by default): per display, applies at once (D19).
-- **Reset the connection** (Settings › Configurations): this display's settings start over, applied at once (D18).
+- **Receive other vessels** (`unsubscribeRemoteSources` off, the default): per display, applies at once (D19).
+- **Reset the connection** (Options › Configurations): this display's settings start over, applied at once (D18).
 
 ## 3. Combinations: what KIP does
 
 P and M are the inputs; the storage follows from them. "Read" lists where KIP looks for the
 configuration, in order. "Default" is KIP's blank configuration.
 
-| Id | P | M | Sign-in at start | Read | Changes saved to | Session block |
+| Id | P | M | Sign-in at start | Read | Changes saved to | Sign-in section |
 |----|---|---|---|---|---|---|
 | C1 | anyone | M1 | Never | S4, else default [ok] | S4 | "Connected, server security is off", Full access, no buttons [ok] |
 | C2 | P1, P2 | M2, M3 | When nobody is signed in and `signInExpected` (always in M2−/M3−) | S1; none: first start (below) | S1 | "Signed in as <name>", Admin or Read/Write; Sign out, Switch user [ok] |
@@ -215,7 +215,7 @@ says where it is done: in KIP, in the Signal K Admin UI, or outside (fleet tools
 
 | Task | Where |
 |------|-------|
-| Prepare or change the template | KIP, Settings › Configuration: Save the active configuration to the Global scope as `defaultConfigTemplate` |
+| Prepare or change the template | KIP, Options › Configurations: Save the active configuration to the Global scope as `defaultConfigTemplate` |
 | Manage shared Global configurations | KIP, same page (Save, Restore, Delete) |
 | Create accounts, choose their rights | Admin UI › Users, or the SSO provider's groups (M3) |
 | Approve a fixed display, set or change its rights | Admin UI › Access Requests, then Devices |
@@ -256,11 +256,11 @@ What happens to a running KIP. Applies to every participant unless said.
 - **E4 Cookie expired (device off for days).** P1/P2/P3: startup sign-in at the next start or check, then
   their own config (L-C3). [ok]
 - **E5 The user's or device's rights change in the Admin UI.** Applied at the next session check: the
-  Session block shows the new level. What a save does then belongs to the configuration (D9). [ok]
+  Sign-in section shows the new level. What a save does then belongs to the configuration (D9). [ok]
 - **E6 Device token revoked or expired.** The token does not renew itself. KIP deletes it at once, tells
   the user, and goes back to the normal choice (U-A5), where Request device access starts again. When
   the startup sign-in dialog shows, it says why at its top; otherwise a toast says it. [ok]
-- **E7 Device access denied.** Toast; Session block back to Request device access. [ok]
+- **E7 Device access denied.** Toast; Sign-in section back to Request device access. [ok]
 - **E8 Connection lost while a device access request waits.** KIP keeps waiting on the same request and
   reads the answer once the server is back; a reload waits on it again. A server restart forgets the
   request: KIP says so, and Request device access sends a new one. [ok]
@@ -308,7 +308,7 @@ startup sign-in never shows.
 - **L-B4** Wrong password: the dialog stays, with the error. [ok]
 - **L-B5** The new user has no configuration: the first start, its question over the waiting screen, then the
   same page. [ok]
-- **L-B6** The device access requested from the Session block is approved. [ok]
+- **L-B6** The device access requested from the Sign-in section is approved. [ok]
 - **L-B7** Switch user with SSO: the provider, then the same page. [ok]
 
 **No session is left**: KIP goes back to the startup sign-in, with nothing of the previous user behind it,
@@ -374,9 +374,9 @@ shows its background, then the startup spinner if it takes long. If the change f
   action stays the same (continue, or request device access). Signing in with SSO leaves KIP for the
   provider and comes back to the same page, signed in. [ok]
 
-## 7. Session block
+## 7. Sign-in section
 
-The Session block shows who is signed in, with which rights, and the actions that change it. Where the
+The Sign-in section shows who is signed in, with which rights, and the actions that change it. Where the
 configuration is saved is not its subject: the Configuration page shows that (#1267).
 
 
@@ -418,7 +418,7 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   the startup sign-in dialog offers Request device access instead of Continue without signing in, so a
   fixed display can connect there (U-A4). The request goes through Signal K's REST access request,
   which works without an account and without the WebSocket; KIP waits for the answer on the startup
-  screen. The Session block sends its request the same way.
+  screen. The Sign-in section sends its request the same way.
 
 - **D13 SSO sign-in.** Offered when the server has SSO (`oidcEnabled`), as "Sign in with <provider>" in
   the sign-in dialog. KIP sends the whole page to the server's SSO login with the current page as the
@@ -440,7 +440,7 @@ configuration is saved is not its subject: the Configuration page shows that (#1
   history stays open to every session the server lets read. The KIP plugin applies the same rule on its
   routes (#1067).
 - **D17 A device display keeps its id.** Its device access token is tied to the display's id
-  (`kipUUID`). Resetting the connection configuration (Settings › Configuration) would give it a new id,
+  (`kipUUID`). Resetting the connection configuration (Options › Configurations) would give it a new id,
   so it is greyed for a device, with a note: Remove device access first (D4).
 - **D18 Resetting the connection applies at once.** The display gets a new id, `signInExpected` is set
   again and remote sources come back, without restarting KIP: remote control leaves the old id and goes on

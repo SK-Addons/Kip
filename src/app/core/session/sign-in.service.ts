@@ -6,7 +6,7 @@ import { AuthenticationService } from './authentication.service';
 import { SsoSignInService } from './sso-sign-in.service';
 
 /**
- * Signs in while KIP runs: the Session block's Sign in and Switch user. A sign-in with the form changes the identity,
+ * Signs in while KIP runs: the Sign-in section's Sign in and Switch user. A sign-in with the form changes the identity,
  * and `SessionScopeService` follows it; with SSO the page leaves for the provider and comes back signed in (D13).
  *
  * @example await inject(SignInService).signIn();

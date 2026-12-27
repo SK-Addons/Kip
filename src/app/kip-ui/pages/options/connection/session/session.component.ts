@@ -23,7 +23,7 @@ interface ISessionButton {
   adminPath?: string;
 }
 
-/** What the Session block shows for one state. */
+/** What the Sign-in section shows for one state. */
 export interface ISessionView {
   icon: 'account_circle' | 'monitor';
   title: string;
@@ -45,7 +45,7 @@ const LEVEL_CHIPS: Record<TSkUserLevel, { label: string; tone: TChipTone }> = {
 };
 
 /**
- * Builds the Session block content for a session.
+ * Builds the Sign-in section content for a session.
  *
  * @param session The current session.
  * @param pending A device access request waits for approval.
