@@ -2,7 +2,8 @@ import { inject, signal, Service } from '@angular/core';
 import { StorageService } from '../storage.service';
 import { ConfigService } from '../config.service';
 import { CONFIG_FILE_VERSION, isAutoUpgradable, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME } from '../config-file';
-import { upgradeConfig } from './upgrade-config.util';
+import { LocalConfigService } from '../local-config.service';
+import { deviceSettingsOf, upgradeConfig } from './upgrade-config.util';
 
 /** localStorage key that keeps the version 12 configuration as it was before its upgrade: local storage has no files. */
 export const LOCAL_V12_BACKUP_KEY = 'configBackupV12';
@@ -17,6 +18,7 @@ export const LOCAL_V12_BACKUP_KEY = 'configBackupV12';
 export class ConfigurationUpgradeService {
   private _storage = inject(StorageService);
   private readonly _config = inject(ConfigService);
+  private readonly _localConfig = inject(LocalConfigService);
 
   // Signals/state for UI binding if desired
   public upgrading = signal<boolean>(false);
@@ -86,6 +88,7 @@ export class ConfigurationUpgradeService {
           await this._storage.setConfig(item.scope, item.name, upgradeConfig(config, message => this.pushMsg(message)), CONFIG_FILE_VERSION);
           if (key === activeKey) {
             activeUpgraded = true;
+            this.takeDeviceSettings(config);
           }
         } catch (error) {
           this.pushError(`[Upgrade] Error upgrading ${key}: ${(error as Error).message}`);
@@ -122,7 +125,20 @@ export class ConfigurationUpgradeService {
       this.pushError('[Upgrade] Your configuration could not be saved and has not changed. Reload KIP to try again.');
       return;
     }
+    this.takeDeviceSettings(config);
     this.upgrading.set(false);
+  }
+
+  /**
+   * This device takes the name and the Remote Control that the user's configuration held, unless it already has a
+   * name (D20): the upgraded configuration no longer holds them, so the user's other devices start without.
+   */
+  private takeDeviceSettings(config: Parameters<typeof deviceSettingsOf>[0]): void {
+    const device = deviceSettingsOf(config);
+    if (device && !this._localConfig.deviceName()) {
+      this._localConfig.setDevice(device);
+      this.pushMsg(`[Upgrade] This device is now named "${device.deviceName}".`);
+    }
   }
 
   /** KIP takes the upgraded configuration, as it is saved, without reloading, and opens its first dashboard. */

@@ -91,7 +91,7 @@ Keep a live Freeboard‑SK chart visible while switching dashboards for an MFD�
 ## Multiple User Profiles and Configuration Sharing
 KIP supports multiple user profiles, allowing different roles on board—such as captain, skipper, tactician, navigator, or engineer—to tailor the interface to their needs. Profiles can also be used to tie specific configuration arrangements to use cases or device form factors. See the Configurations help section for details.
 
-## Remote Control Other KIP Displays
+## Remote Control Other KIP Devices
 Control which dashboard is shown on another KIP instance (for example: a mast display, a TV or pilot‑house screen that is hard to reach, or a device with no local input hardware).
 
 ### Typical Use Cases
@@ -106,7 +106,7 @@ Control which dashboard is shown on another KIP instance (for example: a mast di
 - The target device must allow remote control (Connection tab → This device → Enable Remote Control).
 
 ### Good Naming Practice
-If multiple devices log in with the same Signal K user to share configuration, they inevitably share the same Name of this device. Whilst being confusing, it will still work. To fix this, you must use different Signal K users and set a descriptive name on each configuration (e.g. Mast Display, Helm Port, Nav Station) so you can identify them quickly.
+Each device has its own name, kept on the device itself, even when several devices sign in with the same Signal K user. Give each one a name you recognize at a glance (e.g. Mast, Helm Port, Nav Station).
 
 ### Setup
 1. On the device you want to control (Target KIP)

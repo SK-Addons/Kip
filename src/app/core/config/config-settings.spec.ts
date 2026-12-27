@@ -31,7 +31,7 @@ describe('config settings', () => {
   });
 
   it('changes only what it is given', () => {
-    const base = { ...DEFAULT_SETTINGS, instanceName: 'Helm' };
+    const base = { ...DEFAULT_SETTINGS, splitShellSide: 'right' as const };
 
     expect(normalizeSettings({ redNightMode: true }, base)).toEqual({ ...base, redNightMode: true });
   });

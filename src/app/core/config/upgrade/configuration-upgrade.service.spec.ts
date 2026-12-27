@@ -4,6 +4,7 @@ import { ConfigurationUpgradeService, LOCAL_V12_BACKUP_KEY } from './configurati
 import { StorageService } from '../storage.service';
 import { signal } from '@angular/core';
 import { ConfigService } from '../config.service';
+import { LocalConfigService } from '../local-config.service';
 import type { IConfig } from '../../interfaces/app-settings.interfaces';
 
 describe('ConfigurationUpgradeService', () => {
@@ -23,6 +24,12 @@ describe('ConfigurationUpgradeService', () => {
         loadReplaced: vi.fn().mockResolvedValue({ kind: 'loaded' }),
         replaceDocument: vi.fn().mockResolvedValue(true)
     };
+    // This device's own settings (D20): the upgrade gives it the name the user's configuration held.
+    const deviceName = signal('');
+    const localConfig = {
+        deviceName,
+        setDevice: vi.fn((changes: { deviceName?: string }) => { if (changes.deviceName !== undefined) deviceName.set(changes.deviceName); })
+    };
 
     beforeEach(() => {
         mockStorage.listConfigs.mockClear();
@@ -33,12 +40,15 @@ describe('ConfigurationUpgradeService', () => {
         mockConfig.replaceDocument.mockReset().mockResolvedValue(true);
         mockConfig.document.set(null);
         mockConfig.loadReplaced.mockClear();
+        deviceName.set('');
+        localConfig.setDevice.mockClear();
 
         TestBed.configureTestingModule({
             providers: [
                 ConfigurationUpgradeService,
                 { provide: StorageService, useValue: mockStorage },
-                { provide: ConfigService, useValue: mockConfig }
+                { provide: ConfigService, useValue: mockConfig },
+                { provide: LocalConfigService, useValue: localConfig }
             ]
         });
         service = TestBed.inject(ConfigurationUpgradeService);
@@ -57,7 +67,7 @@ describe('ConfigurationUpgradeService', () => {
         props: { widgetProperties: { uuid: id, type: 'widget-numeric', config: { title: id } } }
     });
     const v12Config = () => ({
-        app: { configVersion: 12, instanceName: 'Helm' },
+        app: { configVersion: 12, instanceName: 'Helm', isRemoteControl: true },
         theme: { themeName: '' },
         dashboards: [{
             id: 'd-0',
@@ -69,7 +79,7 @@ describe('ConfigurationUpgradeService', () => {
         }]
     });
     const v13Config = () => ({
-        app: { configVersion: 13, instanceName: 'Helm' },
+        app: { configVersion: 13 },
         theme: { themeName: '' },
         dashboards: [{
             id: 'd-0',
@@ -267,8 +277,23 @@ describe('ConfigurationUpgradeService', () => {
 
             await service.runUpgrade(12);
 
-            expect(mockConfig.replaceDocument.mock.lastCall?.[0].app.instanceName).toBe('Imported');
+            expect(mockConfig.replaceDocument).toHaveBeenCalledTimes(2);
             expect(copy()).toEqual(v12Config());
+        });
+
+        it('D20 gives this device the name and the Remote Control that KIP 4 kept for its user', async () => {
+            await service.runUpgrade(12);
+
+            expect(localConfig.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Helm', remoteControl: true });
+            expect(mockConfig.replaceDocument.mock.lastCall?.[0].app).not.toHaveProperty('instanceName');
+        });
+
+        it('D20 keeps the name this device already has', async () => {
+            deviceName.set('Mast');
+
+            await service.runUpgrade(12);
+
+            expect(localConfig.setDevice).not.toHaveBeenCalled();
         });
     });
 });

@@ -11,8 +11,6 @@ export interface IKipSettings {
   autoNightMode: boolean;
   redNightMode: boolean;
   nightModeBrightness: number;
-  isRemoteControl: boolean;
-  instanceName: string;
   unitDefaults: IUnitDefaults;
   notificationConfig: INotificationConfig;
   splitShellEnabled: boolean;
@@ -35,8 +33,6 @@ export const DEFAULT_SETTINGS: Readonly<IKipSettings> = {
   autoNightMode: DefaultAppConfig.autoNightMode,
   redNightMode: DefaultAppConfig.redNightMode,
   nightModeBrightness: DefaultAppConfig.nightModeBrightness,
-  isRemoteControl: DefaultAppConfig.isRemoteControl,
-  instanceName: DefaultAppConfig.instanceName,
   unitDefaults: DefaultAppConfig.unitDefaults,
   notificationConfig: DefaultAppConfig.notificationConfig,
   splitShellEnabled: DefaultAppConfig.splitShellEnabled ?? true,
@@ -67,8 +63,6 @@ const RULES: { [K in TSettingKey]: TRule<IKipSettings[K]> } = {
   autoNightMode: bool,
   redNightMode: bool,
   nightModeBrightness: between(MIN_NIGHT_MODE_BRIGHTNESS, 1),
-  isRemoteControl: bool,
-  instanceName: text,
   unitDefaults: object<IUnitDefaults>(),
   notificationConfig: object<INotificationConfig>(),
   splitShellEnabled: bool,

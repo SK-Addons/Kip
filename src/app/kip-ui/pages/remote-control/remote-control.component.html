@@ -2,7 +2,7 @@
 @if (canWrite()) {
   <mat-sidenav-container class="sidenav-remote-control-container" [kipPageContent]="pageTitle">
     <mat-sidenav mode="side" opened>
-      <mat-nav-list aria-label="Remote displays">
+      <mat-nav-list aria-label="Remote devices">
         @for (display of displays(); track $index) {
           <button
             mat-list-item
@@ -47,6 +47,6 @@
   </mat-sidenav-container>
 } @else {
   <div class="no-access" [kipPageContent]="pageTitle">
-    <settings-warning>You need Read/Write access to control another display.</settings-warning>
+    <settings-warning>You need Read/Write access to control another device.</settings-warning>
   </div>
 }

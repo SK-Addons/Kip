@@ -112,6 +112,12 @@ describe('readLocalConfig', () => {
     expect(readLocalConfig(JSON.stringify(config))).toEqual({ config, changed: false });
   });
 
+  it('D20 gives device settings of the wrong type their default', () => {
+    const saved = { configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: false, signInExpected: true, deviceName: null, remoteControl: 'true' };
+
+    expect(readLocalConfig(JSON.stringify(saved))).toEqual({ config: { ...saved, deviceName: '', remoteControl: false }, changed: true });
+  });
+
   it('D20 gives a version 13 configuration saved before the device settings no name and Remote Control off', () => {
     const saved = { configVersion: 13, kipUUID: 'kip-1', unsubscribeRemoteSources: true, signInExpected: false };
 

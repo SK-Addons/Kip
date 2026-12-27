@@ -44,10 +44,13 @@ export function readLocalConfig(raw: string | null): { config: IConnectionConfig
 
   const version = (stored as IConnectionConfigV12).configVersion;
   if (version === LOCAL_CONFIG_VERSION) {
-    // Version 13 is still in development: a setting it gained since takes its default.
-    const saved = stored as Partial<IConnectionConfig>;
-    const config = { ...DEVICE_DEFAULTS, ...saved, kipUUID: saved.kipUUID || UUID.create() } as IConnectionConfig;
-    const changed = !saved.kipUUID || saved.deviceName === undefined || saved.remoteControl === undefined;
+    // Version 13 is still in development: a setting it gained since, or one of the wrong type, takes its default.
+    const saved = stored as Partial<Record<keyof IConnectionConfig, unknown>>;
+    const deviceName = typeof saved.deviceName === 'string' ? saved.deviceName : DEVICE_DEFAULTS.deviceName;
+    const remoteControl = typeof saved.remoteControl === 'boolean' ? saved.remoteControl : DEVICE_DEFAULTS.remoteControl;
+    const kipUUID = typeof saved.kipUUID === 'string' && saved.kipUUID ? saved.kipUUID : UUID.create();
+    const config = { ...(stored as IConnectionConfig), kipUUID, deviceName, remoteControl };
+    const changed = kipUUID !== saved.kipUUID || deviceName !== saved.deviceName || remoteControl !== saved.remoteControl;
     return { config, changed };
   }
   if (typeof version === 'number' && version >= 9 && version < LOCAL_CONFIG_VERSION) {

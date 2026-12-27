@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IConfig } from '../../interfaces/app-settings.interfaces';
-import { upgradeConfig } from './upgrade-config.util';
+import { deviceSettingsOf, upgradeConfig } from './upgrade-config.util';
 
 const widget = (id: string, grid: Record<string, unknown>, config: Record<string, unknown> = {}) => ({
   id, selector: 'widget-numeric', ...grid, input: { widgetProperties: { uuid: id, type: 'widget-numeric', config } }
@@ -111,5 +111,26 @@ describe('upgradeConfig', () => {
     expect(widgets[1]['subGridOpts']['children'][0]['props']['widgetProperties']['config']).toEqual({
       controls: [{ id: 'z', label: 'Oil', color: 'blue', path: { path: 'self.oil', source: 'n2k.1', sampleTime: 500 } }]
     });
+  });
+});
+
+describe('the device settings KIP 4 kept for its user (D20)', () => {
+  const kip4 = (app: object) => ({ app: { configVersion: 12, ...app }, theme: null, dashboards: [] }) as unknown as IConfig;
+
+  it('leaves them out of the upgraded configuration', () => {
+    const upgraded = upgradeConfig(kip4({ instanceName: 'Helm', isRemoteControl: true }));
+
+    expect(upgraded.app).not.toHaveProperty('instanceName');
+    expect(upgraded.app).not.toHaveProperty('isRemoteControl');
+  });
+
+  it('gives them to the device that upgrades', () => {
+    expect(deviceSettingsOf(kip4({ instanceName: ' Helm ', isRemoteControl: true }))).toEqual({ deviceName: 'Helm', remoteControl: true });
+    expect(deviceSettingsOf(kip4({ instanceName: 'Mast' }))).toEqual({ deviceName: 'Mast', remoteControl: false });
+  });
+
+  it('gives nothing when the configuration had no name', () => {
+    expect(deviceSettingsOf(kip4({ instanceName: '', isRemoteControl: true }))).toBeNull();
+    expect(deviceSettingsOf(kip4({}))).toBeNull();
   });
 });

@@ -53,6 +53,19 @@ describe('liveForm', () => {
     expect(save).toHaveBeenCalledExactlyOnceWith({ name: 'Helm' });
   });
 
+  it('saves a valid field while another one waits for the user to fix it', () => {
+    const form = create();
+    TestBed.tick();
+    form.name().value.set('');
+    TestBed.tick();
+
+    form.on().value.set(true);
+    TestBed.tick();
+
+    expect(save).toHaveBeenCalledExactlyOnceWith({ on: true });
+    expect(form.name().value()).toBe('');
+  });
+
   it('shows the saved value again when the store refuses the change', () => {
     save.mockImplementation(() => undefined);
     const form = create();

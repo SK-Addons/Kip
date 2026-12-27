@@ -1,5 +1,4 @@
 import { effect, inject, untracked, Service } from '@angular/core';
-import { ConfigService } from '../config/config.service';
 import { LocalConfigService } from '../config/local-config.service';
 import { DashboardService, Dashboard } from './dashboard.service';
 import { DataService } from '../data/data.service';
@@ -55,17 +54,17 @@ export class RemoteDashboardsService {
   private readonly COMMAND_SET_SCREEN_INDEX_PATH = 'self.kip.remote.setScreenIndex';
   private readonly COMMAND_REQUEST_ACTIVE_SCREEN_PATH = 'self.kip.remote.requestActiveScreen';
 
-  private readonly settings = inject(ConfigService).settings;
   private readonly dashboard = inject(DashboardService);
   private readonly data = inject(DataService);
   private readonly requests = inject(SignalkRequestsService);
   private readonly auth = inject(AuthenticationService);
 
-  /** This display's id; a reset of its connection gives it a new one. */
-  private readonly kipId = inject(LocalConfigService).kipUUID;
-
-  private readonly displayName = this.settings.instanceName;
-  private readonly isRemoteControl = this.settings.isRemoteControl;
+  private readonly localConfig = inject(LocalConfigService);
+  /** This device's id; a reset of its connection gives it a new one. */
+  private readonly kipId = this.localConfig.kipUUID;
+  /** This device's name and Remote Control: its own, not its user's (D20). */
+  private readonly displayName = this.localConfig.deviceName;
+  private readonly isRemoteControl = this.localConfig.remoteControl;
   /** A remote display's request to show another dashboard, read under this display's id. */
   private readonly changeDashboardTo = toSignal(toObservable(this.kipId).pipe(
     map(id => `self.displays.${id}.activeScreen`),
@@ -134,7 +133,7 @@ export class RemoteDashboardsService {
   }
 
   private getScreensPayload(dashboards: Dashboard[]): IScreensPayload {
-    const displayName = this.displayName() ?? 'Unknown Display Name';
+    const displayName = this.displayName() || 'Unknown Device Name';
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const dashboardListItems: DashboardListItem[] = dashboards.map(({ configuration, ...rest }) => rest);
     return { displayName: displayName, screens: dashboardListItems };

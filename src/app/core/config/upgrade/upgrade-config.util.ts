@@ -1,5 +1,6 @@
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
 import type { IAppConfig, IConfig } from '../../interfaces/app-settings.interfaces';
+import type { TDeviceSettings } from '../local-config.service';
 import { normalizeDeviceSelections } from '../../utils/tracked-devices.util';
 import { LATEST_CONFIG_VERSION } from '../config-file';
 
@@ -20,6 +21,8 @@ const SPLIT_SHELL_DEFAULTS: Partial<IAppConfig> = {
  *   controls of the Switch and Zones State panels hold their path, a widget's `displayName` and `showLabel`
  *   become `title` and `showTitle`, a gauge's `highlightsWidth` and `barStartPosition` become `zoneWidth` and
  *   `startPosition`, and the Label's `noBgColor` turns into `showBgColor`
+ * - the name and the Remote Control of the device leave the user's configuration (`instanceName`,
+ *   `isRemoteControl`): they belong to the device now (D20, `deviceSettingsOf()`)
  *
  * @param config The configuration, of version 11 or 12. It does not change.
  * @param log Told what each step changed.
@@ -33,8 +36,26 @@ export function upgradeConfig(config: IConfig, log: (message: string) => void = 
   for (const dashboard of upgraded.dashboards) {
     if (Array.isArray(dashboard?.configuration)) dashboard.configuration = toVersion13(dashboard.configuration);
   }
-  if (upgraded.app) upgraded.app.configVersion = LATEST_CONFIG_VERSION;
+  if (upgraded.app) {
+    upgraded.app.configVersion = LATEST_CONFIG_VERSION;
+    delete upgraded.app.instanceName;
+    delete upgraded.app.isRemoteControl;
+  }
   return upgraded;
+}
+
+/**
+ * The name and the Remote Control that KIP 4 kept in the user's configuration: the device that upgrades it takes
+ * them (D20). Nothing when the configuration had no name.
+ *
+ * @param config The configuration of KIP 4 or before, as it was saved.
+ * @returns The device's settings it held, or null.
+ * @example const device = deviceSettingsOf(kip4Config); if (device) localConfig.setDevice(device);
+ */
+export function deviceSettingsOf(config: IConfig): TDeviceSettings | null {
+  const name = config.app?.instanceName;
+  if (typeof name !== 'string' || !name.trim()) return null;
+  return { deviceName: name.trim(), remoteControl: config.app?.isRemoteControl === true };
 }
 
 /** Version 11 has no groups: all its widgets are at the top level. */

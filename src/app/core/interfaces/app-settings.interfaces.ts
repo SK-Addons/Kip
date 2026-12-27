@@ -38,8 +38,10 @@ export interface IAppConfig {
   autoNightMode: boolean;
   redNightMode: boolean;
   nightModeBrightness: number;
-  isRemoteControl: boolean;
-  instanceName: string;
+  /** Written by KIP 4 and before: the upgrade moves them to the device that upgrades (D20). */
+  isRemoteControl?: boolean;
+  /** Written by KIP 4 and before: the upgrade moves them to the device that upgrades (D20). */
+  instanceName?: string;
   /** Read only from configurations of version 11 and before, to upgrade them: datasets now follow the widgets. */
   dataSets?: IDatasetServiceDatasetConfig[];
   unitDefaults: IUnitDefaults;
