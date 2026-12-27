@@ -5,7 +5,7 @@ import { Subject, lastValueFrom, timeout } from 'rxjs';
 import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { AppLifecycleService } from '../platform/app-lifecycle.service';
 import { skHttpRequest } from '../signalk/signalk-http-request.util';
-import type { ISkHttpError, ISkHttpResult, TSkHttpErrorReason } from '../interfaces/signalk-http.interfaces';
+import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type {
   IDeviceAccessToken, ISession, ISkLoginStatus, TSessionKind, TSkUserLevel
 } from '../interfaces/signalk-auth.interfaces';
@@ -77,15 +77,22 @@ function readPendingRequest(clientId: string): IPendingRequest | null {
 /** What became of an earlier request, from the server's answer about it. */
 type TEarlierRequestState = 'waiting' | 'approved' | 'answered' | 'gone';
 
+/** Signal K's answer, a 500, for a request it does not have: forgotten by a restart (E8). */
+const FORGOTTEN_REQUEST = /^Unable to check request: not found$/i;
+
 /**
- * A failure that says nothing of the request: no answer, or a server (or its proxy) failing while it restarts. Only an
- * answer without the request means the server forgot it.
+ * A failure that says nothing of the request: anything but an answer that it is not there (a 404, or Signal K's
+ * 500 "Unable to check request: not found"). No answer, a proxy's while Signal K restarts behind it, a rate limit:
+ * KIP keeps waiting, and the user can stop.
  */
-const SAYS_NOTHING_OF_THE_REQUEST: readonly TSkHttpErrorReason[] = ['network', 'server', 'unavailable'];
+function saysNothingOfTheRequest(error: ISkHttpError): boolean {
+  if (error.statusCode === 404) return false;
+  return !(error.statusCode === 500 && FORGOTTEN_REQUEST.test(error.message.trim()));
+}
 
 /** As the wait itself, a server that says nothing of the request still has it. */
 function earlierState(answer: ISkHttpResult<IAccessRequestAnswer>): TEarlierRequestState {
-  if (!answer.ok) return SAYS_NOTHING_OF_THE_REQUEST.includes(answer.error.reason) ? 'waiting' : 'gone';
+  if (!answer.ok) return saysNothingOfTheRequest(answer.error) ? 'waiting' : 'gone';
   if (answer.data?.state !== 'COMPLETED') return 'waiting';
   return answer.data.accessRequest?.permission === 'APPROVED' ? 'approved' : 'answered';
 }
@@ -430,7 +437,7 @@ export class AuthenticationService {
       if (cancelled()) break; // nobody waits for this answer any more: a token would sign the display in on its own
       if (!answer.ok) {
         // No answer: keep waiting. An answer without the request (a server restart forgets it): it failed.
-        if (SAYS_NOTHING_OF_THE_REQUEST.includes(answer.error.reason)) continue;
+        if (saysNothingOfTheRequest(answer.error)) continue;
         localStorage.removeItem(PENDING_ACCESS_REQUEST_KEY);
         return ended('failed');
       }

@@ -375,7 +375,34 @@ describe('AuthenticationService', () => {
         expect(await answered).toBeNull();
       });
 
-      it('E8 keeps waiting while the server, or its proxy, fails as it restarts', async () => {
+      it('E8 fails when Signal K answers that it forgot the request: a 500 "not found" after a restart', async () => {
+        const outcome = send();
+        await vi.advanceTimersByTimeAsync(2000);
+        httpMock.expectOne(POLL_URL).flush('Unable to check request: not found', { status: 500, statusText: 'Internal Server Error' });
+        expect((await outcome).outcome).toBe('failed');
+      });
+
+      it('E8 keeps waiting through a rate limit, or a proxy that says a service is not found', async () => {
+        const outcome = send();
+        await vi.advanceTimersByTimeAsync(2000);
+        httpMock.expectOne(POLL_URL).flush('Too many requests', { status: 429, statusText: 'Too Many Requests' });
+        await vi.advanceTimersByTimeAsync(2000);
+        httpMock.expectOne(POLL_URL).flush('Service not found', { status: 503, statusText: 'Service Unavailable' });
+        expect(service.deviceAccessPending()).toBe(true);
+        await answer({ state: 'COMPLETED', accessRequest: { permission: 'DENIED' } });
+        expect((await outcome).outcome).toBe('denied');
+      });
+
+      it('E8 keeps waiting through another server error', async () => {
+        const outcome = send();
+        await vi.advanceTimersByTimeAsync(2000);
+        httpMock.expectOne(POLL_URL).flush('Unable to check request: busy', { status: 500, statusText: 'Internal Server Error' });
+        expect(service.deviceAccessPending()).toBe(true);
+        await answer({ state: 'COMPLETED', accessRequest: { permission: 'DENIED' } });
+        expect((await outcome).outcome).toBe('denied');
+      });
+
+      it('E8 keeps waiting while a proxy answers for Signal K as it restarts', async () => {
         const outcome = send();
         await vi.advanceTimersByTimeAsync(2000);
         httpMock.expectOne(POLL_URL).flush({ message: 'Bad Gateway' }, { status: 502, statusText: 'Bad Gateway' });
