@@ -186,6 +186,22 @@ export class DialogService {
   }
 
   /**
+   * Opens a dialog of KIP's pages in the dialog shell (title, close button, Cancel and its action), such as New profile.
+   *
+   * @param data The title, the body's component and its inputs, and the action.
+   * @returns What the body closed the dialog with; false when canceled.
+   * @example const made = await firstValueFrom(dialogs.openShellDialog<INameResult>({ title: 'New profile', content, action: 'Create' }));
+   */
+  public openShellDialog<R>(data: DialogShellData): Observable<R | false> {
+    return this.open<DialogShellComponent, DialogShellData, R | false>(DialogShellComponent, {
+      panelClass: SHELL_PANEL,
+      data,
+      width: '420px',
+      maxWidth: '90vw'
+    }).afterClosed().pipe(map(answer => answer ?? false));
+  }
+
+  /**
    * Opens the Signal K sign-in dialog.
    *
    * @param startup KIP is still starting: the dialog shows over the startup spinner without dimming it,

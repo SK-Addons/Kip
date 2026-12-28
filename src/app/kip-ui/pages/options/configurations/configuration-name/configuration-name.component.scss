@@ -1,0 +1,16 @@
+@use '../../../../../../styles-common/options';
+
+.form {
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+}
+
+// The default template is marked as a menu item's trailing text.
+.source {
+  @include options.menu-item-with-trailing;
+}
+
+.source-hint {
+  @include options.menu-trailing-text;
+}

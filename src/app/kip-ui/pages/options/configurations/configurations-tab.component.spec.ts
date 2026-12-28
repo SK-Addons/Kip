@@ -1,352 +1,268 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConfigurationsTabComponent } from './configurations-tab.component';
-import { AuthenticationService } from '../../../../core/session/authentication.service';
-import { StorageService } from '../../../../core/config/storage.service';
-import { ToastService } from '../../../../core/ui/toast.service';
-import { LocalConfigService } from '../../../../core/config/local-config.service';
 import { ConfigService } from '../../../../core/config/config.service';
-import { SessionScopeService } from '../../../../core/session/session-scope.service';
-import { signal as storeSignal } from '@angular/core';
-
-const isSignedIn = signal(false);
-const isDeviceSession = signal(false);
-const isAdmin = signal(false);
-/** A device access token session, signed in on the server. */
-const signInAsDevice = (admin = false): void => {
-  isSignedIn.set(true);
-  isDeviceSession.set(true);
-  isAdmin.set(admin);
-};
+import { configAccessFor } from '../../../../core/config/config-access';
+import { DataService } from '../../../../core/data/data.service';
+import { DialogService } from '../../../../core/ui/dialog.service';
+import { ToastService } from '../../../../core/ui/toast.service';
+import { sessionOf } from '../../../../../test-helpers/session.test-helper';
+import { ConfigurationsTabComponent } from './configurations-tab.component';
 
 describe('ConfigurationsTabComponent', () => {
-  let component: ConfigurationsTabComponent;
-  let fixture: ComponentFixture<ConfigurationsTabComponent>;
-  let storageMock: {
-    isAppDataSupported: boolean;
-    listConfigs: ReturnType<typeof vi.fn>;
-    removeItem: ReturnType<typeof vi.fn>;
-    getConfig: ReturnType<typeof vi.fn>;
-    setConfig: ReturnType<typeof vi.fn>;
+  const access = signal(configAccessFor(sessionOf('user', { name: 'crew', level: 'readwrite' })));
+  const lost = signal({ lost: false });
+  const config = {
+    access,
+    profile: signal({ id: 'p-1', name: 'Cruise' }),
+    editing: signal<{ id: string; name: string } | null>(null),
+    profiles: signal([{ id: 'p-1', name: 'Cruise' }, { id: 'p-2', name: 'Race' }]),
+    templates: signal([{ id: 't-1', name: 'Boat standard' }, { id: 't-2', name: 'Anchor watch' }]),
+    defaultTemplate: signal<{ sourceId: string | null; changedSince: boolean } | null>({ sourceId: 't-1', changedSince: false }),
+    disablePathValidation: signal(false),
+    setDisablePathValidation: vi.fn(),
+    refreshProfiles: vi.fn().mockResolvedValue(true),
+    refreshTemplates: vi.fn().mockResolvedValue(true),
+    openProfile: vi.fn().mockResolvedValue('ok'),
+    newProfile: vi.fn().mockResolvedValue('ok'),
+    newTemplate: vi.fn().mockResolvedValue('ok'),
+    deleteProfile: vi.fn().mockResolvedValue('ok'),
+    editTemplate: vi.fn().mockResolvedValue('ok'),
+    renameProfile: vi.fn().mockResolvedValue('ok'),
+    uploadProfile: vi.fn().mockResolvedValue('ok'),
+    readProfile: vi.fn().mockResolvedValue({ ok: true, statusCode: 200, data: { name: 'Race', app: null, theme: null, dashboards: [] } })
   };
-  let toastMock: {
-    show: ReturnType<typeof vi.fn>;
-  };
-  let configMock: {
-    currentDocument: ReturnType<typeof storeSignal<unknown>>;
-    replaceDocument: ReturnType<typeof vi.fn>;
-    resetConfiguration: ReturnType<typeof vi.fn>;
-    loadDemo: ReturnType<typeof vi.fn>;
-    disablePathValidation: ReturnType<typeof storeSignal<boolean>>;
-    setDisablePathValidation: ReturnType<typeof vi.fn>;
-  };
-  const signInIfNeeded = vi.fn().mockResolvedValue(undefined);
+  const openShellDialog = vi.fn();
+  const sheetOpen = vi.fn();
+  const toastShow = vi.fn();
 
-  beforeEach(async () => {
-    isSignedIn.set(false);
-    isDeviceSession.set(false);
-    isAdmin.set(false);
-    storageMock = {
-      isAppDataSupported: true,
-      listConfigs: vi.fn().mockResolvedValue([
-        { scope: 'global', name: 'multi-test2' },
-        { scope: 'user', name: 'default' },
-        { scope: 'user', name: 'race-config' }
-      ]),
-      removeItem: vi.fn().mockResolvedValue(undefined),
-      getConfig: vi.fn().mockResolvedValue({ app: {}, dashboards: [], theme: {} }),
-      setConfig: vi.fn().mockResolvedValue(null)
-    };
-    toastMock = {
-      show: vi.fn()
-    };
-    configMock = {
-      currentDocument: storeSignal<unknown>({ app: { configVersion: 13 }, dashboards: [], theme: { themeName: '' } }),
-      replaceDocument: vi.fn().mockResolvedValue(true),
-      resetConfiguration: vi.fn().mockResolvedValue(true),
-      loadDemo: vi.fn().mockResolvedValue(true),
-      disablePathValidation: storeSignal(false),
-      setDisablePathValidation: vi.fn((disable: boolean) => configMock.disablePathValidation.set(disable))
-    };
-    signInIfNeeded.mockClear();
+  /** The action the bottom sheet closes with. */
+  const chooseInSheet = (key: string | undefined) => sheetOpen.mockReturnValue({ afterDismissed: () => of(key) });
 
-    await TestBed.configureTestingModule({
+  const render = () => {
+    TestBed.configureTestingModule({
       imports: [ConfigurationsTabComponent],
       providers: [
-        {
-          provide: AuthenticationService,
-          useValue: { isSignedIn, isDeviceSession, isAdmin, cancelDeviceAccessRequest: vi.fn() }
-        },
-        { provide: StorageService, useValue: storageMock },
-        { provide: ToastService, useValue: toastMock },
-        { provide: ConfigService, useValue: configMock },
-        { provide: SessionScopeService, useValue: { signInIfNeeded } }
+        { provide: ConfigService, useValue: config },
+        { provide: DataService, useValue: { dataStreamLost: lost } },
+        { provide: DialogService, useValue: { openShellDialog } },
+        { provide: MatBottomSheet, useValue: { open: sheetOpen } },
+        { provide: ToastService, useValue: { show: toastShow } }
       ]
-    })
-      .compileComponents();
-  });
+    });
+    const fixture = TestBed.createComponent(ConfigurationsTabComponent);
+    fixture.detectChanges();
+    return fixture;
+  };
+  const rows = (element: HTMLElement) => [...element.querySelectorAll<HTMLButtonElement>('button.row')];
+  const settle = async (fixture: ReturnType<typeof render>) => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
 
   beforeEach(() => {
-    fixture = TestBed.createComponent(ConfigurationsTabComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+    access.set(configAccessFor(sessionOf('user', { name: 'crew', level: 'readwrite' })));
+    lost.set({ lost: false });
+    config.editing.set(null);
+    vi.clearAllMocks();
+    config.openProfile.mockResolvedValue('ok');
   });
 
-  it('should be created', () => {
-    expect(component).toBeTruthy();
+  it('CF-C says it needs Read/Write access to a read-only session, and shows nothing else', () => {
+    access.set(configAccessFor(sessionOf('user', { name: 'guest', level: 'readonly' })));
+    const element = render().nativeElement as HTMLElement;
+
+    expect(element.textContent).toContain('Configurations needs Read/Write access.');
+    expect(rows(element)).toHaveLength(0);
   });
 
-  it('Advanced lets the widget options save invalid paths, until KIP restarts', async () => {
-    const toggle = fixture.nativeElement.querySelector('settings-section mat-slide-toggle button[role="switch"]') as HTMLButtonElement;
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
+  it('CF-B1 lists the profiles, the open one selected, and reads them again when the tab opens (CF-G4)', () => {
+    const element = render().nativeElement as HTMLElement;
 
-    toggle.click();
-    await fixture.whenStable();
-
-    expect(configMock.setDisablePathValidation).toHaveBeenCalledExactlyOnceWith(true);
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
-  });
-
-  describe('reset connection', () => {
-    const resetButton = (): HTMLButtonElement =>
-      fixture.nativeElement.querySelector('[data-action="reset-connection"]');
-
-    afterEach(() => localStorage.clear());
-
-    it('D18 gives this display a new id at once, and asks to sign in as a start would', () => {
-      const localConfig = TestBed.inject(LocalConfigService);
-      const id = localConfig.kipUUID();
-      localConfig.setSignInExpected(false);
-
-      resetButton().click();
-
-      expect(localConfig.kipUUID()).not.toBe(id);
-      expect(localConfig.signInExpected()).toBe(true);
-      expect(toastMock.show).toHaveBeenCalledWith('Connection settings reset.', 3000, true, 'confirmation');
-      expect(signInIfNeeded).toHaveBeenCalledOnce();
-    });
-
-    it('D17 is greyed for a display with device access, which keeps its id', () => {
-      const localConfig = TestBed.inject(LocalConfigService);
-      const id = localConfig.kipUUID();
-      signInAsDevice();
-      fixture.detectChanges();
-
-      expect(resetButton().disabled).toBe(true);
-      expect(localConfig.reset()).toBe(false);
-      expect(localConfig.kipUUID()).toBe(id);
-    });
-  });
-
-  it('derives auth state and config options from signals', async () => {
-    signInAsDevice(true);
-    fixture.detectChanges();
-    await Promise.resolve();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(component.isSignedIn()).toBe(true);
-    expect(component.saveConfigScope).toBe('global');
-    expect(storageMock.listConfigs).toHaveBeenCalled();
-  });
-
-  it('saves a non-admin device\'s backups to its own scope: only admins can write Global', async () => {
-    signInAsDevice(false);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.saveConfigScope).toBe('user');
-
-    expect(component.serverConfigOptions()).toEqual([
-      { scope: 'global', name: 'multi-test2', key: 'global::multi-test2' },
-      { scope: 'user', name: 'race-config', key: 'user::race-config' }
+    expect(config.refreshProfiles).toHaveBeenCalled();
+    expect(element.querySelector('settings-section:first-of-type h2')?.textContent).toBe('Profiles');
+    expect(element.querySelector('mat-button-toggle-group')).toBeNull();
+    expect(rows(element).map(row => [row.querySelector('.lead')?.textContent, row.querySelector('.name')?.textContent, row.getAttribute('aria-current')])).toEqual([
+      ['check_circle', 'Cruise', 'true'],
+      ['dashboard', 'Race', null]
     ]);
   });
 
-  it('deletes configuration using parsed key', () => {
-    component.deleteConfigByKey('global::multi-test2');
+  it('CF-B2 opens a profile from its actions, and says so', async () => {
+    chooseInSheet('open');
+    const fixture = render();
 
-    expect(storageMock.removeItem).toHaveBeenCalledWith('global', 'multi-test2');
+    rows(fixture.nativeElement)[1].click();
+    await settle(fixture);
+
+    const [, options] = sheetOpen.mock.calls[0];
+    expect(options.data.actions.map(({ key }: { key: string }) => key)).toEqual(['open', 'rename', 'duplicate', 'delete', 'download']);
+    expect(config.openProfile).toHaveBeenCalledWith('p-2');
+    expect(toastShow).toHaveBeenCalledWith('“Race” opened.', 3000, true, 'confirmation');
   });
 
-  it('shows error when delete key is invalid', () => {
-    component.deleteConfigByKey('');
+  it('CF-B2 gives the open profile no Open and no Delete', async () => {
+    chooseInSheet(undefined);
+    const fixture = render();
 
-    expect(toastMock.show).toHaveBeenCalledWith('Please select a valid configuration to delete.', 0, false, 'problem');
-    expect(storageMock.removeItem).not.toHaveBeenCalled();
+    rows(fixture.nativeElement)[0].click();
+    await settle(fixture);
+
+    expect(sheetOpen.mock.calls[0][1].data.actions.map(({ key }: { key: string }) => key)).toEqual(['rename', 'duplicate', 'download']);
   });
 
-  it('restores a saved configuration as the active one', async () => {
-    const saved = { app: { configVersion: 13 }, dashboards: [], theme: {} };
-    storageMock.getConfig.mockResolvedValueOnce(saved);
-    component.copyConfigForm.setValue({ sourceTarget: 'global::multi-test2' });
+  it('CF-B2 deletes a profile once asked, and says why when it fails', async () => {
+    chooseInSheet('delete');
+    openShellDialog.mockReturnValue(of(true));
+    config.deleteProfile.mockResolvedValue('failed');
+    const fixture = render();
 
-    await component.copyConfig();
+    rows(fixture.nativeElement)[1].click();
+    await settle(fixture);
 
-    expect(storageMock.getConfig).toHaveBeenCalledWith('global', 'multi-test2');
-    expect(configMock.replaceDocument).toHaveBeenCalledWith(saved);
-    expect(toastMock.show).toHaveBeenCalledWith('Configuration "multi-test2" restored.', 3000, true, 'confirmation');
+    expect(openShellDialog.mock.calls[0][0]).toMatchObject({ title: 'Delete “Race”?', action: 'Delete', focusAction: true });
+    expect(config.deleteProfile).toHaveBeenCalledWith('p-2');
+    expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('could not be saved'), 0, false, 'problem');
   });
 
-  it('confirms nothing when the configuration service refuses the replace: it tells why itself', async () => {
-    storageMock.getConfig.mockResolvedValueOnce({ app: { configVersion: 13 }, dashboards: [], theme: {} });
-    configMock.replaceDocument.mockResolvedValueOnce(false);
-    component.copyConfigForm.setValue({ sourceTarget: 'global::multi-test2' });
+  it('CF-B3 makes a new profile from what is chosen: None, the templates, Demo', async () => {
+    openShellDialog.mockReturnValue(of({ name: 'Regatta', source: 't-1' }));
+    const fixture = render();
 
-    await component.copyConfig();
+    fixture.nativeElement.querySelector('[data-action="new"]').click();
+    await settle(fixture);
 
-    expect(toastMock.show).not.toHaveBeenCalled();
+    const [dialog] = openShellDialog.mock.calls[0];
+    expect(dialog).toMatchObject({ title: 'New profile', action: 'Create' });
+    expect(dialog.inputs.taken).toEqual(['Cruise', 'Race']);
+    expect(dialog.inputs.sources).toEqual([
+      { value: 'empty', label: 'None' },
+      { value: 't-1', label: 'Boat standard', hint: 'Default' },
+      { value: 't-2', label: 'Anchor watch' },
+      { value: 'demo', label: 'Demo' }
+    ]);
+    expect(config.newProfile).toHaveBeenCalledWith('Regatta', { kind: 'template', id: 't-1' });
   });
 
-  it('confirms a reset and a demo once they are done', async () => {
-    await component.resetConfigToDefault();
-    await component.loadDemoConfig();
+  it('CF-G3 greys the actions and says so while the server is lost', () => {
+    lost.set({ lost: true });
+    const element = render().nativeElement as HTMLElement;
 
-    expect(toastMock.show).toHaveBeenCalledWith('Configuration reset to default.', 3000, true, 'confirmation');
-    expect(toastMock.show).toHaveBeenCalledWith('Demo configuration loaded.', 3000, true, 'confirmation');
+    expect(element.textContent).toContain('The Signal K server can’t be reached.');
+    expect(rows(element).every(row => row.disabled)).toBe(true);
   });
 
-  it('confirms nothing when a reset or a demo is refused', async () => {
-    configMock.resetConfiguration.mockResolvedValueOnce(false);
-    configMock.loadDemo.mockResolvedValueOnce(false);
+  describe('CF-B5 upload', () => {
+    /** Picks a file in the browser's picker. */
+    const pick = async (fixture: ReturnType<typeof render>, name: string, text: string) => {
+      const picker = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(picker, 'files', { value: [new File([text], name, { type: 'application/json' })], configurable: true });
+      picker.dispatchEvent(new Event('change'));
+      await vi.waitFor(() => expect(openShellDialog).toHaveBeenCalled());
+      await settle(fixture);
+    };
+    const kip5 = JSON.stringify({ name: 'Fleet', app: { configVersion: 13 }, theme: null, dashboards: [] });
 
-    await component.resetConfigToDefault();
-    await component.loadDemoConfig();
+    it('asks for the name, filled in from the file, then makes the profile and opens it', async () => {
+      openShellDialog.mockReturnValue(of({ name: 'Fleet' }));
+      const fixture = render();
 
-    expect(toastMock.show).not.toHaveBeenCalled();
+      await pick(fixture, 'fleet.json', kip5);
+
+      expect(openShellDialog.mock.calls[0][0]).toMatchObject({ title: 'Upload profile', inputs: { file: 'fleet.json', kind: 'KIP profile', name: 'Fleet', older: false, taken: ['Cruise', 'Race'], shown: 'Cruise' } });
+      expect(config.uploadProfile).toHaveBeenCalledWith(JSON.parse(kip5), 'Fleet', undefined);
+    });
+
+    it('CF-U2 says a file of an earlier KIP is updated, and names it after the file', async () => {
+      openShellDialog.mockReturnValue(of(false));
+      const fixture = render();
+
+      await pick(fixture, 'kip-4-backup.json', JSON.stringify({ app: { configVersion: 12 }, theme: null, dashboards: [] }));
+
+      expect(openShellDialog.mock.calls[0][0].inputs).toMatchObject({ kind: 'Earlier KIP configuration', older: true, name: 'kip-4-backup' });
+      expect(config.uploadProfile).not.toHaveBeenCalled();
+    });
+
+    it('says the name the engine gives when both are kept', async () => {
+      openShellDialog.mockReturnValue(of({ name: 'Race', choice: 'keep-both' }));
+      const fixture = render();
+
+      await pick(fixture, 'race.json', kip5);
+
+      expect(config.refreshProfiles).toHaveBeenCalled();
+      expect(config.uploadProfile).toHaveBeenCalledWith(JSON.parse(kip5), 'Race', 'keep-both');
+      await vi.waitFor(() => expect(toastShow).toHaveBeenCalledWith('“Race 2” uploaded and opened.', 3000, true, 'confirmation'));
+    });
+
+    it.each([
+      ['a too old KIP\'s', JSON.stringify({ app: { configVersion: 10 }, theme: null, dashboards: [] }), 'no longer supported'],
+      ['a newer KIP\'s', JSON.stringify({ app: { configVersion: 99 }, theme: null, dashboards: [] }), 'This file is from a newer version of KIP.'],
+      ['no KIP', 'notes', 'This file is not a KIP configuration.']
+    ])('makes nothing of %s file, and says why', async (_, text, why) => {
+      openShellDialog.mockReturnValue(of(false));
+      const fixture = render();
+
+      await pick(fixture, 'file.json', text);
+
+      expect(openShellDialog.mock.calls[0][0]).toMatchObject({ title: 'Can’t use this file', action: 'OK', noCancel: true, inputs: { refused: expect.stringContaining(why) } });
+      expect(config.uploadProfile).not.toHaveBeenCalled();
+    });
   });
 
-  it('confirms a download with the file name', () => {
-    const { createObjectURL, revokeObjectURL } = URL;
-    URL.createObjectURL = vi.fn(() => 'blob:kip');
-    URL.revokeObjectURL = vi.fn();
+  it('CF-B6 downloads a profile as a file named after it', async () => {
+    chooseInSheet('download');
+    const createObjectURL = vi.fn().mockReturnValue('blob:kip');
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    try {
-      component.downloadJsonConfig();
+    const fixture = render();
 
-      expect(click).toHaveBeenCalled();
-      expect(toastMock.show).toHaveBeenCalledWith('Configuration downloaded as KipConfig.json.', 3000, true, 'confirmation');
-    } finally {
-      click.mockRestore();
-      Object.assign(URL, { createObjectURL, revokeObjectURL });
-    }
+    rows(fixture.nativeElement)[1].click();
+    await settle(fixture);
+
+    expect(config.readProfile).toHaveBeenCalledWith('p-2');
+    expect((click.mock.instances[0] as unknown as HTMLAnchorElement).download).toBe('Race.json');
+    expect(toastShow).toHaveBeenCalledWith('Race.json downloaded.', 3000, true, 'confirmation');
+    click.mockRestore();
   });
 
-  it('uploads a configuration as the active one, on the server or in this browser', async () => {
-    const config = { app: { configVersion: 13 }, dashboards: [{ d: 1 }], theme: { t: 1 } };
-    const file = new File([JSON.stringify(config)], 'KipConfig.json', { type: 'application/json' });
-    const event = { target: { files: [file] } } as unknown as Event;
+  describe('admin', () => {
+    beforeEach(() => access.set(configAccessFor(sessionOf('user', { name: 'skipper', level: 'admin' }))));
 
-    component.uploadJsonConfig(event);
+    it('CF-S1 switches between the profiles and the templates, the default one marked', async () => {
+      const fixture = render();
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('settings-section:first-of-type h2')).toBeNull();
 
-    await vi.waitFor(() => expect(configMock.replaceDocument).toHaveBeenCalledWith(config));
-    expect(storageMock.setConfig).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('Configuration uploaded from KipConfig.json.', 3000, true, 'confirmation'));
-  });
+      element.querySelectorAll<HTMLButtonElement>('mat-button-toggle button')[1].click();
+      fixture.detectChanges();
 
-  it('refreshes the configuration list only after a delete completes', async () => {
-    storageMock.listConfigs.mockClear();
-    let resolveDelete!: () => void;
-    storageMock.removeItem.mockReturnValueOnce(new Promise<void>((resolve) => { resolveDelete = resolve; }));
+      expect(element.querySelector('.text')?.textContent).toBe('Starting points anyone can use for a new profile.');
+      expect(rows(element).map(row => row.querySelector('.sub')?.textContent ?? '')).toEqual(['Default template', '']);
+    });
 
-    const done = component.deleteConfig('global', 'multi-test2');
-    await Promise.resolve();
+    it('CF-A1 edits a template from its actions', async () => {
+      chooseInSheet('edit');
+      const fixture = render();
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('mat-button-toggle button')[1].click();
+      fixture.detectChanges();
 
-    // The list must not refresh until the server has actually removed the entry.
-    expect(storageMock.listConfigs).not.toHaveBeenCalled();
+      rows(fixture.nativeElement)[1].click();
+      await settle(fixture);
 
-    resolveDelete();
-    await done;
+      expect(sheetOpen.mock.calls[0][1].data.actions.map(({ key }: { key: string }) => key)).toEqual(['edit', 'rename', 'duplicate', 'delete', 'set-default', 'download']);
+      expect(config.editTemplate).toHaveBeenCalledWith('t-2');
+    });
 
-    expect(storageMock.listConfigs).toHaveBeenCalled();
-    expect(toastMock.show).toHaveBeenCalledWith('Configuration [multi-test2] deleted from [global] storage scope', 1000, false, 'confirmation');
-  });
+    it('CF-B2 offers to save one of the admin\'s profiles as a template', async () => {
+      chooseInSheet(undefined);
+      const fixture = render();
 
-  it('reports an error and skips the refresh when a delete fails', async () => {
-    storageMock.listConfigs.mockClear();
-    storageMock.removeItem.mockRejectedValueOnce(new Error('network down'));
+      rows(fixture.nativeElement)[1].click();
+      await settle(fixture);
 
-    await component.deleteConfig('global', 'multi-test2');
-
-    expect(toastMock.show).toHaveBeenCalledWith('Configuration [multi-test2] could not be deleted from [global] storage scope', 0, false, 'problem');
-    expect(storageMock.listConfigs).not.toHaveBeenCalled();
-  });
-
-  it('rejects an uploaded file that is not valid JSON', async () => {
-    signInAsDevice();
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const file = new File(['{ not valid json'], 'KipConfig.json', { type: 'application/json' });
-    const event = { target: { files: [file] } } as unknown as Event;
-
-    component.uploadJsonConfig(event);
-
-    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith('File does not contain valid JSON.', 0, false, 'problem'));
-    expect(configMock.replaceDocument).not.toHaveBeenCalled();
-  });
-
-  it('rejects an uploaded file that is not a JSON file', () => {
-    const file = new File(['hello'], 'notes.txt', { type: 'text/plain' });
-    const event = { target: { files: [file] } } as unknown as Event;
-
-    component.uploadJsonConfig(event);
-
-    expect(toastMock.show).toHaveBeenCalledWith('Please select a valid JSON file', 0, false, 'problem');
-    expect(configMock.replaceDocument).not.toHaveBeenCalled();
-  });
-
-  it('refreshes the configuration list after a successful save with refresh enabled', async () => {
-    storageMock.listConfigs.mockClear();
-
-    const saved = await component.saveConfig({ app: {}, dashboards: [], theme: {} } as never, 'global', 'my-backup');
-
-    expect(saved).toBe(true);
-    expect(storageMock.setConfig).toHaveBeenCalledWith('global', 'my-backup', expect.anything());
-    expect(storageMock.listConfigs).toHaveBeenCalled();
-  });
-
-  it('refuses to save to the reserved user/default scope without forceSave', async () => {
-    const saved = await component.saveConfig({ app: {}, dashboards: [], theme: {} } as never, 'user', 'default');
-
-    expect(saved).toBe(false);
-    expect(storageMock.setConfig).not.toHaveBeenCalled();
-    expect(toastMock.show).toHaveBeenCalledWith("Saving configuration with scope 'user' and name 'default' is not allowed.", 0, false, 'problem');
-  });
-
-  it('shows an error and does not restore when no configuration is selected', async () => {
-    component.copyConfigForm.setValue({ sourceTarget: '' });
-
-    await component.copyConfig();
-
-    expect(toastMock.show).toHaveBeenCalledWith('Please select a valid configuration to restore.', 0, false, 'problem');
-    expect(storageMock.getConfig).not.toHaveBeenCalled();
-  });
-
-  it('shows an error and does not reload when the source config cannot be retrieved', async () => {
-    storageMock.getConfig.mockRejectedValueOnce({ statusText: 'Not Found' });
-    component.copyConfigForm.setValue({ sourceTarget: 'global::multi-test2' });
-
-    await component.copyConfig();
-
-    expect(toastMock.show).toHaveBeenCalledWith('Cannot retrieve server configuration: Not Found', 0, false, 'problem');
-    expect(configMock.replaceDocument).not.toHaveBeenCalled();
-  });
-
-  it('surfaces the storage-requirements message on a 401 when listing configs', async () => {
-    storageMock.listConfigs.mockRejectedValueOnce({ status: 401, statusText: 'Unauthorized' });
-
-    component.getServerConfigList();
-
-    await vi.waitFor(() => expect(toastMock.show).toHaveBeenCalledWith(
-      expect.stringContaining('Storage Service: Unauthorized'), 0, false, 'problem'));
-  });
-
-  it('backs up and downloads the configuration as it is now, on the server or in this browser', () => {
-    const now = { app: { configVersion: 13, instanceName: 'Helm' }, dashboards: [{ id: 'd' }], theme: { themeName: '' } };
-    configMock.currentDocument.set(now);
-
-    expect(component.getActiveConfig()).toEqual(now);
+      expect(sheetOpen.mock.calls[0][1].data.actions.slice(-2)).toMatchObject([{ key: 'save-as-template', group: 2 }, { key: 'download', group: 2 }]);
+    });
   });
 });

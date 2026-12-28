@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
 import {
-  copiedConfig, demoConfig, duplicateName, examineUpload, readsDefaultTemplate, freshProfiles, nameProblem, profileName, sameName, startingConfig, uniqueName, uniqueNames,
+  copiedConfig, demoConfig, duplicateName, examineUpload, profileActions, readsDefaultTemplate, templateActions, freshProfiles, nameProblem, profileName, sameName, startingConfig, uniqueName, uniqueNames,
   upgradedProfiles, upgradedTemplates
 } from './config-rules';
 
@@ -80,8 +80,22 @@ describe('config rules', () => {
   it('CF-B5/CF-U2 says what a file uploaded is: this KIP\'s, an earlier one\'s, or one KIP cannot use', () => {
     expect(examineUpload({ name: ' Race ', ...config('a') })).toEqual({ kind: 'current', config: config('a'), name: 'Race' });
     expect(examineUpload({ ...config('a'), app: { configVersion: 12 } })).toMatchObject({ kind: 'older', name: null });
-    expect(examineUpload({ ...config('a'), app: { configVersion: 99 } })).toEqual({ kind: 'unusable', why: expect.stringContaining('newer') });
-    expect(examineUpload({ hello: 'world' })).toEqual({ kind: 'unusable', why: expect.stringContaining('not a KIP configuration') });
+    expect(examineUpload({ ...config('a'), app: { configVersion: 99 } })).toEqual({ kind: 'unusable', why: expect.stringContaining('newer'), reason: 'newer' });
+    expect(examineUpload({ hello: 'world' })).toEqual({ kind: 'unusable', why: expect.stringContaining('not a KIP configuration'), reason: 'not-kip' });
+    expect(examineUpload({ ...config('a'), app: { configVersion: 10 } })).toMatchObject({ kind: 'unusable', reason: 'too-old' });
+  });
+
+  it('CF-B2 gives the open profile no Open and no Delete, and an admin Save as template; Download is last', () => {
+    expect(profileActions({ open: false, shown: false, admin: false })).toEqual(['open', 'rename', 'duplicate', 'delete', 'download']);
+    expect(profileActions({ open: true, shown: true, admin: true })).toEqual(['rename', 'duplicate', 'save-as-template', 'download']);
+    // In the template mode, the profile left is not shown, and still the open one.
+    expect(profileActions({ open: true, shown: false, admin: false })).toEqual(['open', 'rename', 'duplicate', 'download']);
+  });
+
+  it('CF-A2/CF-A6 gives the template being edited no Edit and no Delete, and the default template\'s source Update and Remove', () => {
+    expect(templateActions({ editing: false, isDefault: false, changedSince: false })).toEqual(['edit', 'rename', 'duplicate', 'delete', 'set-default', 'download']);
+    expect(templateActions({ editing: true, isDefault: true, changedSince: false })).toEqual(['rename', 'duplicate', 'remove-default', 'download']);
+    expect(templateActions({ editing: false, isDefault: true, changedSince: true })).toEqual(['edit', 'rename', 'duplicate', 'delete', 'update-default', 'remove-default', 'download']);
   });
 
   describe('CF-U1 the upgrade from KIP 3 and 4', () => {

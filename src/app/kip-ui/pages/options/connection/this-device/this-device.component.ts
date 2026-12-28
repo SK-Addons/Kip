@@ -4,6 +4,9 @@ import { ErrorStateMatcher } from '@angular/material/core';
 import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
+import { MatButton } from '@angular/material/button';
+import { SessionScopeService } from '../../../../../core/session/session-scope.service';
+import { ToastService } from '../../../../../core/ui/toast.service';
 import { deviceNameRules } from '../../../../../core/config/device-name-rules';
 import { liveForm } from '../../../../../core/config/live-form';
 import { LocalConfigService } from '../../../../../core/config/local-config.service';
@@ -37,6 +40,7 @@ const NAME_PAUSE_MS = 500;
     MatError,
     MatInput,
     MatSlideToggle,
+    MatButton,
     SettingsSectionComponent,
     SettingsItemComponent,
     SettingsWarningComponent
@@ -47,6 +51,10 @@ export class ThisDeviceSettingsComponent {
   private readonly auth = inject(AuthenticationService);
   private readonly localConfig = inject(LocalConfigService);
   private readonly deviceAccess = inject(DeviceAccessService);
+  private readonly sessionScope = inject(SessionScopeService);
+  private readonly toast = inject(ToastService);
+  /** A device with device access keeps its connection settings: its token is tied to them. */
+  protected readonly canResetConnection = this.localConfig.canReset;
   /** Remote control publishes this device on the server: it needs Read/Write. */
   protected readonly canWrite = this.auth.canWrite;
   protected readonly form = liveForm(
@@ -73,4 +81,11 @@ export class ThisDeviceSettingsComponent {
       disabled(path.remoteControl, { when: () => !this.canWrite() });
     }
   );
+
+  /** Resets this device's connection settings; a user then signs in again, as at a start (L-C4). */
+  protected resetConnection(): void {
+    if (!this.localConfig.reset()) return;
+    this.toast.show('Connection settings reset.', 3000, true, 'confirmation');
+    void this.sessionScope.signInIfNeeded();
+  }
 }

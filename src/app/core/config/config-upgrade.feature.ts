@@ -17,6 +17,8 @@ export interface IUpgradeInput {
   /** The configuration as loaded: the older one, waiting for its upgrade. */
   document: Signal<IConfig | null>;
   profile: Signal<IEntryRef | null>;
+  /** The template being edited: no upgrade then, it would land in the profile. */
+  editing: Signal<IEntryRef | null>;
   _show(document: IConfig, profile: IEntryRef): void;
   loadReplaced(): Promise<TConfigLoad>;
   refreshTemplates(): Promise<boolean>;
@@ -100,7 +102,7 @@ export function withUpgrade(input: IUpgradeInput) {
          */
         async upgradeOwn(log: TUpgradeLog): Promise<IOwnUpgrade> {
           const document = input.document();
-          if (!input.access().canReplace || !document) return { outcome: 'refused', inUse: null };
+          if (!input.access().canReplace || !document || input.editing()) return { outcome: 'refused', inUse: null };
           const open = input.profile();
           // A profile of an older version: upgraded where it is.
           if (open) {

@@ -5,7 +5,8 @@ import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type { IConfigAccess } from './config-access';
 import type { ConfigWriterService } from './config-writer.service';
 import { IEntryRef, INamedConfig, named, newEntryId, PROFILES_KEY } from './config-entries';
-import { profileName } from './config-rules';
+import { profileActions, profileName } from './config-rules';
+import type { TConfigLoad } from './config-loader';
 import { collectionOperations, configRead, IShownEntry, shownEntries, TConfigOutcome, TNewSource, TUploadChoice } from './config-collection';
 
 /** What the profiles take from the rest of `ConfigService`. */
@@ -19,6 +20,10 @@ export interface IProfilesInput {
   _show(document: IConfig, profile: IEntryRef): void;
   /** Gives the open profile its new name. */
   _renamed(name: string): void;
+  /** The template being edited (CF-A1). */
+  editing: Signal<IEntryRef | null>;
+  /** Ends the template mode: the open profile comes back. */
+  doneEditing(): Promise<TConfigLoad | null>;
 }
 
 /**
@@ -35,6 +40,8 @@ export function withProfiles(input: IProfilesInput) {
     withMethods(store => {
       const storage = () => input._writer.profiles();
       const isOpen = (id: string): boolean => input.profile()?.id === id;
+      /** The open profile is what KIP shows, out of the template mode: what waits to be saved included. */
+      const isShown = (id: string): boolean => isOpen(id) && !input.editing();
       const refresh = async (): Promise<boolean> => {
         const listed = await storage().list();
         patchState(store, { profiles: shownEntries(listed) });
@@ -46,7 +53,7 @@ export function withProfiles(input: IProfilesInput) {
         list: store.profiles,
         refresh,
         // The open one as it shows: what waits to be saved included.
-        read: async id => isOpen(id) ? { ok: true, statusCode: 200, data: input.currentDocument() } : configRead(await storage().read(id))
+        read: async id => isShown(id) ? { ok: true, statusCode: 200, data: input.currentDocument() } : configRead(await storage().read(id))
       }, async id => configRead(await input._writer.templates().read(id)));
       const mayManage = (): boolean => input.access().canReplace;
 
@@ -80,7 +87,11 @@ export function withProfiles(input: IProfilesInput) {
          */
         async openProfile(id: string): Promise<TConfigOutcome> {
           if (!mayManage()) return 'refused';
-          if (isOpen(id)) return 'ok';
+          if (isOpen(id)) {
+            // Opening the admin's profile ends the template mode (CF-A1).
+            if (input.editing() && (await input.doneEditing())?.kind !== 'loaded') return 'failed';
+            return 'ok';
+          }
           await input._writer.flushNow();
           const read = await storage().read(id);
           if (!read.ok) return shared.failed(id);
@@ -141,7 +152,8 @@ export function withProfiles(input: IProfilesInput) {
          * @example await config.deleteProfile(id);
          */
         deleteProfile(id: string): Promise<TConfigOutcome> {
-          return mayManage() && !isOpen(id) ? shared.remove(id) : Promise.resolve('refused');
+          const allowed = profileActions({ open: isOpen(id), shown: isShown(id), admin: false }).includes('delete');
+          return mayManage() && allowed ? shared.remove(id) : Promise.resolve('refused');
         },
 
         /**
@@ -168,7 +180,7 @@ export function withProfiles(input: IProfilesInput) {
          */
         async readProfile(id: string): Promise<ISkHttpResult<INamedConfig>> {
           const open = input.profile();
-          if (open?.id === id) return { ok: true, statusCode: 200, data: named(profileName(open.name), input.currentDocument()) };
+          if (open && isShown(id)) return { ok: true, statusCode: 200, data: named(profileName(open.name), input.currentDocument()) };
           const read = await storage().read(id);
           const document = configRead(read);
           if (!read.ok || !document.ok) return document.ok ? read as ISkHttpResult<never> : document;

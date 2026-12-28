@@ -30,13 +30,8 @@ const PROTECTED = [
   },
   {
     imports: [{ module: 'core/config/application-data-api-client.service' }],
-    owners: [CONFIG_WRITER, 'core/config/storage.service.ts', 'core/session/sign-in-check.service.ts', SESSION_PROVIDERS],
+    owners: [CONFIG_WRITER, 'core/session/sign-in-check.service.ts', SESSION_PROVIDERS],
     message: 'Only the configuration storage uses applicationData: go through ConfigService.'
-  },
-  {
-    imports: [{ module: 'core/config/storage.service' }],
-    owners: ['kip-ui/pages/options/configurations/configurations-tab.component.ts', SESSION_PROVIDERS],
-    message: 'StorageService only serves the Configurations tab: go through ConfigService.'
   },
   {
     injected: [{ service: 'ConfigService', methods: ['load'] }],

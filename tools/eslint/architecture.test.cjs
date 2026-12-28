@@ -30,7 +30,6 @@ const REFUSED = {
   'a named export of it': ['core/config/probe.ts', `export { BrowserProfiles } from './config-targets';`],
   'the applicationData client': ['core/dashboard/probe.ts', `import { ApplicationDataApiClientService } from '../config/application-data-api-client.service';`],
   'the reads with a token': [PAGE, `import { tokenReader } from '${CORE}/config/application-data-api-client.service';`],
-  'StorageService in another page': [PAGE, `import { StorageService } from '${CORE}/config/storage.service';`],
   'a second store': ['core/data/probe.ts', `import { signalStore } from '@ngrx/signals';`],
   'localStorage': [PAGE, `export const x = () => localStorage.setItem('a', 'b');`],
   'localStorage through window': ['widgets/label/probe.ts', `export const x = () => window.localStorage.getItem('a');`],

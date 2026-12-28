@@ -17,11 +17,13 @@ let nextId = 0;
   selector: 'settings-section',
   templateUrl: './settings-section.component.html',
   styleUrl: './settings-section.component.scss',
-  host: { role: 'group', '[attr.aria-labelledby]': 'titleId' }
+  host: { role: 'group', '[attr.aria-labelledby]': 'label() ? titleId : null', '[attr.aria-label]': 'label() ? null : name()' }
 })
 export class SettingsSectionComponent {
-  /** The title of the group. */
-  public readonly label = input.required<string>();
+  /** The title of the group; none when something above names it, such as a switch of lists. */
+  public readonly label = input<string>();
+  /** What the group is called for a screen reader, when it has no title. */
+  public readonly name = input<string>();
   /** What the group is for, under its title. */
   public readonly text = input<string>();
 

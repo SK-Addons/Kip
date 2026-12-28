@@ -21,7 +21,7 @@ const RETRY_DELAYS_MS = [5_000, 15_000, 60_000];
 const NOT_SAVED_NOTICE_AFTER_MS = 60_000;
 const NOT_SAVED_MESSAGE = 'Changes not saved: the server cannot be reached. KIP keeps trying.';
 const REFUSED_MESSAGE = 'Changes not saved: the server refused them.';
-const BROWSER_REFUSED_MESSAGE = 'Changes not saved: this browser cannot keep them.';
+const BROWSER_REFUSED_MESSAGE = 'Changes not saved: this browser’s storage is full or unavailable.';
 
 type TChange = IConfigOperation | IDashboardsOperation;
 

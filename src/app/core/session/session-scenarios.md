@@ -3,7 +3,7 @@
 The sign-in, access and configuration-storage behaviour KIP supports. Code in `core/session/` (session,
 SSO, interceptor, where the configuration goes), `kip-ui/session/` (sign-in, device access and first-start
 dialogs), `app-network-init.service.ts`,
-`storage.service.ts`, `signalk-requests.service.ts`, `core/config/` (the configuration engine, and this
+`signalk-requests.service.ts`, `core/config/` (the configuration engine, and this
 display's id and sign-in choice) and the Sign-in section follows this file. When a change
 contradicts it, decide first whether the scenario or the code changes; a scenario and its test change
 together. Each combination (`C3`), use case (`U-B3`) and event (`E4`) has an id that its test names.

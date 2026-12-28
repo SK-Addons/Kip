@@ -11,7 +11,6 @@ paths:
   - "src/app/core/config/config-writer*"
   - "src/app/core/config/config.service*"
   - "src/app/core/config/local-config*"
-  - "src/app/core/config/storage*"
   - "src/app/core/config/upgrade/**"
   - "src/app/core/signalk/signalk-requests.service.ts"
   - "src/app/core/signalk/signalk-delta.service.ts"

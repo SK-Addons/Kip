@@ -1,0 +1,8 @@
+// A long name breaks rather than leaves the sheet.
+.name {
+  overflow-wrap: anywhere;
+}
+
+mat-divider {
+  margin: 8px 0;
+}

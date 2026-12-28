@@ -1,89 +1,100 @@
-.flex-item-reset {
-  flex: 1 1 100%;
+@use '../../../../../styles-common/options';
+@use '../../../../../styles-common/tile';
+
+// The switch of the lists, as wide as a phone's screen, 420px on a larger one (CF-S1).
+.view {
+  width: 420px;
+  max-width: 100%;
+  margin: 0;
+
+  mat-button-toggle {
+    flex: 1 1 0;
+  }
 }
 
-h3 {
-  margin-top: 5px;
+.empty {
+  margin: 0;
+  padding: 16px;
+  border-radius: var(--mat-sys-corner-large);
+  background: var(--mat-sys-surface-container-high);
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
 }
 
-a {
-  font-size: 14px;
-}
-a:hover {
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-a:link, a:visited {
-  color: var(--mat-sys-primary);
-  text-decoration: none;
-}
-
-.no-token-notice {
-  height: 58px;
-  contain: content;
-  text-align: center;
-  font-style: italic;
-}
-
-.btn-div {
-  align-self: center;
-}
-
-.adv-btn {
+// A block of the segmented list, with a tile's states. The open profile, or the template being edited, is the selected
+// item.
+.row {
+  @include tile.tile(var(--mat-sys-primary));
+  @include options.segment;
   width: 100%;
+  min-height: 56px;
+  padding: 8px 24px 8px 16px;
+  border: 0;
+  color: var(--mat-sys-on-surface);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  text-align: start;
+  font: inherit;
+
+  &:first-of-type {
+    @include options.segment-first;
+  }
+
+  &:last-of-type {
+    @include options.segment-last;
+  }
+
+  .lead, .more {
+    flex: none;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &.selected {
+    background-color: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+
+    .lead, .more, .sub {
+      color: var(--mat-sys-on-secondary-container);
+    }
+
+    .name {
+      font-weight: 500;
+    }
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.38;
+  }
 }
 
-.config-operation-container {
-  display: grid;
-  grid-template-columns: [col-start] auto [col1-end] min-content [col2-end];
-  grid-template-rows: [row-start] max-content [row1-end] max-content [row2-end];
-  grid-template-areas:
-    "download-txt download-btn"
-    "upload-txt upload-btn"
-    "demo-txt demo-btn"
-    "reset-txt reset-btn"
-    "config-txt config-btn";
-  row-gap: 20px;
-  column-gap: 10px;
+.names {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.upload-txt {
-  grid-area: upload-txt;
+.name {
+  font: var(--mat-sys-body-large);
+  overflow-wrap: anywhere;
 }
 
-.upload-btn {
-  grid-area: upload-btn;
+.sub {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
 }
 
-.download-txt {
-  grid-area: download-txt;
+.buttons {
+  display: flex;
+  margin-top: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-.download-btn {
-  grid-area: download-btn;
-}
-
-.demo-txt {
-  grid-area: demo-txt;
-}
-
-.demo-btn {
-  grid-area: demo-btn;
-}
-
-.reset-txt {
-  grid-area: reset-txt;
-}
-
-.reset-btn {
-  grid-area: reset-btn;
-}
-
-.config-txt {
-  grid-area: config-txt;
-}
-
-.config-btn {
-  grid-area: config-btn;
+// The browser's own file picker, opened by Upload.
+.picker {
+  display: none;
 }

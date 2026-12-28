@@ -35,7 +35,7 @@ test('D18 resetting the connection gives this display a new id at once, without 
   const kip = await startKip(page);
   const id = await kipUUID(page);
 
-  await openKip(page, 'options/configurations');
+  await openKip(page, 'options/connection');
   await action(page, 'reset-connection').click();
 
   await expect.poll(() => kipUUID(page)).not.toBe(id);

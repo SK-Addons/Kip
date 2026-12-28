@@ -18,8 +18,6 @@ export const TEMPLATES_KEY = 'templates';
 export const DEFAULT_TEMPLATE_KEY = 'defaultTemplate';
 /** The member of Global's file that holds the id of the template the default template was set from. */
 export const DEFAULT_TEMPLATE_SOURCE_KEY = 'defaultTemplateSource';
-/** The members the engine keeps in a file: they are no named configurations of the file's top level. */
-export const ENGINE_MEMBERS: ReadonlySet<string> = new Set([ACTIVE_PROFILE_KEY, PROFILES_KEY, TEMPLATES_KEY, DEFAULT_TEMPLATE_KEY, DEFAULT_TEMPLATE_SOURCE_KEY]);
 /** The key of this browser's index of its profiles (S4): the open one, and their ids. */
 export const BROWSER_PROFILES_KEY = 'kipProfiles';
 /** The start of the key of each profile this browser keeps, followed by its id. */
@@ -75,6 +73,29 @@ export function newEntryId(collection: TCollection): string {
  */
 export function profileAt(id: string): IEntryLocation {
   return { collection: PROFILES_KEY, id };
+}
+
+/**
+ * Where a template is.
+ *
+ * @param id The template.
+ * @returns Its location.
+ * @example writer.discard(templateAt(id));
+ */
+export function templateAt(id: string): IEntryLocation {
+  return { collection: TEMPLATES_KEY, id };
+}
+
+/**
+ * Where what KIP shows is: the template being edited, else the open profile.
+ *
+ * @param editing The template being edited.
+ * @param profile The open profile.
+ * @returns Its location; null when it is neither, a configuration whose changes are not saved.
+ * @example const at = shownAt(store.editing(), store.profile());
+ */
+export function shownAt(editing: IEntryRef | null, profile: IEntryRef | null): IEntryLocation | null {
+  return editing ? templateAt(editing.id) : profile ? profileAt(profile.id) : null;
 }
 
 /**

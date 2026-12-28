@@ -20,6 +20,7 @@ import { SidebarsService } from '../../../core/ui/sidebars.service';
 import { GestureDirective } from '../../../core/input/gesture.directive';
 import { MenuActionsComponent } from '../../menus/menu-actions/menu-actions.component';
 import { MenuNotificationsComponent } from '../../menus/menu-notifications/menu-notifications.component';
+import { TemplateBannerComponent } from '../template-banner/template-banner.component';
 
 /** Time the notifications side bar takes to close: the alarm badge opens after it. */
 const BADGE_OPEN_DELAY_MS = 300;
@@ -33,7 +34,7 @@ const BADGE_OPEN_DELAY_MS = 300;
   selector: 'kip-session-shell',
   templateUrl: './session-shell.component.html',
   styleUrl: './session-shell.component.scss',
-  imports: [MenuNotificationsComponent, MenuActionsComponent, RouterOutlet, MatSidenavModule, GestureDirective, MatProgressSpinnerModule]
+  imports: [MenuNotificationsComponent, MenuActionsComponent, RouterOutlet, MatSidenavModule, GestureDirective, MatProgressSpinnerModule, TemplateBannerComponent]
 })
 export class SessionShellComponent {
   private readonly config = inject(ConfigService);
@@ -66,7 +67,7 @@ export class SessionShellComponent {
       inject(ToastService).show('This display\'s device access was removed or has expired. Request it again in Options › Connection, or sign in.', 0, false, 'issue');
     }
 
-    // The whole configuration replaced while KIP shows it (Reset, Demo, Restore, an upgrade): it opens on its first
+    // The whole configuration replaced while KIP shows it (another profile opened or uploaded, the demo, an upgrade): it opens on its first
     // dashboard. One replaced before (a first start) is the one the session opens with, on the page asked for.
     const openedWith = this.config.replaced();
     effect(() => {

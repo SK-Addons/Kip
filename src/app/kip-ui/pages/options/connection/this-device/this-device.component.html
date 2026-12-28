@@ -19,4 +19,16 @@
       <span class="settings-hint">Let other KIP devices view and control this one.</span>
     </mat-slide-toggle>
   </settings-item>
+  <settings-item>
+    @if (!canResetConnection()) {
+      <settings-warning>This device has device access, which depends on its connection settings. Remove device access in Sign-in before resetting them.</settings-warning>
+    }
+    <div class="reset">
+      <span class="reset-text">
+        Reset connection settings
+        <span class="settings-hint">Clears this device’s name, Remote Control and sign-in choice. Your profiles are kept.</span>
+      </span>
+      <button matButton="tonal" type="button" data-action="reset-connection" [disabled]="!canResetConnection()" (click)="resetConnection()">Reset</button>
+    </div>
+  </settings-item>
 </settings-section>

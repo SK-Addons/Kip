@@ -1,0 +1,12 @@
+<mat-action-list [attr.aria-label]="'Actions for ' + data.name">
+  <div mat-subheader class="name">{{ data.name }}</div>
+  @for (action of data.actions; track action.key; let index = $index) {
+    @if (index > 0 && action.group !== data.actions[index - 1].group) {
+      <mat-divider />
+    }
+    <button mat-list-item type="button" [attr.data-action]="action.key" (click)="choose(action.key)">
+      <mat-icon matListItemIcon>{{ action.icon }}</mat-icon>
+      <span>{{ action.label }}</span>
+    </button>
+  }
+</mat-action-list>

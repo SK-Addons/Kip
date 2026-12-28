@@ -7,7 +7,7 @@ Where KIP stores your configuration depends on whether you are signed in to the 
 
 At first start, KIP asks you to sign in when the server's security is on. Enter a Signal K user and password, or choose **Continue without signing in** when the server lets anyone read its data. KIP remembers the choice. To sign in, out, or as another user later, use the **Sign-in** section of **Options › Connection**. See "Creating a Signal K user" below to create a user.
 
-You can manage your configurations using the **Configurations** page, accessible from the right menu. Depending on whether you are signed in, different management options are available.
+Your dashboards, their widgets and your settings are a **profile**. You can keep several profiles and switch between them in **Options › Configurations** (see "Profiles" below).
 
 ## Signing In
 
@@ -30,54 +30,53 @@ To log in to Signal K, you must first create a user. Follow these steps to creat
 1. Navigate to the Signal K server's **Security > Users** menu.
 2. Click **Add** to create a new user.
 3. Provide a **User ID** and **Password** for the user.
-4. Assign **Read/Write** permissions at a minimum. To allow access to the Global storage scope, assign **Admin** permissions as well.
+4. Assign **Read/Write** permissions at a minimum. To manage the templates of the boat, assign **Admin** permissions.
 5. Click **Apply** to save the new user.
 
-## Signed In
+## Profiles
 
->In this mode, your configuration is shared across all devices **as long as you authenticate to Signal K using the same User ID**. It's that simple!
+A profile holds your dashboards, their widgets and your settings. Every change is saved at once into the profile that is open. In **Options › Configurations**, the open profile is the selected one, with a check. Tap a profile to see its actions:
 
-On the **Configurations** page, you can perform the following actions:
+- **Open**: KIP shows its dashboards, without reloading.
+- **Rename**, **Duplicate** (adds "<name> copy") and **Delete**. The open profile cannot be deleted.
+- **Download**: saves the profile as a file, named after it.
 
-- **Backup**: Save the currently active configuration. Backups can be created in different scopes (see below for details).
-- **Delete**: Permanently delete a backup configuration. This action is irreversible.
-- **Restore**: Replace the active configuration with a selected backup; KIP shows it at once, on its first dashboard. It is recommended to back up your active configuration before restoring, to avoid losing it.
+**New** makes a profile and opens it. Give it a name, and choose what it starts from: **None** (an empty profile), a template of the boat (the default one is marked **Default**), or **Demo**, KIP's sample dashboards.
 
-### Storage Scopes
+**Upload** takes a file from your device: a profile downloaded from KIP, or a configuration of an earlier version of KIP, which KIP updates. When a profile of the same name exists, choose **Replace** to put the file in its place, or **Keep both**. KIP says when it cannot use a file, for example one of a newer version of KIP.
 
-When signed in, you can save and retrieve configuration backups from different storage scopes. Think of storage scopes as separate folders:
+Where your profiles are kept follows how you use KIP: signed in, on the Signal K server under your user, so they follow you on every device where you sign in; with device access, on the server under the device; otherwise, in this browser only. A Read only user has no **Configurations** tab: their changes last until KIP reloads.
 
-- **User Scope**: Each user has their own private storage space. Users cannot access or view each other's storage.
-- **Global Scope**: Shared by everyone on the server. Only users with Signal K "Admin" permissions can save to it; everyone can read it.
+The settings of the connection itself, such as this device's name and Remote Control, belong to the device, not to a profile. **Reset** in **Options › Connection › This device** clears them; the profiles stay.
 
-### Default Configuration Template
+## Templates
 
-An admin can choose the configuration people start with. Arrange the dashboards, then save the active configuration to the **Global** scope with the name `defaultConfigTemplate`. KIP then uses it:
+An admin also sees **Profiles | Templates** at the top of **Options › Configurations**. Templates are starting points anyone can use for a new profile.
 
-- when a user creates their first configuration on the server;
-- for read-only users who have no configuration of their own (they can rearrange it, but changes are not saved);
-- the first time someone opens KIP without signing in, when the server allows it.
+- **New** in Templates makes a template and opens it to edit. **Edit** works on a template the same way: KIP shows the template's dashboards in place of your profile, and a banner on every page says which template you are editing. Every change goes into the template. **Done** gives your profile back, as it was.
+- **Save as template**, in the actions of one of your profiles, makes a template of a copy of it.
+- **Upload** in Templates adds a template from a file; **Download** saves one.
 
-Changing the template later does not change configurations already created. Without a template, KIP starts from a blank configuration.
+### Default Template
 
-## Planning Configurations
+**Set as default template** copies a template into the default template: what a newcomer starts from.
 
-If you sign in with the same user, your configuration will be consistent across all devices and browsers. 
+- a user or a device that has no profile yet on the server;
+- a read-only user without a profile of their own (they can rearrange it, but nothing is saved);
+- the first time someone opens KIP without signing in, when the server lets anyone read.
 
-To manage configurations for different devices, stations, or roles, you can create separate Signal K users, each with their own configurations. This approach allows you to tailor configurations to specific use cases. Plan carefully to take full advantage of KIP's flexible configuration management.
+Editing a template later does not change the default template: its row then says **changed since it was set**, and **Update the default template** copies it again. **Remove as default template**, or deleting its template, makes newcomers start from an empty profile. Profiles already made never change.
 
-## Local Storage
+To give several boats the same start, download the template on one boat, then on each other boat upload it in Templates and set it as the default template.
 
-If you do not sign in to the server, KIP saves and retrieves configuration changes using your browser's local storage. In this mode:
+## Updating From KIP 3 or 4
 
-- Each browser instance has its own independent configuration.
-- Configurations **cannot be shared** between different devices or browsers.
-- Configuration management is limited to downloading and uploading configuration files.
+At the first start after the update, KIP finds the configuration of the earlier version and asks: **Upgrade** or **Start fresh**. Upgrade makes your configuration in use your profile, "My profile", and your other saved configurations profiles under their names. An admin is asked a second time, for the shared configurations of the server: upgraded, they become templates. The earlier configuration stays as it was.
 
-## Advanced Operations
+## Start Fresh
 
-Use advanced operations with caution. All changes affect your active configuration in real time and are irreversible.
+When KIP cannot use your configuration, for example one saved by a newer version of KIP, it asks whether to **Start fresh**: your profiles are replaced by one new "My profile", made from the default template, or empty without one. Nothing of the old ones is kept.
 
-KIP separates configuration into two parts:
-1. **Server Connection**: This configuration is always stored locally in your browser and is never shared. It is used in the **Connection** tab of the **Settings** page.
-2. **Application Settings**: This includes the configuration settings you can back up, delete, and restore with the **Configurations** page. It contains all dashboards, widgets and other configuration settings.
+## Advanced
+
+**Allow saving widgets with invalid paths**, at the end of **Options › Configurations**, lets a widget keep a path the Signal K server does not send. It is for development and troubleshooting, and turns off again when KIP restarts.

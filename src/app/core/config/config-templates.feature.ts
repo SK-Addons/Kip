@@ -5,9 +5,9 @@ import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type { IConfigAccess } from './config-access';
 import type { ConfigWriterService } from './config-writer.service';
-import { configOf, INamedConfig, named, newEntryId, TEMPLATES_KEY } from './config-entries';
-import { copiedConfig, profileName, uniqueName } from './config-rules';
-import { collectionOperations, configRead, IShownEntry, shownEntries, TConfigOutcome, TNewSource, TUploadChoice } from './config-collection';
+import { configOf, IEntryRef, INamedConfig, named, newEntryId, TEMPLATES_KEY } from './config-entries';
+import { copiedConfig, profileName, templateActions, uniqueName } from './config-rules';
+import { collectionOperations, configRead, editableTemplate, IShownEntry, shownEntries, TConfigOutcome, TNewSource, TUploadChoice } from './config-collection';
 
 /**
  * The default template as the Templates list shows it (CF-A6): the template it was set from, and whether that one
@@ -24,6 +24,14 @@ export interface ITemplatesInput {
   access: Signal<IConfigAccess>;
   /** A profile as it is now, with its name. */
   readProfile(id: string): Promise<ISkHttpResult<INamedConfig>>;
+  /** The template being edited (CF-A1). */
+  editing: Signal<IEntryRef | null>;
+  /** What KIP shows, as it is now. */
+  currentDocument: Signal<IConfig>;
+  /** Shows a template to edit in place of the profile. */
+  _edit(document: IConfig, template: IEntryRef): void;
+  /** Gives the template being edited its new name. */
+  _renamedTemplate(id: string, name: string): void;
 }
 
 /**
@@ -39,7 +47,9 @@ export function withTemplates(input: ITemplatesInput) {
     withState<{ templates: IShownEntry[] | null; defaultTemplate: IDefaultTemplateState | null }>({ templates: null, defaultTemplate: null }),
     withMethods(store => {
       const storage = () => input._writer.templates();
-      const readTemplate = async (id: string) => configRead(await storage().read(id));
+      // The one being edited as it shows: what waits to be saved included.
+      const readTemplate = async (id: string): Promise<ISkHttpResult<IConfig>> =>
+        input.editing()?.id === id ? { ok: true, statusCode: 200, data: input.currentDocument() } : configRead(await storage().read(id));
 
       /** The default template and whether its source changed since it was set (CF-A6). */
       const readDefaultState = async (): Promise<IDefaultTemplateState | null> => {
@@ -60,6 +70,11 @@ export function withTemplates(input: ITemplatesInput) {
       const refresh = async (): Promise<boolean> => (await Promise.all([refreshList(), refreshDefault()]))[0];
       const shared = collectionOperations({ collection: TEMPLATES_KEY, storage, list: store.templates, refresh: refreshList, read: readTemplate }, readTemplate);
       const mayWrite = (): boolean => input.access().canWriteGlobal;
+      /** Enters the template mode: what waits for what KIP shows is saved first. */
+      const edit = async (id: string, name: string, config: IConfig): Promise<void> => {
+        await input._writer.flushNow();
+        input._edit(config, { id, name });
+      };
       const refused = (): Promise<TConfigOutcome> => Promise.resolve('refused');
 
       /** Saves a whole template, then reads the list again; the default template's state too, when it is its source. */
@@ -79,6 +94,23 @@ export function withTemplates(input: ITemplatesInput) {
         refreshTemplates: refresh,
 
         /**
+         * A template, with its name, for Download (CF-B6): the one being edited as it shows.
+         *
+         * @param id The template.
+         * @returns It, or the failure.
+         * @example const template = await config.readTemplate(id);
+         */
+        async readTemplate(id: string): Promise<ISkHttpResult<INamedConfig>> {
+          // The one being edited as it shows (`readTemplate`), under its name.
+          const editing = input.editing();
+          if (editing?.id === id) return { ok: true, statusCode: 200, data: named(profileName(editing.name), input.currentDocument()) };
+          const read = await storage().read(id);
+          const config = configRead(read);
+          if (!read.ok || !config.ok) return config.ok ? read as ISkHttpResult<never> : config;
+          return { ok: true, statusCode: 200, data: named(profileName(read.data.name), config.data) };
+        },
+
+        /**
          * Makes a template (CF-A3).
          *
          * @param name Its name.
@@ -91,7 +123,32 @@ export function withTemplates(input: ITemplatesInput) {
           const problem = await shared.checkName(name);
           if (problem) return problem;
           const config = await shared.sourceConfig(source);
-          return typeof config === 'string' ? config : save(newEntryId(TEMPLATES_KEY), name.trim(), config);
+          if (typeof config === 'string') return config;
+          const id = newEntryId(TEMPLATES_KEY);
+          const outcome = await save(id, name.trim(), config);
+          // Made, the admin edits it (CF-A3).
+          if (outcome === 'ok') await edit(id, name.trim(), config);
+          return outcome;
+        },
+
+        /**
+         * Edits a template (CF-A1): KIP shows it in place of the admin's profile, without reloading, and saves every
+         * change into it. What waits for the profile is saved first; `doneEditing()` gives the profile back.
+         *
+         * @param id The template.
+         * @returns How it ended.
+         * @example await config.editTemplate(id);
+         */
+        async editTemplate(id: string): Promise<TConfigOutcome> {
+          if (!mayWrite()) return 'refused';
+          if (input.editing()?.id === id) return 'ok';
+          // What KIP shows is saved meanwhile.
+          const [read] = await Promise.all([storage().read(id), input._writer.flushNow()]);
+          if (!read.ok) return shared.failed(id);
+          const config = editableTemplate(read);
+          if (!config) return 'unusable';
+          input._edit(config, { id, name: profileName(read.data.name) });
+          return 'ok';
         },
 
         /**
@@ -102,8 +159,11 @@ export function withTemplates(input: ITemplatesInput) {
          * @returns How it ended.
          * @example await config.renameTemplate(id, 'Club');
          */
-        renameTemplate(id: string, name: string): Promise<TConfigOutcome> {
-          return mayWrite() ? shared.rename(id, name) : refused();
+        async renameTemplate(id: string, name: string): Promise<TConfigOutcome> {
+          if (!mayWrite()) return 'refused';
+          const outcome = await shared.rename(id, name);
+          if (outcome === 'ok') input._renamedTemplate(id, name.trim());
+          return outcome;
         },
 
         /**
@@ -118,16 +178,20 @@ export function withTemplates(input: ITemplatesInput) {
         },
 
         /**
-         * Deletes a template (CF-A2). The default template stays: it is a copy.
+         * Deletes a template (CF-A2), and the default template when it was set from it (CF-A6).
          *
          * @param id The template.
          * @returns How it ended.
          * @example await config.deleteTemplate(id);
          */
         async deleteTemplate(id: string): Promise<TConfigOutcome> {
-          if (!mayWrite()) return 'refused';
-          const outcome = await shared.remove(id);
-          if (store.defaultTemplate()?.sourceId === id) await refreshDefault();
+          const isSource = store.defaultTemplate()?.sourceId === id;
+          const allowed = templateActions({ editing: input.editing()?.id === id, isDefault: isSource, changedSince: false }).includes('delete');
+          if (!mayWrite() || !allowed) return 'refused';
+          let outcome = await shared.remove(id);
+          // The default template goes with the template it was set from: newcomers start empty (CF-A6).
+          if (outcome === 'ok' && isSource && !(await storage().removeDefault()).ok) outcome = 'failed';
+          if (isSource) await refreshDefault();
           return outcome;
         },
 
@@ -143,7 +207,11 @@ export function withTemplates(input: ITemplatesInput) {
         async uploadTemplate(value: unknown, name: string, choice?: TUploadChoice): Promise<TConfigOutcome> {
           if (!mayWrite()) return 'refused';
           const placed = await shared.placeUpload(value, name, choice);
-          return typeof placed === 'string' ? placed : save(placed.id, placed.name, placed.config);
+          if (typeof placed === 'string') return placed;
+          const outcome = await save(placed.id, placed.name, placed.config);
+          // Replacing the template being edited shows its new dashboards.
+          if (outcome === 'ok' && input.editing()?.id === placed.id) input._edit(placed.config, { id: placed.id, name: placed.name });
+          return outcome;
         },
 
         /**

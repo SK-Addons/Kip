@@ -18,6 +18,12 @@ class HostComponent {
   text: string | undefined = 'Night mode keeps the screen readable in the dark.';
 }
 
+@Component({
+  imports: [SettingsSectionComponent],
+  template: `<settings-section name="Profiles" text="Keep other setups."><p>A row</p></settings-section>`
+})
+class UntitledHostComponent {}
+
 describe('SettingsSectionComponent', () => {
   function render(text?: string) {
     const fixture = TestBed.createComponent(HostComponent);
@@ -46,5 +52,15 @@ describe('SettingsSectionComponent', () => {
 
   it('shows no text when the group has none', () => {
     expect(render(undefined).querySelector('p')).toBeNull();
+  });
+
+  it('is named by its name when something above gives its title, such as a switch of lists', () => {
+    const fixture = TestBed.createComponent(UntitledHostComponent);
+    fixture.detectChanges();
+    const section = fixture.nativeElement.querySelector('settings-section') as HTMLElement;
+
+    expect(section.querySelector('h2')).toBeNull();
+    expect(section.getAttribute('aria-label')).toBe('Profiles');
+    expect(section.hasAttribute('aria-labelledby')).toBe(false);
   });
 });
