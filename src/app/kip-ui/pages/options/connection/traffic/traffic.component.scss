@@ -1,3 +1,4 @@
+@use '../../../../../../styles-common/options';
 @use '../../../../../../styles-common/settings-card';
 
 :host {
@@ -33,9 +34,8 @@
 }
 
 .details {
-  font: var(--mat-sys-body-small);
+  @include options.item-detail;
   font-variant-numeric: tabular-nums;
-  color: var(--mat-sys-on-surface-variant);
 }
 
 .graph {

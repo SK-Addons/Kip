@@ -1,4 +1,5 @@
 @use '../../../../styles-common/header-bar';
+@use '../../../../styles-common/help-text';
 
 // Same header as KIP's other dialogs: title on the left, close button on the right.
 .dialogue-header {
@@ -11,9 +12,8 @@
 
 // Descriptions as secondary text (on-surface-variant), as in the sign-in dialog and the Sign-in section.
 .description {
-  margin: 0 0 8px;
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface-variant);
+  @include help-text.section-text;
+  margin-bottom: 8px;
 }
 
 // The name, as wide as the dialog, 8px under the text.

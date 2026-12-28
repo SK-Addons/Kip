@@ -18,6 +18,7 @@
   color: var(--mat-sys-on-surface);
 }
 
+// Also any small secondary text beside or under what it details: a count, a path under its name.
 @mixin item-detail {
   font: var(--mat-sys-body-small);
   letter-spacing: var(--mat-sys-body-small-tracking);
@@ -57,10 +58,7 @@
   }
 
   .choice-headline {
-    font: var(--mat-sys-body-large);
-    letter-spacing: var(--mat-sys-body-large-tracking);
-    color: var(--mat-sys-on-surface);
-    overflow-wrap: anywhere;
+    @include choice-headline;
   }
 
   .choice-supporting {
@@ -73,6 +71,14 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+// The name of an item: Body Large in on-surface; a long one breaks rather than being cut.
+@mixin choice-headline {
+  font: var(--mat-sys-body-large);
+  letter-spacing: var(--mat-sys-body-large-tracking);
+  color: var(--mat-sys-on-surface);
+  overflow-wrap: anywhere;
 }
 
 // What an item is, under its name: Body Medium in on-surface-variant, as a section's text.

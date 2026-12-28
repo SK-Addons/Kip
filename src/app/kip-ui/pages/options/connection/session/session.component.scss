@@ -40,10 +40,8 @@
 
 // What the state means as secondary text (on-surface-variant), as the sign-in dialog's intro.
 .session-text {
-  margin: 0;
+  @include help-text.section-text;
   padding-left: 56px;
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface-variant);
 }
 
 .session-title {

@@ -111,6 +111,8 @@ The margin around a page's content, under its header, depends on what the user d
 | The header of a page or a dialog: its title, back and close buttons, its height | `_header-bar.scss` |
 | A tab of the Options page, its texts and its segmented buttons | `_settings-page.scss` (global classes) |
 | An 18px icon in a line of text | `text-icon` (`_options.scss`) |
+| An item's name over what it is | `choice-text`, `choice-headline` and `choice-supporting` (`_options.scss`) |
+| A small secondary text: a count, a path under its name | `item-detail` (`_options.scss`) |
 
 Each file's comments say where its mixins go.
 

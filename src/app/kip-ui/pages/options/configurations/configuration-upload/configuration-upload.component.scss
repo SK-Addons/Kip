@@ -1,3 +1,5 @@
+@use '../../../../../../styles-common/options';
+
 .body {
   display: flex;
   flex-direction: column;
@@ -23,21 +25,16 @@
 }
 
 .file-names {
+  @include options.choice-text;
   flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .file-name {
-  font: var(--mat-sys-body-large);
-  color: var(--mat-sys-on-surface);
-  overflow-wrap: anywhere;
+  @include options.choice-headline;
 }
 
 .file-kind {
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface-variant);
+  @include options.choice-supporting;
 }
 
 // In the dialog's column, the column's gap sets it apart.

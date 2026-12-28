@@ -307,8 +307,7 @@ td.mat-column-put {
 }
 
 .group-count {
-  font: var(--mat-sys-body-small);
-  color: var(--mat-sys-on-surface-variant);
+  @include options.item-detail;
 }
 
 // A path: every other row a shade lighter; the open one selected. Its first cell keeps the group's
@@ -382,9 +381,8 @@ td.mat-column-put {
 }
 
 .empty {
+  @include options.section-text;
   padding: 24px;
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface-variant);
 }
 
 // On a phone, or once the table has no room left for the names (`tableLayout`).
