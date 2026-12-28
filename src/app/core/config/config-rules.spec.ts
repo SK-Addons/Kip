@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
 import {
-  copiedConfig, demoConfig, duplicateName, examineUpload, freshProfiles, nameProblem, profileName, sameName, startingConfig, uniqueName, uniqueNames,
+  copiedConfig, demoConfig, duplicateName, examineUpload, readsDefaultTemplate, freshProfiles, nameProblem, profileName, sameName, startingConfig, uniqueName, uniqueNames,
   upgradedProfiles, upgradedTemplates
 } from './config-rules';
 
@@ -19,6 +19,13 @@ describe('config rules', () => {
     expect(start).toEqual(template);
     expect(start).not.toBe(template);
     expect(startingConfig(null)).toMatchObject({ app: { configVersion: 13 }, dashboards: [] });
+  });
+
+  it('D7 reads the default template on the server, and in a browser without an account (C4), not with security off (C1)', () => {
+    expect(readsDefaultTemplate('server', false)).toBe(true);
+    expect(readsDefaultTemplate('server-read-only', false)).toBe(true);
+    expect(readsDefaultTemplate('browser', true)).toBe(true);
+    expect(readsDefaultTemplate('browser', false)).toBe(false);
   });
 
   it('CF-B3 offers the demo as a starting point', () => {

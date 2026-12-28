@@ -2,6 +2,7 @@ import type { IConfig } from '../interfaces/app-settings.interfaces';
 import { defaultConfig } from '../../../default-config/config.blank.const';
 import { DemoAppConfig, DemoDashboardsConfig, DemoThemeConfig } from '../../../default-config/config.demo.const';
 import { UUID } from '../utils/uuid.util';
+import type { TConfigStorage } from './config-access';
 import { configOf, INamedConfig, INamedSource, named, newEntryId, PROFILES_KEY } from './config-entries';
 import { LATEST_CONFIG_VERSION, whyRefused } from './config-file';
 import { withNewWidgetIds } from './config-dashboards';
@@ -27,6 +28,19 @@ export type TNameProblem = 'required' | 'taken';
  */
 export function startingConfig(template: IConfig | null): IConfig {
   return structuredClone(template ?? defaultConfig);
+}
+
+/**
+ * Whether a session starts from the default template (D7): on the server, and in a browser that may read Global
+ * without an account (C4). Signed out on a server without security (C1), there is none to read.
+ *
+ * @param storage Where the session keeps its configuration.
+ * @param anonymous The session has no account on a server with security.
+ * @returns True when it reads the default template.
+ * @example const start = startingConfig(readsDefaultTemplate(storage, anonymous) ? template : null);
+ */
+export function readsDefaultTemplate(storage: TConfigStorage, anonymous: boolean): boolean {
+  return storage !== 'browser' || anonymous;
 }
 
 /**

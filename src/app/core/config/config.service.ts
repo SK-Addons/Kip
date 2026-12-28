@@ -12,7 +12,7 @@ import { LATEST_CONFIG_VERSION, READ_ONLY_SAVE_MESSAGE, whyRefused } from './con
 import type { TConfigStorage } from './config-access';
 import { checked, keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, TConfigLoad } from './config-loader';
 import { IEntryLocation, IEntryRef, named, newEntryId, profileAt, PROFILES_KEY } from './config-entries';
-import { DEFAULT_PROFILE_NAME, demoConfig, freshProfiles, startingConfig } from './config-rules';
+import { copiedConfig, DEFAULT_PROFILE_NAME, demoConfig, freshProfiles, readsDefaultTemplate, startingConfig } from './config-rules';
 import { DEFAULT_SETTINGS, IKipSettings, normalizeSettings, settingsOf, TSettingKey } from './config-settings';
 import { ConfigWriterService } from './config-writer.service';
 import { withProfiles } from './config-profiles.feature';
@@ -24,6 +24,9 @@ import {
 } from './config-dashboards';
 
 const CONFLICT_MESSAGE = 'Your configuration changed on another device: KIP now shows it as it is there.';
+/** Told when the changes of a profile not open were refused: it changed on another device. */
+const otherProfileConflict = (name: string | undefined): string =>
+  `${name ? `The profile "${name}"` : 'A profile'} changed on another device: your last changes to it are not saved.`;
 const CONFLICT_NOT_READ_MESSAGE = 'Your configuration changed on another device and could not be read again: your last change is not saved.';
 
 /** `loading`: no configuration yet. `upgrade-required`: an older one, nothing is saved until it is upgraded. */
@@ -100,9 +103,9 @@ export const ConfigService = signalStore(
     /** The starting configuration (D7): the default template when the session may read it, else the blank one. */
     const starting = async (fromTemplate: boolean): Promise<IConfig> =>
       startingConfig(fromTemplate ? await readDefaultTemplate(store._writer.templates()) : null);
-    // Start fresh and Reset in this browser start from KIP's blank configuration (C1); only its first start may take the
-    // default template (C4, `startBrowser`).
-    const startingDocument = async (): Promise<IConfig> => withStartingDashboard(await starting(store.access().storage !== 'browser'));
+    /** The starting configuration of this session, with its dashboard. */
+    const startingDocument = async (): Promise<IConfig> =>
+      withStartingDashboard(await starting(readsDefaultTemplate(store.access().storage, store._auth.session().kind === 'anonymous')));
     const location = (): IEntryLocation | null => {
       const profile = store.profile();
       return profile ? profileAt(profile.id) : null;
@@ -208,7 +211,7 @@ export const ConfigService = signalStore(
       if (found.kind !== 'loaded' && found.kind !== 'missing') return found;
       // Without the template's dashboards, none is saved: the blank one shows until the user changes it, and a
       // browser never used keeps no dashboards to offer at a first sign-in.
-      const document = found.kind === 'loaded' ? found.document : await starting(store._auth.session().kind === 'anonymous');
+      const document = found.kind === 'loaded' ? found.document : await starting(readsDefaultTemplate('browser', store._auth.session().kind === 'anonymous'));
       const profile = { id: newEntryId(PROFILES_KEY), name: DEFAULT_PROFILE_NAME };
       // Not saved (storage full, or off in private mode): KIP still starts with it; its changes fail and are told.
       await store._writer.profiles().saveOpen(profile.id, named(profile.name, document));
@@ -241,6 +244,18 @@ export const ConfigService = signalStore(
         if (found.kind !== 'loaded') return found;
         load(found.document, found.profile ?? null);
         return found;
+      },
+
+      /**
+       * Saves the dashboards this browser keeps as the account's or device's first profile (C2, C6), with ids of their
+       * own: this browser's profile stays, and shares no history with it.
+       *
+       * @param kept What `keptBrowserConfig()` gave.
+       * @returns True once it is saved and shown.
+       * @example await config.keepBrowserConfig(kept);
+       */
+      keepBrowserConfig(kept: IConfig): Promise<boolean> {
+        return replaceDocument(copiedConfig(kept), true);
       },
 
       /**
@@ -404,10 +419,20 @@ export const ConfigService = signalStore(
   withFeature(store => withUpgrade(store)),
   withHooks({
     onInit(store) {
-      // A save refused because the file changed on another device: KIP takes the configuration as it is now.
+      // A save of the open profile refused because it changed on another device: KIP takes it as it is now. Another
+      // profile's changes were dropped with it; the open one goes on.
       effect(() => {
         if (store._writer.conflicts() === 0) return;
+        const conflicted = store._writer.conflictedEntries();
         untracked(() => {
+          const open = store.profile();
+          const others = conflicted.filter(({ collection, id }) => collection === PROFILES_KEY && id !== open?.id);
+          if (others.length > 0) {
+            const name = store.profiles()?.find(({ id }) => id === others[0].id)?.name;
+            store._toast.show(otherProfileConflict(name), 0, false, 'issue');
+            void store.refreshProfiles();
+          }
+          if (!open || !conflicted.some(({ collection, id }) => collection === PROFILES_KEY && id === open.id)) return;
           const before = store.status();
           void store.loadForSession().then(found => {
             if (found.kind === 'loaded') {

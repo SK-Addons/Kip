@@ -25,6 +25,7 @@ describe('ConfigService', () => {
   /** What the server holds, by scope, file version and path, else 404. */
   let files: Record<string, unknown>;
   const conflicts = signal(0);
+  const conflictedEntries = signal<{ collection: string; id: string }[]>([AT_MINE]);
   let access: ReturnType<typeof signal<IConfigAccess>>;
   let toastShow: ReturnType<typeof vi.fn>;
   const identity = signal('user:captain');
@@ -32,6 +33,7 @@ describe('ConfigService', () => {
 
   beforeEach(() => {
     conflicts.set(0);
+    conflictedEntries.set([AT_MINE]);
     files = {};
     const answer = (key: string): Promise<ISkHttpResult<unknown>> => Promise.resolve(key in files
       ? { ok: true, statusCode: 200, data: files[key] }
@@ -51,7 +53,7 @@ describe('ConfigService', () => {
         { provide: AuthenticationService, useValue: { identity, session } },
         {
           provide: ConfigWriterService, useValue: {
-            ...writer, access, conflicts,
+            ...writer, access, conflicts, conflictedEntries,
             readers: () => serverReaders(reader),
             templates: () => new GlobalTemplates(reader as unknown as TClient),
             browserReaders: () => ({ profiles: new BrowserProfiles(), earlier: readEarlierBrowserConfig }),
@@ -260,6 +262,26 @@ describe('ConfigService', () => {
     expect(config.profile()).toEqual({ id, name: 'My profile' });
   });
 
+  it('C4 starts a browser without an account fresh from the default template, as its first start does', async () => {
+    session.set(sessionOf('anonymous'));
+    access.set(configAccessFor(session()));
+    files = { 'global/13/defaultTemplate': { app: app(), theme: null, dashboards: [{ id: 'club', configuration: [] }] } };
+
+    expect(await config.startFresh()).toBe(true);
+
+    expect(writer.replaceAll.mock.calls[0][0][0][1]).toMatchObject({ dashboards: [{ id: 'club' }] });
+    session.set(sessionOf('user', { name: 'captain', level: 'readwrite' }));
+  });
+
+  it('C2/C6 keeps this browser\'s dashboards as the first profile, with ids of their own', async () => {
+    const kept = { app: app(), theme: null, dashboards: [{ id: 'kept', configuration: [] }] };
+
+    expect(await config.keepBrowserConfig(kept)).toBe(true);
+
+    expect(writer.saveOpen.mock.calls[0][1]).toMatchObject({ name: 'My profile' });
+    expect(writer.saveOpen.mock.calls[0][1].dashboards[0].id).not.toBe('kept');
+  });
+
   it('CF-G7 D7 starts fresh on the server from the default template', async () => {
     files = { 'global/13/defaultTemplate': { app: app(), theme: null, dashboards: [{ id: 'club', configuration: [] }] } };
 
@@ -440,6 +462,19 @@ describe('ConfigService', () => {
 
       await vi.waitFor(() => expect(config.dashboards()).toEqual([dashboard('elsewhere')]));
       expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('changed on another device'), 0, false, 'issue');
+    });
+
+    it('CF-P1 goes on with the open profile when another profile met the conflict, and says its changes are not saved', async () => {
+      serverHas({ app: app(), theme: null, dashboards: [dashboard('elsewhere')] });
+      config.load({ app: app(), theme: null, dashboards: [dashboard('a')] }, MINE);
+      conflictedEntries.set([{ collection: 'profiles', id: 'p-2' }]);
+
+      conflicts.set(1);
+      TestBed.tick();
+      await Promise.resolve();
+
+      expect(config.dashboards()).toEqual([dashboard('a')]);
+      expect(toastShow).toHaveBeenCalledExactlyOnceWith('A profile changed on another device: your last changes to it are not saved.', 0, false, 'issue');
     });
 
     it('R4 saves nothing more once a newer KIP took the configuration over on another device', async () => {

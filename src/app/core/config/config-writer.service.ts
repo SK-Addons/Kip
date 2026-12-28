@@ -65,10 +65,10 @@ function mayPassLater({ reason, statusCode }: ISkHttpError): boolean {
  *
  * A save that fails for the network or a server error is tried again, unless a later change of the setting or
  * a replaced configuration supersedes it. A conflict (the file changed on another device) drops what waits and
- * counts in `conflicts`: the configuration is read again. A refusal checks the session again: once it is
+ * counts in `conflicts`: the entries of the batch refused are read again, and the changes of the others go on. A refusal checks the session again: once it is
  * read-only, changes last until KIP reloads, and the user is told. Any other failure is dropped and told. An
  * operation made for another identity than the session's is dropped. One request carries the changes of one
- * collection: the profiles' file and Global's are written apart.
+ * profile or template: a conflict then tells which one changed elsewhere, and the others go on.
  *
  * The other operations on the profiles and templates (`profiles()`, `templates()`) go through the same client queue.
  * A whole entry saved, or deleted, drops the changes that wait for it first: they were made on what it replaces.
@@ -91,9 +91,11 @@ export class ConfigWriterService {
   private readonly inFlight = signal<readonly (IConfigOperation | IDashboardsOperation)[]>([]);
   /** Changes not saved yet. */
   public readonly pendingWrites = computed(() => this.pending().size + this.ordered().length + this.inFlight().length);
-  private readonly _conflicts = signal(0);
+  private readonly _conflicts = signal<{ count: number; entries: readonly IEntryLocation[] }>({ count: 0, entries: [] });
   /** Counts the saves refused because the file changed elsewhere: each one asks to read the configuration again. */
-  public readonly conflicts = this._conflicts.asReadonly();
+  public readonly conflicts = computed(() => this._conflicts().count);
+  /** The profiles or templates of the last save refused because they changed elsewhere. */
+  public readonly conflictedEntries = computed(() => this._conflicts().entries);
   /** Why the last save failed, until one succeeds. */
   public readonly lastError = signal<string | null>(null);
 
@@ -383,20 +385,21 @@ export class ConfigWriterService {
     if (!this.active || this.sessionOver()) return;
     const { identity } = this;
     const mine = <T extends IConfigOperation | IDashboardsOperation>(operation: T): boolean => operation.identity === identity;
-    // Another identity's changes are dropped; of the others, one collection's go, the profiles' first.
+    // Another identity's changes are dropped. Of the others, one entry's go: the first one waiting.
     const all = [...this.pending().values()].filter(mine);
     const allDashboards = this.ordered().filter(mine);
-    const collection: TCollection = [...all, ...allDashboards].some(({ location }) => location.collection === PROFILES_KEY) ? PROFILES_KEY : TEMPLATES_KEY;
-    const inBatch = ({ location }: IConfigOperation | IDashboardsOperation): boolean => location.collection === collection;
+    const first = allDashboards[0]?.location ?? all[0]?.location;
+    const key = first ? entryKey(first) : null;
+    const inBatch = ({ location }: IConfigOperation | IDashboardsOperation): boolean => entryKey(location) === key;
     const operations = all.filter(inBatch);
     const dashboards = allDashboards.filter(inBatch);
     this.pending.set(new Map(all.filter(operation => !inBatch(operation)).map(operation => [pendingKey(operation), operation])));
     this.ordered.set(allDashboards.filter(operation => !inBatch(operation)));
-    if (operations.length === 0 && dashboards.length === 0) return;
+    if (!first) return;
 
     this.droppedInFlight = new Set();
     this.inFlight.set([...operations, ...dashboards]);
-    const storage = collection === PROFILES_KEY ? this.profileStorages[this.access().storage] : this.templateStorage;
+    const storage = first.collection === PROFILES_KEY ? this.profileStorages[this.access().storage] : this.templateStorage;
     let result: ISkHttpResult<unknown>;
     try {
       result = await storage.write(operations, dashboards);
@@ -408,7 +411,7 @@ export class ConfigWriterService {
     if (result.ok) {
       this.saved();
     } else if (isConflict(result.error, dashboards.length > 0)) {
-      this.conflicted(result.error);
+      this.conflicted(result.error, [...operations, ...dashboards]);
       return;
     } else if (await this.failed(result.error)) {
       const kept = ({ location }: IConfigOperation | IDashboardsOperation): boolean =>
@@ -442,12 +445,17 @@ export class ConfigWriterService {
     return false;
   }
 
-  /** What waits was made on a file that changed elsewhere: it is dropped, and the configuration is read again. */
-  private conflicted(error: ISkHttpError): void {
+  /**
+   * What waits for the entries of a batch refused was made on what changed elsewhere: it is dropped, and they are read
+   * again. The changes of the other entries go on.
+   */
+  private conflicted(error: ISkHttpError, batch: readonly (IConfigOperation | IDashboardsOperation)[]): void {
     console.warn('[Config Writer] The configuration changed elsewhere', error.message);
-    this.discard();
+    const entries = [...new Map(batch.map(({ location }) => [entryKey(location), location])).values()];
+    for (const location of entries) this.discard(location);
     this.saved();
-    this._conflicts.update(count => count + 1);
+    this._conflicts.update(({ count }) => ({ count: count + 1, entries }));
+    if (this.hasPending()) this.schedule(GROUP_DELAY_MS);
   }
 
   private retry(operations: IConfigOperation[], dashboards: readonly IDashboardsOperation[]): void {

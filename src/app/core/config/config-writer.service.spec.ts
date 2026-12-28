@@ -313,11 +313,12 @@ describe('ConfigWriterService', () => {
       writer.setActive(false);
       writer.queue([op('autoNightMode', true), op('autoNightMode', false, 'user:captain', OTHER)]);
       writer.setActive(true);
-      await vi.advanceTimersByTimeAsync(500);
+      await writer.flushNow();
 
-      expect(patch.mock.calls[0][2]).toEqual([
-        { op: 'add', path: '/profiles/p-1/app/autoNightMode', value: true },
-        { op: 'add', path: '/profiles/p-2/app/autoNightMode', value: false }
+      // One request per profile: a conflict tells which one changed elsewhere.
+      expect(patch.mock.calls.map(([, , operations]) => operations)).toEqual([
+        [{ op: 'add', path: '/profiles/p-1/app/autoNightMode', value: true }],
+        [{ op: 'add', path: '/profiles/p-2/app/autoNightMode', value: false }]
       ]);
     });
 
@@ -358,6 +359,20 @@ describe('ConfigWriterService', () => {
 
       expect(patch.mock.calls.filter(([, , operations]) => operations[0].path.startsWith('/profiles/p-1'))).toHaveLength(1);
       expect(writer.pendingWrites()).toBe(0);
+    });
+
+    it('CF-P1 drops only what waits for the profile in conflict; the others\' changes go on', async () => {
+      patch.mockResolvedValueOnce({ ok: false, error: { reason: 'server', statusCode: 409, message: 'Patch test failed' } }).mockResolvedValue(ok);
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      writer.queue([op('autoNightMode', true, 'user:captain', OTHER)]);
+      await vi.advanceTimersByTimeAsync(1);
+      writer.queue([op('autoNightMode', false)]);
+
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(writer.conflictedEntries()).toEqual([OTHER]);
+      expect(patch).toHaveBeenCalledTimes(2);
+      expect(patch.mock.calls[1][2]).toEqual([{ op: 'add', path: '/profiles/p-1/app/autoNightMode', value: false }]);
     });
 
     it('CF-B3 a profile deleted drops what waits for it', async () => {

@@ -30,7 +30,7 @@ describe('SessionStartService', () => {
   const access = signal<Pick<IConfigAccess, 'storage' | 'canReplace'>>({ storage: 'server', canReplace: true });
   const config = {
     loadForSession: vi.fn(), startFresh: vi.fn(), replaceDocument: vi.fn(), visitFresh: vi.fn(), load: vi.fn(), access,
-    keptBrowserConfig: vi.fn(), templatesToUpgrade: vi.fn(), upgradeTemplates: vi.fn()
+    keptBrowserConfig: vi.fn(), keepBrowserConfig: vi.fn(), templatesToUpgrade: vi.fn(), upgradeTemplates: vi.fn()
   };
   const upgrade = { includeTemplates: vi.fn() };
   const signInCheck = { takeAgreement: vi.fn<(identity: string) => boolean>() };
@@ -65,6 +65,7 @@ describe('SessionStartService', () => {
     config.startFresh.mockReset().mockResolvedValue(true);
     config.replaceDocument.mockReset().mockResolvedValue(true);
     config.keptBrowserConfig.mockReset().mockResolvedValue(null);
+    config.keepBrowserConfig.mockReset().mockResolvedValue(true);
     config.templatesToUpgrade.mockReset().mockResolvedValue([]);
     config.upgradeTemplates.mockReset().mockResolvedValue('ok');
     upgrade.includeTemplates.mockClear();
@@ -147,7 +148,7 @@ describe('SessionStartService', () => {
     it('C2/C6 keeps the dashboards of this browser when asked', async () => {
       await firstStart(true, true);
 
-      expect(config.replaceDocument).toHaveBeenCalledWith(expect.objectContaining({ dashboards: [{ id: 'kept', configuration: [] }] }), true);
+      expect(config.keepBrowserConfig).toHaveBeenCalledWith(expect.objectContaining({ dashboards: [{ id: 'kept', configuration: [] }] }));
       expect(config.startFresh).not.toHaveBeenCalled();
     });
 

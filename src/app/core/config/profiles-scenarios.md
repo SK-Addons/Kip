@@ -27,7 +27,8 @@ names.
 
 - **CF-P1 Each KIP works alone.** Signal K does not tell KIP that a configuration changed elsewhere: KIP finds out
   when it saves, and the configuration engine's rules apply (a setting: the last write wins; a dashboard: its id is
-  tested first, and on a conflict KIP drops what waits to be saved, reads the configuration again and says so).
+  tested first, and on a conflict KIP drops what waits to be saved for that profile or template, reads it again when
+  it is the open one and says so; the changes of the others go on).
 - **CF-P2 A reload keeps what was saved.** Every operation is saved when it is done, in one write that succeeds or
   changes nothing. A reload of the browser loses only a dashboard edit not yet validated and the template mode.
 - **CF-P3 A change of session ends the session's work.** A write prepared for one identity is never sent for
@@ -115,8 +116,8 @@ invalid paths) stays at its end. Nothing in the tab says where profiles are save
 - **CF-C Read-only account or device.** No tab (§4); its changes last until KIP reloads (D6, D8).
 - **CF-D Browser without an account.** As CF-B1 to CF-B6, kept in this browser. Signing in later shows the account's
   profiles; this browser's stay, and come back when nobody is signed in again. A first start of an account with
-  nothing on the server: **Keep these dashboards** takes the open profile of this browser only (session-scenarios
-  §3).
+  nothing on the server: **Keep these dashboards** takes a copy of the open profile of this browser only, with
+  dashboards and widgets of its own (session-scenarios §3).
 - **CF-E Security off.** As CF-D, without Global: no templates.
 - **CF-F Device with a device token.** Its level decides: read-only as CF-C, Read/Write as the profiles cases, admin
   with Templates too. Its profiles are in its own folder; Remove device access leaves them there.

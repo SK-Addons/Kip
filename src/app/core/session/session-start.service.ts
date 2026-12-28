@@ -78,7 +78,7 @@ export class SessionStartService {
     // Someone else took over while the question waited: the answer is not theirs, and their own session starts next.
     if (this.auth.identity() !== this.identity) return () => Promise.resolve(true);
     const kept = keep ? browserConfig : null;
-    return () => kept ? this.config.replaceDocument(kept, true) : this.config.startFresh(true);
+    return () => kept ? this.config.keepBrowserConfig(kept) : this.config.startFresh(true);
   }
 
   /**

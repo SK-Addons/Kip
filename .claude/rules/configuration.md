@@ -28,6 +28,6 @@ paths:
 - State is replaced, never changed in place: new arrays and objects. Consumers compare references.
 - An edit stays in the grid until Save, which is one `saveLayout()`. Cancel reloads the dashboard from the store.
 - A whole profile replaced, opened or made goes through `ConfigService` (`replaceDocument()`, Start fresh, the profiles' operations, the upgrade): access check, document check (a configuration KIP cannot use is refused, `whyUnusable()`), save, load, then the app opens the first dashboard. A configuration change never reloads KIP.
-- A conflict drops what waits to be saved. `ConfigService` reads the configuration again and tells the user; nothing is replayed.
+- A conflict drops what waits to be saved for the profiles or templates of the refused request (`conflictedEntries()`); the others' changes go on. When the open profile is one of them, `ConfigService` reads it again and tells the user; nothing is replayed.
 - `StorageService` serves only the older Configuration page's named configurations; it refuses the engine's members (`ENGINE_MEMBERS`).
 - Tests: pure functions in `config-*.spec.ts`; consumers use `fakeConfigService()` and `loadDashboards()` from `src/test-helpers/config.test-helper.ts`.
