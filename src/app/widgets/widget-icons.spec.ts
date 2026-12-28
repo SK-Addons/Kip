@@ -2,42 +2,18 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { cwd } from 'node:process';
 import { describe, expect, it } from 'vitest';
+import { iconProblems, parseSvg } from '../../test-helpers/icon-rules';
 
 // Keeps the widget icons uniform. Their rules: docs/widget-styling.md, "Icon".
 
-const DRAWING = 'currentColor';
 const ACCENT = 'var(--kip-icon-accent-color)';
-const SHAPES = ['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon'];
-const ELEMENTS = ['svg', 'g', 'defs', 'mask', ...SHAPES];
 
 const APP = join(cwd(), 'src/app');
 const ICONS = readdirSync(APP, { recursive: true, encoding: 'utf-8' })
   .filter(file => file.endsWith('.icon.svg'))
   .map(file => ({ name: basename(file, '.icon.svg').replace(/^widget-/, ''), source: readFileSync(join(APP, file), 'utf-8') }));
 
-/** What is not standard in an icon, one sentence for each problem. */
-function problemsOf(source: string): string[] {
-  const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
-  if (svg.tagName !== 'svg') return ['not a valid SVG'];
-
-  const elements = [svg, ...svg.querySelectorAll('*')];
-  const colours = (list: Element[]) => list.flatMap(element => [element.getAttribute('fill'), element.getAttribute('stroke')]).filter(colour => colour !== null);
-  const refuse = (list: string[], allowed: string[], what: string) => list.filter(item => !allowed.includes(item)).map(item => `${what} not allowed: ${item}`);
-  // In a mask, white and black are not colours: they say what shows and what is cut out.
-  const used = colours(elements.filter(element => !element.closest('mask')));
-  const masks = colours(elements.filter(element => element.closest('mask')));
-
-  return [
-    ...(svg.hasAttribute('viewBox') ? [] : ['no viewBox']),
-    ...refuse(elements.map(element => element.tagName), ELEMENTS, 'element'),
-    ...refuse(used, [DRAWING, ACCENT, 'none'], 'colour'),
-    ...refuse(masks, ['white', 'black', 'none'], 'colour in a mask'),
-    ...(svg.querySelector('[style], [class]') ? ['style or class: use attributes'] : []),
-    ...(elements.some(element => element.tagName !== 'line' && SHAPES.includes(element.tagName) && !element.closest('[fill]')) ? ['a shape without fill, black in every theme'] : []),
-    ...(used.includes(DRAWING) ? [] : [`first tone missing: ${DRAWING}`]),
-    ...(used.includes(ACCENT) ? [] : [`second tone missing: ${ACCENT}`])
-  ];
-}
+const problemsOf = (source: string) => iconProblems(parseSvg(source), { accent: ACCENT, twoTones: true });
 
 describe('Widget icons', () => {
   it.each(ICONS)('$name has a standard icon', ({ source }) => {
@@ -47,7 +23,8 @@ describe('Widget icons', () => {
   it.each([
     ['a file that is not an SVG', 'hello', 'not a valid SVG'],
     ['a fixed colour', '<path fill="#575757" />', 'colour not allowed: #575757'],
-    ['a theme colour in a mask', '<mask id="cut"><path fill="currentColor" /></mask>', 'colour in a mask not allowed: currentColor'],
+    ['a mask', '<mask><path fill="white" /></mask>', 'element not allowed: mask'],
+    ['an id inside', '<path id="hull" fill="currentColor" />', 'an id inside the icon'],
     ['an image', '<image href="a.png" />', 'element not allowed: image'],
     ['a style', '<g style="fill:red" />', 'style or class: use attributes'],
     ['a shape without fill', '<path d="M0 0h1" />', 'a shape without fill, black in every theme'],

@@ -12,7 +12,7 @@ What to reuse for the app's own pages, bars and dialogs. Widgets have their own 
 
 - A style used in one place stays in its component. When a second place needs it, it moves to `src/styles-common/`.
 - Use the Material token, or the component's `mat.*-overrides` mixin, before any KIP token; never a hex value. A new KIP token needs a value in each theme.
-- Check a change in the three themes: light, dark and night. The light theme is Material 3's light scheme, from the same palettes as the dark one. The dashboard alone differs, to be read in full sun: its background (`--kip-dashboard-background-color`), its white cards and KIP's colours (`_m3light.scss`), each at least 4.5:1 on white. The night theme keeps the eyes used to the dark: red only, on dark red surfaces, with no pale tone. Its Material roles are in `_m3night.scss` (`$scheme`).
+- Check a change in the three themes: light, dark and night. The light theme is Material 3's light scheme, from the same palettes as the dark one. The dashboard alone differs, to be read in full sun: its background (`surface-dim`, the darkest surface), its white cards and KIP's colours (`_m3light.scss`), each at least 4.5:1 on white. The night theme keeps the eyes used to the dark: red only, on dark red surfaces, with no pale tone. Its Material roles are in `_m3night.scss` (`$scheme`).
 
 ## Text
 
@@ -117,6 +117,15 @@ The margin around a page's content, under its header, depends on what the user d
 
 Each file's comments say where its mixins go.
 
+## Icons
+
+`src/assets/svg/icons.svg` holds the icons of KIP's screens and, named `dashboard-<name>`, those a user can give a dashboard. They follow the rules of a widget's icon ([widget-styling.md](widget-styling.md#icon)), except:
+
+- The accent is `var(--mat-sys-primary)`, or `var(--mat-sys-tertiary)` for a dashboard. An icon may have one tone only.
+- `dashboard-sos` alone has a colour of its own: the red of an alarm (`--kip-zone-alarm-color`), darkened for its letters to be read.
+
+`kip-ui/kip-icons.spec.ts` checks every icon.
+
 ## Tiles
 
 A tile's accent colour says what it is for, and its line says what happens to it.
@@ -129,6 +138,8 @@ A tile's accent colour says what it is for, and its line says what happens to it
 A dashboard in Settings keeps its yellow in its number, on `surface-container-highest`: the same dashboard as in the Actions bar.
 
 In the light theme, `--mat-sys-tertiary` is dark enough for text and looks brown on a drawing. `styles.scss` gives the icons and the dashboard tiles a brighter yellow under the same token.
+
+The tile of the dashboard shown is filled with `tertiary-container` at 50 % over the tile's `surface-container`. Its icon and name keep the colours of the other tiles.
 
 The dashboard indicator (`dashboard-scroller`), shown for a moment when the dashboard changes (not when it is picked in the Actions bar, which already shows its place), names the active one in a pill on `tertiary-container`, outlined in `tertiary`. The other icons are grey: `on-surface` at 55 %, their accent too. It has no colour of its own for a theme.
 
