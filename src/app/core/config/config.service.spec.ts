@@ -466,7 +466,7 @@ describe('ConfigService', () => {
       await Promise.resolve();
 
       expect(config.dashboards()).toEqual([dashboard('a')]);
-      expect(toastShow).toHaveBeenCalledExactlyOnceWith('A profile changed on another device: your last changes to it are not saved.', 0, false, 'issue');
+      expect(toastShow).toHaveBeenCalledExactlyOnceWith('A profile was changed on another device. Your recent changes to it were not saved.', 0, false, 'issue');
     });
 
     it('R4 saves nothing more once a newer KIP took the configuration over on another device', async () => {

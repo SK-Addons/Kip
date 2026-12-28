@@ -27,11 +27,11 @@ import {
 const CONFLICT_MESSAGE = 'Your configuration changed on another device: KIP now shows it as it is there.';
 /** Told when the changes of a profile not open were refused: it changed on another device. */
 const otherProfileConflict = (name: string | undefined): string =>
-  `${name ? `The profile "${name}"` : 'A profile'} changed on another device: your last changes to it are not saved.`;
-const TEMPLATE_CONFLICT_MESSAGE = 'The template changed on another device: KIP now shows it as it is there.';
-const TEMPLATE_GONE_MESSAGE = 'The template changed on another device and could not be read: KIP shows your profile again.';
-const PROFILE_NOT_READ_MESSAGE = 'Your profile could not be read: KIP still shows the template, whose changes are not saved. Reload KIP.';
-const TEMPLATE_RIGHTS_LOST_MESSAGE = 'You can no longer change the template: KIP shows your profile again.';
+  `${name ? `The profile "${name}"` : 'A profile'} was changed on another device. Your recent changes to it were not saved.`;
+const TEMPLATE_CONFLICT_MESSAGE = 'This template was changed on another device. KIP now shows the latest version.';
+const TEMPLATE_GONE_MESSAGE = 'This template could not be loaded after a change on another device. Your profile is shown again.';
+const PROFILE_NOT_READ_MESSAGE = 'Your profile could not be loaded. The template is still shown, and changes are not being saved. Reload KIP to try again.';
+const TEMPLATE_RIGHTS_LOST_MESSAGE = 'You no longer have permission to edit templates. Your profile is shown again.';
 const CONFLICT_NOT_READ_MESSAGE = 'Your configuration changed on another device and could not be read again: your last change is not saved.';
 
 /** `loading`: no configuration yet. `upgrade-required`: an older one, nothing is saved until it is upgraded. */

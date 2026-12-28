@@ -41,6 +41,6 @@ describe('TemplateBannerComponent', () => {
 
     banner.querySelector<HTMLButtonElement>('[data-action="done-editing"]')!.click();
 
-    await vi.waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('could not be read'), 0, false, 'problem'));
+    await vi.waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('could not be loaded'), 0, false, 'problem'));
   });
 });

@@ -446,7 +446,7 @@ describe('ConfigService profiles and templates', () => {
       TestBed.tick();
 
       await vi.waitFor(() => expect(config.editing()).toBeNull());
-      expect(toastShow).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('can no longer change the template'), 0, false, 'issue');
+      expect(toastShow).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('no longer have permission to edit templates'), 0, false, 'issue');
       expect(flushNow).not.toHaveBeenCalledAfter(toastShow);
     });
 

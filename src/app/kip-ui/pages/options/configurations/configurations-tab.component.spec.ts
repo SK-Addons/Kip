@@ -197,9 +197,9 @@ describe('ConfigurationsTabComponent', () => {
     });
 
     it.each([
-      ['a too old KIP\'s', JSON.stringify({ app: { configVersion: 10 }, theme: null, dashboards: [] }), 'too old'],
-      ['a newer KIP\'s', JSON.stringify({ app: { configVersion: 99 }, theme: null, dashboards: [] }), 'It comes from a newer version of KIP.'],
-      ['no KIP', 'notes', 'It isn’t a KIP configuration file.']
+      ['a too old KIP\'s', JSON.stringify({ app: { configVersion: 10 }, theme: null, dashboards: [] }), 'no longer supported'],
+      ['a newer KIP\'s', JSON.stringify({ app: { configVersion: 99 }, theme: null, dashboards: [] }), 'This file is from a newer version of KIP.'],
+      ['no KIP', 'notes', 'This file is not a KIP configuration.']
     ])('makes nothing of %s file, and says why', async (_, text, why) => {
       openShellDialog.mockReturnValue(of(false));
       const fixture = render();

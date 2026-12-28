@@ -37,7 +37,7 @@ describe('ConfigurationNameComponent', () => {
 
     type(fixture, ' race');
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('mat-error')?.textContent).toBe('A name already in use.');
+    expect((fixture.nativeElement as HTMLElement).querySelector('mat-error')?.textContent).toBe('This name is already in use.');
     expect(fixture.componentInstance.canSubmit()).toBe(false);
   });
 

@@ -24,7 +24,7 @@ export class TemplateBannerComponent {
     this.leaving.set(true);
     try {
       const found = await this.config.doneEditing();
-      if (found && found.kind !== 'loaded') this.toast.show('Your profile could not be read: KIP still shows the template. Try Done again.', 0, false, 'problem');
+      if (found && found.kind !== 'loaded') this.toast.show('Your profile could not be loaded. The template is still shown. Select Done to try again.', 0, false, 'problem');
     } finally {
       this.leaving.set(false);
     }

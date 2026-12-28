@@ -218,6 +218,6 @@ describe('ThisDeviceSettingsComponent', () => {
     fixture.detectChanges();
 
     expect(element().querySelector<HTMLButtonElement>('[data-action="reset-connection"]')!.disabled).toBe(true);
-    expect(element().textContent).toContain('first remove device access');
+    expect(element().textContent).toContain('Remove device access in Sign-in');
   });
 });

@@ -51,9 +51,9 @@ describe('ConfigurationUploadComponent', () => {
   });
 
   it('tells why KIP cannot use a file, with only OK', () => {
-    const fixture = render({ kind: '', refused: 'It isn’t a KIP configuration file.' });
+    const fixture = render({ kind: '', refused: 'This file is not a KIP configuration.' });
 
-    expect(text(fixture)).toContain('It isn’t a KIP configuration file.');
+    expect(text(fixture)).toContain('This file is not a KIP configuration.');
     expect(fixture.componentInstance.actionLabel()).toBe('OK');
     expect((fixture.nativeElement as HTMLElement).querySelector('input')).toBeNull();
   });

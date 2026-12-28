@@ -59,19 +59,19 @@ const sameNameAs = (name: string, shown: string | null): boolean => shown !== nu
 
 /** Why KIP cannot use a file uploaded (CF-B5). */
 const REFUSALS: Record<TUploadRefusal, string> = {
-  newer: 'It comes from a newer version of KIP. Update KIP, then upload it again.',
-  'too-old': 'It comes from a version of KIP that is too old.',
-  'not-kip': 'It isn’t a KIP configuration file.'
+  newer: 'This file is from a newer version of KIP. Update KIP, then upload it again.',
+  'too-old': 'This file is from a version of KIP that is no longer supported.',
+  'not-kip': 'This file is not a KIP configuration.'
 };
 
 /** What a failed operation tells, by its outcome. */
 const FAILED: Partial<Record<TConfigOutcome, string>> = {
   'name-required': 'A name is required.',
-  'name-taken': 'A name already in use.',
-  'not-found': 'It is no longer there: it was deleted on another device.',
-  unusable: 'KIP cannot use it: it is not a configuration of this version of KIP.',
-  refused: 'Your access does not allow it.',
-  failed: 'It could not be saved. Check the connection to the Signal K server.'
+  'name-taken': 'This name is already in use.',
+  'not-found': 'This item no longer exists. It may have been deleted on another device.',
+  unusable: 'This configuration cannot be used with this version of KIP.',
+  refused: 'You do not have permission to do this.',
+  failed: 'Your changes could not be saved. Check the connection to the Signal K server and try again.'
 };
 
 /**
