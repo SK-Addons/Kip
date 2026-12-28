@@ -302,9 +302,10 @@ What happens to a running KIP. Applies to every participant unless said.
   reads the answer once the server is back; a reload waits on it again. A server restart forgets the
   request: KIP says so, and Request device access sends a new one. [ok]
 - **E9 Update from KIP 3 or KIP 4.** KIP starts and finds their configuration: it always asks, **Upgrade** or
-  **Start fresh**, during the startup. The question has no close button. An accepted upgrade shows its progress, then
-  the upgraded dashboards. Start fresh gives a new configuration, as a first start does. The original stays: in the
-  older KIP's file on the server, else as a copy beside the new one when starting fresh. [ok]
+  **Start fresh**, during the startup; an admin is asked a second time, for Global's configurations
+  (profiles-scenarios CF-U1). The questions have no close button. An accepted upgrade shows its progress, then the
+  upgraded dashboards. Start fresh gives a new configuration, as a first start does. The original stays as it was,
+  in the older KIP's file on the server or as a copy in the browser, to send when an upgrade goes wrong.
   - Read-only account or device: KIP says it cannot save the upgrade and to ask the administrator, and asks for the visit:
     **Use a converted copy** or **Start fresh**. Nothing is saved, so it asks again at each start. [ok]
   - KIP 4 signed in (config on the server): sign-in dialog once (KIP does not store the password), then
@@ -376,8 +377,8 @@ has the user's configuration: on an empty dashboard, nothing would be saved. It 
 - **R4** KIP cannot use the configuration: it comes from a newer version of KIP, from one that is too old, or it is
   something else. KIP says why and asks: Start fresh or Cancel. A missing or invalid setting is not a reason: it takes
   its default. [ok]
-  - Start fresh: a new configuration (the admin's template, else KIP's blank one) takes its place. A copy of the old one
-    stays as a profile named "<name> (copy <date and time>)" (CF-G7): saved together with the new one, or not at all.
+  - Start fresh: the user's or device's profiles are replaced by one new profile, from the default template, else KIP's
+    blank configuration (CF-G7). Nothing of the old ones is kept.
   - Cancel at startup: nothing changes, and KIP goes back to the sign-in, also with automatic SSO.
     Where nobody else can sign in (a device, a server without security), a message stays, with Try again.
   - Someone is signed in and another user signs in, in KIP: KIP asks before it changes the session. Cancel leaves the
@@ -387,8 +388,7 @@ has the user's configuration: on an empty dashboard, nothing would be saved. It 
   - An older configuration KIP can upgrade (KIP 3 or 4) is not one of them. Found at startup: E9. Uploaded
     while KIP runs: KIP upgrades it, without a question (CF-B5).
   - KIP 2's configuration is too old. Its file on the server stays as it is.
-  - KIP refuses to upload a configuration it cannot use, the copy included, and does not offer to keep one found in
-    this browser.
+  - KIP refuses to upload a configuration it cannot use, and does not offer to keep one found in this browser.
   - Another display with a newer KIP takes the configuration over while this one runs: KIP writes nothing more in it
     once it finds out, and says so.
 

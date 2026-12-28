@@ -18,7 +18,8 @@ names.
 | Template | A configuration in Global that anyone can start a new profile from |
 | Default template | The configuration KIP gives by itself to a session without one (D2) |
 | Default configuration | What a session starts from: the default template, else KIP's blank configuration |
-| Edit | The admin works on a template's dashboards, in the template mode (CF-A1) |
+| Edit | The admin works on a template, its dashboards and settings, in the template mode (CF-A1) |
+| Start fresh | All the user's or device's profiles are replaced by one new "My profile" made from the default configuration. Nothing is kept |
 | Empty | KIP's blank configuration, as a starting point. It is never listed |
 | Demo | KIP's sample dashboards, as a starting point |
 
@@ -74,11 +75,12 @@ invalid paths) stays at its end. Nothing in the tab says where profiles are save
   read (the default template marked "Default"), then Demo. Create makes the profile from it and opens it.
 - **CF-B4 Open a profile.** KIP shows its dashboards without reloading. What the previous profile held was saved
   already (CF-P2).
-- **CF-B5 Upload a profile.** The browser's file picker, for JSON files. Then KIP reads the file:
+- **CF-B5 Upload a profile.** The browser's file picker, for JSON files. KIP hands the file to the configuration
+  engine, which says what it is:
   - a KIP 5 profile: **Upload profile**, the file shown, its name filled in from the file; Upload makes the
     profile and opens it;
   - a KIP 3 or 4 configuration: the same, with "This configuration is from an earlier version of KIP. It will be
-    updated."; it is upgraded before it is saved (it does not bring the device's name or Remote Control);
+    updated."; the engine upgrades it before it is saved (it does not bring the device's name or Remote Control);
   - a name in use: "A profile named "<name>" already exists." (and "It is the one open now." when it is), with
     **Replace** and **Keep both** ("<name> 2"). Replacing the open profile shows its new dashboards;
   - a newer KIP's configuration, or a file that is not a KIP configuration: **Can't use this file**, with the
@@ -130,16 +132,18 @@ invalid paths) stays at its end. Nothing in the tab says where profiles are save
   the list each time the tab opens.
 - **CF-G5 Reload during an operation.** The operation is done or not (CF-P2).
 - **CF-G6 Change of identity.** CF-P3.
-- **CF-G7 A configuration KIP cannot use at start.** R4's Start fresh keeps a copy of the old one as a profile named
-  "<name> (copy <date and time>)".
+- **CF-G7 A configuration KIP cannot use at start.** R4's Start fresh replaces the user's or device's profiles with one
+  new profile; nothing of the old ones is kept.
 
 ## 7. Upgrade from KIP 3 and 4
 
-- **CF-U1** At the first start after an update (E9), KIP reads the older file once and leaves it as it was:
-  - the user's or device's configuration becomes the open profile, "My profile";
-  - its other named configurations become profiles, under their names;
-  - with admin rights, the configurations in Global become templates, and the default template of that file
-    becomes the default template, with a template "Default template" made from it as its source.
+- **CF-U1** At the first start after an update (E9), KIP reads the older file and leaves it as it was, a copy to send
+  when an upgrade goes wrong. Each question is **Upgrade** or **Start fresh**:
+  - the user's or device's configurations: upgraded, the one in use becomes the open profile, "My profile", and the
+    other named ones become profiles under their names; Start fresh makes one new profile instead;
+  - with admin rights, a second question for Global's configurations: upgraded, they become templates; Start fresh
+    makes none. KIP 4 had no default template: there is none to take over.
+- **CF-U2** An older configuration uploaded while KIP runs (CF-B5) is upgraded by the engine, without a question.
 
 ## 8. Screen
 
