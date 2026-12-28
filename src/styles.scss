@@ -98,10 +98,10 @@
 }
 
 body.light-theme {
-  --kip-dashboard-background-color: #{light.$kip-dashboard-background-color};
+  --kip-dashboard-background-color: var(--mat-sys-surface-dim); /* the darkest surface, for white cards to stand out */
   --kip-widget-track-color: var(--kip-dashboard-background-color);
   --kip-widget-card-background-color: #{light.$kip-widget-card-background-color};
-  --kip-group-background-color: var(--mat-sys-surface-dim); /* stands out from the dashboard and from white cards */
+  --kip-group-background-color: var(--mat-sys-surface-container-high); /* between the dashboard and white cards */
   --kip-icon-accent-color: var(--mat-sys-primary);
   --kip-widget-card-border-color: #{light.$kip-widget-card-border-color};
 

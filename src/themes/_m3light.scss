@@ -5,10 +5,9 @@
 @use '@angular/material' as mat;
 
 // The pages take Material's light scheme as it is, from the palettes of the dark theme (styles.scss). The dashboard is
-// for full sun: white cards on a grey a step darker, as the dark theme has black cards on a grey a step lighter, and
-// saturated colours dark enough to read on white (4.5:1; their dim tones, 3:1 or more).
+// for full sun: white cards on the scheme's darkest surface (surface-dim, styles.scss), and saturated colours dark enough
+// to read on white (4.5:1; their dim tones, 3:1 or more).
 $_widget-card-background-color: #ffffff;
-$_dashboard-background-color: #e6e8e9; // neutral 92
 
 $kip-light-color: (
   blue: #005bb5, blue-dim: #005bb5d9, blue-dimmer: #005bb578,
@@ -27,12 +26,10 @@ $kip-light-color: (
   zone-alarm: #dd0000,
   zone-emergency: #741e1e,
   widget-card-background-color: #{$_widget-card-background-color},
-  widget-card-border-color: #252525,
-  dashboard-background-color: #{$_dashboard-background-color}
+  widget-card-border-color: #252525
 );
 
 // Get default (light) KIP CSS theming value
-$kip-dashboard-background-color: map.get($kip-light-color, dashboard-background-color);
 $kip-widget-card-background-color: map.get($kip-light-color, widget-card-background-color);
 $kip-widget-card-border-color: map.get($kip-light-color, widget-card-border-color);
 $kip-widget-action-button-color: map.get($kip-light-color, widget-action-button-color);
