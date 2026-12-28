@@ -19,7 +19,7 @@ export function isStale(input: StaleInput): boolean {
 
 /**
  * The value to show for an update: the last good value while Signal K declares the path stale
- * (to show greyed with `[kipStale]`), else the current value, `null` when the sensor has no reading.
+ * (to show under the mask of `[kipStale]`), else the current value, `null` when the sensor has no reading.
  *
  * @param update The path update.
  * @returns The value, unchanged and in the update's unit.

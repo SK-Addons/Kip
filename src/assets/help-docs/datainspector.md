@@ -26,7 +26,7 @@ The Data Inspector is a good way to validate raw data and available paths withou
 
 ## Stale Data
 
-When Signal K declares a source's data stale, the source keeps its last value, greyed, with a red line and how long ago. When all the sources of a path are stale, the whole row greys, with one red line. Use it to check the timeouts you set in Signal K. See [Stale Data](#/help/stale-data.md).
+When Signal K declares a source's data stale, the source keeps its last value, faded, with a red line and how long ago. When all the sources of a path are stale, the whole row fades, with one red line. Use it to check the timeouts you set in Signal K. See [Stale Data](#/help/stale-data.md).
 
 ## Practical Use Cases
 

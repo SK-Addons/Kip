@@ -183,7 +183,7 @@ describe('WidgetTanksComponent', () => {
     expect(WidgetTanksComponent.parsePath('self.tanks.fuel.0')).toBeNull();
   });
 
-  it('keeps a stale level at its last good value; a value worked out from it is as stale; the tank carries one marker', async () => {
+  it('keeps a stale level at its last good value; a value worked out from it is as stale; the tank carries one mask', async () => {
     await create([...boat, update('self.tanks.fuel.1.currentLevel', null), update('self.tanks.fuel.1.capacity', 0.5), update('self.tanks.fuel.1.currentVolume', 0.2)]);
     live.next(FakeWidgetData.staleUpdate('self.tanks.freshWater.0.currentLevel', 0.7));
     live.next(FakeWidgetData.staleUpdate('self.tanks.fuel.1.currentVolume', 0.25));
@@ -198,7 +198,7 @@ describe('WidgetTanksComponent', () => {
     expect(views().find(t => t.id === 'fuel.0')!.levelStaleness).toBeNull();
 
     const waterCol = fixture.nativeElement.querySelectorAll('.tank-col')[views().indexOf(water)];
-    expect(waterCol.classList.contains('kip-stale-mark')).toBe(true);
-    expect(waterCol.querySelector('.kip-stale-mark')).toBeNull();
+    expect(waterCol.classList.contains('kip-stale-mask')).toBe(true);
+    expect(waterCol.querySelector('.kip-stale-mask')).toBeNull();
   });
 });

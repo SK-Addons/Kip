@@ -63,6 +63,7 @@ describe('WidgetAutopilotComponent', () => {
 
   beforeEach(async () => {
     runtimeOptions.autopilot.apiVersion = 'v2';
+    runtimeOptions.autopilot.headingDirectionTrue = false;
     streamsMock.observe.mockClear();
     observers.clear();
     Object.values(autopilotMock).forEach(mock => mock.mockClear());
@@ -115,6 +116,26 @@ describe('WidgetAutopilotComponent', () => {
 
     expect(internals.apMode()).toBe('auto');
     expect(observers.has('autopilotMode')).toBe(false);
+  });
+
+  it.each([[false, 'headingMag'], [true, 'headingTrue']])('has no reading, not 0, when a value is missing or stale (true heading: %s)', (headingTrue, headingKey) => {
+    runtimeOptions.autopilot.apiVersion = 'v1';
+    runtimeOptions.autopilot.headingDirectionTrue = headingTrue;
+    const internals = component as unknown as Record<string, () => unknown>;
+    internals['startWidget']();
+    const readings = {
+      [headingKey]: 'heading',
+      windAngleApparent: 'windAngleApparent',
+      courseXte: 'crossTrackError',
+      autopilotTargetHeading: 'autopilotTargetHeading',
+      autopilotTargetWindHeading: 'autopilotTargetWindHeading'
+    };
+    for (const [key, reading] of Object.entries(readings)) {
+      push(key, 0);
+      expect(internals[reading](), key).toBe(0);
+      push(key, null);
+      expect(internals[reading](), key).toBeNull();
+    }
   });
 
   describe('V2 commands', () => {

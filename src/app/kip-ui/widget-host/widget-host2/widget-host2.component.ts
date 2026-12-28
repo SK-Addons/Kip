@@ -1,5 +1,5 @@
 import { Component, inject, ViewChild, ViewContainerRef, effect, ComponentRef, OnDestroy, OnInit, untracked, ElementRef, input, inputBinding, computed, Signal } from '@angular/core';
-import { WidgetStaleOverlayComponent } from '../widget-stale-overlay/widget-stale-overlay.component';
+import { WidgetStaleOverlayComponent, type StaleCardMask } from '../widget-stale-overlay/widget-stale-overlay.component';
 import { OuterStaleGroup, StaleGroup } from '../../../widget-kit/stale/stale-group';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
@@ -32,7 +32,7 @@ import { ConfigService } from '../../../core/config/config.service';
     { directive: WidgetRuntimeDirective }
   ],
   // The widget's stale readings and groups join the card: when all its data is stale, the card
-  // carries the only marker.
+  // carries the only mask.
   providers: [{ provide: StaleGroup, useFactory: wholeWidgetStaleGroup }],
 })
 
@@ -66,10 +66,17 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private readonly widgetHistory = inject(WidgetHistorySeriesService);
 
   private readonly settings = inject(ConfigService).settings;
-  /** The widget's staleness when all its data is stale: the card greys its content and shows the stale marker and message. */
+  /** The widget's staleness when all its data is stale: the card shows the stale mask and message. */
   protected readonly staleAll = computed(() => {
     const staleness = this.streams?.staleness();
     return staleness?.level === 'all' ? staleness : null;
+  });
+
+  private readonly staleGroup = inject(StaleGroup, { self: true });
+  /** The card's mask: light over controls, none while a part of the widget must stay visible and its readings take their own. */
+  protected readonly staleMask = computed<StaleCardMask>(() => {
+    if (!this.staleGroup.marked()) return 'none';
+    return this.widgetService.getDefinition(this.widgetProperties().type)?.hasControls ? 'light' : 'full';
   });
 
   protected theme = toSignal(this.themeService.cssThemeColorRoles$, { requireSync: true }) as Signal<ITheme>;
@@ -313,7 +320,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   }
 }
 
-/** The host's stale group: marked while all the widget's data is stale. */
+/** The host's stale group: marked while all the widget's data is stale and nothing in it is live. */
 function wholeWidgetStaleGroup(): StaleGroup {
   const streams = inject(WidgetDataDirective, { optional: true });
   return new OuterStaleGroup(computed(() => streams?.staleness().level === 'all'));

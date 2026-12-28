@@ -14,5 +14,6 @@ export const autopilotWidget: WidgetDefinition = {
   anyOfPlugins: ['autopilot', 'pypilot-autopilot-provider'],
   config,
   automaticHistory: false,
+  hasControls: true,
   load: () => import('./widget-autopilot.component').then(m => m.WidgetAutopilotComponent),
 };

@@ -11,5 +11,6 @@ export const booleanSwitchWidget: WidgetDefinition = {
   minHeight: 2,
   category: 'Core',
   config,
+  hasControls: true,
   load: () => import('./widget-boolean-switch.component').then(m => m.WidgetBooleanSwitchComponent),
 };

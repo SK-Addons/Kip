@@ -35,7 +35,7 @@ export interface TankView {
   shapeColor: string;
   /** Percentage colour: contrast, or the zone colour in a zone. */
   valueColor: string;
-  /** Set while the level is stale (last good value shown greyed). */
+  /** Set while the level is stale (last good value shown under a mask). */
   levelStaleness: IPathStaleness | null;
   /** Set while the volume is stale. */
   volumeStaleness: IPathStaleness | null;

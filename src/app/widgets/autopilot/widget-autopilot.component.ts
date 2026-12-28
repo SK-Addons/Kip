@@ -462,8 +462,8 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
         console.warn('[Autopilot Widget] Autopilot V1 mode state is null or not available');
       }
     });
-    this.streams.observe('autopilotTargetHeading', newValue => this.autopilotTargetHeading.set(newValue.data.value != null ? newValue.data.value : 0));
-    this.streams.observe('autopilotTargetWindHeading', newValue => this.autopilotTargetWindHeading.set(newValue.data.value != null ? newValue.data.value : 0));
+    this.streams.observe('autopilotTargetHeading', newValue => this.autopilotTargetHeading.set(newValue.data.value ?? null));
+    this.streams.observe('autopilotTargetWindHeading', newValue => this.autopilotTargetWindHeading.set(newValue.data.value ?? null));
 
     this.startDataSubscription();
 
@@ -474,7 +474,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   }
 
   private startDataSubscription(): void {
-    this.streams.observe('courseXte', newValue => this.crossTrackError.set(newValue.data.value != null ? newValue.data.value : 0));
+    this.streams.observe('courseXte', newValue => this.crossTrackError.set(newValue.data.value ?? null));
     this.streams.observe('rudderAngle', newValue => {
         if (newValue.data.value === null) {
           this.rudder.set(null);
@@ -485,12 +485,12 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     );
 
     if (this.headingDirectionTrue()) {
-      this.streams.observe('headingTrue', newValue => this.heading.set(newValue.data.value != null ? newValue.data.value : 0));
+      this.streams.observe('headingTrue', newValue => this.heading.set(newValue.data.value ?? null));
     } else {
-      this.streams.observe('headingMag', newValue => this.heading.set(newValue.data.value != null ? newValue.data.value : 0));
+      this.streams.observe('headingMag', newValue => this.heading.set(newValue.data.value ?? null));
     }
 
-    this.streams.observe('windAngleApparent', newValue => this.windAngleApparent.set(newValue.data.value != null ? newValue.data.value : 0));
+    this.streams.observe('windAngleApparent', newValue => this.windAngleApparent.set(newValue.data.value ?? null));
   }
 
   private subscribePutResponse(): void {

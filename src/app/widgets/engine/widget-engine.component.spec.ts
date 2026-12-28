@@ -454,18 +454,18 @@ describe('WidgetEngineComponent', () => {
     expect(v.rpmText).toBe((1800).toLocaleString());
     expect(v.rpmStaleness?.stale).toBe(true);
     const rows = fixture.nativeElement.querySelectorAll('.reading-row');
-    expect(rows[0].classList.contains('kip-stale-mark')).toBe(true);
-    expect(rows[1].classList.contains('kip-stale')).toBe(false);
+    expect(rows[0].classList.contains('kip-stale-mask')).toBe(true);
+    expect(rows[1].classList.contains('kip-stale-mask')).toBe(false);
 
     live.next(update('self.propulsion.port.oilPressure', 360000));
     fixture.detectChanges();
     expect(views()[0].readings.find(r => r.kind === 'oil')!.staleness).toBeNull();
-    expect(fixture.nativeElement.querySelector('.reading-row').classList.contains('kip-stale')).toBe(false);
+    expect(fixture.nativeElement.querySelector('.reading-row').classList.contains('kip-stale-mask')).toBe(false);
   });
 
   it.each([
     ['classic', '.classic-col'], ['dial', '.dial-col'], ['columns', '.col'], ['compact', '.compact-row']
-  ])('%s layout: when all of an engine\'s readings are stale, its container carries the only marker', async (layout, container) => {
+  ])('%s layout: when all of an engine\'s readings are stale, its container carries the only mask', async (layout, container) => {
     options.engineLayout = layout;
     await create([...portFull, update('self.propulsion.starboard.revolutions', 30)]);
     for (const key of ['revolutions', 'oilPressure', 'temperature', 'alternatorVoltage', 'fuel.rate', 'runTime']) {
@@ -473,8 +473,43 @@ describe('WidgetEngineComponent', () => {
     }
     fixture.detectChanges();
     const [port, starboard] = fixture.nativeElement.querySelectorAll(container) as NodeListOf<HTMLElement>;
-    expect(port.classList.contains('kip-stale-mark')).toBe(true);
-    expect(port.querySelector('.kip-stale-mark')).toBeNull();
-    expect(starboard.classList.contains('kip-stale')).toBe(false);
+    expect(port.classList.contains('kip-stale-mask')).toBe(true);
+    expect(port.querySelector('.kip-stale-mask')).toBeNull();
+    expect(starboard.classList.contains('kip-stale-mask')).toBe(false);
+  });
+
+  it.each([
+    ['classic', '.classic-single'], ['dial', '.dial-col'], ['columns', '.col'], ['compact', '.compact-row']
+  ])('%s layout: an active alarm lamp keeps the mask off its engine; the stale readings take their own', async (layout, container) => {
+    options.engineLayout = layout;
+    await create(portFull, [alarm('notifications.propulsion.port.checkEngine', 'warn')]);
+    for (const key of ['revolutions', 'oilPressure', 'temperature', 'alternatorVoltage', 'fuel.rate', 'runTime']) {
+      live.next(FakeWidgetData.staleUpdate(`self.propulsion.port.${key}`, 1));
+    }
+    fixture.detectChanges();
+    const port = fixture.nativeElement.querySelector(container) as HTMLElement;
+    expect(port.querySelector('.lamp')).not.toBeNull();
+    expect(port.querySelector('.lamp')?.closest('.kip-stale-mask')).toBeNull();
+    expect(port.querySelector('.kip-stale-mask')).not.toBeNull();
+  });
+
+  it('lights the lamp of a stale reading in alarm, since the mask hides its colour', async () => {
+    options.engineLayout = 'columns';
+    await create(portFull, [alarm('notifications.propulsion.port.lowOilPressure', 'alarm')]);
+    expect(views()[0].lamps).toEqual([]);
+    live.next(FakeWidgetData.staleUpdate('self.propulsion.port.oilPressure', 350000));
+    fixture.detectChanges();
+    expect(views()[0].lamps.map(l => l.kind)).toEqual(['oil']);
+    live.next(update('self.propulsion.port.oilPressure', 360000));
+    fixture.detectChanges();
+    expect(views()[0].lamps).toEqual([]);
+  });
+
+  it('masks the revs bar with the revs', async () => {
+    options.engineLayout = 'columns';
+    await create(portFull);
+    live.next(FakeWidgetData.staleUpdate('self.propulsion.port.revolutions', 30));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.rpm-bar').classList.contains('kip-stale-mask')).toBe(true);
   });
 });

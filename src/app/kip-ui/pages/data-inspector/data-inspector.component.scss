@@ -149,14 +149,16 @@
   box-sizing: border-box;
   overflow: hidden;
   border-radius: var(--mat-sys-corner-large);
-  background: var(--mat-sys-surface-container-highest);
+  --kip-stale-surface-color: var(--mat-sys-surface-container-highest);
+  background: var(--kip-stale-surface-color);
 }
 
 .table-panel {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--mat-sys-surface-container-highest);
+  --kip-stale-surface-color: var(--mat-sys-surface-container-highest);
+  background: var(--kip-stale-surface-color);
   // The table's line all around the header, the rows and the pager.
   border: var(--mat-table-row-item-outline-width) solid var(--mat-table-row-item-outline-color);
 
@@ -315,6 +317,7 @@ td.mat-column-put {
 // side; the lines of the paths meet it. The first path of a group has a line over it too.
 .path-row {
   cursor: pointer;
+  background: var(--kip-stale-surface-color);
 
   td.mat-column-expand {
     cursor: default;
@@ -333,20 +336,31 @@ td.mat-column-put {
   }
 
   &.odd {
-    background: var(--mat-sys-surface-variant);
+    --kip-stale-surface-color: var(--mat-sys-surface-variant);
   }
 
   // Only the path's own cells react, not the group's strip on its left.
   &:has(td:not(.mat-column-expand):hover) {
-    background: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), var(--mat-sys-surface-container-highest));
+    --kip-stale-surface-color: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), var(--mat-sys-surface-container-highest));
   }
 
   &.selected {
-    background: var(--mat-sys-secondary-container);
+    --kip-stale-surface-color: var(--mat-sys-secondary-container);
 
     td {
       color: var(--mat-sys-on-secondary-container);
     }
+  }
+}
+
+// A stale path: its row's mask starts after the group's strip and stays inside the row. No grey filter:
+// the text has little colour, and a table full of filters would be slow to scroll.
+.path-row {
+  --kip-stale-mask-filter: none;
+
+  &::after {
+    inset: 0 0 0 48px; // the expand column's width
+    border-radius: 0;
   }
 }
 

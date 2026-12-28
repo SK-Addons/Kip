@@ -18,7 +18,8 @@
   flex-direction: column;
   gap: var(--kip-widget-card-gap);
   color: var(--kip-contrast-color);
-  overflow: hidden;
+  // Clips what does not fit, but leaves room for the stale masks, which spill around the readings.
+  clip-path: inset(calc(var(--kip-stale-mask-spill) * -1));
 }
 
 // No device found: a centred message in place of the rows / cards.

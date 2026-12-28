@@ -11,5 +11,6 @@ export const multiStateSwitchWidget: WidgetDefinition = {
   defaultHeight: 4,
   category: 'Core',
   config,
+  hasControls: true,
   load: () => import('./widget-multi-state-switch.component').then(m => m.WidgetMultiStateSwitchComponent),
 };

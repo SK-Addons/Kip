@@ -1,0 +1,4 @@
+// The bottom sheet's surface, which Material paints: what the stale masks in it cover.
+:host {
+  --kip-stale-surface-color: var(--mat-sys-surface-container-low);
+}

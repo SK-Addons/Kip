@@ -18,10 +18,11 @@ To create a widget: skill `kip-widget-creation`. To add a piece to the kit: skil
 - Data comes from `WidgetDataDirective` for every configured path, exact or wildcard (`self.propulsion.*` for discovery when paths are not known ahead): `observe(key, (update, path) => …)`. Each update carries the value, zone state, staleness (`update.staleness`) and Signal K metadata (`update.meta`; `metaOf(key)` gives it as a signal, for zones in a `computed()`), so a widget does not call `DataService`. A domain service only when one owns the data (AIS, notifications, timers); a chart reads its dataset with `observeDataset()` on the same directive, so its staleness counts too.
 - Stale data (how it works: `docs/architecture.md`, Stale data; its look: `docs/widget-styling.md`, Stale data):
   - All of a widget's data stale: the host shows it on the card. A widget with one path has nothing to do.
-  - Some readings stale: show the last good value (`shownValue(update)`) and put `[kipStale]` on the element that shows the reading. Put `kipStaleGroup` on each container of several readings (a device row, an engine column), so one marker shows when they are all stale. Readings join their group through DI: a reading in an `ng-template` rendered by `ngTemplateOutlet` outside its group joins it only when the outlet gets the group's `injector`. Where no group can reach (the cells of a Material table are templates), compute "all stale" in the model: the outer element gets `[kipStale]` and the readings `[kipStaleMarker]="false"`.
+  - Some readings stale: show the last good value (`shownValue(update)`) and put `[kipStale]` on the element that shows the reading. Put `kipStaleGroup` on each container of several readings (a device row, an engine column), so one mask shows when they are all stale. Readings join their group through DI: a reading in an `ng-template` rendered by `ngTemplateOutlet` outside its group joins it only when the outlet gets the group's `injector`. Where no group can reach (the cells of a Material table are templates), compute "all stale" in the model: then only the outer element gets `[kipStale]`, not its readings.
+  - A widget the user acts through (buttons, switches) says `hasControls: true` in its definition, so its card's mask leaves them readable. A group that shows an active alarm sets `[kipStaleGroupLive]`: an alarm is never masked.
   - A value worked out from others (a total, a volume from a level) is as stale as its sources.
   - Return `false` from an `observe()` callback for a path the widget does not use (a device it does not show) or a value that never changes (a name, a rating), so its staleness does not count.
-  - No stale colours or markers of the widget's own; a custom look uses the stale tokens.
+  - The mask does the whole look: no stale colour, marker or room for one in the widget.
   - A lost connection is shown once, on the dashboard.
 - No REST call in a widget: use a `core/` API client (e.g. `AutopilotApiClientService`).
 - One source per path, from the config (`default` or a specific source); an update carries no source and a widget never arbitrates between sources. Why: `docs/architecture.md`, Widgets, Sources.
@@ -51,7 +52,7 @@ To create a widget: skill `kip-widget-creation`. To add a piece to the kit: skil
 
 ## Registration and tests
 
-- The widget's `.definition.ts` describes it (name, description, icon, category, the sizes that differ from `WIDGET_SIZE`, plugins, its `.config.ts` as `config`, `automaticHistory: false` when the KIP plugin must not record its paths, loader). Adding a widget changes nothing else but `widgets/widget-registry.ts`: its import and its entry.
+- The widget's `.definition.ts` describes it (name, description, icon, category, the sizes that differ from `WIDGET_SIZE`, plugins, its `.config.ts` as `config`, `automaticHistory: false` when the KIP plugin must not record its paths, `hasControls: true` when the user acts through it, loader). Adding a widget changes nothing else but `widgets/widget-registry.ts`: its import and its entry.
 - Its icon is `widget-<name>.icon.svg`, in its folder, in the two tones of `docs/widget-styling.md`, Icon. `src/assets/svg/icons.svg` is for KIP's own screens and the dashboards.
 - `.definition.ts` and `.config.ts` are loaded at startup: they never import the component, nor a heavy library.
 - A selector never changes: saved dashboards hold it.

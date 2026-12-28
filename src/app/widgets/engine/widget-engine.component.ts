@@ -223,7 +223,7 @@ export class WidgetEngineComponent {
     if (!this.discoveredIds().includes(id)) this.discoveredIds.update(ids => [...ids, id].sort(compareIds));
     this.engines.update(current => {
       const engine = { ...(current[id] ?? { id }) } as EngineSnapshot;
-      // A stale reading keeps its last good value, shown greyed (`[kipStale]`).
+      // A stale reading keeps its last good value, shown under a mask (`[kipStale]`).
       const stale = withStaleness(engine.stale, key, update.staleness);
       const changed = WidgetEngineComponent.applyValue(engine, key, shownValue(update) ?? null, update.state ?? null);
       if (!changed && stale === engine.stale) return current;
@@ -283,7 +283,8 @@ export class WidgetEngineComponent {
     const readings: EngineReadingView[] = [];
 
     // Alarms and zones for a reading on the layout show on that reading. A reading the layout
-    // does not show (e.g. the compact strip) passes its state to its lamp instead (see READING_LAMP).
+    // does not show (e.g. the compact strip), or shows under the stale mask, passes its state to its
+    // lamp instead (see READING_LAMP).
     const shownLamps = new Set<EngineIconKind>();
     const hiddenStates: Partial<Record<EngineIconKind, TState>> = {};
     const alarmState = (kind: EngineIconKind): TState | null =>
@@ -297,10 +298,11 @@ export class WidgetEngineComponent {
       // An active alarm on the reading counts like its zone; the most severe one wins. Ignore zones
       // drops the Signal K zone state only: an active alarm always shows.
       const alerting = ignoreZones ? alarm : mostSevereState([zoneState ?? null, alarm]);
-      if (!shown.includes(kind) || readings.length >= limit) {
-        if (lamp && alerting) hiddenStates[lamp] = mostSevereState([hiddenStates[lamp] ?? null, alerting]) ?? undefined;
-        return;
-      }
+      const staleness = e.stale?.[key] ?? null;
+      const onLayout = shown.includes(kind) && readings.length < limit;
+      const needsLamp = !!alerting && (!onLayout || !!staleness?.stale);
+      if (lamp && needsLamp) hiddenStates[lamp] = mostSevereState([hiddenStates[lamp] ?? null, alerting]) ?? undefined;
+      if (!onLayout) return;
       const fmt = this.format(kind, raw ?? 0, e);
       if (!fmt) return;
       const valueColor = resolveZoneAwareColor(alerting ?? (ignoreZones ? null : zoneState), widget.color, theme, false);
@@ -313,11 +315,11 @@ export class WidgetEngineComponent {
         valueColor,
         state: alerting ?? undefined,
         value: raw == null ? null : fmt.value,
-        staleness: e.stale?.[key] ?? null,
+        staleness,
         scale: range ? this.dialScale(e.id, key, fmt.unitKey, range, theme, ignoreZones, revision) : null
       });
       // The reading takes over its lamp only when it displays that lamp's alarm.
-      if (lamp && showsAlarms && (!alarm || alerting)) shownLamps.add(lamp);
+      if (lamp && showsAlarms && !needsLamp && (!alarm || alerting)) shownLamps.add(lamp);
     };
 
     const coolant = WidgetEngineComponent.coolant(e);
