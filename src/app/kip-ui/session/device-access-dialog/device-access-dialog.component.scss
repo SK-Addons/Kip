@@ -1,12 +1,12 @@
+@use '../../../../styles-common/header-bar';
+
 // Same header as KIP's other dialogs: title on the left, close button on the right.
 .dialogue-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  @include header-bar.dialog-header;
 }
 
 .dialog-close-icon {
-  margin-right: 15px;
+  @include header-bar.dialog-close;
 }
 
 // Descriptions as secondary text (on-surface-variant), as in the sign-in dialog and the Sign-in section.

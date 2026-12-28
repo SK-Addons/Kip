@@ -108,6 +108,9 @@ The margin around a page's content, under its header, depends on what the user d
 | A side bar, its scrolling list, its cards and its full-width keys | `_side-bar.scss` |
 | A card in the colour of its alarm state, blinking if needed | `_state-bar.scss` |
 | Widgets and containers in edit mode, over gridstack | `_grid-edit.scss` |
+| The header of a page or a dialog: its title, back and close buttons, its height | `_header-bar.scss` |
+| A tab of the Options page, its texts and its segmented buttons | `_settings-page.scss` (global classes) |
+| An 18px icon in a line of text | `text-icon` (`_options.scss`) |
 
 Each file's comments say where its mixins go.
 

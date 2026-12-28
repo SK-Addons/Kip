@@ -1,12 +1,10 @@
+// The classes of the Options page (kip-ui/pages/options/), global because the components of its tabs share them: the tab
+// and its texts. Its blocks are components (settings-section, settings-item) and its cards a mixin (_settings-card.scss).
 @use './breakpoints';
 @use './help-text';
 @use './options';
 
-.full-width {
-  width: 100%;
-}
-
-// A tab of the Settings page: the page margin above and below (the tab group gives it on the sides), and its
+// A tab of the Options page: the page margin above and below (the tab group gives it on the sides), and its
 // sections stacked with the same space between them on every tab.
 .settings-tab {
   display: flex;
@@ -36,7 +34,7 @@
   margin: 4px 0 8px;
 }
 
-// Texts of the Settings tabs, one class per role, in the two levels of KIP's help texts (`_help-text.scss`). Errors of
+// Texts of the tabs, one class per role, in the two levels of KIP's help texts (`_help-text.scss`). Errors of
 // a field are Material's own `mat-error`.
 
 // What a tab is for, at its top.
@@ -59,7 +57,6 @@
   @include options.item-detail;
   display: block;
   margin: 16px 0 4px;
-
 }
 
 settings-item > .settings-label:first-child {

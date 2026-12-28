@@ -7,7 +7,7 @@
 @use './themes/_m3light.scss' as light;
 @use './themes/_m3night.scss' as night;
 
-@use './styles-common/settingsTabContent.scss' as settingsTabContent;
+@use './styles-common/settings-page';
 
 // Import GridStack styles
 @use "gridstack/dist/gridstack.min.css";
@@ -389,6 +389,11 @@ body {
   margin-bottom: 8px;
 }
 
+// A field as wide as its place, in the options of a widget.
+.full-width {
+  width: 100%;
+}
+
 // The hint of a disabled field, greyed as the rest of the field: Material 3 greys its supporting text to on-surface at
 // 38 %, Angular Material leaves it as it is.
 .mat-mdc-form-field.mat-form-field-disabled .mat-mdc-form-field-hint {
@@ -429,6 +434,14 @@ body {
 // mat-autocomplete): its items are two or three lines high, so it takes up to 40 % of the screen instead of Material's 256px.
 div.mat-mdc-autocomplete-panel.kip-choice-list {
   max-height: max(256px, 40vh);
+}
+
+// The menus of the Help page, outlined, one surface above Material's.
+.mat-mdc-menu-panel.help-menu-panel {
+  border: 1px solid var(--mat-sys-outline);
+  @include mat.menu-overrides((
+    container-color: var(--mat-sys-surface-container-high),
+  ));
 }
 
 // Lists of choices, Material's menus and the panels of a select or an autocomplete, on a touch screen: a tap or a scroll
