@@ -8,7 +8,7 @@
   </div>
   <div class="page-scroll-page-number page-scroll-container fade-toast" animate.enter="fade-toast">
     @for (page of _dashboards; track page.id; let index = $index) {
-      <div class="page-marker" [style.background-color]="_activePage === index ? 'var(--mat-sys-on-surface)' : 'var(--mat-sys-inverse-on-surface)'"></div>
+      <div class="page-marker" [style.background-color]="_activePage === index ? 'var(--mat-sys-on-surface)' : 'color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent)'"></div>
     }
   </div>
 }

@@ -14,7 +14,7 @@
   display: flex;
   --items: 1;
   // Unfilled part of bars, segments and rings: the same grey as the boxes.
-  --elec-track: var(--mat-sys-background);
+  --elec-track: var(--kip-dashboard-background-color);
   flex-direction: column;
   gap: var(--kip-widget-card-gap);
   color: var(--kip-contrast-color);
@@ -260,7 +260,7 @@
   gap: 0.35em;
   padding: 0.8em;
   border-radius: 0.8em;
-  background: var(--mat-sys-background);
+  background: var(--kip-dashboard-background-color);
   // Tracks inside a grey box use the card colour, so they stay visible.
   --elec-track: var(--kip-widget-card-background-color);
   overflow: hidden;

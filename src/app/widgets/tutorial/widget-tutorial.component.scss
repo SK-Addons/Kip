@@ -28,7 +28,7 @@
   font-weight: bold;
 }
 .nav-table tr:nth-child(even) {
-  background: #242424;
+  background: var(--mat-sys-surface-container-high);
 }
 .warning {
   color: #b71c1c;

@@ -24,6 +24,11 @@
   --toast-color: var(--mat-sys-tertiary);
 }
 
+// The light theme's tertiary is dark, as its toasts: the light tone of the same yellow.
+:host-context(.light-theme) .toast[data-severity='issue'] {
+  --toast-color: var(--mat-sys-tertiary-fixed-dim);
+}
+
 .toast[data-severity='problem'] {
   --toast-color: var(--mat-sys-error-container);
 }

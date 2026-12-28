@@ -19,7 +19,7 @@ $message-line-height: 1.2;
   gap: 0.6em;
   padding: 0 0.6em 0 calc(#{$state-bar-width} + 0.6em);
   border-radius: var(--mat-sys-corner-small);
-  background-color: var(--mat-sys-background);
+  background-color: var(--kip-dashboard-background-color);
   color: var(--kip-contrast-color);
 
   // Normal states (and no notification yet): a grey bar instead of the text colour.

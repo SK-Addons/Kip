@@ -7,7 +7,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 
 /** The colours of the theme, and the CSS variable each one is read from. */
 const THEME_COLORS = {
-  background: '--mat-sys-background',
+  background: '--kip-dashboard-background-color',
   cardColor: '--kip-widget-card-background-color',
   blue: '--kip-blue-color',
   blueDim: '--kip-blue-dim-color',

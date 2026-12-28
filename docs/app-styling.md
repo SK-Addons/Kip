@@ -12,7 +12,7 @@ What to reuse for the app's own pages, bars and dialogs. Widgets have their own 
 
 - A style used in one place stays in its component. When a second place needs it, it moves to `src/styles-common/`.
 - Use the Material token, or the component's `mat.*-overrides` mixin, before any KIP token; never a hex value. A new KIP token needs a value in each theme.
-- Check a change in the three themes: light, dark and night.
+- Check a change in the three themes: light, dark and night. The light theme is Material 3's light scheme, from the same palettes as the dark one. The dashboard alone differs, to be read in full sun: its background (`--kip-dashboard-background-color`), its white cards and KIP's colours (`_m3light.scss`), each at least 4.5:1 on white.
 
 ## Text
 
@@ -126,6 +126,8 @@ A tile's accent colour says what it is for, and its line says what happens to it
 | Blue | `--mat-sys-primary` | Actions, and what is managed: a dashboard in Settings, an item of a list of options |
 
 A dashboard in Settings keeps its yellow in its number, on `surface-container-highest`: the same dashboard as in the Actions bar.
+
+In the light theme, `--mat-sys-tertiary` is dark enough for text and looks brown on a drawing. `styles.scss` gives the icons and the dashboard tiles a brighter yellow under the same token.
 
 | Line | Meaning |
 | ---- | ------- |

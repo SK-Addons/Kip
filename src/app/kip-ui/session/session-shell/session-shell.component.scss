@@ -57,11 +57,11 @@ mat-sidenav.sidenav-actions {
   gap: 18px;
   padding: 20px 24px;
   width: clamp(300px, 60vw, 640px);
-  background: var(--kip-background, #1f1f1f);
-  border: 1px solid rgba(255,255,255,0.18);
+  background: var(--mat-sys-surface-container-high);
+  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--mat-sys-corner-extra-large);
-  color: var(--kip-contrast-color, #fff);
-  box-shadow: 0 6px 22px rgba(0,0,0,0.55);
+  color: var(--mat-sys-on-surface);
+  box-shadow: var(--mat-sys-level3);
 }
 
 .config-upgrade-text h3 {
