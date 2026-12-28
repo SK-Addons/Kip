@@ -82,6 +82,7 @@ export class SoundService {
   private loopCount = 0;
 
   constructor() {
+    this.updateAudioSession(); // before anything plays, the video that keeps the screen on included
     this.activation.activated$.pipe(takeUntilDestroyed()).subscribe(() => this.startDuringTouch());
     // iOS suspends the audio while KIP is in the background. An alarm that cannot start again asks for a touch.
     inject(AppLifecycleService).resumed$.pipe(takeUntilDestroyed()).subscribe(() => {
@@ -309,11 +310,12 @@ export class SoundService {
   }
 
   /**
-   * iOS: while an alarm plays, the audio plays as media, through the silent switch. Otherwise the sounds mix with
-   * the other apps and follow the switch.
+   * iOS: while an alarm plays, the audio plays as media, through the silent switch. Otherwise all that the page plays
+   * mixes with the other apps and follows the switch. Left to itself ('auto'), iOS would stop the music of the other
+   * apps for the silent video of `ScreenWakeLock`, even with KIP's sounds off.
    */
   private updateAudioSession(): void {
     const session = (navigator as NavigatorWithAudioSession).audioSession;
-    if (session) session.type = this.loopCount > 0 ? 'playback' : 'auto';
+    if (session) session.type = this.loopCount > 0 ? 'playback' : 'ambient';
   }
 }

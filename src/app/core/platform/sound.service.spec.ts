@@ -187,6 +187,21 @@ describe('SoundService', () => {
     expect(FakeAudioContext.made).toHaveLength(0);
   });
 
+  it('leaves the other apps their sound on iOS, except while an alarm loops', () => {
+    const audioSession = { type: 'auto' };
+    vi.stubGlobal('navigator', { audioSession });
+    TestBed.resetTestingModule();
+    service = TestBed.inject(SoundService);
+    setSound({ disableSound: true });
+    expect(audioSession.type).toBe('ambient');
+
+    const alarm = service.loop('alarm');
+    expect(audioSession.type).toBe('playback');
+
+    alarm.stop();
+    expect(audioSession.type).toBe('ambient');
+  });
+
   it('starts no sound for an alarm stopped before its file loaded', async () => {
     service.loop('alarm').stop();
     await flush();
