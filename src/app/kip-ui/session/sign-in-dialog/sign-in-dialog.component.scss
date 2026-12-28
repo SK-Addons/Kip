@@ -76,12 +76,7 @@ form {
 
 .sso-button {
   width: 100%;
-  margin-top: 8px;
-}
-
-.sso-hint {
-  @include help-text.control-hint;
-  margin-bottom: 16px;
+  margin-block: 8px 16px;
 }
 
 // Without SSO's form, the low-key actions stack on the left, as in the mock-up.

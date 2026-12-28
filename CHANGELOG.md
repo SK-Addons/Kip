@@ -4,7 +4,7 @@
 * KIP no longer stores your password. After the update, sign in once more on each display that used an account.
 ## Improvements
 * Sign-in uses the Signal K server's own session, shared with the Signal K Admin UI of the same browser. You stay signed in until you sign out, and each phone, tablet or computer keeps its own session. Settings, Connectivity shows who is signed in, with which rights, and lets you sign out or switch user.
-* Single sign-on: when your Signal K server uses an SSO provider, the sign-in offers "Sign in with" and the provider's name, and goes there by itself when the server asks for it.
+* Single sign-on: when your Signal K server uses an SSO provider, Sign in opens the provider's page, and KIP goes there by itself when the server asks for it.
 * Device access for displays that stay on board, such as a screen at the helm: request it from Settings, Connectivity, or at start on a server that requires an account, and an administrator approves it in the Signal K Admin UI with the rights the display should have. See Help, Device Access.
 * KIP follows your rights. With Read only access, or without an account, dashboard changes last until you reload instead of being saved, and KIP greys or hides what needs more rights, such as Remote Control or enabling a plugin.
 * An administrator can save a configuration named defaultConfigTemplate to the Global scope: new users, read-only accounts, displays and visitors without an account start from it.

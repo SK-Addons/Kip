@@ -160,7 +160,7 @@ Each use case runs in every server mode where it makes sense and refers to the c
 
 - **U-A1 First start, M1.** KIP starts at once, default config in the browser (C1). [ok]
 - **U-A2 First start, M2 / M3.** Sign-in dialog, then the first start (C2). In M3 the SSO button
-  comes first; the form is behind "Use a Signal K account". With automatic SSO (D14), KIP goes to the
+  comes first; the form is behind "Use another account". With automatic SSO (D14), KIP goes to the
   provider without showing the dialog. [ok]
 - **U-A3 Same skipper, phone and MFD.** Signs in on both. Each device has its own cookie; both load the
   same S1 config. A change saved on one appears on the other after a reload. Signing out on one leaves
@@ -239,7 +239,7 @@ same on all boats (SSO), its KIP configuration is per boat.
   who do not sign in, sign in read-only, or sign in for the first time start from it.
 - **U-D2 Customer signs in with the company SSO.** Like U-A2 in M3. [ok]
 - **U-D3 Customer without the SSO provider.** An open session keeps working until its cookie expires. A
-  new sign-in uses a local Signal K account ("Use a Signal K account") or continues without signing in
+  new sign-in uses a local Signal K account ("Use another account") or continues without signing in
   (M3+). [ok]
 - **U-D4 Customer leaves.** Signs out; the next customer starts clean. Fixed displays keep running across
   customers. [ok]
@@ -397,6 +397,10 @@ When the server itself is off, the browser cannot load KIP: it shows its own err
 In every case the page is not reloaded, except to go to the SSO provider. While a session is replaced, KIP
 shows its background, then the startup spinner if it takes long. If the change fails, KIP reloads the page.
 
+The startup screen, and the sign-in dialog over it, show in the theme (Light or Dark) of the last session on this
+device. They are Dark when KIP does not know it yet, and always from 19:00 to 7:00 on the device's clock. Once the
+configuration is read, KIP shows the user's own theme.
+
 ### The sign-in dialog
 
 - **At startup** (KIP still loading): the dialog shows over the startup spinner, without dimming it. It
@@ -406,10 +410,10 @@ shows its background, then the startup spinner if it takes long. If the change f
   none. A step back in the browser does not close it. [ok]
 - **Once KIP runs** (Sign in, Switch user): the dialog opens over KIP with KIP's usual dialog backdrop,
   closes with its close button or Escape, and shows neither the continue link nor the server line. [ok]
-- **Server with SSO (M3):** "Sign in with <provider>" comes first, with a line saying it opens the
-  provider's page and comes back to KIP. "Use a Signal K account" shows the form instead. The low-key
-  action stays the same (continue, or request device access). Signing in with SSO leaves KIP for the
-  provider and comes back to the same page, signed in. [ok]
+- **Server with SSO (M3):** "Sign in" comes first and goes to the provider's page. Its texts name neither
+  SSO nor the provider: for the crew, it is the way to sign in. "Use another account" shows the form
+  instead, for a Signal K account. The low-key action stays the same (continue, or request device access).
+  Signing in with SSO leaves KIP for the provider and comes back to the same page, signed in. [ok]
 
 ## 7. Sign-in section
 
@@ -458,7 +462,7 @@ configuration is saved is not its subject: the Configuration page shows that.
   which works without an account and without the WebSocket; KIP waits for the answer on the startup
   screen. The Sign-in section sends its request the same way.
 
-- **D13 SSO sign-in.** Offered when the server has SSO (`oidcEnabled`), as "Sign in with <provider>" in
+- **D13 SSO sign-in.** Offered when the server has SSO (`oidcEnabled`), as the main "Sign in" of
   the sign-in dialog. KIP sends the whole page to the server's SSO login with the current page as the
   way back, and finds the session there as after the form. Choosing it counts as choosing to sign in
   (`signInExpected`).

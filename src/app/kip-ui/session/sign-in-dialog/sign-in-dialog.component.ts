@@ -9,7 +9,6 @@ import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { AuthenticationService } from '../../../core/session/authentication.service';
 import { SignInCheckService } from '../../../core/session/sign-in-check.service';
-import { ssoProviderName } from '../../../core/session/sso-sign-in.util';
 import type { ISkHttpError } from '../../../core/interfaces/signalk-http.interfaces';
 
 /** How the sign-in dialog is opened. */
@@ -58,13 +57,8 @@ export class SignInDialogComponent {
     password: new FormControl('', { nonNullable: true, validators: Validators.required })
   });
   protected readonly signingIn = signal(false);
-  /** The server's SSO provider, when it offers SSO sign-in. */
-  protected readonly ssoProvider = computed(() => {
-    const sso = this.auth.session().sso;
-    return sso.enabled ? ssoProviderName(sso) : null;
-  });
   /** With SSO, the form shows once the user chooses a Signal K account. */
-  protected readonly showForm = linkedSignal(() => this.ssoProvider() === null);
+  protected readonly showForm = linkedSignal(() => !this.auth.session().sso.enabled);
   protected readonly error = signal<string | null>(null);
   /** At startup, continuing without an account is offered only when the server lets anyone read. */
   protected readonly canContinueWithoutSignIn = computed(() => this.data.startup && this.auth.session().anonymousReadAllowed);

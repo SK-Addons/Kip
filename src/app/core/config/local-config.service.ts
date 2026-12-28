@@ -73,8 +73,8 @@ export function readLocalConfig(raw: string | null): { config: IConnectionConfig
  * The local configuration: what stays in this browser, never on the server, and is read before any session,
  * unlike `ConfigService`'s, which follows the user or device. It holds this device's id (its remote control
  * paths, and the client id of a device access token), its name and whether Remote Control is on (D20), whether a
- * user signs in on it, and whether its WebSocket leaves out remote sources. The only owner of the stored
- * `connectionConfig`.
+ * user signs in on it, whether its WebSocket leaves out remote sources, and the theme of its startup screen. The only
+ * owner of the stored `connectionConfig`, which index.html also reads, for that theme.
  */
 @Service()
 export class LocalConfigService {
@@ -125,6 +125,16 @@ export class LocalConfigService {
   }
 
   /**
+   * Keeps the theme of the session for the next startup, which shows before the configuration is read.
+   *
+   * @param light True for the light theme, false for the dark one.
+   * @example localConfig.setLightTheme(true);
+   */
+  public setLightTheme(light: boolean): void {
+    if (this.config().lightTheme !== light) this.save({ ...this.config(), lightTheme: light });
+  }
+
+  /**
    * Starts this device's settings over, with a new id, no name and Remote Control off. Refused for a device with a
    * device token (D17). The services that use the id or the settings follow their signals; KIP stops waiting on a
    * device access request sent under the old id.
@@ -134,7 +144,8 @@ export class LocalConfigService {
    */
   public reset(): boolean {
     if (!this.canReset()) return false;
-    this.save(newLocalConfig());
+    // The session goes on, and so does its theme.
+    this.save({ ...newLocalConfig(), lightTheme: this.config().lightTheme });
     this.auth.cancelDeviceAccessRequest();
     return true;
   }

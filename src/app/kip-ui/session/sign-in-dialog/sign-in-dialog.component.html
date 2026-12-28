@@ -44,20 +44,16 @@
       </mat-dialog-actions>
   } @else {
   <mat-dialog-content>
-    <p class="intro">This server uses {{ ssoProvider() }} for sign-in. Your dashboards and settings follow your user on
-      every device.</p>
+    <p class="intro">Your dashboards and settings follow you on every device.</p>
     <button mat-flat-button type="button" class="sso-button" [mat-dialog-close]="'sso'" data-action="sso">
       <mat-icon>login</mat-icon>
-      Sign in with {{ ssoProvider() }}
+      Sign in
     </button>
-    <p class="sso-hint">Opens the {{ ssoProvider() }} sign-in page, then brings you back to KIP. You stay signed in on
-      this device until you sign out.</p>
     <mat-divider />
   </mat-dialog-content>
   
   <mat-dialog-actions class="sso-actions">
-    <button mat-button type="button" class="secondary-action" (click)="useSignalKAccount()" data-action="use-account">Use a Signal K
-      account</button>
+    <button mat-button type="button" class="secondary-action" (click)="useSignalKAccount()" data-action="use-account">Use another account</button>
     <ng-container [ngTemplateOutlet]="otherWay" />
   </mat-dialog-actions>
   }

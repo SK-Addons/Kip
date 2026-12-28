@@ -1,5 +1,3 @@
-import type { ISsoInfo } from '../interfaces/signalk-auth.interfaces';
-
 /** The query parameter the server's SSO login reads as the way back after sign-in. */
 const REDIRECT_PARAM = 'redirect';
 
@@ -25,17 +23,6 @@ export function isSafeReturnPath(path: string | null | undefined, origin: string
   } catch {
     return false;
   }
-}
-
-/**
- * The name to show for the server's SSO provider: its configured name, else "SSO".
- *
- * @param sso The server's SSO settings.
- * @returns The provider's name.
- * @example ssoProviderName(session.sso); // 'SSO'
- */
-export function ssoProviderName(sso: ISsoInfo): string {
-  return sso.providerName || 'SSO';
 }
 
 /**

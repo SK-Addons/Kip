@@ -178,13 +178,15 @@ describe('SignInDialogComponent', () => {
   });
 
   describe('on a server with SSO (M3)', () => {
-    const sso = { enabled: true, autoLogin: false, loginUrl: '/signalk/v1/auth/oidc/login', providerName: 'SSO' };
+    const sso = { enabled: true, autoLogin: false, loginUrl: '/signalk/v1/auth/oidc/login', providerName: 'My Provider' };
     const userField = (): HTMLInputElement | null => element().querySelector('input[formcontrolname="username"]');
 
-    it('D13 offers the provider first, and closes for SSO when chosen', () => {
+    it('D13 offers SSO first, as a plain Sign in, and closes for SSO when chosen', () => {
       open(true, 'anonymous', { sso });
       expect(userField()).toBeNull();
       expect(action('continue')).not.toBeNull();
+      expect(action('sso')?.textContent).toContain('Sign in');
+      expect(element().textContent).not.toMatch(/SSO|My Provider/);
       action('sso')?.click();
       expect(dialogRef.close).toHaveBeenCalledWith('sso');
     });
