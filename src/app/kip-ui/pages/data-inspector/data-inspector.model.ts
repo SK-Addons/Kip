@@ -233,10 +233,13 @@ function snapshot(value: unknown): unknown {
 const NAME_MIN_WIDTH = 200;
 /** The columns beside the name and their widths in px, the same as in the component's styles. */
 const COLUMN_WIDTHS = { expand: 48, value: 180, put: 64, type: 110, sources: 90, copy: 56, open: 60 } as const;
+/** Every column of the table, in order. */
+export const INSPECTOR_COLUMNS = ['expand', 'name', 'value', 'put', 'type', 'sources', 'copy', 'open'];
 /** The columns that give way, first to last: the details of a path show them too. */
 const OPTIONAL_COLUMNS = ['sources', 'type', 'copy'] as const;
 
 export interface InspectorTableLayout {
+  /** The columns shown. */
   columns: string[];
   /** The columns left take their narrow widths. */
   narrow: boolean;
@@ -254,8 +257,7 @@ export interface InspectorTableLayout {
  * tableLayout(720, false); // { columns: ['expand', 'name', 'value', 'put', 'type', 'copy', 'open'], narrow: false }
  */
 export function tableLayout(width: number, isPhone: boolean): InspectorTableLayout {
-  const all = ['expand', 'name', 'value', 'put', 'type', 'sources', 'copy', 'open'];
-  const without = (count: number) => all.filter(column => !(OPTIONAL_COLUMNS.slice(0, count) as readonly string[]).includes(column));
+  const without = (count: number) => INSPECTOR_COLUMNS.filter(column => !(OPTIONAL_COLUMNS.slice(0, count) as readonly string[]).includes(column));
   if (!isPhone) {
     let others = Object.values(COLUMN_WIDTHS).reduce((sum, column) => sum + column, 0);
     for (let removed = 0; removed <= OPTIONAL_COLUMNS.length; removed++) {

@@ -24,7 +24,7 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { PageContentDirective } from '../../shared/page-content/page-content.directive';
 import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.directive';
 import {
-  INSPECTOR_FILTERS, KIP_PATH_TYPES, filterCounts, filterPaths, pageOf, tableLayout, toInspectorPath, toListItems,
+  INSPECTOR_COLUMNS, INSPECTOR_FILTERS, KIP_PATH_TYPES, filterCounts, filterPaths, pageOf, tableLayout, toInspectorPath, toListItems,
   type InspectorContext, type InspectorFilter, type InspectorListItem, type InspectorPath, type KipPathType
 } from './data-inspector.model';
 import { copyPathToClipboard, formatInspectorValue } from './inspector-format';
@@ -106,7 +106,12 @@ export class DataInspectorComponent {
   /** The width there is for the table, which the details take from; 0 until it is measured. */
   protected readonly tableWidth = signal(0);
   protected readonly layout = computed(() => tableLayout(this.tableWidth(), this.isPhone()));
-  protected readonly columns = computed(() => this.layout().columns);
+  protected readonly shownColumns = computed(() => this.layout().columns);
+  /**
+   * The columns the table is built with. Those that give way to the names are hidden, not taken out: Material's table
+   * would make every row again, and the details button that opened the details would be gone when the focus returns to it.
+   */
+  protected readonly columns = computed(() => this.isPhone() ? tableLayout(0, true).columns : INSPECTOR_COLUMNS);
   protected readonly isGroup = (_index: number, item: InspectorListItem) => item.kind === 'group';
   protected readonly selected = computed(() => {
     const path = this.selectedPath();
