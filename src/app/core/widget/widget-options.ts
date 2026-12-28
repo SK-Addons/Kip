@@ -258,14 +258,14 @@ export interface ListOption<C extends object = object, I extends ListItem = List
 /**
  * The row of an item in its list: a Material Symbol for what it is, its name over a summary.
  *
- * @example { icon: 'toggle_on', title: 'Anchor Light', summary: 'Toggle · electrical.switches.anchor.state', color: 'blue' }
+ * @example { icon: 'toggle_on', title: 'Anchor Light', summary: 'electrical.switches.anchor.state', color: 'blue' }
  */
 export interface ListRow {
   /** A Material Symbol, such as `toggle_on`. */
   icon: string;
   /** Its name; "New control" while empty. */
   title: string;
-  /** What it is, on one line: its type, its path. */
+  /** What it is, on one line: its path, its members. */
   summary: string;
   /** A theme colour, such as `blue`, for its name. */
   color?: string;
