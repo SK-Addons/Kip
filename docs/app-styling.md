@@ -122,7 +122,6 @@ Each file's comments say where its mixins go.
 `src/assets/svg/icons.svg` holds the icons of KIP's screens and, named `dashboard-<name>`, those a user can give a dashboard. They follow the rules of a widget's icon ([widget-styling.md](widget-styling.md#icon)), except:
 
 - The accent is `var(--mat-sys-primary)`, or `var(--mat-sys-tertiary)` for a dashboard. An icon may have one tone only.
-- No mask and no `id` inside: the page shows the same icon in several places, and the copies would all take the mask of the first, which hides them when that one is hidden. A gap or a hole is part of the shape (`fill-rule="evenodd"`, or the outline drawn around it).
 - `dashboard-sos` alone has a colour of its own: the red of an alarm (`--kip-zone-alarm-color`), darkened for its letters to be read.
 
 `kip-ui/kip-icons.spec.ts` checks every icon.

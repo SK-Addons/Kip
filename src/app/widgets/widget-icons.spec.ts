@@ -13,7 +13,7 @@ const ICONS = readdirSync(APP, { recursive: true, encoding: 'utf-8' })
   .filter(file => file.endsWith('.icon.svg'))
   .map(file => ({ name: basename(file, '.icon.svg').replace(/^widget-/, ''), source: readFileSync(join(APP, file), 'utf-8') }));
 
-const problemsOf = (source: string) => iconProblems(parseSvg(source), { accent: ACCENT, twoTones: true, masks: true });
+const problemsOf = (source: string) => iconProblems(parseSvg(source), { accent: ACCENT, twoTones: true });
 
 describe('Widget icons', () => {
   it.each(ICONS)('$name has a standard icon', ({ source }) => {
@@ -23,7 +23,8 @@ describe('Widget icons', () => {
   it.each([
     ['a file that is not an SVG', 'hello', 'not a valid SVG'],
     ['a fixed colour', '<path fill="#575757" />', 'colour not allowed: #575757'],
-    ['a theme colour in a mask', '<mask id="cut"><path fill="currentColor" /></mask>', 'colour in a mask not allowed: currentColor'],
+    ['a mask', '<mask><path fill="white" /></mask>', 'element not allowed: mask'],
+    ['an id inside', '<path id="hull" fill="currentColor" />', 'an id inside the icon'],
     ['an image', '<image href="a.png" />', 'element not allowed: image'],
     ['a style', '<g style="fill:red" />', 'style or class: use attributes'],
     ['a shape without fill', '<path d="M0 0h1" />', 'a shape without fill, black in every theme'],

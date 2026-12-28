@@ -66,8 +66,8 @@ These are in `src/app/widget-kit/`, except the paths that start with `core/`. Wh
 A widget's icon, for the Add Widget dialog, is `widget-<name>.icon.svg` in its folder: a plain SVG with a `viewBox`, in two tones that follow the theme.
 
 - `currentColor` for the drawing: the colour of the text around it. `var(--kip-icon-accent-color)` for the accent. `none` for what is not painted. No other colour; `fill-opacity` and `stroke-opacity` give the lighter shades.
-- A gap or a hole shows what is behind the icon, never a background colour: a shape with a hole (`fill-rule="evenodd"`), or a `mask`, where `white` shows and `black` cuts out. Models: `racesteer`, `charger`.
-- Shapes, groups and masks only: no text, image, gradient, `style` or `class`. An `id` starts with the widget's name.
+- A gap or a hole shows what is behind the icon, never a background colour: it is part of the shape (`fill-rule="evenodd"`, or the outline drawn around it), at full strength, not half erased. Model: `charger`. No `mask`: the copies of an icon in the page all take the mask of the first, which hides them when that one is hidden.
+- Shapes and groups only: no text, image, gradient, `style`, `class` or `id`.
 
 `widgets/widget-icons.spec.ts` checks every icon.
 
