@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
 import {
-  copiedConfig, demoConfig, duplicateName, freshProfiles, nameProblem, profileName, sameName, startingConfig, uniqueName, uniqueNames,
+  copiedConfig, demoConfig, duplicateName, examineUpload, freshProfiles, nameProblem, profileName, sameName, startingConfig, uniqueName, uniqueNames,
   upgradedProfiles, upgradedTemplates
 } from './config-rules';
 
@@ -68,6 +68,13 @@ describe('config rules', () => {
     expect(uniqueNames(['Race', 'race'])).toEqual(['Race', 'race 2']);
     expect(duplicateName('Race', ['Race'])).toBe('Race copy');
     expect(duplicateName('Race', ['Race', 'Race copy'])).toBe('Race copy 2');
+  });
+
+  it('CF-B5/CF-U2 says what a file uploaded is: this KIP\'s, an earlier one\'s, or one KIP cannot use', () => {
+    expect(examineUpload({ name: ' Race ', ...config('a') })).toEqual({ kind: 'current', config: config('a'), name: 'Race' });
+    expect(examineUpload({ ...config('a'), app: { configVersion: 12 } })).toMatchObject({ kind: 'older', name: null });
+    expect(examineUpload({ ...config('a'), app: { configVersion: 99 } })).toEqual({ kind: 'unusable', why: expect.stringContaining('newer') });
+    expect(examineUpload({ hello: 'world' })).toEqual({ kind: 'unusable', why: expect.stringContaining('not a KIP configuration') });
   });
 
   describe('CF-U1 the upgrade from KIP 3 and 4', () => {

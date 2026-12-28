@@ -1,5 +1,5 @@
 import { computed, effect, inject, untracked } from '@angular/core';
-import { patchState, signalStore, withComputed, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
+import { patchState, signalStore, withComputed, withFeature, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
 import { isEqual, omit } from 'lodash-es';
 import { AuthenticationService } from '../session/authentication.service';
@@ -15,6 +15,8 @@ import { IEntryLocation, IEntryRef, named, newEntryId, PROFILES_KEY } from './co
 import { DEFAULT_PROFILE_NAME, demoConfig, freshProfiles, startingConfig } from './config-rules';
 import { DEFAULT_SETTINGS, IKipSettings, normalizeSettings, settingsOf, TSettingKey } from './config-settings';
 import { ConfigWriterService } from './config-writer.service';
+import { withProfiles } from './config-profiles.feature';
+import { withTemplates } from './config-templates.feature';
 import {
   addDashboard, blankDashboard, IDashboardsChange, moveDashboard, removeDashboard, saveLayout, TDashboardOptions, updateDashboard,
   withStartingDashboard
@@ -139,8 +141,9 @@ export const ConfigService = signalStore(
       // dashboards read again keep their reference: nothing that shows them starts over.
       const read = withStartingDashboard(document).dashboards;
       const dashboards = isEqual(read, store.dashboards()) ? store.dashboards() : read;
-      // Changes made on the configuration this one replaces are dropped with it.
-      store._writer.discard();
+      // Changes made on the configuration this one replaces are dropped with it. Those of another profile, open
+      // before, still go to it (CF-B4).
+      store._writer.discard(profile ? { collection: PROFILES_KEY, id: profile.id } : undefined);
       patchState(store, { settings: settingsOf(document.app, document.theme), dashboards, dashboardsInFile, status, loadedFor, document, profile });
       store._writer.setActive(status === 'ready');
     };
@@ -177,6 +180,12 @@ export const ConfigService = signalStore(
       return saved(await store._writer.profiles().saveOpen(profile.id, named(profile.name, document)), document, profile, quiet);
     };
 
+    /** Shows a configuration saved in place of the one shown: the app opens its first dashboard. */
+    const show = (document: IConfig, profile: IEntryRef): void => {
+      load(document, profile);
+      patchState(store, { replaced: store.replaced() + 1 });
+    };
+
     /** Shows a configuration that replaced the whole one, once it is saved; a failed save is told, unless `quiet`. */
     const saved = (result: ISkHttpResult<unknown>, document: IConfig, profile: IEntryRef, quiet: boolean): boolean => {
       if (!result.ok) {
@@ -184,8 +193,7 @@ export const ConfigService = signalStore(
         if (!quiet && result.error.reason !== 'cancelled') tell(`Configuration not saved: ${result.error.message}`);
         return false;
       }
-      load(document, profile);
-      patchState(store, { replaced: store.replaced() + 1 });
+      show(document, profile);
       return true;
     };
 
@@ -209,6 +217,11 @@ export const ConfigService = signalStore(
 
     return {
       load,
+      _show: show,
+      _renamed(name: string): void {
+        const profile = store.profile();
+        if (profile) patchState(store, { profile: { ...profile, name } });
+      },
 
       /**
        * Reads the configuration where the session's access says, and takes it: the user's or device's on the
@@ -365,6 +378,8 @@ export const ConfigService = signalStore(
       }
     };
   }),
+  withFeature(store => withProfiles(store)),
+  withFeature(store => withTemplates(store)),
   withHooks({
     onInit(store) {
       // A save refused because the file changed on another device: KIP takes the configuration as it is now.

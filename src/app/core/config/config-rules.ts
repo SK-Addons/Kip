@@ -2,7 +2,8 @@ import type { IConfig } from '../interfaces/app-settings.interfaces';
 import { defaultConfig } from '../../../default-config/config.blank.const';
 import { DemoAppConfig, DemoDashboardsConfig, DemoThemeConfig } from '../../../default-config/config.demo.const';
 import { UUID } from '../utils/uuid.util';
-import { INamedConfig, named, newEntryId, PROFILES_KEY } from './config-entries';
+import { configOf, INamedConfig, named, newEntryId, PROFILES_KEY } from './config-entries';
+import { isKipConfiguration, LATEST_CONFIG_VERSION, NOT_A_CONFIGURATION_MESSAGE, whyUnusable } from './config-file';
 import { withNewWidgetIds } from './config-dashboards';
 
 /**
@@ -146,6 +147,33 @@ export function uniqueNames(names: readonly string[], taken: readonly string[] =
  */
 export function duplicateName(name: string, taken: readonly string[]): string {
   return uniqueName(`${profileName(name)} copy`, taken);
+}
+
+/**
+ * What a file uploaded is (CF-B5, CF-U2): a configuration of this KIP, one of KIP 3 or 4 that the engine upgrades, or
+ * one KIP cannot use. `name`: the one a downloaded profile or template carries, when it has one.
+ */
+export type TUploaded =
+  | { kind: 'current' | 'older'; config: IConfig; name: string | null }
+  | { kind: 'unusable'; why: string };
+
+/**
+ * Says what a file uploaded is (CF-B5).
+ *
+ * @param value The file's content, parsed.
+ * @returns What it is.
+ * @example const uploaded = examineUpload(JSON.parse(text)); if (uploaded.kind === 'unusable') tell(uploaded.why);
+ */
+export function examineUpload(value: unknown): TUploaded {
+  if (!isKipConfiguration(value)) return { kind: 'unusable', why: NOT_A_CONFIGURATION_MESSAGE };
+  const why = whyUnusable(value);
+  if (why) return { kind: 'unusable', why };
+  const name = (value as Partial<INamedConfig>).name;
+  return {
+    kind: value.app?.configVersion === LATEST_CONFIG_VERSION ? 'current' : 'older',
+    config: configOf(value as INamedConfig),
+    name: typeof name === 'string' && name.trim() ? name.trim() : null
+  };
 }
 
 /** A configuration of KIP 3 or 4, upgraded, by the name it had there. */
