@@ -41,13 +41,15 @@
   }
 }
 
+// Managed here, not opened: the blue of an action. Its number keeps the yellow of the dashboards.
 .dashboard-item {
-  @include tile(var(--mat-sys-tertiary));
+  @include tile(var(--mat-sys-primary));
   @include tile-held;
 }
 
 .dashboard-item-add {
   @include tile(var(--mat-sys-primary));
+  background: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -55,6 +57,10 @@
   border: none;
   color: var(--mat-sys-on-surface);
   font: inherit;
+
+  &::after {
+    border: $add-line;
+  }
 }
 
 // The look of a Material FAB, inside the one button of the tile.
@@ -83,8 +89,8 @@
   flex-wrap: wrap;
   height: 42px;
   width: 42px;
-  background-color: var(--kip-contrast-dim-color);
-  color: var(--mat-sys-surface-bright);
+  background-color: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-tertiary);
   border-radius: var(--mat-sys-corner-large);
   align-content: center;
   align-items: center;

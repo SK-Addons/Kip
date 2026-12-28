@@ -1,14 +1,16 @@
 // A tile: a surface that the user clicks, holds or drags, like a dashboard or a large icon button.
-// Every tile has the same effects; only its accent colour says what it is: tertiary for a dashboard,
-// primary for an action.
+// Every tile has the same effects; only its accent colour says what it is: tertiary for a dashboard
+// to open, primary for an action or for what is managed.
 //
 // They say the same as the edit mode of widgets (_grid-edit.scss): a thin line can be used, a thick line is
-// held, a dashed line is where it will land.
+// held, a dashed line is where it will land. A thin dashed grey line adds an item.
 //
 // Only the look: the size, the spacing and the content of a tile belong to its component.
 
 $line: 1px;
 $thick-line: 2px;
+// The outline at rest of what adds an item: the Add Dashboard tile, the "+ Add" row of a list of options.
+$add-line: $line dashed var(--mat-sys-outline);
 
 // The line and the veil are one layer over the tile, so no state changes its size.
 @mixin -line($width, $state) {

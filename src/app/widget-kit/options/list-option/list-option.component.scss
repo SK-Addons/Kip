@@ -178,7 +178,7 @@ mat-panel-title {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px dashed var(--mat-sys-outline);
+  border: $add-line;
   border-radius: var(--mat-sys-corner-medium);
   background: transparent;
   color: var(--mat-sys-primary);
