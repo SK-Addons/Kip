@@ -1,18 +1,18 @@
 import { DestroyRef, inject, Injector, Service } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { keptBrowserConfig } from '../config/config-targets';
 import type { TConfigLoad } from '../config/config-loader';
 import { ConfigService } from '../config/config.service';
 import { upgradeConfig } from '../config/upgrade/upgrade-config.util';
+import { ConfigurationUpgradeService } from '../config/upgrade/configuration-upgrade.service';
 import { SettingsSyncService } from '../config/settings-sync.service';
-import { AppNetworkInitService, TOlderConfig, TSessionStartOutcome } from './app-network-init.service';
+import { AppNetworkInitService, CONFIGURATION_NOT_READ, TOlderConfig, TSessionStartOutcome } from './app-network-init.service';
 import { DataService } from '../data/data.service';
 import { DatasetStreamService } from '../history/dataset-stream.service';
 import { DialogService } from '../ui/dialog.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { AuthenticationService } from './authentication.service';
 import { SignInCheckService } from './sign-in-check.service';
-import { StartupRetryService } from './startup-retry.service';
+import { StartupProblem, StartupRetryService } from './startup-retry.service';
 
 /**
  * Starts the user's session: the session's part of the startup (`AppNetworkInitService.startSession()`), with the
@@ -70,22 +70,24 @@ export class SessionStartService {
    *   can be tried again.
    */
   private async firstStart(): Promise<() => Promise<boolean>> {
+    const browserConfig = await this.config.keptBrowserConfig();
     const keep = await firstValueFrom(this.dialog.openFirstStartDialog({
-      browserConfig: keptBrowserConfig() !== null,
+      browserConfig: browserConfig !== null,
       device: this.auth.isDeviceSession()
     }));
     // Someone else took over while the question waited: the answer is not theirs, and their own session starts next.
     if (this.auth.identity() !== this.identity) return () => Promise.resolve(true);
-    const kept = keep ? keptBrowserConfig() : null;
-    return () => kept ? this.config.replaceDocument(kept, true) : this.config.resetConfiguration(true);
+    const kept = keep ? browserConfig : null;
+    return () => kept ? this.config.keepBrowserConfig(kept) : this.config.startFresh(true);
   }
 
   /**
-   * What to do about the configuration of an older KIP (E9). An accepted upgrade goes on once the session shows, on its
-   * upgrade screen. Starting fresh keeps a copy of it, unless the older KIP's file does. A read-only session saves
-   * nothing: it takes a converted copy, or a fresh configuration, for the visit.
+   * What to do about the configuration of an older KIP (E9, CF-U1): Upgrade or Start fresh, then for an admin the same
+   * about Global's configurations, when some are not templates yet. An accepted upgrade goes on once the session
+   * shows, on its upgrade screen. Starting fresh replaces it; it stays as it was where the older KIP left it. A
+   * read-only session saves nothing: it takes a converted copy, or a fresh configuration, for the visit.
    */
-  private async olderFound({ document, previousFile }: TOlderConfig): Promise<(() => Promise<boolean>) | 'upgrade'> {
+  private async olderFound({ document, previousFile, earlier }: TOlderConfig): Promise<(() => Promise<boolean>) | 'upgrade'> {
     const { canReplace, storage } = this.config.access();
     if (!canReplace) {
       const convert = await this.retry.answer(this.dialog.openReadOnlyUpgradeDialog());
@@ -96,23 +98,38 @@ export class SessionStartService {
       };
     }
     const place = storage === 'browser' ? 'browser' : 'server';
-    if (await this.retry.answer(this.dialog.openUpgradeDialog(place, previousFile === true))) return 'upgrade';
-    return () => this.config.resetConfiguration(true, previousFile ? undefined : document);
+    // The older KIP's file, or the keys this browser kept before profiles, are never written.
+    const upgrade = await this.retry.answer(this.dialog.openUpgradeDialog(place, previousFile === true || earlier === true));
+    // Not known now: asked once the server answers, since the question does not come back after this start.
+    const left = await this.retry.untilDone(() => this.templatesToUpgrade(), () => undefined, this.identity);
+    const templates = !!left?.length && await this.retry.answer(this.dialog.openTemplatesUpgradeDialog());
+    if (upgrade) {
+      if (templates) this.injector.get(ConfigurationUpgradeService).includeTemplates();
+      return 'upgrade';
+    }
+    // Tried again after a failure: the templates already made are left out.
+    return async () => (!templates || await this.config.upgradeTemplates(() => undefined) === 'ok') && this.config.startFresh(true);
+  }
+
+  /** Global's configurations of an older KIP that are not templates yet, for an admin; a read that failed is tried again. */
+  private async templatesToUpgrade(): Promise<string[]> {
+    const left = await this.config.templatesToUpgrade();
+    if (!left) throw new StartupProblem(CONFIGURATION_NOT_READ);
+    return left;
   }
 
   /**
-   * What to do about a configuration KIP cannot use (R4): the user chooses to start fresh, with a copy of it kept, or
-   * to change nothing. A read-only session has nothing to replace: it is told, and shown a fresh one for the visit.
+   * What to do about a configuration KIP cannot use (R4): the user chooses to start fresh, which replaces the
+   * profiles, or to change nothing. A read-only session has nothing to replace: it is told, and shown a fresh one for the visit.
    */
-  private async startFresh({ why, document }: Extract<TConfigLoad, { kind: 'unusable' }>): Promise<(() => Promise<boolean>) | 'canceled' | 'again'> {
-    const { canReplace, storage } = this.config.access();
-    if (!canReplace) {
+  private async startFresh({ why }: Extract<TConfigLoad, { kind: 'unusable' }>): Promise<(() => Promise<boolean>) | 'canceled' | 'again'> {
+    if (!this.config.access().canReplace) {
       await this.retry.answer(this.dialog.openUnsupportedConfigurationDialog([why, 'KIP shows a new one for this visit.'], 'OK'));
       return async () => { await this.config.visitFresh(); return true; };
     }
-    const startFresh = (): Promise<boolean> => this.config.resetConfiguration(true, document);
+    const startFresh = (): Promise<boolean> => this.config.startFresh(true);
     if (this.signInCheck.takeAgreement(this.identity)) return startFresh;
-    if (await this.retry.answer(this.dialog.openStartFreshDialog(why, storage === 'browser' ? 'browser' : 'server', true))) return startFresh;
+    if (await this.retry.answer(this.dialog.openStartFreshDialog(why, true))) return startFresh;
     const { kind } = this.auth.session();
     // Also when someone else took over while the question waited: their own session starts next.
     if (this.auth.identity() !== this.identity || (kind !== 'device' && kind !== 'open')) return 'canceled';

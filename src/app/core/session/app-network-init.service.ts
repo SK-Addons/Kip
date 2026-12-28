@@ -18,7 +18,8 @@ const LOADER_STATUS_ID = 'loader-status';
 
 /** What failed, told to the user when a step of the startup does not succeed. */
 const UNREACHABLE = 'Cannot reach the Signal K server.';
-const CONFIGURATION_NOT_READ = 'The Signal K server could not read your configuration.';
+/** Told when the server does not give the configuration. */
+export const CONFIGURATION_NOT_READ = 'The Signal K server could not read your configuration.';
 const CONFIGURATION_NOT_SAVED = 'The Signal K server could not save your new configuration.';
 
 /** Told when the server took the sign-in, but does not know this browser afterwards. */

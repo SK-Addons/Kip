@@ -15,7 +15,7 @@ import { IRenameDeviceDialogData, RenameDeviceDialogComponent } from '../../kip-
 import { DialogChoiceComponent, IDialogChoiceData } from '../../kip-ui/shared/dialog-choice/dialog-choice.component';
 import { firstStartPrompt, IFirstStartSituation } from '../../kip-ui/session/first-start-prompt';
 import { startFreshPrompt } from '../../kip-ui/session/start-fresh-prompt';
-import { readOnlyUpgradePrompt, upgradePrompt } from '../../kip-ui/session/upgrade-prompt';
+import { readOnlyUpgradePrompt, templatesUpgradePrompt, upgradePrompt } from '../../kip-ui/session/upgrade-prompt';
 import type { WidgetConfigFile, WidgetDefinition } from '../widget/widget-definition';
 
 /** A widget chosen in the Add Widget dialog, and what the dialog can do next. */
@@ -241,12 +241,22 @@ export class DialogService {
    * At startup, asks what to do about the configuration of an older KIP.
    *
    * @param place Where it is.
-   * @param originalStays The older KIP's file keeps the original.
+   * @param originalStays The original stays where the older KIP left it.
    * @returns The dialog; it closes with true to upgrade, false to start fresh.
    * @example const upgrade = await firstValueFrom(dialogs.openUpgradeDialog('server', true).afterClosed());
    */
   public openUpgradeDialog(place: 'server' | 'browser', originalStays: boolean): MatDialogRef<DialogChoiceComponent, boolean> {
     return this.openChoice(upgradePrompt(place, originalStays), true);
+  }
+
+  /**
+   * At startup, asks an admin what to do about Global's configurations of an older KIP (CF-U1).
+   *
+   * @returns The dialog; it closes with true to make them templates, false to make none.
+   * @example const templates = await firstValueFrom(dialogs.openTemplatesUpgradeDialog().afterClosed());
+   */
+  public openTemplatesUpgradeDialog(): MatDialogRef<DialogChoiceComponent, boolean> {
+    return this.openChoice(templatesUpgradePrompt(), true);
   }
 
   /**
@@ -263,13 +273,12 @@ export class DialogService {
    * Asks whether to start fresh in place of a configuration KIP cannot use.
    *
    * @param why Why, in one sentence.
-   * @param place Where it is, and where a copy of it stays.
    * @param startup KIP is starting: over the startup spinner. Else over KIP, like its other dialogs.
    * @returns The dialog; it closes with true to start fresh, false to change nothing.
-   * @example const fresh = await firstValueFrom(dialogs.openStartFreshDialog(why, 'server').afterClosed());
+   * @example const fresh = await firstValueFrom(dialogs.openStartFreshDialog(why).afterClosed());
    */
-  public openStartFreshDialog(why: string, place: 'server' | 'browser', startup = false): MatDialogRef<DialogChoiceComponent, boolean> {
-    return this.openChoice(startFreshPrompt(why, place), startup);
+  public openStartFreshDialog(why: string, startup = false): MatDialogRef<DialogChoiceComponent, boolean> {
+    return this.openChoice(startFreshPrompt(why), startup);
   }
 
   /**

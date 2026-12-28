@@ -1,24 +1,32 @@
 import { computed, effect, inject, untracked } from '@angular/core';
-import { patchState, signalStore, withComputed, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
+import { patchState, signalStore, withComputed, withFeature, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
 import { isEqual, omit } from 'lodash-es';
 import { AuthenticationService } from '../session/authentication.service';
 import type { IAppConfig, IConfig } from '../interfaces/app-settings.interfaces';
-import { ApplicationDataApiClientService, type IJsonPatchOperation } from './application-data-api-client.service';
+import type { IJsonPatchOperation } from './application-data-api-client.service';
+import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { ToastService } from '../ui/toast.service';
 import type { Dashboard } from '../dashboard/dashboard.service';
-import { isKipConfiguration, LATEST_CONFIG_VERSION, NOT_A_CONFIGURATION_MESSAGE, READ_ONLY_SAVE_MESSAGE, whyUnusable } from './config-file';
+import { LATEST_CONFIG_VERSION, READ_ONLY_SAVE_MESSAGE, whyRefused } from './config-file';
 import type { TConfigStorage } from './config-access';
-import { checked, blankConfig, loadFromBrowser, loadFromServer, loadReadOnly, startingConfig, TConfigLoad } from './config-loader';
-import { DemoAppConfig, DemoDashboardsConfig, DemoThemeConfig } from '../../../default-config/config.demo.const';
+import { checked, keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, TConfigLoad } from './config-loader';
+import { IEntryLocation, IEntryRef, named, newEntryId, profileAt, PROFILES_KEY } from './config-entries';
+import { copiedConfig, DEFAULT_PROFILE_NAME, demoConfig, freshProfiles, profileName, readsDefaultTemplate, startingConfig } from './config-rules';
 import { DEFAULT_SETTINGS, IKipSettings, normalizeSettings, settingsOf, TSettingKey } from './config-settings';
 import { ConfigWriterService } from './config-writer.service';
+import { withProfiles } from './config-profiles.feature';
+import { withTemplates } from './config-templates.feature';
+import { withUpgrade } from './config-upgrade.feature';
 import {
   addDashboard, blankDashboard, IDashboardsChange, moveDashboard, removeDashboard, saveLayout, TDashboardOptions, updateDashboard,
   withStartingDashboard
 } from './config-dashboards';
 
 const CONFLICT_MESSAGE = 'Your configuration changed on another device: KIP now shows it as it is there.';
+/** Told when the changes of a profile not open were refused: it changed on another device. */
+const otherProfileConflict = (name: string | undefined): string =>
+  `${name ? `The profile "${name}"` : 'A profile'} changed on another device: your last changes to it are not saved.`;
 const CONFLICT_NOT_READ_MESSAGE = 'Your configuration changed on another device and could not be read again: your last change is not saved.';
 
 /** `loading`: no configuration yet. `upgrade-required`: an older one, nothing is saved until it is upgraded. */
@@ -41,6 +49,11 @@ interface IConfigState {
   /** The whole configuration as loaded: its version, and what an upgrade reads. */
   document: IConfig | null;
   /**
+   * The profile the configuration is, where its changes are saved. Null when it is none: an older one waiting for its
+   * upgrade, or a read-only session's starting configuration, whose changes last until KIP reloads.
+   */
+  profile: IEntryRef | null;
+  /**
    * Counts the configurations that replaced the whole one: the app shows the first dashboard of each. A counter, not
    * `document`: a configuration read again after a conflict changes `document` too, and must not move the user.
    */
@@ -59,14 +72,13 @@ interface IConfigState {
 export const ConfigService = signalStore(
   withState<IConfigState>({
     // KIP always shows a dashboard, a configuration loaded or not.
-    settings: DEFAULT_SETTINGS, dashboards: [blankDashboard()], dashboardsInFile: 'absent', disablePathValidation: false, status: 'loading', loadedFor: null, document: null, replaced: 0
+    settings: DEFAULT_SETTINGS, dashboards: [blankDashboard()], dashboardsInFile: 'absent', disablePathValidation: false, status: 'loading', loadedFor: null, document: null, profile: null, replaced: 0
   }),
   withProps(() => {
     const writer = inject(ConfigWriterService);
     return {
       _writer: writer,
       _auth: inject(AuthenticationService),
-      _client: inject(ApplicationDataApiClientService),
       _toast: inject(ToastService),
       /** What the session may do with the configuration. */
       access: writer.access
@@ -81,10 +93,22 @@ export const ConfigService = signalStore(
     }))
   })),
   withMethods(store => {
+    const fromServer = (load: typeof loadFromServer) => async (): Promise<TConfigLoad> =>
+      await store._writer.waitUntilReady() ? load(store._writer.readers()) : { kind: 'error', status: undefined };
     const loaders: Record<TConfigStorage, () => Promise<TConfigLoad>> = {
-      server: () => loadFromServer(store._client),
-      'server-read-only': () => loadReadOnly(store._client),
-      browser: () => loadFromBrowser(store._client, store._auth.session().kind === 'anonymous')
+      server: fromServer(loadFromServer),
+      'server-read-only': fromServer(loadReadOnly),
+      browser: () => loadFromBrowser(store._writer.browserReaders())
+    };
+    /** The starting configuration (D7): the default template when the session may read it, else the blank one. */
+    const starting = async (fromTemplate: boolean): Promise<IConfig> =>
+      startingConfig(fromTemplate ? await readDefaultTemplate(store._writer.templates()) : null);
+    /** The starting configuration of this session, with its dashboard. */
+    const startingDocument = async (): Promise<IConfig> =>
+      withStartingDashboard(await starting(readsDefaultTemplate(store.access().storage, store._auth.session().kind === 'anonymous')));
+    const location = (): IEntryLocation | null => {
+      const profile = store.profile();
+      return profile ? profileAt(profile.id) : null;
     };
     // A refused or failed replace: nothing was saved.
     const tell = (message: string): void => { store._toast.show(message, 0, false, 'problem'); };
@@ -100,7 +124,8 @@ export const ConfigService = signalStore(
       const whole: IJsonPatchOperation = { op: 'add', path: '/dashboards', value: change.dashboards };
       const patch = inFile === 'saved' ? change.patch : inFile === 'empty' ? [{ op: 'test' as const, path: '/dashboards', value: [] }, whole] : [whole];
       patchState(store, { dashboards: change.dashboards, dashboardsInFile: 'saved' });
-      store._writer.queueDashboards({ patch, dashboards: change.dashboards, identity: identity() });
+      const at = location();
+      if (at) store._writer.queueDashboards({ patch, dashboards: change.dashboards, identity: identity(), location: at });
     };
 
     /**
@@ -110,9 +135,10 @@ export const ConfigService = signalStore(
      * to no identity yet.
      *
      * @param loaded The configuration.
+     * @param profile The profile it is; none for a configuration whose changes are not saved.
      * @example config.load(document);
      */
-    const load = (loaded: IConfig): void => {
+    const load = (loaded: IConfig, profile: IEntryRef | null = null): void => {
       const document = loaded.app ? loaded : { ...loaded, app: { configVersion: LATEST_CONFIG_VERSION } as IAppConfig };
       const status: TConfigStatus = document.app?.configVersion === LATEST_CONFIG_VERSION ? 'ready' : 'upgrade-required';
       const loadedFor = store._auth.session().kind === 'unknown' ? null : store._auth.identity();
@@ -122,52 +148,83 @@ export const ConfigService = signalStore(
       // dashboards read again keep their reference: nothing that shows them starts over.
       const read = withStartingDashboard(document).dashboards;
       const dashboards = isEqual(read, store.dashboards()) ? store.dashboards() : read;
-      // Changes made on the configuration this one replaces are dropped with it.
-      store._writer.discard();
-      patchState(store, { settings: settingsOf(document.app, document.theme), dashboards, dashboardsInFile, status, loadedFor, document });
+      // Changes made on the configuration this one replaces are dropped with it. Those of another profile, open
+      // before, still go to it (CF-B4).
+      store._writer.discard(profile ? profileAt(profile.id) : undefined);
+      patchState(store, { settings: settingsOf(document.app, document.theme), dashboards, dashboardsInFile, status, loadedFor, document, profile });
       store._writer.setActive(status === 'ready');
     };
 
     /**
-     * Replaces the whole configuration where the session's access says, then shows it: everything follows through
-     * its signals, without reloading KIP, and the app opens its first dashboard. The changes not saved yet are
+     * Replaces the open profile's whole configuration where the session's access says, then shows it: everything
+     * follows through its signals, without reloading KIP, and the app opens its first dashboard. Without an open
+     * profile (an older configuration upgraded), it becomes a new one, "My profile". The changes not saved yet are
      * dropped first. Refused, and told, for read-only access and for what is not a whole configuration; a failed
      * save is told too, and the configuration shown stays.
      *
      * @param document The new configuration.
      * @param quiet A failed save is not told: the caller tries again.
-     * @param replaced What it takes the place of, to keep a copy of.
      * @returns True once it is saved and shown.
      * @example await config.replaceDocument(restored);
      */
-    const replaceDocument = async (document: IConfig, quiet = false, replaced?: unknown): Promise<boolean> => {
+    const replaceDocument = async (document: IConfig, quiet = false): Promise<boolean> => {
       if (!store.access().canReplace) {
         tell(READ_ONLY_SAVE_MESSAGE);
         return false;
       }
-      if (!isKipConfiguration(document)) {
-        tell(NOT_A_CONFIGURATION_MESSAGE);
+      // Saved, what KIP cannot use would stop it at its next start (R4).
+      const refused = whyRefused(document);
+      if (refused) {
+        tell(refused);
         return false;
       }
-      // Such as the copy kept of one: saved, it would stop KIP at its next start (R4).
-      const unusable = whyUnusable(document);
-      if (unusable) {
-        tell(unusable);
-        return false;
-      }
-      const result = await store._writer.replace(document, replaced);
+      const open = store.profile();
+      const profile = { id: open?.id ?? newEntryId(PROFILES_KEY), name: profileName(open?.name) };
+      return saved(await store._writer.profiles().saveOpen(profile.id, named(profile.name, document)), document, profile, quiet);
+    };
+
+    /** Shows a configuration saved in place of the one shown: the app opens its first dashboard. */
+    const show = (document: IConfig, profile: IEntryRef): void => {
+      load(document, profile);
+      patchState(store, { replaced: store.replaced() + 1 });
+    };
+
+    /** Shows a configuration that replaced the whole one, once it is saved; a failed save is told, unless `quiet`. */
+    const saved = (result: ISkHttpResult<unknown>, document: IConfig, profile: IEntryRef, quiet: boolean): boolean => {
       if (!result.ok) {
         // The session is over: its user is gone, and the next one asked for nothing.
         if (!quiet && result.error.reason !== 'cancelled') tell(`Configuration not saved: ${result.error.message}`);
         return false;
       }
-      load(document);
-      patchState(store, { replaced: store.replaced() + 1 });
+      show(document, profile);
       return true;
+    };
+
+    /**
+     * This browser's first start (C1, C4, C8): it starts from the template when the session may read it (anonymous
+     * read), else from the blank configuration, as "My profile". A configuration it kept before profiles becomes
+     * that profile. One of an older version waits for its upgrade, which saves it.
+     */
+    const startBrowser = async (found: TConfigLoad): Promise<TConfigLoad> => {
+      if (found.kind === 'loaded' && !found.earlier) return found;
+      if (found.kind === 'loaded' && found.document.app?.configVersion !== LATEST_CONFIG_VERSION) return found;
+      if (found.kind !== 'loaded' && found.kind !== 'missing') return found;
+      // Without the template's dashboards, none is saved: the blank one shows until the user changes it, and a
+      // browser never used keeps no dashboards to offer at a first sign-in.
+      const document = found.kind === 'loaded' ? found.document : await starting(readsDefaultTemplate('browser', store._auth.session().kind === 'anonymous'));
+      const profile = { id: newEntryId(PROFILES_KEY), name: DEFAULT_PROFILE_NAME };
+      // Not saved (storage full, or off in private mode): KIP still starts with it; its changes fail and are told.
+      await store._writer.profiles().saveOpen(profile.id, named(profile.name, document));
+      return { kind: 'loaded', document, profile };
     };
 
     return {
       load,
+      _show: show,
+      _renamed(name: string): void {
+        const profile = store.profile();
+        if (profile) patchState(store, { profile: { ...profile, name } });
+      },
 
       /**
        * Reads the configuration where the session's access says, and takes it: the user's or device's on the
@@ -179,10 +236,37 @@ export const ConfigService = signalStore(
       async loadForSession(): Promise<TConfigLoad> {
         patchState(store, { status: 'loading' });
         store._writer.setActive(false);
-        const found = checked(await loaders[store.access().storage]());
+        const storage = store.access().storage;
+        let found = checked(await loaders[storage]());
+        if (storage === 'browser') found = await startBrowser(found);
+        // Read-only, it cannot save: no first start, the starting configuration for the visit (C3, C7).
+        if (storage === 'server-read-only' && found.kind === 'missing') found = { kind: 'loaded', document: withStartingDashboard(await starting(true)) };
         if (found.kind !== 'loaded') return found;
-        load(found.document);
+        load(found.document, found.profile ?? null);
         return found;
+      },
+
+      /**
+       * Saves the dashboards this browser keeps as the account's or device's first profile (C2, C6), with ids of their
+       * own: this browser's profile stays, and shares no history with it.
+       *
+       * @param kept What `keptBrowserConfig()` gave.
+       * @returns True once it is saved and shown.
+       * @example await config.keepBrowserConfig(kept);
+       */
+      keepBrowserConfig(kept: IConfig): Promise<boolean> {
+        return replaceDocument(copiedConfig(kept), true);
+      },
+
+      /**
+       * The configuration this browser keeps, when it has dashboards, for a first start that offers to keep them
+       * (C2, C6).
+       *
+       * @returns It, or null when there is none worth keeping.
+       * @example if (await config.keptBrowserConfig()) offerToKeepIt();
+       */
+      keptBrowserConfig(): Promise<IConfig | null> {
+        return keptBrowserConfig(store._writer.browserReaders());
       },
 
       /**
@@ -201,17 +285,33 @@ export const ConfigService = signalStore(
       replaceDocument,
 
       /**
-       * Starts again from the starting configuration: on the server, the admin's template when there is one, else
-       * KIP's blank configuration; in this browser, the blank one.
+       * Starts fresh (CF-G7): all the profiles are replaced by one, "My profile", made from the starting configuration:
+       * on the server, the admin's template when there is one, else KIP's blank configuration; in this browser, the
+       * blank one. Nothing is kept of them.
        *
        * @param quiet A failed save is not told: the caller tries again.
-       * @param replaced What it takes the place of, to keep a copy of.
+       * @returns True once it is saved and shown.
+       * @example await config.startFresh(true);
+       */
+      async startFresh(quiet = false): Promise<boolean> {
+        if (!store.access().canReplace) {
+          tell(READ_ONLY_SAVE_MESSAGE);
+          return false;
+        }
+        const document = await startingDocument();
+        const { id, entries } = freshProfiles(document);
+        return saved(await store._writer.profiles().replaceAll(entries, id), document, { id, name: DEFAULT_PROFILE_NAME }, quiet);
+      },
+
+      /**
+       * Puts the starting configuration in place of the open profile's (the older Configuration page's Reset); the
+       * other profiles stay.
+       *
        * @returns True once it is saved and shown.
        * @example await config.resetConfiguration();
        */
-      async resetConfiguration(quiet = false, replaced?: unknown): Promise<boolean> {
-        // This browser does not read the admin's template: it starts from KIP's blank configuration (C1).
-        return replaceDocument(store.access().storage === 'browser' ? blankConfig() : await startingConfig(store._client), quiet, replaced);
+      async resetConfiguration(): Promise<boolean> {
+        return replaceDocument(await startingDocument());
       },
 
       /**
@@ -220,7 +320,7 @@ export const ConfigService = signalStore(
        * @example await config.visitFresh();
        */
       async visitFresh(): Promise<void> {
-        load(await startingConfig(store._client));
+        load(withStartingDashboard(await starting(true)));
       },
 
       /**
@@ -230,7 +330,7 @@ export const ConfigService = signalStore(
        * @example await config.loadDemo();
        */
       loadDemo(): Promise<boolean> {
-        return replaceDocument(structuredClone({ app: DemoAppConfig, dashboards: DemoDashboardsConfig, theme: DemoThemeConfig }));
+        return replaceDocument(demoConfig());
       },
 
       /**
@@ -246,7 +346,8 @@ export const ConfigService = signalStore(
         if (changed.length === 0) return;
         patchState(store, { settings: next });
         const loadedFor = identity();
-        store._writer.queue(changed.map(key => ({ key, value: next[key], identity: loadedFor })));
+        const at = location();
+        if (at) store._writer.queue(changed.map(key => ({ key, value: next[key], identity: loadedFor, location: at })));
       },
 
       /**
@@ -313,12 +414,25 @@ export const ConfigService = signalStore(
       }
     };
   }),
+  withFeature(store => withProfiles(store)),
+  withFeature(store => withTemplates(store)),
+  withFeature(store => withUpgrade(store)),
   withHooks({
     onInit(store) {
-      // A save refused because the file changed on another device: KIP takes the configuration as it is now.
+      // A save of the open profile refused because it changed on another device: KIP takes it as it is now. Another
+      // profile's changes were dropped with it; the open one goes on.
       effect(() => {
         if (store._writer.conflicts() === 0) return;
+        const conflicted = store._writer.conflictedEntries();
         untracked(() => {
+          const open = store.profile();
+          const others = conflicted.filter(({ collection, id }) => collection === PROFILES_KEY && id !== open?.id);
+          if (others.length > 0) {
+            const name = store.profiles()?.find(({ id }) => id === others[0].id)?.name;
+            store._toast.show(otherProfileConflict(name), 0, false, 'issue');
+            void store.refreshProfiles();
+          }
+          if (!open || !conflicted.some(({ collection, id }) => collection === PROFILES_KEY && id === open.id)) return;
           const before = store.status();
           void store.loadForSession().then(found => {
             if (found.kind === 'loaded') {

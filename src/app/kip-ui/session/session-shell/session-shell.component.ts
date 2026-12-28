@@ -58,7 +58,7 @@ export class SessionShellComponent {
     effect(() => {
       if (this.config.status() !== 'upgrade-required') return;
       const liveVersion = untracked(this.config.document)?.app?.configVersion;
-      if (isAutoUpgradable(liveVersion)) untracked(() => void this.upgrade.runUpgrade(liveVersion));
+      if (isAutoUpgradable(liveVersion)) untracked(() => void this.upgrade.runUpgrade());
     });
 
     // Where no sign-in showed to tell it (E6).

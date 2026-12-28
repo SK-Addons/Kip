@@ -50,6 +50,16 @@ describe('StorageService', () => {
     expect(await service.listConfigs()).toEqual([{ scope: 'global', name: 'fleet' }, { scope: 'user', name: 'default' }]);
   });
 
+  it('leaves alone the profiles and templates the engine keeps in the current file', async () => {
+    client.listKeys.mockImplementation((scope: string) => Promise.resolve(ok(scope === 'global' ? ['templates', 'defaultTemplate', 'defaultTemplateSource', 'fleet'] : ['activeProfile', 'profiles'])));
+
+    expect(await service.listConfigs()).toEqual([{ scope: 'global', name: 'fleet' }]);
+    await expect(service.setConfig('user', 'profiles', { app: null, theme: null, dashboards: [] })).rejects.toMatchObject({ status: 400 });
+    await expect(service.removeItem('user', 'profiles')).rejects.toMatchObject({ status: 400 });
+    expect(client.write).not.toHaveBeenCalled();
+    expect(client.patch).not.toHaveBeenCalled();
+  });
+
   it('throws what the server answered, as an HTTP error, when a configuration cannot be read', async () => {
     client.read.mockResolvedValue(failed(404, 'not-found'));
 

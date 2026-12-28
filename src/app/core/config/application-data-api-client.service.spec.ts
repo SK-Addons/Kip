@@ -123,6 +123,15 @@ describe('ApplicationDataApiClientService', () => {
     expect(await waiting).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
   });
 
+  it('CF-P3 reads and writes nothing once the session it was created for is over', async () => {
+    identity.set('user:crew');
+
+    expect(await client.read('user', 13, 'activeProfile')).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
+    expect(await client.listKeys('user', 13, 'profiles')).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
+    expect(await client.patch('user', 13, [{ op: 'add', path: '/a', value: 1 }])).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
+    http.expectNone(() => true);
+  });
+
   it('drops the writes still waiting when it is destroyed', async () => {
     const sent = client.patch('user', 13, [{ op: 'add', path: '/a', value: 1 }]);
     const waiting = client.patch('user', 13, [{ op: 'add', path: '/b', value: 2 }]);

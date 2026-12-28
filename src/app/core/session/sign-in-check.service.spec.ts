@@ -12,8 +12,9 @@ import { StartupRetryService } from './startup-retry.service';
 
 const SERVER = 'http://boat.local:3000';
 const LOGIN = `${SERVER}/signalk/v1/auth/login`;
-const fileOf = (version: number) => `${SERVER}/signalk/v1/applicationData/user/kip/${version}/default`;
-const CONFIGURATION = fileOf(13);
+const FILES = `${SERVER}/signalk/v1/applicationData/user/kip`;
+const fileOf = (version: number) => `${FILES}/${version}/default`;
+const OPEN_ID = `${FILES}/13/activeProfile`;
 const STATUS = `${SERVER}/skServer/loginStatus`;
 const NEWER = { app: { configVersion: 99 }, theme: null, dashboards: [] };
 
@@ -31,6 +32,15 @@ describe('SignInCheckService (R4 in session-scenarios.md)', () => {
   const request = (url: string): Promise<TestRequest> => vi.waitFor(() => http.expectOne(url));
   const signedInOnTheSide = async (): Promise<void> => (await request(LOGIN)).flush({ token: 'crew-token' });
   const answers = (fresh: boolean) => answer.mockResolvedValue(fresh);
+  /** The user's open profile, read. */
+  const ownProfile = async (document: unknown): Promise<void> => {
+    (await request(OPEN_ID)).flush('p-1');
+    (await request(`${FILES}/13/profiles/p-1`)).flush({ name: 'Mine', ...document as object });
+  };
+  const noProfile = async (): Promise<void> => {
+    (await request(OPEN_ID)).flush('', { status: 404, statusText: 'none' });
+    (await request(`${FILES}/13/profiles?keys=true`)).flush('', { status: 404, statusText: 'none' });
+  };
 
   beforeEach(() => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -64,10 +74,11 @@ describe('SignInCheckService (R4 in session-scenarios.md)', () => {
     expect(aside.request.headers.has('authorization')).toBe(false);
     aside.flush({ token: 'crew-token' });
 
-    const read = await request(CONFIGURATION);
+    const read = await request(OPEN_ID);
     expect(read.request.credentials).toBe('omit');
     expect(read.request.headers.get('authorization')).toBe('JWT crew-token');
-    read.flush({ app: { configVersion: 13 }, theme: null, dashboards: [] });
+    read.flush('p-1');
+    (await request(`${FILES}/13/profiles/p-1`)).flush({ name: 'Mine', app: { configVersion: 13 }, theme: null, dashboards: [] });
 
     expect(await result).toBe('signed-in');
     expect(openStartFreshDialog).not.toHaveBeenCalled();
@@ -84,7 +95,7 @@ describe('SignInCheckService (R4 in session-scenarios.md)', () => {
   it('does not sign in, nor ask, once the user closed the sign-in', async () => {
     wanted.mockReturnValue(false);
     await signedInOnTheSide();
-    (await request(CONFIGURATION)).flush(NEWER);
+    await ownProfile(NEWER);
     (await request(STATUS)).flush({ status: 'loggedIn', username: 'crew', userLevel: 'readwrite' });
 
     expect(await result).toBe('canceled');
@@ -96,7 +107,7 @@ describe('SignInCheckService (R4 in session-scenarios.md)', () => {
     answers(true);
     login.mockResolvedValue({ reason: 'network', statusCode: 0, message: '' });
     await signedInOnTheSide();
-    (await request(CONFIGURATION)).flush(NEWER);
+    await ownProfile(NEWER);
     (await request(STATUS)).flush({ status: 'loggedIn', username: 'crew', userLevel: 'readwrite' });
 
     expect(await result).toMatchObject({ reason: 'network' });
@@ -106,7 +117,7 @@ describe('SignInCheckService (R4 in session-scenarios.md)', () => {
   it('asks nothing to the user already there: signing in again starts no other session', async () => {
     identity.set('user:crew');
     await signedInOnTheSide();
-    (await request(CONFIGURATION)).flush(NEWER);
+    await ownProfile(NEWER);
     (await request(STATUS)).flush({ status: 'loggedIn', username: 'crew', userLevel: 'readwrite' });
 
     expect(await result).toBe('signed-in');
@@ -116,24 +127,26 @@ describe('SignInCheckService (R4 in session-scenarios.md)', () => {
   it('asks about a configuration of KIP 2 too', async () => {
     answers(false);
     await signedInOnTheSide();
-    for (const file of [13, 11]) (await request(fileOf(file))).flush('', { status: 404, statusText: 'none' });
+    await noProfile();
+    (await request(fileOf(11))).flush('', { status: 404, statusText: 'none' });
     (await request(fileOf(9))).flush({ app: { configVersion: 10 } });
     (await request(STATUS)).flush({ status: 'loggedIn', username: 'crew', userLevel: 'readwrite' });
 
     expect(await result).toBe('canceled');
-    expect(openStartFreshDialog).toHaveBeenCalledWith(expect.stringContaining('too old'), 'server');
+    expect(openStartFreshDialog).toHaveBeenCalledWith(expect.stringContaining('too old'));
   });
 
   it('leaves the rest to the sign-in when the user has no configuration', async () => {
     await signedInOnTheSide();
-    for (const file of [13, 11, 9]) (await request(fileOf(file))).flush('', { status: 404, statusText: 'none' });
+    await noProfile();
+    for (const file of [11, 9]) (await request(fileOf(file))).flush('', { status: 404, statusText: 'none' });
 
     expect(await result).toBe('signed-in');
   });
 
   it('leaves the rest to the sign-in when the configuration cannot be read', async () => {
     await signedInOnTheSide();
-    (await request(CONFIGURATION)).flush('', { status: 500, statusText: 'no' });
+    (await request(OPEN_ID)).flush('', { status: 500, statusText: 'no' });
 
     expect(await result).toBe('signed-in');
   });
@@ -141,11 +154,11 @@ describe('SignInCheckService (R4 in session-scenarios.md)', () => {
   it('changes nothing when the user cancels', async () => {
     answers(false);
     await signedInOnTheSide();
-    (await request(CONFIGURATION)).flush(NEWER);
+    await ownProfile(NEWER);
     (await request(STATUS)).flush({ status: 'loggedIn', username: 'crew', userLevel: 'readwrite' });
 
     expect(await result).toBe('canceled');
-    expect(openStartFreshDialog).toHaveBeenCalledWith(expect.stringContaining('newer, unsupported version'), 'server');
+    expect(openStartFreshDialog).toHaveBeenCalledWith(expect.stringContaining('newer, unsupported version'));
     expect(login).not.toHaveBeenCalled();
     expect(service.takeAgreement('user:crew')).toBe(false);
   });
@@ -153,7 +166,7 @@ describe('SignInCheckService (R4 in session-scenarios.md)', () => {
   it('signs in when they start fresh, and remembers it once, for them only', async () => {
     answers(true);
     await signedInOnTheSide();
-    (await request(CONFIGURATION)).flush(NEWER);
+    await ownProfile(NEWER);
     (await request(STATUS)).flush({ status: 'loggedIn', username: 'crew', userLevel: 'readwrite' });
 
     expect(await result).toBe('signed-in');
@@ -163,7 +176,7 @@ describe('SignInCheckService (R4 in session-scenarios.md)', () => {
 
   it('asks nothing to a read-only user, who has nothing to replace', async () => {
     await signedInOnTheSide();
-    (await request(CONFIGURATION)).flush(NEWER);
+    await ownProfile(NEWER);
     (await request(STATUS)).flush({ status: 'loggedIn', username: 'crew', userLevel: 'readonly' });
 
     expect(await result).toBe('signed-in');

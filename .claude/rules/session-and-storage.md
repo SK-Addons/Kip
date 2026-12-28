@@ -6,6 +6,7 @@ paths:
   - "src/app/core/config/config-access*"
   - "src/app/core/config/config-file*"
   - "src/app/core/config/config-loader*"
+  - "src/app/core/config/config-upgrade*"
   - "src/app/core/config/config-targets*"
   - "src/app/core/config/config-writer*"
   - "src/app/core/config/config.service*"

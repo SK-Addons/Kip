@@ -1,16 +1,17 @@
 import type { IConfig } from '../interfaces/app-settings.interfaces';
-import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
-import type { ApplicationDataApiClientService } from './application-data-api-client.service';
-import { defaultConfig } from '../../../default-config/config.blank.const';
-import { CONFIG_FILE_VERSION, isAutoUpgradable, isKipConfiguration, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, TOO_OLD_REASON, whyUnusable } from './config-file';
-import { BrowserTarget, readBrowserConfig } from './config-targets';
-import { withStartingDashboard } from './config-dashboards';
+import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
+import { isAutoUpgradable, isKipConfiguration, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, TOO_OLD_REASON, whyUnusable } from './config-file';
+import { configOf, IEntryRef, INamedConfig, INamedSource } from './config-entries';
+import { IBrowserReaders, IConfigReaders, ITemplatesStorage, READ_TIMEOUT_MS, TReader } from './config-targets';
+import { isPlainObject } from 'lodash-es';
+import type { TApplicationDataScope } from './application-data-api-client.service';
 
-/** Name of the Global configuration the admin manages as everyone's starting configuration. */
-export const DEFAULT_CONFIG_TEMPLATE_NAME = 'defaultConfigTemplate';
-/** Longest wait for the user's configuration: a server that takes the request and never answers must not hold KIP. */
-const READ_TIMEOUT_MS = 30_000;
-/** Longest wait for the default configuration template: startup must not hang on it. */
+/**
+ * What the storage holds for a session, read and nothing written: the read side of the configuration engine.
+ * `ConfigService` takes what is found and decides what follows (a first start, an upgrade, Start fresh).
+ */
+
+/** Longest wait for the default template: startup must not hang on it. */
 const TEMPLATE_TIMEOUT_MS = 5000;
 /** The file of KIP 2, whose configuration KIP does not upgrade: read only to tell the user (R4). */
 const LEGACY_FILE_VERSION = 9;
@@ -18,16 +19,18 @@ const LEGACY_FILE_VERSION = 9;
 /**
  * What loading the configuration found:
  * - `loaded`: a configuration, maybe of an older version, which waits for its upgrade (`previousFile`: read from the
- *   file KIP 3 and 4 use, which keeps it);
- * - `missing`: none yet on the server, a first start;
- * - `unusable`: KIP cannot use what it read (`why`: the reason, for the user). Nothing was changed in it;
- *   `document` is what it read, to keep a copy of; undefined when it is in a file KIP never writes.
+ *   file KIP 3 and 4 use, which keeps it). `profile`: the profile it is, when it is one; none for the previous file, a
+ *   read-only session's starting configuration, or what a browser kept before profiles (`earlier`), which is no
+ *   profile yet;
+ * - `missing`: none yet, a first start;
+ * - `unusable`: KIP cannot use what it read (`why`: the reason, for the user). Nothing was changed in it. `profile`:
+ *   the profile it is, which Start fresh replaces;
  * - `error`: it could not be read (`status`: the HTTP status, 0 without an answer).
  */
 export type TConfigLoad =
-  | { kind: 'loaded'; document: IConfig; previousFile?: true }
+  | { kind: 'loaded'; document: IConfig; profile?: IEntryRef; previousFile?: true; earlier?: true }
   | { kind: 'missing' }
-  | { kind: 'unusable'; why: string; document: unknown }
+  | { kind: 'unusable'; why: string; document: unknown; profile?: IEntryRef }
   | { kind: 'error'; status: number | undefined };
 
 /**
@@ -35,32 +38,11 @@ export type TConfigLoad =
  *
  * @param found What loading found.
  * @returns The same, or `unusable` with the reason.
- * @example const found = checked(await loadFromServer(client));
+ * @example const found = checked(await loadFromServer(readers));
  */
 export function checked(found: TConfigLoad): TConfigLoad {
   const why = found.kind === 'loaded' ? whyUnusable(found.document) : null;
-  return found.kind === 'loaded' && why ? { kind: 'unusable', why, document: found.document } : found;
-}
-
-/** What reading the server's configuration takes from the applicationData client. */
-export type TClient = Pick<ApplicationDataApiClientService, 'read' | 'waitUntilReady'>;
-
-/** The user's or device's own configuration: `null` when it has none (404). */
-async function readOwn(client: TClient): Promise<TConfigLoad | null> {
-  if (!await client.waitUntilReady()) return { kind: 'error', status: undefined };
-  const own = await client.read<IConfig>('user', CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, READ_TIMEOUT_MS);
-  if (own.ok) return { kind: 'loaded', document: own.data };
-  return own.error.statusCode === 404 ? null : failed(own.error);
-}
-
-/**
- * The user's or device's configuration in the file of KIP 3 and 4: `null` when there is none to upgrade. Only a missing
- * file means that: one that cannot be read now must not be taken for a first start.
- */
-async function readPrevious(client: TClient): Promise<TConfigLoad | null> {
-  const previous = await client.read<IConfig>('user', PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, READ_TIMEOUT_MS);
-  if (previous.ok) return isAutoUpgradable(previous.data?.app?.configVersion) ? { kind: 'loaded', document: previous.data, previousFile: true } : null;
-  return previous.error.statusCode === 404 ? null : failed(previous.error);
+  return found.kind === 'loaded' && why ? { kind: 'unusable', why, document: found.document, ...(found.profile && { profile: found.profile }) } : found;
 }
 
 /** A read that failed: its HTTP status, 0 when the server did not answer. */
@@ -68,83 +50,145 @@ function failed(error: ISkHttpError): TConfigLoad {
   return { kind: 'error', status: error.statusCode ?? 0 };
 }
 
+/** A profile read: its configuration, and which profile it is. What is no object stays as it is, for `checked`. */
+function loadedProfile(id: string, entry: INamedConfig): TConfigLoad {
+  const isObject = isPlainObject(entry);
+  return {
+    kind: 'loaded',
+    document: isObject ? configOf(entry) : entry as unknown as IConfig,
+    profile: { id, name: isObject && typeof entry.name === 'string' ? entry.name : null }
+  };
+}
+
 /**
- * Reads the default configuration template (`session-scenarios.md`, D2), wherever the session may read Global.
- *
- * @param client The applicationData client.
- * @returns The template, or null when there is none, it is older or incomplete, or it cannot be read in time.
- * @example const template = await readTemplate(client);
+ * The open profile of a user, a device or this browser: the one the file says is open, else its first one, when the
+ * open one was deleted elsewhere (CF-G4). Null when there is no profile yet.
  */
-export async function readTemplate(client: TClient): Promise<IConfig | null> {
-  const result = await client.read<IConfig>('global', CONFIG_FILE_VERSION, DEFAULT_CONFIG_TEMPLATE_NAME, TEMPLATE_TIMEOUT_MS);
+async function loadOpenProfile(profiles: IConfigReaders['profiles']): Promise<TConfigLoad | null> {
+  const openId = await profiles.readOpenId();
+  if (!openId.ok) return failed(openId.error);
+  if (openId.data) {
+    const entry = await profiles.read(openId.data);
+    if (entry.ok) return loadedProfile(openId.data, entry.data);
+    if (entry.error.statusCode !== 404) return failed(entry.error);
+  }
+  const listed = await profiles.list();
+  if (!listed.ok) return failed(listed.error);
+  const first = listed.data[0];
+  if (!first) return null;
+  const entry = await profiles.read(first.id);
+  return entry.ok ? loadedProfile(first.id, entry.data) : failed(entry.error);
+}
+
+/**
+ * The user's or device's configuration in the file of KIP 3 and 4: null when there is none to upgrade. Only a missing
+ * file means that: one that cannot be read now must not be taken for a first start.
+ */
+async function loadPrevious(older: TReader): Promise<TConfigLoad | null> {
+  const previous = await older.read<IConfig>('user', PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, READ_TIMEOUT_MS);
+  if (previous.ok) return isAutoUpgradable(previous.data?.app?.configVersion) ? { kind: 'loaded', document: previous.data, previousFile: true } : null;
+  return previous.error.statusCode === 404 ? null : failed(previous.error);
+}
+
+/**
+ * Reads the default template (D2), wherever the session may read Global.
+ *
+ * @param templates Global's templates.
+ * @returns The default template, or null when there is none, it is older or incomplete, or it cannot be read in time.
+ * @example const template = await readDefaultTemplate(writer.templates());
+ */
+export async function readDefaultTemplate(templates: Pick<ITemplatesStorage, 'readDefault'>): Promise<IConfig | null> {
+  const result = await templates.readDefault(TEMPLATE_TIMEOUT_MS);
   return result.ok && isKipConfiguration(result.data, LATEST_CONFIG_VERSION) ? result.data : null;
-}
-
-/**
- * The configuration a user, device or browser starts from: the admin's template, else KIP's blank configuration.
- *
- * @param client The applicationData client.
- * @returns A configuration of its own (a copy).
- * @example await config.replaceDocument(await startingConfig(client));
- */
-export async function startingConfig(client: TClient): Promise<IConfig> {
-  const template = await readTemplate(client);
-  return template ? withStartingDashboard(template) : blankConfig();
-}
-
-/**
- * KIP's blank configuration: the default settings and the blank dashboard.
- *
- * @returns A configuration of its own.
- * @example await config.replaceDocument(blankConfig());
- */
-export function blankConfig(): IConfig {
-  return withStartingDashboard(structuredClone(defaultConfig));
 }
 
 /**
  * The configuration of a user or device who may save (C2, C6). On the first start after an update from KIP 3
  * or 4 it is only in the previous file: KIP then starts with that one, to upgrade it. One of KIP 2 cannot be used.
  *
- * @param client The applicationData client.
+ * @param readers The session's storage.
  * @returns What was found.
  */
-export async function loadFromServer(client: TClient): Promise<TConfigLoad> {
-  const own = await readOwn(client);
+export async function loadFromServer(readers: IConfigReaders): Promise<TConfigLoad> {
+  const own = await loadOpenProfile(readers.profiles);
   if (own) return own;
-
-  const previous = await readPrevious(client);
+  const previous = await loadPrevious(readers.older);
   if (previous) return previous;
-  const legacy = await client.read<IConfig>('user', LEGACY_FILE_VERSION, SHARED_CONFIG_NAME, READ_TIMEOUT_MS);
+  const legacy = await readers.older.read<IConfig>('user', LEGACY_FILE_VERSION, SHARED_CONFIG_NAME, READ_TIMEOUT_MS);
   return legacy.ok && legacy.data?.app?.configVersion === 10 ? { kind: 'unusable', why: TOO_OLD_REASON, document: undefined } : { kind: 'missing' };
 }
 
 /**
  * The configuration of a read-only account or device (C3, C7, D1, D8): its own, when an admin placed one on
- * the server, else the one an older KIP left (E9), else the template, else the blank configuration. It cannot save, so no
- * first start.
+ * the server, else the one an older KIP left (E9). `missing` when it has neither: it cannot save, so it starts from
+ * the starting configuration for the visit.
  *
- * @param client The applicationData client.
+ * @param readers The session's storage.
  * @returns What was found.
  */
-export async function loadReadOnly(client: TClient): Promise<TConfigLoad> {
-  return await readOwn(client) ?? await readPrevious(client) ?? { kind: 'loaded', document: await startingConfig(client) };
+export async function loadReadOnly(readers: IConfigReaders): Promise<TConfigLoad> {
+  return await loadOpenProfile(readers.profiles) ?? await loadPrevious(readers.older) ?? { kind: 'missing' };
 }
 
 /**
- * This browser's configuration (C1, C4, C8). A browser without one starts from the template the first time,
- * when it may read it (C4); otherwise from the blank configuration. It is kept from then on.
+ * This browser's open profile (C1, C4, C8). A browser that kept its configuration before profiles gives it as
+ * `earlier`, no profile yet; a browser without any is a first start. Nothing is written.
  *
- * @param client The applicationData client.
- * @param fromTemplate True when the session may read the template (anonymous read).
+ * @param browser This browser's storage.
  * @returns What was found.
+ * @example const found = await loadFromBrowser(writer.browserReaders());
  */
-export async function loadFromBrowser(client: TClient, fromTemplate: boolean): Promise<TConfigLoad> {
-  const kept = readBrowserConfig();
-  if (kept) return { kind: 'loaded', document: kept };
-  // Without the template's dashboards, none is written: the blank one shows until the user changes it, and a
-  // browser never used keeps no dashboards to offer at a first sign-in.
-  const start = (fromTemplate ? await readTemplate(client) : null) ?? structuredClone(defaultConfig);
-  await new BrowserTarget().replace(start);
-  return { kind: 'loaded', document: start };
+export async function loadFromBrowser(browser: IBrowserReaders): Promise<TConfigLoad> {
+  const own = await loadOpenProfile(browser.profiles);
+  if (own) return own;
+  const earlier = browser.earlier();
+  return earlier ? { kind: 'loaded', document: earlier, earlier: true } : { kind: 'missing' };
+}
+
+/**
+ * The configuration this browser keeps, when it has dashboards: from a time KIP ran without a user or device signed
+ * in. A first sign-in offers to keep it (C2, C6).
+ *
+ * @param browser This browser's storage.
+ * @returns It, or null when there is none worth keeping, or none KIP can use.
+ * @example if (await keptBrowserConfig(writer.browserReaders())) offerToKeepIt();
+ */
+export async function keptBrowserConfig(browser: IBrowserReaders): Promise<IConfig | null> {
+  const found = checked(await loadFromBrowser(browser));
+  return found.kind === 'loaded' && (found.document.dashboards?.length ?? 0) > 0 && isKipConfiguration(found.document) ? found.document : null;
+}
+
+/**
+ * The names of the configurations in the file of KIP 3 and 4, for the upgrade (CF-U1).
+ *
+ * @param older The files of older KIPs.
+ * @param scope The user's or device's (`user`), or Global's.
+ * @returns The names; none when there is no file.
+ * @example const names = await readPreviousNames(readers.older, 'global');
+ */
+export async function readPreviousNames(older: TReader, scope: TApplicationDataScope): Promise<ISkHttpResult<string[]>> {
+  const names = await older.listKeys(scope, PREVIOUS_CONFIG_FILE_VERSION, '', READ_TIMEOUT_MS);
+  return !names.ok && names.error.statusCode === 404 ? { ok: true, statusCode: 200, data: [] } : names;
+}
+
+/**
+ * Configurations in the file of KIP 3 and 4, for the upgrade (CF-U1). The file is only read: it stays as it was.
+ *
+ * @param older The files of older KIPs.
+ * @param scope The user's or device's (`user`), or Global's.
+ * @param only The names to read; all of them when left out.
+ * @returns The configurations; failed when one cannot be read.
+ * @example const previous = await readPreviousConfigs(readers.older, 'user');
+ */
+export async function readPreviousConfigs(older: TReader, scope: TApplicationDataScope, only?: readonly string[]): Promise<ISkHttpResult<INamedSource[]>> {
+  const names = only ? { ok: true as const, statusCode: 200, data: [...only] } : await readPreviousNames(older, scope);
+  if (!names.ok) return names;
+  const configs = await Promise.all(names.data.map(name => older.read<IConfig>(scope, PREVIOUS_CONFIG_FILE_VERSION, name, READ_TIMEOUT_MS)));
+  const found: INamedSource[] = [];
+  for (const [index, name] of names.data.entries()) {
+    const config = configs[index];
+    if (!config.ok) return config;
+    found.push({ name, config: config.data });
+  }
+  return { ok: true, statusCode: 200, data: found };
 }

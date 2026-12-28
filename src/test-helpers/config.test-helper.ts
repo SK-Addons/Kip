@@ -6,6 +6,7 @@ import { ConfigService, type TConfigStatus } from '../app/core/config/config.ser
 import { LATEST_CONFIG_VERSION } from '../app/core/config/config-file';
 import type { IAppConfig } from '../app/core/interfaces/app-settings.interfaces';
 import type { Dashboard } from '../app/core/dashboard/dashboard.service';
+import { BROWSER_PROFILE_PREFIX, BROWSER_PROFILES_KEY } from '../app/core/config/config-entries';
 
 /** The part of `ConfigService` that the settings' consumers use, for tests. */
 export interface IFakeConfigService {
@@ -53,4 +54,16 @@ export function fakeConfigService(initial: Partial<IKipSettings> = {}): IFakeCon
  */
 export function loadDashboards(dashboards: Dashboard[], config = TestBed.inject(ConfigService)): void {
   config.load({ app: { configVersion: LATEST_CONFIG_VERSION } as IAppConfig, theme: null, dashboards });
+}
+
+/**
+ * Keeps profiles in this browser, as KIP keeps them: an index key, and one key per profile.
+ *
+ * @param file The profiles, and the open one.
+ * @example keepBrowserProfiles({ activeProfile: 'p-1', profiles: { 'p-1': profile } });
+ */
+export function keepBrowserProfiles(file: { activeProfile?: string; profiles?: Record<string, object> }): void {
+  const ids = Object.keys(file.profiles ?? {});
+  localStorage.setItem(BROWSER_PROFILES_KEY, JSON.stringify({ ...(file.activeProfile !== undefined && { activeProfile: file.activeProfile }), ids }));
+  for (const id of ids) localStorage.setItem(`${BROWSER_PROFILE_PREFIX}${id}`, JSON.stringify(file.profiles![id]));
 }
