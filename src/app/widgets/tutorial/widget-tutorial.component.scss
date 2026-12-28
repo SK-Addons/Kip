@@ -18,20 +18,20 @@
   margin-bottom: 2em;
 }
 .nav-table th, .nav-table td {
-  border: 1px solid #bbb;
+  border: 1px solid var(--mat-sys-outline-variant);
   padding: 0.5em 1em;
   text-align: center;
 }
 .nav-table th {
-  background: #dddddd;
-  color: #222;
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface);
   font-weight: bold;
 }
 .nav-table tr:nth-child(even) {
   background: var(--mat-sys-surface-container-high);
 }
 .warning {
-  color: #b71c1c;
+  color: var(--mat-sys-error);
 }
 .button-group {
   margin-top: 2em;

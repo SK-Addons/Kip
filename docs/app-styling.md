@@ -12,7 +12,7 @@ What to reuse for the app's own pages, bars and dialogs. Widgets have their own 
 
 - A style used in one place stays in its component. When a second place needs it, it moves to `src/styles-common/`.
 - Use the Material token, or the component's `mat.*-overrides` mixin, before any KIP token; never a hex value. A new KIP token needs a value in each theme.
-- Check a change in the three themes: light, dark and night. The light theme is Material 3's light scheme, from the same palettes as the dark one. The dashboard alone differs, to be read in full sun: its background (`--kip-dashboard-background-color`), its white cards and KIP's colours (`_m3light.scss`), each at least 4.5:1 on white.
+- Check a change in the three themes: light, dark and night. The light theme is Material 3's light scheme, from the same palettes as the dark one. The dashboard alone differs, to be read in full sun: its background (`--kip-dashboard-background-color`), its white cards and KIP's colours (`_m3light.scss`), each at least 4.5:1 on white. The night theme keeps the eyes used to the dark: red only, on dark red surfaces, with no pale tone. Its Material roles are in `_m3night.scss` (`$scheme`).
 
 ## Text
 

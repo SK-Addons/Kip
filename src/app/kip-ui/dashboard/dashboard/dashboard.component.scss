@@ -12,8 +12,8 @@
   position: relative; /* what is laid over the dashboard stays in it, beside the chartplotter too */
 }
 
-/* In full sun, the empty dashboard's text and buttons need more contrast. */
-:host-context(.light-theme) {
+/* In full sun and in dark red, the empty dashboard's text and buttons need more contrast. */
+:host-context(:is(.light-theme, .night-theme)) {
   --empty-state-color: var(--mat-sys-on-surface-variant);
 }
 
@@ -165,7 +165,7 @@
 
 .empty-state-help-button {
   @include mat.button-overrides((
-    text-label-text-color: var(--mat-sys-outline-variant),
+    text-label-text-color: var(--empty-state-color),
     text-hover-state-layer-opacity: 0.7,
     text-pressed-state-layer-opacity: 0.7,
     text-state-layer-color: var(--mat-sys-primary-fixed-dim)
@@ -173,7 +173,7 @@
 }
 
 .empty-state-text {
-  color: var(--mat-sys-outline-variant);
+  color: var(--empty-state-color);
   font-style: italic;
 }
 

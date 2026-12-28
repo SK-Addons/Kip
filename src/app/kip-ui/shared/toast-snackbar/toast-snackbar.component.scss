@@ -42,6 +42,13 @@
 .toast[data-severity='disconnected'] {
   --toast-color: var(--mat-sys-error-container);
 }
+// The night theme's toasts are dark surfaces (styles.scss): the roles of a surface, not of an inverse one.
+:host-context(.night-theme) .toast {
+  --mat-sys-inverse-primary: var(--mat-sys-primary);
+  --mat-sys-inverse-on-surface: var(--mat-sys-on-surface);
+  --mat-sys-error-container: var(--mat-sys-error);
+}
+
 .toast .icon {
   display: inline-flex;
   width: 36px;
