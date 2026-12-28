@@ -2,6 +2,7 @@ import { Component, ElementRef, inject, computed, viewChild, viewChildren } from
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { DashboardService } from '../../../core/dashboard/dashboard.service';
+import { dashboardLabel } from '../../../core/config/config-dashboards';
 import { ThemeService } from '../../../core/theme/theme.service';
 import { LargeIconTile, TileLargeIconComponent } from '../../shared/tile-large-icon/tile-large-icon.component';
 import { ScreenService } from '../../../core/platform/screen.service';
@@ -39,14 +40,17 @@ export class MenuActionsComponent {
   protected readonly menuItems = computed<MenuActionItem[]>(() => {
     const dashboards = this.dashboard.dashboards();
     const activeIdx = this.dashboard.activeDashboard();
-    return dashboards.map((d, i) => ({
-      id: Number(d.id),
-      active: i === activeIdx,
-      pinned: false, // or your own logic
-      svgIcon: d.icon || 'dashboard-dashboard', // or use d.icon if available
-      iconSize: 60,
-      label: d.name || `Dashboard ${i + 1}`
-    }));
+    return dashboards.map((d, i) => {
+      const { name, icon } = dashboardLabel(d, i);
+      return {
+        id: Number(d.id),
+        active: i === activeIdx,
+        pinned: false, // or your own logic
+        svgIcon: icon,
+        iconSize: 60,
+        label: name
+      };
+    });
   });
 
   /**
@@ -85,6 +89,6 @@ export class MenuActionsComponent {
 
   protected navigateToDashboard(dashboardId: number): void {
     this.sidebars.close();
-    this._router.navigate([`dashboard/${dashboardId}`]);
+    this.dashboard.navigateTo(dashboardId, true);
   }
 }

@@ -8,6 +8,17 @@ import { DefaultDashboard } from '../../../default-config/config.blank.dashboard
 
 export const DEFAULT_DASHBOARD_ICON = 'dashboard-dashboard';
 
+/**
+ * The name and icon that show a dashboard in a list, also when it has none of its own.
+ * @param dashboard The dashboard.
+ * @param index Its position in the list (0-based), which names it when it has no name.
+ * @returns Its name and icon key.
+ * @example dashboardLabel({ id: '1' }, 2); // { name: 'Dashboard 3', icon: 'dashboard-dashboard' }
+ */
+export function dashboardLabel(dashboard: Dashboard, index: number): { name: string; icon: string } {
+  return { name: dashboard.name || `Dashboard ${index + 1}`, icon: dashboard.icon || DEFAULT_DASHBOARD_ICON };
+}
+
 /** What the dashboards' options dialog changes. */
 export type TDashboardOptions = Partial<Pick<Dashboard, 'name' | 'icon' | 'collapseSplitShell'>>;
 

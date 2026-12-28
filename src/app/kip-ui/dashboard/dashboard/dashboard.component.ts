@@ -9,6 +9,7 @@ import { UUID } from '../../../core/utils/uuid.util';
 import { ToastService } from '../../../core/ui/toast.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
+import { afterPaint } from '../after-paint.util';
 import { DialogService, type IWidgetChoice } from '../../../core/ui/dialog.service';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -72,6 +73,8 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   private _loadedIndex: number | null = null;
   private _loadedId: string | null = null;
   private _loadedConfiguration: Dashboard['configuration'] = undefined;
+  /** Another dashboard is active, and its widgets are not loaded yet. */
+  private _switchPending = false;
 
   private subGridOptions: GridStackOptions = {
     cellHeight: 'initial', // the styles give a group the cells of the dashboard
@@ -153,7 +156,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     // Another dashboard, or the saved one changed (configuration read again, replaced): the grid shows it. Its
     // own Save gives back the widgets the grid shows, and an edit in progress keeps the grid as it is: it saves
     // to its dashboard by id, wherever the list moved it.
-    effect(() => {
+    effect(onCleanup => {
       const activeIdx = this.dashboard.activeDashboard();
       const configuration = activeIdx === null ? undefined : this.dashboard.dashboards()[activeIdx]?.configuration;
       // Tracked: what changed during an edit shows once it ends.
@@ -162,11 +165,18 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       untracked(() => {
         if (activeIdx === null || activeIdx === undefined) return;
         if (editing) {
-          this.followEditedDashboard();
+          // An edit that starts before the widgets are there is for the new dashboard.
+          if (this._switchPending) this.loadDashboard(activeIdx);
+          else this.followEditedDashboard();
           return;
         }
+        this._switchPending = false;
         if (activeIdx === this._loadedIndex && configuration === this._loadedConfiguration) return;
-        this.loadDashboard(activeIdx);
+        this._switchPending = this._loadedId !== null && this.dashboard.dashboards()[activeIdx]?.id !== this._loadedId;
+        // Creating the widgets blocks the page, long enough to see on a slow device: the position indicator is drawn
+        // first, so that it answers the swipe at once.
+        if (this._switchPending) onCleanup(afterPaint(() => this.loadDashboard(activeIdx)));
+        else this.loadDashboard(activeIdx);
       });
     });
 
@@ -231,6 +241,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       queueMicrotask(() => this.loadDashboard(dashboardId));
       return;
     }
+    this._switchPending = false;
     this._loadedIndex = dashboardId;
     this._loadedId = dashboard.id;
     this._loadedConfiguration = dashboard.configuration;

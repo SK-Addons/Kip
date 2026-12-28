@@ -55,6 +55,19 @@ describe('MenuActionsComponent', () => {
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 450, behavior: 'instant' });
   });
 
+  it('opens the dashboard picked in the list, and closes the side bar', () => {
+    const pick = vi.spyOn(TestBed.inject(DashboardService), 'navigateTo').mockImplementation(() => undefined);
+    const sidebars = TestBed.inject(SidebarsService);
+    loadDashboards(Array.from({ length: 3 }, (_, i) => ({ id: `${i}`, name: `Dashboard ${i}`, configuration: [] })));
+    sidebars.actionsOpen.set(true);
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelectorAll('tile-large-icon')[2].click();
+
+    expect(pick).toHaveBeenCalledExactlyOnceWith(2, true);
+    expect(sidebars.actionsOpen()).toBe(false);
+  });
+
   it.each<[string, () => unknown, () => void]>([
     ['fullscreen', () => vi.spyOn(TestBed.inject(ScreenService), 'toggleFullScreen').mockImplementation(() => undefined), () => TestBed.inject(ScreenService).fullscreenSupported.set(true)],
     ['mode_night', () => vi.spyOn(TestBed.inject(ThemeService), 'toggleNightMode').mockImplementation(() => undefined), () => TestBed.inject(ConfigService).setSettings({ autoNightMode: false })]
