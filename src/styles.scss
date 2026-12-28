@@ -7,7 +7,7 @@
 @use './themes/_m3light.scss' as light;
 @use './themes/_m3night.scss' as night;
 
-@use './styles-common/settingsTabContent.scss' as settingsTabContent;
+@use './styles-common/settings-page';
 
 // Import GridStack styles
 @use "gridstack/dist/gridstack.min.css";
@@ -358,10 +358,12 @@ body {
   ));
 }
 
-// Add Widget and the options of a widget: their body's content pads itself, its tabs edge to edge. On a phone, the
-// dialog takes the whole screen, without corners (Material 3's full-screen dialog).
+// Add Widget and the options of a widget: pages in a dialog, on the background of KIP's pages, so their blocks stand out
+// as on the Options page. Their body's content pads itself, its tabs edge to edge. On a phone, the dialog takes the whole
+// screen, without corners (Material 3's full-screen dialog).
 .kip-dialog-flow {
   @include mat.dialog-overrides((
+    container-color: var(--mat-sys-background),
     content-padding: 0,
     with-actions-content-padding: 0,
   ));
@@ -387,6 +389,11 @@ body {
 // compact field (`dynamic`, toolbars) has no line and no space.
 .mat-mdc-form-field-subscript-wrapper:not(.mat-mdc-form-field-subscript-dynamic-size) {
   margin-bottom: 8px;
+}
+
+// A field as wide as its place, in the options of a widget.
+.full-width {
+  width: 100%;
 }
 
 // The hint of a disabled field, greyed as the rest of the field: Material 3 greys its supporting text to on-surface at
@@ -429,6 +436,14 @@ body {
 // mat-autocomplete): its items are two or three lines high, so it takes up to 40 % of the screen instead of Material's 256px.
 div.mat-mdc-autocomplete-panel.kip-choice-list {
   max-height: max(256px, 40vh);
+}
+
+// The menus of the Help page, outlined, one surface above Material's.
+.mat-mdc-menu-panel.help-menu-panel {
+  border: 1px solid var(--mat-sys-outline);
+  @include mat.menu-overrides((
+    container-color: var(--mat-sys-surface-container-high),
+  ));
 }
 
 // Lists of choices, Material's menus and the panels of a select or an autocomplete, on a touch screen: a tap or a scroll

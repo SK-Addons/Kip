@@ -1,4 +1,5 @@
 @use '../../../../../styles-common/breakpoints';
+@use '../../../../../styles-common/options';
 
 // The details of one path. Material roles and type scale only; stale look from the KIP stale rules.
 :host {
@@ -40,8 +41,7 @@
 }
 
 .path {
-  font: var(--mat-sys-body-small);
-  color: var(--mat-sys-on-surface-variant);
+  @include options.item-detail;
   word-break: break-all;
 }
 
@@ -52,9 +52,7 @@
   font: var(--mat-sys-label-large);
 
   mat-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
+    @include options.text-icon;
   }
 }
 
@@ -70,9 +68,8 @@
 
 // KIP's type for the path, at the right of the Sources band.
 .band-note {
+  @include options.item-detail;
   margin-left: auto;
-  font: var(--mat-sys-body-small);
-  color: var(--mat-sys-on-surface-variant);
 }
 
 .section {
@@ -109,8 +106,7 @@
 }
 
 .source-name {
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface);
+  @include options.item-name;
   overflow-wrap: anywhere;
 }
 
@@ -141,7 +137,7 @@
   column-gap: 24px;
   row-gap: 8px;
   align-items: start;
-  font: var(--mat-sys-body-medium);
+  @include options.item-name;
 
   mat-divider {
     grid-column: 1 / -1;
@@ -157,6 +153,7 @@
 .meta-title {
   grid-column: 1 / -1;
   font: var(--mat-sys-label-medium);
+  letter-spacing: var(--mat-sys-label-medium-tracking);
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -182,9 +179,7 @@
   gap: 6px;
 
   mat-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
+    @include options.text-icon;
   }
 }
 
@@ -229,6 +224,7 @@
   position: relative;
   height: 16px;
   font: var(--mat-sys-label-small);
+  letter-spacing: var(--mat-sys-label-small-tracking);
   color: var(--mat-sys-on-surface-variant);
 
   span {
@@ -247,8 +243,7 @@
 }
 
 .zone-legend {
-  font: var(--mat-sys-body-small);
-  color: var(--mat-sys-on-surface-variant);
+  @include options.item-detail;
 }
 
 .actions {

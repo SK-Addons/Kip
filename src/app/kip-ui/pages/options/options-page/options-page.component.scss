@@ -1,3 +1,5 @@
+@use '../../../../../styles-common/header-bar';
+
 :host {
   display: block;
   height: 100%;
@@ -5,7 +7,7 @@
 }
 
 .content-area {
-  height: calc(100% - 63px);
+  height: calc(100% - #{header-bar.$page-height});
   overflow: hidden;
   width: 100%;
   padding-inline: var(--kip-page-margin);

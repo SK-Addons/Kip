@@ -13,12 +13,10 @@
 }
 
 .empty {
-  margin: 0;
+  @include options.section-text;
   padding: 16px;
   border-radius: var(--mat-sys-corner-large);
   background: var(--mat-sys-surface-container-high);
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface-variant);
 }
 
 // A block of the segmented list, with a tile's states. The open profile, or the template being edited, is the selected
@@ -70,20 +68,17 @@
 }
 
 .names {
+  @include options.choice-text;
   flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .name {
-  font: var(--mat-sys-body-large);
-  overflow-wrap: anywhere;
+  @include options.choice-headline;
+  color: inherit; // the row's, selected or not
 }
 
 .sub {
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface-variant);
+  @include options.choice-supporting;
 }
 
 .buttons {

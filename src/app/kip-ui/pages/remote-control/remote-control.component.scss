@@ -1,7 +1,8 @@
 @use '@angular/material' as mat;
+@use '../../../../styles-common/header-bar';
 
 .sidenav-remote-control-container {
-  height: calc(100% - 63px - var(--kip-work-page-margin));
+  height: calc(100% - #{header-bar.$page-height} - var(--kip-work-page-margin));
   width: calc(100% - 2 * var(--kip-work-page-margin));
   margin: 0 var(--kip-work-page-margin) var(--kip-work-page-margin);
   border: 1px solid var(--mat-sys-outline-variant);
@@ -50,7 +51,7 @@ tile-large-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: calc(100% - 63px);
+  height: calc(100% - #{header-bar.$page-height});
   padding-inline: var(--kip-work-page-margin);
 }
 

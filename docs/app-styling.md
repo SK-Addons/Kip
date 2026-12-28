@@ -41,7 +41,7 @@ A choice with a description, as a path in the list of a Path field, is a Materia
 
 ## Sections and columns
 
-Options that belong together sit in a section (`options-section`, `widget-kit/options/layout/`): an outline-variant line, 12px corners, 16px inside, a 48px title bar in Title Small and `primary`, and 8px under its content only. A closed section is its title bar. Sections are 16px apart, inside a body with 24px of padding (16px on a phone). The devices of a widget are always flat: no outline, the title at the tab's edge and the content 16px in, as Material 3 sets a list under its header. So is a group of cards, such as the arrays of the Solar Charger or the banks of a BMS (`flat`).
+Options that belong together sit in a section (`options-section`, `widget-kit/options/layout/`): a block on `surface-container-high`, as those of the Options page, 16px corners, 16px inside, without a line but the `error` one of an option to correct, a 48px title bar in Title Small and `primary`, and 8px under its content only. A closed section is its title bar. Sections are 16px apart, inside a body with 24px of padding (16px on a phone), on the background of KIP's pages (`--mat-sys-background`), as Add Widget; KIP's other dialogs are on `surface-container-high`, as Material 3 draws them. The devices of a widget are always flat: no block, the title at the tab's edge and the content 16px in, as Material 3 sets a list under its header. So is a group of cards, such as the arrays of the Solar Charger or the banks of a BMS (`flat`).
 
 Inside a section, fields go in two columns with Material 3's 24px gutter, one column on a phone (`options-grid`). A colour, a list or a widget's own control takes the whole row. A switch declared `wide` is alone on its row but keeps the width of a column.
 
@@ -108,28 +108,36 @@ The margin around a page's content, under its header, depends on what the user d
 | A side bar, its scrolling list, its cards and its full-width keys | `_side-bar.scss` |
 | A card in the colour of its alarm state, blinking if needed | `_state-bar.scss` |
 | Widgets and containers in edit mode, over gridstack | `_grid-edit.scss` |
+| The header of a page or a dialog: its title, back and close buttons, its height | `_header-bar.scss` |
+| A tab of the Options page, its texts and its segmented buttons | `_settings-page.scss` (global classes) |
+| An 18px icon in a line of text | `text-icon` (`_options.scss`) |
+| An item's name over what it is | `choice-text`, `choice-headline` and `choice-supporting` (`_options.scss`) |
+| A small secondary text: a count, a path under its name | `item-detail` (`_options.scss`) |
 
 Each file's comments say where its mixins go.
 
 ## Tiles
 
-A tile's accent colour says what it is, and its line says what happens to it.
+A tile's accent colour says what it is for, and its line says what happens to it.
 
 | Accent | Token | For |
 | ------ | ----- | --- |
-| Yellow | `--mat-sys-tertiary` | Dashboards, wherever they are listed |
-| Blue | `--mat-sys-primary` | Actions |
+| Yellow | `--mat-sys-tertiary` | A dashboard to open: the Actions bar, Remote Control |
+| Blue | `--mat-sys-primary` | Actions, and what is managed: a dashboard in Settings, an item of a list of options |
+
+A dashboard in Settings keeps its yellow in its number, on `surface-container-highest`: the same dashboard as in the Actions bar.
 
 | Line | Meaning |
 | ---- | ------- |
 | Thin | It can be used; in the accent colour under the mouse |
 | Thick | It is pressed, held or has the keyboard focus |
 | Dashed | Where it will land |
+| Thin, dashed and grey, on no surface | It adds an item: Add Dashboard, the "+ Add" row of a list |
 
 The edit mode of widgets follows the same three lines.
 
 ```scss
 .dashboard-item {
-  @include tile(var(--mat-sys-tertiary));
+  @include tile(var(--mat-sys-primary));
 }
 ```

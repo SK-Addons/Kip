@@ -39,7 +39,7 @@ export class OptionsSectionComponent {
   public readonly disabled = input(false);
   /** Why the section cannot be changed, shown in it while it is disabled. */
   public readonly disabledHint = input<string>();
-  /** Without its outline: the title on the tab, the content set 16px in. */
+  /** Without its block: the title on the tab, the content set 16px in. */
   public readonly flat = input(false, { transform: booleanAttribute });
 
   protected readonly hintId = `options-section-hint-${nextId++}`;

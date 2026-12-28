@@ -20,8 +20,8 @@ form {
 
 // Explanatory text as secondary text (on-surface-variant), as in the mock-ups.
 .intro {
-  margin: 0 0 8px;
-  color: var(--mat-sys-on-surface-variant);
+  @include help-text.section-text;
+  margin-bottom: 8px;
 }
 
 .sign-in-error,
@@ -29,7 +29,7 @@ form {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font: var(--mat-sys-body-medium);
+  @include help-text.section-text;
 
   // The text wraps beside the icon, a long address included; the icon keeps its size.
   mat-icon {
@@ -57,7 +57,6 @@ form {
 // the warnings of the Options page. The text stays in the dialog's supporting colour.
 .sign-in-notice {
   margin: 0 24px 8px;
-  color: var(--mat-sys-on-surface-variant);
   @include mat.icon-overrides((
     color: var(--kip-zone-warn-color)
   ));

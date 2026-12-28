@@ -21,3 +21,14 @@ $page-height: 63px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+// The header of a dialog that is not in the dialog shell: Material's own title, then ✕ at the end, on the title's line.
+@mixin dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+@mixin dialog-close {
+  margin-right: 15px;
+}

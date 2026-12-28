@@ -60,8 +60,8 @@
 }
 
 .toast-title {
-  font-weight: 600;
-  font-size: 15px;
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
 }
 
 .button-group {
@@ -85,9 +85,4 @@
     icon-color: var(--mat-sys-inverse-on-surface),
     icon-size: 32px,
   ));
-  icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-  }
 }
