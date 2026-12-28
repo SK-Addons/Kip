@@ -64,8 +64,9 @@ interface IConfigState {
    */
   editing: IEntryRef | null;
   /**
-   * Counts the configurations that replaced the whole one: the app shows the first dashboard of each. A counter, not
-   * `document`: a configuration read again after a conflict changes `document` too, and must not move the user.
+   * Counts the configurations that replaced the whole one: the app shows the first dashboard of each, unless the
+   * operation takes the user elsewhere (Done in the template mode). A counter, not `document`: a configuration read
+   * again after a conflict changes `document` too, and must not move the user.
    */
   replaced: number;
 }
@@ -301,13 +302,12 @@ export const ConfigService = signalStore(
        * Reads again a configuration replaced outside the store (an upgrade wrote it), and shows it as
        * `replaceDocument` does: the app opens its first dashboard.
        *
-       * @param opensFirst False when the caller takes the user elsewhere: the app does not open the first dashboard.
        * @returns What was found.
        * @example await config.loadReplaced();
        */
-      async loadReplaced(opensFirst = true): Promise<TConfigLoad> {
+      async loadReplaced(): Promise<TConfigLoad> {
         const found = await this.loadForSession();
-        if (found.kind === 'loaded' && opensFirst) patchState(store, { replaced: store.replaced() + 1 });
+        if (found.kind === 'loaded') patchState(store, { replaced: store.replaced() + 1 });
         return found;
       },
 
@@ -329,7 +329,7 @@ export const ConfigService = signalStore(
         if (save) await store._writer.flushNow();
         else store._writer.discard(templateAt(editing.id));
         const before = store.status();
-        const found = await this.loadReplaced(opensFirst);
+        const found = await (opensFirst ? this.loadReplaced() : this.loadForSession());
         if (found.kind !== 'loaded') {
           patchState(store, { status: before });
           store._writer.setActive(before === 'ready');

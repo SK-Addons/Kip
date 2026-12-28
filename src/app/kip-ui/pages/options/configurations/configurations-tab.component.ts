@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormField } from '@angular/forms/signals';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
@@ -103,8 +103,13 @@ export class ConfigurationsTabComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  /** The list shown, kept in the address (`?view=templates`): Done in the template mode comes back to it. */
-  protected readonly view = toSignal(this.route.queryParamMap.pipe(map((params): TView => params.get('view') === 'templates' ? 'templates' : 'profiles')), { requireSync: true });
+  /** The list the address names (`?view=templates`), as Done in the template mode does; null when it names none. */
+  private readonly viewAsked = toSignal(this.route.queryParamMap.pipe(map(params => params.get('view'))), { requireSync: true });
+  /** The list shown: the one the address names, else the one shown before, as after a visit to another tab. */
+  protected readonly view = linkedSignal<string | null, TView>({
+    source: this.viewAsked,
+    computation: (asked, previous) => asked === 'templates' || asked === 'profiles' ? asked : previous?.value ?? 'profiles'
+  });
   /** The session can save its configuration: else the tab says it needs Read/Write access (D16). */
   protected readonly canManage = computed(() => this.config.access().canReplace);
   protected readonly isAdmin = computed(() => this.config.access().canWriteGlobal);
@@ -155,7 +160,7 @@ export class ConfigurationsTabComponent {
 
   /** Shows the profiles or the templates: the address changes in place, without a step in the history. */
   protected show(view: TView): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { view: view === 'templates' ? view : null }, replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { view }, replaceUrl: true });
   }
 
   /** Opens a row's actions (CF-B2, CF-A2). */

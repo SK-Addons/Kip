@@ -12,10 +12,10 @@ const TEMPLATES = `${APPLICATION_DATA}/global/kip/13`;
 /** The configurations of KIP 3 and 4, by name, for a user or device, or in Global. */
 const OLDER_CONFIGURATIONS = (scope: 'user' | 'global') => `${APPLICATION_DATA}/${scope}/kip/11`;
 
-/** The profiles of a user or device: the one open, and each by id with its name. */
-export interface IProfilesFile {
+/** The profiles of a user or device: the one open, and each by id with its name and version. */
+interface IProfilesFile {
   activeProfile?: string;
-  profiles?: Record<string, { name: string }>;
+  profiles?: Record<string, { name: string; app: { configVersion: number } }>;
 }
 
 /** Global's file of templates. */
@@ -182,26 +182,18 @@ export class SignalKAdmin {
    * @returns The profiles, each with its name, in the file's order.
    */
   public async configurationsOf(username: string): Promise<{ name: string; app: { configVersion: number } }[]> {
-    return this.asUser(username, async api => {
-      const answer = await api.get(CONFIGURATIONS);
-      expect(answer.ok(), `read the profiles of ${username}`).toBe(true);
-      const file = await answer.json() as { profiles?: Record<string, { name: string; app: { configVersion: number } }> };
-      return Object.values(file.profiles ?? {});
-    });
+    return Object.values((await this.profilesFileOf(username)).profiles ?? {});
   }
 
   /**
-   * Reads the file of a user's profiles on the server.
+   * Reads the names of a user's profiles on the server, and the one open.
    *
    * @param username The user.
-   * @returns The open profile's id, and the profiles by id.
+   * @returns The names, in the file's order, and the open profile's name.
    */
-  public async profilesFileOf(username: string): Promise<IProfilesFile> {
-    return this.asUser(username, async api => {
-      const answer = await api.get(CONFIGURATIONS);
-      expect(answer.ok(), `read the profiles of ${username}`).toBe(true);
-      return await answer.json() as IProfilesFile;
-    });
+  public async profilesOf(username: string): Promise<{ names: string[]; open: string | undefined }> {
+    const { activeProfile, profiles = {} } = await this.profilesFileOf(username);
+    return { names: Object.values(profiles).map(({ name }) => name), open: activeProfile && profiles[activeProfile]?.name };
   }
 
   /**
@@ -274,6 +266,14 @@ export class SignalKAdmin {
   /** Ends the admin's session. */
   public async dispose(): Promise<void> {
     await this.api.dispose();
+  }
+
+  private async profilesFileOf(username: string): Promise<IProfilesFile> {
+    return this.asUser(username, async api => {
+      const answer = await api.get(CONFIGURATIONS);
+      expect(answer.ok(), `read the profiles of ${username}`).toBe(true);
+      return await answer.json() as IProfilesFile;
+    });
   }
 
   private async templatesFile(): Promise<ITemplatesFile> {

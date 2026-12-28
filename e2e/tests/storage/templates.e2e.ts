@@ -1,9 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
   action, changeSpeedUnit, chooseEntryAction, configurationRow, newConfiguration, openConfigurations, opensFirstDashboard,
   signInAsNewUser, speedUnit, templateBanner
 } from '../../support/kip';
-import { SignalKAdmin } from '../../support/signalk-admin';
+import { SignalKAdmin, type TPermission } from '../../support/signalk-admin';
 
 // The templates, in Global, which an admin edits in Options › Configurations (profiles-scenarios.md). Each test signs in
 // as an admin of its own, whose profiles no other test sees; the templates are Global's, so their names carry the
@@ -18,7 +18,7 @@ test.afterEach(async () => {
 });
 
 /** Signs in as a new user, who is deleted after the test. */
-async function signInAsTestUser(page: Page, role: string, permissions: 'readwrite' | 'admin'): Promise<void> {
+async function signInAsTestUser(page: Page, role: string, permissions: TPermission): Promise<void> {
   const username = `e2e-${role}-${Date.now()}`;
   users.push(username);
   await signInAsNewUser(page, admin, username, permissions);
@@ -34,6 +34,15 @@ async function editNewTemplate(page: Page, name: string): Promise<{ before: stri
   await newConfiguration(page, name);
   await expect(templateBanner(page)).toContainText(name);
   return changeSpeedUnit(page);
+}
+
+/** The speed unit a new Read/Write user starts with, signed in on a device of their own. */
+async function newcomerSpeedUnit(browser: Browser, role: string): Promise<string> {
+  const page = await (await browser.newContext()).newPage();
+  await signInAsTestUser(page, role, 'readwrite');
+  const unit = (await (await speedUnit(page)).innerText()).trim();
+  await page.context().close();
+  return unit;
 }
 
 /** Done: KIP gives the admin's profile back, and shows the templates again, where the edit started. */
@@ -73,18 +82,12 @@ test('CF-A6 a newcomer starts from the default template; removed, newcomers star
     await chooseEntryAction(page, name, 'set-default');
     await expect(configurationRow(page, name)).toContainText('Default template');
 
-    const newcomer = await (await browser.newContext()).newPage();
-    await signInAsTestUser(newcomer, 'newcomer', 'readwrite');
-    await expect(await speedUnit(newcomer)).toHaveText(chosen);
-    await newcomer.context().close();
+    expect(await newcomerSpeedUnit(browser, 'newcomer')).toBe(chosen);
 
     await chooseEntryAction(page, name, 'remove-default');
     await expect(configurationRow(page, name)).not.toContainText('Default template');
 
-    const later = await (await browser.newContext()).newPage();
-    await signInAsTestUser(later, 'later', 'readwrite');
-    await expect(await speedUnit(later)).toHaveText(before);
-    await later.context().close();
+    expect(await newcomerSpeedUnit(browser, 'later')).toBe(before);
   } finally {
     // Newcomers of the other tests start from KIP's blank configuration.
     await admin.removeDefaultTemplate();

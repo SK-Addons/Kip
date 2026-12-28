@@ -250,7 +250,7 @@ export async function openConfigurations(page: Page, view: 'profiles' | 'templat
 }
 
 /** The rows of the list shown in Options › Configurations. */
-export const configurationRows = (page: Page): Locator => page.locator('configurations-tab button.row');
+const configurationRows = (page: Page): Locator => page.locator('configurations-tab button.row');
 
 /**
  * A row of the list shown in Options › Configurations: its button opens the entry's actions.
@@ -306,6 +306,18 @@ export async function newConfiguration(page: Page, name: string, source?: string
  */
 export async function opensFirstDashboard(page: Page): Promise<void> {
   await page.waitForURL(/#\/(dashboard|chartplotter)\/0$/);
+}
+
+/**
+ * Delete, in a row's actions, then the question's Delete: the row goes.
+ *
+ * @param page The KIP page, on the Configurations tab.
+ * @param name The profile's or template's name.
+ */
+export async function deleteConfiguration(page: Page, name: string): Promise<void> {
+  await chooseEntryAction(page, name, 'delete');
+  await action(page, 'submit').click();
+  await expect(configurationRow(page, name)).toHaveCount(0);
 }
 
 /** The banner of the template mode: shown on every page while a template is edited. */

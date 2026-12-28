@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  changeSpeedUnit, requestDeviceAccessAtStartup, opensDashboard, sessionBlock, signInAsNewUser, speedUnit
+  changeSpeedUnit, requestDeviceAccessAtStartup, opensDashboard, sessionBlock, signInAsNewUser, speedUnit, toast
 } from '../../support/kip';
 import { SignalKAdmin } from '../../support/signalk-admin';
 
@@ -17,7 +17,7 @@ test.afterEach(async () => { await admin.dispose(); });
  */
 async function expectSaveRefused(page: Page): Promise<void> {
   const { before } = await changeSpeedUnit(page);
-  await expect(page.locator('.mat-mdc-snack-bar-container', { hasText: /no longer lets you save|cannot save/ })).toBeVisible();
+  await expect(toast(page, /no longer lets you save|cannot save/)).toBeVisible();
 
   await page.reload();
   await expect(await speedUnit(page)).toHaveText(before);

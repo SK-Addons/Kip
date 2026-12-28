@@ -253,6 +253,17 @@ describe('ConfigurationsTabComponent', () => {
       expect((fixture.nativeElement as HTMLElement).querySelector('.text')?.textContent).toBe('Starting points anyone can use for a new profile.');
     });
 
+    it('keeps the templates shown after a visit to another tab, whose address names no list', async () => {
+      const fixture = render();
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('mat-button-toggle button')[1].click();
+      await settle(fixture);
+
+      await TestBed.inject(Router).navigateByUrl('/');
+      await settle(fixture);
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.text')?.textContent).toBe('Starting points anyone can use for a new profile.');
+    });
+
     it('CF-A1 edits a template from its actions', async () => {
       chooseInSheet('edit');
       const fixture = render();

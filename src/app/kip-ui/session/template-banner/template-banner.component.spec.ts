@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '../../../core/config/config.service';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { ToastService } from '../../../core/ui/toast.service';
 import { TemplateBannerComponent } from './template-banner.component';
 
@@ -11,11 +12,13 @@ describe('TemplateBannerComponent', () => {
   const doneEditing = vi.fn().mockResolvedValue(null);
   const toastShow = vi.fn();
   const navigate = vi.fn().mockResolvedValue(true);
+  const activeDashboard = signal<number | null>(3);
   const render = () => {
     TestBed.configureTestingModule({ imports: [TemplateBannerComponent], providers: [
       { provide: ConfigService, useValue: { editing, doneEditing } },
       { provide: ToastService, useValue: { show: toastShow } },
-      { provide: Router, useValue: { navigate } }
+      { provide: Router, useValue: { navigate } },
+      { provide: DashboardService, useValue: { activeDashboard } }
     ] });
     const fixture = TestBed.createComponent(TemplateBannerComponent);
     fixture.detectChanges();
@@ -40,6 +43,7 @@ describe('TemplateBannerComponent', () => {
 
     expect(doneEditing).toHaveBeenCalledExactlyOnceWith({ opensFirst: false });
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/options', 'configurations'], { queryParams: { view: 'templates' } }));
+    expect(activeDashboard()).toBe(0);
   });
 
   it('says so when the profile cannot be read at Done, and stays on the template', async () => {

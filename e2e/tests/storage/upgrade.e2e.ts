@@ -31,8 +31,8 @@ test('CF-U1 an admin\'s KIP 4 configurations become profiles, Global\'s become t
     // The one in use is the open profile, "My profile"; the others keep their names. The dashboard shows under the
     // upgrade's progress, which saves the templates first, then the profiles.
     const saved = async () => {
-      const { activeProfile, profiles = {} } = await admin.profilesFileOf(username);
-      return { names: Object.values(profiles).map(({ name }) => name).sort(), open: activeProfile && profiles[activeProfile]?.name };
+      const { names, open } = await admin.profilesOf(username);
+      return { names: names.sort(), open };
     };
     await expect.poll(saved, { timeout: 30_000 }).toEqual({ names: ['Helm', 'My profile'], open: 'My profile' });
     expect(await admin.templateNames()).toContain(shared);

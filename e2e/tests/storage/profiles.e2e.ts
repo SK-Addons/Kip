@@ -2,8 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { bench } from '../../support/bench';
 import {
-  action, changeSpeedUnit, chooseEntryAction, configurationRow, countLoads, newConfiguration, openConfigurations, openKip,
-  opensDashboard, opensFirstDashboard, shownConfiguration, signIn, speedUnit, toast
+  action, changeSpeedUnit, chooseEntryAction, configurationRow, countLoads, deleteConfiguration, newConfiguration,
+  openConfigurations, openKip, opensDashboard, opensFirstDashboard, shownConfiguration, signIn, speedUnit, toast
 } from '../../support/kip';
 import { SignalKAdmin } from '../../support/signalk-admin';
 
@@ -24,11 +24,7 @@ async function openCrewProfiles(page: Page): Promise<string> {
 }
 
 /** The names of crew's profiles on the server, and the one open. */
-async function crewProfiles(): Promise<{ names: string[]; open: string | undefined }> {
-  const file = await admin.profilesFileOf(bench.users.crew);
-  const profiles = file.profiles ?? {};
-  return { names: Object.values(profiles).map(({ name }) => name), open: file.activeProfile && profiles[file.activeProfile]?.name };
-}
+const crewProfiles = () => admin.profilesOf(bench.users.crew);
 
 test('CF-B3 CF-B4 CF-P2 a new profile opens and stays open after a reload; opening the other shows its settings again', async ({ page }) => {
   const first = await openCrewProfiles(page);
@@ -51,9 +47,7 @@ test('CF-B3 CF-B4 CF-P2 a new profile opens and stays open after a reload; openi
   expect((await crewProfiles()).open).toBe(first);
 
   await openConfigurations(page);
-  await chooseEntryAction(page, second, 'delete');
-  await action(page, 'submit').click();
-  await expect(configurationRow(page, second)).toHaveCount(0);
+  await deleteConfiguration(page, second);
   expect((await crewProfiles()).names).not.toContain(second);
 });
 
@@ -71,9 +65,7 @@ test('CF-B2 duplicate adds a copy without opening it; rename and delete change t
   await expect(configurationRow(page, renamed)).toBeVisible();
   expect((await crewProfiles()).names).toEqual(expect.arrayContaining([first, renamed]));
 
-  await chooseEntryAction(page, renamed, 'delete');
-  await action(page, 'submit').click();
-  await expect(configurationRow(page, renamed)).toHaveCount(0);
+  await deleteConfiguration(page, renamed);
   expect((await crewProfiles()).names).not.toContain(renamed);
 });
 
@@ -105,7 +97,5 @@ test('CF-B6 CF-B5 a downloaded profile uploads again beside it, under a free nam
   await expect(toast(page, `“${first}” opened.`)).toBeVisible();
   await opensFirstDashboard(page);
   await openConfigurations(page);
-  await chooseEntryAction(page, `${first} 2`, 'delete');
-  await action(page, 'submit').click();
-  await expect(configurationRow(page, `${first} 2`)).toHaveCount(0);
+  await deleteConfiguration(page, `${first} 2`);
 });
