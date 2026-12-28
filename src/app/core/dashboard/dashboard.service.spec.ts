@@ -149,3 +149,31 @@ describe('DashboardService, isDashboardPage', () => {
     }
   });
 });
+
+describe('DashboardService, pickedInList', () => {
+  @Component({ template: '' })
+  class PageComponent {}
+
+  it('tells a dashboard picked in the list from any other change, through the redirect to the Chartplotter too', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([
+        { path: 'dashboard/:id', redirectTo: 'chartplotter/:id' },
+        { path: 'chartplotter/:id', component: PageComponent }
+      ])]
+    });
+    const service = TestBed.inject(DashboardService);
+    const router = TestBed.inject(Router);
+    loadDashboards(['a', 'b', 'c'].map(id => ({ id, configuration: [] })));
+    await router.navigateByUrl('/dashboard/0');
+    expect(service.pickedInList()).toBe(false);
+
+    service.navigateTo(2, true);
+    await vi.waitFor(() => expect(service.activeDashboard()).toBe(2));
+    expect(router.url).toBe('/chartplotter/2');
+    expect(service.pickedInList()).toBe(true);
+
+    service.navigateToPreviousDashboard();
+    await vi.waitFor(() => expect(service.activeDashboard()).toBe(0));
+    expect(service.pickedInList()).toBe(false);
+  });
+});

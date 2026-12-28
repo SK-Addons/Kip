@@ -1,79 +1,147 @@
+// Two shapes: the bar of icons, and over it one pill with the name and the icon of the active dashboard. Every colour is a
+// Material role with no exception for a theme, the grey of the other icons too.
+//
+// Only opacity and transform are animated, and nothing behind is blurred: the browser keeps them fluid while the widgets
+// of the new dashboard load, on a small device such as a Raspberry Pi. An animated width would stop during the load: the
+// pill takes the size of the name at once.
+
+$icon-size: 20px;
+$bar-margin: 6px; // from the edge of the screen
+$bar-inset: 3px; // from the bar's edge to the icons' places
+$pill-margin: 3px; // the pill is wider than the bar, which goes behind it
+$pill-height: 40px;
+$name-start: 16px;
+$name-gap: 6px; // from the end of the name to the bar behind the pill
+// From the end of the name to the edge of the pill: the gap, then the bar.
+$name-end: calc(#{$name-gap + $bar-margin + 2 * $bar-inset - $pill-margin} + var(--cell-height));
+
 :host {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
   pointer-events: none;
 }
 
-.page-scroll-title {
-  position: absolute;
-  top: 50%;
-  right: 54px;
-  transform: translate(0%, -50%);
-  z-index: 100;
-  cursor: default;
-  text-align: center;
-  padding: 10px;
-  color: var(--mat-sys-inverse-surface);
-}
-
-.page-scroll-page-number {
-  position: absolute;
-  top: 50%;
-  right: 15px;
-  transform: translate(0%, -50%);
-  z-index: 100;
-  cursor: default;
-  display: grid;
-  padding: 0px;
-}
-
-.page-scroll-container {
-  opacity: 0;
-  background-color: var(--mat-sys-tertiary-fixed-dim);
-  border-radius: 10px;
-  border: 1px solid var(--mat-sys-inverse-surface);
-}
-
-.page-label {
+.indicator {
+  height: 100%;
+  container-type: inline-size;
   color: var(--mat-sys-on-surface);
-  text-shadow:
-    1px 1px 0 var(--mat-sys-outline),
-    -1px 1px 0 var(--mat-sys-outline),
-    -1px -1px 0 var(--mat-sys-outline),
-    1px -1px 0 var(--mat-sys-outline);
-  font-size: x-large;
-}
+  opacity: 0;
+  // Always a layer of its own, hidden too (so no `visibility`): else the browser makes and drops one at each fade, and
+  // draws again what is over it, such as an open side bar, whose colours may flash.
+  will-change: opacity;
+  transition: opacity 250ms ease-in;
 
-.page-marker {
-  height: 20px;
-  width: 20px;
-  margin: 4px;
-  border-radius: 50%;
-  border: 1px solid var(--mat-sys-outline);
-}
-
-@keyframes fadeInHoldFadeOut {
-  /* 0ms */
-  0% {
-    opacity: 0;
+  &.visible {
+    opacity: 1;
+    transition: opacity 120ms ease-out;
   }
+}
 
-  /* 100ms / 1350ms = 7.407% */
-  7.407% {
+.bar,
+.pill,
+.icons {
+  position: absolute;
+  inset-block: 0;
+  margin-block: auto;
+}
+
+.bar,
+.pill {
+  box-shadow: var(--mat-sys-level3);
+}
+
+.bar {
+  right: $bar-margin;
+  width: calc(var(--cell-height) + #{2 * $bar-inset});
+  height: calc(var(--cells) * var(--cell-height) + #{2 * $bar-inset});
+  border-radius: var(--mat-sys-corner-large);
+  background-color: var(--mat-sys-surface-container-high);
+}
+
+.pill {
+  right: $pill-margin;
+  display: flex;
+  height: $pill-height;
+  border: 1px solid var(--mat-sys-tertiary);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-tertiary-container);
+}
+
+.name {
+  flex: none;
+  max-width: calc(100cqw - #{$name-start} - #{$name-end} - #{2 * $pill-margin});
+  margin: auto calc(#{$name-end} - 1px) auto calc(#{$name-start} - 1px); // the pill's line is part of them
+  font: var(--mat-sys-title-large);
+  letter-spacing: var(--mat-sys-title-large-tracking);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.icons {
+  right: $bar-margin + $bar-inset;
+  width: var(--cell-height);
+  overflow: hidden;
+
+  // Some icons draw their accent half transparent: at this size, its thin lines would look darker than in the Actions bar.
+  ::ng-deep svg :is([fill*='tertiary'], [stroke*='tertiary']) {
     opacity: 1;
   }
+}
 
-  /* (100ms + 250ms) / 1350ms = 25.926% */
-  25.926% {
-    opacity: 1;
+$fade: 9px;
+$half-faded: rgb(0 0 0 / 25%); // halfway of the fade at the ends: under 50 %, so that the last icon is clearly faded
+
+.resting {
+  height: calc(var(--cells) * var(--cell-height));
+  opacity: 0.55;
+  --fade: 0px;
+  // Leaves the place of the pill to the other icons, and fades at the ends when the list goes on (`cut`).
+  mask-image: linear-gradient(
+    transparent,
+    $half-faded calc(var(--fade) / 2),
+    black var(--fade),
+    black calc(50% - var(--cell-height) / 2),
+    transparent calc(50% - var(--cell-height) / 2 + #{$fade}),
+    transparent calc(50% + var(--cell-height) / 2 - #{$fade}),
+    black calc(50% + var(--cell-height) / 2),
+    black calc(100% - var(--fade)),
+    $half-faded calc(100% - var(--fade) / 2),
+    transparent
+  );
+
+  &.cut {
+    --fade: min(20%, 1.4 * var(--cell-height));
   }
 
-  /* 1350ms */
-  100% {
-    opacity: 0;
+  // The accent, in grey too. On the svg, where the light theme sets its own yellow (styles.scss).
+  ::ng-deep svg {
+    --mat-sys-tertiary: color-mix(in srgb, var(--mat-sys-on-surface) 55%, var(--mat-sys-surface-container-high));
   }
 }
 
-/* apply to the element you want to animate */
-.fade-toast {
-  opacity: 0; /* initial */
-  animation: fadeInHoldFadeOut 1350ms linear forwards;
+.active {
+  height: var(--cell-height);
+  mask-image: linear-gradient(transparent, black #{$fade}, black calc(100% - #{$fade}), transparent);
+}
+
+.wheel {
+  height: 100%;
+  transition: transform 320ms cubic-bezier(0.2, 0.9, 0.25, 1.12);
+}
+
+.icon {
+  position: absolute;
+  top: calc(50% - #{$icon-size * 0.5} + var(--place) * var(--cell-height));
+  left: calc(50% - #{$icon-size * 0.5});
+  width: $icon-size;
+  height: $icon-size;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wheel {
+    transition: none;
+  }
 }

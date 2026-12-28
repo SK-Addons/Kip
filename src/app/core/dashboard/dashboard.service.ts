@@ -20,6 +20,9 @@ export type widgetOperation =
   /** `point`: where, in pixels from the top left corner of the window. */
   | { id: string; operation: 'add' | 'paste'; point: { x: number; y: number } };
 
+/** Marks a navigation, for `pickedInList`. The router keeps it through a redirect. */
+const PICKED_IN_LIST = 'picked-in-list';
+
 @Service({ autoProvided: false })
 export class DashboardService {
   private readonly _config = inject(ConfigService);
@@ -44,6 +47,14 @@ export class DashboardService {
   public readonly isDashboardPage = toSignal(
     this._router.events.pipe(filter(event => event instanceof NavigationEnd), map(() => this.isDashboardUrl())),
     { initialValue: this._router.navigated && this.isDashboardUrl() }
+  );
+  /** The user picked the page shown in the list of dashboards of the Actions bar, which already told its position. */
+  public readonly pickedInList = toSignal(
+    this._router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      map(() => this._router.currentNavigation()?.extras.info === PICKED_IN_LIST)
+    ),
+    { initialValue: false }
   );
 
   public readonly layoutEditSaved = signal<number>(0);
@@ -240,10 +251,11 @@ export class DashboardService {
    * Navigates the router to the dashboard at the specified index.
    * This updates the browser URL and triggers Angular routing.
    * @param itemIndex The index of the dashboard to navigate to.
+   * @param picked The user picks it in a list that shows them all: `pickedInList` tells it.
    */
-  public navigateTo(itemIndex: number): void {
+  public navigateTo(itemIndex: number, picked = false): void {
     if (itemIndex >= 0 && itemIndex < this.dashboards().length) {
-      this._router.navigate(['/dashboard', itemIndex]);
+      this._router.navigate(['/dashboard', itemIndex], picked ? { info: PICKED_IN_LIST } : undefined);
     } else {
       console.error(`[Dashboard Service] Invalid dashboard ID: ${itemIndex}`);
     }

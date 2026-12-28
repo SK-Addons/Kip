@@ -1,14 +1,17 @@
-@let _activePage = activePage();
-@let _dashboards = dashboards() ?? [];
-@let _currentDashboard = _activePage === null || _activePage === undefined ? null : _dashboards[_activePage];
+<div class="indicator" aria-hidden="true" [class.visible]="visible()" kipResizeObserver (kipResize)="height.set($event.height)">
+  @if (canShow() && activeItem(); as active) {
+    <div class="bar"></div>
+    <div class="pill"><span class="name">{{ active.name }}</span></div>
+    <!-- The same icons twice: grey in the bar, in their colours in the pill. Each fades into the other at its edges. -->
+    <div class="icons resting" [class.cut]="cut()"><ng-container [ngTemplateOutlet]="icons" /></div>
+    <div class="icons active"><ng-container [ngTemplateOutlet]="icons" /></div>
+  }
+</div>
 
-@if (visible() && _currentDashboard) {
-  <div class="page-scroll-title page-scroll-container" animate.enter="fade-toast">
-    <span class="page-label">{{ _currentDashboard.name }}</span>
-  </div>
-  <div class="page-scroll-page-number page-scroll-container fade-toast" animate.enter="fade-toast">
-    @for (page of _dashboards; track page.id; let index = $index) {
-      <div class="page-marker" [style.background-color]="_activePage === index ? 'var(--mat-sys-on-surface)' : 'color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent)'"></div>
+<ng-template #icons>
+  <div class="wheel" [style.transform]="`translateY(${-place() * cellHeight}px)`">
+    @for (cell of wheel(); track cell.place) {
+      <mat-icon class="icon" [svgIcon]="cell.icon" [style.--place]="cell.place" />
     }
   </div>
-}
+</ng-template>

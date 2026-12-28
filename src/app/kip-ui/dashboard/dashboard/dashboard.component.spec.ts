@@ -80,6 +80,7 @@ describe('DashboardComponent', () => {
             createWidgetCopy: (source: NgGridStackWidget) => DashboardService.prototype.createWidgetCopy(source),
             isEditMode: signal(false),
             activeDashboard: signal(0),
+            pickedInList: signal(false),
             dashboards: signal([{ id: 'd-0', configuration: [] }]),
             widgetClipboard: signal(null),
             draft: signal(null),
@@ -198,6 +199,54 @@ describe('DashboardComponent', () => {
         const loadedConfiguration = vi.mocked(gridMock.grid.load).mock.lastCall?.[0];
         expect(loadedConfiguration).toEqual(configuration);
         expect(loadedConfiguration).not.toBe(configuration);
+    });
+
+    describe('on a change of dashboard', () => {
+        const goTo = (index: number): void => {
+            mockDashboardService.activeDashboard.set(index);
+            TestBed.tick();
+        };
+
+        beforeEach(() => {
+            vi.useFakeTimers();
+            mockDashboardService.dashboards.set(['a', 'b', 'c'].map(id => ({ id, configuration: [{ id: `widget-${id}` }] })));
+            TestBed.tick();
+            expect(gridMock.grid.load).toHaveBeenLastCalledWith([{ id: 'widget-a' }]);
+            gridMock.grid.load.mockClear();
+        });
+
+        afterEach(() => vi.useRealTimers());
+
+        it('draws the position indicator before it loads the widgets', () => {
+            goTo(1);
+            expect(gridMock.grid.load).not.toHaveBeenCalled();
+            vi.runAllTimers();
+            expect(gridMock.grid.load).toHaveBeenCalledExactlyOnceWith([{ id: 'widget-b' }]);
+        });
+
+        it('loads only the last one when the changes follow each other at once', () => {
+            goTo(1);
+            goTo(2);
+            vi.runAllTimers();
+            expect(gridMock.grid.load).toHaveBeenCalledExactlyOnceWith([{ id: 'widget-c' }]);
+        });
+
+        it('edits the new dashboard when the edit starts before its widgets are loaded', () => {
+            goTo(1);
+            mockDashboardService.isEditMode.set(true);
+            TestBed.tick();
+            expect(gridMock.grid.load).toHaveBeenCalledExactlyOnceWith([{ id: 'widget-b' }]);
+            expect(mockDashboardService.activeDashboard()).toBe(1);
+            vi.runAllTimers();
+            expect(gridMock.grid.load).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the widgets it shows when the user is back before they are replaced', () => {
+            goTo(1);
+            goTo(0);
+            vi.runAllTimers();
+            expect(gridMock.grid.load).not.toHaveBeenCalled();
+        });
     });
 
     it('should not load, nor retry, a dashboard that does not exist', () => {
