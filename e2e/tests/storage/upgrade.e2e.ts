@@ -28,11 +28,13 @@ test('CF-U1 an admin\'s KIP 4 configurations become profiles, Global\'s become t
       await page.locator('dialog-choice', { hasText: 'Old Templates Found' }).locator('[data-action="primary"]').click();
     });
 
-    // The one in use is the open profile, "My profile"; the others keep their names.
-    const file = await admin.profilesFileOf(username);
-    const profiles = file.profiles ?? {};
-    expect(Object.values(profiles).map(({ name }) => name).sort()).toEqual(['Helm', 'My profile']);
-    expect(file.activeProfile && profiles[file.activeProfile]?.name).toBe('My profile');
+    // The one in use is the open profile, "My profile"; the others keep their names. The dashboard shows under the
+    // upgrade's progress, which saves the templates first, then the profiles.
+    const saved = async () => {
+      const { activeProfile, profiles = {} } = await admin.profilesFileOf(username);
+      return { names: Object.values(profiles).map(({ name }) => name).sort(), open: activeProfile && profiles[activeProfile]?.name };
+    };
+    await expect.poll(saved, { timeout: 30_000 }).toEqual({ names: ['Helm', 'My profile'], open: 'My profile' });
     expect(await admin.templateNames()).toContain(shared);
     expect(await admin.olderConfigurationNamesOf(username)).toEqual(['default', 'Helm']);
 
