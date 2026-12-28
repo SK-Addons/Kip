@@ -210,11 +210,13 @@ describe('ConfigService profiles and templates', () => {
     });
 
     describe('CF-B5 upload', () => {
-      it('makes a profile of a file and opens it', async () => {
+      it('makes a profile of a file and opens it, with dashboards and widgets of its own', async () => {
         expect(await config.uploadProfile(entry('Cruise'), 'Cruise')).toBe('ok');
 
         expect(config.profile()?.name).toBe('Cruise');
-        expect(config.dashboards().map(({ id }) => id)).toEqual(['d-Cruise']);
+        const [dashboard] = config.dashboards();
+        expect(dashboard.id).not.toBe('d-Cruise');
+        expect(dashboard.configuration?.[0].id).not.toBe('w-Cruise');
       });
 
       it('CF-U2 upgrades a configuration of an earlier KIP before it is saved', async () => {
@@ -233,6 +235,7 @@ describe('ConfigService profiles and templates', () => {
 
         expect(await config.uploadProfile(entry('New race'), 'race', 'replace')).toBe('ok');
         expect(config.profile()).toEqual({ id: 'p-2', name: 'Race' });
+        // Replace keeps the file's ids.
         expect(config.dashboards().map(({ id }) => id)).toEqual(['d-New race']);
 
         expect(await config.uploadProfile(entry('New race'), 'race', 'keep-both')).toBe('ok');

@@ -112,7 +112,7 @@ describe('DialogService', () => {
     });
   });
 
-  it.each([['server', true, 'on the server'], ['browser', false, 'in this browser']] as const)('E9 asks to upgrade or start fresh, over the startup spinner (%s)', (place, originalStays, where) => {
+  it.each([['server', true, 'on the server'], ['browser', true, 'in this browser'], ['server', false, 'on the server']] as const)('E9 asks to upgrade or start fresh, over the startup spinner (%s)', (place, originalStays, where) => {
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => new Subject() } as unknown as MatDialogRef<unknown>);
 
     service.openUpgradeDialog(place, originalStays);
@@ -121,7 +121,18 @@ describe('DialogService', () => {
     expect(options).toMatchObject({ disableClose: true, data: { primaryLabel: 'Upgrade', secondaryLabel: 'Start fresh' } });
     const { message } = options!.data as { message: string[] };
     expect(message[0]).toContain(where);
-    expect(message).toHaveLength(originalStays ? 2 : 1);
+    expect(message.slice(1)).toEqual(originalStays ? [`A copy of the original stays ${where}.`] : []);
+  });
+
+  it('CF-U1 asks an admin about Global\'s configurations, over the startup spinner', () => {
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => new Subject() } as unknown as MatDialogRef<unknown>);
+
+    service.openTemplatesUpgradeDialog();
+
+    expect(open.mock.calls[0][1]).toMatchObject({
+      disableClose: true,
+      data: { title: 'Old Templates Found', message: [expect.stringContaining('upgrade them into templates')], primaryLabel: 'Upgrade', secondaryLabel: 'Start fresh' }
+    });
   });
 
   it('R4 asks to start fresh or cancel, says why, and needs an answer', async () => {

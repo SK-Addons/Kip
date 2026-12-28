@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
-import { keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, readPreviousConfigs } from './config-loader';
-import { IConfigReaders, serverReaders, TReader } from './config-targets';
+import { keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, readPreviousConfigs, readPreviousNames } from './config-loader';
+import { BrowserProfiles, IBrowserReaders, IConfigReaders, readEarlierBrowserConfig, serverReaders, TReader } from './config-targets';
 
 const ok = <T>(data: T): ISkHttpResult<T> => ({ ok: true, statusCode: 200, data });
 const failed = (statusCode: number): ISkHttpResult<never> => ({ ok: false, error: { reason: statusCode === 404 ? 'not-found' : 'server', statusCode, message: 'failed' } });
@@ -116,16 +116,19 @@ describe('config loader', () => {
   });
 
   describe('C1/C4/C8 this browser', () => {
+    /** This browser's storage, read as the writer gives it. */
+    const browser = (): IBrowserReaders => ({ profiles: new BrowserProfiles(), earlier: readEarlierBrowserConfig });
+
     it('reads its open profile, and writes nothing', async () => {
       localStorage.setItem('kipProfiles', JSON.stringify({ activeProfile: 'p-2', profiles: { 'p-1': { name: 'a', ...mine }, 'p-2': { name: 'b', ...template } } }));
       const before = { ...localStorage };
 
-      expect(await loadFromBrowser()).toEqual({ kind: 'loaded', document: template, profile: { id: 'p-2', name: 'b' } });
+      expect(await loadFromBrowser(browser())).toEqual({ kind: 'loaded', document: template, profile: { id: 'p-2', name: 'b' } });
       expect({ ...localStorage }).toEqual(before);
     });
 
     it('finds a first start in a browser never used, and writes nothing', async () => {
-      expect(await loadFromBrowser()).toEqual({ kind: 'missing' });
+      expect(await loadFromBrowser(browser())).toEqual({ kind: 'missing' });
       expect(localStorage.length).toBe(0);
     });
 
@@ -133,7 +136,7 @@ describe('config loader', () => {
       localStorage.setItem('appConfig', JSON.stringify(mine.app));
       localStorage.setItem('dashboardsConfig', JSON.stringify([{ id: 'd-2' }]));
 
-      expect(await loadFromBrowser()).toEqual({ kind: 'loaded', document: { app: mine.app, theme: null, dashboards: [{ id: 'd-2' }] }, earlier: true });
+      expect(await loadFromBrowser(browser())).toEqual({ kind: 'loaded', document: { app: mine.app, theme: null, dashboards: [{ id: 'd-2' }] }, earlier: true });
       expect(localStorage.length).toBe(2);
     });
 
@@ -141,32 +144,33 @@ describe('config loader', () => {
       localStorage.setItem('appConfig', JSON.stringify({ configVersion }));
       localStorage.setItem('dashboardsConfig', JSON.stringify([{ id: 'a', configuration: [] }]));
 
-      expect(await keptBrowserConfig() !== null).toBe(kept);
+      expect(await keptBrowserConfig(browser()) !== null).toBe(kept);
     });
 
     it('C2 offers nothing to keep from a profile without dashboards', async () => {
       localStorage.setItem('kipProfiles', JSON.stringify({ activeProfile: 'p-1', profiles: { 'p-1': { name: 'a', ...mine } } }));
 
-      expect(await keptBrowserConfig()).toBeNull();
+      expect(await keptBrowserConfig(browser())).toBeNull();
     });
   });
 
   describe('CF-U1 the file of KIP 3 and 4', () => {
-    it('reads every configuration of the user, and of Global for an admin', async () => {
+    it('reads the configurations of the user, or of Global, all or the ones asked for', async () => {
       files({
         'user/11/?': ok(['default', 'race']), 'user/11/default': ok(mine), 'user/11/race': ok(template),
         'global/11/?': ok(['club']), 'global/11/club': ok(template)
       });
 
-      expect(await readPreviousConfigs(readers.older, false)).toEqual(ok([{ scope: 'user', name: 'default', config: mine }, { scope: 'user', name: 'race', config: template }]));
-      expect(await readPreviousConfigs(readers.older, true)).toMatchObject({ ok: true, data: [{ name: 'default' }, { name: 'race' }, { scope: 'global', name: 'club' }] });
+      expect(await readPreviousConfigs(readers.older, 'user')).toEqual(ok([{ name: 'default', config: mine }, { name: 'race', config: template }]));
+      expect(await readPreviousConfigs(readers.older, 'user', ['race'])).toEqual(ok([{ name: 'race', config: template }]));
+      expect(await readPreviousNames(readers.older, 'global')).toEqual(ok(['club']));
     });
 
     it('finds none in a missing file, and fails when one cannot be read', async () => {
-      expect(await readPreviousConfigs(readers.older, true)).toEqual(ok([]));
+      expect(await readPreviousConfigs(readers.older, 'global')).toEqual(ok([]));
 
       files({ 'user/11/?': ok(['default']), 'user/11/default': failed(500) });
-      expect(await readPreviousConfigs(readers.older, false)).toMatchObject({ ok: false });
+      expect(await readPreviousConfigs(readers.older, 'user')).toMatchObject({ ok: false });
     });
   });
 });

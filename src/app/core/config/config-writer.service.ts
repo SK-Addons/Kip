@@ -9,8 +9,8 @@ import { configAccessFor, IConfigAccess, TConfigStorage } from './config-access'
 import { READ_ONLY_REFUSED_MESSAGE } from './config-file';
 import { IEntryLocation, PROFILES_KEY, TCollection, TEMPLATES_KEY } from './config-entries';
 import {
-  BrowserProfiles, GlobalTemplates, ICollection, IConfigOperation, IConfigReaders, IDashboardsOperation, IProfilesStorage, ITemplatesStorage, ReadOnlyProfiles,
-  ServerProfiles
+  BrowserProfiles, GlobalTemplates, IBrowserReaders, ICollection, IConfigOperation, IConfigReaders, IDashboardsOperation, IProfilesStorage, ITemplatesStorage, ReadOnlyProfiles,
+  readEarlierBrowserConfig, ServerProfiles
 } from './config-targets';
 
 /** A change after a quiet time leaves at once; the changes that follow it within this delay go together. */
@@ -260,6 +260,26 @@ export class ConfigWriterService {
         read: (scope, version, path, timeout) => this.unlessOver(() => this.client.read(scope, version, path, timeout)),
         listKeys: (scope, version, path, timeout) => this.unlessOver(() => this.client.listKeys(scope, version, path, timeout))
       }
+    };
+  }
+
+  /**
+   * The reads of this browser's storage, whatever the session's access: its profiles, and what it kept before
+   * profiles. For this browser's session, and for a first sign-in that offers to keep this browser's dashboards.
+   * Nothing is read once the session is over.
+   *
+   * @returns The readers, for `config-loader.ts`.
+   * @example const found = await loadFromBrowser(writer.browserReaders());
+   */
+  public browserReaders(): IBrowserReaders {
+    const browser = this.profileStorages.browser;
+    return {
+      profiles: {
+        readOpenId: () => this.unlessOver(() => browser.readOpenId()),
+        list: () => this.unlessOver(() => browser.list()),
+        read: id => this.unlessOver(() => browser.read(id))
+      },
+      earlier: () => this.sessionOver() ? null : readEarlierBrowserConfig()
     };
   }
 

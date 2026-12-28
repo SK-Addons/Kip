@@ -83,6 +83,13 @@ export interface ITemplatesStorage extends ICollection {
   removeDefault(): Promise<ISkHttpResult<unknown>>;
 }
 
+/** This browser's storage, read (`config-loader.ts`): its profiles, and what it kept before profiles. */
+export interface IBrowserReaders {
+  profiles: Pick<IProfilesStorage, 'readOpenId' | 'list' | 'read'>;
+  /** What it kept before profiles (`readEarlierBrowserConfig()`). */
+  earlier(): IConfig | null;
+}
+
 /** The storage a session's configuration is read from (`config-loader.ts`). */
 export interface IConfigReaders {
   profiles: Pick<IProfilesStorage, 'readOpenId' | 'list' | 'read'>;

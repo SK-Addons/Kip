@@ -269,8 +269,19 @@ describe('ConfigWriterService', () => {
     expect(await writer.profiles().saveOpen('p-1', entry)).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
     expect(await writer.templates().list()).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
     expect(await writer.readers().older.read('user', 11, 'default')).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
+    expect(await writer.browserReaders().profiles.list()).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
+    localStorage.setItem('appConfig', '{"configVersion":12}');
+    expect(writer.browserReaders().earlier()).toBeNull();
     expect(write).not.toHaveBeenCalled();
     expect(localStorage.getItem('kipProfiles')).toBe('{"profiles":{}}');
+  });
+
+  it('C2 reads this browser\'s profiles whatever the session\'s storage, for a first sign-in that offers to keep them', async () => {
+    localStorage.setItem('kipProfiles', JSON.stringify({ activeProfile: 'p-1', profiles: { 'p-1': entry } }));
+    localStorage.setItem('appConfig', '{"configVersion":12}');
+
+    expect(await writer.browserReaders().profiles.list()).toMatchObject({ ok: true, data: [{ id: 'p-1', name: 'Mine' }] });
+    expect(writer.browserReaders().earlier()).toMatchObject({ app: { configVersion: 12 } });
   });
 
   it('writes each change in this browser before queue returns, so a reload right after keeps it', async () => {

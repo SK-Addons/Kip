@@ -305,12 +305,12 @@ What happens to a running KIP. Applies to every participant unless said.
   **Start fresh**, during the startup; an admin is asked a second time, for Global's configurations
   (profiles-scenarios CF-U1). The questions have no close button. An accepted upgrade shows its progress, then the
   upgraded dashboards. Start fresh gives a new configuration, as a first start does. The original stays as it was,
-  in the older KIP's file on the server or as a copy in the browser, to send when an upgrade goes wrong.
+  in the older KIP's file on the server or in the browser's keys KIP 4 used, to send when an upgrade goes wrong.
   - Read-only account or device: KIP says it cannot save the upgrade and to ask the administrator, and asks for the visit:
     **Use a converted copy** or **Start fresh**. Nothing is saved, so it asks again at each start. [ok]
   - KIP 4 signed in (config on the server): sign-in dialog once (KIP does not store the password), then
     the question; the KIP 4 config is upgraded into profiles and templates (CF-U1).
-  - KIP 4 local (config in the browser): the question, then the browser config is upgraded in place; no sign-in dialog in
+  - KIP 4 local (config in the browser): the question, then the browser config is upgraded into "My profile"; no sign-in dialog in
     M1 / M2+; sign-in dialog in M2− / M3−. [ok]
   - KIP 4 "connected to another server": not supported; KIP talks only to the server that serves it. [ok]
 - **E10 Remote access through an HTTPS tunnel (Victron VRM) or reverse proxy.** Same behaviour as on

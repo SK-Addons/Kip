@@ -1,17 +1,18 @@
 import { DestroyRef, inject, Injector, Service } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { keptBrowserConfig, type TConfigLoad } from '../config/config-loader';
+import type { TConfigLoad } from '../config/config-loader';
 import { ConfigService } from '../config/config.service';
 import { upgradeConfig } from '../config/upgrade/upgrade-config.util';
+import { ConfigurationUpgradeService } from '../config/upgrade/configuration-upgrade.service';
 import { SettingsSyncService } from '../config/settings-sync.service';
-import { AppNetworkInitService, TOlderConfig, TSessionStartOutcome } from './app-network-init.service';
+import { AppNetworkInitService, CONFIGURATION_NOT_READ, TOlderConfig, TSessionStartOutcome } from './app-network-init.service';
 import { DataService } from '../data/data.service';
 import { DatasetStreamService } from '../history/dataset-stream.service';
 import { DialogService } from '../ui/dialog.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { AuthenticationService } from './authentication.service';
 import { SignInCheckService } from './sign-in-check.service';
-import { StartupRetryService } from './startup-retry.service';
+import { StartupProblem, StartupRetryService } from './startup-retry.service';
 
 /**
  * Starts the user's session: the session's part of the startup (`AppNetworkInitService.startSession()`), with the
@@ -69,7 +70,7 @@ export class SessionStartService {
    *   can be tried again.
    */
   private async firstStart(): Promise<() => Promise<boolean>> {
-    const browserConfig = await keptBrowserConfig();
+    const browserConfig = await this.config.keptBrowserConfig();
     const keep = await firstValueFrom(this.dialog.openFirstStartDialog({
       browserConfig: browserConfig !== null,
       device: this.auth.isDeviceSession()
@@ -81,11 +82,12 @@ export class SessionStartService {
   }
 
   /**
-   * What to do about the configuration of an older KIP (E9). An accepted upgrade goes on once the session shows, on its
-   * upgrade screen. Starting fresh replaces it; it stays as it was in the older KIP's file, or in this browser. A read-only session saves
-   * nothing: it takes a converted copy, or a fresh configuration, for the visit.
+   * What to do about the configuration of an older KIP (E9, CF-U1): Upgrade or Start fresh, then for an admin the same
+   * about Global's configurations, when some are not templates yet. An accepted upgrade goes on once the session
+   * shows, on its upgrade screen. Starting fresh replaces it; it stays as it was where the older KIP left it. A
+   * read-only session saves nothing: it takes a converted copy, or a fresh configuration, for the visit.
    */
-  private async olderFound({ document, previousFile }: TOlderConfig): Promise<(() => Promise<boolean>) | 'upgrade'> {
+  private async olderFound({ document, previousFile, earlier }: TOlderConfig): Promise<(() => Promise<boolean>) | 'upgrade'> {
     const { canReplace, storage } = this.config.access();
     if (!canReplace) {
       const convert = await this.retry.answer(this.dialog.openReadOnlyUpgradeDialog());
@@ -96,8 +98,24 @@ export class SessionStartService {
       };
     }
     const place = storage === 'browser' ? 'browser' : 'server';
-    if (await this.retry.answer(this.dialog.openUpgradeDialog(place, previousFile === true))) return 'upgrade';
-    return () => this.config.resetConfiguration(true);
+    // The older KIP's file, or the keys this browser kept before profiles, are never written.
+    const upgrade = await this.retry.answer(this.dialog.openUpgradeDialog(place, previousFile === true || earlier === true));
+    // Not known now: asked once the server answers, since the question does not come back after this start.
+    const left = await this.retry.untilDone(() => this.templatesToUpgrade(), () => undefined, this.identity);
+    const templates = !!left?.length && await this.retry.answer(this.dialog.openTemplatesUpgradeDialog());
+    if (upgrade) {
+      if (templates) this.injector.get(ConfigurationUpgradeService).includeTemplates();
+      return 'upgrade';
+    }
+    // Tried again after a failure: the templates already made are left out.
+    return async () => (!templates || await this.config.upgradeTemplates(() => undefined) === 'ok') && this.config.resetConfiguration(true);
+  }
+
+  /** Global's configurations of an older KIP that are not templates yet, for an admin; a read that failed is tried again. */
+  private async templatesToUpgrade(): Promise<string[]> {
+    const left = await this.config.templatesToUpgrade();
+    if (!left) throw new StartupProblem(CONFIGURATION_NOT_READ);
+    return left;
   }
 
   /**

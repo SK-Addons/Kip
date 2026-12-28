@@ -78,7 +78,8 @@ invalid paths) stays at its end. Nothing in the tab says where profiles are save
 - **CF-B5 Upload a profile.** The browser's file picker, for JSON files. KIP hands the file to the configuration
   engine, which says what it is:
   - a KIP 5 profile: **Upload profile**, the file shown, its name filled in from the file; Upload makes the
-    profile and opens it;
+    profile and opens it. A new profile gets dashboards and widgets of its own, so it shares no history with the
+    one the file came from; Replace keeps the file's;
   - a KIP 3 or 4 configuration: the same, with "This configuration is from an earlier version of KIP. It will be
     updated."; the engine upgrades it before it is saved (it does not bring the device's name or Remote Control);
   - a name in use: "A profile named "<name>" already exists." (and "It is the one open now." when it is), with
@@ -141,8 +142,10 @@ invalid paths) stays at its end. Nothing in the tab says where profiles are save
   when an upgrade goes wrong. Each question is **Upgrade** or **Start fresh**:
   - the user's or device's configurations: upgraded, the one in use becomes the open profile, "My profile", and the
     other named ones become profiles under their names; Start fresh makes one new profile instead;
-  - with admin rights, a second question for Global's configurations: upgraded, they become templates; Start fresh
-    makes none. KIP 4 had no default template: there is none to take over.
+  - with admin rights, a second question for Global's configurations, asked only when some are not templates yet:
+    upgraded, they become templates under their names; one whose name is already a template was upgraded before and
+    is left out. Start fresh makes none. KIP 4 had no default template: there is none to take over.
+  - Another device of the same account that upgraded first: this one takes its profiles.
 - **CF-U2** An older configuration uploaded while KIP runs (CF-B5) is upgraded by the engine, without a question.
 
 ## 8. Screen

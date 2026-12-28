@@ -10,13 +10,14 @@ import { ToastService } from '../ui/toast.service';
 import type { Dashboard } from '../dashboard/dashboard.service';
 import { isKipConfiguration, LATEST_CONFIG_VERSION, NOT_A_CONFIGURATION_MESSAGE, READ_ONLY_SAVE_MESSAGE, whyUnusable } from './config-file';
 import type { TConfigStorage } from './config-access';
-import { checked, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, TConfigLoad } from './config-loader';
+import { checked, keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, TConfigLoad } from './config-loader';
 import { IEntryLocation, IEntryRef, named, newEntryId, PROFILES_KEY } from './config-entries';
 import { DEFAULT_PROFILE_NAME, demoConfig, freshProfiles, startingConfig } from './config-rules';
 import { DEFAULT_SETTINGS, IKipSettings, normalizeSettings, settingsOf, TSettingKey } from './config-settings';
 import { ConfigWriterService } from './config-writer.service';
 import { withProfiles } from './config-profiles.feature';
 import { withTemplates } from './config-templates.feature';
+import { withUpgrade } from './config-upgrade.feature';
 import {
   addDashboard, blankDashboard, IDashboardsChange, moveDashboard, removeDashboard, saveLayout, TDashboardOptions, updateDashboard,
   withStartingDashboard
@@ -94,7 +95,7 @@ export const ConfigService = signalStore(
     const loaders: Record<TConfigStorage, () => Promise<TConfigLoad>> = {
       server: fromServer(loadFromServer),
       'server-read-only': fromServer(loadReadOnly),
-      browser: loadFromBrowser
+      browser: () => loadFromBrowser(store._writer.browserReaders())
     };
     /** The starting configuration (D7): the default template when the session may read it, else the blank one. */
     const starting = async (fromTemplate: boolean): Promise<IConfig> =>
@@ -244,6 +245,17 @@ export const ConfigService = signalStore(
       },
 
       /**
+       * The configuration this browser keeps, when it has dashboards, for a first start that offers to keep them
+       * (C2, C6).
+       *
+       * @returns It, or null when there is none worth keeping.
+       * @example if (await config.keptBrowserConfig()) offerToKeepIt();
+       */
+      keptBrowserConfig(): Promise<IConfig | null> {
+        return keptBrowserConfig(store._writer.browserReaders());
+      },
+
+      /**
        * Reads again a configuration replaced outside the store (an upgrade wrote it), and shows it as
        * `replaceDocument` does: the app opens its first dashboard.
        *
@@ -380,6 +392,7 @@ export const ConfigService = signalStore(
   }),
   withFeature(store => withProfiles(store)),
   withFeature(store => withTemplates(store)),
+  withFeature(store => withUpgrade(store)),
   withHooks({
     onInit(store) {
       // A save refused because the file changed on another device: KIP takes the configuration as it is now.

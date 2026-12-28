@@ -101,7 +101,8 @@ export function collectionOperations(context: ICollectionContext, readTemplate: 
       if (!name.trim()) return 'name-required';
       if (!await context.refresh()) return 'failed';
       const taken = (context.list() ?? []).find(entry => sameName(profileName(entry.name), name));
-      if (!taken) return { id: newEntryId(context.collection), name: name.trim(), config };
+      // A new entry is a copy: it shares no history with the one the file came from. Replace keeps the file's ids.
+      if (!taken) return { id: newEntryId(context.collection), name: name.trim(), config: copiedConfig(config) };
       if (choice === 'replace') return { id: taken.id, name: profileName(taken.name), config };
       if (choice === 'keep-both') return { id: newEntryId(context.collection), name: uniqueName(name, names()), config: copiedConfig(config) };
       return 'name-taken';

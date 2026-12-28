@@ -10,7 +10,7 @@ import { sessionOf } from '../../../test-helpers/session.test-helper';
 import type { IAppConfig } from '../interfaces/app-settings.interfaces';
 import { ToastService } from '../ui/toast.service';
 import { configAccessFor, IConfigAccess } from './config-access';
-import { serverReaders, TReader } from './config-targets';
+import { BrowserProfiles, readEarlierBrowserConfig, serverReaders, TReader } from './config-targets';
 
 const OK = { ok: true, statusCode: 200, data: null };
 const MINE = { id: 'p-1', name: 'Mine' };
@@ -53,6 +53,7 @@ describe('ConfigService', () => {
           provide: ConfigWriterService, useValue: {
             ...writer, access, conflicts,
             readers: () => serverReaders(reader),
+            browserReaders: () => ({ profiles: new BrowserProfiles(), earlier: readEarlierBrowserConfig }),
             profiles: () => ({ saveOpen: writer.saveOpen, replaceAll: writer.replaceAll })
           }
         },

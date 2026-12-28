@@ -2,7 +2,8 @@ import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { isAutoUpgradable, isKipConfiguration, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, TOO_OLD_REASON, whyUnusable } from './config-file';
 import { configOf, IEntryRef, INamedConfig } from './config-entries';
-import { BrowserProfiles, IConfigReaders, READ_TIMEOUT_MS, readBrowserProfiles, readEarlierBrowserConfig, TReader } from './config-targets';
+import { IBrowserReaders, IConfigReaders, READ_TIMEOUT_MS, TReader } from './config-targets';
+import type { TApplicationDataScope } from './application-data-api-client.service';
 
 /**
  * What the storage holds for a session, read and nothing written: the read side of the configuration engine.
@@ -136,55 +137,67 @@ export async function loadReadOnly(readers: IConfigReaders): Promise<TConfigLoad
  * This browser's open profile (C1, C4, C8). A browser that kept its configuration before profiles gives it as
  * `earlier`, no profile yet; a browser without any is a first start. Nothing is written.
  *
+ * @param browser This browser's storage.
  * @returns What was found.
+ * @example const found = await loadFromBrowser(writer.browserReaders());
  */
-export function loadFromBrowser(): Promise<TConfigLoad> {
-  if (readBrowserProfiles()) return loadOpenProfile(new BrowserProfiles()).then(found => found ?? { kind: 'missing' });
-  const earlier = readEarlierBrowserConfig();
-  return Promise.resolve(earlier ? { kind: 'loaded', document: earlier, earlier: true } : { kind: 'missing' });
+export async function loadFromBrowser(browser: IBrowserReaders): Promise<TConfigLoad> {
+  const own = await loadOpenProfile(browser.profiles);
+  if (own) return own;
+  const earlier = browser.earlier();
+  return earlier ? { kind: 'loaded', document: earlier, earlier: true } : { kind: 'missing' };
 }
 
 /**
  * The configuration this browser keeps, when it has dashboards: from a time KIP ran without a user or device signed
  * in. A first sign-in offers to keep it (C2, C6).
  *
+ * @param browser This browser's storage.
  * @returns It, or null when there is none worth keeping, or none KIP can use.
- * @example if (await keptBrowserConfig()) offerToKeepIt();
+ * @example if (await keptBrowserConfig(writer.browserReaders())) offerToKeepIt();
  */
-export async function keptBrowserConfig(): Promise<IConfig | null> {
-  const found = checked(await loadFromBrowser());
+export async function keptBrowserConfig(browser: IBrowserReaders): Promise<IConfig | null> {
+  const found = checked(await loadFromBrowser(browser));
   return found.kind === 'loaded' && (found.document.dashboards?.length ?? 0) > 0 && isKipConfiguration(found.document) ? found.document : null;
 }
 
-/** A configuration in the file of KIP 3 and 4, by scope and name. */
+/** A configuration in the file of KIP 3 and 4, by the name it has there. */
 export interface IPreviousConfig {
-  scope: 'user' | 'global';
   name: string;
   config: IConfig;
 }
 
 /**
- * Every configuration in the file of KIP 3 and 4, for the upgrade (CF-U1): the user's or device's, and with
- * `withGlobal` Global's too. The file is only read: it stays as it was.
+ * The names of the configurations in the file of KIP 3 and 4, for the upgrade (CF-U1).
  *
  * @param older The files of older KIPs.
- * @param withGlobal Global's too, which only an admin's KIP upgrades.
- * @returns The configurations; failed when a list cannot be read.
- * @example const previous = await readPreviousConfigs(readers.older, true);
+ * @param scope The user's or device's (`user`), or Global's.
+ * @returns The names; none when there is no file.
+ * @example const names = await readPreviousNames(readers.older, 'global');
  */
-export async function readPreviousConfigs(older: TReader, withGlobal: boolean): Promise<ISkHttpResult<IPreviousConfig[]>> {
-  const scopes: IPreviousConfig['scope'][] = withGlobal ? ['user', 'global'] : ['user'];
+export async function readPreviousNames(older: TReader, scope: TApplicationDataScope): Promise<ISkHttpResult<string[]>> {
+  const names = await older.listKeys(scope, PREVIOUS_CONFIG_FILE_VERSION, '', READ_TIMEOUT_MS);
+  return !names.ok && names.error.statusCode === 404 ? { ok: true, statusCode: 200, data: [] } : names;
+}
+
+/**
+ * Configurations in the file of KIP 3 and 4, for the upgrade (CF-U1). The file is only read: it stays as it was.
+ *
+ * @param older The files of older KIPs.
+ * @param scope The user's or device's (`user`), or Global's.
+ * @param only The names to read; all of them when left out.
+ * @returns The configurations; failed when one cannot be read.
+ * @example const previous = await readPreviousConfigs(readers.older, 'user');
+ */
+export async function readPreviousConfigs(older: TReader, scope: TApplicationDataScope, only?: readonly string[]): Promise<ISkHttpResult<IPreviousConfig[]>> {
+  const names = only ? { ok: true as const, statusCode: 200, data: [...only] } : await readPreviousNames(older, scope);
+  if (!names.ok) return names;
+  const configs = await Promise.all(names.data.map(name => older.read<IConfig>(scope, PREVIOUS_CONFIG_FILE_VERSION, name, READ_TIMEOUT_MS)));
   const found: IPreviousConfig[] = [];
-  for (const scope of scopes) {
-    const names = await older.listKeys(scope, PREVIOUS_CONFIG_FILE_VERSION, '', READ_TIMEOUT_MS);
-    if (!names.ok && names.error.statusCode === 404) continue;
-    if (!names.ok) return names;
-    const configs = await Promise.all(names.data.map(name => older.read<IConfig>(scope, PREVIOUS_CONFIG_FILE_VERSION, name, READ_TIMEOUT_MS)));
-    for (const [index, name] of names.data.entries()) {
-      const config = configs[index];
-      if (!config.ok) return config;
-      found.push({ scope, name, config: config.data });
-    }
+  for (const [index, name] of names.data.entries()) {
+    const config = configs[index];
+    if (!config.ok) return config;
+    found.push({ name, config: config.data });
   }
   return { ok: true, statusCode: 200, data: found };
 }
