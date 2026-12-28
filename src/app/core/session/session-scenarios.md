@@ -22,8 +22,8 @@ Scope:
   saved. How it is carried out (memory, browser, server, reading, validating, retrying) belongs to the
   configuration engine (`core/config/`): `ConfigService` reads it for the session, saves its settings
   and dashboards, and replaces it.
-- The Configuration page (Options › Configurations: backups, scopes, upload, restore) is not covered
-  here.
+- What the user keeps and manages as profiles and templates (Options › Configurations) is
+  `core/config/profiles-scenarios.md`.
 
 ## 1. Criteria
 
@@ -64,11 +64,11 @@ Where a KIP configuration can live, and who may read or write it.
 | S4 | Browser (localStorage) | yes | yes | yes |
 | S5 | Not saved: changes last until KIP reloads (kept by the configuration engine) | yes | yes | yes |
 
-S3 holds the **default configuration template** (D2): the Global configuration named
-`defaultConfigTemplate`, which the admin saves by hand from Options › Configurations. KIP only reads it,
-as the starting configuration of whoever has none. Without it, KIP starts from its blank configuration
-(`config.blank.const.ts`). The demo configuration is not a fallback: it stays a choice the user makes to
-load sample dashboards (for example on demo.signalk.org).
+S3 holds the templates and the **default template** (D2), which the admin sets from one of them in
+Options › Configurations (profiles-scenarios CF-A6). KIP only reads the default template, as the starting
+configuration of whoever has none. Without it, KIP starts from its blank configuration (`config.blank.const.ts`).
+The demo configuration is not a fallback: it stays a choice the user makes to start a profile with sample
+dashboards (for example on demo.signalk.org).
 
 ### Facts from the server (2.38) behind these tables
 
@@ -118,7 +118,7 @@ load sample dashboards (for example on demo.signalk.org).
 - **Request device access** (only when nobody is signed in and the server accepts requests),
   **Cancel request**, **Remove device access**.
 - **Receive other vessels** (`unsubscribeRemoteSources` off, the default): per device, applies at once (D19).
-- **Reset the connection** (Options › Configurations): this device's settings start over, applied at once (D18).
+- **Reset the connection** (Options › Connection › This device): this device's settings start over, applied at once (D18).
 - **Name of this device** and **Enable Remote Control** (Options › Connection): per device, kept in this
   browser with its id. The name names the device in Remote Control and in its device access request (D20).
 
@@ -142,7 +142,7 @@ First start of a user or device with no configuration on the server yet (C2, C6)
 - This browser already has dashboards: KIP asks, **Keep these dashboards** (saved on the server for
   this user or device) or **Start fresh**.
 - Else, no question.
-- Starting fresh is the S3 template, else KIP's blank configuration, saved on the server. The question
+- Starting fresh is the default template (S3), else KIP's blank configuration, saved on the server. The question
   has no close button: both answers lead to a usable configuration, which KIP shows without restarting.
 - The first start is part of the startup: the question shows over the startup spinner, like the sign-in
   dialog before it, and KIP opens on the first dashboard of the configuration it gives.
@@ -210,10 +210,10 @@ level, then deny one).
 - **U-B2 Guest without an account, M2− / M3−.** Sign-in dialog, no way around it (C5). [ok]
 - **U-B3 Guest with a read-only account.** Signs in (C3): their own config if the admin placed one,
   else the template, else the blank one. Can rearrange dashboards for the visit. [ok]
-- **U-B4 Skipper prepares the template.** Arranges dashboards, saves them to the Global scope as
-  `defaultConfigTemplate` (admin only). The next C3 without a config, the next new C4 browser, C6 and C7
+- **U-B4 Skipper prepares the template.** Makes or edits a template and sets it as the default template
+  (profiles-scenarios CF-A1, CF-A6; admin only). The next C3 without a config, the next new C4 browser, C6 and C7
   displays and new accounts start from it. Changing it later does not change configurations already
-  created. [ok]
+  created.
 
 Check on device: B1 (continue, reload, no sign-in dialog), B3 with and without a template, B4.
 
@@ -235,8 +235,8 @@ Check on device: C1 with two users, C2, C3.
 Each boat has its own Signal K server. Nothing syncs configurations between boats: an account can be the
 same on all boats (SSO), its KIP configuration is per boat.
 
-- **U-D1 Boat standard configuration.** The company saves the template on each boat. Customers who do not
-  sign in, sign in read-only, or sign in for the first time start from it. [ok]
+- **U-D1 Boat standard configuration.** The company sets the default template on each boat (CF-A7). Customers
+  who do not sign in, sign in read-only, or sign in for the first time start from it.
 - **U-D2 Customer signs in with the company SSO.** Like U-A2 in M3. [ok]
 - **U-D3 Customer without the SSO provider.** An open session keeps working until its cookie expires. A
   new sign-in uses a local Signal K account ("Use a Signal K account") or continues without signing in
@@ -254,8 +254,8 @@ says where it is done: in KIP, in the Signal K Admin UI, or outside (fleet tools
 
 | Task | Where |
 |------|-------|
-| Prepare or change the template | KIP, Options › Configurations: Save the active configuration to the Global scope as `defaultConfigTemplate` |
-| Manage shared Global configurations | KIP, same page (Save, Restore, Delete) |
+| Prepare or change the default template | KIP, Options › Configurations › Templates: edit a template, then Set as default template (CF-A1, CF-A6) |
+| Manage the templates | KIP, the same list (CF-A2 to CF-A5) |
 | Create accounts, choose their rights | Admin UI › Users, or the SSO provider's groups (M3) |
 | Approve a fixed display, set or change its rights | Admin UI › Access Requests, then Devices |
 | Revoke a display or an account | Admin UI; KIP reacts by itself (E6, E4) |
@@ -263,12 +263,11 @@ says where it is done: in KIP, in the Signal K Admin UI, or outside (fleet tools
 | Fix a user's or a display's configuration | KIP on that device (Switch user, or Remove device access and sign in), or a file placed by hand on the server |
 | Deploy to many boats, manage accounts across a fleet | Fleet tools and SSO provider, outside KIP |
 
-- **U-ADM1 Prepare the template on a boat.** The admin arranges dashboards in their own active
-  configuration, then saves it to Global as `defaultConfigTemplate`. Their own configuration is unchanged.
-  [ok] (the name is typed by hand)
-- **U-ADM2 Spread the template across a fleet.** On a reference boat: U-ADM1, then Download. On each
-  other boat, signed in as admin: Upload, then Save to Global as `defaultConfigTemplate`. Upload
-  replaces the admin's active configuration, so the admin restores their own afterwards. [ok]
+- **U-ADM1 Prepare the template on a boat.** The admin makes a template (New, or Save as template from one of
+  their profiles) or edits one, then sets it as the default template (CF-A3, CF-A5, CF-A1, CF-A6). Their own
+  profile is unchanged.
+- **U-ADM2 Spread the template across a fleet.** On a reference boat: Download the template. On each other boat,
+  signed in as admin: Templates › Upload, then Set as default template (CF-A7). The admin's profiles are unchanged.
 - **U-ADM3 Approve, adjust and revoke a fixed display.** Request from the display (U-A4), approve with a
   level in the Admin UI, change it later in Devices, delete it to revoke. KIP on the display follows:
   C6/C7 after approval, the new level at the next session check (E5), E6 after revocation. [ok]
@@ -309,7 +308,7 @@ What happens to a running KIP. Applies to every participant unless said.
   - Read-only account or device: KIP says it cannot save the upgrade and to ask the administrator, and asks for the visit:
     **Use a converted copy** or **Start fresh**. Nothing is saved, so it asks again at each start. [ok]
   - KIP 4 signed in (config on the server): sign-in dialog once (KIP does not store the password), then
-    the question; the KIP 4 config is upgraded into the KIP 5 file. [ok]
+    the question; the KIP 4 config is upgraded into profiles and templates (CF-U1).
   - KIP 4 local (config in the browser): the question, then the browser config is upgraded in place; no sign-in dialog in
     M1 / M2+; sign-in dialog in M2− / M3−. [ok]
   - KIP 4 "connected to another server": not supported; KIP talks only to the server that serves it. [ok]
@@ -331,7 +330,7 @@ given, else its first dashboard.
 - **L-A2** Nobody signed in, sign-in expected or required: startup sign-in first. [ok]
 - **L-A3** "Continue without signing in" chosen before, or security off: no sign-in. [ok]
 - **L-A4** No configuration yet: the first start (§3), its question included, then the first dashboard. [ok]
-- **L-A5** The admin left a template (S3): as L-A4, on the template's first dashboard. [ok]
+- **L-A5** The admin left a default template (S3): as L-A4, on the template's first dashboard. [ok]
 - **L-A6** SSO: the provider, then KIP opens the same way. [ok]
 - **L-A7** An address with a route is followed (`#/dashboard/3`, `#/options`), after the sign-in when one is
   needed, also when the page is reloaded. A page or a dashboard that does not exist opens the first
@@ -378,17 +377,17 @@ has the user's configuration: on an empty dashboard, nothing would be saved. It 
   something else. KIP says why and asks: Start fresh or Cancel. A missing or invalid setting is not a reason: it takes
   its default. [ok]
   - Start fresh: a new configuration (the admin's template, else KIP's blank one) takes its place. A copy of the old one
-    stays beside it, named `default-copy-<date and time>`: saved together with the new one, or not at all.
+    stays as a profile named "<name> (copy <date and time>)" (CF-G7): saved together with the new one, or not at all.
   - Cancel at startup: nothing changes, and KIP goes back to the sign-in, also with automatic SSO.
     Where nobody else can sign in (a device, a server without security), a message stays, with Try again.
   - Someone is signed in and another user signs in, in KIP: KIP asks before it changes the session. Cancel leaves the
     user who was there signed in, on the same page. Start fresh leads where that change leads, without asking again.
     With SSO, or a sign-in in another tab, the session has already changed: as at startup.
   - A read-only user has nothing to replace: KIP says so, and shows a new configuration for the visit.
-  - An older configuration KIP can upgrade (KIP 3 or 4) is not one of them. Found at startup: E9. Restored or
-    uploaded while KIP runs: KIP takes it and upgrades it, without a question.
+  - An older configuration KIP can upgrade (KIP 3 or 4) is not one of them. Found at startup: E9. Uploaded
+    while KIP runs: KIP upgrades it, without a question (CF-B5).
   - KIP 2's configuration is too old. Its file on the server stays as it is.
-  - KIP refuses to restore or upload a configuration it cannot use, the copy included, and does not offer to keep one found in
+  - KIP refuses to upload a configuration it cannot use, the copy included, and does not offer to keep one found in
     this browser.
   - Another display with a newer KIP takes the configuration over while this one runs: KIP writes nothing more in it
     once it finds out, and says so.
@@ -431,11 +430,10 @@ configuration is saved is not its subject: the Configuration page shows that.
 
 - **D1 Read-only account.** Once signed in, KIP loads the account's own configuration from the server,
   one of an older KIP included (E9); if there is none, the template, else the default configuration. KIP never saves it on the server.
-- **D2 Default configuration template.** The Global configuration `defaultConfigTemplate`, managed by the
-  admin by hand, read by KIP wherever Global is readable. Starting configuration for a first start
-  without a configuration, a read-only account or device without one, a browser without an account, and
-  fleet customers. It lets the admin force sign-in, or allow anonymous read, and still control what is
-  on screen.
+- **D2 Default template.** The configuration in Global that the admin sets from one of the templates (CF-A6),
+  read by KIP wherever Global is readable. Starting configuration for a first start without a configuration, a
+  read-only account or device without one, a browser without an account, and fleet customers. It lets the admin
+  force sign-in, or allow anonymous read, and still control what is on screen.
 - **D3 Device rights are the server's.** KIP's device access request names no permission; the approver
   chooses. The Device Access help explains the levels.
 - **D4 A display with a device token stays a device.** It always connects with its token; its Session
@@ -480,7 +478,7 @@ configuration is saved is not its subject: the Configuration page shows that.
   history stays open to every session the server lets read. The KIP plugin applies the same rule on its
   routes.
 - **D17 A fixed device keeps its id.** Its device access token is tied to the device's id
-  (`kipUUID`). Resetting the connection configuration (Options › Configurations) would give it a new id,
+  (`kipUUID`). Resetting the connection configuration (Options › Connection › This device) would give it a new id,
   so it is greyed for a device, with a note: Remove device access first (D4).
 - **D18 Resetting the connection applies at once.** The device gets a new id, `signInExpected` is set
   again and remote sources come back, without restarting KIP: remote control leaves the old id and goes on
